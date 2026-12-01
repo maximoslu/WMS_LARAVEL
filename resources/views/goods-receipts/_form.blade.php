@@ -38,6 +38,8 @@
             @csrf
             @if ($isEditing)
                 @method('PUT')
+            @else
+                <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
             @endif
 
             <div class="form-grid form-grid--tight">

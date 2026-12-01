@@ -182,6 +182,73 @@
                     </div>
                 </form>
             </section>
+
+            <section class="surface-card compact-card wms-location-tools">
+                <div class="wms-section-head">
+                    <div>
+                        <strong>Crear matriz de estanteria</strong>
+                        <p>Genera codigos exactos por modulo y nivel, omitiendo los que ya existan.</p>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ route('locations.matrix.store') }}" class="stock-filters compact-filters filters-compact wms-filter-grid wms-stock-filter-grid wms-location-range-form">
+                    @csrf
+                    <label class="auth-field">
+                        <span>Almacen</span>
+                        <select name="warehouse_id" class="auth-input" required>
+                            <option value="">Selecciona almacen</option>
+                            @foreach ($warehouses as $warehouse)
+                                <option value="{{ $warehouse->id }}" @selected((string) old('warehouse_id', $filters['warehouse_id']) === (string) $warehouse->id)>
+                                    {{ $warehouse->code }} / {{ $warehouse->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('warehouse_id')
+                            <small class="form-error">{{ $message }}</small>
+                        @enderror
+                    </label>
+
+                    <label class="auth-field">
+                        <span>Prefijo</span>
+                        <input type="text" name="prefix" value="{{ old('prefix') }}" maxlength="50" class="auth-input" placeholder="CHI" required>
+                        @error('prefix')
+                            <small class="form-error">{{ $message }}</small>
+                        @enderror
+                    </label>
+
+                    <label class="auth-field">
+                        <span>Modulo desde</span>
+                        <input type="number" name="module_from" value="{{ old('module_from', 1) }}" min="1" max="99999" class="auth-input" required>
+                        @error('module_from')
+                            <small class="form-error">{{ $message }}</small>
+                        @enderror
+                    </label>
+
+                    <label class="auth-field">
+                        <span>Modulo hasta</span>
+                        <input type="number" name="module_to" value="{{ old('module_to', 8) }}" min="1" max="99999" class="auth-input" required>
+                        @error('module_to')
+                            <small class="form-error">{{ $message }}</small>
+                        @enderror
+                    </label>
+
+                    <label class="auth-field item-form-field--full">
+                        <span>Niveles</span>
+                        <input type="text" name="levels" value="{{ is_array(old('levels')) ? implode(', ', old('levels')) : old('levels', 'A, B, C, D, E') }}" class="auth-input" placeholder="A, B, C, D, E" required>
+                        <small class="helper-text">Separa los niveles con comas. Ejemplo: CHI, modulos 1 a 8 y niveles A-E crea CHI-1-A hasta CHI-8-E.</small>
+                        @error('levels')
+                            <small class="form-error">{{ $message }}</small>
+                        @enderror
+                        @error('levels.*')
+                            <small class="form-error">{{ $message }}</small>
+                        @enderror
+                    </label>
+
+                    <div class="stock-filter-actions action-buttons page-actions-compact wms-filter-actions">
+                        <button type="submit" class="button-primary compact-button btn-compact">Crear matriz</button>
+                    </div>
+                </form>
+            </section>
         @endif
 
         @if ($canPurgeLocations)

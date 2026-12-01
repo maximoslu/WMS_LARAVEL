@@ -276,6 +276,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/ubicaciones/rango', [LocationController::class, 'storeRange'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('locations.range.store');
+    Route::post('/ubicaciones/matriz', [LocationController::class, 'storeMatrix'])
+        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->name('locations.matrix.store');
     Route::post('/ubicaciones/purgar', [LocationController::class, 'purge'])
         ->middleware('minimum.role:'.Role::SUPERADMIN)
         ->name('locations.purge');

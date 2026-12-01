@@ -33,6 +33,7 @@ class GoodsReceipt extends Model
     public const AI_STATUS_FAILED = 'failed';
 
     protected $fillable = [
+        'submission_token',
         'client_id',
         'supplier_id',
         'receipt_number',
@@ -58,6 +59,10 @@ class GoodsReceipt extends Model
         'confirmed_at',
         'stock_applied_at',
         'stock_applied_by',
+    ];
+
+    protected $hidden = [
+        'submission_token',
     ];
 
     protected function casts(): array

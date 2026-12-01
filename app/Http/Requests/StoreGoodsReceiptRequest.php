@@ -10,6 +10,7 @@ use App\Support\GoodsReceipts\GoodsReceiptDocumentRules;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockBatchCalculator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
 
 class StoreGoodsReceiptRequest extends FormRequest
@@ -27,6 +28,13 @@ class StoreGoodsReceiptRequest extends FormRequest
     {
         $clientId = $this->normalizeNullableInteger($this->input('client_id'));
         $hasIncident = $this->boolean('has_incident');
+        $submissionToken = $this->normalizeNullableText($this->input('submission_token'));
+
+        if ($submissionToken !== null) {
+            $submissionToken = Str::lower($submissionToken);
+        } elseif ($this->isMethod('post')) {
+            $submissionToken = (string) Str::uuid();
+        }
 
         $lines = collect($this->input('lines', []))
             ->map(function (mixed $line) use ($clientId): array {
@@ -110,6 +118,7 @@ class StoreGoodsReceiptRequest extends FormRequest
             ->all();
 
         $this->merge([
+            'submission_token' => $submissionToken,
             'action' => $this->normalizeAction($this->input('action')),
             'receipt_number' => $this->normalizeNullableUpper($this->input('receipt_number')),
             'external_document_number' => $this->normalizeNullableUpper($this->input('external_document_number')),
@@ -124,6 +133,7 @@ class StoreGoodsReceiptRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'submission_token' => [$this->isMethod('post') ? 'required' : 'nullable', 'uuid'],
             'action' => ['nullable', 'in:'.implode(',', [self::ACTION_CREATE_DRAFT, self::ACTION_CREATE_AND_EXTRACT_AI])],
             'client_id' => ['required', 'exists:clients,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],

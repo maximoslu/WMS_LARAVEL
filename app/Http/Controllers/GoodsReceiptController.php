@@ -14,6 +14,7 @@ use App\Models\GoodsReceiptLine;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\Supplier;
+use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractionService;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
@@ -180,13 +181,35 @@ class GoodsReceiptController extends Controller
     {
         $validated = $request->validated();
         $expectsAiFlow = $request->expectsAiCreationFlow();
-        $documentPayload = $request->hasFile('document')
-            ? $this->documentStorage->store($request->file('document'))
-            : [];
+        $submissionToken = (string) $validated['submission_token'];
+        $storedDocumentPath = null;
 
         try {
-            $receipt = DB::transaction(function () use ($request, $validated, $documentPayload): GoodsReceipt {
+            $result = DB::transaction(function () use ($request, $validated, $submissionToken, &$storedDocumentPath): array {
+                User::query()
+                    ->whereKey($request->user()->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $existingReceipt = GoodsReceipt::query()
+                    ->where('created_by', $request->user()->id)
+                    ->where('submission_token', $submissionToken)
+                    ->first();
+
+                if ($existingReceipt instanceof GoodsReceipt) {
+                    return [
+                        'receipt' => $existingReceipt,
+                        'created' => false,
+                    ];
+                }
+
+                $documentPayload = $request->hasFile('document')
+                    ? $this->documentStorage->store($request->file('document'))
+                    : [];
+                $storedDocumentPath = $documentPayload['document_path'] ?? null;
+
                 $receipt = GoodsReceipt::query()->create([
+                    'submission_token' => $submissionToken,
                     'client_id' => $validated['client_id'],
                     'supplier_id' => $validated['supplier_id'] ?? null,
                     'receipt_number' => $validated['receipt_number'] ?? null,
@@ -215,12 +238,31 @@ class GoodsReceiptController extends Controller
                     newValues: $receipt->only(['client_id', 'supplier_id', 'receipt_number', 'received_at', 'status', 'has_incident', 'incident_notes']),
                 );
 
-                return $receipt;
+                return [
+                    'receipt' => $receipt,
+                    'created' => true,
+                ];
             });
         } catch (\Throwable $exception) {
-            $this->documentStorage->delete($documentPayload['document_path'] ?? null);
+            $this->documentStorage->delete($storedDocumentPath);
+
+            $existingReceipt = GoodsReceipt::query()
+                ->where('created_by', $request->user()->id)
+                ->where('submission_token', $submissionToken)
+                ->first();
+
+            if ($existingReceipt instanceof GoodsReceipt) {
+                return $this->submissionReplayResponse($existingReceipt);
+            }
 
             throw $exception;
+        }
+
+        /** @var GoodsReceipt $receipt */
+        $receipt = $result['receipt'];
+
+        if (! $result['created']) {
+            return $this->submissionReplayResponse($receipt);
         }
 
         if ($receipt->document_path !== null) {
@@ -262,6 +304,13 @@ class GoodsReceiptController extends Controller
         return redirect()
             ->route('goods-receipts.show', $receipt)
             ->with('status', 'Entrada creada correctamente como borrador.');
+    }
+
+    private function submissionReplayResponse(GoodsReceipt $receipt): RedirectResponse
+    {
+        return redirect()
+            ->route('goods-receipts.show', $receipt)
+            ->with('status', 'La entrada ya se habia creado. Se ha recuperado la existente sin duplicarla.');
     }
 
     public function show(Request $request, GoodsReceipt $goodsReceipt): View
@@ -659,6 +708,7 @@ class GoodsReceiptController extends Controller
             'locations' => $locations = $this->locationOptions($this->selectedClientId($request, $receipt)),
             'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
             'lineValues' => $this->lineValues($request, $receipt),
+            'submissionToken' => $request->old('submission_token') ?: (string) Str::uuid(),
             'searchEndpoint' => route('ajax.items'),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ];

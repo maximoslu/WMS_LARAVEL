@@ -6,6 +6,7 @@ use App\Models\Location;
 use App\Support\Locations\LocationCode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class LocationCatalogService
 {
@@ -96,11 +97,111 @@ class LocationCatalogService
         ];
     }
 
+    /**
+     * @param  list<string>  $levels
+     * @return array{created: int, existing: int, total: int}
+     */
+    public function createMatrix(
+        int $warehouseId,
+        string $prefix,
+        int $moduleFrom,
+        int $moduleTo,
+        array $levels,
+    ): array {
+        $prefix = LocationCode::normalize($prefix);
+        $levels = array_map(
+            static fn (string $level): string => LocationCode::normalize($level),
+            $levels,
+        );
+        $created = 0;
+        $existing = 0;
+        $expectedCodes = [];
+
+        for ($module = $moduleFrom; $module <= $moduleTo; $module++) {
+            foreach ($levels as $level) {
+                $code = LocationCode::normalize($prefix.'-'.$module.'-'.$level);
+                $expectedCodes[$code] = true;
+            }
+        }
+
+        DB::transaction(function () use ($warehouseId, $prefix, $moduleFrom, $moduleTo, $levels, $expectedCodes, &$created, &$existing): void {
+            $now = now();
+            $storedCodes = Location::query()
+                ->where('warehouse_id', $warehouseId)
+                ->lockForUpdate()
+                ->pluck('code')
+                ->all();
+            $knownCodes = [];
+
+            foreach ($storedCodes as $storedCode) {
+                $normalizedCode = LocationCode::normalize($storedCode);
+                $identity = $this->matrixIdentity($normalizedCode);
+
+                if (isset($expectedCodes[$identity]) && $normalizedCode !== $identity) {
+                    throw ValidationException::withMessages([
+                        'prefix' => 'Existe una variante no canonica de '.$identity.' en el almacen. Revisala antes de crear la matriz.',
+                    ]);
+                }
+
+                $knownCodes[$identity] = true;
+            }
+
+            for ($module = $moduleFrom; $module <= $moduleTo; $module++) {
+                foreach ($levels as $level) {
+                    $code = LocationCode::normalize($prefix.'-'.$module.'-'.$level);
+
+                    if (isset($knownCodes[$code])) {
+                        $existing++;
+
+                        continue;
+                    }
+
+                    $payload = $this->payload(
+                        warehouseId: $warehouseId,
+                        type: 'libre',
+                        code: $code,
+                        aisle: $prefix,
+                        rack: (string) $module,
+                        level: $level,
+                        active: true,
+                    );
+                    $inserted = Location::query()->insertOrIgnore([
+                        ...$payload,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+
+                    if ($inserted === 1) {
+                        $created++;
+                    } else {
+                        $existing++;
+                    }
+
+                    $knownCodes[$code] = true;
+                }
+            }
+        });
+
+        return [
+            'created' => $created,
+            'existing' => $existing,
+            'total' => $created + $existing,
+        ];
+    }
+
     public function normalizeType(?string $type): string
     {
         $normalized = str_replace(' ', '', Str::ascii(mb_strtolower(trim((string) $type))));
 
         return array_key_exists($normalized, $this->typeOptions()) ? $normalized : 'libre';
+    }
+
+    private function matrixIdentity(mixed $value): string
+    {
+        $code = LocationCode::normalize($value);
+        $code = str_replace(['–', '—', '‑', '−'], '-', $code);
+
+        return preg_replace('/\s*-\s*/u', '-', $code) ?? $code;
     }
 
     public function normalizeCode(string $type, mixed $code): string

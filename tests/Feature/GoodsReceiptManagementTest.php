@@ -24,6 +24,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -189,6 +190,145 @@ class GoodsReceiptManagementTest extends TestCase
             ->assertSee('Cami&oacute;n propio', false)
             ->assertSee('Formatos admitidos: PDF, JPG, JPEG o PNG. Tamaño máximo: 50 MB.')
             ->assertSee('Si vas a interpretar un albaran con IA, puedes dejar las lineas vacias.');
+    }
+
+    public function test_goods_receipt_creation_replay_is_idempotent_for_header_lines_document_and_audit(): void
+    {
+        Storage::fake('local');
+        $this->seed(RoleSeeder::class);
+
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        [$client, $supplier, $location] = $this->makeReceiptContext();
+        $form = $this->actingAs($user)
+            ->get(route('goods-receipts.create'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/name="submission_token" value="[0-9a-f-]{36}"/',
+            $form,
+        );
+
+        $submissionToken = (string) Str::uuid();
+        $payload = [
+            'submission_token' => $submissionToken,
+            'client_id' => $client->id,
+            'supplier_id' => $supplier->id,
+            'receipt_number' => 'ALB-IDEMPOTENTE-001',
+            'received_at' => '2026-12-01',
+            'document' => UploadedFile::fake()->create('primer-albaran.pdf', 12, 'application/pdf'),
+            'lines' => [[
+                'item_id' => '',
+                'sku' => 'SKU-IDEMPOTENTE-001',
+                'description' => 'Articulo idempotente',
+                'lot' => 'LOTE-IDEMPOTENTE',
+                'quantity_units' => 300,
+                'units_per_pallet' => 100,
+                'pallet_count' => 3,
+                'location_id' => $location->id,
+            ]],
+        ];
+
+        $this->actingAs($user)
+            ->post(route('goods-receipts.store'), $payload)
+            ->assertRedirect();
+
+        $receipt = GoodsReceipt::query()->sole();
+        $storedDocumentPath = $receipt->document_path;
+
+        $replayPayload = $payload;
+        $replayPayload['receipt_number'] = 'ALB-NO-DEBE-SUSTITUIR';
+        $replayPayload['document'] = UploadedFile::fake()->create('segundo-albaran.pdf', 12, 'application/pdf');
+        $replayPayload['lines'][0]['quantity_units'] = 400;
+        $replayPayload['lines'][0]['pallet_count'] = 4;
+
+        $this->actingAs($user)
+            ->post(route('goods-receipts.store'), $replayPayload)
+            ->assertRedirect(route('goods-receipts.show', $receipt))
+            ->assertSessionHas('status', 'La entrada ya se habia creado. Se ha recuperado la existente sin duplicarla.');
+
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('goods_receipt_lines', 1);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'goods_receipt_created')->count());
+        $this->assertSame(1, DB::table('items')->where('sku', 'SKU-IDEMPOTENTE-001')->count());
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame('ALB-IDEMPOTENTE-001', $receipt->fresh()->receipt_number);
+        $this->assertSame(300, $receipt->fresh()->lines()->sole()->quantity_units);
+        $this->assertSame($storedDocumentPath, $receipt->fresh()->document_path);
+        $this->assertCount(1, Storage::disk('local')->allFiles('goods-receipts'));
+        Storage::disk('local')->assertExists($storedDocumentPath);
+    }
+
+    public function test_goods_receipt_creation_allows_identical_business_data_with_different_submission_tokens(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        [$client, $supplier, $location] = $this->makeReceiptContext();
+        $payload = [
+            'client_id' => $client->id,
+            'supplier_id' => $supplier->id,
+            'receipt_number' => 'ALB-REAL-REPETIBLE',
+            'received_at' => '2026-12-01',
+            'lines' => [[
+                'item_id' => '',
+                'sku' => 'SKU-REAL-REPETIBLE',
+                'description' => 'Articulo para dos entradas reales',
+                'quantity_units' => 100,
+                'units_per_pallet' => 100,
+                'pallet_count' => 1,
+                'location_id' => $location->id,
+            ]],
+        ];
+
+        foreach ([(string) Str::uuid(), (string) Str::uuid()] as $submissionToken) {
+            $this->actingAs($user)
+                ->post(route('goods-receipts.store'), [
+                    ...$payload,
+                    'submission_token' => $submissionToken,
+                ])
+                ->assertRedirect();
+        }
+
+        $this->assertDatabaseCount('goods_receipts', 2);
+        $this->assertDatabaseCount('goods_receipt_lines', 2);
+        $this->assertSame(2, DB::table('audit_logs')->where('event', 'goods_receipt_created')->count());
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_goods_receipt_submission_token_is_scoped_to_creator(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $firstUser = $this->makeUserWithRole(Role::ALMACEN);
+        $secondUser = $this->makeUserWithRole(Role::ALMACEN);
+        [$client, $supplier, $location] = $this->makeReceiptContext();
+        $submissionToken = (string) Str::uuid();
+
+        foreach ([$firstUser, $secondUser] as $index => $user) {
+            $this->actingAs($user)
+                ->post(route('goods-receipts.store'), [
+                    'submission_token' => $submissionToken,
+                    'client_id' => $client->id,
+                    'supplier_id' => $supplier->id,
+                    'receipt_number' => 'ALB-CREADOR-'.($index + 1),
+                    'lines' => [[
+                        'item_id' => '',
+                        'sku' => 'SKU-CREADOR',
+                        'description' => 'Articulo compartido',
+                        'quantity_units' => 100,
+                        'units_per_pallet' => 100,
+                        'pallet_count' => 1,
+                        'location_id' => $location->id,
+                    ]],
+                ])
+                ->assertRedirect();
+        }
+
+        $this->assertDatabaseCount('goods_receipts', 2);
+        $this->assertSame(2, GoodsReceipt::query()->where('submission_token', $submissionToken)->count());
     }
 
     public function test_warehouse_can_record_a_client_visible_incident_when_creating_a_goods_receipt(): void

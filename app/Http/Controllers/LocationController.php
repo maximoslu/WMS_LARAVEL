@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CreateLocationMatrixRequest;
 use App\Http\Requests\CreateLocationRangeRequest;
 use App\Http\Requests\PurgeLocationsRequest;
 use App\Http\Requests\StoreLocationRequest;
@@ -123,6 +124,25 @@ class LocationController extends Controller
                 $result['created'],
                 $result['existing'],
                 $result['errors'],
+            ));
+    }
+
+    public function storeMatrix(CreateLocationMatrixRequest $request): RedirectResponse
+    {
+        $result = $this->catalog->createMatrix(
+            warehouseId: $request->warehouseId(),
+            prefix: $request->prefix(),
+            moduleFrom: $request->moduleFrom(),
+            moduleTo: $request->moduleTo(),
+            levels: $request->levels(),
+        );
+
+        return redirect()
+            ->route('locations.index', ['warehouse_id' => $request->warehouseId()])
+            ->with('status', sprintf(
+                'Matriz procesada: %d creadas, %d ya existentes.',
+                $result['created'],
+                $result['existing'],
             ));
     }
 

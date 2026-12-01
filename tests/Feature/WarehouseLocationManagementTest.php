@@ -428,6 +428,248 @@ class WarehouseLocationManagementTest extends TestCase
             ->assertSessionHasErrors('range_confirmation');
     }
 
+    public function test_location_matrix_creation_is_idempotent_and_preserves_existing_locations(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create([
+            'client_id' => null,
+            'code' => '23',
+            'name' => 'NAVE 23',
+        ]);
+        $existing = Location::factory()->inactive()->create([
+            'warehouse_id' => $warehouse->id,
+            'code' => 'CHI-4-C',
+            'name' => 'Registro existente',
+            'aisle' => 'ANTIGUO',
+            'rack' => 'X',
+            'level' => 'Z',
+        ]);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $payload = [
+            'warehouse_id' => $warehouse->id,
+            'prefix' => ' chi ',
+            'module_from' => 1,
+            'module_to' => 8,
+            'levels' => 'a, b, c, d, e',
+        ];
+
+        $this->actingAs($user)
+            ->post(route('locations.matrix.store'), $payload)
+            ->assertRedirect(route('locations.index', ['warehouse_id' => $warehouse->id]))
+            ->assertSessionHas('status', 'Matriz procesada: 39 creadas, 1 ya existentes.');
+
+        $expectedCodes = collect(range(1, 8))
+            ->flatMap(fn (int $module) => collect(range('A', 'E'))
+                ->map(fn (string $level): string => "CHI-{$module}-{$level}"))
+            ->all();
+        $actualCodes = Location::query()
+            ->where('warehouse_id', $warehouse->id)
+            ->where('code', 'like', 'CHI-%')
+            ->pluck('code')
+            ->all();
+
+        $this->assertCount(40, $actualCodes);
+        $this->assertEqualsCanonicalizing($expectedCodes, $actualCodes);
+        $this->assertDatabaseHas('locations', [
+            'warehouse_id' => $warehouse->id,
+            'code' => 'CHI-1-A',
+            'name' => 'CHI-1-A',
+            'zone' => null,
+            'aisle' => 'CHI',
+            'rack' => '1',
+            'level' => 'A',
+            'position' => null,
+            'active' => true,
+        ]);
+        $this->assertSame('Registro existente', $existing->fresh()->name);
+        $this->assertSame('ANTIGUO', $existing->fresh()->aisle);
+        $this->assertFalse($existing->fresh()->active);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->actingAs($user)
+            ->post(route('locations.matrix.store'), $payload)
+            ->assertRedirect(route('locations.index', ['warehouse_id' => $warehouse->id]))
+            ->assertSessionHas('status', 'Matriz procesada: 0 creadas, 40 ya existentes.');
+
+        $this->assertSame(40, Location::query()->where('warehouse_id', $warehouse->id)->count());
+        $this->assertSame('Registro existente', $existing->fresh()->name);
+        $this->assertSame('ANTIGUO', $existing->fresh()->aisle);
+        $this->assertFalse($existing->fresh()->active);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_location_matrix_creation_rejects_invalid_values(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['code' => '23', 'name' => 'NAVE 23']);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+
+        $this->actingAs($user)
+            ->from(route('locations.index'))
+            ->post(route('locations.matrix.store'), [
+                'warehouse_id' => $warehouse->id,
+                'prefix' => 'CHI / NORTE',
+                'module_from' => 1,
+                'module_to' => 8,
+                'levels' => '',
+            ])
+            ->assertRedirect(route('locations.index'))
+            ->assertSessionHasErrors(['prefix', 'levels']);
+
+        $this->actingAs($user)
+            ->from(route('locations.index'))
+            ->post(route('locations.matrix.store'), [
+                'warehouse_id' => $warehouse->id,
+                'prefix' => 'CHI',
+                'module_from' => 8,
+                'module_to' => 1,
+                'levels' => 'A, B',
+            ])
+            ->assertRedirect(route('locations.index'))
+            ->assertSessionHasErrors('module_to');
+
+        $this->actingAs($user)
+            ->from(route('locations.index'))
+            ->post(route('locations.matrix.store'), [
+                'warehouse_id' => $warehouse->id,
+                'prefix' => 'CHI',
+                'module_from' => 1,
+                'module_to' => 8,
+                'levels' => 'A, a',
+            ])
+            ->assertRedirect(route('locations.index'))
+            ->assertSessionHasErrors(['levels.0', 'levels.1']);
+
+        $this->assertSame(0, Location::query()->where('warehouse_id', $warehouse->id)->count());
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_location_matrix_creation_stops_before_semantic_duplicate(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['code' => '23', 'name' => 'NAVE 23']);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        Location::factory()->create([
+            'warehouse_id' => $warehouse->id,
+            'code' => 'CHI - 1 - A',
+        ]);
+
+        $this->actingAs($user)
+            ->from(route('locations.index'))
+            ->post(route('locations.matrix.store'), [
+                'warehouse_id' => $warehouse->id,
+                'prefix' => 'CHI',
+                'module_from' => 1,
+                'module_to' => 8,
+                'levels' => 'A, B, C, D, E',
+            ])
+            ->assertRedirect(route('locations.index'))
+            ->assertSessionHasErrors('prefix');
+
+        $this->assertSame(1, Location::query()->where('warehouse_id', $warehouse->id)->count());
+        $this->assertDatabaseMissing('locations', [
+            'warehouse_id' => $warehouse->id,
+            'code' => 'CHI-1-A',
+        ]);
+    }
+
+    public function test_client_cannot_create_location_matrix(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['code' => '23', 'name' => 'NAVE 23']);
+
+        $this->actingAs($this->makeUserWithRole(Role::CLIENTE))
+            ->post(route('locations.matrix.store'), [
+                'warehouse_id' => $warehouse->id,
+                'prefix' => 'CHI',
+                'module_from' => 1,
+                'module_to' => 8,
+                'levels' => 'A, B, C, D, E',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, Location::query()->where('warehouse_id', $warehouse->id)->count());
+    }
+
+    public function test_nave_23_chi_deployment_migration_creates_exact_matrix_idempotently(): void
+    {
+        $warehouse = Warehouse::factory()->create([
+            'client_id' => null,
+            'code' => '23',
+            'name' => 'NAVE 23',
+            'active' => true,
+        ]);
+        $receiptCount = GoodsReceipt::query()->count();
+        $receiptLineCount = GoodsReceiptLine::query()->count();
+        $stockCount = StockPallet::query()->count();
+        $movementCount = DB::table('inventory_movements')->count();
+        $migration = require database_path('migrations/2026_12_01_000002_create_chi_locations_in_warehouse_23.php');
+
+        $migration->up();
+        $migration->up();
+
+        $locations = Location::query()
+            ->where('warehouse_id', $warehouse->id)
+            ->where('code', 'like', 'CHI-%')
+            ->get();
+
+        $this->assertCount(40, $locations);
+        $this->assertSame(40, $locations->pluck('code')->unique()->count());
+        $this->assertTrue($locations->every(fn (Location $location): bool => $location->active));
+
+        foreach (range(1, 8) as $rack) {
+            foreach (range('A', 'E') as $level) {
+                $this->assertDatabaseHas('locations', [
+                    'warehouse_id' => $warehouse->id,
+                    'code' => "CHI-{$rack}-{$level}",
+                    'name' => "CHI-{$rack}-{$level}",
+                    'aisle' => 'CHI',
+                    'rack' => (string) $rack,
+                    'level' => $level,
+                    'active' => true,
+                ]);
+            }
+        }
+
+        $this->assertSame($receiptCount, GoodsReceipt::query()->count());
+        $this->assertSame($receiptLineCount, GoodsReceiptLine::query()->count());
+        $this->assertSame($stockCount, StockPallet::query()->count());
+        $this->assertSame($movementCount, DB::table('inventory_movements')->count());
+    }
+
+    public function test_nave_23_chi_deployment_migration_stops_on_semantic_duplicate(): void
+    {
+        $warehouse = Warehouse::factory()->create([
+            'client_id' => null,
+            'code' => '23',
+            'name' => 'NAVE 23',
+            'active' => true,
+        ]);
+        Location::factory()->create([
+            'warehouse_id' => $warehouse->id,
+            'code' => 'CHI - 1 - A',
+        ]);
+        $migration = require database_path('migrations/2026_12_01_000002_create_chi_locations_in_warehouse_23.php');
+
+        try {
+            $migration->up();
+            $this->fail('La migracion debia detenerse ante una variante semantica de CHI-1-A.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('variante no canonica de CHI-1-A', $exception->getMessage());
+        }
+
+        $this->assertSame(1, Location::query()->where('warehouse_id', $warehouse->id)->count());
+        $this->assertDatabaseHas('locations', [
+            'warehouse_id' => $warehouse->id,
+            'code' => 'CHI - 1 - A',
+        ]);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_locations_accept_free_and_prefixed_operational_codes(): void
     {
         $this->seedBaseData();
