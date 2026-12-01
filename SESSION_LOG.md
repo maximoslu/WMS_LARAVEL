@@ -4,6 +4,20 @@ Registro manual de sesiones de trabajo con asistencia de IA (ChatGPT / Claude Co
 
 ---
 
+## 2026-12-01 - MATRIZ CHI EN NAVE 23 E IDEMPOTENCIA DE ENTRADAS
+
+**Peticion operativa:** en el PC del trabajo se solicito crear en `23 / NAVE 23` una estanteria denominada `CHI`, con ocho modulos y cinco alturas de `A` (abajo) a `E` (arriba). El resultado exacto son 40 ubicaciones, desde `CHI-1-A` hasta `CHI-8-E`. Cada codigo representa un hueco fisico completo; no se ha creado una posicion por palet ni un limite de tres palets. Varias unidades o palets pueden compartir una misma ubicacion conforme al modelo de stock existente.
+
+**Alta segura e idempotente:** la migracion `2026_12_01_000002_create_chi_locations_in_warehouse_23.php` busca de forma univoca el almacen activo con codigo `23` y nombre normalizado `NAVE 23`, bloquea sus ubicaciones y crea solo los codigos exactos que falten. Antes de insertar aborta si encuentra variantes semanticas, duplicados, codigos `CHI` inesperados o una ubicacion esperada inactiva. Al finalizar exige verificar las 40 ubicaciones activas. No crea ni modifica entradas, lineas, stock o movimientos; su rollback no borra ubicaciones operativas. Se anade tambien un formulario generico de matrices al maestro de ubicaciones, con normalizacion, limite de 1.000 registros, transaccion, bloqueo e insercion tolerante a concurrencia.
+
+**Duplicacion de entradas:** se verificaron las protecciones historicas de normalizacion de ubicaciones, confirmacion de entradas, consolidacion de stock y bloqueos concurrentes. Quedaba un riesgo residual en el primer `POST` de una entrada: un doble clic o reintento podia crear dos borradores. Se incorpora `goods_receipts.submission_token` y una unicidad de base de datos por `created_by + submission_token`. El formulario genera un UUID por intento; el controlador bloquea al usuario creador, recupera una entrada ya creada antes de almacenar documentos o lineas y conserva la primera escritura. Un reintento no vuelve a crear cabecera, lineas, articulo, documento ni auditoria. Tokens distintos siguen permitiendo dos entradas reales identicas y el mismo token puede ser usado por creadores distintos.
+
+**Cobertura:** se probaron la matriz exacta `8 x 5`, repeticion idempotente, preservacion de registros existentes, rechazo de variantes como `CHI - 1 - A`, permisos, ausencia de cambios en stock/movimientos, ejecucion doble de la migracion y recuperacion de reintentos de entradas con documento. Se corrigio una expectativa obsoleta de notificaciones para reflejar los canales `database` y `mail` que ya usa el servicio.
+
+**Validacion:** suite completa **1.042 passed, 6.767 assertions**; `WarehouseLocationManagementTest` 30 tests; `MerchandiseRequestNotificationTest` 12 tests y 52 assertions; `npm run build`, sintaxis PHP, Pint sobre los 11 archivos PHP afectados y `git diff --check`: OK.
+
+**Publicacion y produccion:** el cambio funcional se publico mediante push normal a `origin/main` en el commit `22fec37` (`fix: make receipt creation idempotent and add CHI locations`). El despliegue configurado en Forge debe ejecutar `php artisan migrate --force`, que aplica tanto la nueva restriccion de entradas como el alta CHI. Desde este entorno, `wms.maximosl.com` y la API de estados de GitHub devuelven bloqueo de proxy/tunel `403`, por lo que no se ha podido confirmar autenticadamente la ejecucion de Forge ni consultar en produccion las 40 filas. No debe confundirse el push verificado con un despliegue productivo verificado.
+
 ## 2026-10-08 - INCIDENCIAS COMUNICABLES EN ENTRADAS
 
 **Necesidad y alcance:** almacén puede registrar una incidencia concreta al crear o editar una entrada, sin alterar líneas, stock, confirmación, documentos ni el flujo de albaranes. Se mantienen las notas operativas generales y se añade un dato independiente, opcional y explícitamente comunicable al cliente.
