@@ -4,6 +4,20 @@ Registro manual de sesiones de trabajo con asistencia de IA (ChatGPT / Claude Co
 
 ---
 
+## 2026-12-02 - REPARTO DE PALETS DE UNA PARTIDA ENTRE UBICACIONES
+
+**Contexto y necesidad:** desde el PC del trabajo, al reubicar una partida de TI AUTOMOTIVE con cinco palets, la pantalla solo permitia cambiar la ubicacion de la partida completa. La operativa real necesita poder indicar cuantos palets completos van a cada hueco, incluido el caso de cinco palets repartidos en cinco ubicaciones, sin crear entradas o salidas ni alterar el stock total.
+
+**Solucion:** `Stock > Reubicar` ofrece ahora dos modos. `Repartir palets completos` permite añadir hasta 50 filas de ubicacion y cantidad; los palets no asignados permanecen en origen y los picos tampoco se mueven. `Mover partida completa` conserva el comportamiento anterior para trasladar juntos palets y picos a una sola ubicacion. Si se reparte todo, la partida origen queda a cero e inactiva y se crean partidas activas independientes por destino. Si ya existe una partida compatible en un destino, se acumula en ella en vez de duplicarla.
+
+**Integridad y trazabilidad:** el servidor exige cantidades enteras positivas, destinos distintos y canonicos compatibles con el cliente, rechaza la ubicacion origen y no permite superar los palets completos disponibles. La operacion se ejecuta en una transaccion con bloqueos deterministas de identidades, ubicaciones y partida; vuelve a comprobar el estado dentro de la transaccion y conserva exactamente unidades, palets y picos. Cada destino genera un movimiento `transfer` con delta cero y origen/destino explicitos; todo el reparto comparte correlacion y una auditoria `stock_batch_split_relocated`. El boton se bloquea al enviar para evitar dobles clics.
+
+**Cobertura:** se prueba el caso exacto 5 palets / 5 ubicaciones, reparto parcial conservando dos palets y un pico en origen, acumulacion segura en destino existente, exceso de cantidad, destinos repetidos, intento de usar el origen, permisos, multicliente, ubicaciones duplicadas historicas, inventarios fisicos, operaciones diarias, regularizaciones y vista de stock. El modo completo anterior mantiene su contrato.
+
+**Validacion:** `StockRelocationTest` **18 passed, 145 assertions**; regresion relacionada de reubicacion, inventario, operaciones diarias, regularizacion y stock **133 passed, 1.114 assertions**; suite completa **1.047 passed, 6.824 assertions**. `npm run build`, Pint focalizado y `git diff --check`: OK. No se necesita migracion.
+
+**Publicacion:** cambio funcional publicado mediante push normal a `origin/main` en `bf6fb34` (`feat: split stock pallets across locations`). El push puede activar Forge, pero produccion solo puede darse por validada tras comprobar autenticadamente la nueva pantalla y realizar un reparto controlado. La comprobacion HTTPS desde este entorno vuelve a quedar bloqueada por el tunel corporativo con `403`; no se modifico ninguna partida real durante el desarrollo o las pruebas.
+
 ## 2026-12-01 - MATRIZ CHI EN NAVE 23 E IDEMPOTENCIA DE ENTRADAS
 
 **Peticion operativa:** en el PC del trabajo se solicito crear en `23 / NAVE 23` una estanteria denominada `CHI`, con ocho modulos y cinco alturas de `A` (abajo) a `E` (arriba). El resultado exacto son 40 ubicaciones, desde `CHI-1-A` hasta `CHI-8-E`. Cada codigo representa un hueco fisico completo; no se ha creado una posicion por palet ni un limite de tres palets. Varias unidades o palets pueden compartir una misma ubicacion conforme al modelo de stock existente.
