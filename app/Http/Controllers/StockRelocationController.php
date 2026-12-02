@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class StockRelocationController extends Controller
@@ -51,6 +52,15 @@ class StockRelocationController extends Controller
     }
 
     public function store(StoreStockRelocationRequest $request): RedirectResponse
+    {
+        if ($request->isSplit()) {
+            return $this->storeSplit($request);
+        }
+
+        return $this->storeWhole($request);
+    }
+
+    private function storeWhole(StoreStockRelocationRequest $request): RedirectResponse
     {
         $stockPallet = null;
         $destination = null;
@@ -119,6 +129,160 @@ class StockRelocationController extends Controller
                 'destination_location_id' => $destination?->id,
             ])
             ->with('status', 'Stock reubicado correctamente. Solo se ha cambiado la ubicacion fisica.');
+    }
+
+    private function storeSplit(StoreStockRelocationRequest $request): RedirectResponse
+    {
+        $result = DB::transaction(function () use ($request): array {
+            $requestedAllocations = $request->allocations();
+            $locations = Location::query()
+                ->with('warehouse')
+                ->whereIn('id', collect($requestedAllocations)->pluck('location_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $allocations = collect($requestedAllocations)
+                ->map(function (array $allocation, int $index) use ($locations, $request): array {
+                    $location = $locations->get($allocation['location_id']);
+
+                    if (! $location instanceof Location) {
+                        throw ValidationException::withMessages([
+                            "allocations.{$index}.location_id" => 'La ubicacion destino ya no esta disponible.',
+                        ]);
+                    }
+
+                    if (! $this->locations->isLocationCompatibleWithClient($location, $request->clientId())) {
+                        throw ValidationException::withMessages([
+                            "allocations.{$index}.location_id" => 'La ubicacion destino ya no es compatible con el cliente.',
+                        ]);
+                    }
+
+                    return [
+                        'location' => $location,
+                        'pallets' => $allocation['pallets'],
+                        'error_key' => "allocations.{$index}.location_id",
+                    ];
+                })
+                ->all();
+            $split = $this->relocations->splitFullPallets($request->stockPalletId(), $allocations);
+            $correlationId = $this->audit->correlationId();
+            $source = $split['source'];
+
+            foreach ($split['transfers'] as $index => $transfer) {
+                $before = $this->transferSnapshot(
+                    stockPallet: $source,
+                    units: $transfer['units'],
+                    pallets: $transfer['pallets'],
+                    warehouseId: $split['origin_warehouse_id'],
+                    locationId: $split['origin_location_id'],
+                );
+                $after = $this->transferSnapshot(
+                    stockPallet: $transfer['stock_pallet'],
+                    units: $transfer['units'],
+                    pallets: $transfer['pallets'],
+                    warehouseId: $transfer['location']->warehouse_id,
+                    locationId: $transfer['location']->id,
+                );
+
+                $this->movements->record(
+                    before: $before,
+                    after: $after,
+                    movementType: InventoryMovement::TRANSFER,
+                    idempotencyKey: "stock-relocation-split:{$source->id}:{$transfer['location']->id}:{$index}:{$correlationId}",
+                    correlationId: $correlationId,
+                    source: $source,
+                    user: $request->user(),
+                    metadata: [
+                        'reason' => 'Reparto operativo de palets completos entre ubicaciones.',
+                        'source_stock_pallet_id' => $source->id,
+                        'destination_stock_pallet_id' => $transfer['stock_pallet']->id,
+                        'pallets_moved' => $transfer['pallets'],
+                        'units_moved' => $transfer['units'],
+                    ],
+                );
+            }
+
+            $allocationSummary = collect($split['transfers'])
+                ->map(fn (array $transfer): array => [
+                    'location_id' => (int) $transfer['location']->id,
+                    'location_code' => $transfer['location']->code,
+                    'stock_pallet_id' => (int) $transfer['stock_pallet']->id,
+                    'pallets' => $transfer['pallets'],
+                    'units' => $transfer['units'],
+                ])
+                ->all();
+
+            $this->audit->record(
+                event: 'stock_batch_split_relocated',
+                module: 'stock',
+                description: 'Partida de stock repartida por palets completos entre varias ubicaciones.',
+                auditable: $source,
+                user: $request->user(),
+                clientId: $source->client_id,
+                oldValues: $split['source_before'],
+                newValues: [
+                    ...$source->only([
+                        'location_id',
+                        'location_text',
+                        'quantity_units',
+                        'full_pallets',
+                        'peaks_count',
+                        'warehouse_pallets',
+                        'active',
+                    ]),
+                    'allocations' => $allocationSummary,
+                ],
+                metadata: [
+                    'item_id' => $source->item_id,
+                    'sku' => $source->item?->sku,
+                    'lot' => $source->lot,
+                    'pallets_moved' => collect($split['transfers'])->sum('pallets'),
+                    'destination_count' => count($split['transfers']),
+                ],
+                correlationId: $correlationId,
+                severity: 'important',
+            );
+
+            return $split;
+        }, 3);
+
+        $palletsMoved = collect($result['transfers'])->sum('pallets');
+        $destinationCount = count($result['transfers']);
+
+        return redirect()
+            ->route('stock.relocations.create', [
+                'client_id' => $request->clientId(),
+                'item_id' => $request->itemId(),
+            ])
+            ->with(
+                'status',
+                sprintf(
+                    'Reubicacion repartida correctamente: %d palets en %d ubicaciones. El stock total no ha cambiado.',
+                    $palletsMoved,
+                    $destinationCount,
+                ),
+            );
+    }
+
+    /** @return array<string, mixed> */
+    private function transferSnapshot(
+        StockPallet $stockPallet,
+        int $units,
+        int $pallets,
+        ?int $warehouseId,
+        ?int $locationId,
+    ): array {
+        return [
+            ...$this->movements->snapshot($stockPallet),
+            'warehouse_id' => $warehouseId,
+            'location_id' => $locationId,
+            'units' => $units,
+            'full_pallets' => $pallets,
+            'warehouse_pallets' => $pallets,
+            'peaks' => array_fill(0, StockPallet::MAX_PEAK_COLUMNS, 0),
+            'active' => true,
+        ];
     }
 
     /** @return Collection<int, Client> */

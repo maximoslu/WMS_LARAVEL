@@ -12,6 +12,12 @@ use Illuminate\Validation\Validator;
 
 class StoreStockRelocationRequest extends FormRequest
 {
+    public const MODE_SPLIT = 'split';
+
+    public const MODE_WHOLE = 'whole';
+
+    public const MAX_DESTINATIONS = 50;
+
     public function authorize(): bool
     {
         return $this->user()?->canAccessRole(Role::ALMACEN) ?? false;
@@ -19,11 +25,27 @@ class StoreStockRelocationRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $allocations = collect(is_array($this->input('allocations')) ? $this->input('allocations') : [])
+            ->map(fn (mixed $allocation): array => [
+                'location_id' => $this->normalizeInteger(is_array($allocation) ? ($allocation['location_id'] ?? null) : null),
+                'pallets' => $this->normalizeInteger(is_array($allocation) ? ($allocation['pallets'] ?? null) : null),
+            ])
+            ->filter(fn (array $allocation): bool => $allocation['location_id'] !== null || $allocation['pallets'] !== null)
+            ->values()
+            ->all();
+        $mode = $this->input('relocation_mode');
+
+        if ($mode === null || $mode === '') {
+            $mode = $allocations !== [] ? self::MODE_SPLIT : self::MODE_WHOLE;
+        }
+
         $this->merge([
             'client_id' => $this->normalizeInteger($this->input('client_id')),
             'item_id' => $this->normalizeInteger($this->input('item_id')),
             'stock_pallet_id' => $this->normalizeInteger($this->input('stock_pallet_id')),
             'destination_location_id' => $this->normalizeInteger($this->input('destination_location_id')),
+            'relocation_mode' => $mode,
+            'allocations' => $allocations,
         ]);
     }
 
@@ -33,7 +55,11 @@ class StoreStockRelocationRequest extends FormRequest
             'client_id' => ['required', 'integer', 'exists:clients,id'],
             'item_id' => ['required', 'integer', 'exists:items,id'],
             'stock_pallet_id' => ['required', 'integer', 'exists:stock_pallets,id'],
-            'destination_location_id' => ['required', 'integer', 'exists:locations,id'],
+            'relocation_mode' => ['required', 'in:'.implode(',', [self::MODE_SPLIT, self::MODE_WHOLE])],
+            'destination_location_id' => ['exclude_unless:relocation_mode,'.self::MODE_WHOLE, 'required', 'integer', 'exists:locations,id'],
+            'allocations' => ['exclude_unless:relocation_mode,'.self::MODE_SPLIT, 'required', 'array', 'min:1', 'max:'.self::MAX_DESTINATIONS],
+            'allocations.*.location_id' => ['required', 'integer', 'distinct', 'exists:locations,id'],
+            'allocations.*.pallets' => ['required', 'integer', 'min:1'],
         ];
     }
 
@@ -50,11 +76,6 @@ class StoreStockRelocationRequest extends FormRequest
                 ->with(['item', 'location.warehouse'])
                 ->whereKey($this->integer('stock_pallet_id'))
                 ->first();
-            $destination = Location::query()
-                ->with('warehouse')
-                ->whereKey($this->integer('destination_location_id'))
-                ->first();
-
             if (! $stockPallet instanceof StockPallet) {
                 return;
             }
@@ -66,6 +87,17 @@ class StoreStockRelocationRequest extends FormRequest
             if (! (bool) $stockPallet->active || ! $this->hasPhysicalStock($stockPallet)) {
                 $validator->errors()->add('stock_pallet_id', 'La partida seleccionada no tiene stock fisico activo para reubicar.');
             }
+
+            if ($this->isSplit()) {
+                $this->validateSplit($validator, $stockPallet, $clientId);
+
+                return;
+            }
+
+            $destination = Location::query()
+                ->with('warehouse')
+                ->whereKey($this->integer('destination_location_id'))
+                ->first();
 
             if (! $destination instanceof Location) {
                 return;
@@ -109,6 +141,76 @@ class StoreStockRelocationRequest extends FormRequest
     public function destinationLocationId(): int
     {
         return $this->integer('destination_location_id');
+    }
+
+    public function isSplit(): bool
+    {
+        return $this->input('relocation_mode') === self::MODE_SPLIT;
+    }
+
+    /** @return list<array{location_id: int, pallets: int}> */
+    public function allocations(): array
+    {
+        return collect($this->input('allocations', []))
+            ->map(fn (array $allocation): array => [
+                'location_id' => (int) $allocation['location_id'],
+                'pallets' => (int) $allocation['pallets'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function validateSplit(Validator $validator, StockPallet $stockPallet, int $clientId): void
+    {
+        if ((int) $stockPallet->units_per_pallet <= 0 || (int) $stockPallet->full_pallets <= 0) {
+            $validator->errors()->add('allocations', 'La partida seleccionada no tiene palets completos divisibles para repartir.');
+
+            return;
+        }
+
+        $requestedPallets = collect($this->allocations())->sum('pallets');
+
+        if ($requestedPallets > (int) $stockPallet->full_pallets) {
+            $validator->errors()->add(
+                'allocations',
+                'No puedes reubicar mas de '.(int) $stockPallet->full_pallets.' palets completos de esta partida.',
+            );
+        }
+
+        $locations = Location::query()
+            ->with('warehouse')
+            ->whereIn('id', collect($this->allocations())->pluck('location_id'))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($this->allocations() as $index => $allocation) {
+            $errorKey = "allocations.{$index}.location_id";
+            $destination = $locations->get($allocation['location_id']);
+
+            if (! $destination instanceof Location) {
+                continue;
+            }
+
+            if (! app(LocationIntegrityService::class)->isLocationCompatibleWithClient($destination, $clientId)) {
+                $validator->errors()->add($errorKey, 'La ubicación destino debe ser canónica, estar activa y pertenecer a un almacén compatible con el cliente.');
+
+                continue;
+            }
+
+            if ((int) $stockPallet->location_id === (int) $destination->id) {
+                $validator->errors()->add($errorKey, 'No añadas la ubicación actual: los palets no repartidos ya permanecen en ella.');
+
+                continue;
+            }
+
+            if (
+                $stockPallet->location instanceof Location
+                && (int) $stockPallet->location->warehouse_id === (int) $destination->warehouse_id
+                && LocationCode::normalize($stockPallet->location->code) === LocationCode::normalize($destination->code)
+            ) {
+                $validator->errors()->add($errorKey, 'No añadas la ubicación actual: los palets no repartidos ya permanecen en ella.');
+            }
+        }
     }
 
     private function normalizeInteger(mixed $value): ?int

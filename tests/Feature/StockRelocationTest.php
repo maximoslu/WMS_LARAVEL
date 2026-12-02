@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\InventoryMovement;
 use App\Models\Item;
@@ -105,6 +106,255 @@ class StockRelocationTest extends TestCase
         $this->assertSame(0, $movement->units_delta);
         $this->assertSame(0, $movement->full_pallets_delta);
         $this->assertSame('0.00', (string) $movement->warehouse_pallets_delta);
+    }
+
+    public function test_internal_user_can_split_five_pallets_into_five_locations_without_changing_total_stock(): void
+    {
+        [$client, $item, $stockPallet, $source] = $this->stockFixture([
+            'lot' => 'LOT-CINCO-HUECOS',
+            'quantity_units' => 500,
+            'units_per_pallet' => 100,
+            'full_pallets' => 5,
+            'peaks_count' => 0,
+            'warehouse_pallets' => 5,
+        ]);
+        $destinations = collect(range(1, 5))
+            ->map(fn (int $number): Location => $this->locationForClient($client, 'CHI-1-'.chr(64 + $number)));
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->post(route('stock.relocations.store'), [
+                'client_id' => $client->id,
+                'item_id' => $item->id,
+                'stock_pallet_id' => $stockPallet->id,
+                'relocation_mode' => 'split',
+                'allocations' => $destinations
+                    ->map(fn (Location $location): array => [
+                        'location_id' => $location->id,
+                        'pallets' => 1,
+                    ])
+                    ->all(),
+            ])
+            ->assertRedirect(route('stock.relocations.create', [
+                'client_id' => $client->id,
+                'item_id' => $item->id,
+            ]))
+            ->assertSessionHas('status', 'Reubicacion repartida correctamente: 5 palets en 5 ubicaciones. El stock total no ha cambiado.');
+
+        $sourceStock = $stockPallet->fresh();
+        $this->assertSame(0, $sourceStock->quantity_units);
+        $this->assertSame(0, $sourceStock->full_pallets);
+        $this->assertFalse($sourceStock->active);
+
+        foreach ($destinations as $destination) {
+            $this->assertDatabaseHas('stock_pallets', [
+                'client_id' => $client->id,
+                'item_id' => $item->id,
+                'location_id' => $destination->id,
+                'lot' => 'LOT-CINCO-HUECOS',
+                'quantity_units' => 100,
+                'units_per_pallet' => 100,
+                'full_pallets' => 1,
+                'active' => true,
+            ]);
+        }
+
+        $activeStock = StockPallet::query()
+            ->where('item_id', $item->id)
+            ->where('active', true)
+            ->get();
+        $this->assertSame(500, $activeStock->sum('quantity_units'));
+        $this->assertSame(5, $activeStock->sum('full_pallets'));
+        $this->assertSame(5, $activeStock->count());
+
+        $movements = InventoryMovement::query()
+            ->where('movement_type', InventoryMovement::TRANSFER)
+            ->orderBy('id')
+            ->get();
+        $this->assertCount(5, $movements);
+        $this->assertSame(1, $movements->pluck('correlation_id')->unique()->count());
+        $this->assertTrue($movements->every(fn (InventoryMovement $movement): bool => (int) $movement->from_location_id === (int) $source->id
+            && (int) $movement->units_delta === 0
+            && (int) $movement->full_pallets_delta === 0
+            && (float) $movement->warehouse_pallets_delta === 0.0
+        ));
+        $this->assertEqualsCanonicalizing(
+            $destinations->pluck('id')->all(),
+            $movements->pluck('to_location_id')->all(),
+        );
+        $this->assertSame(1, AuditLog::query()->where('event', 'stock_batch_split_relocated')->count());
+    }
+
+    public function test_partial_split_leaves_unassigned_pallets_and_peaks_at_source(): void
+    {
+        [$client, $item, $stockPallet, $source, $firstDestination] = $this->stockFixture([
+            'lot' => 'LOT-PARCIAL',
+            'quantity_units' => 525,
+            'units_per_pallet' => 100,
+            'full_pallets' => 5,
+            'peaks_count' => 1,
+            'warehouse_pallets' => 6,
+            'peak_1' => 25,
+        ]);
+        $secondDestination = $this->locationForClient($client, 'CHI-PARCIAL-2');
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->post(route('stock.relocations.store'), [
+                'client_id' => $client->id,
+                'item_id' => $item->id,
+                'stock_pallet_id' => $stockPallet->id,
+                'relocation_mode' => 'split',
+                'allocations' => [
+                    ['location_id' => $firstDestination->id, 'pallets' => 2],
+                    ['location_id' => $secondDestination->id, 'pallets' => 1],
+                ],
+            ])
+            ->assertRedirect();
+
+        $sourceStock = $stockPallet->fresh();
+        $this->assertTrue($sourceStock->active);
+        $this->assertSame($source->id, $sourceStock->location_id);
+        $this->assertSame(225, $sourceStock->quantity_units);
+        $this->assertSame(2, $sourceStock->full_pallets);
+        $this->assertSame(1, $sourceStock->peaks_count);
+        $this->assertSame(25, $sourceStock->peak_1);
+        $this->assertSame('3.00', (string) $sourceStock->warehouse_pallets);
+
+        $this->assertDatabaseHas('stock_pallets', [
+            'item_id' => $item->id,
+            'location_id' => $firstDestination->id,
+            'quantity_units' => 200,
+            'full_pallets' => 2,
+        ]);
+        $this->assertDatabaseHas('stock_pallets', [
+            'item_id' => $item->id,
+            'location_id' => $secondDestination->id,
+            'quantity_units' => 100,
+            'full_pallets' => 1,
+        ]);
+
+        $activeStock = StockPallet::query()->where('item_id', $item->id)->where('active', true)->get();
+        $this->assertSame(525, $activeStock->sum('quantity_units'));
+        $this->assertSame(5, $activeStock->sum('full_pallets'));
+        $this->assertSame(1, $activeStock->sum('peaks_count'));
+        $this->assertSame(2, InventoryMovement::query()->where('movement_type', InventoryMovement::TRANSFER)->count());
+    }
+
+    public function test_split_merges_into_an_existing_compatible_destination_batch(): void
+    {
+        [$client, $item, $stockPallet, , $destination] = $this->stockFixture([
+            'lot' => 'LOT-MERGE-DESTINO',
+            'quantity_units' => 500,
+            'units_per_pallet' => 100,
+            'full_pallets' => 5,
+            'warehouse_pallets' => 5,
+        ]);
+        $destinationStock = StockPallet::factory()->create([
+            'client_id' => $client->id,
+            'item_id' => $item->id,
+            'location_id' => $destination->id,
+            'lot' => 'LOT-MERGE-DESTINO',
+            'quantity_units' => 200,
+            'units_per_pallet' => 100,
+            'full_pallets' => 2,
+            'peaks_count' => 0,
+            'warehouse_pallets' => 2,
+            'peak_1' => 0,
+            'status' => $stockPallet->status,
+            'stock_category' => $stockPallet->stock_category,
+            'active' => true,
+        ]);
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->post(route('stock.relocations.store'), [
+                'client_id' => $client->id,
+                'item_id' => $item->id,
+                'stock_pallet_id' => $stockPallet->id,
+                'relocation_mode' => 'split',
+                'allocations' => [
+                    ['location_id' => $destination->id, 'pallets' => 2],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(300, $stockPallet->fresh()->quantity_units);
+        $this->assertSame(3, $stockPallet->fresh()->full_pallets);
+        $this->assertSame(400, $destinationStock->fresh()->quantity_units);
+        $this->assertSame(4, $destinationStock->fresh()->full_pallets);
+        $this->assertSame(1, StockPallet::query()
+            ->where('item_id', $item->id)
+            ->where('location_id', $destination->id)
+            ->where('active', true)
+            ->count());
+        $this->assertSame(700, StockPallet::query()->where('item_id', $item->id)->where('active', true)->sum('quantity_units'));
+    }
+
+    public function test_split_rejects_more_pallets_than_available_duplicate_destinations_and_source_location(): void
+    {
+        [$client, $item, $stockPallet, $source, $destination] = $this->stockFixture([
+            'quantity_units' => 500,
+            'units_per_pallet' => 100,
+            'full_pallets' => 5,
+            'warehouse_pallets' => 5,
+        ]);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $base = [
+            'client_id' => $client->id,
+            'item_id' => $item->id,
+            'stock_pallet_id' => $stockPallet->id,
+            'relocation_mode' => 'split',
+        ];
+
+        $this->actingAs($user)
+            ->post(route('stock.relocations.store'), [
+                ...$base,
+                'allocations' => [['location_id' => $destination->id, 'pallets' => 6]],
+            ])
+            ->assertSessionHasErrors('allocations');
+
+        $this->actingAs($user)
+            ->post(route('stock.relocations.store'), [
+                ...$base,
+                'allocations' => [
+                    ['location_id' => $destination->id, 'pallets' => 1],
+                    ['location_id' => $destination->id, 'pallets' => 1],
+                ],
+            ])
+            ->assertSessionHasErrors('allocations.1.location_id');
+
+        $this->actingAs($user)
+            ->post(route('stock.relocations.store'), [
+                ...$base,
+                'allocations' => [['location_id' => $source->id, 'pallets' => 1]],
+            ])
+            ->assertSessionHasErrors('allocations.0.location_id');
+
+        $this->assertSame(500, $stockPallet->fresh()->quantity_units);
+        $this->assertSame(5, $stockPallet->fresh()->full_pallets);
+        $this->assertSame(0, InventoryMovement::query()->where('movement_type', InventoryMovement::TRANSFER)->count());
+    }
+
+    public function test_relocation_screen_offers_multiple_destinations_and_preserves_whole_batch_mode(): void
+    {
+        [$client, $item, $stockPallet] = $this->stockFixture([
+            'quantity_units' => 500,
+            'units_per_pallet' => 100,
+            'full_pallets' => 5,
+        ]);
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->get(route('stock.relocations.create', [
+                'client_id' => $client->id,
+                'item_id' => $item->id,
+                'stock_pallet_id' => $stockPallet->id,
+            ]))
+            ->assertOk()
+            ->assertSee('Repartir palets completos')
+            ->assertSee('Añadir otro destino')
+            ->assertSee('Los palets que no asignes se quedan en la ubicacion actual.')
+            ->assertSee('name="allocations[0][location_id]"', false)
+            ->assertSee('name="allocations[0][pallets]"', false)
+            ->assertSee('data-full-pallets="5"', false)
+            ->assertSee('Mover partida completa');
     }
 
     public function test_relocation_rejects_a_compatible_batch_already_at_destination(): void
@@ -323,7 +573,7 @@ class StockRelocationTest extends TestCase
             ->assertSee('value="'.$canonicalDestination->id.'"', false)
             ->assertDontSee('value="'.$duplicateDestinationId.'"', false);
 
-        $this->assertSame(1, substr_count($response->getContent(), 'NAVE 38 - Calle 11'));
+        $this->assertSame(3, substr_count($response->getContent(), 'NAVE 38 - Calle 11'));
     }
 
     public function test_duplicate_non_canonical_destination_is_rejected_on_submit(): void
@@ -395,7 +645,7 @@ class StockRelocationTest extends TestCase
             ->getContent();
 
         $this->assertDoesNotMatchRegularExpression('/<option[^>]+value="'.$duplicateDestination->id.'"[^>]*>\s*NAVE 38 - Calle 15\s*<\/option>/s', $content);
-        $this->assertSame(1, substr_count($content, 'NAVE 38 - Calle 15'));
+        $this->assertSame(3, substr_count($content, 'NAVE 38 - Calle 15'));
 
         $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
             ->post(route('stock.relocations.store'), [

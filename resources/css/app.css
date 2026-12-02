@@ -16089,8 +16089,113 @@ body.brand-body.app-shell-body .wms-relocation-batch-meta span {
     white-space: nowrap;
 }
 
-body.brand-body.app-shell-body .wms-relocation-destination > .auth-field {
-    padding: 0.82rem 0.82rem 0;
+body.brand-body.app-shell-body .wms-relocation-mode-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.62rem;
+    padding: 0.82rem;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.58rem;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 0.72rem;
+    border: 1px solid var(--ops-border);
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-option:has(input:checked) {
+    border-color: rgba(15, 127, 147, 0.44);
+    background: #f4fafb;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-option input {
+    width: 1rem;
+    height: 1rem;
+    margin-top: 0.12rem;
+    accent-color: var(--brand-teal);
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-option span {
+    display: grid;
+    gap: 0.18rem;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-option strong,
+body.brand-body.app-shell-body .wms-relocation-split-note strong {
+    color: var(--ops-text);
+    font-size: 0.8rem;
+    font-weight: 900;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-option small,
+body.brand-body.app-shell-body .wms-relocation-split-note span {
+    color: var(--ops-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-panel {
+    display: grid;
+    gap: 0.62rem;
+    padding: 0 0.82rem;
+}
+
+body.brand-body.app-shell-body .wms-relocation-mode-panel[hidden] {
+    display: none;
+}
+
+body.brand-body.app-shell-body .wms-relocation-split-note {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.72rem;
+    padding: 0.64rem 0.7rem;
+    border: 1px solid rgba(15, 127, 147, 0.18);
+    border-radius: 8px;
+    background: #f4fafb;
+}
+
+body.brand-body.app-shell-body .wms-relocation-allocation-list {
+    display: grid;
+    gap: 0.5rem;
+}
+
+body.brand-body.app-shell-body .wms-relocation-allocation-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.18fr) auto;
+    gap: 0.58rem;
+    align-items: end;
+    padding: 0.62rem;
+    border: 1px solid var(--ops-border);
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+body.brand-body.app-shell-body .wms-relocation-pallet-field input {
+    text-align: center;
+}
+
+body.brand-body.app-shell-body .wms-relocation-allocation-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.72rem;
+}
+
+body.brand-body.app-shell-body .wms-relocation-allocation-actions p {
+    color: var(--ops-muted);
+    font-size: 0.76rem;
+    font-weight: 800;
+}
+
+body.brand-body.app-shell-body [data-allocation-total][data-invalid="true"] {
+    color: var(--danger-color, #b42318);
 }
 
 body.brand-body.app-shell-body .wms-relocation-confirm {
@@ -16309,6 +16414,8 @@ body.brand-body.app-shell-body .wms-location-form-actions {
     body.brand-body.app-shell-body .wms-relocation-filter-form,
     body.brand-body.app-shell-body .wms-relocation-summary,
     body.brand-body.app-shell-body .wms-relocation-selected-grid,
+    body.brand-body.app-shell-body .wms-relocation-mode-grid,
+    body.brand-body.app-shell-body .wms-relocation-allocation-row,
     body.brand-body.app-shell-body .wms-location-filter-form,
     body.brand-body.app-shell-body .wms-location-range-form,
     body.brand-body.app-shell-body .wms-danger-zone-grid {
@@ -16337,6 +16444,12 @@ body.brand-body.app-shell-body .wms-location-form-actions {
 
     body.brand-body.app-shell-body .wms-relocation-batch-meta {
         grid-column: 1 / -1;
+    }
+
+    body.brand-body.app-shell-body .wms-relocation-split-note,
+    body.brand-body.app-shell-body .wms-relocation-allocation-actions {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
 

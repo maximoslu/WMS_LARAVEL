@@ -36,6 +36,12 @@ class StockBatchRelocationService
             ]);
         }
 
+        if (! (bool) $stockPallet->active) {
+            throw ValidationException::withMessages([
+                'stock_pallet_id' => 'La partida ya no esta activa para reubicar. Actualiza la pantalla y vuelve a intentarlo.',
+            ]);
+        }
+
         $destinationIdentity = $this->destinationIdentity($stockPallet, $destination);
         $collisions = $this->batchIdentities->getAfterLock($destinationIdentity)
             ->reject(fn (StockPallet $candidate): bool => (int) $candidate->id === (int) $stockPallet->id);
@@ -47,6 +53,143 @@ class StockBatchRelocationService
         }
 
         return $stockPallet;
+    }
+
+    /**
+     * @param  list<array{location: Location, pallets: int, error_key: string}>  $allocations
+     * @return array{
+     *     source: StockPallet,
+     *     source_before: array<string, mixed>,
+     *     origin_location_id: int|null,
+     *     origin_warehouse_id: int|null,
+     *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int}>
+     * }
+     */
+    public function splitFullPallets(int $stockPalletId, array $allocations): array
+    {
+        $candidate = StockPallet::query()
+            ->with('location.warehouse')
+            ->findOrFail($stockPalletId);
+        $sourceIdentity = StockBatchIdentity::fromStockPallet($candidate);
+        $destinationIdentities = collect($allocations)
+            ->map(fn (array $allocation): StockBatchIdentity => $this->destinationIdentity($candidate, $allocation['location']));
+
+        $this->batchIdentities->lockIdentities([
+            $sourceIdentity,
+            ...$destinationIdentities,
+        ]);
+
+        $stockPallet = StockPallet::query()
+            ->with(['client', 'item', 'location.warehouse'])
+            ->lockForUpdate()
+            ->findOrFail($stockPalletId);
+
+        if (StockBatchIdentity::fromStockPallet($stockPallet)->hash() !== $sourceIdentity->hash()) {
+            throw ValidationException::withMessages([
+                'stock_pallet_id' => 'La identidad de la partida ha cambiado durante la reubicacion. Vuelve a intentarlo.',
+            ]);
+        }
+
+        if (! (bool) $stockPallet->active) {
+            throw ValidationException::withMessages([
+                'stock_pallet_id' => 'La partida ya no esta activa para reubicar. Actualiza la pantalla y vuelve a intentarlo.',
+            ]);
+        }
+
+        $requestedPallets = collect($allocations)->sum('pallets');
+
+        if ($requestedPallets < 1 || $requestedPallets > (int) $stockPallet->full_pallets) {
+            throw ValidationException::withMessages([
+                'allocations' => 'La cantidad total a repartir ya no coincide con los palets completos disponibles. Vuelve a intentarlo.',
+            ]);
+        }
+
+        $unitsPerPallet = (int) $stockPallet->units_per_pallet;
+
+        if ($unitsPerPallet <= 0) {
+            throw ValidationException::withMessages([
+                'allocations' => 'La partida no tiene unidades por palet validas para poder dividirla.',
+            ]);
+        }
+
+        $movedUnits = $requestedPallets * $unitsPerPallet;
+        $remainingUnits = (int) $stockPallet->quantity_units - $movedUnits;
+        $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
+            ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+
+        if ($remainingUnits < $peakUnits) {
+            throw ValidationException::withMessages([
+                'allocations' => 'La composicion fisica de la partida ha cambiado y ya no permite repartir esa cantidad. Actualiza la pantalla.',
+            ]);
+        }
+
+        $sourceBefore = $stockPallet->only([
+            'location_id',
+            'location_text',
+            'quantity_units',
+            'full_pallets',
+            'peaks_count',
+            'warehouse_pallets',
+            'active',
+        ]);
+        $originLocationId = $stockPallet->location_id !== null ? (int) $stockPallet->location_id : null;
+        $originWarehouseId = $stockPallet->location?->warehouse_id !== null
+            ? (int) $stockPallet->location->warehouse_id
+            : null;
+        $transfers = [];
+
+        foreach ($allocations as $allocation) {
+            $destination = $allocation['location'];
+
+            if ($originLocationId !== null && (int) $destination->id === $originLocationId) {
+                throw ValidationException::withMessages([
+                    $allocation['error_key'] => 'No añadas la ubicación actual: los palets no repartidos ya permanecen en ella.',
+                ]);
+            }
+
+            $destinationIdentity = $this->destinationIdentity($stockPallet, $destination);
+            $destinationBatches = $this->batchIdentities->getAfterLock($destinationIdentity)
+                ->reject(fn (StockPallet $candidate): bool => (int) $candidate->id === (int) $stockPallet->id)
+                ->values();
+
+            if ($destinationBatches->count() > 1) {
+                throw ValidationException::withMessages([
+                    $allocation['error_key'] => 'Hay varias partidas activas equivalentes en la ubicación destino. Deben sanearse antes de repartir stock.',
+                ]);
+            }
+
+            $pallets = (int) $allocation['pallets'];
+            $units = $pallets * $unitsPerPallet;
+            $destinationStock = $destinationBatches->first();
+
+            if ($destinationStock instanceof StockPallet) {
+                $destinationStock->quantity_units = (int) $destinationStock->quantity_units + $units;
+                $destinationStock->warehouse_pallets = null;
+                $destinationStock->save();
+            } else {
+                $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units);
+            }
+
+            $transfers[] = [
+                'stock_pallet' => $destinationStock->fresh(['client', 'item', 'location.warehouse']),
+                'location' => $destination,
+                'pallets' => $pallets,
+                'units' => $units,
+            ];
+        }
+
+        $stockPallet->quantity_units = $remainingUnits;
+        $stockPallet->warehouse_pallets = null;
+        $stockPallet->active = (int) $stockPallet->quantity_units > 0;
+        $stockPallet->save();
+
+        return [
+            'source' => $stockPallet->fresh(['client', 'item', 'location.warehouse']),
+            'source_before' => $sourceBefore,
+            'origin_location_id' => $originLocationId,
+            'origin_warehouse_id' => $originWarehouseId,
+            'transfers' => $transfers,
+        ];
     }
 
     private function destinationIdentity(StockPallet $stockPallet, ?Location $destination): StockBatchIdentity
@@ -62,5 +205,41 @@ class StockBatchRelocationService
             stockCategory: $stockPallet->stock_category,
             blockedReason: $stockPallet->blocked_reason,
         );
+    }
+
+    private function createDestinationBatch(StockPallet $source, Location $destination, int $units): StockPallet
+    {
+        $attributes = $source->only([
+            'client_id',
+            'item_id',
+            'goods_receipt_id',
+            'stock_import_id',
+            'lot',
+            'units_per_pallet',
+            'received_at',
+            'imported_at',
+            'status',
+            'stock_category',
+            'blocked_reason',
+            'source_sheet',
+            'notes',
+        ]);
+        $attributes = [
+            ...$attributes,
+            'location_id' => $destination->id,
+            'location_text' => $destination->code,
+            'pallet_code' => null,
+            'quantity_units' => $units,
+            'warehouse_pallets' => null,
+            'active' => true,
+        ];
+
+        foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {
+            $attributes['peak_'.$peakNumber] = 0;
+        }
+
+        return StockPallet::query()
+            ->create($attributes)
+            ->fresh(['client', 'item', 'location.warehouse']);
     }
 }
