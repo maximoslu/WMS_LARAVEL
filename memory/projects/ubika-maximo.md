@@ -21,7 +21,7 @@ Actualización: 9 de diciembre de 2026. Fuente: instrucciones directas de Jorge 
 
 ## Estado de ejecución
 
-- **U00: comprobaciones completadas.** 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia; 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Publicación de documentación y soporte de pruebas en cierre; consultar el informe para su verificación final.
+- **U00: completado y publicado.** 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia; 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Commit `44c07f21e85019d5d765400b20b0cb7acb3712a5`, Forge `85311163` **Deployed** con el mismo SHA, log terminado y acceso web recargado sin errores de consola. La anotación posterior de cierre es solo documental. Consultar el informe para límites y mantenimiento pendiente.
 - U01–U15: pendientes; ninguna mejora funcional de esas entregas se considera implementada.
 - Repositorio: `maximoslu/WMS_LARAVEL`; rama productiva `main`.
 - Base remota y desplegada al comenzar U00: `c8f10b0d586a7774d48e8145b07ae5df609e76d0`.

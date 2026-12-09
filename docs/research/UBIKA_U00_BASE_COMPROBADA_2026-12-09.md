@@ -32,7 +32,7 @@ Evidencia remota: [commit base](https://github.com/maximoslu/WMS_LARAVEL/commit/
 - Forge muestra el scheduler **Installed**, cada minuto, con `php8.4 .../current/artisan schedule:run`.
 - El último log de despliegue base muestra build terminado, `Nothing to migrate`, activación del release y señal de reinicio de workers.
 - Se lanzó una consulta técnica de solo lectura por Forge (comando `15243019`) para versiones efectivas, migraciones y copias. Forge la marcó **Finished**, pero mostró **No output available**. **No se deducen de ese comando** la versión exacta actual de PHP/MySQL del servidor, el número de jobs fallidos ni la antigüedad de las copias.
-- No se modificaron código, configuración ni registros de negocio directamente en producción. La publicación documental y de pruebas se verifica al cerrar esta entrega.
+- No se modificaron código, configuración ni registros de negocio directamente en producción. La publicación documental y de pruebas quedó verificada por el flujo GitHub → Forge descrito al final del informe.
 
 ## U00.2 · Entorno, conciliación y recuperación
 
@@ -189,6 +189,15 @@ Datos que se pedirán cuando hagan falta: cliente/nave piloto real antes de U05;
 Detalle de paquetes PHP con avisos: `laravel/framework` (25), `league/commonmark` (6), `league/flysystem` (1), `symfony/http-foundation` (6), `symfony/http-kernel` (2), `symfony/mailer` (2), `symfony/mime` (1), `symfony/routing` (3), `symfony/yaml` (2). Los informes completos están en `storage/logs/u00-composer-audit.json` y `u00-npm-audit.json` del checkout. En npm, aunque las dependencias figuran como desarrollo, algunas se empaquetan para el navegador; comprobar su uso efectivo antes de clasificar exposición.
 
 No se han corregido esas versiones en U00: hacerlo es una entrega de mantenimiento con validación y despliegue propios. **Siguiente chat recomendado: mantenimiento previo de U00 (I02–I05), antes del rediseño U01.** Esto mantiene el orden funcional del plan sin mezclar actualización de plataforma con cambio visual.
+
+## Publicación y verificación de cierre
+
+- Commit U00: [`44c07f21e85019d5d765400b20b0cb7acb3712a5`](https://github.com/maximoslu/WMS_LARAVEL/commit/44c07f21e85019d5d765400b20b0cb7acb3712a5), publicado mediante push normal a `codex/ubika-u00` y avance de `main`, sin force push.
+- Forge: [deployment `85311163`](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85311163), **Deployed**, SHA completo coincidente, duración 51 segundos.
+- Log observado: instalación desde lockfile, `Nothing to migrate`, build terminado, activación de release, reinicio de workers y `Deployment complete`.
+- Después del despliegue, recarga de `https://wms.maximosl.com/login`: acceso visible y sin errores de consola observados. No se hicieron operaciones autenticadas de negocio, porque esta entrega no cambia su lógica.
+- Esta anotación de cierre solo añade evidencia documental al commit comprobado. El checkout original conserva los cambios ajenos y su HEAD anterior: no utilizarlo como si estuviera sincronizado con producción.
+- **U00.1–U00.5 completados.** Permanecen abiertos los hallazgos de mantenimiento U00-I02–I05. No se inicia U01 en este chat.
 
 ## Continuidad
 
