@@ -285,7 +285,7 @@ class StockRelocationTest extends TestCase
             ->where('location_id', $destination->id)
             ->where('active', true)
             ->count());
-        $this->assertSame(700, StockPallet::query()->where('item_id', $item->id)->where('active', true)->sum('quantity_units'));
+        $this->assertSame(700, (int) StockPallet::query()->where('item_id', $item->id)->where('active', true)->sum('quantity_units'));
     }
 
     public function test_split_rejects_more_pallets_than_available_duplicate_destinations_and_source_location(): void

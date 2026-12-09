@@ -34,3 +34,9 @@
 - Informes operativos
 - Auditoría de acciones
 - Estrategia de backups y recuperación
+
+## Evolución posterior: experiencia y alcance de Ubika
+
+La planificación detallada de las siguientes entregas está en [Plan de ejecución Ubika para MAXIMO](research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md), basado en el [estudio funcional, visual y técnico](research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
+
+El plan define entregas U00–U15, tareas numeradas, dependencias y criterios de cierre. Mantiene Laravel, MySQL y Forge, y excluye el multidioma. U00 queda comprobado en el [informe de base](research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md); U01–U15 siguen pendientes. Antes de mejoras funcionales, atender el mantenimiento previo detectado en U00. La continuidad de una entrega por chat se conserva en [memoria del proyecto](../memory/projects/ubika-maximo.md).
