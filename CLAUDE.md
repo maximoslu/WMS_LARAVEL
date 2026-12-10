@@ -11,6 +11,8 @@ Leer [AGENTS.md](AGENTS.md) y [memoria del plan Ubika](memory/projects/ubika-max
 
 Estado 10/12/2026: U00-I02, I03 e I05 desplegados y verificados. U00-I04 sigue abierto por falta de copia integral externa y ensayo de recuperación real. Próximo chat: cerrar U00-I04; no iniciar U01. Ver el informe enlazado desde la memoria.
 
+U00-I04 ya tiene procedimiento de acceso/extracción/restauración enlazado en la memoria. Falta acceso SSH/SFTP existente o custodio, destino cifrado y ventana de coherencia; todavía no se han copiado datos reales.
+
 ## Preferencias de Jorge
 
 - Una entrega del plan por chat. Al terminar, guardar evidencias, actualizar el plan y dejar el siguiente paso; Jorge abrirá el próximo chat.

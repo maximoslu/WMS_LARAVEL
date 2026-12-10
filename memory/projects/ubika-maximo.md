@@ -8,6 +8,7 @@ Actualización: 10 de diciembre de 2026. Fuente: instrucciones directas de Jorge
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
 - [Última entrega: mantenimiento U00-I02–I05](../../docs/research/UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
+- [Procedimiento U00-I04: acceso, copia integral y restauración](../../docs/research/UBIKA_U00_I04_RECUPERACION_2026-12-10.md).
 - [Reglas del proyecto](../../AGENTS.md).
 
 ## Forma de trabajar entre chats
@@ -43,5 +44,7 @@ Actualización: 10 de diciembre de 2026. Fuente: instrucciones directas de Jorge
 - La exportación de backups del WMS sanea campos sensibles: por sí sola no acredita una restauración integral de credenciales/configuración. El ensayo U00 usa dump completo y documentos ficticios, no una copia real de producción.
 
 ## Próximo chat
+
+Preparación de U00-I04 realizada: acceso preferido SSH/SFTP existente al usuario del sitio `forge` en `wms-production`; no hay clave local ni agente activo. Falta indicar una clave existente/custodio o autorizar un acceso temporal concreto, y acordar destino cifrado de MAXIMO. No pedir secretos en el chat. La aplicación sustituye/borra documentos: medir volumen y coordinar una ventana breve de escritores para un corte coherente DB+archivos; no prometer copia integral consistente sin esta comprobación. El procedimiento enlazado incluye aislamiento de red antes de arrancar la restauración y separación de configuración productiva. No se ha hecho extracción, pausa ni restauración real en esta preparación. U00-I04 sigue abierto y U01 no iniciado.
 
 Siguiente punto: **cerrar únicamente U00-I04 antes de U01**. Identificar la copia integral externa y su custodio, o el acceso autorizado para generarla y transferirla cifrada a un destino de MAXIMO. Debe incluir dump MySQL completo, documentos privados y configuración/APP_KEY fuera de Git. Restaurarla en entorno aislado sin correo, colas ni integraciones activas, y comprobar integridad y adjuntos. No es obligatorio contratar el plan superior de Forge. No crear accesos nuevos ni publicar archivos privados para sortear el bloqueo. Actualizar evidencias y detenerse al cerrar este punto; Jorge abrirá otro chat para U01.
