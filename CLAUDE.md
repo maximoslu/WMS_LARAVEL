@@ -11,7 +11,7 @@ Leer [AGENTS.md](AGENTS.md) y [memoria del plan Ubika](memory/projects/ubika-max
 
 Estado 10/12/2026: U00-I02, I03 e I05 desplegados y verificados. U00-I04 sigue abierto por falta de copia integral externa y ensayo de recuperación real. Próximo chat: cerrar U00-I04; no iniciar U01. Ver el informe enlazado desde la memoria.
 
-U00-I04 ya tiene procedimiento de acceso/extracción/restauración enlazado en la memoria. Falta acceso SSH/SFTP existente o custodio, destino cifrado y ventana de coherencia; todavía no se han copiado datos reales.
+U00-I04: clave SSH temporal creada localmente, cifrada con DPAPI, todavía sin registrar en Forge. Destino preparado: `C:/Users/jorge/MAXIMO_Backups/U00-I04`; cifrado age 1.4.0 probado con datos ficticios. Falta confirmar el alta de acceso `forge`, custodiar una clave de recuperación fuera de este PC y coordinar el corte coherente. No hay copia ni restauración real todavía. Ver rutas y evidencias en el procedimiento enlazado desde la memoria.
 
 ## Preferencias de Jorge
 

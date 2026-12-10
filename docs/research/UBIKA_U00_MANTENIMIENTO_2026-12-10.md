@@ -76,7 +76,7 @@ Los datos son una fotografía del instante de consulta. El comando distingue el 
 - [ ] Acreditar una copia cifrada fuera del VPS y su acceso restringido.
 - [ ] Restaurar esa copia real en un entorno aislado, sin colas, correo ni integraciones activas, y comprobar tablas, integridad, adjuntos y capacidad de descifrado.
 
-**Bloqueo real:** no se dispone en esta sesión de la ubicación de una copia integral externa ni de un acceso SSH configurado para obtenerla. Se solicitó esa información, sin pedir contraseñas en el chat. La carpeta SSH local solo contenía known_hosts. No se crean claves de acceso nuevas, se exponen archivos públicamente ni se reduce el saneado del módulo de backups para sortear el bloqueo.
+**Bloqueo real actualizado el 10/12:** no existe copia integral externa acreditada ni acceso SSH activado. A petición de Jorge se preparó una clave temporal local protegida con DPAPI, todavía sin registrar. Carpeta privada de destino: `C:/Users/jorge/MAXIMO_Backups/U00-I04`; cifrado age probado solo con datos ficticios. Falta confirmación concreta del alta `forge`, custodia independiente de la clave de recuperación y ventana de coherencia antes de extraer/restaurar. Ver [procedimiento y evidencia local](UBIKA_U00_I04_RECUPERACION_2026-12-10.md). No se exponen archivos públicamente ni se reduce el saneado del módulo de backups.
 
 Para continuar basta identificar una copia integral existente y su custodio, o habilitar el acceso de mantenimiento necesario para generar y transferir una copia cifrada a un destino controlado por MAXIMO. No es obligatorio contratar las copias de Forge: el requisito es una copia íntegra, externa, protegida y restaurada con éxito.
 

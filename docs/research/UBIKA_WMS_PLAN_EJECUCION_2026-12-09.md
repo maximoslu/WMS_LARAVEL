@@ -73,7 +73,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 - [x] **U00-I02.** PHP 8.4.28 instalado y verificado mediante Forge.
 - [x] **U00-I03.** Dependencias corregidas, auditorías sin avisos, regresión y despliegue verificados.
 - [x] **U00-I05.** Diagnóstico productivo legible: versiones, migraciones, colas y últimas copias.
-- [ ] **U00-I04.** Copia integral real externa y restauración aislada: bloqueado por falta de ubicación/acceso. La exportación diaria saneada no basta. **No iniciar U01 todavía.**
+- [ ] **U00-I04.** Copia integral real externa y restauración aislada: clave temporal local y destino privado preparados el 10/12; cifrado age probado con datos ficticios. Pendientes alta SSH confirmada, custodia independiente de recuperación, copia real y restauración aislada. La exportación diaria saneada no basta. [Procedimiento y evidencias](UBIKA_U00_I04_RECUPERACION_2026-12-10.md). **No iniciar U01 todavía.**
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
