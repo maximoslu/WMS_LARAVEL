@@ -1,6 +1,6 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha: 9 de diciembre de 2026 · Versión 2 · Estado: U00 comprobado; U01–U15 pendientes
+Fecha: 9 de diciembre de 2026 · Actualización: 10/12/2026 · Versión 3 · Estado: U00 comprobado; mantenimiento parcialmente cerrado; U01–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
@@ -67,6 +67,13 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 **Evidencia U00 (09/12/2026):** 1.047 tests de suite completa; 267 regresiones MySQL; 10 pruebas de concurrencia; 75 migraciones en MySQL vacío; recuperación coincidente de 46 tablas y 2 documentos. Corrección exclusiva de una aserción de test incompatible con el tipo devuelto por `SUM` en MySQL. No cambian reglas productivas. Consultar el informe para el alcance exacto, publicación y límites de la comprobación de producción.
 
 ## U01 · Replicar la organización visual
+
+**Requisito previo actualizado (10/12/2026):** ver [mantenimiento U00-I02–I05](UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
+
+- [x] **U00-I02.** PHP 8.4.28 instalado y verificado mediante Forge.
+- [x] **U00-I03.** Dependencias corregidas, auditorías sin avisos, regresión y despliegue verificados.
+- [x] **U00-I05.** Diagnóstico productivo legible: versiones, migraciones, colas y últimas copias.
+- [ ] **U00-I04.** Copia integral real externa y restauración aislada: bloqueado por falta de ubicación/acceso. La exportación diaria saneada no basta. **No iniciar U01 todavía.**
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 

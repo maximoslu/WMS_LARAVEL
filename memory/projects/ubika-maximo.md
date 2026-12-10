@@ -1,12 +1,13 @@
 # Memoria del plan Ubika para MAXIMO
 
-Actualización: 9 de diciembre de 2026. Fuente: instrucciones directas de Jorge en el chat de estudio y ejecución de U00.
+Actualización: 10 de diciembre de 2026. Fuente: instrucciones directas de Jorge y comprobaciones del mantenimiento U00.
 
 ## Documentos canónicos
 
 - [Plan de ejecución: U00–U15 y 91 tareas](../../docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md).
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
+- [Última entrega: mantenimiento U00-I02–I05](../../docs/research/UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
 - [Reglas del proyecto](../../AGENTS.md).
 
 ## Forma de trabajar entre chats
@@ -23,6 +24,10 @@ Actualización: 9 de diciembre de 2026. Fuente: instrucciones directas de Jorge 
 
 - **U00: completado y publicado.** 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia; 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Commit `44c07f21e85019d5d765400b20b0cb7acb3712a5`, Forge `85311163` **Deployed** con el mismo SHA, log terminado y acceso web recargado sin errores de consola. La anotación posterior de cierre es solo documental. Consultar el informe para límites y mantenimiento pendiente.
 - U01–U15: pendientes; ninguna mejora funcional de esas entregas se considera implementada.
+- **U00-I02, I03 e I05 completados y desplegados.** PHP CLI/FPM 8.4.28, Laravel 12.76.0, Carbon 3.15.2; auditorías Composer y npm sin avisos en la comprobación del 10/12. Suite final: 1.050 tests / 6.851 assertions; MySQL: 267 / 1.412; concurrencia: 10 / 91. Código final `3bf5987748bd8052c6c8da9b9290a47a4300b75f`, Forge `85347920` **Deployed**; publicación inicial `ce3ba22`, Forge `85347437`. El cierre documental posterior es solo documentación.
+- **U00-I04 abierto/bloqueado:** existe exportación diaria saneada, pero falta copia integral externa y restauración real. Forge no habilita backups en el plan actual; no se dispone de ubicación de una copia externa ni acceso SSH configurado en esta sesión. No dar por recuperable producción a partir de las muestras ficticias.
+- Diagnóstico de solo lectura disponible: `php8.4 artisan wms:maintenance:status`. Comando Forge `15265348`: PHP 8.4.28, Laravel 12.76.0, MySQL 8.4.9, production/debug=false, 75 migraciones sin pendientes, cola sin trabajos pendientes ni fallidos. Copia ID 591 del 10/12 02:30:05 UTC, JSON saneado existente; ninguna full-system. La salida de Forge puede aparecer con retraso.
+- Checkout de mantenimiento: `C:/Users/jorge/.codex/worktrees/ubika-maintenance/WMS_LARAVEL`, rama `codex/ubika-maintenance`. Los cambios de correo/tests de la carpeta original se conservan; no incorporarlos a esta entrega. Evidencias privadas copiadas a `storage/app/private/u00-maintenance` de la carpeta original.
 - Repositorio: `maximoslu/WMS_LARAVEL`; rama productiva `main`.
 - Base remota y desplegada al comenzar U00: `c8f10b0d586a7774d48e8145b07ae5df609e76d0`.
 - Carpeta original `C:/DEV/WMS_LARAVEL_PORTATIL`: estaba en `39d4212`, cuatro commits por detrás, con modificaciones previas de correo y tests. No hacer `reset`, descartar ni publicar esas modificaciones como parte de Ubika.
@@ -34,9 +39,9 @@ Actualización: 9 de diciembre de 2026. Fuente: instrucciones directas de Jorge 
 - La versión remota ya incorpora creación idempotente de entradas, matriz CHI y reparto de palés entre ubicaciones. No desarrollar sobre la base local anterior perdiendo esas mejoras.
 - Sidebar de escritorio, portal, inventario por ubicaciones, parciales, palés/picos, stock negativo controlado, importadores y trazabilidad ya existen. Evolucionarlos respetando sus reglas.
 - Los estados actuales no implementan reservas generales ni todas las fases de Ubika. No presentar funcionalidades futuras como existentes.
-- U00 detectó avisos previos de seguridad de PHP/dependencias. Revisar el apartado de incidencias del informe antes de desplegar mejoras funcionales. No ejecutar actualizaciones masivas automáticas.
+- Los avisos de PHP/dependencias detectados en U00 fueron atendidos en el mantenimiento del 10/12. Renovar auditorías en futuras entregas; no ejecutar actualizaciones masivas automáticas.
 - La exportación de backups del WMS sanea campos sensibles: por sí sola no acredita una restauración integral de credenciales/configuración. El ensayo U00 usa dump completo y documentos ficticios, no una copia real de producción.
 
 ## Próximo chat
 
-Siguiente punto recomendado: **mantenimiento previo U00-I02–I05**, descrito en el informe, antes de U01. Forge advierte sobre PHP; las auditorías de dependencias detectaron 48 avisos PHP y 10 paquetes npm afectados. La recuperación de las muestras funciona, pero falta acreditar la copia integral real de producción y obtener salida legible de la consulta técnica de Forge. Son hallazgos previos: no se actualizaron dependencias ni el VPS en U00. Tras ese punto, continuar U01 en otro chat.
+Siguiente punto: **cerrar únicamente U00-I04 antes de U01**. Identificar la copia integral externa y su custodio, o el acceso autorizado para generarla y transferirla cifrada a un destino de MAXIMO. Debe incluir dump MySQL completo, documentos privados y configuración/APP_KEY fuera de Git. Restaurarla en entorno aislado sin correo, colas ni integraciones activas, y comprobar integridad y adjuntos. No es obligatorio contratar el plan superior de Forge. No crear accesos nuevos ni publicar archivos privados para sortear el bloqueo. Actualizar evidencias y detenerse al cerrar este punto; Jorge abrirá otro chat para U01.
