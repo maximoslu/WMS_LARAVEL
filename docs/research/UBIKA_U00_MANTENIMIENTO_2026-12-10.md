@@ -76,9 +76,9 @@ Los datos son una fotografía del instante de consulta. El comando distingue el 
 - [x] Copia cifrada externa al VPS, hash y contenido autenticado verificados el 11/12.
 - [x] Laboratorio LUKS2 cifrado y sin red preparado, validado y cerrado el 11/12.
 - [x] Copia real restaurada: tablas, recuentos, relaciones, adjuntos, APP_KEY y autenticación/HTTP comprobados.
-- [ ] Confirmación de custodia de recuperación independiente del PC.
+- [x] Confirmación de custodia de recuperación independiente del PC.
 
-**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 No repetir la restauración, la pausa de producción ni el alta de SSH para este cierre.
 
@@ -105,4 +105,4 @@ Evidencias operativas conservadas de forma privada fuera de Git.
 
 ## Continuidad
 
-> En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
+> Al cambiar entre CASA y TRABAJO, comprobar el estado local, actualizar las referencias de GitHub y cotejar el último commit compartido con Forge. Conservar los cambios pendientes. U01 solo se inicia por petición expresa de Jorge en otro chat.

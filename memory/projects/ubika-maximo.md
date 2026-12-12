@@ -4,13 +4,13 @@ Actualización del 12 de diciembre de 2026. Se conservan las decisiones de U00, 
 
 ## Documentos canónicos
 
-- **Referencia principal** · [Índice maestro Ubika, revisión 3.1](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
+- **Referencia principal** · [Índice maestro Ubika, revisión 3.2](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
 - [Plan de ejecución: U00–U15 y 91 tareas](../../docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md).
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
 - [Mantenimiento U00-I02–I05](../../docs/research/UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
 - [Copia real U00-I04 del 11/12](../../docs/research/UBIKA_U00_I04_COPIA_REAL_2026-12-11.md).
-- [Última entrega U00-I04: restauración real validada](../../docs/research/UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+- [Última entrega U00-I04: restauración y custodia verificadas](../../docs/research/UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 - [Procedimiento U00-I04: acceso, copia integral y restauración](../../docs/research/UBIKA_U00_I04_RECUPERACION_2026-12-10.md).
 - [Reglas del proyecto](../../AGENTS.md).
 
@@ -30,11 +30,11 @@ El 12/12 se comprobó la base inicial de TRABAJO. La carpeta principal estaba en
 
 ## Estado de ejecución
 
-- **5 de 91 tareas terminadas. U00 base completada y publicada. Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave.** 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia, 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Commit `44c07f21e85019d5d765400b20b0cb7acb3712a5`, Forge `85311163` **Deployed** con el mismo SHA, log terminado y acceso web recargado sin errores de consola. La anotación posterior de cierre es solo documental. Consultar el informe para límites y mantenimiento pendiente.
+- **U00 cerrada el 12/12/2026. 5 de 91 tareas terminadas y 86 pendientes.** Ensayo inicial con datos ficticios del 09/12. 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia, 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Commit `44c07f21e85019d5d765400b20b0cb7acb3712a5`, Forge `85311163` **Deployed** con el mismo SHA, log terminado y acceso web recargado sin errores de consola.
 - U01–U15: pendientes; ninguna mejora funcional de esas entregas se considera implementada.
 - **U00-I02, I03 e I05 completados y desplegados.** PHP CLI/FPM 8.4.28, Laravel 12.76.0, Carbon 3.15.2; auditorías Composer y npm sin avisos en la comprobación del 10/12. Suite final: 1.050 tests / 6.851 assertions; MySQL: 267 / 1.412; concurrencia: 10 / 91. Código final `3bf5987748bd8052c6c8da9b9290a47a4300b75f`, Forge `85347920` **Deployed**; publicación inicial `ce3ba22`, Forge `85347437`. El cierre documental posterior es solo documentación.
 
-- **U00-I04.** Custodia independiente pendiente. El intento anterior se canceló y no consta una comprobación válida posterior. La copia cifrada externa se contrastó el 12/12 con la huella privada del 11/12. El laboratorio aislado recuperó las 46 tablas y 20.257 filas, sin huérfanos en 79 relaciones. Coincidieron 233 archivos y se comprobaron siete respuestas HTTP. Laboratorio cerrado y acceso temporal retirado. Consultar el informe de restauración.
+- **U00-I04 cerrada.** El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. La copia cifrada externa se contrastó el 12/12 con la huella privada del 11/12. El laboratorio aislado recuperó las 46 tablas y 20.257 filas, sin huérfanos en 79 relaciones. Coincidieron 233 archivos y se comprobaron siete respuestas HTTP. Laboratorio cerrado y acceso temporal retirado. Consultar el informe de restauración.
 - U00-I01 conserva los seis archivos de correo y pruebas de la carpeta principal. No integrarlos en el mantenimiento.
 - Diagnóstico de consulta disponible en Forge mediante `php8.4 artisan wms:maintenance:status`. Revisar también el calendario y el proceso de cola.
 
@@ -55,10 +55,10 @@ El 12/12 se comprobó la base inicial de TRABAJO. La carpeta principal estaba en
 
 ## Publicación y próximo chat
 
-La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
+Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue. El diagnóstico `15363643` de las 12:09 confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. Antes del cierre, la carpeta principal de TRABAJO seguía en `39d4212`, 13 commits por detrás de `b1afb6e`. Se mantuvo separada de la rama de publicación.
 
 **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
-En TRABAJO, verificar la clave desde la copia independiente con el asistente privado de recuperación. Para comprobar un nuevo intento, revisar los resultados locales con fecha, conservar el historial y exigir que la verificación, coincidencia de copia y declaración de custodia sean verdaderas en el mismo registro. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
+**Instrucción para el próximo chat.** Identifica CASA o TRABAJO y aplica el protocolo de relevo antes de editar. Lee la memoria, el maestro 3.2 o posterior y el último informe de U00. Solo si Jorge lo solicita expresamente, ejecuta U01 y detente al terminar esa entrega.
 
 No repetir la ventana de mantenimiento, la captura, la restauración ni el alta de SSH para este cierre. Los archivos de recuperación, sus verificaciones y los asistentes quedan exclusivamente bajo custodia privada. Si el trabajo se retoma en otro equipo, comprobar que el commit compartido está disponible antes de editar el plan.

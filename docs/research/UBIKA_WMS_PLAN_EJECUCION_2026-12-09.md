@@ -1,6 +1,6 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha inicial 09/12/2026 · Revisión 5 del 12/12/2026 · 5 de 91 tareas terminadas · U01–U15 pendientes
+Fecha inicial 09/12/2026 · Revisión 6 del 12/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
@@ -68,18 +68,18 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ### Mantenimiento de U00 antes de U01
 
-[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
+[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue.
 
 - [x] **U00-I01.** Seis archivos pendientes preservados y comprobados por huella.
 
 - [x] **U00-I02.** PHP 8.4.28 instalado y verificado mediante Forge.
 - [x] **U00-I03.** Dependencias corregidas, auditorías sin avisos, regresión y despliegue verificados.
 - [x] **U00-I05.** Diagnóstico productivo legible: versiones, migraciones, colas y últimas copias.
-- [ ] **U00-I04.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. [Evidencias de recuperación](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+- [x] **U00-I04.** Copia integral y restauración verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. [Evidencias de recuperación](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 ## U01 · Replicar la organización visual
 
-**No iniciar sin cierre de U00 y petición expresa.**
+**U00 cerrada. U01 sigue sin iniciar hasta que Jorge lo solicite en otro chat.**
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
@@ -316,7 +316,7 @@ La falta de estos datos no impide comenzar U00–U02. Cada dato condiciona solo 
 
 Antes de generar cualquier encargo, incorporar el protocolo de relevo del plan maestro.
 
-> **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega. En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
+> **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega. U00 está cerrada. Consultar el último informe de relevo antes de empezar otra entrega.
 
 También se puede pedir `Ejecuta U03.2` para una tarea acotada. El orden inicial recomendado es **U00 → U01 → U02**, seguido de **U03 → U04 → U05 → U06** para alcanzar el primer recorrido físico completo.
 

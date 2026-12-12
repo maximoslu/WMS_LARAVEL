@@ -1,6 +1,6 @@
 # U00-I04 · Evidencias de la copia real externa
 
-**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo. [Restauración aislada](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. [Restauración aislada](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 ## Autorización y protección de producción
 
@@ -35,4 +35,4 @@ Se retiraron los datos temporales en claro tras verificar el paquete externo. La
 
 La clave temporal fue retirada desde Forge al terminar; la pantalla volvió a **No SSH keys yet**. Nueva conexión con esa misma clave: **Permission denied (publickey), código 255**. No queda acceso temporal activo ni sesión SSH persistente.
 
-En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
+El 12/12 se volvió a contrastar la huella del paquete y se confirmó la custodia independiente de la clave. Para cerrar U00-I04 no hubo que abrir otra ventana de mantenimiento ni habilitar de nuevo SSH.

@@ -1,9 +1,9 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-**Edición compartida del 12 de diciembre de 2026 · Revisión 3.1 · Administración y Almacén · España peninsular**
+**Edición compartida del 12 de diciembre de 2026 · Revisión 3.2 · Administración y Almacén · España peninsular**
 16 entregas · 91 tareas principales · 5 asuntos de mantenimiento de U00 · 18 casos de aceptación
 
-> **Punto de partida.** Cinco tareas base de U00 terminadas. Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. U01–U15 siguen pendientes. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
+> **U00 cerrada el 12/12/2026.** Las cinco tareas base y los cinco puntos de mantenimiento están completos. U01–U15 siguen sin iniciar. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
 
 ## Cómo usar esta fuente en ChatGPT
 
@@ -24,8 +24,8 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 
 | Código | Entrega | Requiere | Jornadas estimadas | Completadas / total | Estado al 12/12 |
 |---|---|---|---:|---:|---|
-| U00 | Base comprobada y definición operativa | — | 2–4 | 5 / 5 | Base completada. Custodia pendiente |
-| U01 | Diseño y navegación | U00 | 3–5 | 0 / 5 | Sin iniciar. Requiere cierre de U00 y petición expresa |
+| U00 | Base comprobada y definición operativa | — | 2–4 | 5 / 5 | Cerrada y verificada |
+| U01 | Diseño y navegación | U00 | 3–5 | 0 / 5 | Sin iniciar. Esperar petición expresa en otro chat |
 | U02 | Buscador, tablas y panel Hoy | U01 | 4–7 | 0 / 5 | Pendiente |
 | U03 | Identidad física, lotes y reservas | U00; antes de activar la PDA | 8–14 | 0 / 6 | Pendiente |
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
@@ -53,7 +53,7 @@ Hitos de uso:
 
 El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dependencias permiten adelantar un bloque cuando convenga; no autorizan cambios simultáneos incompatibles sobre el mismo inventario.
 
-## Estado de U00 y condiciones para cerrar
+## Estado y evidencias de cierre de U00
 
 **Avance de las tareas principales** · 5 de 91 completadas y 86 pendientes. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
 
@@ -63,9 +63,9 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 | U00-I01 | Cambios protegidos | Se aislaron seis archivos de correo y pruebas. Se conservaron sus contenidos. Su integración corresponde a un trabajo independiente. |
 | U00-I02 | Desplegado y comprobado | PHP 8.4.28 en consola y servidor web. |
 | U00-I03 | Desplegado y comprobado | Laravel 12.76.0 y Carbon 3.15.2. Auditorías de dependencias sin avisos en la revisión del 10/12. |
-| U00-I04 | Abierto | Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. |
+| U00-I04 | Cerrado | Copia integral cifrada y restauración aislada verificadas. Custodia independiente confirmada el 12/12/2026. |
 | U00-I05 | Desplegado y comprobado | Diagnóstico de versiones, migraciones, colas y copias. Se observaron 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. |
-| Documentación de cierre | Verificada | La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo. |
+| Documentación de cierre | Verificada | Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue. |
 
 ### Qué se comprobó
 
@@ -80,10 +80,10 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ### Control de cierre
 
-1. **Custodia de recuperación.** Custodia independiente pendiente. El intento anterior se canceló y no consta una comprobación válida posterior. El responsable verifica en privado que puede recuperar la clave independientemente del equipo. Compartir solo resultado y fecha.
-2. **Publicación documental.** La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
+1. **Custodia de recuperación.** El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Se conservó el intento anterior cancelado y se volvió a cotejar la huella de la copia cifrada.
+2. **Publicación documental.** Tras el despliegue `85596098`, el diagnóstico `15363643` de las 12:09 confirmó el mismo recuento de migraciones y colas. El informe de relevo recoge la verificación posterior de esta revisión.
 
-**Próximo paso.** En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01. Mantener cerrados el laboratorio y el acceso SSH temporal. No repetir la captura.
+**Próximo paso.** Al cambiar entre CASA y TRABAJO, comprobar el estado local, actualizar las referencias de GitHub y cotejar el último commit compartido con Forge. Conservar los cambios pendientes. U01 solo se inicia por petición expresa de Jorge en otro chat. Mantener cerrados el laboratorio y el acceso SSH temporal. No repetir la captura.
 
 ## Trabajo desde casa y desde el portátil
 
@@ -106,7 +106,7 @@ Las rutas proceden del historial técnico del proyecto. Si se está usando una c
 4. **Al retomar.** Confirmar que el commit indicado existe en el remoto y que la carpeta usada lo contiene. Verificar los servicios y la base de pruebas de ese equipo. Los entornos locales pueden tener datos distintos. Git transporta el código versionado y la documentación publicada. No traslada los cambios sin publicar, las bases locales, las claves ni los accesos del otro equipo.
 5. **Al terminar.** Devolver al hilo maestro el informe de retorno, con equipo de origen, estado y siguiente acción. Conservar los acuerdos en el proyecto WMS de ChatGPT. No hace falta exportar conversaciones a otros servicios.
 
-**Ejemplo de relevo actual** · «Administración o Almacén · Estoy en casa · U00-I04. Revisa el último informe y contrasta el estado remoto. Si falta documentación disponible solo en el portátil, identifica qué falta sin sustituirla por una versión anterior. No inicies U01».
+**Ejemplo de relevo actual** · «Estoy en CASA. Revisa el último informe de Administración y Almacén, comprueba los cambios locales, GitHub y Forge y confirma que puedo consultar el cierre de U00. Conserva los cambios de ambos equipos. No inicies U01».
 
 ## Objetivo y forma de ejecutar
 
@@ -136,7 +136,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U01 · Replicar la organización visual
 
-**Requisito previo.** Cerrar U00-I04 y verificar la publicación documental. Esperar una petición expresa para comenzar U01.
+**Requisito previo cumplido.** U00 está cerrada. Esperar una petición expresa de Jorge en un nuevo chat para comenzar U01.
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
@@ -463,13 +463,13 @@ Los casos futuros se revisarán en su entrega. AC13 refleja la muestra inicial. 
 
 ### Registro compartido
 
-| Registro | Estado inicial al 12/12/2026 |
+| Registro | Estado al 12/12/2026 |
 |---|---|
 | Decisiones | Aplicación en español, identidad de MAXIMO, desarrollo sobre el WMS ya en producción, ejecución por entregas y prioridad de continuidad productiva. |
 | DEC-001 · 12/12/2026 | Jorge establece este archivo como referencia principal de tareas, criterios de aceptación y coordinación. Los informes posteriores con evidencia actualizan los estados. Cada prompt de Codex comienza comprobando el relevo entre CASA y TRABAJO. |
 | Propuestas | Todavía no se han registrado nuevas propuestas en el hilo maestro. |
 | Incidencias | Los asuntos del mantenimiento de U00 conservan sus códigos originales. |
-| Siguiente paso | En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01. |
+| Siguiente paso | Al cambiar entre CASA y TRABAJO, comprobar el estado local, actualizar las referencias de GitHub y cotejar el último commit compartido con Forge. Conservar los cambios pendientes. U01 solo se inicia por petición expresa de Jorge en otro chat. |
 
 Identificar nuevas mejoras con `MEJ-001`, incidencias con `INC-001` y decisiones con `DEC-001`, usando el siguiente número libre de cada serie. Anotar fecha, área de origen, problema, propuesta, impacto en cada área, fase, prioridad, dependencias, responsable de validación, criterio de aceptación y estado. Si hay discrepancias, documentar las dos posiciones y el punto que necesita resolución.
 
@@ -532,7 +532,7 @@ Si un campo no corresponde, indicarlo. Si no se comprobó, escribir «sin verifi
 
 ### Procedencia de esta edición
 
-Se han integrado las 91 tareas y criterios del plan técnico del 09/12, revisión 5 del 12/12, el informe de base, el mantenimiento, los informes de captura y restauración, la memoria técnica actualizada el 12/12, las rutas recogidas en `SESSION_LOG.md` y el registro inicial del hilo WMS. Las referencias siguientes permiten a Codex localizar la documentación técnica en el repositorio o en el equipo de origen si aún no está publicada.
+Se han integrado las 91 tareas y criterios del plan técnico del 09/12, revisión 6 del 12/12, el informe de base, el mantenimiento, los informes de captura y restauración, la memoria técnica actualizada el 12/12, las rutas recogidas en `SESSION_LOG.md` y el registro inicial del hilo WMS. Las referencias siguientes permiten a Codex localizar la documentación técnica en el repositorio o en el equipo de origen si aún no está publicada.
 
 - `memory/projects/ubika-maximo.md`
 - `docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md`

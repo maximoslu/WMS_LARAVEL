@@ -1,6 +1,6 @@
 # U00-I04 · Procedimiento de copia integral y restauración
 
-**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo. [Informe del ensayo](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. [Informe del ensayo](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 ## Acceso necesario para futuras copias
 
@@ -47,4 +47,4 @@ Referencia técnica: [mysqldump MySQL 8.4](https://dev.mysql.com/doc/refman/8.4/
 
 El cifrado ligado al perfil Windows no garantiza recuperar la copia si se pierde el ordenador. Verificar que la identidad recuperada desde papel protegido o un gestor accesible desde otro dispositivo coincide con la usada para la copia. Confirmar expresamente la custodia. Mantener el material de recuperación fuera de Git y del chat. No confundir la clave de la copia con las del laboratorio o el acceso temporal.
 
-En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
+El cierre de U00-I04 queda registrado con la fecha y el resultado. Conservar en privado el historial de comprobaciones. No repetir la extracción ni reactivar el acceso temporal para el cambio de equipo.
