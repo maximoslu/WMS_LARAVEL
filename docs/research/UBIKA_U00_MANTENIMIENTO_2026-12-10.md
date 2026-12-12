@@ -78,7 +78,7 @@ Los datos son una fotografía del instante de consulta. El comando distingue el 
 - [x] Copia real restaurada: tablas, recuentos, relaciones, adjuntos, APP_KEY y autenticación/HTTP comprobados.
 - [ ] Confirmación de custodia de recuperación independiente del PC.
 
-**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 No repetir la restauración, la pausa de producción ni el alta de SSH para este cierre.
 
@@ -95,6 +95,13 @@ El ensayo real complementa el piloto ficticio de U00. U01 no se inicia.
 Las comprobaciones de producción evitan movimientos de mercancía y comunicaciones reales de prueba.
 
 Evidencias operativas conservadas de forma privada fuera de Git.
+
+### Evidencias de la publicación del 12/12/2026
+
+- GitHub `main` y [Forge 85595951](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85595951) coincidieron en `483c0ff`. Los ocho documentos de U00 se publicaron sin cambios de código ni de esquema. Compilación y activación terminadas, sin migraciones pendientes y con señal de reinicio de la cola.
+- [Diagnóstico 15363540](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363540) a las 12:06 de Madrid. Producción sin mantenimiento ni depuración, PHP 8.4.28, Laravel 12.76.0 y MySQL 8.4.9. Se contaron 75 migraciones aplicadas, 0 pendientes, 0 trabajos en cola y 0 fallidos. Exportación diaria saneada completada el 12/12 a las 02:30 UTC, archivo presente. La copia integral del 11/12 es independiente de esta exportación.
+- Worker activo y programador instalado cada minuto. El [calendario 15363562](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363562) confirmó las cinco tareas de alertas, instantáneas de stock, copia diaria y las dos limpiezas. El listado permite comprobar la programación, sin acreditar todas las ejecuciones pasadas.
+- Formulario de acceso y página de salud disponibles. No se inició una sesión de negocio ni se ejecutaron tareas manualmente. Se cotejaron las 91 tareas, los 16 criterios de cierre y los 18 casos de aceptación. Las series de pruebas de software indicadas arriba corresponden a las fechas originales.
 
 ## Continuidad
 

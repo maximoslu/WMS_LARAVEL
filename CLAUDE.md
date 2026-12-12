@@ -9,7 +9,7 @@
 
 Leer [AGENTS.md](AGENTS.md) y [memoria del plan Ubika](memory/projects/ubika-maximo.md) antes de continuar esta evolución. El estado detallado vive en esos documentos, no en el historial del chat.
 
-**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento.
+**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
 
 **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 

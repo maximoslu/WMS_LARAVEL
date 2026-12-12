@@ -4,7 +4,7 @@ Actualización del 12 de diciembre de 2026. Se conservan las decisiones de U00, 
 
 ## Documentos canónicos
 
-- **Referencia principal** · [Índice maestro Ubika, revisión 3](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
+- **Referencia principal** · [Índice maestro Ubika, revisión 3.1](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
 - [Plan de ejecución: U00–U15 y 91 tareas](../../docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md).
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
@@ -46,12 +46,19 @@ El 12/12 se comprobó la base inicial de TRABAJO. La carpeta principal estaba en
 - Los avisos de PHP/dependencias detectados en U00 fueron atendidos en el mantenimiento del 10/12. Renovar auditorías en futuras entregas; no ejecutar actualizaciones masivas automáticas.
 - La exportación de backups del WMS sanea campos sensibles: por sí sola no acredita una restauración integral de credenciales/configuración. El ensayo inicial U00 usó datos ficticios. El 11/12 se añadió copia real de producción y restauración aislada verificada; ver informe U00-I04.
 
+### Evidencias de la publicación del 12/12/2026
+
+- GitHub `main` y [Forge 85595951](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85595951) coincidieron en `483c0ff`. Los ocho documentos de U00 se publicaron sin cambios de código ni de esquema. Compilación y activación terminadas, sin migraciones pendientes y con señal de reinicio de la cola.
+- [Diagnóstico 15363540](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363540) a las 12:06 de Madrid. Producción sin mantenimiento ni depuración, PHP 8.4.28, Laravel 12.76.0 y MySQL 8.4.9. Se contaron 75 migraciones aplicadas, 0 pendientes, 0 trabajos en cola y 0 fallidos. Exportación diaria saneada completada el 12/12 a las 02:30 UTC, archivo presente. La copia integral del 11/12 es independiente de esta exportación.
+- Worker activo y programador instalado cada minuto. El [calendario 15363562](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363562) confirmó las cinco tareas de alertas, instantáneas de stock, copia diaria y las dos limpiezas. El listado permite comprobar la programación, sin acreditar todas las ejecuciones pasadas.
+- Formulario de acceso y página de salud disponibles. No se inició una sesión de negocio ni se ejecutaron tareas manualmente. Se cotejaron las 91 tareas, los 16 criterios de cierre y los 18 casos de aceptación. Las series de pruebas de software indicadas arriba corresponden a las fechas originales.
+
 ## Publicación y próximo chat
 
-La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento.
+La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
 
 **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
-En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
+En TRABAJO, verificar la clave desde la copia independiente con el asistente privado de recuperación. Para comprobar un nuevo intento, revisar los resultados locales con fecha, conservar el historial y exigir que la verificación, coincidencia de copia y declaración de custodia sean verdaderas en el mismo registro. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
 
 No repetir la ventana de mantenimiento, la captura, la restauración ni el alta de SSH para este cierre. Los archivos de recuperación, sus verificaciones y los asistentes quedan exclusivamente bajo custodia privada. Si el trabajo se retoma en otro equipo, comprobar que el commit compartido está disponible antes de editar el plan.

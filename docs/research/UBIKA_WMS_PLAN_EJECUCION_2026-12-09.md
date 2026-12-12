@@ -68,7 +68,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ### Mantenimiento de U00 antes de U01
 
-[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento.
+[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
 
 - [x] **U00-I01.** Seis archivos pendientes preservados y comprobados por huella.
 

@@ -1,6 +1,6 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-**Edición compartida del 12 de diciembre de 2026 · Revisión 3 · Administración y Almacén · España peninsular**
+**Edición compartida del 12 de diciembre de 2026 · Revisión 3.1 · Administración y Almacén · España peninsular**
 16 entregas · 91 tareas principales · 5 asuntos de mantenimiento de U00 · 18 casos de aceptación
 
 > **Punto de partida.** Cinco tareas base de U00 terminadas. Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. U01–U15 siguen pendientes. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
@@ -65,7 +65,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 | U00-I03 | Desplegado y comprobado | Laravel 12.76.0 y Carbon 3.15.2. Auditorías de dependencias sin avisos en la revisión del 10/12. |
 | U00-I04 | Abierto | Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. |
 | U00-I05 | Desplegado y comprobado | Diagnóstico de versiones, migraciones, colas y copias. Se observaron 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. |
-| Documentación de cierre | Revisión consolidada | La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento. |
+| Documentación de cierre | Verificada | La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo. |
 
 ### Qué se comprobó
 
@@ -76,10 +76,12 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 - **Comprobación de uso.** Se verificaron la autenticación y siete respuestas HTTP correctas, incluidas dos descargas. Se revirtieron los cambios de prueba y se repitieron los recuentos. Se comprobó el cifrado de la aplicación con una muestra de prueba. No se encontraron columnas históricas cifradas que permitieran ampliar ese ensayo. El laboratorio quedó cerrado y cifrado.
 - **Límites.** Los resultados son históricos. El ensayo utilizó versiones de mantenimiento distintas dentro de PHP y MySQL 8.4. Las comprobaciones HTTP no cubren la revisión visual completa. El paquete permite recuperar el WMS y no pretende reconstruir todo el servidor.
 
+- **12 de diciembre, verificación.** Tras publicar los ocho documentos, comprobamos el formulario de acceso y la página de salud. El diagnóstico de las 12:06 de Madrid registró 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El proceso de cola estaba activo y se verificó la configuración de las cinco tareas. Los resultados acreditan la publicación documental. CASA continúa sin inspeccionar.
+
 ### Control de cierre
 
 1. **Custodia de recuperación.** Custodia independiente pendiente. El intento anterior se canceló y no consta una comprobación válida posterior. El responsable verifica en privado que puede recuperar la clave independientemente del equipo. Compartir solo resultado y fecha.
-2. **Publicación documental.** La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento.
+2. **Publicación documental.** La publicación documental `483c0ffc178defe194e9e92f25b6a4fcc401344e` quedó verificada en Forge `85595951` el 12/12. El registro de resultados posterior se identifica en el informe de relevo.
 
 **Próximo paso.** En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01. Mantener cerrados el laboratorio y el acceso SSH temporal. No repetir la captura.
 
