@@ -1,6 +1,6 @@
 # U00-I04 · Restauración real validada
 
-**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue.
+**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. Revisión 3.2 publicada en `dfbd80b`, Forge `85615858` verificado. El informe de relevo identifica el commit de esta revisión y su despliegue.
 
 ## Copia utilizada
 
@@ -61,4 +61,4 @@ El 12/12 se cotejaron el paquete cifrado y los resúmenes privados de integridad
 - [x] Producción preservada, acceso SSH revocado y laboratorio cifrado cerrado.
 - [x] Custodia independiente de la clave verificada por el responsable.
 
-Tras el intento cancelado, se comprobó en TRABAJO un registro posterior válido del 12/12/2026. La verificación, la coincidencia de la clave y la confirmación personal de custodia independiente constan juntas. La confirmación del responsable acredita la custodia, sin inspección física del soporte. Se conservó el historial privado y se cotejó la huella de la copia cifrada. No se repitieron la captura ni la restauración. U01 sigue sin iniciar.
+Tras el intento cancelado, se comprobó en TRABAJO un registro posterior válido del 12/12/2026. La verificación, la coincidencia de la clave y la confirmación personal de custodia independiente constan juntas. El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración. Codex no accedió a la copia privada de la clave. Se conservó el historial privado y se cotejó la huella de la copia cifrada. No se repitieron la captura ni la restauración. U01 sigue sin iniciar.

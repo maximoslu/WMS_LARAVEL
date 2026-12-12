@@ -78,7 +78,7 @@ Los datos son una fotografía del instante de consulta. El comando distingue el 
 - [x] Copia real restaurada: tablas, recuentos, relaciones, adjuntos, APP_KEY y autenticación/HTTP comprobados.
 - [x] Confirmación de custodia de recuperación independiente del PC.
 
-**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+**U00 cerrada el 12/12/2026.** Copia integral cifrada y restauración aislada verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. Revisión 3.2 publicada en `dfbd80b`, Forge `85615858` verificado. El informe de relevo identifica el commit de esta revisión y su despliegue. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 No repetir la restauración, la pausa de producción ni el alta de SSH para este cierre.
 
@@ -102,6 +102,12 @@ Evidencias operativas conservadas de forma privada fuera de Git.
 - [Diagnóstico 15363540](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363540) a las 12:06 de Madrid. Producción sin mantenimiento ni depuración, PHP 8.4.28, Laravel 12.76.0 y MySQL 8.4.9. Se contaron 75 migraciones aplicadas, 0 pendientes, 0 trabajos en cola y 0 fallidos. Exportación diaria saneada completada el 12/12 a las 02:30 UTC, archivo presente. La copia integral del 11/12 es independiente de esta exportación.
 - Worker activo y programador instalado cada minuto. El [calendario 15363562](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363562) confirmó las cinco tareas de alertas, instantáneas de stock, copia diaria y las dos limpiezas. El listado permite comprobar la programación, sin acreditar todas las ejecuciones pasadas.
 - Formulario de acceso y página de salud disponibles. No se inició una sesión de negocio ni se ejecutaron tareas manualmente. Se cotejaron las 91 tareas, los 16 criterios de cierre y los 18 casos de aceptación. Las series de pruebas de software indicadas arriba corresponden a las fechas originales.
+
+## Validación de cierre del 12/12/2026
+
+El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración.
+
+La revisión 3.2 quedó publicada en `dfbd80b`, Forge `85615858` **Deployed**. El diagnóstico `15374896` de las 20:09 de Madrid confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El calendario `15374903` mostró las cinco tareas previstas. El 12/12 se ejecutaron en el entorno aislado de TRABAJO la suite general con SQLite en memoria (1.050 pruebas superadas y 6.851 comprobaciones en 115,25 s) y el build de Vite (64 módulos, 7,68 s).
 
 ## Continuidad
 

@@ -35,4 +35,4 @@ Se retiraron los datos temporales en claro tras verificar el paquete externo. La
 
 La clave temporal fue retirada desde Forge al terminar; la pantalla volvió a **No SSH keys yet**. Nueva conexión con esa misma clave: **Permission denied (publickey), código 255**. No queda acceso temporal activo ni sesión SSH persistente.
 
-El 12/12 se volvió a contrastar la huella del paquete y se confirmó la custodia independiente de la clave. Para cerrar U00-I04 no hubo que abrir otra ventana de mantenimiento ni habilitar de nuevo SSH.
+El 12/12 se volvió a contrastar la huella del paquete y se confirmó la custodia independiente de la clave. El responsable confirmó además la comprobación de acceso desde otro dispositivo. Para cerrar U00-I04 no hubo que abrir otra ventana de mantenimiento ni habilitar de nuevo SSH.

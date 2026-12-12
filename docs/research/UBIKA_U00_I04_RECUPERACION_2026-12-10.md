@@ -47,4 +47,4 @@ Referencia técnica: [mysqldump MySQL 8.4](https://dev.mysql.com/doc/refman/8.4/
 
 El cifrado ligado al perfil Windows no garantiza recuperar la copia si se pierde el ordenador. Verificar que la identidad recuperada desde papel protegido o un gestor accesible desde otro dispositivo coincide con la usada para la copia. Confirmar expresamente la custodia. Mantener el material de recuperación fuera de Git y del chat. No confundir la clave de la copia con las del laboratorio o el acceso temporal.
 
-El cierre de U00-I04 queda registrado con la fecha y el resultado. Conservar en privado el historial de comprobaciones. No repetir la extracción ni reactivar el acceso temporal para el cambio de equipo.
+Para U00-I04, el responsable también confirmó que comprobó el acceso desde otro dispositivo el 12/12/2026. Conservar en privado el historial de comprobaciones. No repetir la extracción ni reactivar el acceso temporal para el cambio de equipo.

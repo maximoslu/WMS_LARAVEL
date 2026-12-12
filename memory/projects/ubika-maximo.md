@@ -4,7 +4,7 @@ Actualización del 12 de diciembre de 2026. Se conservan las decisiones de U00, 
 
 ## Documentos canónicos
 
-- **Referencia principal** · [Índice maestro Ubika, revisión 3.2](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
+- **Referencia principal** · [Índice maestro Ubika, revisión 3.3](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
 - [Plan de ejecución: U00–U15 y 91 tareas](../../docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md).
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
@@ -53,12 +53,16 @@ El 12/12 se comprobó la base inicial de TRABAJO. La carpeta principal estaba en
 - Worker activo y programador instalado cada minuto. El [calendario 15363562](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15363562) confirmó las cinco tareas de alertas, instantáneas de stock, copia diaria y las dos limpiezas. El listado permite comprobar la programación, sin acreditar todas las ejecuciones pasadas.
 - Formulario de acceso y página de salud disponibles. No se inició una sesión de negocio ni se ejecutaron tareas manualmente. Se cotejaron las 91 tareas, los 16 criterios de cierre y los 18 casos de aceptación. Las series de pruebas de software indicadas arriba corresponden a las fechas originales.
 
+- La revisión 3.2 quedó publicada en `dfbd80b`, Forge `85615858` **Deployed**. El diagnóstico `15374896` de las 20:09 de Madrid confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El calendario `15374903` mostró las cinco tareas previstas.
+- El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración.
+- El 12/12 se ejecutaron en el entorno aislado de TRABAJO la suite general con SQLite en memoria (1.050 pruebas superadas y 6.851 comprobaciones en 115,25 s) y el build de Vite (64 módulos, 7,68 s). Consultar el [registro de sesiones](../../SESSION_LOG.md).
+
 ## Publicación y próximo chat
 
-Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue. El diagnóstico `15363643` de las 12:09 confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. Antes del cierre, la carpeta principal de TRABAJO seguía en `39d4212`, 13 commits por detrás de `b1afb6e`. Se mantuvo separada de la rama de publicación.
+Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El diagnóstico `15363643` de las 12:09 ya confirmaba 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. Consultar el informe de relevo para el commit y despliegue de la revisión 3.3. Al preparar la revisión 3.3, la carpeta principal de TRABAJO seguía en `39d4212`, 14 commits por detrás de `dfbd80b`. Se mantuvo separada de la rama de publicación.
 
 **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
-**Instrucción para el próximo chat.** Identifica CASA o TRABAJO y aplica el protocolo de relevo antes de editar. Lee la memoria, el maestro 3.2 o posterior y el último informe de U00. Solo si Jorge lo solicita expresamente, ejecuta U01 y detente al terminar esa entrega.
+**Instrucción para el próximo chat.** Identifica CASA o TRABAJO y aplica el protocolo de relevo antes de editar. Lee la memoria, el maestro 3.3 o posterior y el último informe de U00. Solo si Jorge lo solicita expresamente, ejecuta U01 y detente al terminar esa entrega.
 
 No repetir la ventana de mantenimiento, la captura, la restauración ni el alta de SSH para este cierre. Los archivos de recuperación, sus verificaciones y los asistentes quedan exclusivamente bajo custodia privada. Si el trabajo se retoma en otro equipo, comprobar que el commit compartido está disponible antes de editar el plan.

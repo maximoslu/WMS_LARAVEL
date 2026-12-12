@@ -1,6 +1,6 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha inicial 09/12/2026 · Revisión 6 del 12/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01–U15 pendientes
+Fecha inicial 09/12/2026 · Revisión 7 del 12/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
@@ -68,14 +68,14 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ### Mantenimiento de U00 antes de U01
 
-[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue.
+[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. Revisión 3.2 publicada en `dfbd80b`, Forge `85615858` verificado. El informe de relevo identifica el commit de esta revisión y su despliegue.
 
 - [x] **U00-I01.** Seis archivos pendientes preservados y comprobados por huella.
 
 - [x] **U00-I02.** PHP 8.4.28 instalado y verificado mediante Forge.
 - [x] **U00-I03.** Dependencias corregidas, auditorías sin avisos, regresión y despliegue verificados.
 - [x] **U00-I05.** Diagnóstico productivo legible: versiones, migraciones, colas y últimas copias.
-- [x] **U00-I04.** Copia integral y restauración verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. [Evidencias de recuperación](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+- [x] **U00-I04.** Copia integral y restauración verificadas. El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Jorge confirmó personalmente el acceso desde otro dispositivo. [Evidencias de recuperación](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
 ## U01 · Replicar la organización visual
 

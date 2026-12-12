@@ -1,6 +1,6 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-**Edición compartida del 12 de diciembre de 2026 · Revisión 3.2 · Administración y Almacén · España peninsular**
+**Edición compartida del 12 de diciembre de 2026 · Revisión 3.3 · Administración y Almacén · España peninsular**
 16 entregas · 91 tareas principales · 5 asuntos de mantenimiento de U00 · 18 casos de aceptación
 
 > **U00 cerrada el 12/12/2026.** Las cinco tareas base y los cinco puntos de mantenimiento están completos. U01–U15 siguen sin iniciar. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
@@ -60,12 +60,12 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 | Código | Estado registrado | Evidencia y límite |
 |---|---|---|
 | U00.1–U00.5 | Completadas | Inventario de versiones, laboratorio, recorridos, vocabulario, pantallas y casos de prueba. Base publicada en `44c07f2`, Forge `85311163`. |
-| U00-I01 | Cambios protegidos | Se aislaron seis archivos de correo y pruebas. Se conservaron sus contenidos. Su integración corresponde a un trabajo independiente. |
+| U00-I01 | Completado | Se aislaron seis archivos de correo y pruebas. Se conservaron sus contenidos. Su integración corresponde a un trabajo independiente. |
 | U00-I02 | Desplegado y comprobado | PHP 8.4.28 en consola y servidor web. |
 | U00-I03 | Desplegado y comprobado | Laravel 12.76.0 y Carbon 3.15.2. Auditorías de dependencias sin avisos en la revisión del 10/12. |
-| U00-I04 | Cerrado | Copia integral cifrada y restauración aislada verificadas. Custodia independiente confirmada el 12/12/2026. |
+| U00-I04 | Cerrado y verificado | Copia integral cifrada y restauración aislada verificadas. Custodia independiente confirmada el 12/12/2026. |
 | U00-I05 | Desplegado y comprobado | Diagnóstico de versiones, migraciones, colas y copias. Se observaron 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. |
-| Documentación de cierre | Verificada | Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El informe de relevo identifica el commit de esta revisión y su despliegue. |
+| Documentación de cierre | Verificada | Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. Revisión 3.2 publicada en `dfbd80b`, Forge `85615858` verificado. El informe de relevo identifica el commit de esta revisión y su despliegue. |
 
 ### Qué se comprobó
 
@@ -78,9 +78,13 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 - **12 de diciembre, verificación.** Tras publicar los ocho documentos, comprobamos el formulario de acceso y la página de salud. El diagnóstico de las 12:06 de Madrid registró 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El proceso de cola estaba activo y se verificó la configuración de las cinco tareas. Los resultados acreditan la publicación documental. CASA continúa sin inspeccionar.
 
+### Resumen de la sesión de cierre en TRABAJO
+
+La revisión 3.2 quedó publicada en `dfbd80b`, Forge `85615858` **Deployed**. El diagnóstico `15374896` de las 20:09 de Madrid confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El calendario `15374903` mostró las cinco tareas previstas. El acceso web y la página de salud respondieron, con el proceso de cola activo y el programador instalado cada minuto. El 12/12 se ejecutaron en el entorno aislado de TRABAJO la suite general con SQLite en memoria (1.050 pruebas superadas y 6.851 comprobaciones en 115,25 s) y el build de Vite (64 módulos, 7,68 s). No se repitieron la captura ni la restauración. Los seis archivos pendientes de correo y pruebas quedaron fuera de la publicación.
+
 ### Control de cierre
 
-1. **Custodia de recuperación.** El 12/12/2026 a las 19:59:43 de Madrid se verificó la coincidencia de la clave y el responsable confirmó su custodia independiente del PC. Se conservó el intento anterior cancelado y se volvió a cotejar la huella de la copia cifrada.
+1. **Custodia de recuperación.** El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración. Se conservó el intento anterior cancelado y se volvió a cotejar la huella de la copia cifrada.
 2. **Publicación documental.** Tras el despliegue `85596098`, el diagnóstico `15363643` de las 12:09 confirmó el mismo recuento de migraciones y colas. El informe de relevo recoge la verificación posterior de esta revisión.
 
 **Próximo paso.** Al cambiar entre CASA y TRABAJO, comprobar el estado local, actualizar las referencias de GitHub y cotejar el último commit compartido con Forge. Conservar los cambios pendientes. U01 solo se inicia por petición expresa de Jorge en otro chat. Mantener cerrados el laboratorio y el acceso SSH temporal. No repetir la captura.
@@ -532,7 +536,7 @@ Si un campo no corresponde, indicarlo. Si no se comprobó, escribir «sin verifi
 
 ### Procedencia de esta edición
 
-Se han integrado las 91 tareas y criterios del plan técnico del 09/12, revisión 6 del 12/12, el informe de base, el mantenimiento, los informes de captura y restauración, la memoria técnica actualizada el 12/12, las rutas recogidas en `SESSION_LOG.md` y el registro inicial del hilo WMS. Las referencias siguientes permiten a Codex localizar la documentación técnica en el repositorio o en el equipo de origen si aún no está publicada.
+Se han integrado las 91 tareas y criterios del plan técnico del 09/12, revisión 7 del 12/12, el informe de base, el mantenimiento, los informes de captura y restauración, la memoria técnica actualizada el 12/12, las rutas recogidas en `SESSION_LOG.md` y el registro inicial del hilo WMS. Las referencias siguientes permiten a Codex localizar la documentación técnica en el repositorio o en el equipo de origen si aún no está publicada.
 
 - `memory/projects/ubika-maximo.md`
 - `docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md`

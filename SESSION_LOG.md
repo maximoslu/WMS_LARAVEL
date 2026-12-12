@@ -4,6 +4,16 @@ Registro manual de sesiones de trabajo con asistencia de IA (ChatGPT / Claude Co
 
 ---
 
+## 2026-12-12 - Cierre de U00 y verificación de U00-I04 en TRABAJO
+
+**Resultado.** U00.1–U00.5 y U00-I01–I05 completadas. El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración. Se conservó el historial de comprobaciones. Se verificó de nuevo la huella de la copia cifrada. La restauración aislada del 11/12 recuperó 46 tablas con 20.257 registros y 233 documentos. No se repitieron la extracción ni la restauración y no se solicitó acceso SSH.
+
+**Publicación documental.** La revisión 3.2 quedó publicada en `dfbd80b`, Forge `85615858` **Deployed**. El diagnóstico `15374896` de las 20:09 de Madrid confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El calendario `15374903` mostró las cinco tareas previstas. Se comprobaron el formulario de acceso, la salud de la aplicación, la cola y el programador, sin operaciones de negocio. El 12/12 se ejecutaron en el entorno aislado de TRABAJO la suite general con SQLite en memoria (1.050 pruebas superadas y 6.851 comprobaciones en 115,25 s) y el build de Vite (64 módulos, 7,68 s).
+
+**Relevo.** [Maestro 3.3](MAXIMO_WMS_Plan_Ubika_2026-12-12.md) y [memoria técnica](memory/projects/ubika-maximo.md). Se mantienen DEC-001, 16 entregas, 91 tareas, 16 criterios de cierre y 18 casos de aceptación. TRABAJO publicó desde `codex/ubika-maintenance` y mantuvo los seis archivos pendientes de correo y pruebas fuera de la entrega. CASA sigue sin inspeccionar. En ambos equipos comprobar cambios locales, referencias de GitHub, último informe y despliegue de Forge antes de editar. U01 queda sin iniciar hasta petición expresa de Jorge en otro chat.
+
+---
+
 ## 2026-12-02 - REPARTO DE PALETS DE UNA PARTIDA ENTRE UBICACIONES
 
 **Contexto y necesidad:** desde el PC del trabajo, al reubicar una partida de TI AUTOMOTIVE con cinco palets, la pantalla solo permitia cambiar la ubicacion de la partida completa. La operativa real necesita poder indicar cuantos palets completos van a cada hueco, incluido el caso de cinco palets repartidos en cinco ubicaciones, sin crear entradas o salidas ni alterar el stock total.
