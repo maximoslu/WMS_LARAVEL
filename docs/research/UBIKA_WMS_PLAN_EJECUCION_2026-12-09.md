@@ -1,10 +1,10 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha: 9 de diciembre de 2026 · Actualización: 10/12/2026 · Versión 3 · Estado: U00 comprobado; mantenimiento parcialmente cerrado; U01–U15 pendientes
+Fecha inicial 09/12/2026 · Revisión 5 del 12/12/2026 · 5 de 91 tareas terminadas · U01–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
-Seguimiento: [informe de U00](UBIKA_U00_BASE_COMPROBADA_2026-12-09.md) y [memoria entre chats](../../memory/projects/ubika-maximo.md). Preferencia de Jorge: una entrega por chat; actualizar el estado al terminar y detenerse. U00 detectó mantenimiento pendiente de PHP/dependencias y comprobación de copias reales: atender U00-I02–I05 antes de desplegar mejoras funcionales de U01.
+Consultar el [plan maestro](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md), la [memoria](../../memory/projects/ubika-maximo.md) y el [informe de U00](UBIKA_U00_BASE_COMPROBADA_2026-12-09.md). **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
 ## Objetivo y forma de ejecutar
 
@@ -66,14 +66,20 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 **Evidencia U00 (09/12/2026):** 1.047 tests de suite completa; 267 regresiones MySQL; 10 pruebas de concurrencia; 75 migraciones en MySQL vacío; recuperación coincidente de 46 tablas y 2 documentos. Corrección exclusiva de una aserción de test incompatible con el tipo devuelto por `SUM` en MySQL. No cambian reglas productivas. Consultar el informe para el alcance exacto, publicación y límites de la comprobación de producción.
 
-## U01 · Replicar la organización visual
+### Mantenimiento de U00 antes de U01
 
-**Requisito previo actualizado (10/12/2026):** ver [mantenimiento U00-I02–I05](UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
+[Informe de mantenimiento](UBIKA_U00_MANTENIMIENTO_2026-12-10.md). La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento.
+
+- [x] **U00-I01.** Seis archivos pendientes preservados y comprobados por huella.
 
 - [x] **U00-I02.** PHP 8.4.28 instalado y verificado mediante Forge.
 - [x] **U00-I03.** Dependencias corregidas, auditorías sin avisos, regresión y despliegue verificados.
 - [x] **U00-I05.** Diagnóstico productivo legible: versiones, migraciones, colas y últimas copias.
-- [ ] **U00-I04.** Copia integral real externa y restauración aislada: clave temporal local y destino privado preparados el 10/12; cifrado age probado con datos ficticios. Pendientes alta SSH confirmada, custodia independiente de recuperación, copia real y restauración aislada. La exportación diaria saneada no basta. [Procedimiento y evidencias](UBIKA_U00_I04_RECUPERACION_2026-12-10.md). **No iniciar U01 todavía.**
+- [ ] **U00-I04.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. [Evidencias de recuperación](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
+
+## U01 · Replicar la organización visual
+
+**No iniciar sin cierre de U00 y petición expresa.**
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
@@ -308,9 +314,9 @@ La falta de estos datos no impide comenzar U00–U02. Cada dato condiciona solo 
 
 ## Cómo pedir la siguiente ejecución
 
-Ejemplo de instrucción reutilizable:
+Antes de generar cualquier encargo, incorporar el protocolo de relevo del plan maestro.
 
-> Ejecuta U01 del plan Ubika. Revisa primero su estado y dependencias, completa sus tareas y comprobaciones, despliega por GitHub → Forge y verifica el resultado en producción. Actualiza el plan con lo realmente terminado y comunica cualquier bloqueo concreto.
+> **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega. En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
 
 También se puede pedir `Ejecuta U03.2` para una tarea acotada. El orden inicial recomendado es **U00 → U01 → U02**, seguido de **U03 → U04 → U05 → U06** para alcanzar el primer recorrido físico completo.
 

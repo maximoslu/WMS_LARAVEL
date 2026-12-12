@@ -1,17 +1,24 @@
 # Memoria del plan Ubika para MAXIMO
 
-Actualización: 10 de diciembre de 2026. Fuente: instrucciones directas de Jorge y comprobaciones del mantenimiento U00.
+Actualización del 12 de diciembre de 2026. Se conservan las decisiones de U00, el desarrollo propio de MAXIMO en español y la prioridad de continuidad productiva.
 
 ## Documentos canónicos
 
+- **Referencia principal** · [Índice maestro Ubika, revisión 3](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
 - [Plan de ejecución: U00–U15 y 91 tareas](../../docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md).
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
-- [Última entrega: mantenimiento U00-I02–I05](../../docs/research/UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
+- [Mantenimiento U00-I02–I05](../../docs/research/UBIKA_U00_MANTENIMIENTO_2026-12-10.md).
+- [Copia real U00-I04 del 11/12](../../docs/research/UBIKA_U00_I04_COPIA_REAL_2026-12-11.md).
+- [Última entrega U00-I04: restauración real validada](../../docs/research/UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 - [Procedimiento U00-I04: acceso, copia integral y restauración](../../docs/research/UBIKA_U00_I04_RECUPERACION_2026-12-10.md).
 - [Reglas del proyecto](../../AGENTS.md).
 
 ## Forma de trabajar entre chats
+
+**DEC-001 · 12/12/2026.** Cada prompt para Codex debe empezar por el bloque de relevo del índice maestro, también en correcciones y reanudaciones. CASA corresponde a `D:\dev\WMS_LARAVEL` y TRABAJO a `C:\DEV\WMS_LARAVEL_PORTATIL`. El rol y el equipo son independientes. Revisar el último informe de ambas áreas y evitar duplicar tareas. Antes de trabajar, comprobar la carpeta, cambios pendientes, rama, remoto, commit compartido, GitHub y Forge. Aislar el trabajo sobre la base correcta, sin descartar cambios ni asumir sincronización. Al terminar, devolver equipo, rama, commit publicado, estado de Forge, pendientes solo locales y siguiente acción para el otro equipo.
+
+El 12/12 se comprobó la base inicial de TRABAJO. La carpeta principal estaba en `39d4212`, 11 commits detrás de `origin/main`. GitHub y Forge coincidían en `ef5508e`, despliegue `85400660`. Se utilizó `codex/ubika-maintenance`. No consta una publicación más reciente desde CASA en las referencias revisadas. No se puede deducir el estado local de CASA.
 
 1. Leer esta memoria, la entrega pedida y el informe de la última entrega.
 2. Comprobar GitHub/Forge y el estado local actual: las versiones registradas aquí son fotografías, no garantías de actualidad.
@@ -23,17 +30,13 @@ Actualización: 10 de diciembre de 2026. Fuente: instrucciones directas de Jorge
 
 ## Estado de ejecución
 
-- **U00: completado y publicado.** 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia; 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Commit `44c07f21e85019d5d765400b20b0cb7acb3712a5`, Forge `85311163` **Deployed** con el mismo SHA, log terminado y acceso web recargado sin errores de consola. La anotación posterior de cierre es solo documental. Consultar el informe para límites y mantenimiento pendiente.
+- **5 de 91 tareas terminadas. U00 base completada y publicada. Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave.** 1.047 tests de suite completa, 267 regresiones MySQL y 10 pruebas de concurrencia, 75 migraciones en vacío y restauración coincidente de 46 tablas/2 documentos. Commit `44c07f21e85019d5d765400b20b0cb7acb3712a5`, Forge `85311163` **Deployed** con el mismo SHA, log terminado y acceso web recargado sin errores de consola. La anotación posterior de cierre es solo documental. Consultar el informe para límites y mantenimiento pendiente.
 - U01–U15: pendientes; ninguna mejora funcional de esas entregas se considera implementada.
 - **U00-I02, I03 e I05 completados y desplegados.** PHP CLI/FPM 8.4.28, Laravel 12.76.0, Carbon 3.15.2; auditorías Composer y npm sin avisos en la comprobación del 10/12. Suite final: 1.050 tests / 6.851 assertions; MySQL: 267 / 1.412; concurrencia: 10 / 91. Código final `3bf5987748bd8052c6c8da9b9290a47a4300b75f`, Forge `85347920` **Deployed**; publicación inicial `ce3ba22`, Forge `85347437`. El cierre documental posterior es solo documentación.
-- **U00-I04 abierto/bloqueado:** existe exportación diaria saneada, pero falta copia integral externa y restauración real. Forge no habilita backups en el plan actual. El 10/12 se prepararon clave SSH temporal local protegida con DPAPI y carpeta privada `C:/Users/jorge/MAXIMO_Backups/U00-I04`; age 1.4.0 superó cifrado/descifrado y rechazo de manipulación con datos ficticios. La clave SSH todavía NO está registrada; falta confirmar el acceso `forge`, custodia de recuperación independiente del PC y ventana de coherencia. No dar por recuperable producción a partir de estas muestras.
-- Diagnóstico de solo lectura disponible: `php8.4 artisan wms:maintenance:status`. Comando Forge `15265348`: PHP 8.4.28, Laravel 12.76.0, MySQL 8.4.9, production/debug=false, 75 migraciones sin pendientes, cola sin trabajos pendientes ni fallidos. Copia ID 591 del 10/12 02:30:05 UTC, JSON saneado existente; ninguna full-system. La salida de Forge puede aparecer con retraso.
-- Checkout de mantenimiento: `C:/Users/jorge/.codex/worktrees/ubika-maintenance/WMS_LARAVEL`, rama `codex/ubika-maintenance`. Los cambios de correo/tests de la carpeta original se conservan; no incorporarlos a esta entrega. Evidencias privadas copiadas a `storage/app/private/u00-maintenance` de la carpeta original.
-- Repositorio: `maximoslu/WMS_LARAVEL`; rama productiva `main`.
-- Base remota y desplegada al comenzar U00: `c8f10b0d586a7774d48e8145b07ae5df609e76d0`.
-- Carpeta original `C:/DEV/WMS_LARAVEL_PORTATIL`: estaba en `39d4212`, cuatro commits por detrás, con modificaciones previas de correo y tests. No hacer `reset`, descartar ni publicar esas modificaciones como parte de Ubika.
-- Rama aislada U00: `codex/ubika-u00`; checkout `C:/Users/jorge/.codex/worktrees/ubika-u00/WMS_LARAVEL`.
-- MySQL de pruebas: contenedor `maximo-ubika-u00-mysql`, solo `127.0.0.1:33307`; bases `wms_ubika_u00`, `wms_ubika_u00_tests`, `wms_ubika_u00_restore`. Solo datos ficticios. Credencial generada en archivo privado ignorado, nunca en esta memoria.
+
+- **U00-I04.** Custodia independiente pendiente. El intento anterior se canceló y no consta una comprobación válida posterior. La copia cifrada externa se contrastó el 12/12 con la huella privada del 11/12. El laboratorio aislado recuperó las 46 tablas y 20.257 filas, sin huérfanos en 79 relaciones. Coincidieron 233 archivos y se comprobaron siete respuestas HTTP. Laboratorio cerrado y acceso temporal retirado. Consultar el informe de restauración.
+- U00-I01 conserva los seis archivos de correo y pruebas de la carpeta principal. No integrarlos en el mantenimiento.
+- Diagnóstico de consulta disponible en Forge mediante `php8.4 artisan wms:maintenance:status`. Revisar también el calendario y el proceso de cola.
 
 ## Hallazgos que el siguiente chat debe conservar
 
@@ -41,14 +44,14 @@ Actualización: 10 de diciembre de 2026. Fuente: instrucciones directas de Jorge
 - Sidebar de escritorio, portal, inventario por ubicaciones, parciales, palés/picos, stock negativo controlado, importadores y trazabilidad ya existen. Evolucionarlos respetando sus reglas.
 - Los estados actuales no implementan reservas generales ni todas las fases de Ubika. No presentar funcionalidades futuras como existentes.
 - Los avisos de PHP/dependencias detectados en U00 fueron atendidos en el mantenimiento del 10/12. Renovar auditorías en futuras entregas; no ejecutar actualizaciones masivas automáticas.
-- La exportación de backups del WMS sanea campos sensibles: por sí sola no acredita una restauración integral de credenciales/configuración. El ensayo U00 usa dump completo y documentos ficticios, no una copia real de producción.
+- La exportación de backups del WMS sanea campos sensibles: por sí sola no acredita una restauración integral de credenciales/configuración. El ensayo inicial U00 usó datos ficticios. El 11/12 se añadió copia real de producción y restauración aislada verificada; ver informe U00-I04.
 
-## Próximo chat
+## Publicación y próximo chat
 
-Preparación local de U00-I04 realizada por petición de Jorge. Claves en `C:/Users/jorge/.maximo-recovery/u00-i04-2026-12-10`: `id_ed25519.dpapi` (privada cifrada), `id_ed25519.pub` (pública), `age-identity.dpapi` (recuperación cifrada), `age-recipient.txt` (destinatario público) y `preparation.json` (evidencia sin secretos). No regenerar ni perder estas claves. Huella SSH: `SHA256:R52zR3L9SddPQh/PoZ+u3/BjGNyQnqZgDqdz2Cb2PZk`. Forge muestra «No SSH keys yet»; preparado el formulario de alta con nombre `maximo-u00-i04-temporal-2026-12-10`, usuario `forge`, sin pulsar Add. La política de control del navegador exige confirmación al conceder acceso sensible nuevo; falta esa confirmación concreta. Este acceso hereda permisos amplios de `forge`, no es solo lectura ni exclusivo del WMS y no tiene caducidad automática acreditada. Retirarlo al terminar o interrumpir la sesión y comprobar revocación; no registrar en root ni en otros servidores.
+La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento.
 
-Destino local preparado: `C:/Users/jorge/MAXIMO_Backups/U00-I04`, fuera de Git y Google Drive, ACL restringida. Solo contiene prueba ficticia `.age`, no producción. No se pudo acreditar BitLocker (consulta denegada): guardar allí únicamente datos reales ya cifrados. DPAPI depende del perfil Windows; antes de aceptar la copia hay que exportar y verificar la clave de recuperación cifrada en soporte independiente y custodiar la frase en el gestor de contraseñas de MAXIMO. Script local `Guardar-clave-recuperacion.ps1` en la carpeta privada; necesita ejecución interactiva por Jorge y destino privado concreto, nunca contraseñas en el chat.
+**Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
-Siguiente instrucción: **continúa solo U00-I04: confirma/activa el acceso temporal preparado, verifica identidad SSH del servidor, realiza preflight de solo lectura y concreta custodia y ventana antes de extraer/restaurar**. La aplicación sustituye/borra documentos: medir volumen y coordinar todos los escritores para un corte coherente DB+archivos. No iniciar la restauración real en un volumen sin cifrado acreditado ni red aislada. No se ha hecho extracción, pausa ni restauración real; U00-I04 abierto y U01 no iniciado.
+En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
 
-Para cerrar U00-I04 se requiere dump MySQL completo, documentos privados/públicos y configuración/APP_KEY, todos fuera de Git; copia cifrada externa y restauración aislada comprobada. No es obligatorio contratar el plan superior de Forge. No conceder acceso sin la confirmación pendiente ni publicar archivos privados. Actualizar evidencias y detenerse al cerrar este punto; Jorge abrirá otro chat para U01.
+No repetir la ventana de mantenimiento, la captura, la restauración ni el alta de SSH para este cierre. Los archivos de recuperación, sus verificaciones y los asistentes quedan exclusivamente bajo custodia privada. Si el trabajo se retoma en otro equipo, comprobar que el commit compartido está disponible antes de editar el plan.

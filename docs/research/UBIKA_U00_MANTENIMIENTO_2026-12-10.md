@@ -6,7 +6,7 @@ Fecha de cierre técnico: 10 de diciembre de 2026. Trabajo iniciado el 9 de dici
 
 Mantenimiento de seguridad y comprobaciones operativas del WMS. No se implementa U01 ni se cambian reglas de inventario, permisos, esquema de datos o pantallas. Los cambios de aplicación se publican mediante GitHub → Forge; el parche del runtime se aplica mediante la función oficial de Forge.
 
-Se utiliza `codex/ubika-maintenance`, en `C:/Users/jorge/.codex/worktrees/ubika-maintenance/WMS_LARAVEL`, creada desde `b9cbef369ab2f87b5c155d94a934096413cbfb8b`. La carpeta original permanece en su base anterior y conserva las modificaciones pendientes de correo y tests. No hacer reset, stash destructivo ni sincronizar indiscriminadamente esa carpeta con main.
+**Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
 ## U00-I02 · PHP
 
@@ -50,7 +50,7 @@ La auditoría inicial pasó de 48 avisos PHP y 10 paquetes npm afectados a cero.
 | Composer validate / requisitos de plataforma / Pint focalizado | OK |
 | Composer audit --locked / npm audit | Cero avisos tras los parches, en la fecha comprobada |
 
-Docker Desktop estaba detenido al retomar el 10/12. El guardián de aislamiento abortó antes de tocar la base; se arrancó Docker y únicamente el contenedor existente etiquetado `ubika-u00`, enlazado a `127.0.0.1:33307`. Los scripts requieren PowerShell 7 para conservar correctamente los argumentos de Docker. Los datos de pruebas son ficticios y la base de regresión es `wms_ubika_u00_tests`.
+Docker Desktop estaba detenido al retomar el 10/12. El guardián de aislamiento abortó antes de tocar la base; se arrancó Docker y únicamente el contenedor existente etiquetado `ubika-u00`, limitado a la interfaz local. Los scripts requieren PowerShell 7 para conservar correctamente los argumentos de Docker. Los datos de pruebas son ficticios y la base de regresión es `wms_ubika_u00_tests`.
 
 ## U00-I05 · Diagnóstico legible de producción
 
@@ -67,20 +67,22 @@ El [comando 15265143](https://forge.laravel.com/maximo-servicios-logisticos/wms-
 
 Los datos son una fotografía del instante de consulta. El comando distingue el último intento del último éxito y no presenta la existencia de un archivo como una restauración verificada.
 
-## U00-I04 · Copia integral: bloqueo pendiente
+## U00-I04 · Recuperación integral
 
 - [x] Revisada la exportación diaria real y comprobada su existencia mediante la aplicación.
 - [x] Revisada la configuración de copias de Forge: la función está bloqueada por el plan contratado; no se ha ampliado la suscripción.
 - [x] Confirmada la limitación del backup de aplicación: el JSON elimina secretos y no incluye configuración ni documentos; no acredita recuperación integral.
-- [ ] Localizar o crear un dump MySQL completo reciente, documentos privados y configuración/APP_KEY custodiada fuera de Git.
-- [ ] Acreditar una copia cifrada fuera del VPS y su acceso restringido.
-- [ ] Restaurar esa copia real en un entorno aislado, sin colas, correo ni integraciones activas, y comprobar tablas, integridad, adjuntos y capacidad de descifrado.
+- [x] Dump completo, documentos privados/públicos y configuración/APP_KEY obtenidos el 11/12, fuera de Git.
+- [x] Copia cifrada externa al VPS, hash y contenido autenticado verificados el 11/12.
+- [x] Laboratorio LUKS2 cifrado y sin red preparado, validado y cerrado el 11/12.
+- [x] Copia real restaurada: tablas, recuentos, relaciones, adjuntos, APP_KEY y autenticación/HTTP comprobados.
+- [ ] Confirmación de custodia de recuperación independiente del PC.
 
-**Bloqueo real actualizado el 10/12:** no existe copia integral externa acreditada ni acceso SSH activado. A petición de Jorge se preparó una clave temporal local protegida con DPAPI, todavía sin registrar. Carpeta privada de destino: `C:/Users/jorge/MAXIMO_Backups/U00-I04`; cifrado age probado solo con datos ficticios. Falta confirmación concreta del alta `forge`, custodia independiente de la clave de recuperación y ventana de coherencia antes de extraer/restaurar. Ver [procedimiento y evidencia local](UBIKA_U00_I04_RECUPERACION_2026-12-10.md). No se exponen archivos públicamente ni se reduce el saneado del módulo de backups.
+**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento. [Evidencias de restauración](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
-Para continuar basta identificar una copia integral existente y su custodio, o habilitar el acceso de mantenimiento necesario para generar y transferir una copia cifrada a un destino controlado por MAXIMO. No es obligatorio contratar las copias de Forge: el requisito es una copia íntegra, externa, protegida y restaurada con éxito.
+No repetir la restauración, la pausa de producción ni el alta de SSH para este cierre.
 
-La restauración de muestras ficticias de U00 sigue siendo evidencia del procedimiento de laboratorio; **no sustituye** este ensayo real. U00-I04 permanece abierto y U01 no se inicia.
+El ensayo real complementa el piloto ficticio de U00. U01 no se inicia.
 
 ## Publicación y comprobación de producción
 
@@ -88,12 +90,12 @@ La restauración de muestras ficticias de U00 sigue siendo evidencia del procedi
 - Parche final de Carbon: `3bf5987748bd8052c6c8da9b9290a47a4300b75f`, [Forge 85347920](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85347920), **Deployed** con SHA coincidente, log completo, build correcto, ninguna migración pendiente y señal de reinicio de workers.
 - Diagnóstico posterior: [comando 15265348](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15265348), `checks_completed=true`, mismas versiones, 75 migraciones y cero trabajos pendientes/fallidos. Forge mostró inicialmente archivo de salida ausente, pero la salida final sí quedó disponible; no confundir ese estado transitorio con el resultado del comando.
 - Acceso a `https://wms.maximosl.com/login` recargado tras el último parche, formulario correcto y consola sin errores. Worker con indicador verde y scheduler **Installed**. Sin operaciones reales de negocio como prueba.
-- **Cierre: U00-I02, I03 e I05 completados; U00-I04 abierto por el bloqueo descrito.** La anotación documental posterior no modifica el código de aplicación.
+- El 10/12 se cerraron U00-I02, I03 e I05. Para el estado posterior de I04, ver el apartado de recuperación.
 
-Límites: se comprueban despliegue, arranque, acceso web y metadatos operativos; no se realizan movimientos de mercancía ni envíos reales como pruebas. Forge mantiene un aviso previo de reinicio de kernel pendiente; no se ha reiniciado el VPS ni ampliado el mantenimiento al sistema operativo. El sitio ajeno de pruebas `inventario-test.on-forge.com` devuelve 403 de Nginx y su historial muestra una entrada N/A; no hay línea base anterior para atribuirlo a este mantenimiento y no se modifica ese proyecto.
+Las comprobaciones de producción evitan movimientos de mercancía y comunicaciones reales de prueba.
 
-Evidencias locales ignoradas: `storage/logs/u00-maintenance-*` del checkout aislado, con copia privada en la carpeta original al terminar. No contienen copias reales de negocio ni secretos de producción.
+Evidencias operativas conservadas de forma privada fuera de Git.
 
 ## Continuidad
 
-> Lee la memoria Ubika y el informe de mantenimiento del 10/12/2026. Completa únicamente U00-I04: identifica la copia integral externa o el acceso autorizado, verifica custodia de configuración y documentos, restaura fuera de producción y registra la evidencia. Conserva los cambios de correo pendientes. No empieces U01 hasta cerrar la recuperación real.
+> En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.

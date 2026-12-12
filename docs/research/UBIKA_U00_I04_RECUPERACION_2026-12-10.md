@@ -1,20 +1,18 @@
 # U00-I04 · Procedimiento de copia integral y restauración
 
-Actualizado el 10/12/2026. **Clave temporal y destino cifrado preparados localmente; alta SSH pendiente de confirmación. No se ha extraído ni restaurado producción. U01 no iniciado.**
+**Seguimiento del 12/12/2026.** Copia y restauración verificadas. Sigue pendiente acreditar la custodia independiente de la clave. La publicación de esta revisión se verifica comparando el commit de GitHub con el despliegue de Forge y el informe de retorno del 12/12. No dar por verificado el despliegue solo por tener este documento. [Informe del ensayo](UBIKA_U00_I04_RESTAURACION_2026-12-11.md).
 
-## Acceso necesario y alcance
+## Acceso necesario para futuras copias
 
-Primera opción: reutilizar un acceso SSH/SFTP existente al servidor `wms-production`, IP registrada `174.138.107.239`, usuario del sitio `forge`, puerto SSH por confirmar (habitualmente 22). Verificar identidad/huella del servidor por un canal de confianza; no desactivar la comprobación de host. Ruta registrada: `/home/forge/wms_production.on-forge.com/current`; resolver sus enlaces y fijar el release al comenzar.
+El acceso temporal del 11/12 fue retirado. En una nueva operación autorizada, identificar y verificar el destino con Forge antes de conectar y limitar el acceso a la duración y alcance de la intervención.
 
 Se necesita leer el código/release, los archivos de configuración y los discos de documentos del WMS, ejecutar el cliente de MySQL para un dump y transferir el paquete cifrado. No se requiere abrir MySQL a Internet ni acceso root general para la extracción ordinaria. La configuración de Nginx/FPM y las definiciones de tareas pueden exportarse por un administrador/Forge si no son legibles por el usuario del sitio.
-
-Al comenzar, `.ssh` solo contenía `known_hosts` y `ssh-add -l` no encontraba agente activo. A petición posterior de Jorge se preparó una clave temporal nueva en la carpeta privada indicada al final de este documento. No pegar claves privadas, contraseñas ni `.env` en el chat.
 
 Si no hay acceso existente, alternativa: un administrador obtiene el paquete conforme a este procedimiento y lo coloca en un destino privado acordado. Otra opción es registrar una clave temporal, pero requiere autorización concreta antes de conceder acceso. Una clave ordinaria para `forge` hereda los permisos de ese usuario y puede alcanzar otros sitios: no equivale por sí sola a un acceso de solo lectura limitado al WMS. Preferir cuenta/orden restringida o extracción por el administrador cuando sea posible; revocar cualquier acceso temporal al terminar y verificarlo.
 
 La conexión MySQL se obtiene de la configuración existente del sitio, sin mostrar valores. Comprobar los permisos efectivos: lectura de tablas, vistas y definiciones de triggers/rutinas/eventos que existan. No crear usuarios ni ampliar privilegios automáticamente. Usar fichero de opciones temporal con permisos 0600 o un mecanismo equivalente; nunca contraseña en argumentos, historial o logs.
 
-Destino local preparado: `C:/Users/jorge/MAXIMO_Backups/U00-I04`, fuera del VPS, Git y carpetas sincronizadas conocidas. Guardar aquí **solo el paquete real ya cifrado**, pues no se pudo acreditar BitLocker. No restaurar datos reales en claro en este volumen hasta preparar cifrado de volumen y aislamiento. Antes de extraer, comprobar el tamaño real y custodiar la clave de recuperación fuera de este PC. Conservar además otra copia del paquete cifrado en soporte independiente de MAXIMO; destino físico/servicio concreto todavía por indicar. No usar la carpeta sincronizada de conversaciones ni subir contenido a servicios externos por defecto.
+Guardar el paquete cifrado fuera del servidor, separado de su clave y de las conversaciones. No enviar credenciales ni datos al repositorio.
 
 ## Qué debe contener
 
@@ -45,45 +43,8 @@ Referencia técnica: [mysqldump MySQL 8.4](https://dev.mysql.com/doc/refman/8.4/
 5. Probar acceso con una cuenta de ensayo creada solo en la copia, lectura de pantallas relevantes y apertura de adjuntos. Verificar de forma privada que la APP_KEY custodiada puede descifrar los datos existentes que dependan de ella, sin imprimirlos. No usar el `.env` productivo como configuración activa. No modificar contraseñas de usuarios reales en producción.
 6. Registrar duración de extracción/restauración, instante recuperable, integridad, discrepancias y custodia de copia/clave. Cerrar U00-I04 solo con copia integral externa descifrable **y** restauración comprobada. Después retirar el entorno claro o fijar retención restringida acordada. U01 requiere otro paso/chat solicitado por Jorge.
 
-## Estado de esta preparación
+## Custodia y continuidad
 
-- [x] Memoria y código de backups/documentos revisados; confirmada insuficiencia del ZIP saneado para recuperación integral.
-- [x] Revisado acceso local inicial: sin clave SSH disponible ni agente activo.
-- [x] Procedimiento y criterios de aceptación definidos.
-- [x] Clave temporal Ed25519 creada y protegida localmente; sin registrar en Forge.
-- [x] Destino privado creado; cifrado/descifrado age y rechazo de manipulación probados con datos ficticios.
-- [ ] Acceso/custodio, destino cifrado y ventana concreta disponibles.
-- [ ] Clave de recuperación exportada, verificada y custodiada fuera de este ordenador.
-- [ ] Copia integral real extraída, transferida y verificada.
-- [ ] Restauración real validada. **U00-I04 continúa abierto.**
+El cifrado ligado al perfil Windows no garantiza recuperar la copia si se pierde el ordenador. Verificar que la identidad recuperada desde papel protegido o un gestor accesible desde otro dispositivo coincide con la usada para la copia. Confirmar expresamente la custodia. Mantener el material de recuperación fuera de Git y del chat. No confundir la clave de la copia con las del laboratorio o el acceso temporal.
 
-## Preparación local comprobada el 10/12/2026
-
-### Clave temporal y alcance pendiente de aprobación
-
-- Carpeta: `C:/Users/jorge/.maximo-recovery/u00-i04-2026-12-10`.
-- Pública: `id_ed25519.pub`. Privada: `id_ed25519.dpapi`, cifrada con Windows DPAPI `CurrentUser`. El archivo SSH privado en claro utilizado durante la generación se retiró al terminar. No se imprimió ni se añadió al repositorio.
-- Huella: `SHA256:R52zR3L9SddPQh/PoZ+u3/BjGNyQnqZgDqdz2Cb2PZk`.
-- Nombre propuesto en Forge: `maximo-u00-i04-temporal-2026-12-10`, servidor `wms-production`, usuario `forge` solamente. No registrar en `root`, en la cuenta global ni en otros servidores.
-- La pantalla [Settings → SSH](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/settings/ssh-keys) mostraba **No SSH keys yet**. Se abrió el formulario y se rellenó el nombre; **no se pulsó Add**. Esto no inventaría las claves instaladas manualmente fuera de Forge.
-- El formulario ofrece nombre, usuario y clave pública; no muestra caducidad ni permisos de solo lectura. No atribuirle esas restricciones. `forge` puede escribir y alcanzar otros sitios con el mismo usuario. Para limitarlo realmente haría falta una configuración adicional por un administrador; no modificar la separación de usuarios de sitios existentes en esta preparación.
-- La política de control del navegador exige confirmación en el momento de conceder nuevo acceso sensible. Pendiente confirmar este alta concreta. Una vez autorizado, usarlo solo para U00-I04, no reenviar agente ni abrir túneles/puertos, comprobar la huella de host desde Forge/administrador antes de conectar y mantener `StrictHostKeyChecking=yes`.
-- Retirar la clave en Forge al terminar la sesión de copia/diagnóstico, también si se interrumpe o queda pendiente continuar; verificar que deja de autenticar. **No hay caducidad automática configurada.** Registrar fecha de alta/baja y evidencia; no prometer retirada automática mientras el agente no esté activo.
-
-### Destino y cifrado comprobados
-
-- Destino: `C:/Users/jorge/MAXIMO_Backups/U00-I04`.
-- Carpeta de claves y carpeta de copias: propietario `PORTAI\jorge`; ACL sin herencia, acceso solamente para Jorge, SYSTEM y administradores locales. Separación de carpetas no equivale a copia en otro soporte: ambas están en el mismo PC.
-- Espacio libre observado en C: aproximadamente 849,9 GiB. La consulta de BitLocker devolvió acceso denegado; **estado de cifrado del volumen no acreditado**. No concluir que está activado ni que está desactivado.
-- age **1.4.0**, ZIP Windows AMD64 desde la [publicación oficial](https://github.com/FiloSottile/age/releases/tag/v1.4.0), SHA-256 contrastado con el digest de la API de GitHub: `127128b0b996b289f83515cf623665c720260cbfbb3546fbf5954e5f50b7b45f`. Binarios privados en `C:/Users/jorge/.maximo-recovery/tools/age-v1.4.0/age`; procedencia en `tools/age-source.json`. No instalado globalmente ni en producción.
-- Identidad de recuperación generada con age 1.4.0: `age-identity.dpapi` (privada protegida), `age-recipient.txt` (destinatario público). La copia se cifrará para este destinatario antes de guardarse fuera del servidor; la identidad privada no debe viajar al VPS. Comprobar compatibilidad del cifrador que se use para extraer: no asumir que el age del sistema soporta esta clave.
-- Ensayo local: 4.096 bytes ficticios, identidad recuperada desde DPAPI, cifrado/descifrado y SHA-256 coincidente. Una alteración de un byte del cifrado fue rechazada con salida distinta de cero. Solo queda `PRUEBA-FICTICIA.age`; los archivos de trabajo en claro se eliminaron. No se afirma borrado forense en SSD.
-- Evidencia local sin secretos: `preparation.json` en la carpeta de claves. Esto prueba el mecanismo local, **no** una restauración de producción.
-
-### Custodia independiente antes de aceptar la copia
-
-DPAPI permite usar las claves bajo este perfil Windows; por sí solo no permite recuperarse tras perder el ordenador/perfil. Es obligatorio custodiar una recuperación independiente.
-
-Preparado en la carpeta privada `Guardar-clave-recuperacion.ps1` para ejecutarlo en una consola interactiva de **PowerShell 7** como Jorge, con `-Destination` apuntando a un nuevo archivo `.age` en un USB/soporte privado elegido por MAXIMO. El script extrae la identidad solo a un temporal privado, pide la frase mediante age en la consola local, exporta la identidad cifrada, solicita de nuevo la frase para comprobarla y retira los temporales. No envía nada a Internet. Se ha comprobado su sintaxis; **la exportación interactiva y su custodia todavía no se han realizado**.
-
-Guardar ese archivo cifrado en un soporte independiente y su frase larga y exclusiva en el gestor de contraseñas de MAXIMO; no depender únicamente del mismo PC ni guardar la frase junto al paquete. No mandar la frase por el chat. Verificar el soporte y una recuperación desde él antes de dar U00-I04 por cerrado. La clave SSH temporal es distinta y se retira al finalizar; no sustituye la clave de recuperación de las copias.
+En TRABAJO, verificar la copia de la clave desde el soporte independiente mediante el asistente local. Registrar únicamente el resultado y la fecha. Conservar los intentos previos. En CASA, no deducir la custodia por la existencia del archivo maestro. No iniciar U01.
