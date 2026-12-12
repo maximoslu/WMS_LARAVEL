@@ -22,3 +22,7 @@ Leer [AGENTS.md](AGENTS.md) y [memoria del plan Ubika](memory/projects/ubika-max
 - No mezclar cambios pendientes de otros trabajos ni versionar secretos.
 - Sin multidioma. La referencia de Ubika se implementa con código y marca propios de MAXIMO.
 - Iniciar todo encargo con el protocolo de relevo del [plan maestro](MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Mantener el hilo maestro de WMS · Administración y Almacén como referencia de acuerdos.
+
+## DEC-002 · Continuidad obligatoria
+
+Aplicar la norma completa de AGENTS.md y del plan maestro. Registrar cada avance significativo, reservar recursos para el relevo y publicar avances incompletos solo en rama de desarrollo. [Registro U01](docs/research/UBIKA_U01_DISENO_2026-12-12.md).

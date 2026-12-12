@@ -66,3 +66,64 @@ Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en 
 **Instrucción para el próximo chat.** Identifica CASA o TRABAJO y aplica el protocolo de relevo antes de editar. Lee la memoria, el maestro 3.3 o posterior y el último informe de U00. Solo si Jorge lo solicita expresamente, ejecuta U01 y detente al terminar esa entrega.
 
 No repetir la ventana de mantenimiento, la captura, la restauración ni el alta de SSH para este cierre. Los archivos de recuperación, sus verificaciones y los asistentes quedan exclusivamente bajo custodia privada. Si el trabajo se retoma en otro equipo, comprobar que el commit compartido está disponible antes de editar el plan.
+
+## DEC-002 · Continuidad obligatoria · 12/12/2026
+
+La continuidad entre Administración y Almacén, CASA y TRABAJO, cuentas y sesiones prevalece sobre intentar terminar una implementación con recursos insuficientes. Aplicar DEC-001 antes de modificar archivos.
+
+1. Controlar el contexto y los límites de uso que sean visibles. Reservar capacidad para guardar y documentar el estado y entregar el relevo. No afirmar que se conocen créditos o límites que la plataforma no expone.
+2. Después de cada avance significativo, actualizar el resumen compartido, SESSION_LOG.md, la memoria técnica y el registro de la entrega. Registrar trabajo realizado, archivos modificados, decisiones, pruebas, resultados, pendientes y primera acción del siguiente usuario.
+3. Ante proximidad conocida al límite de contexto, tokens, créditos o disponibilidad, detener nuevas modificaciones en un punto seguro y priorizar el relevo.
+4. Si el encargo queda interrumpido, guardar el trabajo, comprobar Git, identificar archivos y cambios pendientes, preservar íntegramente trabajos ajenos y publicar el avance parcial en una rama de desarrollo identificada cuando sea seguro y esté autorizado. Nunca incorporar código incompleto en main ni desplegarlo.
+5. Si no puede publicarse, indicar qué queda exclusivamente local, su carpeta exacta y cómo transferirlo. Actualizar los documentos de continuidad y generar el informe completo con la capacidad restante. Una interrupción no cierra la tarea.
+6. No declarar completado lo inconcluso, exigir al siguiente usuario que reconstruya por suposición, repetir operaciones acreditadas, publicar secretos o datos de producción, ni comenzar otra entrega automáticamente.
+7. Todo prompt de continuación comienza con DEC-001 e incorpora esta misma DEC-002. Dejar un prompt autónomo con el punto exacto de reanudación.
+
+### Informe obligatorio en caso de interrupción
+
+INICIO INFORME DE RELEVO MAXIMO WMS
+
+Fecha y hora de Madrid
+Usuario o área
+Equipo de origen CASA / TRABAJO
+Entrega y subtarea
+Motivo de interrupción
+
+ESTADO GENERAL
+
+Objetivo original
+Trabajo completado, parcialmente completado y pendiente
+Criterios de aceptación satisfechos y pendientes
+
+ESTADO TÉCNICO
+
+Carpeta utilizada y repositorio
+Rama de desarrollo y commit de partida
+Último commit local y último commit publicado
+Estado de GitHub y Forge
+Archivos modificados
+Cambios sin commit y sin publicar
+Trabajo disponible únicamente en local
+Cambios ajenos preservados
+
+PRUEBAS Y VALIDACIONES
+
+Pruebas realizadas y resultados
+Pruebas pendientes y estado del build
+Errores detectados, limitaciones y riesgos pendientes
+
+CONTINUIDAD
+
+Decisiones adoptadas y documentación actualizada
+Archivos que debe consultar el siguiente usuario
+Punto exacto donde se ha detenido el trabajo
+Primera acción del siguiente usuario
+Instrucciones para continuar
+Acciones que no deben repetirse
+Bloqueos reales
+
+PROMPT DE CONTINUACIÓN
+
+Incluir un prompt autónomo que comience por el protocolo CASA/TRABAJO DEC-001 e incorpore DEC-002, con la tarea pendiente y su estado verificable.
+
+FIN INFORME DE RELEVO MAXIMO WMS

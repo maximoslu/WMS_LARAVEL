@@ -4,6 +4,10 @@ Registro manual de sesiones de trabajo con asistencia de IA (ChatGPT / Claude Co
 
 ---
 
+## 2026-12-12 · U01 y DEC-002 · Punto de control 1
+
+U01 autorizada expresamente. Base 125f857. Rama aislada codex/ubika-u01 desde TRABAJO. Seis archivos previos conservados. DEC-002 incorporada a las instrucciones, maestro y memoria. Código sin modificar. Auditoría visual, entorno ficticio, pruebas y despliegue pendientes. Consultar docs/research/UBIKA_U01_DISENO_2026-12-12.md. U02 sin iniciar.
+
 ## 2026-12-12 - Cierre de U00 y verificación de U00-I04 en TRABAJO
 
 **Resultado.** U00.1–U00.5 y U00-I01–I05 completadas. El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración. Se conservó el historial de comprobaciones. Se verificó de nuevo la huella de la copia cifrada. La restauración aislada del 11/12 recuperó 46 tablas con 20.257 registros y 233 documentos. No se repitieron la extracción ni la restauración y no se solicitó acceso SSH.

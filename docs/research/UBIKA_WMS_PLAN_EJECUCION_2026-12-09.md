@@ -321,3 +321,7 @@ Antes de generar cualquier encargo, incorporar el protocolo de relevo del plan m
 También se puede pedir `Ejecuta U03.2` para una tarea acotada. El orden inicial recomendado es **U00 → U01 → U02**, seguido de **U03 → U04 → U05 → U06** para alcanzar el primer recorrido físico completo.
 
 Al cerrar cada entrega se registrará: tareas terminadas, commit/PR, pruebas ejecutadas, resultado del despliegue, verificación y pendientes. El plan puede evolucionar con el piloto, conservando los identificadores para mantener el seguimiento.
+
+## DEC-002 · Continuidad obligatoria
+
+Aplicar la norma completa de AGENTS.md y del plan maestro. Registrar cada avance significativo, reservar recursos para el relevo y publicar avances incompletos solo en rama de desarrollo. [Registro U01](UBIKA_U01_DISENO_2026-12-12.md).
