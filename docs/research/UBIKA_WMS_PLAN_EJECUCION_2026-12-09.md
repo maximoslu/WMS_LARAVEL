@@ -1,6 +1,6 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha inicial 09/12/2026 · Revisión 7 del 12/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01–U15 pendientes
+Fecha inicial 09/12/2026 · Revisión 8 del 12/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01 en recuperación; U02–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
@@ -79,7 +79,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## U01 · Replicar la organización visual
 
-**U00 cerrada. U01 sigue sin iniciar hasta que Jorge lo solicite en otro chat.**
+**U00 cerrada. U01 autorizada, bloqueada hasta recuperar los cambios técnicos de TRABAJO. Ninguna tarea U01 cerrada.**
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
@@ -325,3 +325,11 @@ Al cerrar cada entrega se registrará: tareas terminadas, commit/PR, pruebas eje
 ## DEC-002 · Continuidad obligatoria
 
 Aplicar la norma completa de AGENTS.md y del plan maestro. Registrar cada avance significativo, reservar recursos para el relevo y publicar avances incompletos solo en rama de desarrollo. [Registro U01](UBIKA_U01_DISENO_2026-12-12.md).
+
+## Control vigente y DEC-002 reforzada · Almacén / CASA · 12/12/2026 21:27 Madrid
+
+U01 autorizada y en recuperación; ninguna tarea U01 cerrada. origin/main está en `125f857`; el único commit de Administración en `codex/ubika-u01` es `c1f973a`, solo siete documentos. No están publicados los cambios técnicos ni capturas comunicados; su ubicación actual en TRABAJO está sin verificar. No duplicar implementación. CASA principal limpia en `59c25eb`, 18 commits detrás; worktree aislado `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`. Forge pide autenticación: estado actual sin verificar. No se toca producción ni se reabre U00. Se conservan 5/91 tareas cerradas, 86 pendientes y 1/16 entregas cerradas; los 16 criterios de cierre y 18 casos siguen intactos.
+
+DEC-002 reforzada: reutilizar `docs/research/UBIKA_U01_DISENO_2026-12-12.md` como informe vivo y resumen compartido. Publicar control inicial antes de código; actualizar tras avances y máximo diez minutos efectivos cuando sea posible; publicar antes de pruebas prolongadas, builds, revisiones extensas y despliegues. Cada control incluye fecha/hora Madrid, usuario/área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios no publicados, bloqueos, primera acción y prompt autónomo DEC-001 + DEC-002. Reservar recursos para guardar/publicar sin esperar avisos; parciales solo en desarrollo, nunca incompletos en main ni producción. Norma permanente completa en AGENTS.md.
+
+Primera acción en TRABAJO: `git -C C:\DEV\WMS_LARAVEL_PORTATIL worktree list`; localizar el checkout U01, revisar/guardar cambios técnicos antes de integrar los controles de CASA y publicar mediante push normal a la misma rama. Seguir el prompt autónomo del informe vivo. No incorporar los seis archivos de correo/pruebas. Maestro revisión 3.4 y plan técnico revisión 8. Los estados anteriores de U01 sin iniciar son históricos y quedan sustituidos por este control. U02 no iniciada.
