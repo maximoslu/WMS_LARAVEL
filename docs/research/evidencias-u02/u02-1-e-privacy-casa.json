@@ -1,0 +1,386 @@
+{
+  "scope": "U02.1-E, Almacén / CASA. Resumen sin registros brutos ni datos de producción.",
+  "source_commit": "2dd23f490942524a6eb30abe6860e1909e4f5fd0",
+  "production_readonly": {
+    "forge_diagnostic": 15401999,
+    "forge_deployment": 85646756,
+    "active_release": "b0628fe65eafeb78881b54544561cc731829e699",
+    "public_health_status": 200,
+    "nginx": {
+      "resolved_config_files": 31,
+      "unresolved_includes": 0,
+      "access_directives": 5,
+      "custom_log_formats": 0,
+      "raw_body_reference": false,
+      "proxy_or_mirror": false,
+      "debug_error_log": false
+    },
+    "fpm": {
+      "series": "8.4",
+      "display_errors": false,
+      "log_errors": true,
+      "zend_exception_ignore_args": true,
+      "access_log_explicit": false,
+      "slow_log_explicit": false
+    },
+    "laravel": {
+      "config_cached": true,
+      "debug": false,
+      "log_channel": "stack",
+      "stack_channels": [
+        "single"
+      ]
+    },
+    "mysql": {
+      "general_log": false,
+      "slow_query_log": false,
+      "performance_schema": true,
+      "consumers": "unverified with application account"
+    },
+    "observability": {
+      "known_packages": 0,
+      "known_fpm_agent_configs": 0,
+      "known_agent_processes": 0,
+      "known_agent_configuration_paths": 0
+    },
+    "cloudflare": {
+      "cf_ray_header": true,
+      "dns_matches_origin_ip": false,
+      "zone_configuration": "login required and unavailable in CASA"
+    }
+  },
+  "http_laboratory": {
+    "isolation": "Red Docker interna sin puertos publicados, repo de solo lectura, SQLite ficticio y sesiones de archivos.",
+    "nginx": "1.28.3",
+    "php_fpm": "8.4.28",
+    "baseline_responses": {
+      "phase": "base",
+      "cases": {
+        "normal": {
+          "status": 200,
+          "body_contains_marker": true
+        },
+        "no_results": {
+          "status": 200,
+          "body_contains_marker": false
+        },
+        "validation": {
+          "status": 422,
+          "body_contains_marker": false
+        },
+        "csrf": {
+          "status": 419,
+          "body_contains_marker": false
+        },
+        "nginx_body_limit": {
+          "status": 413,
+          "body_contains_marker": false
+        },
+        "rejected_get_query": {
+          "status": 405,
+          "body_contains_marker": false
+        },
+        "rejected_post_query": {
+          "status": 422,
+          "body_contains_marker": false
+        },
+        "database_failure": {
+          "status": 503,
+          "body_contains_marker": false
+        }
+      },
+      "one_company_match": true
+    },
+    "amended_responses": {
+      "phase": "candidate",
+      "cases": {
+        "normal": {
+          "status": 200,
+          "body_contains_marker": true
+        },
+        "no_results": {
+          "status": 200,
+          "body_contains_marker": false
+        },
+        "validation": {
+          "status": 422,
+          "body_contains_marker": false
+        },
+        "csrf": {
+          "status": 419,
+          "body_contains_marker": false
+        },
+        "nginx_body_limit": {
+          "status": 413,
+          "body_contains_marker": false
+        },
+        "rejected_get_query": {
+          "status": 405,
+          "body_contains_marker": false
+        },
+        "rejected_post_query": {
+          "status": 422,
+          "body_contains_marker": false
+        },
+        "database_failure": {
+          "status": 503,
+          "body_contains_marker": false
+        }
+      },
+      "one_company_match": true
+    },
+    "baseline_log_marker_counts": {
+      "nginx-access.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 1,
+          "POSTURL": 1
+        },
+        "sql_warning": 0
+      },
+      "nginx-error.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "fpm-access.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 1,
+          "POSTURL": 1
+        },
+        "sql_warning": 0
+      },
+      "fpm-error.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "php-error.log": {
+        "present": false,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "storage/logs/laravel.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 1
+      },
+      "docker-u02-privacy-fpm": {
+        "NORMAL": 0,
+        "EMPTY": 0,
+        "VALIDATION": 0,
+        "CSRF": 0,
+        "SQL": 0,
+        "LARGE": 0,
+        "GETURL": 0,
+        "POSTURL": 0
+      },
+      "docker-u02-privacy-nginx": {
+        "NORMAL": 0,
+        "EMPTY": 0,
+        "VALIDATION": 0,
+        "CSRF": 0,
+        "SQL": 0,
+        "LARGE": 0,
+        "GETURL": 0,
+        "POSTURL": 0
+      }
+    },
+    "amended_log_marker_counts": {
+      "nginx-access.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "nginx-error.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "fpm-access.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "fpm-error.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "php-error.log": {
+        "present": false,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 0
+      },
+      "storage/logs/laravel.log": {
+        "present": true,
+        "counts": {
+          "NORMAL": 0,
+          "EMPTY": 0,
+          "VALIDATION": 0,
+          "CSRF": 0,
+          "SQL": 0,
+          "LARGE": 0,
+          "GETURL": 0,
+          "POSTURL": 0
+        },
+        "sql_warning": 2
+      },
+      "docker-u02-privacy-fpm": {
+        "NORMAL": 0,
+        "EMPTY": 0,
+        "VALIDATION": 0,
+        "CSRF": 0,
+        "SQL": 0,
+        "LARGE": 0,
+        "GETURL": 0,
+        "POSTURL": 0
+      },
+      "docker-u02-privacy-nginx": {
+        "NORMAL": 0,
+        "EMPTY": 0,
+        "VALIDATION": 0,
+        "CSRF": 0,
+        "SQL": 0,
+        "LARGE": 0,
+        "GETURL": 0,
+        "POSTURL": 0
+      }
+    },
+    "amended_audit": {
+      "get_405_canonical": 1,
+      "post_422_canonical": 3,
+      "other_route_full_request_retained": true
+    },
+    "application_log_sql_warning_after_base": 1,
+    "application_log_sql_warning_after_amendment": 2
+  },
+  "mysql_laboratory_native_and_literal_control": {
+    "engine": {
+      "version": "8.4.13",
+      "general_log": 0,
+      "slow_query_log": 0
+    },
+    "consumers": {
+      "events_statements_current": "YES",
+      "events_statements_history": "YES",
+      "events_statements_history_long": "NO",
+      "statements_digest": "YES"
+    },
+    "history": {
+      "native_statement_events": 0,
+      "native_marker_events": 0,
+      "literal_marker_events": 1
+    },
+    "digest_samples": {
+      "native_statement_samples": 0,
+      "native_marker_samples": 0,
+      "literal_marker_samples": 1
+    },
+    "prepared_instances": {
+      "native_statement_instances": 1,
+      "native_marker_instances": 0
+    }
+  },
+  "lab_services": "Nginx, PHP-FPM y MySQL de privacidad detenidos. SQLite y volumen MySQL ficticios conservados.",
+  "mysql_laboratory_live_diagnostics": {
+    "information_schema_visible": true,
+    "information_schema_marker": true,
+    "performance_schema_thread_visible": true,
+    "performance_schema_thread_marker": true
+  }
+}

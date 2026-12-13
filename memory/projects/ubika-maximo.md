@@ -2,7 +2,7 @@
 
 ## U02.1-E · Estado en CASA · 13/12/2026
 
-El [control 37 de U02.1](../../docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md#control-37--pedidos-optimizado-y-validado-en-casa--13122026-1510-madrid--almacén) acredita Pedidos con líneas primero y artículo por PK en MySQL 8.4.13. En el mismo volumen ficticio los p95 máximos corregidos son 24,13 ms (Cliente), 83,68 ms (Almacén), 85,03 ms (Administración) y 81,82 ms (Superadmin). GlobalSearchTest y AjaxSearchTest pasan en MySQL y SQLite con 34 pruebas y 433 aserciones por motor. AC01 e INC-002 conservadas. Administración debe contrastar el plan en TRABAJO y verificar cuerpos y trazas antes de integrar. U02.1 continúa abierta y el cómputo permanece en 10/91 tareas y 2/16 entregas.
+El [control 41 de U02.1](../../docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) acredita cuerpos POST y error SQL saneado en el laboratorio de CASA, revisa el origen Forge en lectura y publica una candidata para no registrar q en la URL de búsqueda. Siguen pendientes Cloudflare, consumidores y auditoría MySQL efectivos y contraste de p95 en TRABAJO. Se conserva la evidencia de rendimiento en CASA; el pico inicial de Almacén sigue sin causa aislada. U02.1 sigue abierta, 10/91 tareas y 2/16 entregas.
 
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
