@@ -2,7 +2,7 @@
 
 ## U02.1-E · Estado en CASA · 13/12/2026
 
-El [control 44 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) registra la entrega independiente en codex/ubika-u02-1-entrega, commit 16efe8174d84403eda3d40874a6bd1607337efe5, con build correcto, suite 1.075/7.444 y demostración ficticia publicada. Antes de integrar siguen pendientes Cloudflare, exportación de trazas SQL, contexto efectivo de acceso Nginx y contraste de p95 en TRABAJO. La investigación exacta del pico de Almacén sigue abierta. U02.1 permanece abierta, 10/91 tareas y 2/16 entregas. U02.2 queda fuera de esta entrega.
+El [control 47 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) distingue el acceso corporativo directo del alias Forge que pasa por Cloudflare. Forge muestra Deshabilitar inactivo para su dominio principal. Pendientes: respuesta de soporte Forge y verificación de consumidores y exportadores SQL.
 
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
