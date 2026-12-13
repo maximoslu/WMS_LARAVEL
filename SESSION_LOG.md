@@ -7398,3 +7398,7 @@ Endpoint autenticado GET /busqueda-global y proveedor Pedidos implementados en d
 ## U02.1-C · 13/12/2026 · Administración / TRABAJO
 
 Cinco proveedores publicados y validados en desarrollo: Artículos y variantes, Lotes, Ubicaciones, Clientes y Documentos. Comprobación conjunta GlobalSearchTest y AjaxSearchTest sobre 132ecf4: 32 pruebas, 422 aserciones en SQLite en memoria. U02.1 sigue abierta por interfaz y verificación de cierre. Main b0628fe, Forge 85646756. U02.2 sigue pendiente. Ver control 19 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md para evidencias, límites y relevo.
+
+## U02.1-D · 13/12/2026 · Administración / TRABAJO
+
+Diálogo de búsqueda integrado en la cabecera U01 y validado en desarrollo. Cuatro perfiles ficticios, escritorio y móvil 390 × 844, teclado, retorno del foco, menú U01 y navegación a un pedido autorizados. 68 pruebas y 739 aserciones, Vite 67 módulos. Capturas ficticias en docs/research/evidencias-u02. Consultar control 25 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.1-E pendiente, U02.2 sin iniciar.
