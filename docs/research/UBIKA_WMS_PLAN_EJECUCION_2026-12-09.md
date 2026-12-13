@@ -1,6 +1,11 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha inicial 09/12/2026 · Revisión 9 del 13/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01 recuperada, en validación; U02–U15 pendientes
+## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
+
+U01 cerrada y verificada el 13/12/2026 a las 09:18 de Madrid. GitHub main y release activa de Forge en `7cc66e0267e4ce6ff203b6b8e4f07673c894aa28`. Despliegue automático [85638613](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85638613) correcto en 52 s. Hoy, Entradas y Pedidos cargaron con U01 en sesión autorizada de lectura. /up y /login HTTP 200, 75 migraciones aplicadas, 0 pendientes, 0 trabajos pendientes o fallidos, worker activo y scheduler instalado con cinco tareas. U01.1–U01.5 cerradas. Avance global 10/91 tareas y 2/16 entregas cerradas (10,99 % por tareas). U02 sin iniciar. El [informe vivo de U01](UBIKA_U01_DISENO_2026-12-12.md) recoge preparación, reversión y verificación productiva. Los controles anteriores se conservan como historial.
+
+
+Fecha inicial 09/12/2026 · Revisión 10 del 13/12/2026 · U00 y U01 cerradas · 10 de 91 tareas terminadas; U02–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
@@ -79,15 +84,15 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## U01 · Replicar la organización visual
 
-**U00 cerrada. U01 autorizada, bloqueada hasta recuperar los cambios técnicos de TRABAJO. Ninguna tarea U01 cerrada.**
+**U01 cerrada y verificada en producción el 13/12/2026.** AC01 y AC14 acreditados. Ver control vigente.
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
-- [ ] **U01.1.** Definir componentes y estilos: lateral oscuro, superficie clara, tarjetas, tipografía legible, espaciado, botones, filtros y estados con texto y color. Preparar pantallas modelo de Hoy, pedidos, ficha y PDA.
-- [ ] **U01.2.** Reorganizar el menú: Hoy, Entradas, Pedidos y salidas, Stock, Nave, Devoluciones, Clientes, Facturación, PDA, Conexiones y Configuración. Mostrar cada destino cuando exista y esté permitido.
-- [ ] **U01.3.** Mantener acceso a bookings, calendario, DECA, importadores y operaciones diarias dentro del nuevo mapa de navegación.
-- [ ] **U01.4.** Unificar cabecera, filtros de cliente/almacén, migas de navegación, avisos y acciones. Definir qué filtros se conservan al cambiar de pantalla.
-- [ ] **U01.5.** Aplicar el diseño al dashboard y a una pantalla real de entradas y pedidos. Validar escritorio, pantalla estrecha, teclado y móvil; extender luego los componentes compartidos.
+- [x] **U01.1.** Definir componentes y estilos: lateral oscuro, superficie clara, tarjetas, tipografía legible, espaciado, botones, filtros y estados con texto y color. Preparar pantallas modelo de Hoy, pedidos, ficha y PDA.
+- [x] **U01.2.** Reorganizar el menú: Hoy, Entradas, Pedidos y salidas, Stock, Nave, Devoluciones, Clientes, Facturación, PDA, Conexiones y Configuración. Mostrar cada destino cuando exista y esté permitido.
+- [x] **U01.3.** Mantener acceso a bookings, calendario, DECA, importadores y operaciones diarias dentro del nuevo mapa de navegación.
+- [x] **U01.4.** Unificar cabecera, filtros de cliente/almacén, migas de navegación, avisos y acciones. Definir qué filtros se conservan al cambiar de pantalla.
+- [x] **U01.5.** Aplicar el diseño al dashboard y a una pantalla real de entradas y pedidos. Validar escritorio, pantalla estrecha, teclado y móvil; extender luego los componentes compartidos.
 
 **Cierre:** comparación visual documentada con la referencia, sin rutas perdidas ni permisos ampliados por el rediseño. Las pantallas reales conservan su funcionamiento.
 
