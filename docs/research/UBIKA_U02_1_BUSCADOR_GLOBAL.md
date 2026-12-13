@@ -202,3 +202,7 @@ DEC-002. Publica cada avance validado y puntos antes de pruebas largas. Prepara 
 ## Control 20 · Inicio U02.1-D · 13/12/2026 13:40 Madrid · Administración / TRABAJO
 
 DEC-001. Checkout principal TRABAJO 39d4212 preservado y seis archivos cotejados por SHA-256. Worktree inc-002-trabajo/WMS_LARAVEL limpio, 9d138b0 igual a origin/codex/ubika-u02. CASA local sin verificar. Main b0628fe coincide con último Forge 85646756 Deployed comprobado en lectura. Laboratorio con vendor y SQLite, sin .env ni caché de configuración. Se cotejará lockfile npm antes de preparar dependencias locales. Primera acción: integrar diálogo accesible y validar con datos ficticios. DEC-002 publicar antes de pruebas largas, relevo al 20 %, parar desarrollo al 10 %, informar al 5 %. Sin despliegue ni U02.2.
+
+## Control 21 · Interfaz revisada antes de build y pruebas · 13/12/2026 · Administración / TRABAJO
+
+Botón Buscar en cabecera, diálogo nativo y componente Blade. JavaScript con atajos Ctrl/Cmd+K, flechas, Enter, Escape, foco, retardo de 300 ms, cancelación y descarte por versión, estados accesibles y enlaces del mismo origen renderizados con texto. CSS adaptativo sin dependencias. Se conservó la configuración de roles y proveedores. Node sintaxis y diff correctos. Dependencias locales copiadas tras cotejar package.json y lockfile. Próxima acción: build y pruebas focalizadas en laboratorio, revisar escritorio/móvil y capturas. DEC-001 y DEC-002 del control 20.

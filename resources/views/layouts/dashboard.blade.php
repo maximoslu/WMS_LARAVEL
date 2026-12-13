@@ -172,6 +172,7 @@
 
                 <div class="app-topbar-end">
                     <div class="app-topbar-actions">
+                        <x-global-search />
                         <a href="{{ route('notifications.index') }}" class="button-secondary compact-button btn-compact app-topbar-action app-notification-link{{ request()->routeIs('notifications.*') ? ' is-active' : '' }}" aria-label="{{ $notificationsAriaLabel }}">
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="notifications" />
