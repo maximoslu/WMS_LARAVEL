@@ -2,7 +2,7 @@
 
 ## U02.1-E · Estado en CASA · 13/12/2026
 
-El [control 47 de U02.1](../../docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) distingue el acceso corporativo directo del alias Forge que pasa por Cloudflare. Forge muestra Deshabilitar inactivo para su dominio principal. Pendientes: respuesta de soporte Forge y verificación de consumidores y exportadores SQL.
+El [control 49 de U02.1](../../docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) cierra la sesión de Almacén en CASA. Buscador global sin desplegar. Main b0628fe y Forge 85646756 conservados; candidata independiente 16efe817 verificada. Antes de integrar, Administración debe cerrar la privacidad del alias Forge y de los exportadores SQL. Se conservan todas las evidencias. Avance 10/91 tareas y 2/16 entregas; U02.2 pendiente.
 
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA

@@ -2,7 +2,7 @@
 
 ## U02.1-E · Estado en CASA · 13/12/2026
 
-El [control 48 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) registra el despliegue retenido por privacidad del alias Forge y exportación SQL. Main b0628fe, Forge 85646756 y candidata 16efe817 conservados.
+El [control 49 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) cierra la sesión de Almacén en CASA. Buscador global sin desplegar. Main b0628fe y Forge 85646756 conservados; candidata independiente 16efe817 verificada. Antes de integrar, Administración debe cerrar la privacidad del alias Forge y de los exportadores SQL. Se conservan todas las evidencias. Avance 10/91 tareas y 2/16 entregas; U02.2 pendiente.
 
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
