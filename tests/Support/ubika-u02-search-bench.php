@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
+use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -24,7 +25,7 @@ $app->make(Kernel::class)->bootstrap();
 $db = config('database.connections.mysql');
 if (! $app->environment('testing') || config('database.default') !== 'mysql'
     || $db['host'] !== '127.0.0.1' || (int) $db['port'] !== 33308
-    || $db['database'] !== 'u02_e_lab' || filled($db['url']) || filled($db['prefix'])
+    || ! in_array($db['database'], ['u02_e_lab', 'u02_e_volume'], true) || filled($db['url']) || filled($db['prefix'])
     || $app->configurationIsCached() || Client::query()->exists()) {
     throw new RuntimeException('Este benchmark requiere un esquema ficticio vacío en 127.0.0.1:33308.');
 }
@@ -73,6 +74,14 @@ for ($company = 1; $company <= 8; $company++) {
         'delivery_reference' => $i % 5 === 0 ? "BENCH-PED-$i" : "$companyTerm-PED-$i",
     ]);
 
+    $orderIds = MerchandiseRequest::where('client_id', $client->id)->orderBy('id')->pluck('id')->all();
+    $orderLine = MerchandiseRequestLine::factory()->for($order)->for($item)->create(['lot' => "$companyTerm-ORIGEN"]);
+    insertRows('merchandise_request_lines', $orderLine->getAttributes(), 2400, fn (int $i): array => [
+        'merchandise_request_id' => $orderIds[1 + intdiv($i - 1, 2)],
+        'item_id' => $ids[$i % count($ids)],
+        'lot' => $i % 7 === 0 ? 'BENCH-LINEA' : "$companyTerm-LINEA-$i",
+    ]);
+
     $receipt = GoodsReceipt::factory()->for($client)->create([
         'external_document_number' => "$companyTerm-ORIGEN", 'document_path' => 'u02-e-bench/fixture.pdf',
     ]);
@@ -101,7 +110,7 @@ $summary = [
     'samples' => [],
     'plans' => [],
 ];
-foreach (['clients', 'items', 'stock_pallets', 'locations', 'merchandise_requests', 'goods_receipts', 'goods_dispatches', 'goods_dispatch_lines'] as $table) {
+foreach (['clients', 'items', 'stock_pallets', 'locations', 'merchandise_requests', 'merchandise_request_lines', 'goods_receipts', 'goods_dispatches', 'goods_dispatch_lines'] as $table) {
     $summary['counts'][$table] = DB::table($table)->count();
 }
 foreach ($users as $role => $user) {
