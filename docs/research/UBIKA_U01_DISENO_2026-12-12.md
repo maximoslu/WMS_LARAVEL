@@ -148,3 +148,10 @@ Las doce combinaciones de Hoy/Entradas/Pedidos con 1920×1080, 1366×768, 1024×
 ## Control 8 · 13/12/2026 · corrección móvil publicada antes del build
 
 resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita heredar la base vertical de 22rem al apilar la cabecera. La suite general anterior continúa acreditada con 1053 pruebas y 7048 aserciones; el cambio posterior es exclusivamente CSS. Pendiente build y comprobación visual focalizada. No hay cambios en producción.
+
+
+## Control 10 · 13/12/2026 08:55 Madrid · Almacén / CASA
+
+Objetivo: build y comprobación móvil 390 px de Entradas/Pedidos; DEC-003. Rama codex/ubika-u01, partida 930833f, main 125f857; CASA principal limpia en 59c25eb. Worktree aislado limpio, sin vendor ni node_modules ni .env; .env.testing presente. PHP 8.4.22, Node 24.16.0 y npm 11.13.0. Entorno ficticio aún no preparado; no usar datos reales. Forge actual sin verificar, último control documentado 85616140. TRABAJO local sin verificar. No hay cambios funcionales propios ni pruebas nuevas. Antes de build publicar este control; luego instalar dependencias y preparar entorno aislado. Pendientes: build, revisión visual, capturas y resultados. No suite general ni despliegue. DEC-003: los futuros encargos indicarán modelo y razonamiento adecuados a la tarea.
+
+Primera acción: instalar dependencias del worktree aislado y comprobar entorno ficticio antes de ejecutarlo. Prompt: DEC-001 comprueba equipo, rama, GitHub y Forge, preserva cambios; DEC-002 publica avances y relevo, 20% preparar, 10% detener, 5% informar inmediatamente. Continuar exclusivamente build y revisión móvil 390 px con datos ficticios; no U00, U02 ni despliegue.
