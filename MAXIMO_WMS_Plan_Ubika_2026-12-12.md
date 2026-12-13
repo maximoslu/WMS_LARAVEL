@@ -654,3 +654,7 @@ Pendiente matriz visual completa, exportación de capturas, revisión de permiso
 ## Control 7 · 13/12/2026 · revisión responsive en curso
 
 Las doce combinaciones de Hoy/Entradas/Pedidos con 1920×1080, 1366×768, 1024×768 y 390×844 se cargan sin desbordamiento horizontal de página. Las tablas conservan desplazamiento propio. Se detecta altura excesiva de métricas en móvil por flex-basis heredado de 22rem al cambiar el padre a columna. Pendiente corregir solo CSS, reconstruir y repetir las dos vistas afectadas. No se autoriza el cierre visual todavía. Captura Hoy1920 exportada a Downloads; restantes capturas en visor, pendientes de guardar en repositorio. Producción sin cambios, U02 no iniciada.
+
+## Control 8 · 13/12/2026 · corrección móvil publicada antes del build
+
+resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita heredar la base vertical de 22rem al apilar la cabecera. La suite general anterior continúa acreditada con 1053 pruebas y 7048 aserciones; el cambio posterior es exclusivamente CSS. Pendiente build y comprobación visual focalizada. No hay cambios en producción.

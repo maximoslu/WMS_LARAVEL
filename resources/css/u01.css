@@ -69,7 +69,7 @@ body.brand-body.app-shell-body.u01-shell .u01-skip-link:focus { top: 1rem; }
 body.brand-body.app-shell-body.u01-shell .ops-nav-section.is-active-section .ops-nav-summary,
 body.brand-body.app-shell-body.u01-shell .ops-nav-section.is-active-section .ops-nav-summary strong { color: #e2f5fc; }
 @media (max-width: 640px) {
-    body.brand-body.app-shell-body.u01-shell .wms-list-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .4rem; width: 100%; }
+    body.brand-body.app-shell-body.u01-shell .wms-list-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .4rem; width: 100%; flex: 0 0 auto; }
     body.brand-body.app-shell-body.u01-shell .wms-list-metrics > div { min-height: 65px; padding: .6rem; }
     body.brand-body.app-shell-body.u01-shell .wms-list-metrics dd { margin: .25rem 0 0; }
 }
