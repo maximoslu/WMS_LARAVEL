@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -306,6 +308,43 @@ class GlobalSearchTest extends TestCase
         $this->assertCount(5, $this->resultsFor('lots', 'LOTE'));
         $this->actingAs($this->user(Role::CLIENTE));
         $this->getJson(route('global-search.index', ['q' => 'LOTE']))->assertForbidden();
+    }
+
+    public function test_location_results_are_for_internal_roles_and_active_warehouses_only(): void
+    {
+        [$own, $other] = Client::factory()->count(2)->create()->all();
+        $a = Warehouse::factory()->for($own)->create(['name' => 'Nave Propia']);
+        $b = Warehouse::factory()->for($other)->create(['name' => 'Nave Segunda']);
+        $off = Warehouse::factory()->inactive()->create();
+        Location::factory()->for($a)->create(['code' => 'RACK', 'name' => 'Principal']);
+        Location::factory()->for($b)->create(['code' => 'RACK', 'name' => 'Segunda']);
+        Location::factory()->for($a)->create(['code' => 'A-RACK', 'name' => 'Parcial']);
+        Location::factory()->for($a)->create(['code' => 'CALLE 009', 'name' => 'Calle normalizada']);
+        Location::factory()->for($a)->inactive()->create(['code' => 'RACK-INACTIVA']);
+        Location::factory()->for($off)->create(['code' => 'RACK-NAVE-APAGADA']);
+
+        foreach ([$own, $other] as $client) {
+            $this->actingAs($this->user(Role::CLIENTE, $client));
+            $this->assertSame([], $this->resultsFor('locations', 'RACK'));
+            $this->get(route('locations.index'))->assertForbidden();
+        }
+
+        foreach (self::internalRoles() as [$role]) {
+            $this->actingAs($this->user($role));
+            $results = $this->resultsFor('locations', 'RACK');
+            $this->assertSame(['RACK', 'RACK', 'A-RACK'], array_column($results, 'subtitle'));
+            $this->assertStringContainsString('Nave Propia', $results[0]['label']);
+            $this->get($results[0]['url'])->assertOk();
+            $this->assertSame(['9'], array_column($this->resultsFor('locations', 'CALLE 009'), 'subtitle'));
+        }
+
+        for ($i = 1; $i <= 5; $i++) {
+            Location::factory()->for($a)->create(['code' => 'RACK-'.$i]);
+        }
+        $this->assertCount(5, $this->resultsFor('locations', 'RACK'));
+        $this->assertSame([], $this->resultsFor('locations', 'NO-EXISTE'));
+        $this->actingAs($this->user(Role::CLIENTE));
+        $this->getJson(route('global-search.index', ['q' => 'RACK']))->assertForbidden();
     }
 
     private function resultsFor(string $key, string $term): array

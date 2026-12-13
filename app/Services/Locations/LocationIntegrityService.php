@@ -124,13 +124,15 @@ class LocationIntegrityService
     /** @return Collection<int, Location> */
     public function activeCanonicalLocationOptions(): Collection
     {
-        return $this->canonicalActiveLocations(
-            Location::query()
-                ->with('warehouse.client')
-                ->where('active', true)
-                ->whereHas('warehouse', fn (Builder $query) => $query->where('active', true))
-                ->get()
-        );
+        return $this->canonicalActiveLocations($this->activeLocationQuery()->with('warehouse.client')->get());
+    }
+
+    /** @return Builder<Location> */
+    public function activeLocationQuery(): Builder
+    {
+        return Location::query()
+            ->where('active', true)
+            ->whereHas('warehouse', fn (Builder $query) => $query->where('active', true));
     }
 
     /** @return Collection<int, Location> */

@@ -12,6 +12,7 @@ class GlobalSearch
     public function __construct(
         private readonly ItemSearch $items,
         private readonly LotSearch $lots,
+        private readonly LocationSearch $locations,
     ) {}
 
     public function groups(string $term, ?int $clientId): array
@@ -19,6 +20,7 @@ class GlobalSearch
         return array_values(array_filter([
             ['key' => 'items', 'label' => 'Artículos y variantes', 'results' => $this->items->results($term, $clientId)],
             ['key' => 'lots', 'label' => 'Lotes', 'results' => $this->lots->results($term, $clientId)],
+            ['key' => 'locations', 'label' => 'Ubicaciones', 'results' => $clientId === null ? $this->locations->results($term) : []],
             ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
         ], fn (array $group): bool => $group['results'] !== []));
     }
