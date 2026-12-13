@@ -182,7 +182,7 @@
                             @endif
                         </a>
 
-                        <a href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-topbar-action{{ request()->routeIs('profile.*') ? ' is-active' : '' }}">
+                        <a aria-label="Mi perfil" href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-topbar-action{{ request()->routeIs('profile.*') ? ' is-active' : '' }}">
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="profile" />
                             </span>
@@ -200,7 +200,7 @@
 
                     <form method="POST" action="{{ route('logout') }}" class="app-topbar-logout">
                         @csrf
-                        <button type="submit" class="button-secondary compact-button btn-compact app-topbar-action">
+                        <button type="submit" aria-label="Cerrar sesión" class="button-secondary compact-button btn-compact app-topbar-action">
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="logout" />
                             </span>

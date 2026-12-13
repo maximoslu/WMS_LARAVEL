@@ -64,13 +64,13 @@ return [
     ],
 
     'navigation_sections' => [
-        0 => [
+        [
             'key' => 'today',
             'title' => 'Hoy',
             'summary' => 'Planificación de entradas y salidas.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'bookings',
                     'route' => 'bookings.index',
                     'path' => '/bookings',
@@ -82,16 +82,16 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Sincronizar con Google Workspace Calendar y conectar con operativa diaria.',
                     'active_patterns' => [
-                        0 => 'bookings.index',
-                        1 => 'bookings.create',
-                        2 => 'bookings.show',
-                        3 => 'bookings.edit',
-                        4 => 'bookings.update',
-                        5 => 'bookings.store',
-                        6 => 'bookings.update-status',
+                        'bookings.index',
+                        'bookings.create',
+                        'bookings.show',
+                        'bookings.edit',
+                        'bookings.update',
+                        'bookings.store',
+                        'bookings.update-status',
                     ],
                 ],
-                1 => [
+                [
                     'key' => 'bookings-calendar',
                     'route' => 'bookings.calendar',
                     'path' => '/bookings/calendario',
@@ -103,18 +103,18 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Alinear agenda interna con calendario corporativo y capacidad real de muelles.',
                     'active_patterns' => [
-                        0 => 'bookings.calendar',
+                        'bookings.calendar',
                     ],
                 ],
             ],
         ],
-        1 => [
+        [
             'key' => 'receipts',
             'title' => 'Entradas',
             'summary' => 'Recepción, proveedores y documentos.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'entradas',
                     'route' => 'goods-receipts.index',
                     'path' => '/entradas',
@@ -126,10 +126,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Conectar OCR/IA para propuesta automatica de entradas y extraccion documental.',
                     'active_patterns' => [
-                        0 => 'goods-receipts.*',
+                        'goods-receipts.*',
                     ],
                 ],
-                1 => [
+                [
                     'key' => 'proveedores',
                     'route' => 'suppliers.index',
                     'path' => '/proveedores',
@@ -141,10 +141,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Relacionar condiciones logisticas, documentos y trazabilidad por proveedor.',
                     'active_patterns' => [
-                        0 => 'suppliers.*',
+                        'suppliers.*',
                     ],
                 ],
-                2 => [
+                [
                     'key' => 'labels',
                     'route' => 'labels.index',
                     'path' => '/etiquetas',
@@ -155,10 +155,10 @@ return [
                     'tag' => 'Trazabilidad',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'labels.*',
+                        'labels.*',
                     ],
                 ],
-                3 => [
+                [
                     'key' => 'mis-albaranes',
                     'route' => 'client-goods-receipts.index',
                     'path' => '/mis-albaranes',
@@ -171,18 +171,18 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Ampliar con mas tipos de documento por cliente.',
                     'active_patterns' => [
-                        0 => 'client-goods-receipts.*',
+                        'client-goods-receipts.*',
                     ],
                 ],
             ],
         ],
-        2 => [
+        [
             'key' => 'orders',
             'title' => 'Pedidos y salidas',
             'summary' => 'Pedidos, expediciones y transporte.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'solicitudes',
                     'route' => 'merchandise-requests.index',
                     'path' => '/solicitudes-mercancia',
@@ -194,10 +194,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Conectar reglas reales de horario, preparacion y cierre de pedidos.',
                     'active_patterns' => [
-                        0 => 'merchandise-requests.*',
+                        'merchandise-requests.*',
                     ],
                 ],
-                1 => [
+                [
                     'key' => 'merchandise-request-forecast',
                     'route' => 'merchandise-requests.forecast.index',
                     'path' => '/prevision-pedidos',
@@ -208,10 +208,10 @@ return [
                     'tag' => 'Planificación',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'merchandise-requests.forecast.*',
+                        'merchandise-requests.forecast.*',
                     ],
                 ],
-                2 => [
+                [
                     'key' => 'salidas',
                     'route' => 'dispatches.index',
                     'path' => '/salidas',
@@ -223,10 +223,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Integrar impacto real sobre stock y expediciones definitivas.',
                     'active_patterns' => [
-                        0 => 'dispatches.*',
+                        'dispatches.*',
                     ],
                 ],
-                3 => [
+                [
                     'key' => 'deca',
                     'route' => 'deca.index',
                     'path' => '/deca',
@@ -237,15 +237,15 @@ return [
                     'tag' => 'Transporte',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'deca.index',
-                        1 => 'deca.create',
-                        2 => 'deca.store',
-                        3 => 'deca.documents',
-                        4 => 'deca.show',
-                        5 => 'deca.download',
+                        'deca.index',
+                        'deca.create',
+                        'deca.store',
+                        'deca.documents',
+                        'deca.show',
+                        'deca.download',
                     ],
                 ],
-                4 => [
+                [
                     'key' => 'deca-quick',
                     'route' => 'deca.quick',
                     'path' => '/deca/rapido',
@@ -256,11 +256,11 @@ return [
                     'tag' => 'Transporte',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'deca.quick',
-                        1 => 'deca.quick.*',
+                        'deca.quick',
+                        'deca.quick.*',
                     ],
                 ],
-                5 => [
+                [
                     'key' => 'albaranes-gestion',
                     'route' => 'delivery-notes.management.index',
                     'path' => '/gestion/albaranes',
@@ -272,18 +272,18 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Conectar auditoria documental completa cuando se implemente trazabilidad.',
                     'active_patterns' => [
-                        0 => 'delivery-notes.management.*',
+                        'delivery-notes.management.*',
                     ],
                 ],
             ],
         ],
-        3 => [
+        [
             'key' => 'stock',
             'title' => 'Stock',
             'summary' => 'Existencias, inventarios y trazabilidad.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'stock',
                     'route' => 'stock.index',
                     'path' => '/stock',
@@ -295,10 +295,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Conectar movimientos, ubicaciones reales y trazabilidad completa.',
                     'active_patterns' => [
-                        0 => 'stock.index',
+                        'stock.index',
                     ],
                 ],
-                1 => [
+                [
                     'key' => 'stock-inventory',
                     'route' => 'stock.inventory.index',
                     'path' => '/stock/inventario',
@@ -309,10 +309,10 @@ return [
                     'tag' => 'Control fisico',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'stock.inventory.*',
+                        'stock.inventory.*',
                     ],
                 ],
-                2 => [
+                [
                     'key' => 'stock-relocations',
                     'route' => 'stock.relocations.create',
                     'path' => '/stock/reubicar',
@@ -323,10 +323,10 @@ return [
                     'tag' => 'Stock',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'stock.relocations.*',
+                        'stock.relocations.*',
                     ],
                 ],
-                3 => [
+                [
                     'key' => 'stock-adjustments',
                     'route' => 'stock.adjustments.create',
                     'path' => '/stock/regularizar',
@@ -337,10 +337,10 @@ return [
                     'tag' => 'Control',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'stock.adjustments.*',
+                        'stock.adjustments.*',
                     ],
                 ],
-                4 => [
+                [
                     'key' => 'items',
                     'route' => 'items.index',
                     'path' => '/articulos',
@@ -351,10 +351,10 @@ return [
                     'tag' => 'Maestro',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'items.*',
+                        'items.*',
                     ],
                 ],
-                5 => [
+                [
                     'key' => 'trazabilidad',
                     'route' => 'traceability.index',
                     'path' => '/gestion/trazabilidad',
@@ -365,18 +365,18 @@ return [
                     'tag' => 'Control',
                     'status' => 'ready',
                     'active_patterns' => [
-                        0 => 'traceability.*',
+                        'traceability.*',
                     ],
                 ],
             ],
         ],
-        4 => [
+        [
             'key' => 'warehouse',
             'title' => 'Nave',
             'summary' => 'Almacenes y ubicaciones.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'locations',
                     'route' => 'locations.index',
                     'path' => '/ubicaciones',
@@ -388,10 +388,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Conectar asignacion de stock y reglas de ubicacion automatica.',
                     'active_patterns' => [
-                        0 => 'locations.*',
+                        'locations.*',
                     ],
                 ],
-                1 => [
+                [
                     'key' => 'almacenes',
                     'route' => 'warehouses.index',
                     'path' => '/almacenes',
@@ -403,18 +403,18 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Extender capacidades, zonas y reglas por cliente.',
                     'active_patterns' => [
-                        0 => 'warehouses.*',
+                        'warehouses.*',
                     ],
                 ],
             ],
         ],
-        5 => [
+        [
             'key' => 'clients',
             'title' => 'Clientes',
             'summary' => 'Configuración de clientes.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'clientes',
                     'route' => 'clients.index',
                     'path' => '/clientes',
@@ -426,18 +426,18 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Completar datos comerciales y parametros especificos por cliente.',
                     'active_patterns' => [
-                        0 => 'clients.*',
+                        'clients.*',
                     ],
                 ],
             ],
         ],
-        6 => [
+        [
             'key' => 'billing',
             'title' => 'Actividad facturable',
             'summary' => 'Operaciones diarias existentes.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'operaciones-diarias',
                     'route' => 'daily-operations.index',
                     'path' => '/operaciones-diarias',
@@ -449,18 +449,18 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Añadir booking, sin booking y reglas finales de facturación FF.',
                     'active_patterns' => [
-                        0 => 'daily-operations.*',
+                        'daily-operations.*',
                     ],
                 ],
             ],
         ],
-        7 => [
+        [
             'key' => 'system',
             'title' => 'Configuración',
             'summary' => 'Usuarios, permisos y continuidad.',
             'minimum_role' => 'cliente',
             'children' => [
-                0 => [
+                [
                     'key' => 'usuarios',
                     'route' => 'users.index',
                     'path' => '/usuarios',
@@ -472,10 +472,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Extender altas operativas y flujos de aprobacion de acceso.',
                     'active_patterns' => [
-                        0 => 'users.*',
+                        'users.*',
                     ],
                 ],
-                1 => [
+                [
                     'key' => 'access-requests',
                     'route' => 'access-requests.index',
                     'path' => '/solicitudes-acceso',
@@ -487,10 +487,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Extender el flujo con indicadores de carga y SLA de revision.',
                     'active_patterns' => [
-                        0 => 'access-requests.*',
+                        'access-requests.*',
                     ],
                 ],
-                2 => [
+                [
                     'key' => 'auditoria',
                     'route' => 'audit.index',
                     'path' => '/auditoria',
@@ -502,10 +502,10 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Ampliar trazabilidad, retención de datos y purgas avanzadas con política definitiva.',
                     'active_patterns' => [
-                        0 => 'audit.*',
+                        'audit.*',
                     ],
                 ],
-                3 => [
+                [
                     'key' => 'backups',
                     'route' => 'backups.index',
                     'path' => '/backups',
@@ -517,7 +517,7 @@ return [
                     'status' => 'ready',
                     'next_step' => 'Verificar cron de scheduler en Forge y revisar almacenamiento disponible.',
                     'active_patterns' => [
-                        0 => 'backups.*',
+                        'backups.*',
                     ],
                 ],
             ],
