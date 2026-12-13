@@ -116,3 +116,7 @@ GET /busqueda-global autenticado, API JSON con q literal y 60 solicitudes/minuto
 Archivos: routes/web.php, bootstrap/app.php, GlobalSearchController, GlobalSearchRequest, Services/Search/GlobalSearch y GlobalSearchTest. Lint y Pint correctos. INC-002 sigue idéntica a main b0628fe, Forge 85646756. Worktree aislado TRABAJO y seis archivos ajenos conservados. CASA local sin verificar. Este commit publica el código revisado en desarrollo previo a la ejecución focalizada. No implica aceptación.
 
 DEC-001 identificar equipo, comparar GitHub y Forge, preservar cambios ajenos y validar entorno aislado. DEC-002 publicar antes de pruebas largas, preparar relevo al 20 %, parar desarrollo al 10 % y emitir informe al 5 %. Primera acción: ejecutar GlobalSearchTest y AjaxSearchTest con SQLite en memoria y correo simulado, resolver regresiones, volver a publicar y registrar resultados. U02.2, suite general, build y producción quedan fuera de este bloque.
+
+## Control 10 · Corrección de importación · 13/12/2026 · Administración / TRABAJO
+
+La primera ejecución focalizada en b0a608b devolvió 19 pruebas correctas y 8 con error por un import incorrecto de LotNormalizer. Se usa el espacio de nombres existente App/Support/Stock. Lint y Pint correctos. Este control publica solo la corrección y su registro. No se da por validado todavía. Primera acción: repetir GlobalSearchTest y AjaxSearchTest con SQLite ficticio y comprobar los resultados. Misma base productiva y protocolo DEC-001/DEC-002 del control 9.

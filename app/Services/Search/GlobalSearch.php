@@ -3,7 +3,7 @@
 namespace App\Services\Search;
 
 use App\Models\MerchandiseRequest;
-use App\Support\LotNormalizer;
+use App\Support\Stock\LotNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
 
