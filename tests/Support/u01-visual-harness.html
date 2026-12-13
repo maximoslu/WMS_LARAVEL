@@ -1,0 +1,11 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>U01 · Validación visual local</title>
+<style>body{margin:12px;font:14px system-ui;background:#e8edf2}header{display:flex;gap:12px;align-items:center;margin-bottom:12px}iframe{display:block;border:1px solid #99aabb;background:white}select,button,input{padding:8px}details{margin:12px 0}textarea{width:600px;height:60px}</style>
+<header><b>MAXIMO · U01 · Datos ficticios</b><label>Formato <select id="size"><option value="1920,1080">1920×1080</option><option value="1366,768">1366×768</option><option value="1024,768">1024×768</option><option value="390,844">390×844</option></select></label><label>Pantalla <select id="page"><option value="/dashboard">Hoy</option><option value="/entradas">Entradas</option><option value="/solicitudes-mercancia">Pedidos</option></select></label></header>
+<iframe title="Aplicación ficticia MAXIMO" id="app" width="1920" height="1080" src="/dashboard"></iframe>
+<details><summary>Exportar evidencia capturada</summary><label>Nombre <input id="filename" value="u01-evidencia.jpg"></label><label>Captura JPEG base64 <textarea id="image"></textarea></label><button id="save">Guardar evidencia</button></details>
+<script>
+const frame=document.getElementById('app');
+document.getElementById('size').onchange=e=>{const [w,h]=e.target.value.split(',');frame.width=w;frame.height=h;};
+document.getElementById('page').onchange=e=>{frame.src=e.target.value;};
+document.getElementById('save').onclick=()=>{const value=document.getElementById('image').value.trim();const bytes=Uint8Array.from(atob(value),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));const a=document.createElement('a');a.href=url;a.download=document.getElementById('filename').value.replace(/[^a-zA-Z0-9._-]/g,'_');a.click();URL.revokeObjectURL(url);document.getElementById('image').value='';};
+</script></html>
