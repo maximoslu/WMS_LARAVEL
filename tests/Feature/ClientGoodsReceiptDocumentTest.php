@@ -59,7 +59,7 @@ class ClientGoodsReceiptDocumentTest extends TestCase
         $this->assertSame(1, substr_count($mainContent, 'ALBARANES'));
     }
 
-    public function test_dashboard_cliente_mantiene_acceso_a_albaranes_dentro_de_operaciones(): void
+    public function test_dashboard_cliente_mantiene_acceso_a_albaranes_dentro_de_entradas(): void
     {
         [$edelvives] = $this->seedClients();
         $user = $this->makeUserWithRole(Role::CLIENTE, $edelvives);
@@ -67,7 +67,7 @@ class ClientGoodsReceiptDocumentTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Operaciones')
+            ->assertSee('Entradas')
             ->assertSee('ALBARANES')
             ->assertSee(route('client-goods-receipts.index'), false);
     }

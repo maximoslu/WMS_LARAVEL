@@ -1,5 +1,11 @@
 # Memoria de trabajo de MAXIMO WMS
 
+## Continuidad vigente de U01 · CASA · 12/12/2026
+
+U01 autorizada y bloqueada hasta recuperar los cambios técnicos de TRABAJO: `c1f973a` solo contiene documentación. Consultar primero `docs/research/UBIKA_U01_DISENO_2026-12-12.md`, control 2 y prompt. Los estados de U01 sin iniciar posteriores en este archivo son históricos.
+
+Aplicar DEC-001 y DEC-002 reforzada de AGENTS.md: publicar control inicial antes de código, actualizar tras cada avance y como máximo cada diez minutos efectivos cuando sea posible; publicar antes de suites, builds, revisiones largas y despliegues. Incluir hora Madrid, área/equipo/usuario, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios no publicados, bloqueos, primera acción y prompt autónomo. Reservar recursos para guardar/publicar relevo sin esperar aviso; parciales solo en desarrollo. No recrear cambios ausentes ni iniciar U02.
+
 ## Proyecto activo
 
 | Nombre | Contexto |
@@ -22,3 +28,7 @@ Leer [AGENTS.md](AGENTS.md) y [memoria del plan Ubika](memory/projects/ubika-max
 - No mezclar cambios pendientes de otros trabajos ni versionar secretos.
 - Sin multidioma. La referencia de Ubika se implementa con código y marca propios de MAXIMO.
 - Iniciar todo encargo con el protocolo de relevo del [plan maestro](MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Mantener el hilo maestro de WMS · Administración y Almacén como referencia de acuerdos.
+
+## DEC-002 · Continuidad obligatoria
+
+Aplicar la norma completa de AGENTS.md y del plan maestro. Registrar cada avance significativo, reservar recursos para el relevo y publicar avances incompletos solo en rama de desarrollo. [Registro U01](docs/research/UBIKA_U01_DISENO_2026-12-12.md).

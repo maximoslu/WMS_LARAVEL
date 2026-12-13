@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
     <head>
         <meta charset="utf-8">
@@ -7,10 +7,10 @@
         <title>@yield('title', 'MAXIMO WMS Panel de control')</title>
         <link rel="icon" type="image/png" href="{{ asset('brand/maximo-icon.png') }}">
         <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/u01.css'])
     </head>
     <body
-        class="brand-body app-shell-body"
+        class="brand-body app-shell-body u01-shell"
         data-activity-heartbeat-url="{{ route('traceability.activity.heartbeat') }}"
         data-current-route-name="{{ request()->route()?->getName() }}"
     >
@@ -24,6 +24,7 @@
         @php($userInitials = collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn (string $chunk) => strtoupper(substr($chunk, 0, 1)))->implode(''))
         @php($notificationsAriaLabel = $unreadNotificationsCount > 0 ? 'Notificaciones, '.$unreadNotificationsCount.' sin leer' : 'Notificaciones')
 
+        <a class="u01-skip-link" href="#main-content">Saltar al contenido</a>
         <div class="app-drawer-backdrop" data-drawer-backdrop hidden></div>
 
         <aside class="app-drawer" id="app-drawer" data-app-drawer aria-hidden="true">
@@ -36,7 +37,7 @@
                             class="app-drawer-mark"
                         >
                         <div class="app-drawer-brand-copy">
-                            <span>Panel de control</span>
+                            <span>Gestión de almacén</span>
                         </div>
                     </a>
 
@@ -64,7 +65,10 @@
                     </div>
                 </div>
 
-                <nav class="app-drawer-nav ops-nav" aria-label="Navegacion principal">
+                <nav class="app-drawer-nav ops-nav" aria-label="Navegación principal">
+                    <a href="{{ route('dashboard') }}" class="ops-nav-link u01-home{{ request()->routeIs('dashboard') ? ' is-active' : '' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
+                        <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
+                    </a>
                     @foreach ($navigationSections as $section)
                         @php($sectionActive = collect($section['children'])->contains(fn (array $child) => request()->routeIs(...($child['active_patterns'] ?? [$child['route']]))))
 
@@ -162,7 +166,7 @@
 
                     <div class="app-topbar-copy">
                         <strong>{{ $topbarTitle }}</strong>
-                        <span class="app-topbar-meta">Panel de control</span>
+                        <span class="app-topbar-meta">MAXIMO · Gestión de almacén</span>
                     </div>
                 </div>
 
@@ -178,7 +182,7 @@
                             @endif
                         </a>
 
-                        <a href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-topbar-action{{ request()->routeIs('profile.*') ? ' is-active' : '' }}">
+                        <a aria-label="Mi perfil" href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-topbar-action{{ request()->routeIs('profile.*') ? ' is-active' : '' }}">
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="profile" />
                             </span>
@@ -196,7 +200,7 @@
 
                     <form method="POST" action="{{ route('logout') }}" class="app-topbar-logout">
                         @csrf
-                        <button type="submit" class="button-secondary compact-button btn-compact app-topbar-action">
+                        <button type="submit" aria-label="Cerrar sesión" class="button-secondary compact-button btn-compact app-topbar-action">
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="logout" />
                             </span>
@@ -206,7 +210,7 @@
                 </div>
             </header>
 
-            <main class="app-main">
+            <main class="app-main" id="main-content" tabindex="-1">
                 <div class="ops-content">
                     @yield('content')
                 </div>

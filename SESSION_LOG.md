@@ -1,8 +1,47 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
+
+Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
+
+Control 6 acredita en TRABAJO 1.053 pruebas / 7.048 comprobaciones / 80,84 s, SQLite en memoria, y build 65 módulos / 6,02 s sobre base 2607c76. Logs completos y capturas no están versionados ni disponibles en CASA; evidencia recuperada es el resumen persistente. f2ecd8e añade únicamente flex: 0 0 auto a métricas hasta 640 px, además de documentación: build y comprobación móvil posteriores siguen sin acreditar. U01.1–U01.5 parciales, ninguna cerrada. Forge actual en CASA redirige a Sign in; último estado documentado por Administración: 85616140 Deployed / 125f857. No confundirlo con consulta actual.
+
+Siguiente bloque acotado: comprobar entorno ficticio, publicar control y ejecutar solo build y validación visual de Entradas/Pedidos a 390 px tras f2ecd8e, guardando evidencia saneada y revisando foco/Escape. No repetir suite general idéntica ni U00; no desplegar ni iniciar U02. Informe detallado y prompt en docs/research/UBIKA_U01_DISENO_2026-12-12.md, control 9. Este control sustituye los prompts anteriores que todavía indicaban recuperar código, repetir defectos ya corregidos o desplegar dentro de esta inspección.
+
+
+## Control vigente 4 · 13/12/2026 07:57 Madrid · Administración / TRABAJO
+
+INC-001 resuelta. Worktree localizado en C:/Users/jorge/.codex/worktrees/ubika-u01/WMS_LARAVEL, rama codex/ubika-u01. Recuperación local 2822f20d22b8a74d464ca4b7ff862d0be6109a6c. Merge normal con dec5a49 de CASA, preservando ambas historias y registros completos, publicado en 3cf6f93a42791afca42677d2bb1cdf6f105dbce2. SHA remoto comprobado con git ls-remote. Main permanece en 125f857. Ningún despliegue nuevo. Forge actual pendiente de consulta, última evidencia 85616140.
+Recuperados 13 archivos de U01, incluidos config/wms.php, resources/css/u01.css, resources/js/app.js, resources/views/layouts/dashboard.blade.php, resources/views/dashboard/index.blade.php, vite.config.js, tests/Feature/UbikaNavigationTest.php, modelos HTML y sistema visual. Todos publicados. Documentos de CASA conservados por merge. Los seis archivos ajenos conservan SHA-256. CASA local no se ha inspeccionado desde TRABAJO.
+Capturas previas y posteriores se observaron en el chat del 12/12, pero no se encontraron archivos de capturas versionados en docs ni exportados en storage. No se declaran perdidas, exportación persistente pendiente. Resultado focalizado recuperado del chat, 36 pruebas y 317 comprobaciones. Builds observados correctos. Cache PHPUnit modificada el 12/12 20:34, con dos defectos en ClientGoodsReceiptDocumentTest y DecaModuleTest. No sustituye una salida completa. Hay que reproducirlos y contrastarlos con la reorganización de secciones.
+Estado U01.1–U01.5 parcial, ninguna cerrada. Suite final, revisión visual completa en cuatro tamaños, capturas persistentes, etiquetas accesibles de perfil/salir en móvil, revisión de diff, despliegue y verificación pendientes. U00 cerrada. U02 sin iniciar.
+Primera acción exacta. Consultar Forge, reproducir los dos defectos de PHPUnit sobre el commit publicado y verificar si responden al nuevo mapa o a una pérdida de acceso. Publicar cada corrección antes de pruebas prolongadas. El servidor ficticio 8011 no está activo al reanudar, reiniciar desde el entorno independiente existente sin regenerar datos ni tocar .env.
+La falta de créditos interrumpió la sesión anterior antes de publicar el código. Las comprobaciones y la publicación autorizada han vuelto a funcionar en esta sesión.
+
+### Prompt autónomo vigente
+
+DEC-001. Identifica CASA o TRABAJO y el origen del worktree, lee AGENTS.md, memoria, maestro e informe vivo. Comprueba status, remoto, rama, HEAD y fetch, contrasta main y Forge. Conserva todos los cambios ajenos y evita trabajar sobre la carpeta principal atrasada.
+DEC-002 reforzada. Publica el punto de control antes de nuevas modificaciones y cada avance técnico significativo, como máximo cada diez minutos efectivos cuando sea posible. Publica antes de suites, builds, comprobaciones prolongadas y despliegues. Mantén informe vivo, memoria, SESSION_LOG.md y resumen compartido actualizados con hora, área/equipo, rama/commit, archivos, pruebas, pendientes y primera acción. Reserva recursos para el relevo. Parciales solo en desarrollo, nunca en main ni producción.
+Continúa U01.1–U01.5 en codex/ubika-u01. INC-001 ya está resuelta por 2822f20 y merge 3cf6f93 con CASA dec5a49. No reinicies ni reconstruyas código. Revisa el último control antes de actuar. Reproduce los defectos cacheados, revisa accesibilidad móvil y completa capturas y validación de 1920, 1366, 1024 y 390 px con datos ficticios. Publica antes de la suite general y build, registra resultados persistentes. Integra en main y despliega solo con aceptación satisfecha y verifica Forge. Conserva U00 cerrada y seis archivos ajenos. No iniciar U02.
+
+
 Registro manual de sesiones de trabajo con asistencia de IA (ChatGPT / Claude Code) sobre el proyecto WMS_LARAVEL. Cada entrada resume hechos reales de la sesión: qué se inspeccionó, qué se modificó, qué se validó y qué queda pendiente.
 
 ---
+
+## 2026-12-12 21:27 Madrid · Almacén / CASA · U01 recuperación y DEC-002 reforzada
+
+CASA comprobada en `D:\dev\WMS_LARAVEL`, main limpia `59c25eb`, 18 commits detrás de origin/main `125f857`. Fetch y comparación: único commit de Administración en U01 `c1f973a`, siete archivos documentales, sin código ni capturas U01. Worktree aislado vinculado al chat en `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`, rama existente `codex/ubika-u01`. No se reconstruyen los cambios de TRABAJO ni se incorporan sus seis archivos protegidos. Forge solicita autenticación: estado actual sin verificar. No se despliega documentación parcial ni se reabre U00.
+
+Se refuerza DEC-002 en AGENTS.md, CLAUDE.md, maestro 3.4, plan técnico 8, memoria y registro vivo. Control inicial publicado antes de código, actualizaciones tras avances y máximo diez minutos efectivos cuando sea posible, publicación antes de suites/builds/revisiones extensas/despliegues y prompt autónomo siempre preparado. Cada control registra fecha/hora Madrid, usuario/área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios sin publicar, bloqueos y primera acción. Guardar parciales seguros en desarrollo; reservar recursos sin esperar aviso de límite; nunca incompletos en main/producción.
+
+Pruebas: inspección de Git y entorno. PHP 8.4.22, Composer 2.10.1, Node 24.16.0, npm 11.13.0; PDO MySQL/SQLite disponibles. Checkout sin dependencias ni .env ni caché de configuración; .env.testing usa SQLite en memoria y mailer array. No se observan MySQL/listeners 3306/33307. No se ejecutan suite, build ni migraciones: falta la implementación U01 que se debe recuperar. Resultados comunicados desde TRABAJO no acreditados por artefacto persistente.
+
+Primera acción: en TRABAJO listar worktrees y localizar el de U01, revisar/guardar cambios técnicos antes de integrar continuidad de CASA, publicar mediante push normal a la misma rama. [Informe vivo, estados individuales, limitaciones y prompt autónomo](docs/research/UBIKA_U01_DISENO_2026-12-12.md). 5 tareas cerradas, 86 pendientes, 1/16 entregas; U02 no iniciada.
+
+## 2026-12-12 · U01 y DEC-002 · Punto de control 1
+
+U01 autorizada expresamente. Base 125f857. Rama aislada codex/ubika-u01 desde TRABAJO. Seis archivos previos conservados. DEC-002 incorporada a las instrucciones, maestro y memoria. Código sin modificar. Auditoría visual, entorno ficticio, pruebas y despliegue pendientes. Consultar docs/research/UBIKA_U01_DISENO_2026-12-12.md. U02 sin iniciar.
 
 ## 2026-12-12 - Cierre de U00 y verificación de U00-I04 en TRABAJO
 
@@ -7313,3 +7352,31 @@ Sembrando FRIESLAND con CAJA0030 (EN USO), CRYOVAC6 (EN USO), CAJA0077 (BLOQUEAD
 ### Tag
 - El tag anotado local `baseline-wms-2026-08-11` sigue apuntando exactamente a `5460abd6725c54a7c994304a2ab129af49cb505c`.
 - El tag no se publico: el deployment por push de `main` ya es trazable y no se arriesgaron efectos externos no demostrados asociados al push de tags. Estado: **TAG NO PUBLICADO POR SEGURIDAD**.
+
+## Punto de control 2 · 12/12/2026
+
+Forge cotejado al comenzar. 85616140 Deployed con 125f857, igual que main. DEC-002 publicada en rama de desarrollo en c1f973a.
+Implementación provisional en config/wms.php, resources/views/layouts/dashboard.blade.php, resources/views/dashboard/index.blade.php, resources/css/u01.css, resources/js/app.js y vite.config.js. Se conservan 26 destinos con sus restricciones de rol. Navegación agrupada por trabajo real, salto a contenido y foco móvil. No hay migraciones ni cambios en cálculos, stock, correos o endpoints.
+Regresiones de navegación y roles con el nuevo UbikaNavigationTest. 36 pruebas, 317 comprobaciones, 2,61 s, todas correctas en SQLite en memoria. Build Vite correcto. Detectada y corregida prioridad CSS antigua durante revisión visual.
+Entorno ficticio de capturas disponible solo en 127.0.0.1:8011. SQLite independiente en storage/app/private/u01-visual.sqlite. Docker MySQL de U00 está apagado. No se arrancó ni se modificó producción. Capturas iniciales de dashboard, entradas y pedidos observadas en la sesión. Exportación de evidencia visual persistente pendiente.
+Pendiente. Suite general, validación responsive y teclado completa, pantallas modelo Hoy/pedidos/ficha/PDA, documentación individual U01.1–U01.5 y filtros, revisión del diff, publicación e inspección de producción. Ninguna tarea U01 se da por cerrada.
+Primera acción al retomar. Revisar este checkpoint y Git, ejecutar o recoger la suite pendiente y comprobar el diseño en el servidor ficticio. Evitar duplicar cambios existentes. No repetir U00 ni iniciar U02.
+
+**Actualización 21:30 Madrid.** Control 2 guardado localmente en d7261bb; push Git rechazado por permisos de la cuenta local. Publicación de continuidad por el conector GitHub autenticado como maximoslu, sin cambiar credenciales ni main. Login y /up de producción devuelven HTTP 200; estado interno y SHA de Forge sin verificar. El control 3 del informe vivo documenta las cinco tareas bloqueadas, AC01/AC14 pendientes y archivos candidatos de recuperación. No se ha modificado código ni ejecutado suite/build U01. Copia compartible localizada en CASA, revisión previa 3.3 sin aportaciones exclusivas; actualizar a 3.4 y cotejar hash. El prompt del control 2 sigue vigente.
+
+## Control 5 · 13/12/2026 08:00 Madrid · Administración / TRABAJO
+Base publicada 4a3bd26, rama codex/ubika-u01. INC-001 cerrada. Dos fallos reproducidos en pruebas heredadas, 44 pruebas correctas y 2 fallidas. Ambos exigían agrupaciones anteriores, no revelaron pérdida de permiso. Actualizadas las expectativas de ClientGoodsReceiptDocumentTest (albaranes dentro de Entradas) y DecaModuleTest (DECA dentro de Pedidos y salidas), conservando pruebas de acceso y denegación por rol. Completadas etiquetas accesibles de perfil y salir en móvil. Configuración de navegación normalizada sin índices numéricos redundantes. Diff sin errores.
+Archivos adicionales config/wms.php, layout dashboard y los dos tests citados. Ningún código de negocio. Pendientes suite general final, build, matriz visual y capturas persistentes, despliegue. Los resultados nuevos aún no se acreditan. Primera acción exacta ejecutar suite focalizada y general con informe JUnit persistente, después comprobar visual. Prompt del control 4 vigente con estos pendientes, no repetir recuperación INC-001 ni U00.
+
+## Control 6 · 13/12/2026 08:02 Madrid · Administración / TRABAJO
+Base 2607c76. Suite general completa, 1.053 pruebas superadas, 7.048 comprobaciones, 80,84 s. SQLite en memoria. Build Vite correcto, 65 módulos, 6,02 s. Resultados completos locales storage/logs/u01-final-tests.log, u01-final-tests.xml y u01-final-build.log, resumen acreditado aquí para CASA.
+Forge consultado, main 125f857 en 85616140 Deployed. Filtros de pedidos comprobados, búsqueda vacía devuelve cero y Limpiar devuelve ocho ejemplos ficticios. Capturas actuales escritorio 1280×720. El API viewport no cambia el tamaño en esta sesión, medido en el DOM. Añadido tests/Support/u01-visual-harness.html para cargar las pantallas reales en marcos de dimensiones exactas y exportar evidencias capturadas por el navegador. Copia local en public/build, ignorada por Git y ajena al build productivo.
+Pendiente matriz visual completa, exportación de capturas, revisión de permisos visuales, diff y criterios individuales, publicación productiva y verificación. Primera acción exacta abrir localhost:8011/build/u01-visual-harness.html y validar cuatro tamaños con datos ficticios. No repetir la suite si no hay más cambios funcionales. Prompt del control 4 sigue vigente con este estado.
+
+## Control 7 · 13/12/2026 · revisión responsive en curso
+
+Las doce combinaciones de Hoy/Entradas/Pedidos con 1920×1080, 1366×768, 1024×768 y 390×844 se cargan sin desbordamiento horizontal de página. Las tablas conservan desplazamiento propio. Se detecta altura excesiva de métricas en móvil por flex-basis heredado de 22rem al cambiar el padre a columna. Pendiente corregir solo CSS, reconstruir y repetir las dos vistas afectadas. No se autoriza el cierre visual todavía. Captura Hoy1920 exportada a Downloads; restantes capturas en visor, pendientes de guardar en repositorio. Producción sin cambios, U02 no iniciada.
+
+## Control 8 · 13/12/2026 · corrección móvil publicada antes del build
+
+resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita heredar la base vertical de 22rem al apilar la cabecera. La suite general anterior continúa acreditada con 1053 pruebas y 7048 aserciones; el cambio posterior es exclusivamente CSS. Pendiente build y comprobación visual focalizada. No hay cambios en producción.
