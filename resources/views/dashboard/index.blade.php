@@ -1,7 +1,7 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Panel de control | MAXIMO WMS')
-@section('topbar_title', 'Panel de control')
+@section('topbar_title', 'Hoy')
 
 @section('content')
     @php
@@ -91,7 +91,7 @@
         <section class="surface-card wms-command-hero" aria-labelledby="dashboard-title">
             <div class="wms-command-hero-copy">
                 <span class="wms-command-kicker">Centro de mando WMS</span>
-                <h1 id="dashboard-title">Panel de control</h1>
+                <h1 id="dashboard-title">El almacén hoy</h1>
                 <p>Prioridades, accesos operativos y planificación semanal en una sola vista.</p>
                 <span class="wms-command-week">
                     Semana del {{ $bookingCalendarStart->format('d/m') }} al {{ $bookingCalendarEnd->format('d/m/Y') }}

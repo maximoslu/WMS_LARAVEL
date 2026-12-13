@@ -1,4 +1,4 @@
-﻿import './bootstrap';
+import './bootstrap';
 
 import './deca';
 import './dispatch-deca';
@@ -22,8 +22,11 @@ const setupAppDrawer = () => {
     const desktop = window.matchMedia('(min-width: 1024px)');
     const sections = drawer.querySelectorAll('.ops-nav-section');
 
+    let returnFocus = null;
     const syncState = (isOpen) => {
         isOpen = isOpen && !desktop.matches;
+        const wasOpen = body.classList.contains('drawer-open');
+        if (isOpen && !wasOpen) returnFocus = document.activeElement;
         body.classList.toggle('drawer-open', isOpen);
         drawer.classList.toggle('is-open', isOpen);
         drawer.setAttribute('aria-hidden', desktop.matches || isOpen ? 'false' : 'true');
@@ -33,6 +36,8 @@ const setupAppDrawer = () => {
             backdrop.hidden = !isOpen;
         }
 
+        if (isOpen && !wasOpen) drawer.querySelector('[data-drawer-close]')?.focus();
+        if (!isOpen && wasOpen && !desktop.matches && returnFocus?.isConnected) returnFocus.focus();
         toggles.forEach((toggle) => {
             toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         });
@@ -53,6 +58,14 @@ const setupAppDrawer = () => {
     backdrop?.addEventListener('click', closeDrawer);
 
     document.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab' && body.classList.contains('drawer-open')) {
+            const focusable = Array.from(drawer.querySelectorAll('a[href], button, summary, [tabindex="0"]'))
+                .filter((element) => element.getClientRects().length > 0 && !element.disabled);
+            const first = focusable[0];
+            const last = focusable.at(-1);
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }
         if (event.key === 'Escape' && body.classList.contains('drawer-open')) {
             closeDrawer();
         }
