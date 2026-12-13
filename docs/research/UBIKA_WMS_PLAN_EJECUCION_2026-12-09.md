@@ -2,7 +2,7 @@
 
 ## U02.1-E · Estado en CASA · 13/12/2026
 
-El [control 41 de U02.1](UBIKA_U02_1_BUSCADOR_GLOBAL.md) acredita cuerpos POST y error SQL saneado en el laboratorio de CASA, revisa el origen Forge en lectura y publica una candidata para no registrar q en la URL de búsqueda. Siguen pendientes Cloudflare, consumidores y auditoría MySQL efectivos y contraste de p95 en TRABAJO. Se conserva la evidencia de rendimiento en CASA; el pico inicial de Almacén sigue sin causa aislada. U02.1 sigue abierta, 10/91 tareas y 2/16 entregas.
+El [control 44 de U02.1](UBIKA_U02_1_BUSCADOR_GLOBAL.md) registra la entrega independiente en codex/ubika-u02-1-entrega, commit 16efe8174d84403eda3d40874a6bd1607337efe5, con build correcto, suite 1.075/7.444 y demostración ficticia publicada. Antes de integrar siguen pendientes Cloudflare, exportación de trazas SQL, contexto efectivo de acceso Nginx y contraste de p95 en TRABAJO. La investigación exacta del pico de Almacén sigue abierta. U02.1 permanece abierta, 10/91 tareas y 2/16 entregas. U02.2 queda fuera de esta entrega.
 
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA

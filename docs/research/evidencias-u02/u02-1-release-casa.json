@@ -1,0 +1,141 @@
+{
+  "source_commit": "d7e3e5492756a90f935bf0a2a408a5e243623575",
+  "candidate": "16efe8174d84403eda3d40874a6bd1607337efe5",
+  "tested_files": 19,
+  "production_reference": {
+    "deployment": 85646756,
+    "sha": "b0628fe65eafeb78881b54544561cc731829e699",
+    "quick_deploy": true,
+    "zero_downtime": true,
+    "nginx_vhost_access_log": "off",
+    "effective_location_override": "requires operator confirmation"
+  },
+  "build": {
+    "vite": "7.3.8",
+    "modules": 67,
+    "seconds": 3.36,
+    "manifest_sha256": "5db3c7185e45b34ba6d0552836daafe48a3294f51583ca54b25540b5dfd7a76e"
+  },
+  "general_suite": {
+    "php_version": "8.4.22",
+    "phpunit": "11.5.55",
+    "database": "SQLite :memory:",
+    "tests": 1075,
+    "assertions": 7444,
+    "seconds": 62.017
+  },
+  "bounded_profile_probe": {
+    "counts": {
+      "items": 12008,
+      "orders": 9608,
+      "lines": 19208,
+      "stock": 36008
+    },
+    "profile": "almacen",
+    "rounds": {
+      "primera_pasada": {
+        "EMP1-ART-1": {
+          "service_ms": 141.03,
+          "orders_ms": 57.07,
+          "groups_hash": "dc22add265438b27b0726004e6ac7d1faa401476bc1d866e8645b0d5d329850f"
+        },
+        "BENCH": {
+          "service_ms": 87.16,
+          "orders_ms": 24.78,
+          "groups_hash": "25e1d1634b443eb8642b4430beab774554e40e8b76de06757d7ae36925c73223"
+        },
+        "AUSENTE-9XZ": {
+          "service_ms": 70.07,
+          "orders_ms": 32.27,
+          "groups_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      },
+      "segunda_pasada": {
+        "BENCH": {
+          "service_ms": 79.03,
+          "orders_ms": 25.14,
+          "groups_hash": "25e1d1634b443eb8642b4430beab774554e40e8b76de06757d7ae36925c73223"
+        },
+        "AUSENTE-9XZ": {
+          "service_ms": 66.54,
+          "orders_ms": 32.78,
+          "groups_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "EMP1-ART-1": {
+          "service_ms": 71.22,
+          "orders_ms": 33.98,
+          "groups_hash": "dc22add265438b27b0726004e6ac7d1faa401476bc1d866e8645b0d5d329850f"
+        }
+      }
+    },
+    "plans": {
+      "EMP1-ART-1": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=39.9..39.9 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=39.9..39.9 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0337..39.8 rows=365 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0112..1.27 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00377..0.00377 rows=0.038 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00371..0.00371 rows=0.038 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00158..0.00181 rows=1.96 loops=9608)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')))  (cost=0.255 rows=0.1) (actual time=877e-6..877e-6 rows=0.0194 loops=18847)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=568e-6..587e-6 rows=1 loops=18847)\n",
+      "BENCH": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=28.6..28.6 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=28.6..28.6 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0329..27.1 rows=6000 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0102..1.04 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00313..0.00314 rows=0.531 loops=7688)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00306..0.00306 rows=0.531 loops=7688)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00151..0.00162 rows=1.64 loops=7688)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')))  (cost=0.255 rows=0.1) (actual time=792e-6..792e-6 rows=0.323 loops=12624)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=552e-6..564e-6 rows=1 loops=12624)\n",
+      "AUSENTE-9XZ": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.9..36.9 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.9..36.9 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=36.9..36.9 rows=0 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0129..1.02 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00354..0.00354 rows=0 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00347..0.00347 rows=0 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00147..0.00168 rows=2 loops=9608)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')))  (cost=0.255 rows=0.1) (actual time=813e-6..813e-6 rows=0 loops=19208)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=520e-6..537e-6 rows=1 loops=19208)\n"
+    },
+    "experimental_reverse": {
+      "term": "EMP1-ART-1",
+      "orders_ms": 18042.1,
+      "same_rows": true,
+      "estimated_plan": [
+        {
+          "id": 1,
+          "select_type": "PRIMARY",
+          "table": "merchandise_requests",
+          "partitions": null,
+          "type": "ALL",
+          "possible_keys": null,
+          "key": null,
+          "key_len": null,
+          "ref": null,
+          "rows": 9456,
+          "filtered": 99.99998474121094,
+          "Extra": "Using where; Using filesort"
+        },
+        {
+          "id": 2,
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "items",
+          "partitions": null,
+          "type": "ref",
+          "possible_keys": "PRIMARY,items_client_id_sku_lot_key_unique,items_client_id_status_index",
+          "key": "items_client_id_sku_lot_key_unique",
+          "key_len": "8",
+          "ref": "u02_e_volume.merchandise_requests.client_id",
+          "rows": 1497,
+          "filtered": 99.99999237060547,
+          "Extra": null
+        },
+        {
+          "id": 2,
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "merchandise_request_lines",
+          "partitions": null,
+          "type": "ref",
+          "possible_keys": "merchandise_request_lines_merchandise_request_id_foreign,merchandise_request_lines_item_id_lot_index",
+          "key": "merchandise_request_lines_item_id_lot_index",
+          "key_len": "8",
+          "ref": "u02_e_volume.items.id",
+          "rows": 1,
+          "filtered": 9.999999046325684,
+          "Extra": "Using index condition; Using where"
+        }
+      ]
+    }
+  },
+  "demo": {
+    "dataset": "dos empresas ficticias; dos artículos, lotes y pedidos",
+    "query": "AURORA",
+    "groups": [
+      "articles",
+      "lots",
+      "orders"
+    ],
+    "results": 6,
+    "mobile_css_px": [
+      390,
+      844
+    ],
+    "recording_seconds": 8
+  }
+}
