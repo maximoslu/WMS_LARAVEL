@@ -29,14 +29,14 @@ class AjaxSearchController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
         ]);
 
+        $user = $request->user();
+        $clientId = $this->resolveClientId($user, $validated['client_id'] ?? null);
         $query = trim((string) ($validated['q'] ?? ''));
 
         if (mb_strlen($query) < 2) {
             return response()->json(['data' => []]);
         }
 
-        $user = $request->user();
-        $clientId = $this->resolveClientId($user, $validated['client_id'] ?? null);
         $limit = (int) ($validated['limit'] ?? 10);
         $activeOnly = $user->hasRole(Role::CLIENTE)
             ? true
@@ -57,14 +57,14 @@ class AjaxSearchController extends Controller
             'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
         ]);
 
+        $user = $request->user();
+        $clientId = $this->resolveClientId($user, $validated['client_id'] ?? null);
         $query = trim((string) ($validated['q'] ?? ''));
 
         if (mb_strlen($query) < 2) {
             return response()->json(['data' => []]);
         }
 
-        $user = $request->user();
-        $clientId = $this->resolveClientId($user, $validated['client_id'] ?? null);
         $limit = (int) ($validated['limit'] ?? 10);
         $activeOnly = $user->hasRole(Role::CLIENTE)
             ? true
@@ -276,7 +276,9 @@ class AjaxSearchController extends Controller
     private function resolveClientId(User $user, mixed $requestedClientId): ?int
     {
         if ($user->hasRole(Role::CLIENTE)) {
-            return $user->client_id !== null ? (int) $user->client_id : null;
+            abort_if($user->client_id === null, 403);
+
+            return (int) $user->client_id;
         }
 
         return isset($requestedClientId) && (int) $requestedClientId > 0

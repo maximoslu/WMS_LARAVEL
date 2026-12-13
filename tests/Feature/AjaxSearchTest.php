@@ -26,6 +26,66 @@ class AjaxSearchTest extends TestCase
             ->assertUnauthorized();
     }
 
+    public function test_catalog_search_requires_an_assigned_company_for_clients(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $company = Client::factory()->create();
+        $this->actingAs($this->makeUserWithRole(Role::CLIENTE));
+
+        foreach (['ajax.items', 'ajax.stock-variants'] as $routeName) {
+            $this->getJson(route($routeName))->assertForbidden();
+            $this->getJson(route($routeName, ['q' => 'FICTICIO']))->assertForbidden();
+            $this->getJson(route($routeName, ['q' => 'FICTICIO', 'client_id' => $company->id]))
+                ->assertForbidden();
+        }
+    }
+
+    public function test_catalog_search_uses_the_assigned_company_for_both_clients(): void
+    {
+        $this->seed(RoleSeeder::class);
+        [$first, $second] = Client::factory()->count(2)->create()->all();
+        $firstItem = Item::factory()->create(['client_id' => $first->id, 'sku' => 'FICTICIO-COMUN']);
+        $secondItem = Item::factory()->create(['client_id' => $second->id, 'sku' => 'FICTICIO-COMUN']);
+
+        foreach ([[$first, $second, $firstItem], [$second, $first, $secondItem]] as [$own, $other, $item]) {
+            $this->actingAs($this->makeUserWithRole(Role::CLIENTE, $own));
+            $filters = ['q' => $item->sku, 'client_id' => $other->id];
+
+            $this->getJson(route('ajax.items', $filters))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $item->id);
+            $this->getJson(route('ajax.stock-variants', $filters))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.item_id', $item->id);
+        }
+    }
+
+    public function test_catalog_search_preserves_internal_access_with_and_without_company_filter(): void
+    {
+        $this->seed(RoleSeeder::class);
+        [$first, $second] = Client::factory()->count(2)->create()->all();
+        $firstItem = Item::factory()->create(['client_id' => $first->id, 'sku' => 'FICTICIO-A']);
+        $secondItem = Item::factory()->create(['client_id' => $second->id, 'sku' => 'FICTICIO-B']);
+
+        foreach ([Role::ALMACEN, Role::ADMINISTRACION, Role::SUPERADMIN] as $roleSlug) {
+            $this->actingAs($this->makeUserWithRole($roleSlug));
+
+            foreach (['ajax.items' => 'id', 'ajax.stock-variants' => 'item_id'] as $routeName => $itemKey) {
+                $this->getJson(route($routeName, ['q' => 'FICTICIO']))
+                    ->assertOk()
+                    ->assertJsonCount(2, 'data')
+                    ->assertJsonPath("data.0.{$itemKey}", $firstItem->id)
+                    ->assertJsonPath("data.1.{$itemKey}", $secondItem->id);
+                $this->getJson(route($routeName, ['q' => 'FICTICIO', 'client_id' => $second->id]))
+                    ->assertOk()
+                    ->assertJsonCount(1, 'data')
+                    ->assertJsonPath("data.0.{$itemKey}", $secondItem->id);
+            }
+        }
+    }
+
     public function test_cliente_only_sees_own_active_items_in_ajax_search(): void
     {
         [$client, $otherClient] = $this->seedClients();
