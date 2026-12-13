@@ -210,3 +210,7 @@ Botón Buscar en cabecera, diálogo nativo y componente Blade. JavaScript con at
 ## Control 22 · Escape en Chromium · 13/12/2026 · Administración / TRABAJO
 
 Primer build correcto, 67 módulos, 4,95 s. Suite focalizada 68 pruebas y 739 aserciones. Escritorio con Administración: Ctrl+K enfoca campo, seis grupos de resultados ficticios, flechas recorren enlaces. Chromium consumía el primer Escape en el campo nativo de búsqueda con texto. Se trata Escape explícitamente dentro del diálogo y se restaura foco. Sintaxis Node correcta. Antes de validar de nuevo se publica esta corrección en desarrollo. Primer intento de servidor solo de laboratorio faltaba clave de sesión ficticia; corregido al reiniciar. Próxima acción: rebuild, repetir Escape y validar escritorio/móvil, roles y capturas. DEC-001 y DEC-002 del control 20.
+
+## Control 23 · Ajuste de cierre móvil · 13/12/2026 · Administración / TRABAJO
+
+Escape cierra y restaura foco a la primera, Cmd+K comprobado con Meta+K. Cuatro perfiles ficticios: Administración/Superadmin seis categorías, Almacén cinco sin Clientes y Cliente cuatro de su empresa sin metadatos de la otra. Dos entradas rápidas devuelven el resultado vacío correspondiente a la última. Enter abre un pedido autorizado. Visor móvil de 390 × 844: ancho útil 375 e igual al scrollWidth, Ctrl+K cierra el menú U01 y abre el diálogo. Se corrige una regla de ancho heredada en el botón de cierre para mantenerlo en 44 × 44 px. Publicado antes del build y capturas definitivas. DEC-001 y DEC-002 del control 20.

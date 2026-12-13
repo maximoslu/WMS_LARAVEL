@@ -52,7 +52,17 @@
 .global-search-panel { padding: clamp(.85rem, 3vw, 1.35rem); }
 .global-search-header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
 .global-search-header h2 { margin: 0; font-size: clamp(1.13rem, 3vw, 1.4rem); }
-.global-search-close { width: 44px; min-height: 44px; font-size: 1.4rem; }
+.global-search-dialog .global-search-close {
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 1.4rem;
+}
 .global-search-panel label { display: block; font-size: .9rem; font-weight: 650; margin: .5rem 0 .35rem; }
 .global-search-panel input {
     width: 100%;
