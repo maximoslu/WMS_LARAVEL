@@ -7385,3 +7385,8 @@ Las doce combinaciones de Hoy/Entradas/Pedidos con 1920×1080, 1366×768, 1024×
 ## Control 8 · 13/12/2026 · corrección móvil publicada antes del build
 
 resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita heredar la base vertical de 22rem al apilar la cabecera. La suite general anterior continúa acreditada con 1053 pruebas y 7048 aserciones; el cambio posterior es exclusivamente CSS. Pendiente build y comprobación visual focalizada. No hay cambios en producción.
+
+
+## INC-002 · 13/12/2026 · Administración / TRABAJO
+
+Cierre técnico verificado en main b0628fe, Forge 85646756. U02 sincronizada sin reaplicar el parche ni desplegar el buscador. Accesos históricos sin verificar. Consultar el control 7 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md para evidencias, límites y relevo.
