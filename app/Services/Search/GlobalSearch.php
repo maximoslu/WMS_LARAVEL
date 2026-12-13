@@ -9,12 +9,16 @@ use Illuminate\Support\Facades\Schema;
 
 class GlobalSearch
 {
-    public function __construct(private readonly ItemSearch $items) {}
+    public function __construct(
+        private readonly ItemSearch $items,
+        private readonly LotSearch $lots,
+    ) {}
 
     public function groups(string $term, ?int $clientId): array
     {
         return array_values(array_filter([
             ['key' => 'items', 'label' => 'Artículos y variantes', 'results' => $this->items->results($term, $clientId)],
+            ['key' => 'lots', 'label' => 'Lotes', 'results' => $this->lots->results($term, $clientId)],
             ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
         ], fn (array $group): bool => $group['results'] !== []));
     }

@@ -152,3 +152,7 @@ DEC-001: identificar equipo y origen del checkout, actualizar referencias y cote
 ## Control 13 · Artículos y variantes validados · 13/12/2026 · Administración / TRABAJO
 
 Primer proveedor publicado independientemente. Usa variantes Item y stock visible via withStockOrDeficit, exige empresa coincidente tanto en Item como en partida. Cliente enlaza a su stock filtrado, internos a maestro de artículos. Coincidencias exactas y prefijos antes de parciales y cinco resultados en SQL. Prueba focalizada 1 prueba, 26 aserciones, SQLite en memoria. Cubiertos dos clientes, stock ausente, cuatro roles, enlaces HTTP, límite y sin coincidencias. Pint y diff correctos. Primera acción: implementar Lotes usando las partidas ya acotadas por empresa, normalizar y agrupar en SQL. DEC-001 y DEC-002 del control 12, base productiva sin cambio.
+
+## Control 14 · Lotes validados · 13/12/2026 · Administración / TRABAJO
+
+Segundo proveedor publicado independientemente. Agrupa en SQL por empresa, artículo y lote, normaliza el alias sin lote y ordena antes del máximo de cinco. El portal requiere partidas visibles y enlaza su stock, los internos enlazan trazabilidad con empresa y artículo. El primer intento detectó una columna active ambigua al combinar modelos, corregida proyectando únicamente las columnas necesarias del Item en la unión. Validación final 1 prueba y 22 aserciones, incluye dos clientes con lote compartido, deduplicación, orden, roles, enlaces y casos vacíos. Próximo bloque: Ubicaciones, limitado a los roles del destino. DEC-001 y DEC-002 del control 12.

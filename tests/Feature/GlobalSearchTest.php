@@ -271,6 +271,43 @@ class GlobalSearchTest extends TestCase
         $this->getJson(route('global-search.index', ['q' => 'NEXO']))->assertForbidden();
     }
 
+    public function test_lots_are_deduplicated_and_ranked_after_the_client_scope(): void
+    {
+        [$own, $other] = Client::factory()->count(2)->create()->all();
+        $a = Item::factory()->for($own)->create(['sku' => 'ITEM-PROPIO']);
+        $b = Item::factory()->for($other)->create(['sku' => 'ITEM-AJENO']);
+        $this->pallet($a, 'X-LOTE');
+        $this->pallet($a, 'LOTE-A');
+        $this->pallet($a, 'LOTE');
+        $this->pallet($a, 'LOTE');
+        $this->pallet($a, 'SIN LOTE');
+        $this->pallet($a, 'NO LOTE');
+        $this->pallet($b, 'LOTE');
+
+        $this->actingAs($this->user(Role::CLIENTE, $own));
+        $results = $this->resultsFor('lots', 'LOTE');
+        $this->assertSame(['LOTE', 'LOTE-A', 'NO LOTE', 'X-LOTE'], array_column($results, 'label'));
+        $this->assertSame(['ITEM-PROPIO'], array_values(array_unique(array_column($results, 'subtitle'))));
+        $this->get($results[0]['url'])->assertOk();
+        $this->assertCount(1, $this->resultsFor('lots', 'SIN LOTE'));
+        $this->assertSame([], $this->resultsFor('lots', 'NO-EXISTE'));
+
+        $this->actingAs($this->user(Role::CLIENTE, $other));
+        $this->assertSame(['ITEM-AJENO'], array_column($this->resultsFor('lots', 'LOTE'), 'subtitle'));
+
+        foreach (self::internalRoles() as [$role]) {
+            $this->actingAs($this->user($role));
+            $results = $this->resultsFor('lots', 'LOTE');
+            $this->assertSame(['LOTE', 'LOTE', 'LOTE-A', 'NO LOTE', 'X-LOTE'], array_column($results, 'label'));
+            $this->get($results[0]['url'])->assertOk();
+        }
+
+        $this->pallet($a, 'LOTE-B');
+        $this->assertCount(5, $this->resultsFor('lots', 'LOTE'));
+        $this->actingAs($this->user(Role::CLIENTE));
+        $this->getJson(route('global-search.index', ['q' => 'LOTE']))->assertForbidden();
+    }
+
     private function resultsFor(string $key, string $term): array
     {
         $response = $this->getJson(route('global-search.index', ['q' => $term]))->assertOk();
