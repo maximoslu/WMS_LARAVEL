@@ -174,3 +174,27 @@ Este es el punto publicado antes de la validación conjunta. Primera acción: ej
 ## Control 18 · Portabilidad del orden de Lotes · 13/12/2026 · Administración / TRABAJO
 
 La primera ejecución conjunta dio 32 pruebas y 422 aserciones. La revisión de la consulta agrupada detectó un posible conflicto con ONLY_FULL_GROUP_BY al ordenar por una expresión basada en el lote normalizado. Se reemplaza la agrupación por DISTINCT de la misma proyección de empresa, artículo, SKU, lote y rango derivado, conservando deduplicación y límite en SQL. Prueba focalizada 1 prueba y 22 aserciones, lint y Pint correctos. Cambio publicado antes de la repetición conjunta sobre la versión final. MySQL y mediciones siguen pendientes. DEC-001 y DEC-002 del control 12. Próximo paso: repetir las dos clases y publicar relevo definitivo.
+
+## Control 19 · U02.1-C validado y relevo · 13/12/2026 13:36 Madrid · Administración / TRABAJO
+
+DEC-001 cumplida. Checkout principal C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212 con cambios ajenos preservados, seis archivos cotejados por SHA-256 al inicio y al relevo. Worktree reutilizado C:/Users/jorge/.codex/worktrees/inc-002-trabajo/WMS_LARAVEL, rama local codex/inc-002-relevo con destino remoto codex/ubika-u02. Base de sesión 95c87fb22cb699366e663acc5247696ac2f7a0f1. Trabajo y relevo versionados en esa rama compartida, sin código exclusivamente local. Solo locales e ignorados: dependencias y logs de pruebas storage/logs/u02-c-*.log. Historial compartido de CASA preservado. Disco actual CASA sin verificar.
+
+| Proveedor | Publicación | Evidencia focalizada |
+| --- | --- | --- |
+| Artículos y variantes | 4002d9a | 1 prueba, 26 aserciones. Stock del cliente como condición en SQL, destinos Stock y maestro por rol. |
+| Lotes | be3f192 y 132ecf4 | 1 prueba, 22 aserciones. Partidas y artículos de la misma empresa, deduplicación, normalización, destinos Stock y trazabilidad. |
+| Ubicaciones | cc9c0d9 | 1 prueba, 29 aserciones. Solo internos, nave y ubicación activas, código normalizado y listado autorizado. |
+| Clientes | 54bc95d | 1 prueba, 26 aserciones. Solo Administración y Superadmin, listado filtrado por código o nombre. |
+| Documentos | ccb3eba | 1 prueba, 56 aserciones. Entradas con adjunto y salidas con carga confirmada, documentos propios de portal, enlaces internos y exclusión de pedido asociado ajeno. |
+
+Código final probado 132ecf4fcf7bd4ac3aacfb282bb683fd54f6a210. GlobalSearchTest y AjaxSearchTest: 32 correctas, 422 aserciones, 3,64 s, PHP 8.4.22/PDO SQLite en memoria, correo simulado. Casos cubiertos: cuatro roles, dos clientes con coincidencias compartidas, ausencia de empresa, exacta/prefijo/parcial, límites, destino permitido, descargas y sin resultados. INC-002 sigue idéntica a main y su regresión pasa. PHP lint, Pint y git diff --check correctos. U02.1-C acreditada en SQLite, U02.1 completa sigue abierta. Avance global se mantiene en 10/91 y 2/16.
+
+Cambios PHP: app/Services/Search/{GlobalSearch,SearchTerm,ItemSearch,LotSearch,LocationSearch,ClientSearch,DocumentSearch}.php, app/Services/Locations/LocationIntegrityService.php, GlobalSearchController, GlobalSearchRequest y GlobalSearchTest. Documentación: informe vivo, maestro, plan de ejecución, memoria y SESSION_LOG.md. Sin cambios de rutas, interfaz, dependencias o migraciones en este bloque. Main b0628fe65eafeb78881b54544561cc731829e699, último Forge 85646756 Deployed comprobado en lectura. U02 no desplegada ni U02.2 iniciada. Accesos históricos de INC-002 sin verificar.
+
+Rendimiento y límites: una consulta acotada para cada categoría aplicable salvo Documentos, que combina hasta cinco candidatos de entradas y cinco de salidas, con carga anticipada de relaciones y comprobaciones de existencia del archivo. Esa comprobación y el cálculo de cantidad entregada pueden dejar menos de cinco resultados ante candidatos inconsistentes. No se devuelven rutas de almacenaje ni nombres de archivos privados. Ubicaciones usa registros activos y su código persistido, sin reconciliar alias físicos históricos que el mantenimiento de ubicaciones gestione por separado. Se evitó un posible conflicto de ONLY_FULL_GROUP_BY usando DISTINCT para Lotes. No se midió MySQL. Deben verificarse EXPLAIN y latencia con volumen ficticio representativo, el coste de lectura de documentos y el registro de q en logs o trazas de infraestructura antes de desplegar. La suite general y el build quedan para el cierre de U02.
+
+### Prompt de relevo para Almacén
+
+DEC-001. Identifica CASA en D:/dev/WMS_LARAVEL o TRABAJO en C:/DEV/WMS_LARAVEL_PORTATIL y el origen del worktree. Lee AGENTS.md y el control 19. Comprueba status, remoto, rama y HEAD, ejecuta fetch, contrasta main y Forge y protege cambios ajenos. Comprueba que 132ecf4 figura como ancestro de origin/codex/ubika-u02 y sincroniza tu copia conservando tus cambios. Usa solo datos ficticios.
+
+DEC-002. Publica cada avance validado y puntos antes de pruebas largas. Prepara y publica relevo al 20 %, detén desarrollo al 10 % y emite informe sin más herramientas al 5 %. Mantén informe vivo, memoria, registro y maestro actualizados. Primera acción exacta: verificar la sincronización de U02 y la evidencia del control 19. U02.1-C validada, esperar encargo para U02.1-D y no iniciar U02.2. No modificar main ni desplegar.
