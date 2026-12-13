@@ -24,8 +24,7 @@ final class LotSearch
             ->when($clientId !== null, fn (Builder $query) => $query
                 ->withStockOrDeficit()
                 ->where('stock_pallets.client_id', $clientId))
-            ->groupBy('stock_pallets.client_id', 'stock_pallets.item_id', 'items.sku')
-            ->groupByRaw(self::LOT);
+            ->distinct();
 
         return SearchTerm::rank($query, LotNormalizer::normalize($term), [self::LOT])
             ->orderBy('search_lot')
