@@ -18,7 +18,7 @@ class GlobalSearchRequest extends FormRequest
         }
 
         return $slug === Role::CLIENTE
-            ? $user->client_id !== null
+            ? (int) $user->client_id > 0
             : $user->canAccessRole(Role::ALMACEN);
     }
 

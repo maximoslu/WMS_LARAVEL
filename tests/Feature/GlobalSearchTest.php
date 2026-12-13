@@ -347,6 +347,35 @@ class GlobalSearchTest extends TestCase
         $this->getJson(route('global-search.index', ['q' => 'RACK']))->assertForbidden();
     }
 
+    public function test_client_directory_is_available_only_to_admin_roles(): void
+    {
+        $first = Client::factory()->create(['code' => 'DIR-A', 'name' => 'Directorio común']);
+        $second = Client::factory()->create(['code' => 'DIR-B', 'name' => 'Otro directorio común']);
+        Client::factory()->create(['code' => 'DIR-C', 'name' => 'Directorio común']);
+
+        foreach ([$this->user(Role::CLIENTE, $first), $this->user(Role::CLIENTE, $second), $this->user(Role::ALMACEN)] as $user) {
+            $this->actingAs($user);
+            $this->assertSame([], $this->resultsFor('clients', 'Directorio común'));
+            $this->get(route('clients.index'))->assertForbidden();
+        }
+
+        foreach ([Role::ADMINISTRACION, Role::SUPERADMIN] as $role) {
+            $this->actingAs($this->user($role));
+            $results = $this->resultsFor('clients', 'Directorio común');
+            $this->assertSame(['DIR-A', 'DIR-C', 'DIR-B'], array_column($results, 'subtitle'));
+            $this->get($results[0]['url'])->assertOk();
+            $this->assertSame(['DIR-B'], array_column($this->resultsFor('clients', 'DIR-B'), 'subtitle'));
+            $this->assertSame([], $this->resultsFor('clients', 'SINCOINCIDENCIA'));
+        }
+
+        for ($i = 1; $i <= 5; $i++) {
+            Client::factory()->create(['code' => 'DIR-Z'.$i, 'name' => 'Directorio '.$i]);
+        }
+        $this->assertCount(5, $this->resultsFor('clients', 'DIR-'));
+        $this->actingAs($this->user(Role::CLIENTE));
+        $this->getJson(route('global-search.index', ['q' => 'Directorio común']))->assertForbidden();
+    }
+
     private function resultsFor(string $key, string $term): array
     {
         $response = $this->getJson(route('global-search.index', ['q' => $term]))->assertOk();

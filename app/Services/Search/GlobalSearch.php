@@ -3,6 +3,8 @@
 namespace App\Services\Search;
 
 use App\Models\MerchandiseRequest;
+use App\Models\Role;
+use App\Models\User;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
@@ -13,14 +15,21 @@ class GlobalSearch
         private readonly ItemSearch $items,
         private readonly LotSearch $lots,
         private readonly LocationSearch $locations,
+        private readonly ClientSearch $clients,
     ) {}
 
-    public function groups(string $term, ?int $clientId): array
+    public function groups(string $term, User $user): array
     {
+        $isClient = $user->hasRole(Role::CLIENTE);
+        abort_if($isClient && (int) $user->client_id <= 0, 403);
+        $clientId = $isClient ? (int) $user->client_id : null;
+        $canSeeClients = ! $isClient && $user->canAccessRole(Role::ADMINISTRACION);
+
         return array_values(array_filter([
             ['key' => 'items', 'label' => 'Artículos y variantes', 'results' => $this->items->results($term, $clientId)],
             ['key' => 'lots', 'label' => 'Lotes', 'results' => $this->lots->results($term, $clientId)],
             ['key' => 'locations', 'label' => 'Ubicaciones', 'results' => $clientId === null ? $this->locations->results($term) : []],
+            ['key' => 'clients', 'label' => 'Clientes', 'results' => $canSeeClients ? $this->clients->results($term) : []],
             ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
         ], fn (array $group): bool => $group['results'] !== []));
     }
