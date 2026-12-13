@@ -1,0 +1,1004 @@
+{
+  "scope": "MySQL 8.4.13, u02_e_volume ficticio, misma siembra del benchmark original. Todas las consultas usan los mismos bindings. JOIN_ORDER inverso solo para diagnóstico.",
+  "original_warm_plans": {
+    "cliente": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 4.42,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-001001",
+            "subtitle": "BENCH-PED-1000",
+            "url": "/solicitudes-mercancia/1001"
+          },
+          {
+            "label": "SOL-001006",
+            "subtitle": "BENCH-PED-1005",
+            "url": "/solicitudes-mercancia/1006"
+          },
+          {
+            "label": "SOL-001011",
+            "subtitle": "BENCH-PED-1010",
+            "url": "/solicitudes-mercancia/1011"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=4.2..4.2 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=4.2..4.2 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=0.111..4 rows=750 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0741..0.627 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00325..0.00326 rows=0.531 loops=961)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00318..0.00318 rows=0.531 loops=961)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00159..0.00172 rows=1.64 loops=961)\n                        -> Filter: (((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=808e-6..808e-6 rows=0.323 loops=1578)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=555e-6..570e-6 rows=1 loops=1578)\n"
+          }
+        ]
+      },
+      "EMP1-ART-1": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 5.09,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-000006",
+            "subtitle": "BENCH-PED-5",
+            "url": "/solicitudes-mercancia/6"
+          },
+          {
+            "label": "SOL-000051",
+            "subtitle": "BENCH-PED-50",
+            "url": "/solicitudes-mercancia/51"
+          },
+          {
+            "label": "SOL-000501",
+            "subtitle": "BENCH-PED-500",
+            "url": "/solicitudes-mercancia/501"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=4.97..4.97 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=4.97..4.97 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=0.0583..4.86 rows=365 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0396..0.646 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00326..0.00327 rows=0.304 loops=1201)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.0032..0.0032 rows=0.304 loops=1201)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.0015..0.00165 rows=1.7 loops=1201)\n                        -> Filter: (((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=822e-6..822e-6 rows=0.179 loops=2040)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=559e-6..572e-6 rows=1 loops=2040)\n"
+          }
+        ]
+      },
+      "AUSENTE-9XZ": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 5.28,
+        "results": [],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=6.25..6.25 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=6.25..6.25 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=6.25..6.25 rows=0 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0373..0.737 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00435..0.00435 rows=0 loops=1201)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00428..0.00428 rows=0 loops=1201)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00183..0.00209 rows=2 loops=1201)\n                        -> Filter: (((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=0.001..0.001 rows=0 loops=2401)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=659e-6..678e-6 rows=1 loops=2401)\n"
+          }
+        ]
+      }
+    },
+    "almacen": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 27.22,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-001212",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/1212"
+          },
+          {
+            "label": "SOL-002413",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/2413"
+          },
+          {
+            "label": "SOL-003614",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/3614"
+          },
+          {
+            "label": "SOL-004815",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/4815"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=28.2..28.2 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=28.2..28.2 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0354..26.7 rows=6000 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0089..1.05 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00309..0.0031 rows=0.531 loops=7688)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00303..0.00303 rows=0.531 loops=7688)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00149..0.0016 rows=1.64 loops=7688)\n                        -> Filter: (((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=784e-6..784e-6 rows=0.323 loops=12624)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=542e-6..553e-6 rows=1 loops=12624)\n"
+          }
+        ]
+      },
+      "EMP1-ART-1": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 32.45,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-000006",
+            "subtitle": "BENCH-PED-5",
+            "url": "/solicitudes-mercancia/6"
+          },
+          {
+            "label": "SOL-000051",
+            "subtitle": "BENCH-PED-50",
+            "url": "/solicitudes-mercancia/51"
+          },
+          {
+            "label": "SOL-000501",
+            "subtitle": "BENCH-PED-500",
+            "url": "/solicitudes-mercancia/501"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.2..36.2 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.2..36.2 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0298..36.1 rows=365 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.00973..1.06 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00343..0.00343 rows=0.038 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00337..0.00337 rows=0.038 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00144..0.00165 rows=1.96 loops=9608)\n                        -> Filter: (((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=792e-6..792e-6 rows=0.0194 loops=18847)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=512e-6..528e-6 rows=1 loops=18847)\n"
+          }
+        ]
+      },
+      "AUSENTE-9XZ": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 33.88,
+        "results": [],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.3..36.3 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.3..36.3 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=36.3..36.3 rows=0 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0105..1.07 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00347..0.00347 rows=0 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00341..0.00341 rows=0 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00144..0.00167 rows=2 loops=9608)\n                        -> Filter: (((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=793e-6..793e-6 rows=0 loops=19208)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=514e-6..529e-6 rows=1 loops=19208)\n"
+          }
+        ]
+      }
+    },
+    "administracion": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 26.75,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-001212",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/1212"
+          },
+          {
+            "label": "SOL-002413",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/2413"
+          },
+          {
+            "label": "SOL-003614",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/3614"
+          },
+          {
+            "label": "SOL-004815",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/4815"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=29.7..29.7 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=29.7..29.7 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.113..28.2 rows=6000 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0291..1.13 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00326..0.00327 rows=0.531 loops=7688)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00319..0.00319 rows=0.531 loops=7688)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00154..0.00166 rows=1.64 loops=7688)\n                        -> Filter: (((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=842e-6..842e-6 rows=0.323 loops=12624)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=596e-6..607e-6 rows=1 loops=12624)\n"
+          }
+        ]
+      },
+      "EMP1-ART-1": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 32.68,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-000006",
+            "subtitle": "BENCH-PED-5",
+            "url": "/solicitudes-mercancia/6"
+          },
+          {
+            "label": "SOL-000051",
+            "subtitle": "BENCH-PED-50",
+            "url": "/solicitudes-mercancia/51"
+          },
+          {
+            "label": "SOL-000501",
+            "subtitle": "BENCH-PED-500",
+            "url": "/solicitudes-mercancia/501"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.4..36.4 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.4..36.4 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0307..36.3 rows=365 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0104..1.06 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00345..0.00345 rows=0.038 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00339..0.00339 rows=0.038 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00146..0.00167 rows=1.96 loops=9608)\n                        -> Filter: (((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=796e-6..796e-6 rows=0.0194 loops=18847)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=519e-6..533e-6 rows=1 loops=18847)\n"
+          }
+        ]
+      },
+      "AUSENTE-9XZ": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and exists (select * from `items` where `merchandise_request_lines`.`item_id` = `items`.`id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!')))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 31.66,
+        "results": [],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=43..43 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=43..43 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=43..43 rows=0 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.012..1.22 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00412..0.00412 rows=0 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00404..0.00404 rows=0 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00169..0.00194 rows=2 loops=9608)\n                        -> Filter: (((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')) and (merchandise_requests.client_id = items.client_id))  (cost=0.255 rows=0.1) (actual time=957e-6..957e-6 rows=0 loops=19208)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=631e-6..649e-6 rows=1 loops=19208)\n"
+          }
+        ]
+      }
+    }
+  },
+  "plain_join_warm_plans": {
+    "cliente": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 4.49,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-001001",
+            "subtitle": "BENCH-PED-1000",
+            "url": "/solicitudes-mercancia/1001"
+          },
+          {
+            "label": "SOL-001006",
+            "subtitle": "BENCH-PED-1005",
+            "url": "/solicitudes-mercancia/1006"
+          },
+          {
+            "label": "SOL-001011",
+            "subtitle": "BENCH-PED-1010",
+            "url": "/solicitudes-mercancia/1011"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=4.1..4.1 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=4.1..4.1 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=0.0656..3.9 rows=750 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0386..0.593 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00314..0.00315 rows=0.531 loops=961)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00308..0.00308 rows=0.531 loops=961)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00149..0.0016 rows=1.64 loops=961)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')))  (cost=0.255 rows=0.1) (actual time=818e-6..818e-6 rows=0.323 loops=1578)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=579e-6..590e-6 rows=1 loops=1578)\n"
+          }
+        ]
+      },
+      "EMP1-ART-1": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 5.06,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-000006",
+            "subtitle": "BENCH-PED-5",
+            "url": "/solicitudes-mercancia/6"
+          },
+          {
+            "label": "SOL-000051",
+            "subtitle": "BENCH-PED-50",
+            "url": "/solicitudes-mercancia/51"
+          },
+          {
+            "label": "SOL-000501",
+            "subtitle": "BENCH-PED-500",
+            "url": "/solicitudes-mercancia/501"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=4.77..4.77 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=4.77..4.77 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=0.0528..4.67 rows=365 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0361..0.591 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00315..0.00315 rows=0.304 loops=1201)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00309..0.00309 rows=0.304 loops=1201)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00145..0.00161 rows=1.7 loops=1201)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')))  (cost=0.255 rows=0.1) (actual time=789e-6..789e-6 rows=0.179 loops=2040)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=523e-6..536e-6 rows=1 loops=2040)\n"
+          }
+        ]
+      },
+      "AUSENTE-9XZ": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 5.38,
+        "results": [],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=5.05..5.05 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=5.05..5.05 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=5.04..5.04 rows=0 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0378..0.588 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00352..0.00352 rows=0 loops=1201)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00346..0.00346 rows=0 loops=1201)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00144..0.00167 rows=2 loops=1201)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')))  (cost=0.255 rows=0.1) (actual time=816e-6..816e-6 rows=0 loops=2401)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=522e-6..538e-6 rows=1 loops=2401)\n"
+          }
+        ]
+      }
+    },
+    "almacen": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 24.71,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-001212",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/1212"
+          },
+          {
+            "label": "SOL-002413",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/2413"
+          },
+          {
+            "label": "SOL-003614",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/3614"
+          },
+          {
+            "label": "SOL-004815",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/4815"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=30.1..30.1 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=30.1..30.1 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0369..28.6 rows=6000 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.00938..1.16 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.0033..0.00331 rows=0.531 loops=7688)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00324..0.00324 rows=0.531 loops=7688)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00159..0.00172 rows=1.64 loops=7688)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')))  (cost=0.255 rows=0.1) (actual time=832e-6..832e-6 rows=0.323 loops=12624)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=583e-6..594e-6 rows=1 loops=12624)\n"
+          }
+        ]
+      },
+      "EMP1-ART-1": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 33.32,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-000006",
+            "subtitle": "BENCH-PED-5",
+            "url": "/solicitudes-mercancia/6"
+          },
+          {
+            "label": "SOL-000051",
+            "subtitle": "BENCH-PED-50",
+            "url": "/solicitudes-mercancia/51"
+          },
+          {
+            "label": "SOL-000501",
+            "subtitle": "BENCH-PED-500",
+            "url": "/solicitudes-mercancia/501"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.5..36.5 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.5..36.5 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0342..36.4 rows=365 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0122..1.03 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00346..0.00346 rows=0.038 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.0034..0.0034 rows=0.038 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00144..0.00166 rows=1.96 loops=9608)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')))  (cost=0.255 rows=0.1) (actual time=809e-6..809e-6 rows=0.0194 loops=18847)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=524e-6..539e-6 rows=1 loops=18847)\n"
+          }
+        ]
+      },
+      "AUSENTE-9XZ": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 32.21,
+        "results": [],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=38.3..38.3 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=38.3..38.3 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=38.3..38.3 rows=0 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.00935..1.05 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00367..0.00367 rows=0 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00361..0.00361 rows=0 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00151..0.00174 rows=2 loops=9608)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')))  (cost=0.255 rows=0.1) (actual time=846e-6..846e-6 rows=0 loops=19208)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=548e-6..564e-6 rows=1 loops=19208)\n"
+          }
+        ]
+      }
+    },
+    "administracion": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 26.01,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-001212",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/1212"
+          },
+          {
+            "label": "SOL-002413",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/2413"
+          },
+          {
+            "label": "SOL-003614",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/3614"
+          },
+          {
+            "label": "SOL-004815",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/4815"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=28.6..28.6 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=28.6..28.6 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0369..27.1 rows=6000 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.00972..1.07 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00314..0.00315 rows=0.531 loops=7688)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00308..0.00308 rows=0.531 loops=7688)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.0015..0.00161 rows=1.64 loops=7688)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')))  (cost=0.255 rows=0.1) (actual time=805e-6..805e-6 rows=0.323 loops=12624)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=558e-6..569e-6 rows=1 loops=12624)\n"
+          }
+        ]
+      },
+      "EMP1-ART-1": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 34.41,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-000006",
+            "subtitle": "BENCH-PED-5",
+            "url": "/solicitudes-mercancia/6"
+          },
+          {
+            "label": "SOL-000051",
+            "subtitle": "BENCH-PED-50",
+            "url": "/solicitudes-mercancia/51"
+          },
+          {
+            "label": "SOL-000501",
+            "subtitle": "BENCH-PED-500",
+            "url": "/solicitudes-mercancia/501"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.9..36.9 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'EMP1-ART-1') then 0 when (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.9..36.9 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'EMP1-ART-1') or (merchandise_requests.delivery_reference like 'EMP1-ART-1%' escape '!') or (merchandise_requests.delivery_reference like '%EMP1-ART-1%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=0.0402..36.8 rows=365 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0149..1.09 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00349..0.00349 rows=0.038 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00343..0.00343 rows=0.038 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00145..0.00167 rows=1.96 loops=9608)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%EMP1-ART-1%' escape '!') or (items.`description` like '%EMP1-ART-1%' escape '!') or (merchandise_request_lines.lot like '%EMP1-ART-1%' escape '!')))  (cost=0.255 rows=0.1) (actual time=816e-6..816e-6 rows=0.0194 loops=18847)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=525e-6..540e-6 rows=1 loops=18847)\n"
+          }
+        ]
+      },
+      "AUSENTE-9XZ": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select * from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 32.64,
+        "results": [],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=970 rows=5) (actual time=36.7..36.7 rows=0 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'AUSENTE-9XZ') then 0 when (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=970 rows=9456) (actual time=36.7..36.7 rows=0 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'AUSENTE-9XZ') or (merchandise_requests.delivery_reference like 'AUSENTE-9XZ%' escape '!') or (merchandise_requests.delivery_reference like '%AUSENTE-9XZ%' escape '!') or exists(select #2))  (cost=970 rows=9456) (actual time=36.7..36.7 rows=0 loops=1)\n            -> Table scan on merchandise_requests  (cost=970 rows=9456) (actual time=0.0128..1.04 rows=9608 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.00351..0.00351 rows=0 loops=9608)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00345..0.00345 rows=0 loops=9608)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00144..0.00167 rows=2 loops=9608)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%AUSENTE-9XZ%' escape '!') or (items.`description` like '%AUSENTE-9XZ%' escape '!') or (merchandise_request_lines.lot like '%AUSENTE-9XZ%' escape '!')))  (cost=0.255 rows=0.1) (actual time=812e-6..812e-6 rows=0 loops=19208)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=520e-6..535e-6 rows=1 loops=19208)\n"
+          }
+        ]
+      }
+    }
+  },
+  "fixed_lines_first": {
+    "cliente": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select /*+ JOIN_ORDER(merchandise_request_lines, items) */ 1 from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 5.19,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-001001",
+            "subtitle": "BENCH-PED-1000",
+            "url": "/solicitudes-mercancia/1001"
+          },
+          {
+            "label": "SOL-001006",
+            "subtitle": "BENCH-PED-1005",
+            "url": "/solicitudes-mercancia/1006"
+          },
+          {
+            "label": "SOL-001011",
+            "subtitle": "BENCH-PED-1010",
+            "url": "/solicitudes-mercancia/1011"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=4.06..4.06 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=4.06..4.06 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=0.0666..3.82 rows=750 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.0404..0.599 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=1.41 rows=0.201) (actual time=0.0031..0.00311 rows=0.531 loops=961)\n                    -> Nested loop inner join  (cost=1.41 rows=0.201) (actual time=0.00304..0.00304 rows=0.531 loops=961)\n                        -> Index lookup on merchandise_request_lines using merchandise_request_lines_merchandise_request_id_foreign (merchandise_request_id=merchandise_requests.id)  (cost=0.703 rows=2.01) (actual time=0.00147..0.00161 rows=1.64 loops=961)\n                        -> Filter: ((items.client_id = merchandise_requests.client_id) and ((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!')))  (cost=0.255 rows=0.1) (actual time=788e-6..788e-6 rows=0.323 loops=1578)\n                            -> Single-row index lookup on items using PRIMARY (id=merchandise_request_lines.item_id)  (cost=0.255 rows=1) (actual time=552e-6..563e-6 rows=1 loops=1578)\n"
+          }
+        ]
+      }
+    }
+  },
+  "forced_catalog_first": {
+    "cliente": {
+      "BENCH": {
+        "query": "select `id`, `status`, `delivery_reference` from `merchandise_requests` where `client_id` = ? and (delivery_reference = ? or delivery_reference LIKE ? ESCAPE '!' or delivery_reference LIKE ? ESCAPE '!' or exists (select /*+ JOIN_ORDER(items, merchandise_request_lines) */ 1 from `merchandise_request_lines` inner join `items` on `items`.`id` = `merchandise_request_lines`.`item_id` where `merchandise_requests`.`id` = `merchandise_request_lines`.`merchandise_request_id` and `items`.`client_id` = `merchandise_requests`.`client_id` and (items.sku LIKE ? ESCAPE '!' or items.description LIKE ? ESCAPE '!' or merchandise_request_lines.lot LIKE ? ESCAPE '!'))) order by CASE WHEN (delivery_reference = ?) THEN 0 WHEN (delivery_reference LIKE ? ESCAPE '!') THEN 1 ELSE 2 END, `delivery_reference` asc, `id` asc limit 5",
+        "time_ms": 1621.17,
+        "results": [
+          {
+            "label": "SOL-000011",
+            "subtitle": "BENCH-PED-10",
+            "url": "/solicitudes-mercancia/11"
+          },
+          {
+            "label": "SOL-000101",
+            "subtitle": "BENCH-PED-100",
+            "url": "/solicitudes-mercancia/101"
+          },
+          {
+            "label": "SOL-001001",
+            "subtitle": "BENCH-PED-1000",
+            "url": "/solicitudes-mercancia/1001"
+          },
+          {
+            "label": "SOL-001006",
+            "subtitle": "BENCH-PED-1005",
+            "url": "/solicitudes-mercancia/1006"
+          },
+          {
+            "label": "SOL-001011",
+            "subtitle": "BENCH-PED-1010",
+            "url": "/solicitudes-mercancia/1011"
+          }
+        ],
+        "plan": [
+          {
+            "EXPLAIN": "-> Limit: 5 row(s)  (cost=193 rows=5) (actual time=1810..1810 rows=5 loops=1)\n    -> Sort: (case when (merchandise_requests.delivery_reference = 'BENCH') then 0 when (merchandise_requests.delivery_reference like 'BENCH%' escape '!') then 1 else 2 end), merchandise_requests.delivery_reference, merchandise_requests.id, limit input to 5 row(s) per chunk  (cost=193 rows=1201) (actual time=1810..1810 rows=5 loops=1)\n        -> Filter: ((merchandise_requests.delivery_reference = 'BENCH') or (merchandise_requests.delivery_reference like 'BENCH%' escape '!') or (merchandise_requests.delivery_reference like '%BENCH%' escape '!') or exists(select #2))  (cost=193 rows=1201) (actual time=8.91..1810 rows=750 loops=1)\n            -> Index lookup on merchandise_requests using merchandise_requests_client_id_status_index (client_id=1)  (cost=193 rows=1201) (actual time=0.042..0.834 rows=1201 loops=1)\n            -> Select #2 (subquery in condition; dependent)\n                -> Limit: 1 row(s)  (cost=994 rows=1) (actual time=1.88..1.88 rows=0.531 loops=961)\n                    -> Nested loop inner join  (cost=994 rows=220) (actual time=1.88..1.88 rows=0.531 loops=961)\n                        -> Index lookup on items using items_client_id_sku_lot_key_unique (client_id=merchandise_requests.client_id)  (cost=223 rows=1498) (actual time=0.0396..0.567 rows=1147 loops=961)\n                        -> Filter: (merchandise_requests.id = merchandise_request_lines.merchandise_request_id)  (cost=0.368 rows=0.147) (actual time=0.00108..0.00108 rows=463e-6 loops=1.1e+6)\n                            -> Index lookup on merchandise_request_lines using merchandise_request_lines_item_id_lot_index (item_id=items.id), with index condition: ((items.sku like '%BENCH%' escape '!') or (items.`description` like '%BENCH%' escape '!') or (merchandise_request_lines.lot like '%BENCH%' escape '!'))  (cost=0.368 rows=1.47) (actual time=955e-6..0.00101 rows=0.487 loops=1.1e+6)\n"
+          }
+        ]
+      }
+    }
+  },
+  "original_warm_benchmark": {
+    "server": {
+      "version": "8.4.13",
+      "sql_mode": "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+    },
+    "counts": {
+      "clients": 13,
+      "items": 12008,
+      "stock_pallets": 36008,
+      "locations": 3208,
+      "merchandise_requests": 9608,
+      "merchandise_request_lines": 19208,
+      "goods_receipts": 3208,
+      "goods_dispatches": 2408,
+      "goods_dispatch_lines": 2408
+    },
+    "method": "Servicio GlobalSearch, 2 calentamientos y 15 muestras por rol y término; hrtime, localhost, sin HTTP ni debounce. p95 de rango más cercano.",
+    "samples": [
+      {
+        "role": "cliente",
+        "term": "BENCH",
+        "p50_ms": 22.2,
+        "p95_ms": 27.5,
+        "queries": [
+          8,
+          8
+        ],
+        "result_sha256": "cbcf10c24dcbf9f8751c73ac7d1c40780ab2de7c24f0cf7b16596edaad87e509",
+        "groups": [
+          "items",
+          "lots",
+          "orders",
+          "documents"
+        ]
+      },
+      {
+        "role": "cliente",
+        "term": "EMP1-ART-1",
+        "p50_ms": 19.64,
+        "p95_ms": 21.75,
+        "queries": [
+          6,
+          6
+        ],
+        "result_sha256": "c79f32c741f31c05df38f307d3fa70091f70198dfaa8117ca5b8c878f9b220aa",
+        "groups": [
+          "items",
+          "orders"
+        ]
+      },
+      {
+        "role": "cliente",
+        "term": "AUSENTE-9XZ",
+        "p50_ms": 18.13,
+        "p95_ms": 20.98,
+        "queries": [
+          6,
+          6
+        ],
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "groups": []
+      },
+      {
+        "role": "almacen",
+        "term": "BENCH",
+        "p50_ms": 78.64,
+        "p95_ms": 86.34,
+        "queries": [
+          11,
+          11
+        ],
+        "result_sha256": "25e1d1634b443eb8642b4430beab774554e40e8b76de06757d7ae36925c73223",
+        "groups": [
+          "items",
+          "lots",
+          "locations",
+          "orders",
+          "documents"
+        ]
+      },
+      {
+        "role": "almacen",
+        "term": "EMP1-ART-1",
+        "p50_ms": 69.12,
+        "p95_ms": 71.19,
+        "queries": [
+          8,
+          8
+        ],
+        "result_sha256": "dc22add265438b27b0726004e6ac7d1faa401476bc1d866e8645b0d5d329850f",
+        "groups": [
+          "items",
+          "orders"
+        ]
+      },
+      {
+        "role": "almacen",
+        "term": "AUSENTE-9XZ",
+        "p50_ms": 66.01,
+        "p95_ms": 71.1,
+        "queries": [
+          8,
+          8
+        ],
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "groups": []
+      },
+      {
+        "role": "administracion",
+        "term": "BENCH",
+        "p50_ms": 80.25,
+        "p95_ms": 86.56,
+        "queries": [
+          12,
+          12
+        ],
+        "result_sha256": "16c5e898668436ca50d49b4db35a750848bd91110c1fae3b79ebb719aec073f4",
+        "groups": [
+          "items",
+          "lots",
+          "locations",
+          "clients",
+          "orders",
+          "documents"
+        ]
+      },
+      {
+        "role": "administracion",
+        "term": "EMP1-ART-1",
+        "p50_ms": 68.38,
+        "p95_ms": 76.97,
+        "queries": [
+          9,
+          9
+        ],
+        "result_sha256": "dc22add265438b27b0726004e6ac7d1faa401476bc1d866e8645b0d5d329850f",
+        "groups": [
+          "items",
+          "orders"
+        ]
+      },
+      {
+        "role": "administracion",
+        "term": "AUSENTE-9XZ",
+        "p50_ms": 68.61,
+        "p95_ms": 77.8,
+        "queries": [
+          9,
+          9
+        ],
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "groups": []
+      },
+      {
+        "role": "superadmin",
+        "term": "BENCH",
+        "p50_ms": 79.63,
+        "p95_ms": 84.28,
+        "queries": [
+          12,
+          12
+        ],
+        "result_sha256": "16c5e898668436ca50d49b4db35a750848bd91110c1fae3b79ebb719aec073f4",
+        "groups": [
+          "items",
+          "lots",
+          "locations",
+          "clients",
+          "orders",
+          "documents"
+        ]
+      },
+      {
+        "role": "superadmin",
+        "term": "EMP1-ART-1",
+        "p50_ms": 69.33,
+        "p95_ms": 72.93,
+        "queries": [
+          9,
+          9
+        ],
+        "result_sha256": "dc22add265438b27b0726004e6ac7d1faa401476bc1d866e8645b0d5d329850f",
+        "groups": [
+          "items",
+          "orders"
+        ]
+      },
+      {
+        "role": "superadmin",
+        "term": "AUSENTE-9XZ",
+        "p50_ms": 67.7,
+        "p95_ms": 72.96,
+        "queries": [
+          9,
+          9
+        ],
+        "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "groups": []
+      }
+    ],
+    "plans": {
+      "cliente": {
+        "items": [
+          {
+            "table": "items",
+            "type": "ref",
+            "key": "items_client_id_sku_lot_key_unique",
+            "rows": 1501,
+            "extra": "Using where; Using filesort"
+          },
+          {
+            "table": "stock_pallets",
+            "type": "ref",
+            "key": "stock_pallets_item_id_active_index",
+            "rows": 3,
+            "extra": "Using where; FirstMatch(items)"
+          }
+        ],
+        "stock_pallets": [
+          {
+            "table": "stock_pallets",
+            "type": "ref",
+            "key": "stock_pallets_client_id_status_index",
+            "rows": 4501,
+            "extra": "Using where; Using temporary; Using filesort"
+          },
+          {
+            "table": "items",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          }
+        ],
+        "merchandise_requests": [
+          {
+            "table": "merchandise_requests",
+            "type": "ref",
+            "key": "merchandise_requests_client_id_status_index",
+            "rows": 1201,
+            "extra": "Using where; Using filesort"
+          },
+          {
+            "table": "merchandise_request_lines",
+            "type": "ref",
+            "key": "merchandise_request_lines_merchandise_request_id_foreign",
+            "rows": 2,
+            "extra": null
+          },
+          {
+            "table": "items",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          }
+        ],
+        "goods_receipts": [
+          {
+            "table": "goods_receipts",
+            "type": "ref",
+            "key": "goods_receipts_client_id_status_index",
+            "rows": 401,
+            "extra": "Using where; Using filesort"
+          }
+        ],
+        "goods_dispatches": [
+          {
+            "table": "goods_dispatches",
+            "type": "range",
+            "key": "goods_dispatches_client_id_status_index",
+            "rows": 302,
+            "extra": "Using index condition; Using temporary; Using filesort"
+          },
+          {
+            "table": "goods_dispatch_lines",
+            "type": "ref",
+            "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+            "rows": 1,
+            "extra": "Using index; FirstMatch(goods_dispatches)"
+          },
+          {
+            "table": "goods_dispatch_lines",
+            "type": "ref",
+            "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+            "rows": 1,
+            "extra": "Using where; Not exists"
+          },
+          {
+            "table": "merchandise_requests",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          }
+        ]
+      },
+      "administracion": {
+        "items": [
+          {
+            "table": "items",
+            "type": "ALL",
+            "key": null,
+            "rows": 11981,
+            "extra": "Using where; Using filesort"
+          }
+        ],
+        "stock_pallets": [
+          {
+            "table": "stock_pallets",
+            "type": "ALL",
+            "key": null,
+            "rows": 35602,
+            "extra": "Using where; Using temporary; Using filesort"
+          },
+          {
+            "table": "items",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          }
+        ],
+        "locations": [
+          {
+            "table": "warehouses",
+            "type": "ALL",
+            "key": null,
+            "rows": 8,
+            "extra": "Using where; Using temporary; Using filesort"
+          },
+          {
+            "table": "locations",
+            "type": "ref",
+            "key": "locations_warehouse_id_code_unique",
+            "rows": 401,
+            "extra": "Using where"
+          }
+        ],
+        "clients": [
+          {
+            "table": "clients",
+            "type": "ALL",
+            "key": null,
+            "rows": 13,
+            "extra": "Using where; Using filesort"
+          }
+        ],
+        "merchandise_requests": [
+          {
+            "table": "merchandise_requests",
+            "type": "ALL",
+            "key": null,
+            "rows": 9456,
+            "extra": "Using where; Using filesort"
+          },
+          {
+            "table": "merchandise_request_lines",
+            "type": "ref",
+            "key": "merchandise_request_lines_merchandise_request_id_foreign",
+            "rows": 2,
+            "extra": null
+          },
+          {
+            "table": "items",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          }
+        ],
+        "goods_receipts": [
+          {
+            "table": "goods_receipts",
+            "type": "ALL",
+            "key": null,
+            "rows": 3056,
+            "extra": "Using where; Using filesort"
+          }
+        ],
+        "goods_dispatches": [
+          {
+            "table": "goods_dispatch_lines",
+            "type": "index",
+            "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+            "rows": 2436,
+            "extra": "Using index; Using temporary; Using filesort; LooseScan"
+          },
+          {
+            "table": "goods_dispatches",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          },
+          {
+            "table": "merchandise_requests",
+            "type": "eq_ref",
+            "key": "PRIMARY",
+            "rows": 1,
+            "extra": "Using where"
+          },
+          {
+            "table": "goods_dispatch_lines",
+            "type": "ref",
+            "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+            "rows": 1,
+            "extra": "Using where; Not exists"
+          }
+        ]
+      }
+    }
+  }
+}
