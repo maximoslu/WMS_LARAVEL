@@ -15,6 +15,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecaController;
 use App\Http\Controllers\DecaDriverController;
 use App\Http\Controllers\DeliveryNoteManagementController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GoogleCalendarOAuthController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\Traceability\UserActivityController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Middleware\EnsureDecaDriverAccess;
+use App\Http\Middleware\TrackUserActivity;
 use App\Models\Role;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -93,6 +95,12 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
 });
 
 Route::middleware('auth')->group(function (): void {
+
+    Route::post('/busqueda-global', GlobalSearchController::class)
+        ->withoutMiddleware(TrackUserActivity::class)
+        ->middleware(['minimum.role:'.Role::CLIENTE, 'throttle:60,1,global-search:'])
+        ->name('global-search.index');
+
     Route::post('/actividad/heartbeat', ActivityHeartbeatController::class)
         ->name('traceability.activity.heartbeat');
 

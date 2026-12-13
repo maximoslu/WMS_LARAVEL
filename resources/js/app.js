@@ -2,6 +2,7 @@ import './bootstrap';
 
 import './deca';
 import './dispatch-deca';
+import './global-search';
 
 const setupAppDrawer = () => {
     const body = document.body;
