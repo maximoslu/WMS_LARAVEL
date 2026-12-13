@@ -1,0 +1,401 @@
+{
+    "server": {
+        "version": "8.4.13",
+        "sql_mode": "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+    },
+    "counts": {
+        "clients": 13,
+        "items": 12008,
+        "stock_pallets": 36008,
+        "locations": 3208,
+        "merchandise_requests": 9608,
+        "merchandise_request_lines": 19208,
+        "goods_receipts": 3208,
+        "goods_dispatches": 2408,
+        "goods_dispatch_lines": 2408
+    },
+    "method": "Servicio GlobalSearch, 2 calentamientos y 15 muestras por rol y término; hrtime, localhost, sin HTTP ni debounce. p95 de rango más cercano.",
+    "samples": [
+        {
+            "role": "cliente",
+            "term": "BENCH",
+            "p50_ms": 2005.61,
+            "p95_ms": 2040.51,
+            "queries": [
+                8,
+                8
+            ],
+            "groups": [
+                "items",
+                "lots",
+                "orders",
+                "documents"
+            ]
+        },
+        {
+            "role": "cliente",
+            "term": "EMP1-ART-1",
+            "p50_ms": 2491.62,
+            "p95_ms": 2521.44,
+            "queries": [
+                6,
+                6
+            ],
+            "groups": [
+                "items",
+                "orders"
+            ]
+        },
+        {
+            "role": "cliente",
+            "term": "AUSENTE-9XZ",
+            "p50_ms": 3223.67,
+            "p95_ms": 3255.74,
+            "queries": [
+                6,
+                6
+            ],
+            "groups": []
+        },
+        {
+            "role": "almacen",
+            "term": "BENCH",
+            "p50_ms": 15954.57,
+            "p95_ms": 16026.58,
+            "queries": [
+                11,
+                11
+            ],
+            "groups": [
+                "items",
+                "lots",
+                "locations",
+                "orders",
+                "documents"
+            ]
+        },
+        {
+            "role": "almacen",
+            "term": "EMP1-ART-1",
+            "p50_ms": 70.16,
+            "p95_ms": 25347.32,
+            "queries": [
+                8,
+                8
+            ],
+            "groups": [
+                "items",
+                "orders"
+            ]
+        },
+        {
+            "role": "almacen",
+            "term": "AUSENTE-9XZ",
+            "p50_ms": 67.2,
+            "p95_ms": 73.44,
+            "queries": [
+                8,
+                8
+            ],
+            "groups": []
+        },
+        {
+            "role": "administracion",
+            "term": "BENCH",
+            "p50_ms": 79.48,
+            "p95_ms": 87.8,
+            "queries": [
+                12,
+                12
+            ],
+            "groups": [
+                "items",
+                "lots",
+                "locations",
+                "clients",
+                "orders",
+                "documents"
+            ]
+        },
+        {
+            "role": "administracion",
+            "term": "EMP1-ART-1",
+            "p50_ms": 69.32,
+            "p95_ms": 75.64,
+            "queries": [
+                9,
+                9
+            ],
+            "groups": [
+                "items",
+                "orders"
+            ]
+        },
+        {
+            "role": "administracion",
+            "term": "AUSENTE-9XZ",
+            "p50_ms": 66.69,
+            "p95_ms": 72.52,
+            "queries": [
+                9,
+                9
+            ],
+            "groups": []
+        },
+        {
+            "role": "superadmin",
+            "term": "BENCH",
+            "p50_ms": 82.53,
+            "p95_ms": 85.05,
+            "queries": [
+                12,
+                12
+            ],
+            "groups": [
+                "items",
+                "lots",
+                "locations",
+                "clients",
+                "orders",
+                "documents"
+            ]
+        },
+        {
+            "role": "superadmin",
+            "term": "EMP1-ART-1",
+            "p50_ms": 68.67,
+            "p95_ms": 70.98,
+            "queries": [
+                9,
+                9
+            ],
+            "groups": [
+                "items",
+                "orders"
+            ]
+        },
+        {
+            "role": "superadmin",
+            "term": "AUSENTE-9XZ",
+            "p50_ms": 70.42,
+            "p95_ms": 73.57,
+            "queries": [
+                9,
+                9
+            ],
+            "groups": []
+        }
+    ],
+    "plans": {
+        "cliente": {
+            "items": [
+                {
+                    "table": "items",
+                    "type": "ref",
+                    "key": "items_client_id_sku_lot_key_unique",
+                    "rows": 1501,
+                    "extra": "Using where; Using filesort"
+                },
+                {
+                    "table": "stock_pallets",
+                    "type": "ref",
+                    "key": "stock_pallets_client_id_item_id_active_index",
+                    "rows": 1,
+                    "extra": "Using where; FirstMatch(items)"
+                }
+            ],
+            "stock_pallets": [
+                {
+                    "table": "stock_pallets",
+                    "type": "ref",
+                    "key": "stock_pallets_client_id_status_index",
+                    "rows": 4501,
+                    "extra": "Using where; Using temporary; Using filesort"
+                },
+                {
+                    "table": "items",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                }
+            ],
+            "merchandise_requests": [
+                {
+                    "table": "merchandise_requests",
+                    "type": "ref",
+                    "key": "merchandise_requests_client_id_status_index",
+                    "rows": 1201,
+                    "extra": "Using where; Using filesort"
+                },
+                {
+                    "table": "items",
+                    "type": "ref",
+                    "key": "items_client_id_sku_lot_key_unique",
+                    "rows": 1,
+                    "extra": null
+                },
+                {
+                    "table": "merchandise_request_lines",
+                    "type": "ref",
+                    "key": "merchandise_request_lines_merchandise_request_id_foreign",
+                    "rows": 1,
+                    "extra": "Using where"
+                }
+            ],
+            "goods_receipts": [
+                {
+                    "table": "goods_receipts",
+                    "type": "ref",
+                    "key": "goods_receipts_client_id_status_index",
+                    "rows": 401,
+                    "extra": "Using where; Using filesort"
+                }
+            ],
+            "goods_dispatches": [
+                {
+                    "table": "goods_dispatch_lines",
+                    "type": "index",
+                    "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+                    "rows": 2408,
+                    "extra": "Using index; Using temporary; Using filesort; LooseScan"
+                },
+                {
+                    "table": "goods_dispatches",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                },
+                {
+                    "table": "goods_dispatch_lines",
+                    "type": "ref",
+                    "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+                    "rows": 8,
+                    "extra": "Using where; Not exists"
+                },
+                {
+                    "table": "merchandise_requests",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                }
+            ]
+        },
+        "administracion": {
+            "items": [
+                {
+                    "table": "items",
+                    "type": "ALL",
+                    "key": null,
+                    "rows": 11981,
+                    "extra": "Using where; Using filesort"
+                }
+            ],
+            "stock_pallets": [
+                {
+                    "table": "stock_pallets",
+                    "type": "ALL",
+                    "key": null,
+                    "rows": 35602,
+                    "extra": "Using where; Using temporary; Using filesort"
+                },
+                {
+                    "table": "items",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                }
+            ],
+            "locations": [
+                {
+                    "table": "warehouses",
+                    "type": "ALL",
+                    "key": null,
+                    "rows": 8,
+                    "extra": "Using where; Using temporary; Using filesort"
+                },
+                {
+                    "table": "locations",
+                    "type": "ref",
+                    "key": "locations_warehouse_id_code_unique",
+                    "rows": 1,
+                    "extra": "Using where"
+                }
+            ],
+            "clients": [
+                {
+                    "table": "clients",
+                    "type": "ALL",
+                    "key": null,
+                    "rows": 13,
+                    "extra": "Using where; Using filesort"
+                }
+            ],
+            "merchandise_requests": [
+                {
+                    "table": "merchandise_requests",
+                    "type": "ALL",
+                    "key": null,
+                    "rows": 9456,
+                    "extra": "Using where; Using filesort"
+                },
+                {
+                    "table": "merchandise_request_lines",
+                    "type": "ref",
+                    "key": "merchandise_request_lines_merchandise_request_id_foreign",
+                    "rows": 2,
+                    "extra": null
+                },
+                {
+                    "table": "items",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                }
+            ],
+            "goods_receipts": [
+                {
+                    "table": "goods_receipts",
+                    "type": "ALL",
+                    "key": null,
+                    "rows": 3056,
+                    "extra": "Using where; Using filesort"
+                }
+            ],
+            "goods_dispatches": [
+                {
+                    "table": "goods_dispatch_lines",
+                    "type": "index",
+                    "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+                    "rows": 2436,
+                    "extra": "Using index; Using temporary; Using filesort; LooseScan"
+                },
+                {
+                    "table": "goods_dispatches",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                },
+                {
+                    "table": "merchandise_requests",
+                    "type": "eq_ref",
+                    "key": "PRIMARY",
+                    "rows": 1,
+                    "extra": "Using where"
+                },
+                {
+                    "table": "goods_dispatch_lines",
+                    "type": "ref",
+                    "key": "goods_dispatch_lines_goods_dispatch_id_foreign",
+                    "rows": 8,
+                    "extra": "Using where; Not exists"
+                }
+            ]
+        }
+    }
+}

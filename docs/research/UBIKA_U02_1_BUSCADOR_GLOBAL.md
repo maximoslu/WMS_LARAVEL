@@ -326,3 +326,18 @@ DEC-001. CASA principal D:/dev/WMS_LARAVEL limpia en 59c25eb. Remoto maximoslu/W
 Docker cliente y servidor 29.10.1. Docker info confirma Linux, 24 CPU y 33.217.789.952 bytes de RAM asignada. Distribución docker-desktop en WSL 2 y activa. Puerto 33308 libre y nombre de contenedor previsto inexistente. Vendor disponible, sin .env ni caché de configuración. Queda resuelto el bloqueo de host del control 33. No hay laboratorio nuevo ni medición aún. Archivos modificados: este control solamente.
 
 DEC-002: publicar antes de la preparación y benchmark. Preparar relevo al 20 %, detener desarrollo al 10 % e informar de inmediato al 5 %. Primera acción: arrancar solo u02-e-casa-mysql por el digest especificado, validar aislamiento, versión y modo SQL. Ejecutar el script versionado antes de cambiar consultas. Mantener el esquema de volumen y reservar otro para PHPUnit. Publicar medición y planes antes de aceptar una reescritura. Main y producción fuera del encargo, U02.2 sigue pendiente. DEC-003 indicar modelo y razonamiento adecuados en futuros encargos.
+
+## Control 35 · Base MySQL reproducida · 13/12/2026 15:03 Madrid · Almacén / CASA
+
+Laboratorio ficticio nuevo con el digest de la guía y 127.0.0.1:33308. MySQL 8.4.13 confirma modo estricto. Migraciones y benchmark versionado completos en u02_e_volume, sin .env ni caché de configuración. [Resultados completos](evidencias-u02/u02-1-e-casa-before.json): 13 clientes totales, 8 empresas de volumen, 12.008 artículos, 36.008 palés, 9.608 pedidos y 19.208 líneas. Dos calentamientos y quince muestras por combinación, servicio local sin HTTP. Código de referencia idéntico a 4e61e72.
+
+| Perfil | P95 máximo CASA | P95 máximo TRABAJO |
+| --- | ---: | ---: |
+| Cliente | 3.255,74 ms | 3.496,78 ms |
+| Almacén | 25.347,32 ms | 137,20 ms |
+| Administración | 87,80 ms | 164,75 ms |
+| Superadmin | 85,05 ms | 148,95 ms |
+
+En CASA Cliente regresa lentamente incluso con AUSENTE-9XZ; Almacén tiene p50 de 15.954,57 ms para BENCH y un máximo aislado en EMP1-ART-1 de 25.347,32 ms (p50 70,16 ms). EXPLAIN estimado de Cliente/BENCH: primero items por índice de empresa, luego líneas. En Administración: primero líneas por pedido y artículo por PRIMARY. Falta obtener filas y bucles reales; el plan estimado no basta para atribuir los picos internos al mismo mecanismo.
+
+DEC-002: base publicada antes de comparar el borrador aislado de consulta. Primera acción: sobre el mismo volumen, EXPLAIN ANALYZE real antes y con JOIN, comparar respuestas completas y repetir p95 sin resembrar. PHPUnit en otro esquema, tras la medición. Forge 85646756 y origin/main b0628fe cotejados al inicio. Sin cambios funcionales, integración ni despliegue. Privacidad de cuerpos y trazas pendiente.
