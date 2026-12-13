@@ -1,5 +1,10 @@
 # MAXIMO WMS · Plan maestro Ubika
 
+## U02.1-E · Estado en CASA · 13/12/2026
+
+El [control 33 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) registra el bloqueo del laboratorio en CASA. Se recuperó todo el trabajo compartido y se cotejaron los planes MySQL publicados por TRABAJO. Sigue pendiente medir en CASA con la imagen fijada, comparar una reescritura de Pedidos e inspeccionar los registros de cuerpos y trazas antes de desplegar. U02.1 continúa abierta y el cómputo permanece en 10/91 tareas y 2/16 entregas.
+
+
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
 
 U01 cerrada y verificada el 13/12/2026 a las 09:18 de Madrid. GitHub main y release activa de Forge en `7cc66e0267e4ce6ff203b6b8e4f07673c894aa28`. Despliegue automático [85638613](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85638613) correcto en 52 s. Hoy, Entradas y Pedidos cargaron con U01 en sesión autorizada de lectura. /up y /login HTTP 200, 75 migraciones aplicadas, 0 pendientes, 0 trabajos pendientes o fallidos, worker activo y scheduler instalado con cinco tareas. U01.1–U01.5 cerradas. Avance global 10/91 tareas y 2/16 entregas cerradas (10,99 % por tareas). U02 sin iniciar. El [informe vivo de U01](docs/research/UBIKA_U01_DISENO_2026-12-12.md) recoge preparación, reversión y verificación productiva. Los controles anteriores se conservan como historial.
