@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\Schema;
 
 class GlobalSearch
@@ -94,14 +95,15 @@ class GlobalSearch
                     : $contains;
 
                 $query->orWhereHas('lines', function (Builder $lines) use ($contains, $lot): void {
-                    $lines->whereHas('item', function (Builder $items) use ($contains, $lot): void {
-                        $items->whereColumn('items.client_id', 'merchandise_requests.client_id')
-                            ->where(function (Builder $match) use ($contains, $lot): void {
-                                $match->whereRaw("items.sku LIKE ? ESCAPE '!'", [$contains])
-                                    ->orWhereRaw("items.description LIKE ? ESCAPE '!'", [$contains])
-                                    ->orWhereRaw("merchandise_request_lines.lot LIKE ? ESCAPE '!'", [$lot]);
-                            });
-                    });
+                    // MySQL can otherwise scan the company catalog for every candidate order.
+                    $lines->select(new Expression('/*+ JOIN_ORDER(merchandise_request_lines, items) */ 1'))
+                        ->join('items', 'items.id', '=', 'merchandise_request_lines.item_id')
+                        ->whereColumn('items.client_id', 'merchandise_requests.client_id')
+                        ->where(function (Builder $match) use ($contains, $lot): void {
+                            $match->whereRaw("items.sku LIKE ? ESCAPE '!'", [$contains])
+                                ->orWhereRaw("items.description LIKE ? ESCAPE '!'", [$contains])
+                                ->orWhereRaw("merchandise_request_lines.lot LIKE ? ESCAPE '!'", [$lot]);
+                        });
                 });
             })
             ->orderByRaw("CASE WHEN ($exactSql) THEN 0 WHEN ($prefixSql) THEN 1 ELSE 2 END", [...$exactBindings, ...$prefixBindings])
