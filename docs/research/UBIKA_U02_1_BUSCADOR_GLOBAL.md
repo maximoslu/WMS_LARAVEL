@@ -214,3 +214,7 @@ Primer build correcto, 67 módulos, 4,95 s. Suite focalizada 68 pruebas y 739 as
 ## Control 23 · Ajuste de cierre móvil · 13/12/2026 · Administración / TRABAJO
 
 Escape cierra y restaura foco a la primera, Cmd+K comprobado con Meta+K. Cuatro perfiles ficticios: Administración/Superadmin seis categorías, Almacén cinco sin Clientes y Cliente cuatro de su empresa sin metadatos de la otra. Dos entradas rápidas devuelven el resultado vacío correspondiente a la última. Enter abre un pedido autorizado. Visor móvil de 390 × 844: ancho útil 375 e igual al scrollWidth, Ctrl+K cierra el menú U01 y abre el diálogo. Se corrige una regla de ancho heredada en el botón de cierre para mantenerlo en 44 × 44 px. Publicado antes del build y capturas definitivas. DEC-001 y DEC-002 del control 20.
+
+## Control 24 · Validación principal concluida, exportación en curso · 13/12/2026 14:04 Madrid · Administración / TRABAJO
+
+Build definitivo 67 módulos, 4,22 s. El diálogo móvil se comprobó a 390 × 844, 375 px útiles sin desbordamiento y botón de cierre 44 × 44. Las capturas ficticias de escritorio y móvil se observaron en el navegador; el runtime expiró al exportar la segunda y no apareció archivo. No se declaran publicadas. El código y controles están remotos y el entorno de pruebas ficticio sigue en 8012. Siguiente paso: recuperar las capturas con exportación alternativa y publicar relevo definitivo. DEC-001 y DEC-002 del control 20.
