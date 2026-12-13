@@ -1,6 +1,6 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Fecha inicial 09/12/2026 · Revisión 8 del 12/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01 en recuperación; U02–U15 pendientes
+Fecha inicial 09/12/2026 · Revisión 9 del 13/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01 recuperada, en validación; U02–U15 pendientes
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 

@@ -1,10 +1,26 @@
 # Memoria del plan Ubika para MAXIMO
 
+## Control vigente 4 · 13/12/2026 07:57 Madrid · Administración / TRABAJO
+
+INC-001 resuelta. Worktree localizado en C:/Users/jorge/.codex/worktrees/ubika-u01/WMS_LARAVEL, rama codex/ubika-u01. Recuperación local 2822f20d22b8a74d464ca4b7ff862d0be6109a6c. Merge normal con dec5a49 de CASA, preservando ambas historias y registros completos, publicado en 3cf6f93a42791afca42677d2bb1cdf6f105dbce2. SHA remoto comprobado con git ls-remote. Main permanece en 125f857. Ningún despliegue nuevo. Forge actual pendiente de consulta, última evidencia 85616140.
+Recuperados 13 archivos de U01, incluidos config/wms.php, resources/css/u01.css, resources/js/app.js, resources/views/layouts/dashboard.blade.php, resources/views/dashboard/index.blade.php, vite.config.js, tests/Feature/UbikaNavigationTest.php, modelos HTML y sistema visual. Todos publicados. Documentos de CASA conservados por merge. Los seis archivos ajenos conservan SHA-256. CASA local no se ha inspeccionado desde TRABAJO.
+Capturas previas y posteriores se observaron en el chat del 12/12, pero no se encontraron archivos de capturas versionados en docs ni exportados en storage. No se declaran perdidas, exportación persistente pendiente. Resultado focalizado recuperado del chat, 36 pruebas y 317 comprobaciones. Builds observados correctos. Cache PHPUnit modificada el 12/12 20:34, con dos defectos en ClientGoodsReceiptDocumentTest y DecaModuleTest. No sustituye una salida completa. Hay que reproducirlos y contrastarlos con la reorganización de secciones.
+Estado U01.1–U01.5 parcial, ninguna cerrada. Suite final, revisión visual completa en cuatro tamaños, capturas persistentes, etiquetas accesibles de perfil/salir en móvil, revisión de diff, despliegue y verificación pendientes. U00 cerrada. U02 sin iniciar.
+Primera acción exacta. Consultar Forge, reproducir los dos defectos de PHPUnit sobre el commit publicado y verificar si responden al nuevo mapa o a una pérdida de acceso. Publicar cada corrección antes de pruebas prolongadas. El servidor ficticio 8011 no está activo al reanudar, reiniciar desde el entorno independiente existente sin regenerar datos ni tocar .env.
+La falta de créditos interrumpió la sesión anterior antes de publicar el código. Las comprobaciones y la publicación autorizada han vuelto a funcionar en esta sesión.
+
+### Prompt autónomo vigente
+
+DEC-001. Identifica CASA o TRABAJO y el origen del worktree, lee AGENTS.md, memoria, maestro e informe vivo. Comprueba status, remoto, rama, HEAD y fetch, contrasta main y Forge. Conserva todos los cambios ajenos y evita trabajar sobre la carpeta principal atrasada.
+DEC-002 reforzada. Publica el punto de control antes de nuevas modificaciones y cada avance técnico significativo, como máximo cada diez minutos efectivos cuando sea posible. Publica antes de suites, builds, comprobaciones prolongadas y despliegues. Mantén informe vivo, memoria, SESSION_LOG.md y resumen compartido actualizados con hora, área/equipo, rama/commit, archivos, pruebas, pendientes y primera acción. Reserva recursos para el relevo. Parciales solo en desarrollo, nunca en main ni producción.
+Continúa U01.1–U01.5 en codex/ubika-u01. INC-001 ya está resuelta por 2822f20 y merge 3cf6f93 con CASA dec5a49. No reinicies ni reconstruyas código. Revisa el último control antes de actuar. Reproduce los defectos cacheados, revisa accesibilidad móvil y completa capturas y validación de 1920, 1366, 1024 y 390 px con datos ficticios. Publica antes de la suite general y build, registra resultados persistentes. Integra en main y despliega solo con aceptación satisfecha y verifica Forge. Conserva U00 cerrada y seis archivos ajenos. No iniciar U02.
+
+
 Actualización del 12 de diciembre de 2026. Se conservan las decisiones de U00, el desarrollo propio de MAXIMO en español y la prioridad de continuidad productiva.
 
 ## Documentos canónicos
 
-- **Referencia principal** · [Índice maestro Ubika, revisión 3.3](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
+- **Referencia principal** · [Índice maestro Ubika, revisión 3.5](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). Jorge lo designó para las 91 tareas, los criterios de cierre, los 18 casos de aceptación y la coordinación entre Administración y Almacén. Los informes técnicos posteriores con evidencia actualizan los estados.
 - [Plan de ejecución: U00–U15 y 91 tareas](../../docs/research/UBIKA_WMS_PLAN_EJECUCION_2026-12-09.md).
 - [Estudio de referencia](../../docs/research/UBIKA_WMS_ESTUDIO_2026-12-09.md).
 - [Informe de U00 y continuidad](../../docs/research/UBIKA_U00_BASE_COMPROBADA_2026-12-09.md).
@@ -59,7 +75,7 @@ El 12/12 se comprobó la base inicial de TRABAJO. La carpeta principal estaba en
 
 ## Publicación y próximo chat
 
-Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El diagnóstico `15363643` de las 12:09 ya confirmaba 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. Consultar el informe de relevo para el commit y despliegue de la revisión 3.3. Al preparar la revisión 3.3, la carpeta principal de TRABAJO seguía en `39d4212`, 14 commits por detrás de `dfbd80b`. Se mantuvo separada de la rama de publicación.
+Publicaciones documentales verificadas el 12/12 en GitHub y Forge, `483c0ff` en `85595951` y `b1afb6e` en `85596098`. El diagnóstico `15363643` de las 12:09 ya confirmaba 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. Consultar el informe de relevo para el commit y despliegue de la revisión 3.5. Al preparar la revisión 3.5, la carpeta principal de TRABAJO seguía en `39d4212`, 14 commits por detrás de `dfbd80b`. Se mantuvo separada de la rama de publicación.
 
 **Relevo CASA / TRABAJO.** Revisar el último informe de Administración y Almacén, identificar carpeta y rama, actualizar las referencias de GitHub y cotejar el commit compartido con Forge antes de modificar archivos. Conservar los cambios locales y aislar el trabajo sobre la base correcta. CASA sigue sin comprobar. En TRABAJO quedaron seis archivos de correo y pruebas al margen de esta entrega.
 
