@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
+use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
@@ -14,6 +17,7 @@ use App\Models\Warehouse;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -374,6 +378,101 @@ class GlobalSearchTest extends TestCase
         $this->assertCount(5, $this->resultsFor('clients', 'DIR-'));
         $this->actingAs($this->user(Role::CLIENTE));
         $this->getJson(route('global-search.index', ['q' => 'Directorio común']))->assertForbidden();
+    }
+
+    public function test_documents_are_scoped_ranked_and_link_only_to_authorized_destinations(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        [$own, $other] = Client::factory()->count(2)->create()->all();
+        $first = $this->receiptWithDocument($own, 'DOC-COMUN');
+        $second = $this->receiptWithDocument($other, 'DOC-COMUN');
+        $partial = $this->receiptWithDocument($own, 'A-DOC-COMUN');
+        GoodsReceipt::factory()->for($own)->create(['external_document_number' => 'DOC-SIN-ADJUNTO']);
+        GoodsReceipt::factory()->for($own)->create([
+            'external_document_number' => 'DOC-AUSENTE', 'document_path' => 'goods-receipts/ausente.pdf',
+        ]);
+
+        $sentA = $this->dispatchWithDocument($own, 'SAL-ALFA', 'DOC-COMUN');
+        $sentB = $this->dispatchWithDocument($other, 'SAL-BETA', 'DOC-COMUN');
+        $this->dispatchWithDocument($own, 'SAL-BORRADOR', 'DOC-COMUN', GoodsDispatch::STATUS_DRAFT);
+        $invalid = GoodsDispatch::factory()->for($own)->create([
+            'dispatch_number' => 'SAL-SIN-CARGA', 'status' => GoodsDispatch::STATUS_SENT,
+        ]);
+        $zero = $this->dispatchWithDocument($own, 'SAL-CERO', 'DOC-NULO');
+        $zero->lines()->update(['loaded_pallets' => 0]);
+        $badLink = $this->dispatchWithDocument($own, 'SAL-CRUZADA', 'DOC-CRUZADO');
+        $badLink->update(['merchandise_request_id' => $this->order($other, 'DOC-CRUZADO')->id]);
+
+        foreach ([[$own, $first, $second, $sentA], [$other, $second, $first, $sentB]] as [$client, $receipt, $foreign, $dispatch]) {
+            $this->actingAs($this->user(Role::CLIENTE, $client));
+            $receipts = [$receipt];
+            if ($client->is($own)) {
+                $receipts[] = $partial;
+            }
+
+            $results = $this->resultsFor('documents', 'DOC-COMUN');
+            $expected = [
+                route('client-goods-receipts.download', $receipts[0], absolute: false),
+                route('client-goods-receipts.dispatches.download', $dispatch, absolute: false),
+            ];
+            if (isset($receipts[1])) {
+                $expected[] = route('client-goods-receipts.download', $receipts[1], absolute: false);
+            }
+            $this->assertSame($expected, array_column($results, 'url'));
+            $this->assertSame(['label', 'subtitle', 'url'], array_keys($results[0]));
+            $this->get($expected[0])->assertOk()->assertHeader('content-type', 'application/pdf');
+            $this->get($expected[1])->assertOk()->assertHeader('content-type', 'application/pdf');
+            $this->get(route('client-goods-receipts.download', $foreign))->assertForbidden();
+        }
+
+        $this->actingAs($this->user(Role::CLIENTE, $own));
+        foreach (['DOC-SIN-ADJUNTO', 'DOC-AUSENTE', 'SAL-BORRADOR', $invalid->dispatch_number, $zero->dispatch_number, $badLink->dispatch_number, 'SINCOINCIDENCIA'] as $term) {
+            $this->assertSame([], $this->resultsFor('documents', $term));
+        }
+        $this->get(route('client-goods-receipts.dispatches.download', $sentB))->assertForbidden();
+
+        foreach (self::internalRoles() as [$role]) {
+            $this->actingAs($this->user($role));
+            $results = $this->resultsFor('documents', 'DOC-COMUN');
+            $this->assertCount(5, $results);
+            $this->assertContains(route('dispatches.show', $sentA, absolute: false), array_column($results, 'url'));
+            $this->assertContains(route('dispatches.show', $sentB, absolute: false), array_column($results, 'url'));
+            $this->get(route('goods-receipts.show', $first))->assertOk();
+            $this->get(route('dispatches.show', $sentA))->assertOk();
+        }
+
+        $this->receiptWithDocument($own, 'DOC-COMUN-Z');
+        $this->assertCount(5, $this->resultsFor('documents', 'DOC-COMUN'));
+        $this->actingAs($this->user(Role::CLIENTE));
+        $this->getJson(route('global-search.index', ['q' => 'DOC-COMUN']))->assertForbidden();
+    }
+
+    private function receiptWithDocument(Client $client, string $reference): GoodsReceipt
+    {
+        $path = 'goods-receipts/'.$client->id.'-'.$reference.'.pdf';
+        Storage::disk('local')->put($path, '%PDF-1.4 synthetic');
+
+        return GoodsReceipt::factory()->for($client)->create([
+            'external_document_number' => $reference,
+            'document_path' => $path,
+            'document_original_name' => 'original-privado.pdf',
+        ]);
+    }
+
+    private function dispatchWithDocument(Client $client, string $number, string $reference, string $status = GoodsDispatch::STATUS_SENT): GoodsDispatch
+    {
+        $dispatch = GoodsDispatch::factory()->for($client)->for($this->order($client, $reference))->create([
+            'dispatch_number' => $number,
+            'status' => $status,
+        ]);
+        $item = Item::factory()->for($client)->create();
+        GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create([
+            'loaded_pallets' => 1,
+            'confirmed_at' => now(),
+        ]);
+
+        return $dispatch;
     }
 
     private function resultsFor(string $key, string $term): array

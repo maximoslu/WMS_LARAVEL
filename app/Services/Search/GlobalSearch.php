@@ -16,6 +16,7 @@ class GlobalSearch
         private readonly LotSearch $lots,
         private readonly LocationSearch $locations,
         private readonly ClientSearch $clients,
+        private readonly DocumentSearch $documents,
     ) {}
 
     public function groups(string $term, User $user): array
@@ -31,6 +32,7 @@ class GlobalSearch
             ['key' => 'locations', 'label' => 'Ubicaciones', 'results' => $clientId === null ? $this->locations->results($term) : []],
             ['key' => 'clients', 'label' => 'Clientes', 'results' => $canSeeClients ? $this->clients->results($term) : []],
             ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
+            ['key' => 'documents', 'label' => 'Documentos', 'results' => $this->documents->results($term, $clientId)],
         ], fn (array $group): bool => $group['results'] !== []));
     }
 
