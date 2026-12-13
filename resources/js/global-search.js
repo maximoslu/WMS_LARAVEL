@@ -171,7 +171,14 @@ function initGlobalSearch() {
     });
 
     dialog.addEventListener('keydown', (event) => {
-        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.isComposing) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closeSearch();
+            return;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
 
         const links = Array.from(results.querySelectorAll('a'));

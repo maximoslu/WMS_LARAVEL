@@ -206,3 +206,7 @@ DEC-001. Checkout principal TRABAJO 39d4212 preservado y seis archivos cotejados
 ## Control 21 · Interfaz revisada antes de build y pruebas · 13/12/2026 · Administración / TRABAJO
 
 Botón Buscar en cabecera, diálogo nativo y componente Blade. JavaScript con atajos Ctrl/Cmd+K, flechas, Enter, Escape, foco, retardo de 300 ms, cancelación y descarte por versión, estados accesibles y enlaces del mismo origen renderizados con texto. CSS adaptativo sin dependencias. Se conservó la configuración de roles y proveedores. Node sintaxis y diff correctos. Dependencias locales copiadas tras cotejar package.json y lockfile. Próxima acción: build y pruebas focalizadas en laboratorio, revisar escritorio/móvil y capturas. DEC-001 y DEC-002 del control 20.
+
+## Control 22 · Escape en Chromium · 13/12/2026 · Administración / TRABAJO
+
+Primer build correcto, 67 módulos, 4,95 s. Suite focalizada 68 pruebas y 739 aserciones. Escritorio con Administración: Ctrl+K enfoca campo, seis grupos de resultados ficticios, flechas recorren enlaces. Chromium consumía el primer Escape en el campo nativo de búsqueda con texto. Se trata Escape explícitamente dentro del diálogo y se restaura foco. Sintaxis Node correcta. Antes de validar de nuevo se publica esta corrección en desarrollo. Primer intento de servidor solo de laboratorio faltaba clave de sesión ficticia; corregido al reiniciar. Próxima acción: rebuild, repetir Escape y validar escritorio/móvil, roles y capturas. DEC-001 y DEC-002 del control 20.
