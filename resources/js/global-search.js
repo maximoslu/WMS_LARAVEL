@@ -3,6 +3,7 @@ import '../css/global-search.css';
 const errors = {
     401: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
     403: 'Tu cuenta no tiene acceso a la búsqueda.',
+    419: 'Tu sesión ha caducado. Recarga la página y vuelve a intentarlo.',
     422: 'Revisa la búsqueda. Usa un máximo de 100 caracteres.',
     429: 'Has hecho demasiadas búsquedas. Espera un momento y vuelve a intentarlo.',
 };
@@ -112,10 +113,15 @@ function initGlobalSearch() {
         pending = controller;
         const isCurrent = () => dialog.open && requestVersion === version;
         const url = new URL(dialog.dataset.endpoint, window.location.origin);
-        url.searchParams.set('q', term);
         try {
             const response = await fetch(url, {
-                headers: { Accept: 'application/json' },
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                },
+                body: JSON.stringify({ q: term }),
                 credentials: 'same-origin',
                 cache: 'no-store',
                 signal: controller.signal,

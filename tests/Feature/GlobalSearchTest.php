@@ -14,9 +14,12 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Search\GlobalSearch;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -35,7 +38,7 @@ class GlobalSearchTest extends TestCase
 
     public function test_guests_receive_a_json_authentication_error(): void
     {
-        $this->get(route('global-search.index', ['q' => 'FICTICIO']))
+        $this->post(route('global-search.index'), ['q' => 'FICTICIO'])
             ->assertUnauthorized()
             ->assertJsonStructure(['message']);
     }
@@ -54,8 +57,8 @@ class GlobalSearchTest extends TestCase
             DB::enableQueryLog();
             DB::flushQueryLog();
 
-            $this->getJson(route('global-search.index', ['q' => 'PEDIDO']))->assertForbidden();
-            $this->getJson(route('global-search.index'))->assertForbidden();
+            $this->postJson(route('global-search.index'), ['q' => 'PEDIDO'])->assertForbidden();
+            $this->postJson(route('global-search.index'))->assertForbidden();
             $this->assertOrderTableWasNotQueried();
         }
     }
@@ -69,7 +72,7 @@ class GlobalSearchTest extends TestCase
         foreach ([[$first, $orderA, $orderB], [$second, $orderB, $orderA]] as [$client, $own, $foreign]) {
             $this->actingAs($this->user(Role::CLIENTE, $client));
 
-            $this->getJson(route('global-search.index', ['q' => 'REF-COMPARTIDA']))
+            $this->postJson(route('global-search.index'), ['q' => 'REF-COMPARTIDA'])
                 ->assertOk()
                 ->assertExactJson(['groups' => [[
                     'key' => 'orders',
@@ -81,7 +84,7 @@ class GlobalSearchTest extends TestCase
                     ]],
                 ]]]);
 
-            $this->getJson(route('global-search.index', ['q' => $foreign->referenceCode()]))
+            $this->postJson(route('global-search.index'), ['q' => $foreign->referenceCode()])
                 ->assertOk()->assertExactJson(['groups' => []]);
             $this->get($this->orderUrl($own))->assertOk();
             $this->get($this->orderUrl($foreign))->assertForbidden();
@@ -96,7 +99,7 @@ class GlobalSearchTest extends TestCase
         $orderB = $this->order($second, 'PED-200');
         $this->actingAs($this->user($role));
 
-        $this->getJson(route('global-search.index', ['q' => 'PED']))
+        $this->postJson(route('global-search.index'), ['q' => 'PED'])
             ->assertOk()
             ->assertJsonCount(2, 'groups.0.results')
             ->assertJsonPath('groups.0.results.0.url', $this->orderUrl($orderA))
@@ -130,7 +133,7 @@ class GlobalSearchTest extends TestCase
         $exact = $this->order($own, 'REF');
         $this->order($own, 'Z-REF');
 
-        $response = $this->getJson(route('global-search.index', ['q' => ' REF ']))
+        $response = $this->postJson(route('global-search.index'), ['q' => ' REF '])
             ->assertOk()->assertJsonCount(5, 'groups.0.results');
 
         $this->assertSame(
@@ -149,13 +152,13 @@ class GlobalSearchTest extends TestCase
         $draft = MerchandiseRequest::factory()->for($client)->create(['status' => MerchandiseRequest::STATUS_DRAFT]);
 
         foreach ([$order, $draft] as $entry) {
-            $this->getJson(route('global-search.index', ['q' => $entry->referenceCode()]))
+            $this->postJson(route('global-search.index'), ['q' => $entry->referenceCode()])
                 ->assertOk()
                 ->assertJsonCount(1, 'groups.0.results')
                 ->assertJsonPath('groups.0.results.0.url', $this->orderUrl($entry));
         }
 
-        $this->getJson(route('global-search.index', ['q' => str_replace('BOR-', 'SOL-', $draft->referenceCode())]))
+        $this->postJson(route('global-search.index'), ['q' => str_replace('BOR-', 'SOL-', $draft->referenceCode())])
             ->assertOk()->assertExactJson(['groups' => []]);
     }
 
@@ -175,14 +178,14 @@ class GlobalSearchTest extends TestCase
         $this->addLine($this->order($own, 'VINCULO-INCORRECTO'), $foreignItem, 'LOTE-INCORRECTO');
 
         foreach (['%_!', 'LOTE-LOCAL', 'Producto ficticio'] as $term) {
-            $this->getJson(route('global-search.index', ['q' => $term]))
+            $this->postJson(route('global-search.index'), ['q' => $term])
                 ->assertOk()
                 ->assertJsonCount(1, 'groups.0.results')
                 ->assertJsonPath('groups.0.results.0.url', $this->orderUrl($order));
         }
 
         foreach (['SKU-AJENO', 'Texto ajeno', 'LOTE-INCORRECTO'] as $term) {
-            $this->getJson(route('global-search.index', ['q' => $term]))
+            $this->postJson(route('global-search.index'), ['q' => $term])
                 ->assertOk()->assertExactJson(['groups' => []]);
         }
     }
@@ -194,7 +197,7 @@ class GlobalSearchTest extends TestCase
         DB::flushQueryLog();
 
         foreach ([[], ['q' => '  '], ['q' => 'A']] as $query) {
-            $this->get(route('global-search.index', $query))
+            $this->post(route('global-search.index'), $query)
                 ->assertOk()->assertExactJson(['groups' => []]);
         }
 
@@ -215,12 +218,42 @@ class GlobalSearchTest extends TestCase
             ['q' => 'REF', 'limit' => 50],
             ['q' => 'REF', 'sort' => 'id'],
         ] as $query) {
-            $this->get(route('global-search.index', $query))
+            $this->post(route('global-search.index'), $query)
                 ->assertUnprocessable()->assertJsonValidationErrors('q');
         }
 
-        $this->getJson(route('global-search.index', ['q' => str_repeat('á', 100)]))
+        $this->postJson(route('global-search.index'), ['q' => str_repeat('á', 100)])
             ->assertOk()->assertExactJson(['groups' => []]);
+    }
+
+    public function test_search_requires_post_and_rejects_terms_in_the_url(): void
+    {
+        $this->actingAs($this->user(Role::ALMACEN));
+
+        $this->getJson(route('global-search.index', ['q' => 'MARCADOR-FICTICIO']))
+            ->assertMethodNotAllowed();
+        $this->postJson(route('global-search.index', ['q' => 'MARCADOR-FICTICIO']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('q');
+    }
+
+    public function test_database_failures_do_not_return_or_log_search_terms(): void
+    {
+        $this->actingAs($this->user(Role::ALMACEN));
+        $marker = 'MARCADOR-SQL-FICTICIO';
+        $this->mock(GlobalSearch::class)->shouldReceive('groups')->once()->andThrow(
+            new QueryException('test', 'select ?', [$marker], new \RuntimeException('Forced fixture error'))
+        );
+        Log::spy();
+
+        $response = $this->postJson(route('global-search.index'), ['q' => $marker])
+            ->assertServiceUnavailable()
+            ->assertExactJson(['message' => 'No se pudo completar la búsqueda.'])
+            ->assertDontSee($marker);
+
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        Log::shouldHaveReceived('warning')->once()->with('Global search database query failed.');
+        Log::shouldNotHaveReceived('error');
     }
 
     public function test_rate_limit_is_per_user_and_includes_retry_after(): void
@@ -229,11 +262,11 @@ class GlobalSearchTest extends TestCase
         $url = route('global-search.index');
 
         for ($i = 0; $i < 60; $i++) {
-            $this->getJson($url)->assertOk();
+            $this->postJson($url)->assertOk();
         }
 
-        $this->getJson($url)->assertTooManyRequests()->assertHeader('Retry-After');
-        $this->actingAs($this->user(Role::ALMACEN))->getJson($url)->assertOk();
+        $this->postJson($url)->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->actingAs($this->user(Role::ALMACEN))->postJson($url)->assertOk();
     }
 
     public function test_item_results_are_ranked_and_client_variants_require_own_visible_stock(): void
@@ -274,7 +307,7 @@ class GlobalSearchTest extends TestCase
         $this->assertCount(5, $this->resultsFor('items', 'NEXO'));
 
         $this->actingAs($this->user(Role::CLIENTE));
-        $this->getJson(route('global-search.index', ['q' => 'NEXO']))->assertForbidden();
+        $this->postJson(route('global-search.index'), ['q' => 'NEXO'])->assertForbidden();
     }
 
     public function test_lots_are_deduplicated_and_ranked_after_the_client_scope(): void
@@ -311,7 +344,7 @@ class GlobalSearchTest extends TestCase
         $this->pallet($a, 'LOTE-B');
         $this->assertCount(5, $this->resultsFor('lots', 'LOTE'));
         $this->actingAs($this->user(Role::CLIENTE));
-        $this->getJson(route('global-search.index', ['q' => 'LOTE']))->assertForbidden();
+        $this->postJson(route('global-search.index'), ['q' => 'LOTE'])->assertForbidden();
     }
 
     public function test_location_results_are_for_internal_roles_and_active_warehouses_only(): void
@@ -348,7 +381,7 @@ class GlobalSearchTest extends TestCase
         $this->assertCount(5, $this->resultsFor('locations', 'RACK'));
         $this->assertSame([], $this->resultsFor('locations', 'NO-EXISTE'));
         $this->actingAs($this->user(Role::CLIENTE));
-        $this->getJson(route('global-search.index', ['q' => 'RACK']))->assertForbidden();
+        $this->postJson(route('global-search.index'), ['q' => 'RACK'])->assertForbidden();
     }
 
     public function test_client_directory_is_available_only_to_admin_roles(): void
@@ -377,7 +410,7 @@ class GlobalSearchTest extends TestCase
         }
         $this->assertCount(5, $this->resultsFor('clients', 'DIR-'));
         $this->actingAs($this->user(Role::CLIENTE));
-        $this->getJson(route('global-search.index', ['q' => 'Directorio común']))->assertForbidden();
+        $this->postJson(route('global-search.index'), ['q' => 'Directorio común'])->assertForbidden();
     }
 
     public function test_documents_are_scoped_ranked_and_link_only_to_authorized_destinations(): void
@@ -445,7 +478,7 @@ class GlobalSearchTest extends TestCase
         $this->receiptWithDocument($own, 'DOC-COMUN-Z');
         $this->assertCount(5, $this->resultsFor('documents', 'DOC-COMUN'));
         $this->actingAs($this->user(Role::CLIENTE));
-        $this->getJson(route('global-search.index', ['q' => 'DOC-COMUN']))->assertForbidden();
+        $this->postJson(route('global-search.index'), ['q' => 'DOC-COMUN'])->assertForbidden();
     }
 
     private function receiptWithDocument(Client $client, string $reference): GoodsReceipt
@@ -477,7 +510,7 @@ class GlobalSearchTest extends TestCase
 
     private function resultsFor(string $key, string $term): array
     {
-        $response = $this->getJson(route('global-search.index', ['q' => $term]))->assertOk();
+        $response = $this->postJson(route('global-search.index'), ['q' => $term])->assertOk();
 
         return collect($response->json('groups'))->firstWhere('key', $key)['results'] ?? [];
     }

@@ -96,7 +96,7 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
 
 Route::middleware('auth')->group(function (): void {
 
-    Route::get('/busqueda-global', GlobalSearchController::class)
+    Route::post('/busqueda-global', GlobalSearchController::class)
         ->withoutMiddleware(TrackUserActivity::class)
         ->middleware(['minimum.role:'.Role::CLIENTE, 'throttle:60,1,global-search:'])
         ->name('global-search.index');

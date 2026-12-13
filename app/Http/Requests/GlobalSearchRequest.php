@@ -24,7 +24,7 @@ class GlobalSearchRequest extends FormRequest
 
     public function validationData(): array
     {
-        return $this->query();
+        return $this->isJson() ? $this->json()->all() : $this->request->all();
     }
 
     public function rules(): array
@@ -38,8 +38,8 @@ class GlobalSearchRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                if (array_diff(array_keys($this->query()), ['q']) !== []) {
-                    $validator->errors()->add('q', 'La búsqueda solo admite el parámetro q.');
+                if ($this->query() !== [] || array_diff(array_keys($this->validationData()), ['q']) !== []) {
+                    $validator->errors()->add('q', 'La búsqueda solo admite q en el cuerpo de la solicitud.');
                 }
             },
         ];
