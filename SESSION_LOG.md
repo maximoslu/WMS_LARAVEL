@@ -7390,3 +7390,7 @@ resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita 
 ## INC-002 · 13/12/2026 · Administración / TRABAJO
 
 Cierre técnico verificado en main b0628fe, Forge 85646756. U02 sincronizada sin reaplicar el parche ni desplegar el buscador. Accesos históricos sin verificar. Consultar el control 7 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md para evidencias, límites y relevo.
+
+## U02.1-B · 13/12/2026 · Administración / TRABAJO
+
+Endpoint autenticado GET /busqueda-global y proveedor Pedidos implementados en desarrollo. Pruebas focalizadas en c505712, 27 correctas y 263 aserciones en SQLite en memoria con datos ficticios. La empresa se toma de la cuenta autenticada y se aplica en SQL. INC-002 sigue intacta. U02.1 sigue abierta por proveedores restantes, interfaz y validación de cierre. U02.2 sigue pendiente. Detalle y relevo en el control 11 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md.
