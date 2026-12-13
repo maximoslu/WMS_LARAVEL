@@ -25,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request): bool => $request->routeIs('global-search.index') || $request->expectsJson()
+        );
+
         $exceptions->render(function (PostTooLargeException $exception, Request $request) {
             if ($request->is('stock/importar/previsualizar')) {
                 $maximumMegabytes = (int) ceil((int) config('wms.stock_imports.max_file_kilobytes', 2048) / 1024);
