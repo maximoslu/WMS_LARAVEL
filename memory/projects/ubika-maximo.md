@@ -213,3 +213,7 @@ Diálogo de búsqueda integrado en la cabecera U01 y validado en desarrollo. Cua
 ## U02.1-E · 13/12/2026 · Administración / TRABAJO
 
 Aceptación parcial, bloqueada para integración. MySQL 8.4.13 verifica compatibilidad, AC01/AC14 y 70 pruebas/750 aserciones. POST con CSRF evita registrar q en la URL y los errores SQL se sanean. Navegador valida errores, caída de red y respuesta tardía. Con 19.208 líneas de pedido el perfil Cliente supera 250 ms, p95 máxima 3.496,78 ms. Falta estabilizar el plan y verificar el tratamiento de cuerpos y trazas en la infraestructura. Control 30 y matriz de aceptación en docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.2 sigue pendiente.
+
+## Relevo de Administración a Almacén · 13/12/2026 · TRABAJO
+
+Código, pruebas y resultados U02.1-E publicados hasta 95caaf8. Las [instrucciones de reproducción del laboratorio desde CASA](../../docs/research/UBIKA_U02_MYSQL_CASA.md) permiten generar sus propios datos ficticios. El control 31 del informe vivo documenta la sincronización, los límites y la primera acción. Integración pendiente por p95 en Pedidos para Cliente y comprobación de trazas.
