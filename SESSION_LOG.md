@@ -1,5 +1,14 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
+
+Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
+
+Control 6 acredita en TRABAJO 1.053 pruebas / 7.048 comprobaciones / 80,84 s, SQLite en memoria, y build 65 módulos / 6,02 s sobre base 2607c76. Logs completos y capturas no están versionados ni disponibles en CASA; evidencia recuperada es el resumen persistente. f2ecd8e añade únicamente flex: 0 0 auto a métricas hasta 640 px, además de documentación: build y comprobación móvil posteriores siguen sin acreditar. U01.1–U01.5 parciales, ninguna cerrada. Forge actual en CASA redirige a Sign in; último estado documentado por Administración: 85616140 Deployed / 125f857. No confundirlo con consulta actual.
+
+Siguiente bloque acotado: comprobar entorno ficticio, publicar control y ejecutar solo build y validación visual de Entradas/Pedidos a 390 px tras f2ecd8e, guardando evidencia saneada y revisando foco/Escape. No repetir suite general idéntica ni U00; no desplegar ni iniciar U02. Informe detallado y prompt en docs/research/UBIKA_U01_DISENO_2026-12-12.md, control 9. Este control sustituye los prompts anteriores que todavía indicaban recuperar código, repetir defectos ya corregidos o desplegar dentro de esta inspección.
+
+
 ## Control vigente 4 · 13/12/2026 07:57 Madrid · Administración / TRABAJO
 
 INC-001 resuelta. Worktree localizado en C:/Users/jorge/.codex/worktrees/ubika-u01/WMS_LARAVEL, rama codex/ubika-u01. Recuperación local 2822f20d22b8a74d464ca4b7ff862d0be6109a6c. Merge normal con dec5a49 de CASA, preservando ambas historias y registros completos, publicado en 3cf6f93a42791afca42677d2bb1cdf6f105dbce2. SHA remoto comprobado con git ls-remote. Main permanece en 125f857. Ningún despliegue nuevo. Forge actual pendiente de consulta, última evidencia 85616140.

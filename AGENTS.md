@@ -93,3 +93,8 @@ PROMPT DE CONTINUACIÓN
 Incluir un prompt autónomo que comience por el protocolo CASA/TRABAJO DEC-001 e incorpore DEC-002, con la tarea pendiente y su estado verificable.
 
 FIN INFORME DE RELEVO MAXIMO WMS
+
+
+### DEC-002 · Umbrales de relevo obligatorio · 13/12/2026
+
+Publicar cada bloque técnico revisado en la rama de desarrollo y mantener un informe breve desde el comienzo; no acumular trabajo exclusivamente local. Si el usuario comunica 20 % de uso restante, preparar y publicar el relevo. Al 10 %, detener desarrollo y cerrar el punto de control. Al 5 %, o ante solicitud de cierre inmediato, emitir primero el informe breve con la información disponible: no iniciar comprobaciones, navegador, suites, builds ni revisiones extensas. Si el saldo es desconocido, no esperar avisos. Un informe breve entregado prevalece sobre uno exhaustivo no emitido. Nunca publicar código incompleto en main.
