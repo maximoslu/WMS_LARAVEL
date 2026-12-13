@@ -236,3 +236,9 @@ Pendiente U02.1-E por encargo separado: MySQL/EXPLAIN y latencia con datos ficti
 DEC-001. Identifica CASA en D:/dev/WMS_LARAVEL o TRABAJO en C:/DEV/WMS_LARAVEL_PORTATIL y el origen de tu worktree. Lee AGENTS.md y el control 25, comprueba status, remoto, rama y HEAD, ejecuta fetch, contrasta main y Forge y protege cambios ajenos. Verifica que el control 25 y 2f70ef9 están en origin/codex/ubika-u02 y sincroniza tu copia conservando tus cambios. Usa solo laboratorio ficticio.
 
 DEC-002. Publica avances revisados antes de pruebas largas, prepara y publica relevo al 20 %, detén desarrollo al 10 % y emite informe sin herramientas al 5 %. Mantén informe vivo, memoria, registro y maestro actualizados. Primera acción exacta: verificar la sincronización y consultar las dos capturas de U02.1-D. Esperar encargo para U02.1-E. No iniciar U02.2, modificar main ni desplegar.
+
+## Control 26 · Inicio de U02.1-E · 13/12/2026 14:10 Madrid · Administración / TRABAJO
+
+DEC-001 cumplida. TRABAJO principal en 39d4212 con cambios propios preservados, seis archivos cotejados SHA-256. Worktree aislado inc-002-trabajo/WMS_LARAVEL limpio, en f798a82 igual al remoto U02. CASA disco sin verificar. Main b0628fe coincide con último Forge 85646756 Deployed consultado. APP_ENV de pruebas se fijará explícitamente, PDO MySQL y SQLite presentes y sin .env ni caché. Se levantará el contenedor nuevo u02-e-mysql con imagen local MySQL 8.4, puerto exclusivo 127.0.0.1:33308 y datos sintéticos. Contenedor anterior U00 y MySQL 3306 quedan al margen. Solo lectura en Forge, sin muestras en producción.
+
+DEC-002: publicar antes de pruebas largas, preparar relevo al 20 %, detener al 10 %, informar sin herramientas al 5 %. Primera acción: verificar aislamiento y ejecutar pruebas/mediciones, revisar directivas de log y simulaciones de navegador. Sin integrar ni desplegar ni iniciar U02.2.
