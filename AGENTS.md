@@ -29,6 +29,12 @@
 
 ## DEC-002 · Continuidad obligatoria · 12/12/2026
 
+### Refuerzo permanente de continuidad
+
+Antes de modificar código, localizar y actualizar el informe vivo versionado de la entrega; para U01 es `docs/research/UBIKA_U01_DISENO_2026-12-12.md`. Reutilizarlo, sin duplicar documentos. Publicar un punto de control inicial en la rama de desarrollo. Actualizarlo tras cada avance significativo y como máximo cada diez minutos de trabajo efectivo cuando sea posible. Actualizar y publicar otro punto antes de pruebas prolongadas, builds, revisiones extensas o despliegues. Guardar avances parciales mediante commits seguros en la rama de desarrollo, nunca código incompleto en main ni en producción.
+
+Cada punto debe incluir fecha y hora de Madrid, usuario/área/equipo, entrega/subtarea, rama y último commit, archivos modificados, trabajo completado y pendiente, pruebas/resultados, cambios no publicados, bloqueos/limitaciones, primera acción exacta del siguiente usuario y prompt autónomo actualizado. El prompt comienza por DEC-001 e incluye DEC-002 reforzada. Mantenerlo preparado en todo momento. No depender de avisos de agotamiento: ante proximidad visible a límites, detener el desarrollo y reservar recursos para documentar, guardar, publicar de forma segura y emitir el relevo. Si la plataforma interrumpe el chat, el último control debe poder localizarse en GitHub sin mensaje final.
+
 La continuidad entre Administración y Almacén, CASA y TRABAJO, cuentas y sesiones prevalece sobre intentar terminar una implementación con recursos insuficientes. Aplicar DEC-001 antes de modificar archivos.
 
 1. Controlar el contexto y los límites de uso que sean visibles. Reservar capacidad para guardar y documentar el estado y entregar el relevo. No afirmar que se conocen créditos o límites que la plataforma no expone.

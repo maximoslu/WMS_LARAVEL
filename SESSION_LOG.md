@@ -4,6 +4,16 @@ Registro manual de sesiones de trabajo con asistencia de IA (ChatGPT / Claude Co
 
 ---
 
+## 2026-12-12 21:27 Madrid · Almacén / CASA · U01 recuperación y DEC-002 reforzada
+
+CASA comprobada en `D:\dev\WMS_LARAVEL`, main limpia `59c25eb`, 18 commits detrás de origin/main `125f857`. Fetch y comparación: único commit de Administración en U01 `c1f973a`, siete archivos documentales, sin código ni capturas U01. Worktree aislado vinculado al chat en `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`, rama existente `codex/ubika-u01`. No se reconstruyen los cambios de TRABAJO ni se incorporan sus seis archivos protegidos. Forge solicita autenticación: estado actual sin verificar. No se despliega documentación parcial ni se reabre U00.
+
+Se refuerza DEC-002 en AGENTS.md, CLAUDE.md, maestro 3.4, plan técnico 8, memoria y registro vivo. Control inicial publicado antes de código, actualizaciones tras avances y máximo diez minutos efectivos cuando sea posible, publicación antes de suites/builds/revisiones extensas/despliegues y prompt autónomo siempre preparado. Cada control registra fecha/hora Madrid, usuario/área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios sin publicar, bloqueos y primera acción. Guardar parciales seguros en desarrollo; reservar recursos sin esperar aviso de límite; nunca incompletos en main/producción.
+
+Pruebas: inspección de Git y entorno. PHP 8.4.22, Composer 2.10.1, Node 24.16.0, npm 11.13.0; PDO MySQL/SQLite disponibles. Checkout sin dependencias ni .env ni caché de configuración; .env.testing usa SQLite en memoria y mailer array. No se observan MySQL/listeners 3306/33307. No se ejecutan suite, build ni migraciones: falta la implementación U01 que se debe recuperar. Resultados comunicados desde TRABAJO no acreditados por artefacto persistente.
+
+Primera acción: en TRABAJO listar worktrees y localizar el de U01, revisar/guardar cambios técnicos antes de integrar continuidad de CASA, publicar mediante push normal a la misma rama. [Informe vivo, estados individuales, limitaciones y prompt autónomo](docs/research/UBIKA_U01_DISENO_2026-12-12.md). 5 tareas cerradas, 86 pendientes, 1/16 entregas; U02 no iniciada.
+
 ## 2026-12-12 · U01 y DEC-002 · Punto de control 1
 
 U01 autorizada expresamente. Base 125f857. Rama aislada codex/ubika-u01 desde TRABAJO. Seis archivos previos conservados. DEC-002 incorporada a las instrucciones, maestro y memoria. Código sin modificar. Auditoría visual, entorno ficticio, pruebas y despliegue pendientes. Consultar docs/research/UBIKA_U01_DISENO_2026-12-12.md. U02 sin iniciar.
@@ -7326,3 +7336,5 @@ Regresiones de navegación y roles con el nuevo UbikaNavigationTest. 36 pruebas,
 Entorno ficticio de capturas disponible solo en 127.0.0.1:8011. SQLite independiente en storage/app/private/u01-visual.sqlite. Docker MySQL de U00 está apagado. No se arrancó ni se modificó producción. Capturas iniciales de dashboard, entradas y pedidos observadas en la sesión. Exportación de evidencia visual persistente pendiente.
 Pendiente. Suite general, validación responsive y teclado completa, pantallas modelo Hoy/pedidos/ficha/PDA, documentación individual U01.1–U01.5 y filtros, revisión del diff, publicación e inspección de producción. Ninguna tarea U01 se da por cerrada.
 Primera acción al retomar. Revisar este checkpoint y Git, ejecutar o recoger la suite pendiente y comprobar el diseño en el servidor ficticio. Evitar duplicar cambios existentes. No repetir U00 ni iniciar U02.
+
+**Actualización 21:30 Madrid.** Control 2 guardado localmente en d7261bb; push Git rechazado por permisos de la cuenta local. Publicación de continuidad por el conector GitHub autenticado como maximoslu, sin cambiar credenciales ni main. Login y /up de producción devuelven HTTP 200; estado interno y SHA de Forge sin verificar. El control 3 del informe vivo documenta las cinco tareas bloqueadas, AC01/AC14 pendientes y archivos candidatos de recuperación. No se ha modificado código ni ejecutado suite/build U01. Copia compartible localizada en CASA, revisión previa 3.3 sin aportaciones exclusivas; actualizar a 3.4 y cotejar hash. El prompt del control 2 sigue vigente.

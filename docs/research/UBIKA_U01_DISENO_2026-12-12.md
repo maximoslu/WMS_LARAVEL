@@ -1,5 +1,31 @@
 # U01 · Diseño visual y navegación · Registro de entrega
 
+## Punto de control 2 · 12/12/2026 21:27 Madrid · CASA
+
+- Usuario: Jorge; área: Almacén; equipo: CASA. Entrega U01, recuperación y continuidad de U01.1–U01.5.
+- Origen comprobado: `D:\dev\WMS_LARAVEL`, remoto `maximoslu/WMS_LARAVEL`, main limpia en `59c25eb694661fac3e65acd7729d92d8c0547529`, 18 commits detrás de origin/main. Se conserva sin modificar.
+- Checkout aislado vinculado al chat: `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`; rama existente `codex/ubika-u01`, base `c1f973a81d4c49ac3839998d482afc80108df0e7`.
+- Fetch completado. GitHub main y base común: `125f857ffa18744124b84d6d2d929e40743a4784`. Contiene el cierre U00. Único commit U01 publicado por Administración: `c1f973a`, siete archivos documentales, 210 líneas añadidas, cero cambios técnicos. Único control recuperado: control 1. No se encontraron capturas U01 versionadas; solo imágenes de marca.
+- Bloqueo: los cambios de menú, estilos, móvil y teclado comunicados por Administración no están en esta rama remota. Su existencia y ubicación actuales en TRABAJO están sin verificar. No se reconstruyen ni se consideran perdidos. Los seis archivos de correo/pruebas de TRABAJO siguen excluidos; no se ha accedido al otro ordenador.
+- Forge: acceso actual redirige a Sign in; SHA y estado actuales sin verificar. `85616140 / 125f857 / Deployed` es evidencia histórica aportada, no comprobación actual. No se despliega esta continuidad parcial.
+- Completado: identificación, comparación Git, recuperación documental, aislamiento, inventario básico de entorno y preparación del refuerzo DEC-002.
+- Archivos de esta publicación documental: AGENTS.md, CLAUDE.md, SESSION_LOG.md, memory/projects/ubika-maximo.md, MAXIMO_WMS_Plan_Ubika_2026-12-12.md, plan técnico y este informe vivo. Código de aplicación intacto.
+- Entorno: PHP 8.4.22 con PDO MySQL/SQLite, mbstring, XML, curl y zip; Composer 2.10.1; Node 24.16.0; npm 11.13.0. Checkout sin vendor, node_modules, .env ni caché de configuración. .env.testing versionado presente. No se observan servicios MySQL ni listeners en 3306/33307; base aislada sin verificar. Navegador integrado disponible. No se ejecutan pruebas de escritura ni migraciones.
+- Pruebas U01: las 33 pruebas comunicadas y la suite interrumpida no tienen resultado persistente recuperado. Suite final, build y revisión visual pendientes; no atribuir a U01 los resultados históricos de U00.
+- Pendientes: recuperar implementación y capturas desde el checkout aislado de TRABAJO, validar individualmente U01.1–U01.5, preparar entorno ficticio, pruebas y despliegue cuando se cumplan criterios. U02 no iniciada.
+- Cambios no publicados al redactar: únicamente esta continuidad documental, prevista para commit seguro y push normal en codex/ubika-u01. El SHA del propio control se obtiene con `git log -1 -- docs/research/UBIKA_U01_DISENO_2026-12-12.md`.
+- Primera acción exacta del siguiente usuario: en TRABAJO ejecutar `git -C C:\DEV\WMS_LARAVEL_PORTATIL worktree list` y localizar el checkout que usa codex/ubika-u01; inspeccionar allí `git status --short`, `git log -5 --oneline` y `git diff --stat` antes de cambiar nada.
+
+### Prompt autónomo de continuación
+
+DEC-001: identifica CASA (`D:\dev\WMS_LARAVEL`) o TRABAJO (`C:\DEV\WMS_LARAVEL_PORTATIL`) y el origen de cualquier worktree. Lee AGENTS.md, SESSION_LOG.md, memory/projects/ubika-maximo.md, el plan maestro y este informe vivo. Comprueba estado, remoto, rama, HEAD, worktrees y `git fetch origin`; compara con main y Forge. Conserva todos los cambios ajenos.
+
+DEC-002 reforzada: reutiliza este informe vivo, publica control inicial antes de código, actualiza después de cada avance y como máximo cada diez minutos efectivos cuando sea posible; publica antes de suites, builds, revisiones largas y despliegues. Incluye hora de Madrid, área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios no publicados, bloqueos, primera acción y prompt. Guarda parciales en desarrollo, nunca en main ni producción. Reserva recursos para el relevo sin depender de un aviso de límite.
+
+Continúa U01, no la reinicies. En CASA se comprobó que origin/main era 125f857 y que el único commit de Administración en codex/ubika-u01 era c1f973a, exclusivamente documental. Faltan los cambios técnicos comunicados desde TRABAJO. Primero, desde TRABAJO, ejecuta `git -C C:\DEV\WMS_LARAVEL_PORTATIL worktree list`; localiza el checkout aislado U01 y revisa estado, diff, commits locales y capturas. No hagas reset, clean, force push ni pull con el árbol sucio. Conserva los seis archivos de correo/pruebas de la carpeta principal. Revisa y añade solo rutas U01 explícitas; excluye .env, secretos, datos reales, dependencias y artefactos sensibles. Guarda la implementación parcial en un commit seguro en la rama de desarrollo ANTES de integrar el control documental nuevo de CASA. Haz fetch, compara ambas puntas e integra mediante merge normal los controles de origin/codex/ubika-u01, conservando ambas historias y resolviendo solo conflictos documentales comprendidos. Publica con push normal a esa misma rama y verifica el SHA remoto; si el push es rechazado, vuelve a comparar, nunca fuerces. Publica también resultados y capturas saneadas disponibles. No declares perdidos los archivos no localizados ni los reconstruyas por suposición.
+
+Una vez recuperados, continúa U01.1–U01.5 según plan: componentes/modelos, menú por roles, conservación de accesos, cabecera/filtros y aplicación a dashboard/entradas/pedidos. Preserva reglas operativas y aislamiento. Valida AC01/AC14, estilos, contraste, 390 px, Escape/foco y los cuatro tamaños pedidos. Publica control antes de php artisan test y npm run build; registra pruebas, comprobaciones, duración y base. Integra en main y despliega por GitHub → Forge solo con criterios satisfechos; verifica SHA, salud, migraciones, colas, scheduler y pantallas autorizadas. Forge requiere sesión autenticada en CASA. Actualiza documentación y entrega informe completo. No repetir U00 ni iniciar U02.
+
 ## Punto de control 1 · 12/12/2026
 
 Estado en análisis. Ninguna tarea U01 cerrada. U00 sigue cerrada. Base 125f857ffa18744124b84d6d2d929e40743a4784, GitHub main cotejado y sin commits posteriores. Forge requiere nueva consulta al inicio de U01. Última evidencia histórica 85616140 Deployed.
@@ -22,3 +48,41 @@ Regresiones de navegación y roles con el nuevo UbikaNavigationTest. 36 pruebas,
 Entorno ficticio de capturas disponible solo en 127.0.0.1:8011. SQLite independiente en storage/app/private/u01-visual.sqlite. Docker MySQL de U00 está apagado. No se arrancó ni se modificó producción. Capturas iniciales de dashboard, entradas y pedidos observadas en la sesión. Exportación de evidencia visual persistente pendiente.
 Pendiente. Suite general, validación responsive y teclado completa, pantallas modelo Hoy/pedidos/ficha/PDA, documentación individual U01.1–U01.5 y filtros, revisión del diff, publicación e inspección de producción. Ninguna tarea U01 se da por cerrada.
 Primera acción al retomar. Revisar este checkpoint y Git, ejecutar o recoger la suite pendiente y comprobar el diseño en el servidor ficticio. Evitar duplicar cambios existentes. No repetir U00 ni iniciar U02.
+
+## Punto de control 3 · 12/12/2026 21:30 Madrid · Cierre bloqueado en CASA
+
+Almacén / Jorge / CASA; U01.1–U01.5 en recuperación, no cerradas. Commit local de control 2: `d7261bb1fb25ba4baca5bde2a674bd00d0804537`. El push HTTPS fue rechazado con 403 para la cuenta local JorgeMongeES. No se modifican credenciales. El conector GitHub está autenticado como maximoslu; se usa para publicar el mismo contenido documental sobre c1f973a con actualización normal de referencia y comprobación de concurrencia. El commit local se conserva en una rama de respaldo si el conector genera otro SHA. Comprobar el último commit remoto antes de retomar. Archivos modificados: los mismos siete documentos del control 2. Ningún código de aplicación, ruta, permiso, migración ni dato comercial modificado.
+
+Comprobaciones nuevas: GET de `https://wms.maximosl.com/login` y `/up` devuelve HTTP 200. No demuestra el SHA desplegado, migraciones, colas, scheduler ni pantallas autenticadas: siguen sin verificar. Forge redirige a Sign in. `git diff --check` correcto. No hay suite/build U01 ejecutados en CASA; falta recuperar su código. No se repiten pruebas históricas de U00 sobre una versión idéntica.
+
+### Estado individual, matriz de pantallas y aceptación U01
+
+| Tarea | Estado | Recuperado / añadido en CASA | Evidencia y pendiente |
+|---|---|---|---|
+| U01.1 componentes | Bloqueada, no acreditada | Plan y control inicial; ninguna implementación | Recuperar CSS/layout/componentes y modelos Hoy/pedidos/ficha/PDA; verificar prioridad y comparación visual |
+| U01.2 menú | Bloqueada, no acreditada | Mapa objetivo documentado; ninguna implementación | Recuperar configuración/navegación; comprobar roles, activos, submenús, móvil y teclado |
+| U01.3 accesos | Pendiente de comprobación | Base existente intacta | Recuperar correspondencia menú anterior/nuevo y validar bookings, calendario, DECA, importadores y resto de accesos |
+| U01.4 cabecera/filtros | Bloqueada, no acreditada | Requisitos conservados | Recuperar cambios de cabecera/avisos/filtros; validar persistencia, perfil y cierre de sesión |
+| U01.5 aplicación/visual | Bloqueada, no acreditada | Sin capturas publicadas recuperadas | Recuperar dashboard, entradas y pedidos; validar 1920×1080, 1366×768, 1024×768 y 390 px, Escape/foco y desbordamiento |
+
+La matriz canónica de pantallas y los 18 casos siguen en U00.5 de UBIKA_U00_BASE_COMPROBADA_2026-12-09.md. Esta tabla registra únicamente el estado U01: no cambia el cierre histórico U00. AC01 y AC14 del rediseño siguen pendientes de pruebas sobre el código recuperado. Las funciones futuras siguen siendo referencias de diseño. Validación automática U01 nueva: ninguna; validación visual Codex nueva: ninguna; validación humana: pendiente. No se concede ni oculta ninguna operación porque no se cambia código.
+
+### Archivos candidatos a recuperar en TRABAJO (no es un inventario comprobado)
+
+Revisar el diff real y archivos no seguidos del worktree U01; por los avances comunicados podrían afectar `config/wms.php`, `app/Support/WmsNavigation.php`, `resources/css/app.css`, `resources/js/app.js`, `resources/views/layouts/dashboard.blade.php`, componentes, vistas de dashboard/entradas/pedidos y pruebas de navegación/roles. Buscar también sus capturas y salida de suite/build en ese checkout. Esta lista orienta la búsqueda, no autoriza añadir archivos sin revisar ni demuestra dónde existen cambios.
+
+### Publicación, copia compartible y recuperación
+
+Maestro revisión 3.4; plan técnico revisión 8. Copia compartible accesible: `C:\Users\jorge\Mi unidad\MAXIMO\WEB\MAXIMO_WMS_Plan_Ubika_2026-12-12.md`. Se contrastó íntegramente con la copia versionada: era revisión 3.3, solo le faltaba DEC-002 de Administración; no tenía aportaciones exclusivas. Actualizarla con revisión 3.4 y comprobar igualdad SHA-256. La sincronización efectiva al dispositivo TRABAJO no puede acreditarse desde CASA.
+
+No se publica en main ni se despliega U01 incompleta. Recuperación de esta sesión: solo documentación; cualquier rectificación se hará por nuevo commit en desarrollo, sin reset/force push. Para el despliegue futuro, documentar reversión al SHA productivo comprobado antes de publicar; hoy no se acredita un SHA actual de Forge. Estado global: 5 completadas / 86 pendientes / 1 entrega cerrada de 16. U01 no cerrada; U02 no iniciada.
+
+Primera acción y prompt autónomo: los del control 2 permanecen vigentes. La recuperación de archivos se debe realizar primero desde TRABAJO; una vez publicados se podrá continuar desde cualquiera de los equipos. No repetir U00, no reconstruir a ciegas ni incorporar correo. Motivo de parada: implementación ausente del remoto y equipo TRABAJO inaccesible, no agotamiento de recursos. Pendiente comprobar publicación del conector y sincronización local antes del informe final.
+
+## Verificación del control 3 · 12/12/2026 21:31 Madrid
+
+Publicación confirmada por el conector GitHub: `1431015c55b2cf4a45e90538843587f61e45407a` en `codex/ubika-u01`, descendiente de c1f973a, sin force push. Árbol idéntico al commit local bbe359f: `4ca74bfb26b6580a9b994d2788105d2e2e2bf398`. Fetch y diff íntegro sin diferencias. Main continúa en `125f857ffa18744124b84d6d2d929e40743a4784`; no se ha desplegado. Copia compartible 3.4 actualizada en la ruta CASA indicada y SHA-256 idéntico al archivo versionado; llegada al otro dispositivo sin verificar.
+
+La rama local `codex/ubika-u01` vuelve a seguir exactamente origin/codex/ubika-u01. Los commits locales d7261bb y bbe359f se conservan en `codex/u01-casa-checkpoint`; son respaldo documental de contenido ya publicado, no trabajo funcional pendiente. Ambos checkouts limpios; principal CASA permanece en 59c25eb. `git diff --check` correcto. Los siete archivos son exclusivamente Markdown, sin cambios de código ni migraciones. Esta nota completa la verificación que estaba pendiente al redactar el control 3 y se publica también en la misma rama. Para el SHA final de la nota consultar HEAD remoto o `git log -1 -- docs/research/UBIKA_U01_DISENO_2026-12-12.md`.
+
+Bloqueo y primera acción sin cambios: recuperar y publicar el diff real y las capturas del worktree U01 en TRABAJO usando el prompt autónomo del control 2. U01.1–U01.5 no acreditadas; U02 no iniciada. No quedan cambios de contenido exclusivamente en CASA tras publicar esta nota; el respaldo local tiene SHAs distintos porque el conector creó el commit publicado. Forge requiere autenticación y su estado interno continúa sin verificar. No hay un despliegue nuevo que revertir.

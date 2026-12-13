@@ -1,9 +1,9 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-**Edición compartida del 12 de diciembre de 2026 · Revisión 3.3 · Administración y Almacén · España peninsular**
+**Edición compartida del 12 de diciembre de 2026 · Revisión 3.4 · Administración y Almacén · España peninsular**
 16 entregas · 91 tareas principales · 5 asuntos de mantenimiento de U00 · 18 casos de aceptación
 
-> **U00 cerrada el 12/12/2026.** Las cinco tareas base y los cinco puntos de mantenimiento están completos. U01–U15 siguen sin iniciar. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
+> **U00 cerrada el 12/12/2026.** Las cinco tareas base y los cinco puntos de mantenimiento están completos. U01 está autorizada y bloqueada por trabajo técnico de TRABAJO sin publicar; U02–U15 siguen sin iniciar. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
 
 ## Cómo usar esta fuente en ChatGPT
 
@@ -25,7 +25,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | Código | Entrega | Requiere | Jornadas estimadas | Completadas / total | Estado al 12/12 |
 |---|---|---|---:|---:|---|
 | U00 | Base comprobada y definición operativa | — | 2–4 | 5 / 5 | Cerrada y verificada |
-| U01 | Diseño y navegación | U00 | 3–5 | 0 / 5 | Sin iniciar. Esperar petición expresa en otro chat |
+| U01 | Diseño y navegación | U00 | 3–5 | 0 / 5 | En recuperación; pendiente de código de TRABAJO |
 | U02 | Buscador, tablas y panel Hoy | U01 | 4–7 | 0 / 5 | Pendiente |
 | U03 | Identidad física, lotes y reservas | U00; antes de activar la PDA | 8–14 | 0 / 6 | Pendiente |
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
@@ -140,7 +140,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U01 · Replicar la organización visual
 
-**Requisito previo cumplido.** U00 está cerrada. Esperar una petición expresa de Jorge en un nuevo chat para comenzar U01.
+**U00 cerrada y U01 autorizada.** Recuperar primero los cambios técnicos de TRABAJO; no duplicarlos.
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
@@ -616,3 +616,12 @@ Regresiones de navegación y roles con el nuevo UbikaNavigationTest. 36 pruebas,
 Entorno ficticio de capturas disponible solo en 127.0.0.1:8011. SQLite independiente en storage/app/private/u01-visual.sqlite. Docker MySQL de U00 está apagado. No se arrancó ni se modificó producción. Capturas iniciales de dashboard, entradas y pedidos observadas en la sesión. Exportación de evidencia visual persistente pendiente.
 Pendiente. Suite general, validación responsive y teclado completa, pantallas modelo Hoy/pedidos/ficha/PDA, documentación individual U01.1–U01.5 y filtros, revisión del diff, publicación e inspección de producción. Ninguna tarea U01 se da por cerrada.
 Primera acción al retomar. Revisar este checkpoint y Git, ejecutar o recoger la suite pendiente y comprobar el diseño en el servidor ficticio. Evitar duplicar cambios existentes. No repetir U00 ni iniciar U02.
+
+## Control vigente y DEC-002 reforzada · Almacén / CASA · 12/12/2026 21:27 Madrid
+
+U01 autorizada y en recuperación; ninguna tarea U01 cerrada. origin/main está en `125f857`; el único commit de Administración en `codex/ubika-u01` es `c1f973a`, solo siete documentos. No están publicados los cambios técnicos ni capturas comunicados; su ubicación actual en TRABAJO está sin verificar. No duplicar implementación. CASA principal limpia en `59c25eb`, 18 commits detrás; worktree aislado `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`. Forge pide autenticación: estado actual sin verificar. No se toca producción ni se reabre U00. Se conservan 5/91 tareas cerradas, 86 pendientes y 1/16 entregas cerradas; los 16 criterios de cierre y 18 casos siguen intactos.
+
+DEC-002 reforzada: reutilizar `docs/research/UBIKA_U01_DISENO_2026-12-12.md` como informe vivo y resumen compartido. Publicar control inicial antes de código; actualizar tras avances y máximo diez minutos efectivos cuando sea posible; publicar antes de pruebas prolongadas, builds, revisiones extensas y despliegues. Cada control incluye fecha/hora Madrid, usuario/área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios no publicados, bloqueos, primera acción y prompt autónomo DEC-001 + DEC-002. Reservar recursos para guardar/publicar sin esperar avisos; parciales solo en desarrollo, nunca incompletos en main ni producción. Norma permanente completa en AGENTS.md.
+
+Primera acción en TRABAJO: `git -C C:\DEV\WMS_LARAVEL_PORTATIL worktree list`; localizar el checkout U01, revisar/guardar cambios técnicos antes de integrar los controles de CASA y publicar mediante push normal a la misma rama. Seguir el prompt autónomo del informe vivo. No incorporar los seis archivos de correo/pruebas. Maestro revisión 3.4 y plan técnico revisión 8. Los estados anteriores de U01 sin iniciar son históricos y quedan sustituidos por este control. U02 no iniciada.
+**Actualización 21:30 Madrid.** Control 2 guardado localmente en d7261bb; push Git rechazado por permisos de la cuenta local. Publicación de continuidad por el conector GitHub autenticado como maximoslu, sin cambiar credenciales ni main. Login y /up de producción devuelven HTTP 200; estado interno y SHA de Forge sin verificar. El control 3 del informe vivo documenta las cinco tareas bloqueadas, AC01/AC14 pendientes y archivos candidatos de recuperación. No se ha modificado código ni ejecutado suite/build U01. Copia compartible localizada en CASA, revisión previa 3.3 sin aportaciones exclusivas; actualizar a 3.4 y cotejar hash. El prompt del control 2 sigue vigente.
