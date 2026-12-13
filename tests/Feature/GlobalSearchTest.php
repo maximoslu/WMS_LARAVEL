@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
+use App\Models\StockPallet;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -227,6 +228,59 @@ class GlobalSearchTest extends TestCase
 
         $this->getJson($url)->assertTooManyRequests()->assertHeader('Retry-After');
         $this->actingAs($this->user(Role::ALMACEN))->getJson($url)->assertOk();
+    }
+
+    public function test_item_results_are_ranked_and_client_variants_require_own_visible_stock(): void
+    {
+        [$own, $other] = Client::factory()->count(2)->create()->all();
+        $exact = Item::factory()->for($own)->create(['sku' => 'NEXO', 'description' => 'Artículo propio', 'lot' => 'VAR-01', 'lot_key' => 'VAR-01']);
+        $partial = Item::factory()->for($own)->create(['sku' => 'A-NEXO', 'description' => 'Coincidencia parcial']);
+        $foreign = Item::factory()->for($other)->create(['sku' => 'NEXO', 'description' => 'Artículo ajeno']);
+        Item::factory()->for($own)->create(['sku' => 'NEXO-OCULTO', 'description' => 'Sin stock']);
+        $this->pallet($exact, 'VAR-01');
+        $this->pallet($partial, 'VAR-02');
+        $this->pallet($foreign, 'VAR-01');
+
+        foreach ([[$own, ['NEXO', 'A-NEXO']], [$other, ['NEXO']]] as [$client, $labels]) {
+            $this->actingAs($this->user(Role::CLIENTE, $client));
+            $results = $this->resultsFor('items', 'NEXO');
+            $this->assertSame($labels, array_column($results, 'label'));
+            $this->get($results[0]['url'])->assertOk();
+        }
+
+        $this->actingAs($this->user(Role::CLIENTE, $own));
+        $this->assertStringContainsString('VAR-01', $this->resultsFor('items', 'NEXO')[0]['subtitle']);
+        $this->assertSame([], $this->resultsFor('items', 'Artículo ajeno'));
+        $this->assertSame([], $this->resultsFor('items', 'NEXO-OCULTO'));
+        $this->assertSame([], $this->resultsFor('items', 'INEXISTENTE'));
+
+        foreach (array_keys(self::internalRoles()) as $area) {
+            [$role] = self::internalRoles()[$area];
+            $this->actingAs($this->user($role));
+            $results = $this->resultsFor('items', 'NEXO');
+            $this->assertSame(['NEXO', 'NEXO', 'NEXO-OCULTO', 'A-NEXO'], array_column($results, 'label'));
+            $this->get($results[0]['url'])->assertOk();
+        }
+
+        for ($i = 1; $i <= 6; $i++) {
+            Item::factory()->for($own)->create(['sku' => 'NEXO-Z'.$i]);
+        }
+        $this->assertCount(5, $this->resultsFor('items', 'NEXO'));
+
+        $this->actingAs($this->user(Role::CLIENTE));
+        $this->getJson(route('global-search.index', ['q' => 'NEXO']))->assertForbidden();
+    }
+
+    private function resultsFor(string $key, string $term): array
+    {
+        $response = $this->getJson(route('global-search.index', ['q' => $term]))->assertOk();
+
+        return collect($response->json('groups'))->firstWhere('key', $key)['results'] ?? [];
+    }
+
+    private function pallet(Item $item, string $lot): StockPallet
+    {
+        return StockPallet::factory()->for($item)->create(['client_id' => $item->client_id, 'lot' => $lot]);
     }
 
     private function user(string $role, ?Client $client = null, bool $active = true): User

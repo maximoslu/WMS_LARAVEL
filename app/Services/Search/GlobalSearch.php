@@ -9,13 +9,14 @@ use Illuminate\Support\Facades\Schema;
 
 class GlobalSearch
 {
+    public function __construct(private readonly ItemSearch $items) {}
+
     public function groups(string $term, ?int $clientId): array
     {
-        $orders = $this->orders($term, $clientId);
-
-        return $orders === [] ? [] : [
-            ['key' => 'orders', 'label' => 'Pedidos', 'results' => $orders],
-        ];
+        return array_values(array_filter([
+            ['key' => 'items', 'label' => 'Artículos y variantes', 'results' => $this->items->results($term, $clientId)],
+            ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
+        ], fn (array $group): bool => $group['results'] !== []));
     }
 
     private function orders(string $term, ?int $clientId): array
