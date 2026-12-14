@@ -4,6 +4,8 @@
 
 [Informe vivo y relevo de U02.4](UBIKA_U02_4_FICHA_PEDIDO.md)
 
+Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
+
 ## U02.3 · Cerrada · 14/12/2026 08:52 Madrid · Administración / TRABAJO
 
 Panel Hoy desplegado y verificado. Main fab0b6d, Forge 85696959. Avance 13/91 tareas (14,29 %) y 2/16 entregas cerradas. Suite 1.082 pruebas y 7.581 aserciones; MySQL 8.4 y Vite correctos. Los asuntos históricos de colas, alias Forge y exportadores SQL continúan en seguimiento. [Evidencia y relevo](UBIKA_U02_3_PANEL_HOY.md). U02.4 queda para otro encargo.
@@ -26,19 +28,13 @@ Buscador desplegado y operativo en main 16efe817, Forge 85691207. Se abrió por 
 
 El [control 49 de U02.1](UBIKA_U02_1_BUSCADOR_GLOBAL.md) cierra la sesión de Almacén en CASA. Buscador global sin desplegar. Main b0628fe y Forge 85646756 conservados; candidata independiente 16efe817 verificada. Antes de integrar, Administración debe cerrar la privacidad del alias Forge y de los exportadores SQL. Se conservan todas las evidencias. Avance 10/91 tareas y 2/16 entregas; U02.2 pendiente.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
 
 U01 cerrada y verificada el 13/12/2026 a las 09:18 de Madrid. GitHub main y release activa de Forge en `7cc66e0267e4ce6ff203b6b8e4f07673c894aa28`. Despliegue automático [85638613](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85638613) correcto en 52 s. Hoy, Entradas y Pedidos cargaron con U01 en sesión autorizada de lectura. /up y /login HTTP 200, 75 migraciones aplicadas, 0 pendientes, 0 trabajos pendientes o fallidos, worker activo y scheduler instalado con cinco tareas. U01.1–U01.5 cerradas. Avance global 10/91 tareas y 2/16 entregas cerradas (10,99 % por tareas). U02 sin iniciar. El [informe vivo de U01](UBIKA_U01_DISENO_2026-12-12.md) recoge preparación, reversión y verificación productiva. Los controles anteriores se conservan como historial.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 
 Fecha inicial 09/12/2026 · Revisión 10 del 13/12/2026 · U00 y U01 cerradas · 10 de 91 tareas terminadas; U02–U15 pendientes
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 
@@ -48,11 +44,7 @@ Consultar el [plan maestro](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md), la [memo
 
 Reproducir con el mayor grado práctico de similitud la organización de pantallas, facilidad de uso y capacidades observadas de Ubika, mediante implementación propia sobre MAXIMO. Mantener Laravel, MySQL, Forge y las particularidades operativas existentes. Todo en español; el multidioma queda excluido.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 La referencia visual se aplicará a oficina, portal y PDA: lateral permanente, buscador superior, panel del día, pestañas por estado, tablas consistentes y tareas guiadas. La marca y los contenidos serán de MAXIMO. El funcionamiento interno de Ubika que no se pudo comprobar se considera requisito objetivo por validar, no funcionalidad demostrada.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Cada entrega tiene un código `U00`–`U15`. Sus tareas se pueden ejecutar individualmente: `U03.2`, por ejemplo. Una casilla marcada significa que existe evidencia de cierre; redactar el plan no marca las mejoras como terminadas.
 
@@ -60,13 +52,9 @@ Cada entrega tiene un código `U00`–`U15`. Sus tareas se pueden ejecutar indiv
 
 Los documentos de definición se cierran cuando están guardados y verificables. Las reglas que afecten a existencias se activarán gradualmente por cliente/proceso, después de reconciliar datos. Los avances visuales y los nuevos módulos se desplegarán en entregas utilizables.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## Orden, dependencias y esfuerzo inicial
 
 Estimaciones propias de planificación, no compromisos de fecha. Son jornadas efectivas de ingeniería con comprobaciones de cada entrega, para una persona dedicada y con programación asistida. No equivalen al tiempo de una sesión del asistente. Excluyen esperas de terceros, cambios de alcance y carga manual de datos. Se recalibrarán tras U02 y tras el primer piloto completo U06.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 | Orden | Entrega | Requiere | Jornadas estimadas |
 |---|---|---|---:|
@@ -97,8 +85,6 @@ Hitos de uso:
 - **Tras U15:** alcance avanzado validado, incluidos flujos, nave y planificación.
 
 El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dependencias permiten adelantar un bloque cuando convenga; no autorizan cambios simultáneos incompatibles sobre el mismo inventario.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ## U00 · Preparar una base comprobada
 
@@ -264,8 +250,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Este catálogo es alcance a construir y verificar. Una integración genérica, un logo o una etiqueta de prueba no demuestran compatibilidad con todos los servicios de una marca. Cada conexión tendrá ticket, acceso de pruebas, contrato y estimación propios. El producto central no espera a terminar todo el catálogo.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 **Cierre de cada conector:** creación y anulación probadas, stock conciliado, reintentos sin duplicados y recuperación tras caída externa. Sin credenciales disponibles puede cerrarse la implementación de pruebas, pero la validación real seguirá pendiente y visible.
 
 ## U11 · Flujos avanzados y reposición
@@ -346,13 +330,9 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Las comprobaciones de producción serán de lectura o acciones controladas necesarias para validar el cambio, sin inventar operaciones de negocio ni enviar comunicaciones de prueba a destinatarios reales. Un cambio visual no exige crear pruebas que se limiten a reflejar CSS; los módulos y reglas de negocio sí deben tener pruebas útiles.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## Información que se resolverá cuando llegue su bloque
 
 La falta de estos datos no impide comenzar U00–U02. Cada dato condiciona solo las tareas que lo necesitan.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 | Dato | Momento necesario | Cómo resolverlo |
 |---|---|---|
@@ -384,18 +364,12 @@ Aplicar la norma completa de AGENTS.md y del plan maestro. Registrar cada avance
 
 U01 autorizada y en recuperación; ninguna tarea U01 cerrada. origin/main está en `125f857`; el único commit de Administración en `codex/ubika-u01` es `c1f973a`, solo siete documentos. No están publicados los cambios técnicos ni capturas comunicados; su ubicación actual en TRABAJO está sin verificar. No duplicar implementación. CASA principal limpia en `59c25eb`, 18 commits detrás; worktree aislado `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`. Forge pide autenticación: estado actual sin verificar. No se toca producción ni se reabre U00. Se conservan 5/91 tareas cerradas, 86 pendientes y 1/16 entregas cerradas; los 16 criterios de cierre y 18 casos siguen intactos.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 DEC-002 reforzada: reutilizar `docs/research/UBIKA_U01_DISENO_2026-12-12.md` como informe vivo y resumen compartido. Publicar control inicial antes de código; actualizar tras avances y máximo diez minutos efectivos cuando sea posible; publicar antes de pruebas prolongadas, builds, revisiones extensas y despliegues. Cada control incluye fecha/hora Madrid, usuario/área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios no publicados, bloqueos, primera acción y prompt autónomo DEC-001 + DEC-002. Reservar recursos para guardar/publicar sin esperar avisos; parciales solo en desarrollo, nunca incompletos en main ni producción. Norma permanente completa en AGENTS.md.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Primera acción en TRABAJO: `git -C C:\DEV\WMS_LARAVEL_PORTATIL worktree list`; localizar el checkout U01, revisar/guardar cambios técnicos antes de integrar los controles de CASA y publicar mediante push normal a la misma rama. Seguir el prompt autónomo del informe vivo. No incorporar los seis archivos de correo/pruebas. Maestro revisión 3.4 y plan técnico revisión 8. Los estados anteriores de U01 sin iniciar son históricos y quedan sustituidos por este control. U02 no iniciada.
 ## U02.1-B · 13/12/2026 · Administración / TRABAJO
 
 Endpoint autenticado GET /busqueda-global y proveedor Pedidos implementados en desarrollo. Pruebas focalizadas en c505712, 27 correctas y 263 aserciones en SQLite en memoria con datos ficticios. La empresa se toma de la cuenta autenticada y se aplica en SQL. INC-002 sigue intacta. U02.1 sigue abierta por proveedores restantes, interfaz y validación de cierre. U02.2 sigue pendiente. Detalle y relevo en el control 11 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ## U02.1-C · 13/12/2026 · Administración / TRABAJO
 
@@ -405,16 +379,10 @@ Cinco proveedores publicados y validados en desarrollo: Artículos y variantes, 
 
 Diálogo de búsqueda integrado en la cabecera U01 y validado en desarrollo. Cuatro perfiles ficticios, escritorio y móvil 390 × 844, teclado, retorno del foco, menú U01 y navegación a un pedido autorizados. 68 pruebas y 739 aserciones, Vite 67 módulos. Capturas ficticias en docs/research/evidencias-u02. Consultar control 25 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.1-E pendiente, U02.2 sin iniciar.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## U02.1-E · 13/12/2026 · Administración / TRABAJO
 
 Aceptación parcial, bloqueada para integración. MySQL 8.4.13 verifica compatibilidad, AC01/AC14 y 70 pruebas/750 aserciones. POST con CSRF evita registrar q en la URL y los errores SQL se sanean. Navegador valida errores, caída de red y respuesta tardía. Con 19.208 líneas de pedido el perfil Cliente supera 250 ms, p95 máxima 3.496,78 ms. Falta estabilizar el plan y verificar el tratamiento de cuerpos y trazas en la infraestructura. Control 30 y matriz de aceptación en docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.2 sigue pendiente.
 
 U02.2 · 14/12/2026 · Implementación publicada en codex/ubika-u02-2. Validación inicial SQLite superada. El control vivo de tablas y filtros recoge evidencias y continuación MySQL/navegador. Avance formal 11/91 hasta completar validación y despliegue.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 U02.3 en desarrollo en codex/ubika-u02-3. El panel Hoy y sus filtros se publican antes de contrastar cifras, perfiles, navegador y producción. Avance formal 12/91. Véase el informe vivo de U02.3.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).

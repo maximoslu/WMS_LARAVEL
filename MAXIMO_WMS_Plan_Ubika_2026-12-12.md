@@ -4,6 +4,8 @@
 
 [Informe vivo y relevo de U02.4](docs/research/UBIKA_U02_4_FICHA_PEDIDO.md)
 
+Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
+
 ## U02.3 · Cerrada · 14/12/2026 08:52 Madrid · Administración / TRABAJO
 
 Panel Hoy desplegado y verificado. Main fab0b6d, Forge 85696959. Avance 13/91 tareas (14,29 %) y 2/16 entregas cerradas. Suite 1.082 pruebas y 7.581 aserciones; MySQL 8.4 y Vite correctos. Los asuntos históricos de colas, alias Forge y exportadores SQL continúan en seguimiento. [Evidencia y relevo](docs/research/UBIKA_U02_3_PANEL_HOY.md). U02.4 queda para otro encargo.
@@ -26,21 +28,15 @@ Buscador desplegado y operativo en main 16efe817, Forge 85691207. Se abrió por 
 
 El [control 49 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) cierra la sesión de Almacén en CASA. Buscador global sin desplegar. Main b0628fe y Forge 85646756 conservados; candidata independiente 16efe817 verificada. Antes de integrar, Administración debe cerrar la privacidad del alias Forge y de los exportadores SQL. Se conservan todas las evidencias. Avance 10/91 tareas y 2/16 entregas; U02.2 pendiente.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 
 ## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
 
 U01 cerrada y verificada el 13/12/2026 a las 09:18 de Madrid. GitHub main y release activa de Forge en `7cc66e0267e4ce6ff203b6b8e4f07673c894aa28`. Despliegue automático [85638613](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85638613) correcto en 52 s. Hoy, Entradas y Pedidos cargaron con U01 en sesión autorizada de lectura. /up y /login HTTP 200, 75 migraciones aplicadas, 0 pendientes, 0 trabajos pendientes o fallidos, worker activo y scheduler instalado con cinco tareas. U01.1–U01.5 cerradas. Avance global 10/91 tareas y 2/16 entregas cerradas (10,99 % por tareas). U02 sin iniciar. El [informe vivo de U01](docs/research/UBIKA_U01_DISENO_2026-12-12.md) recoge preparación, reversión y verificación productiva. Los controles anteriores se conservan como historial.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 
 ## Control histórico 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 
 Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Control 6 acredita en TRABAJO 1.053 pruebas / 7.048 comprobaciones / 80,84 s, SQLite en memoria, y build 65 módulos / 6,02 s sobre base 2607c76. Logs completos y capturas no están versionados ni disponibles en CASA; evidencia recuperada es el resumen persistente. f2ecd8e añade únicamente flex: 0 0 auto a métricas hasta 640 px, además de documentación: build y comprobación móvil posteriores siguen sin acreditar. U01.1–U01.5 parciales, ninguna cerrada. Forge actual en CASA redirige a Sign in; último estado documentado por Administración: 85616140 Deployed / 125f857. No confundirlo con consulta actual.
 
@@ -50,28 +46,16 @@ Siguiente bloque acotado: comprobar entorno ficticio, publicar control y ejecuta
 ## Control histórico 4 · 13/12/2026 07:57 Madrid · Administración / TRABAJO
 
 INC-001 resuelta. Worktree localizado en C:/Users/jorge/.codex/worktrees/ubika-u01/WMS_LARAVEL, rama codex/ubika-u01. Recuperación local 2822f20d22b8a74d464ca4b7ff862d0be6109a6c. Merge normal con dec5a49 de CASA, preservando ambas historias y registros completos, publicado en 3cf6f93a42791afca42677d2bb1cdf6f105dbce2. SHA remoto comprobado con git ls-remote. Main permanece en 125f857. Ningún despliegue nuevo. Forge actual pendiente de consulta, última evidencia 85616140.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Recuperados 13 archivos de U01, incluidos config/wms.php, resources/css/u01.css, resources/js/app.js, resources/views/layouts/dashboard.blade.php, resources/views/dashboard/index.blade.php, vite.config.js, tests/Feature/UbikaNavigationTest.php, modelos HTML y sistema visual. Todos publicados. Documentos de CASA conservados por merge. Los seis archivos ajenos conservan SHA-256. CASA local no se ha inspeccionado desde TRABAJO.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Capturas previas y posteriores se observaron en el chat del 12/12, pero no se encontraron archivos de capturas versionados en docs ni exportados en storage. No se declaran perdidas, exportación persistente pendiente. Resultado focalizado recuperado del chat, 36 pruebas y 317 comprobaciones. Builds observados correctos. Cache PHPUnit modificada el 12/12 20:34, con dos defectos en ClientGoodsReceiptDocumentTest y DecaModuleTest. No sustituye una salida completa. Hay que reproducirlos y contrastarlos con la reorganización de secciones.
 Estado U01.1–U01.5 parcial, ninguna cerrada. Suite final, revisión visual completa en cuatro tamaños, capturas persistentes, etiquetas accesibles de perfil/salir en móvil, revisión de diff, despliegue y verificación pendientes. U00 cerrada. U02 sin iniciar.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Primera acción exacta. Consultar Forge, reproducir los dos defectos de PHPUnit sobre el commit publicado y verificar si responden al nuevo mapa o a una pérdida de acceso. Publicar cada corrección antes de pruebas prolongadas. El servidor ficticio 8011 no está activo al reanudar, reiniciar desde el entorno independiente existente sin regenerar datos ni tocar .env.
 La falta de créditos interrumpió la sesión anterior antes de publicar el código. Las comprobaciones y la publicación autorizada han vuelto a funcionar en esta sesión.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ### Prompt del control 4
 
 DEC-001. Identifica CASA o TRABAJO y el origen del worktree, lee AGENTS.md, memoria, maestro e informe vivo. Comprueba status, remoto, rama, HEAD y fetch, contrasta main y Forge. Conserva todos los cambios ajenos y evita trabajar sobre la carpeta principal atrasada.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 DEC-002 reforzada. Publica el punto de control antes de nuevas modificaciones y cada avance técnico significativo, como máximo cada diez minutos efectivos cuando sea posible. Publica antes de suites, builds, comprobaciones prolongadas y despliegues. Mantén informe vivo, memoria, SESSION_LOG.md y resumen compartido actualizados con hora, área/equipo, rama/commit, archivos, pruebas, pendientes y primera acción. Reserva recursos para el relevo. Parciales solo en desarrollo, nunca en main ni producción.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Continúa U01.1–U01.5 en codex/ubika-u01. INC-001 ya está resuelta por 2822f20 y merge 3cf6f93 con CASA dec5a49. No reinicies ni reconstruyas código. Revisa el último control antes de actuar. Reproduce los defectos cacheados, revisa accesibilidad móvil y completa capturas y validación de 1920, 1366, 1024 y 390 px con datos ficticios. Publica antes de la suite general y build, registra resultados persistentes. Integra en main y despliega solo con aceptación satisfecha y verifica Forge. Conserva U00 cerrada y seis archivos ajenos. No iniciar U02.
 
 
@@ -84,8 +68,6 @@ Continúa U01.1–U01.5 en codex/ubika-u01. INC-001 ya está resuelta por 2822f2
 
 Este archivo reúne el plan detallado, sus criterios de cierre y el estado comunicado por Codex. Se puede consultar desde cualquiera de los dos equipos sin abrir las conversaciones anteriores. El índice de entregas permite identificar las dependencias de cada fase. Para encontrar una tarea concreta, buscar su código completo, por ejemplo `U03.5`.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 - **Administración** valida pedidos, clientes, permisos, documentos, servicios, facturación, costes e integraciones.
 - **Almacén** valida la operación física, el escaneo, las unidades, la ubicación, la preparación, el conteo, la carga y las incidencias.
 - **ChatGPT** mantiene el índice en el hilo maestro, recoge las decisiones de ambas áreas y redacta el encargo para Codex que se le solicite.
@@ -93,17 +75,11 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 El hilo maestro de WMS concentra los acuerdos y resultados. Las conversaciones de detalle pueden mantenerse dentro del mismo proyecto. Al terminar, llevar al hilo maestro el informe de retorno del final de este documento. Conservar una sola ejecución activa por tarea. Si dos personas han abierto conversaciones distintas, contrastar el último informe antes de enviar un segundo encargo.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 La fecha de esta edición es la referencia para comparar informes. El archivo subido no se actualiza al cambiar el código. Ante discrepancias, identificar la fecha, la tarea y la evidencia más reciente. Si falta un informe, solicitar solo el resumen que falte. No dar por leídas conversaciones privadas, archivos locales o paneles técnicos sin acceso.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ## Índice de las 16 entregas y dependencias
 
 Estimaciones propias de planificación, no compromisos de fecha. Son jornadas efectivas de ingeniería con comprobaciones de cada entrega, para una persona dedicada y con programación asistida. No equivalen al tiempo de una sesión del asistente. Excluyen esperas de terceros, cambios de alcance y carga manual de datos. Se recalibrarán tras U02 y tras el primer piloto completo U06.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 | Código | Entrega | Requiere | Jornadas estimadas | Completadas / total | Estado al 12/12 |
 |---|---|---|---:|---:|---|
@@ -136,8 +112,6 @@ Hitos de uso:
 
 El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dependencias permiten adelantar un bloque cuando convenga; no autorizan cambios simultáneos incompatibles sobre el mismo inventario.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## Estado y evidencias de cierre de U00
 
 **Avance al cierre de U00** · 5 de 91 completadas y 86 pendientes en ese momento. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
@@ -167,14 +141,10 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 La revisión 3.2 quedó publicada en `dfbd80b`, Forge `85615858` **Deployed**. El diagnóstico `15374896` de las 20:09 de Madrid confirmó 75 migraciones aplicadas, ninguna pendiente y cero trabajos pendientes o fallidos. El calendario `15374903` mostró las cinco tareas previstas. El acceso web y la página de salud respondieron, con el proceso de cola activo y el programador instalado cada minuto. El 12/12 se ejecutaron en el entorno aislado de TRABAJO la suite general con SQLite en memoria (1.050 pruebas superadas y 6.851 comprobaciones en 115,25 s) y el build de Vite (64 módulos, 7,68 s). No se repitieron la captura ni la restauración. Los seis archivos pendientes de correo y pruebas quedaron fuera de la publicación.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ### Control de cierre
 
 1. **Custodia de recuperación.** El 12/12/2026 Jorge confirmó que comprobó personalmente el acceso a la copia de la clave desde otro dispositivo, sin depender de TRABAJO. La coincidencia se comprobó localmente a las 19:59:43 de Madrid. La prueba en el otro dispositivo está acreditada por su declaración. Se conservó el intento anterior cancelado y se volvió a cotejar la huella de la copia cifrada.
 2. **Publicación documental.** Tras el despliegue `85596098`, el diagnóstico `15363643` de las 12:09 confirmó el mismo recuento de migraciones y colas. El informe de relevo recoge la verificación posterior de esta revisión.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 **Próximo paso.** Al cambiar entre CASA y TRABAJO, comprobar el estado local, actualizar las referencias de GitHub y cotejar el último commit compartido con Forge. Conservar los cambios pendientes. U01 solo se inicia por petición expresa de Jorge en otro chat. Mantener cerrados el laboratorio y el acceso SSH temporal. No repetir la captura.
 
@@ -187,8 +157,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Las rutas proceden del historial técnico del proyecto. Si se está usando una carpeta de trabajo aislada, comprobar su repositorio y rama antes de decidir dónde operar. El equipo y el rol son datos independientes. Ambas áreas pueden retomar el hilo desde cualquiera de los equipos.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 **Repositorio común** · `maximoslu/WMS_LARAVEL` · rama productiva `main` · Laravel, PHP y MySQL · despliegue por GitHub → Laravel Forge → VPS. La aplicación está en producción con operaciones reales.
 
 ### Protocolo de relevo
@@ -197,12 +165,8 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 1. **Antes de trabajar.** Indicar área, equipo, código de tarea y último informe conocido. Comprobar si otra persona ya está ejecutando esa tarea. Si existe un trabajo en curso, revisar su estado antes de duplicarlo.
 2. **En Codex.** Leer las instrucciones del proyecto, la memoria técnica y la última entrega disponible. Identificar carpeta, remoto, rama, commit y archivos pendientes. Actualizar las referencias remotas y comparar el estado de GitHub con Forge. Si la carpeta está atrasada o contiene trabajo ajeno, aislar el cambio en una rama de trabajo a partir de la base correcta. Evitar descartar cambios, sobrescribir carpetas o forzar sincronizaciones.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 3. **Si se cambia de ordenador a mitad de una tarea.** Compartir el trabajo revisado en una rama de desarrollo autorizada y registrar su nombre y commit. Mantener el trabajo parcial fuera de la rama productiva. Si solo existe en local, indicar «solo en casa» o «solo en trabajo» y qué falta transferir. El otro equipo puede analizar y validar lo que tenga disponible, sin recrear a ciegas los cambios ausentes.
 4. **Al retomar.** Confirmar que el commit indicado existe en el remoto y que la carpeta usada lo contiene. Verificar los servicios y la base de pruebas de ese equipo. Los entornos locales pueden tener datos distintos. Git transporta el código versionado y la documentación publicada. No traslada los cambios sin publicar, las bases locales, las claves ni los accesos del otro equipo.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 5. **Al terminar.** Devolver al hilo maestro el informe de retorno, con equipo de origen, estado y siguiente acción. Conservar los acuerdos en el proyecto WMS de ChatGPT. No hace falta exportar conversaciones a otros servicios.
 
 **Ejemplo de relevo actual** · «Estoy en CASA. Revisa el último informe de Administración y Almacén, comprueba los cambios locales, GitHub y Forge y confirma que puedo consultar el cierre de U00. Conserva los cambios de ambos equipos. No inicies U01».
@@ -213,15 +177,11 @@ Tomar [Ubika WMS](https://ubikawms.com/) como referencia para reproducir con el 
 
 La referencia visual se aplicará a oficina, portal y PDA: lateral permanente, buscador superior, panel del día, pestañas por estado, tablas consistentes y tareas guiadas. La marca y los contenidos serán de MAXIMO. El funcionamiento interno de Ubika que no se pudo comprobar se considera requisito objetivo por validar, no funcionalidad demostrada.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 Cada entrega tiene un código `U00`–`U15`. Sus tareas se pueden ejecutar individualmente: `U03.2`, por ejemplo. Una casilla marcada significa que existe evidencia de cierre; redactar el plan no marca las mejoras como terminadas.
 
 **Regla de cierre de una entrega de software:** implementación → pruebas apropiadas → revisión → GitHub → Forge → verificación en producción. La autorización de despliegue existente se aplica cuando se ejecute cada entrega. No se vuelve a pedir una aprobación genérica de despliegue. Los bloqueos reales se documentan; no se sustituye el despliegue por dejar código solo en local.
 
 Los documentos de definición se cierran cuando están guardados y verificables. Las reglas que afecten a existencias se activarán gradualmente por cliente/proceso, después de reconciliar datos. Los avances visuales y los nuevos módulos se desplegarán en entregas utilizables.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ## U00 · Preparar una base comprobada
 
@@ -236,8 +196,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 **Cierre:** entorno aislado utilizable, reconciliación de ejemplo reproducible, línea base de pruebas documentada y reglas de unidades/estados decididas. Las incidencias preexistentes se distinguen de las nuevas.
 
 La base se validó el 09/12/2026. La corrección de una aserción de prueba sobre el tipo devuelto por `SUM` en MySQL mantuvo las reglas productivas. Consultar el estado de U00 de esta edición para distinguir el ensayo inicial de la restauración real del 11/12.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ## U01 · Replicar la organización visual
 
@@ -378,8 +336,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Este catálogo es alcance a construir y verificar. Una integración genérica, un logo o una etiqueta de prueba no demuestran compatibilidad con todos los servicios de una marca. Cada conexión tendrá ticket, acceso de pruebas, contrato y estimación propios. El producto central no espera a terminar todo el catálogo.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 **Cierre de cada conector:** creación y anulación probadas, stock conciliado, reintentos sin duplicados y recuperación tras caída externa. Sin credenciales disponibles puede cerrarse la implementación de pruebas, pero la validación real seguirá pendiente y visible.
 
 ## U11 · Flujos avanzados y reposición
@@ -460,13 +416,9 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Las comprobaciones de producción serán de lectura o acciones controladas necesarias para validar el cambio, sin inventar operaciones de negocio ni enviar comunicaciones de prueba a destinatarios reales. Un cambio visual no exige crear pruebas que se limiten a reflejar CSS; los módulos y reglas de negocio sí deben tener pruebas útiles.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## Información que se resolverá cuando llegue su bloque
 
 La falta de estos datos no impide comenzar U00–U02. Cada dato condiciona solo las tareas que lo necesitan.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 | Dato | Momento necesario | Cómo resolverlo |
 |---|---|---|
@@ -483,8 +435,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 ## Anexo operativo · Procesos y permisos que deben conservarse
 
 La siguiente fotografía de la base procede del informe U00 del 9 de diciembre. Sirve para diseñar las regresiones. Verificar el estado vigente antes de modificar cada proceso.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 | Área | Comportamiento actual y puntos de conservación |
 |---|---|
@@ -512,8 +462,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Estas definiciones guían las siguientes entregas; no activan estados nuevos en U00.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 | Concepto | Definición acordada para el desarrollo | Momento / responsable |
 |---|---|---|
 | Existencia registrada | Mercancía contabilizada por cliente, artículo, lote, ubicación y estado; puede diferir del conteo real hasta resolver una incidencia | Confirmación de entrada, salida, ajuste o traslado mediante servicios transaccionales |
@@ -526,8 +474,6 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 | Cancelado/resto cerrado | No continuar la demanda pendiente; si hubo movimiento físico, resolverlo con reversión o circuito autorizado | No borrar el historial ni reponer automáticamente mercancía expedida |
 
 Unidad base: unidades enteras del artículo. Palé/caja son agrupaciones, no conversiones universales. Conservar la cantidad real de cada partida/asignación: dos palés del mismo artículo pueden contener unidades diferentes. `warehouse_pallets` representa el contador operativo de ocupación existente; no sustituirlo automáticamente por `full_pallets`. Un lote solo identifica dentro de su cliente/artículo. La matrícula individual y los futuros embalajes corresponden a U03.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ### Piloto y matriz de pantallas
 
@@ -554,8 +500,6 @@ Piloto técnico elegido: dos clientes ficticios con patrón alimentación/editor
 ### 18 casos de aceptación
 
 Los casos futuros se revisarán en su entrega. AC13 refleja la muestra inicial. La restauración integral posterior se detalla en el estado de U00.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 | ID | Resultado exigido | Evidencia U00 / ampliación |
 |---|---|---|
@@ -592,16 +536,12 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Identificar nuevas mejoras con `MEJ-001`, incidencias con `INC-001` y decisiones con `DEC-001`, usando el siguiente número libre de cada serie. Anotar fecha, área de origen, problema, propuesta, impacto en cada área, fase, prioridad, dependencias, responsable de validación, criterio de aceptación y estado. Si hay discrepancias, documentar las dos posiciones y el punto que necesita resolución.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 - **P0** · Incidencia crítica en producción. Atender antes de las nuevas entregas.
 - **P1** · Impide trabajar correctamente.
 - **P2** · Mejora operativa importante.
 - **P3** · Optimización o propuesta futura.
 
 Usar los estados pendiente, en análisis, en desarrollo, en pruebas, desplegado pendiente de validación, completado y verificado, o bloqueado. Registrar un bloqueo con su causa y la parte exacta que queda pendiente. Una tarea planificada, un encargo emitido o una prueba local no acreditan un despliegue.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ### Peticiones para el hilo maestro
 
@@ -626,55 +566,29 @@ Preparar un único prompt que incluya el código y texto de las tareas solicitad
 
 1. Consultar `AGENTS.md`, `memory/projects/ubika-maximo.md`, el plan técnico y el último informe. Contrastar el estado real de la copia local, GitHub y Forge. Señalar qué fuentes faltan y cualquier diferencia que cambie el alcance.
 2. Trabajar en una única entrega o subtarea por chat de Codex. Conservar los cambios de terceros. Proteger permisos, aislamiento multicliente, documentos, históricos, trazabilidad y particularidades de las operaciones existentes.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 3. Probar fuera de producción. Usar migraciones compatibles para la base de datos. Incluir pruebas de estados, errores y reglas nuevas. Para inventario, validar saldos, concurrencia y repetición con MySQL. Para cambios visuales, comprobar navegación, tamaños de pantalla y permisos. Describir cómo recuperar el estado anterior si el cambio falla.
 4. Publicar las modificaciones autorizadas por GitHub → Forge → servidor. Evitar la edición directa de producción. Confirmar commit, despliegue terminado y resultado pertinente en producción sin operaciones comerciales ficticias ni mensajes a destinatarios reales.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 5. Actualizar el plan técnico y la memoria con lo realmente verificado. Devolver el informe siguiente, identificando los límites de las pruebas y la siguiente acción concreta. Evitar credenciales, datos personales, rutas de custodia, claves y archivos de producción en el informe. Detenerse al concluir el alcance solicitado.
 
 ### Informe para pegar en el hilo maestro al finalizar o cambiar de ordenador
 
 ```text
 INICIO INFORME MAXIMO WMS
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Fecha y hora de Madrid · Área · Equipo de origen
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Entrega o tarea · Objetivo · Estado real
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Resumen de cambios y decisiones
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Tareas terminadas y evidencia de cada una
 Tareas pendientes, bloqueo y acción necesaria
 Pruebas, resultados y límites
 Migraciones, inventario y conciliación cuando proceda
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Rama y último commit disponible en GitHub
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Versión y estado de Forge · Verificaciones de producción
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Trabajo previo conservado · Cambios solo locales y equipo
 Validación de Administración · Pasos y resultado esperado
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Validación de Almacén · Pasos y resultado esperado
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Documentación actualizada y ubicación compartida o local
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Siguiente paso y equipo desde el que puede retomarse
 FIN INFORME MAXIMO WMS
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 ```
 
 Si un campo no corresponde, indicarlo. Si no se comprobó, escribir «sin verificar». ChatGPT debe tratar el informe como evidencia comunicada, compararlo con la tarea, registrar las diferencias y devolver el estado actualizado en el hilo maestro.
@@ -696,16 +610,10 @@ Se han integrado las 91 tareas y criterios del plan técnico del 09/12, revisió
 
 La continuidad entre Administración y Almacén, CASA y TRABAJO, cuentas y sesiones prevalece sobre intentar terminar una implementación con recursos insuficientes. Aplicar DEC-001 antes de modificar archivos.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 1. Controlar el contexto y los límites de uso que sean visibles. Reservar capacidad para guardar y documentar el estado y entregar el relevo. No afirmar que se conocen créditos o límites que la plataforma no expone.
 2. Después de cada avance significativo, actualizar el resumen compartido, SESSION_LOG.md, la memoria técnica y el registro de la entrega. Registrar trabajo realizado, archivos modificados, decisiones, pruebas, resultados, pendientes y primera acción del siguiente usuario.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 3. Ante proximidad conocida al límite de contexto, tokens, créditos o disponibilidad, detener nuevas modificaciones en un punto seguro y priorizar el relevo.
 4. Si el encargo queda interrumpido, guardar el trabajo, comprobar Git, identificar archivos y cambios pendientes, preservar íntegramente trabajos ajenos y publicar el avance parcial en una rama de desarrollo identificada cuando sea seguro y esté autorizado. Nunca incorporar código incompleto en main ni desplegarlo.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 5. Si no puede publicarse, indicar qué queda exclusivamente local, su carpeta exacta y cómo transferirlo. Actualizar los documentos de continuidad y generar el informe completo con la capacidad restante. Una interrupción no cierra la tarea.
 6. No declarar completado lo inconcluso, exigir al siguiente usuario que reconstruya por suposición, repetir operaciones acreditadas, publicar secretos o datos de producción, ni comenzar otra entrega automáticamente.
 7. Todo prompt de continuación comienza con DEC-001 e incorpora esta misma DEC-002. Dejar un prompt autónomo con el punto exacto de reanudación.
@@ -714,46 +622,24 @@ Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 INICIO INFORME DE RELEVO MAXIMO WMS
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 Fecha y hora de Madrid
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Usuario o área
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Equipo de origen CASA / TRABAJO
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Entrega y subtarea
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Motivo de interrupción
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ESTADO GENERAL
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 Objetivo original
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Trabajo completado, parcialmente completado y pendiente
 Criterios de aceptación satisfechos y pendientes
 
 ESTADO TÉCNICO
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 Carpeta utilizada y repositorio
 Rama de desarrollo y commit de partida
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Último commit local y último commit publicado
 Estado de GitHub y Forge
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Archivos modificados
 Cambios sin commit y sin publicar
 Trabajo disponible únicamente en local
@@ -765,19 +651,13 @@ Pruebas realizadas y resultados
 Pruebas pendientes y estado del build
 Errores detectados, limitaciones y riesgos pendientes
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 CONTINUIDAD
 
 Decisiones adoptadas y documentación actualizada
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Archivos que debe consultar el siguiente usuario
 Punto exacto donde se ha detenido el trabajo
 Primera acción del siguiente usuario
 Instrucciones para continuar
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Acciones que no deben repetirse
 Bloqueos reales
 
@@ -785,26 +665,14 @@ PROMPT DE CONTINUACIÓN
 
 Incluir un prompt autónomo que comience por el protocolo CASA/TRABAJO DEC-001 e incorpore DEC-002, con la tarea pendiente y su estado verificable.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 FIN INFORME DE RELEVO MAXIMO WMS
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 ## Punto de control 2 · 12/12/2026
 
 Forge cotejado al comenzar. 85616140 Deployed con 125f857, igual que main. DEC-002 publicada en rama de desarrollo en c1f973a.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Implementación provisional en config/wms.php, resources/views/layouts/dashboard.blade.php, resources/views/dashboard/index.blade.php, resources/css/u01.css, resources/js/app.js y vite.config.js. Se conservan 26 destinos con sus restricciones de rol. Navegación agrupada por trabajo real, salto a contenido y foco móvil. No hay migraciones ni cambios en cálculos, stock, correos o endpoints.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Regresiones de navegación y roles con el nuevo UbikaNavigationTest. 36 pruebas, 317 comprobaciones, 2,61 s, todas correctas en SQLite en memoria. Build Vite correcto. Detectada y corregida prioridad CSS antigua durante revisión visual.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Entorno ficticio de capturas disponible solo en 127.0.0.1:8011. SQLite independiente en storage/app/private/u01-visual.sqlite. Docker MySQL de U00 está apagado. No se arrancó ni se modificó producción. Capturas iniciales de dashboard, entradas y pedidos observadas en la sesión. Exportación de evidencia visual persistente pendiente.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Pendiente. Suite general, validación responsive y teclado completa, pantallas modelo Hoy/pedidos/ficha/PDA, documentación individual U01.1–U01.5 y filtros, revisión del diff, publicación e inspección de producción. Ninguna tarea U01 se da por cerrada.
 Primera acción al retomar. Revisar este checkpoint y Git, ejecutar o recoger la suite pendiente y comprobar el diseño en el servidor ficticio. Evitar duplicar cambios existentes. No repetir U00 ni iniciar U02.
 
@@ -812,11 +680,7 @@ Primera acción al retomar. Revisar este checkpoint y Git, ejecutar o recoger la
 
 U01 autorizada y en recuperación; ninguna tarea U01 cerrada. origin/main está en `125f857`; el único commit de Administración en `codex/ubika-u01` es `c1f973a`, solo siete documentos. No están publicados los cambios técnicos ni capturas comunicados; su ubicación actual en TRABAJO está sin verificar. No duplicar implementación. CASA principal limpia en `59c25eb`, 18 commits detrás; worktree aislado `C:\Users\jorge\.codex\worktrees\u01-casa\WMS_LARAVEL`. Forge pide autenticación: estado actual sin verificar. No se toca producción ni se reabre U00. Se conservan 5/91 tareas cerradas, 86 pendientes y 1/16 entregas cerradas; los 16 criterios de cierre y 18 casos siguen intactos.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 DEC-002 reforzada: reutilizar `docs/research/UBIKA_U01_DISENO_2026-12-12.md` como informe vivo y resumen compartido. Publicar control inicial antes de código; actualizar tras avances y máximo diez minutos efectivos cuando sea posible; publicar antes de pruebas prolongadas, builds, revisiones extensas y despliegues. Cada control incluye fecha/hora Madrid, usuario/área/equipo, tarea, rama/commit, archivos, completado/pendiente, pruebas, cambios no publicados, bloqueos, primera acción y prompt autónomo DEC-001 + DEC-002. Reservar recursos para guardar/publicar sin esperar avisos; parciales solo en desarrollo, nunca incompletos en main ni producción. Norma permanente completa en AGENTS.md.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 Primera acción en TRABAJO: `git -C C:\DEV\WMS_LARAVEL_PORTATIL worktree list`; localizar el checkout U01, revisar/guardar cambios técnicos antes de integrar los controles de CASA y publicar mediante push normal a la misma rama. Seguir el prompt autónomo del informe vivo. No incorporar los seis archivos de correo/pruebas. Maestro revisión 3.4 y plan técnico revisión 8. Los estados anteriores de U01 sin iniciar son históricos y quedan sustituidos por este control. U02 no iniciada.
 **Actualización 21:30 Madrid.** Control 2 guardado localmente en d7261bb; push Git rechazado por permisos de la cuenta local. Publicación de continuidad por el conector GitHub autenticado como maximoslu, sin cambiar credenciales ni main. Login y /up de producción devuelven HTTP 200; estado interno y SHA de Forge sin verificar. El control 3 del informe vivo documenta las cinco tareas bloqueadas, AC01/AC14 pendientes y archivos candidatos de recuperación. No se ha modificado código ni ejecutado suite/build U01. Copia compartible localizada en CASA, revisión previa 3.3 sin aportaciones exclusivas; actualizar a 3.4 y cotejar hash. El prompt del control 2 sigue vigente.
@@ -828,21 +692,15 @@ Archivos adicionales config/wms.php, layout dashboard y los dos tests citados. N
 ## Control 6 · 13/12/2026 08:02 Madrid · Administración / TRABAJO
 Base 2607c76. Suite general completa, 1.053 pruebas superadas, 7.048 comprobaciones, 80,84 s. SQLite en memoria. Build Vite correcto, 65 módulos, 6,02 s. Resultados completos locales storage/logs/u01-final-tests.log, u01-final-tests.xml y u01-final-build.log, resumen acreditado aquí para CASA.
 Forge consultado, main 125f857 en 85616140 Deployed. Filtros de pedidos comprobados, búsqueda vacía devuelve cero y Limpiar devuelve ocho ejemplos ficticios. Capturas actuales escritorio 1280×720. El API viewport no cambia el tamaño en esta sesión, medido en el DOM. Añadido tests/Support/u01-visual-harness.html para cargar las pantallas reales en marcos de dimensiones exactas y exportar evidencias capturadas por el navegador. Copia local en public/build, ignorada por Git y ajena al build productivo.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 Pendiente matriz visual completa, exportación de capturas, revisión de permisos visuales, diff y criterios individuales, publicación productiva y verificación. Primera acción exacta abrir localhost:8011/build/u01-visual-harness.html y validar cuatro tamaños con datos ficticios. No repetir la suite si no hay más cambios funcionales. Prompt del control 4 sigue vigente con este estado.
 
 ## Control 7 · 13/12/2026 · revisión responsive en curso
 
 Las doce combinaciones de Hoy/Entradas/Pedidos con 1920×1080, 1366×768, 1024×768 y 390×844 se cargan sin desbordamiento horizontal de página. Las tablas conservan desplazamiento propio. Se detecta altura excesiva de métricas en móvil por flex-basis heredado de 22rem al cambiar el padre a columna. Pendiente corregir solo CSS, reconstruir y repetir las dos vistas afectadas. No se autoriza el cierre visual todavía. Captura Hoy1920 exportada a Downloads; restantes capturas en visor, pendientes de guardar en repositorio. Producción sin cambios, U02 no iniciada.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## Control 8 · 13/12/2026 · corrección móvil publicada antes del build
 
 resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita heredar la base vertical de 22rem al apilar la cabecera. La suite general anterior continúa acreditada con 1053 pruebas y 7048 aserciones; el cambio posterior es exclusivamente CSS. Pendiente build y comprobación visual focalizada. No hay cambios en producción.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
 
 
 ## INC-002 · 13/12/2026 · Administración / TRABAJO
@@ -853,8 +711,6 @@ Cierre técnico verificado en main b0628fe, Forge 85646756. U02 sincronizada sin
 
 Endpoint autenticado GET /busqueda-global y proveedor Pedidos implementados en desarrollo. Pruebas focalizadas en c505712, 27 correctas y 263 aserciones en SQLite en memoria con datos ficticios. La empresa se toma de la cuenta autenticada y se aplica en SQL. INC-002 sigue intacta. U02.1 sigue abierta por proveedores restantes, interfaz y validación de cierre. U02.2 sigue pendiente. Detalle y relevo en el control 11 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## U02.1-C · 13/12/2026 · Administración / TRABAJO
 
 Cinco proveedores publicados y validados en desarrollo: Artículos y variantes, Lotes, Ubicaciones, Clientes y Documentos. Comprobación conjunta GlobalSearchTest y AjaxSearchTest sobre 132ecf4: 32 pruebas, 422 aserciones en SQLite en memoria. U02.1 sigue abierta por interfaz y verificación de cierre. Main b0628fe, Forge 85646756. U02.2 sigue pendiente. Ver control 19 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md para evidencias, límites y relevo.
@@ -863,16 +719,10 @@ Cinco proveedores publicados y validados en desarrollo: Artículos y variantes, 
 
 Diálogo de búsqueda integrado en la cabecera U01 y validado en desarrollo. Cuatro perfiles ficticios, escritorio y móvil 390 × 844, teclado, retorno del foco, menú U01 y navegación a un pedido autorizados. 68 pruebas y 739 aserciones, Vite 67 módulos. Capturas ficticias en docs/research/evidencias-u02. Consultar control 25 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.1-E pendiente, U02.2 sin iniciar.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 ## U02.1-E · 13/12/2026 · Administración / TRABAJO
 
 Aceptación parcial, bloqueada para integración. MySQL 8.4.13 verifica compatibilidad, AC01/AC14 y 70 pruebas/750 aserciones. POST con CSRF evita registrar q en la URL y los errores SQL se sanean. Navegador valida errores, caída de red y respuesta tardía. Con 19.208 líneas de pedido el perfil Cliente supera 250 ms, p95 máxima 3.496,78 ms. Falta estabilizar el plan y verificar el tratamiento de cuerpos y trazas en la infraestructura. Control 30 y matriz de aceptación en docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.2 sigue pendiente.
 
 U02.2 · 14/12/2026 · Implementación publicada en codex/ubika-u02-2. Validación inicial SQLite superada. El control vivo de tablas y filtros recoge evidencias y continuación MySQL/navegador. Avance formal 11/91 hasta completar validación y despliegue.
 
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
-
 U02.3 en desarrollo en codex/ubika-u02-3. El panel Hoy y sus filtros se publican antes de contrastar cifras, perfiles, navegador y producción. Avance formal 12/91. Véase el informe vivo de U02.3.
-
-Avance vigente: 14/91 tareas (15,38 %). U02: 4/5 (80 %).
