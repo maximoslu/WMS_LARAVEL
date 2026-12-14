@@ -111,7 +111,8 @@
     @endif
 
     <section class="surface-card stock-filter-card compact-card wms-filter-card">
-        <x-operational-table-controls table="operational-stock" :list="$operationalTable" :counts="$operationalCounts" status-param="stock_state" label="Vista de stock" />
+        <x-operational-table-controls table="operational-stock" :list="$operationalTable" :counts="$operationalCounts"
+            :filters="$operationalFilters" status-param="stock_state" label="Vista de stock" />
         <form method="GET" action="{{ route('stock.index') }}" class="stock-filters compact-filters filters-compact">
             <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
             @if ($canFilterClients)

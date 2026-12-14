@@ -65,7 +65,7 @@
         @endif
 
         <section class="surface-card compact-card wms-filter-panel">
-            <x-operational-table-controls table="operational-orders" :list="$operationalTable" :counts="$operationalCounts" />
+            <x-operational-table-controls table="operational-orders" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
             <form method="GET" action="{{ route('merchandise-requests.index') }}" class="wms-filter-grid">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
                 @unless ($isClient)

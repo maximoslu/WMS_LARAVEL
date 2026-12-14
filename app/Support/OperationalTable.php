@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Role;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -45,6 +46,10 @@ final class OperationalTable
             'lot', 'item_id', 'location', 'location_id', 'location_state', 'stock_state',
             'batch_status', 'stock_category', 'only_peaks', 'per_page',
         ])), fn ($value) => is_string($value) && strlen($value) <= 500);
+
+        if ($request->user()?->hasRole(Role::CLIENTE)) {
+            unset($filters['client_id'], $filters['item_id'], $filters['location'], $filters['location_id']);
+        }
 
         return route($route, $filters);
     }

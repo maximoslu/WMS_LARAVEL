@@ -36,11 +36,14 @@ class UbikaOperationalTableTest extends TestCase
         $this->actingAs($client)->get(route('merchandise-requests.index', $filters))
             ->assertOk()
             ->assertViewHas('operationalCounts', fn (array $counts): bool => $counts['all'] === 3 && $counts['pending'] === 2 && $counts['draft'] === 1)
-            ->assertViewHas('requests', fn ($orders): bool => $orders->total() === 2 && $orders->pluck('id')->all() === [$older->id, $newer->id]);
+            ->assertViewHas('requests', fn ($orders): bool => $orders->total() === 2 && $orders->pluck('id')->all() === [$older->id, $newer->id])
+            ->assertDontSee('name="client_id"', false)
+            ->assertDontSee('client_id='.$other->id, false);
 
         $this->from(route('merchandise-requests.index', $filters))
             ->get(route('merchandise-requests.show', $older))
-            ->assertOk()->assertSee(route('merchandise-requests.index', $filters));
+            ->assertOk()->assertSee(route('merchandise-requests.index', ['status' => $filters['status'], 'sort' => $filters['sort']]))
+            ->assertDontSee('client_id='.$other->id, false);
 
         $csv = $this->get(route('merchandise-requests.index', [...$filters, 'export' => 'csv']));
         $csv->assertOk()->assertDownload('pedidos-filtrados.csv');

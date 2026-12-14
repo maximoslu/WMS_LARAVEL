@@ -57,7 +57,7 @@
         @endif
 
         <section class="surface-card compact-card wms-filter-panel wms-admin-filter-panel">
-            <x-operational-table-controls table="operational-clients" :list="$operationalTable" :counts="$operationalCounts" />
+            <x-operational-table-controls table="operational-clients" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
             <form method="GET" action="{{ route('clients.index') }}" class="item-filter-form compact-filters filters-compact wms-filter-grid wms-admin-filter-grid wms-admin-filter-grid--clients">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
                 <label class="auth-field wms-filter-search">

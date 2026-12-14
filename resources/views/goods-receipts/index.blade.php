@@ -81,7 +81,7 @@
         @endif
 
         <section class="surface-card compact-card wms-filter-panel goods-receipts-filter-panel">
-            <x-operational-table-controls table="operational-receipts" :list="$operationalTable" :counts="$operationalCounts" />
+            <x-operational-table-controls table="operational-receipts" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
             <form method="GET" action="{{ route('goods-receipts.index') }}" class="wms-filter-grid goods-receipts-filter-form">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
                 <label class="auth-field">

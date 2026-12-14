@@ -100,17 +100,19 @@ class MerchandiseRequestController extends Controller
             });
         }
 
+        $filters = [
+            'status' => $list->status,
+            'search' => $search,
+            'client_id' => ! $isClient && $clientId > 0 ? $clientId : null,
+        ];
+
         return view('merchandise-requests.index', [
             'requests' => $list->query()->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
-                ->paginate(12)->withQueryString(),
+                ->paginate(12)->appends([...$filters, 'sort' => $list->sort]),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
-            'filters' => [
-                'status' => $list->status,
-                'search' => $search,
-                'client_id' => $clientId > 0 ? $clientId : null,
-            ],
+            'filters' => $filters,
             'isClient' => $isClient,
             'canEditDrafts' => $this->canManageDrafts($user),
             'canCreate' => ($user->hasRole(Role::CLIENTE) && $user->client_id !== null) || $user->canAccessRole(Role::ALMACEN),

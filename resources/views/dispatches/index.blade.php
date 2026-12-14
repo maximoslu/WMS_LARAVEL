@@ -126,7 +126,8 @@
         </section>
 
         <section class="surface-card compact-card">
-            <x-operational-table-controls table="operational-dispatches" :list="$operationalTable" :counts="$operationalCounts" />
+            <x-operational-table-controls table="operational-dispatches" :list="$operationalTable" :counts="$operationalCounts"
+                :filters="['client_id' => $filterClientId ?: null, 'search' => $filterSearch]" />
             <form method="GET" action="{{ route('dispatches.index') }}" class="wms-filter-grid">
                 <input type="hidden" name="status" value="{{ $operationalTable->status }}">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">

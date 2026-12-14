@@ -1,7 +1,10 @@
-@props(['table', 'list', 'counts', 'label' => 'Estado', 'statusParam' => 'status'])
+@props(['table', 'list', 'counts', 'filters', 'label' => 'Estado', 'statusParam' => 'status'])
 
 @php
-    $query = collect(request()->except(['page', 'export']))->filter(fn ($value) => is_scalar($value))->all();
+    $query = array_filter(
+        [...$filters, $statusParam => $list->status, 'sort' => $list->sort],
+        fn ($value) => is_scalar($value) && $value !== ''
+    );
 @endphp
 
 <div class="ops-table-controls" data-operational-controls="{{ $table }}">

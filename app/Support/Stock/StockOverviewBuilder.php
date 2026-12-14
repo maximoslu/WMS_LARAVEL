@@ -24,7 +24,7 @@ class StockOverviewBuilder
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{filters: array<string, mixed>, rows: Collection<int, array<string, mixed>>, paginator: LengthAwarePaginator, summary: array<string, int|float>}
+     * @return array{filters: array<string, mixed>, filterQuery: array<string, mixed>, rows: Collection<int, array<string, mixed>>, paginator: LengthAwarePaginator, summary: array<string, int|float>}
      */
     public function build(User $user, array $filters = []): array
     {
@@ -38,6 +38,7 @@ class StockOverviewBuilder
 
         return [
             'filters' => $normalizedFilters,
+            'filterQuery' => $this->paginationQuery($normalizedFilters),
             'rows' => $rows->values(),
             'paginator' => $paginator,
             'summary' => [

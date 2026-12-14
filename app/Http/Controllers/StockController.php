@@ -82,6 +82,7 @@ class StockController extends Controller
                 'sorts' => ['lot-asc' => ['Lote A–Z'], 'lot-desc' => ['Lote Z–A']],
             ],
             'operationalCounts' => $this->overviewBuilder->operationalCounts($user, $listFilters),
+            'operationalFilters' => $overview['filterQuery'],
             'summary' => $overview['summary'],
             'filters' => $overview['filters'],
             'clients' => $canFilterClients
