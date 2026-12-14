@@ -16,6 +16,12 @@ Implementadas las selecciones de matrícula para las cargas y los repartos entre
 
 Primera acción exacta. Ejecutar Pint, comprobar pruebas focalizadas de U03.4 en SQLite y MySQL aislados, verificar lectura de etiqueta con un decodificador y ensayar dos solicitudes concurrentes. Completar regresiones, suite y build con directorios de almacenamiento separados. Aplicar el prompt de reanudación. Saldo restante no visible.
 
+## Control 3 · Prueba focalizada y build · 14/12/2026 13:31 Madrid · Administración / TRABAJO
+
+El control de implementación `f220707` está en GitHub. Se corrigieron referencias de espacio de nombres en las vistas de matrícula y se comprobó el acceso a la consulta, gestión y etiqueta. SQLite focalizado pasó 4 pruebas / 54 aserciones. El SVG de prueba se rasterizó y un decodificador ZXing independiente leyó el valor exacto `WMS-0123456789ABCDEF1234` como Code 39. Vite compiló 69 módulos. Se añadió ensayo concurrente reproducible en `tests/Support/run-logistic-units-concurrency-mysql.php`.
+
+Primera acción exacta. Tratar este control como candidata, ejecutar suite general y regresión MySQL con almacenes temporales separados, ejecutar el ensayo concurrente y cotejar los archivos que se integrarán. Main `ce805f1`, Forge 85723594. Avance formal 17/91 hasta producción.
+
 ### Punto de reanudación
 
 DEC-001. Identifica CASA (D:/dev/WMS_LARAVEL) o TRABAJO (C:/DEV/WMS_LARAVEL_PORTATIL), área y origen del checkout. Lee AGENTS.md, memoria, ambos planes y los informes vigentes de U03.3 y U03.4. Comprueba carpeta, cambios pendientes, rama, remoto, HEAD y fetch. Contrasta GitHub y Forge, preserva trabajo ajeno, verifica el entorno aislado y distingue lo que no se ha verificado.

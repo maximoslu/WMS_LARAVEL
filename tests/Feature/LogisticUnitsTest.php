@@ -55,6 +55,7 @@ class LogisticUnitsTest extends TestCase
             ->assertSessionHasErrors('logistic_units');
         $this->assertDatabaseCount('logistic_units', 1);
         $this->assertDatabaseCount('logistic_unit_events', 1);
+        $this->get(route('stock.logistic-units.index', $batch))->assertOk()->assertSeeText($unit->code);
         $this->get(route('traceability.logistic-units.label', $unit))->assertOk()->assertSeeText($unit->code)->assertSee('Code 39');
 
         $own = $this->actor(Role::CLIENTE, $batch->client_id);

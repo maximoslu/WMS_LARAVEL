@@ -7,8 +7,8 @@ use App\Models\GoodsDispatchLine;
 use App\Models\Item;
 use App\Models\Role;
 use App\Models\StockPallet;
-use App\Services\Stock\StockSerials;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockSerials;
 use App\Support\WmsLineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -332,6 +332,12 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
 
             $stockPallet = $stockPalletId !== null ? $stockPallets->get($stockPalletId) : null;
 
+            if ($stockPalletId === null && filled($payload['logistic_unit_codes'] ?? null)) {
+                $errors["lines.$rowKey.stock_pallet_id"] = 'Selecciona la partida de las matrículas de esta asignación.';
+
+                continue;
+            }
+
             if ($stockPalletId !== null && (! $stockPallet instanceof StockPallet || (int) $stockPallet->item_id !== $item->id)) {
                 $errors["lines.$rowKey.stock_pallet_id"] = 'La partida seleccionada no coincide con la referencia elegida.';
 
@@ -562,7 +568,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 return null;
             }
 
-            if ($stockPalletId === null && ($manualPartialUnits > 0 || $selectedPeakIndices !== [])) {
+            if ($stockPalletId === null && ($manualPartialUnits > 0 || $selectedPeakIndices !== [] || filled($allocationPayload['logistic_unit_codes'] ?? null))) {
                 $errors["lines.$rowKey.allocations.$allocationIndex.stock_pallet_id"] = 'Selecciona una partida concreta para esta asignacion.';
 
                 return null;

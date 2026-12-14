@@ -54,10 +54,16 @@ final class LogisticUnits
             $this->record($unit, 'registrada', $user, [
                 'batch_id' => $batch->id,
                 'location' => $batch->pickingLocationLabel(),
-                'receipt_ids' => InventoryMovement::query()
-                    ->where('stock_pallet_id', $batch->id)
-                    ->where('movement_type', InventoryMovement::RECEIPT)
-                    ->whereNotNull('source_id')->distinct()->pluck('source_id')->all(),
+                'receipt_scope' => $batch->serial_tracked ? 'serials' : 'batch',
+                'receipt_ids' => $batch->serial_tracked
+                    ? DB::table('stock_serials')->where('stock_serials.stock_pallet_id', $batch->id)
+                        ->whereIn('stock_serials.number_key', $serialKeys)
+                        ->join('goods_receipt_lines', 'goods_receipt_lines.id', '=', 'stock_serials.goods_receipt_line_id')
+                        ->distinct()->pluck('goods_receipt_lines.goods_receipt_id')->all()
+                    : InventoryMovement::query()
+                        ->where('stock_pallet_id', $batch->id)
+                        ->where('movement_type', InventoryMovement::RECEIPT)
+                        ->whereNotNull('source_id')->distinct()->pluck('source_id')->all(),
             ]);
 
             return $unit;
@@ -309,6 +315,7 @@ final class LogisticUnits
             $this->record($unit, $event, $user, [
                 'movement_id' => $movement->id,
                 'source_id' => $movement->source_id,
+                'units_delta' => $movement->units_delta,
                 'from_location_id' => $movement->from_location_id,
                 'to_location_id' => $movement->to_location_id,
             ]);

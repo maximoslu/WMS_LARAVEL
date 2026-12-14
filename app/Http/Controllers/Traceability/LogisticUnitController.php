@@ -12,6 +12,7 @@ use App\Support\Stock\LogisticBarcode;
 use App\Support\Stock\StockPhysicalComposition;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class LogisticUnitController extends Controller
@@ -51,7 +52,7 @@ class LogisticUnitController extends Controller
         ]);
         if ($data['action'] === 'split_piece') {
             if (count($data['codes']) !== 1) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['codes' => 'Selecciona una sola matrícula para dividir su contenido.']);
+                throw ValidationException::withMessages(['codes' => 'Selecciona una sola matrícula para dividir su contenido.']);
             }
             $units->splitPiece($stockPallet, $data['codes'][0], (int) $data['first_quantity'],
                 StockSerials::parse($data['first_serials'] ?? null, 'first_serials'), $data['operation_key'], $request->user());

@@ -12,7 +12,7 @@
         @foreach ($errors->all() as $error)<p class="form-error">{{ $error }}</p>@endforeach
 
         @php
-            $active = $batch->logisticUnits->where('status', AppModelsLogisticUnit::ACTIVE);
+            $active = $batch->logisticUnits->where('status', \App\Models\LogisticUnit::ACTIVE);
             $pieces = $active->flatMap(fn ($unit) => $unit->contents['pieces']);
             $fullAvailable = $composition->fullPallets - $pieces->where('slot', 0)->count();
             $peaksAvailable = array_diff_key($composition->peaksBySlot, $pieces->where('slot', '>', 0)->keyBy('slot')->all());
@@ -21,7 +21,7 @@
         @if ($fullAvailable > 0 || $peaksAvailable !== [])
             <form method="post" action="{{ route('stock.logistic-units.store', $batch) }}" class="item-form-grid">
                 @csrf
-                <input type="hidden" name="operation_key" value="{{ old('operation_key', (string) IlluminateSupportStr::uuid()) }}">
+                <input type="hidden" name="operation_key" value="{{ old('operation_key', (string) \Illuminate\Support\Str::uuid()) }}">
                 <label class="auth-field"><span>Posición física</span>
                     <select class="auth-input" name="slot" required>
                         @if ($fullAvailable > 0)
@@ -43,7 +43,7 @@
         @if ($active->isNotEmpty())
             <form method="post" action="{{ route('stock.logistic-units.regroup', $batch) }}" class="item-form">
                 @csrf
-                <input type="hidden" name="operation_key" value="{{ (string) IlluminateSupportStr::uuid() }}">
+                <input type="hidden" name="operation_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
                 <fieldset class="item-catalog-section">
                     <legend>Composición logística</legend>
                     <p>Agrupa varias matrículas de esta partida o divide un bulto en sus posiciones registradas.</p>
@@ -72,7 +72,7 @@
         @if ($batch->logisticUnits->count() > $active->count())
             <h2>Historial de matrículas</h2>
             <ul>
-                @foreach ($batch->logisticUnits->where('status', '!=', AppModelsLogisticUnit::ACTIVE) as $unit)
+                @foreach ($batch->logisticUnits->where('status', '!=', \App\Models\LogisticUnit::ACTIVE) as $unit)
                     <li><a href="{{ route('traceability.logistic-units.show', $unit) }}">{{ $unit->code }}</a> · {{ $unit->statusLabel() }}</li>
                 @endforeach
             </ul>

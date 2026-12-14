@@ -2,8 +2,8 @@
 
 namespace App\Services\Search;
 
-use App\Models\MerchandiseRequest;
 use App\Models\LogisticUnit;
+use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Stock\LotNormalizer;

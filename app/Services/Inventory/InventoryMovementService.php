@@ -2,11 +2,11 @@
 
 namespace App\Services\Inventory;
 
-use App\Services\Stock\LogisticUnits;
 use App\Jobs\EvaluateStockAlertsJob;
 use App\Models\InventoryMovement;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\Stock\LogisticUnits;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;

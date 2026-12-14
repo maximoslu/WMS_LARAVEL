@@ -39,6 +39,7 @@ use App\Http\Controllers\Traceability\ActivityHeartbeatController;
 use App\Http\Controllers\Traceability\BusinessAuditLogController;
 use App\Http\Controllers\Traceability\ClientInventoryAnalyticsController;
 use App\Http\Controllers\Traceability\InventoryMovementController;
+use App\Http\Controllers\Traceability\LogisticUnitController;
 use App\Http\Controllers\Traceability\LotTraceabilityController;
 use App\Http\Controllers\Traceability\StockAlertController;
 use App\Http\Controllers\Traceability\TraceabilityDashboardController;
@@ -96,15 +97,15 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
 
 Route::middleware('auth')->group(function (): void {
 
-    Route::get('/gestion/trazabilidad/matriculas/{logisticUnit}', [\App\Http\Controllers\Traceability\LogisticUnitController::class, 'show'])
+    Route::get('/gestion/trazabilidad/matriculas/{logisticUnit}', [LogisticUnitController::class, 'show'])
         ->middleware('minimum.role:'.Role::CLIENTE)->name('traceability.logistic-units.show');
-    Route::get('/gestion/trazabilidad/matriculas/{logisticUnit}/etiqueta', [\App\Http\Controllers\Traceability\LogisticUnitController::class, 'label'])
+    Route::get('/gestion/trazabilidad/matriculas/{logisticUnit}/etiqueta', [LogisticUnitController::class, 'label'])
         ->middleware('minimum.role:'.Role::ALMACEN)->name('traceability.logistic-units.label');
-    Route::get('/stock/partidas/{stockPallet}/matriculas', [\App\Http\Controllers\Traceability\LogisticUnitController::class, 'batch'])
+    Route::get('/stock/partidas/{stockPallet}/matriculas', [LogisticUnitController::class, 'batch'])
         ->middleware('minimum.role:'.Role::ALMACEN)->name('stock.logistic-units.index');
-    Route::post('/stock/partidas/{stockPallet}/matriculas', [\App\Http\Controllers\Traceability\LogisticUnitController::class, 'issue'])
+    Route::post('/stock/partidas/{stockPallet}/matriculas', [LogisticUnitController::class, 'issue'])
         ->middleware('minimum.role:'.Role::ALMACEN)->name('stock.logistic-units.store');
-    Route::post('/stock/partidas/{stockPallet}/matriculas/composicion', [\App\Http\Controllers\Traceability\LogisticUnitController::class, 'regroup'])
+    Route::post('/stock/partidas/{stockPallet}/matriculas/composicion', [LogisticUnitController::class, 'regroup'])
         ->middleware('minimum.role:'.Role::ALMACEN)->name('stock.logistic-units.regroup');
 
     Route::post('/busqueda-global', GlobalSearchController::class)
