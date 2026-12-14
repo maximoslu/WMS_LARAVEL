@@ -57,3 +57,11 @@ DEC-002. Reserva capacidad para el relevo. Registra cada avance significativo en
 DEC-003. Indica modelo y nivel de razonamiento adecuados en el siguiente encargo.
 
 FIN INFORME DE RELEVO MAXIMO WMS
+
+## Control 4 · U02.4 base reconfirmada, revisión visual solicitada · 14/12/2026 · Almacén / TRABAJO
+
+DEC-001. TRABAJO confirmado por C:/DEV/WMS_LARAVEL_PORTATIL y el remoto maximoslu/WMS_LARAVEL. Principal en 39d4212, 41 commits detrás de main, con cambios de terceros preservados. Worktree aislado limpio y sincronizado al inicio en 74eea1c. Fetch confirma main fab0b6d y candidata a01914b. Forge muestra 85696959 como último despliegue correcto de main, SHA fab0b6d. CASA no es accesible desde este equipo.
+
+La candidata admite avance directo desde main. Diff de nueve archivos propios y git diff --check correcto. Su aplicación, recursos y pruebas coinciden con el relevo. Se reutilizan 1.085 pruebas y 7.633 aserciones, MySQL 77/737 y Vite 69 módulos. El control 3 conserva el fallo heredado de la fixture PDF y los pendientes históricos. El laboratorio ficticio escucha en 127.0.0.1:8024, con SQLite y compilación disponibles, sin .env ni caché de configuración.
+
+DEC-002. Se solicitó evidencia manual de escritorio y móvil a 390 px por la restricción previa del navegador integrado. El primer paso pendiente es incorporar esa evidencia y validar ambos tamaños. Tras aprobarlos, confirmar main y publicar únicamente a01914b sin fuerza, seguir Forge y verificar ficha, buscador, tablas, Hoy, documentos y expediciones en producción con lectura autorizada. Véase el prompt DEC-001, DEC-002 y DEC-003 del control 3. Avance formal 13/91. U02.5 queda fuera.
