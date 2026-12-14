@@ -1,10 +1,12 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-Candidata U03.5 b926fe9 validada en laboratorio el 14/12/2026. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. Avance formal 18/91 hasta completar verificación productiva. Véase el informe vivo de U03.5.
+## U03.5 · Desplegada y verificada técnicamente · 14/12/2026 · Almacén / CASA
+
+Avance vigente 19/91 (20,88 %), U03 5/6 (83,33 %). Main y SHA activo 52fde39, Forge 85765338. Migración aditiva en lote 58 y verificación mediante los diagnósticos 15459355 y 15459376. Activación operativa pendiente de conciliación, cero clientes activados. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. [Informe vivo y relevo](UBIKA_U03_5_RESERVAS.md).
 
 ## U03.4 · Desplegada y verificada técnicamente · 14/12/2026
 
-Avance vigente 18/91 (19,78 %), U03 4/6 (66,67 %). Main `f604da8`, Forge 85755153, diagnóstico 15454022. U02.5 y las validaciones visuales pendientes conservan su seguimiento.
+Avance al cierre de U03.4 18/91 (19,78 %), U03 4/6 (66,67 %). Main `f604da8`, Forge 85755153, diagnóstico 15454022. U02.5 y las validaciones visuales pendientes conservan su seguimiento.
 
 ## U03.3 · Desplegada y verificada técnicamente · 14/12/2026
 
@@ -175,7 +177,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
   - Verificada técnicamente en producción. [Informe vivo y validaciones](UBIKA_U03_3_CONTROLES_FISICOS.md).
 - [x] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.
   - [Evidencia y relevo de U03.4](UBIKA_U03_4_MATRICULAS.md).
-- [ ] **U03.5.** Implementar reservas: creación, modificación, liberación, consumo y caducidad si corresponde. Compartir la misma definición de disponible entre oficina, portal, previsión y futura API.
+- [x] **U03.5.** Implementar reservas: creación, modificación, liberación, consumo y caducidad si corresponde. Compartir la misma definición de disponible entre oficina, portal, previsión y futura API.
 - [ ] **U03.6.** Añadir políticas de selección FIFO/FEFO y excepciones autorizadas. Preparar LIFO solo para operativas que lo requieran. Integrar todas las mutaciones con el libro de movimientos existente.
 
 **Cierre:** saldo antes/después conciliado; dos pedidos concurrentes no reservan la misma disponibilidad; bloqueo/caducidad impiden asignación normal; una repetición no duplica movimientos. Verificar con MySQL y conservar el circuito explícito de discrepancias físicas.

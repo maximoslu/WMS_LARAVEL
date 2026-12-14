@@ -1,6 +1,8 @@
 # Registro de sesiones — WMS_LARAVEL
 
-Candidata U03.5 b926fe9 validada en laboratorio el 14/12/2026. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. Avance formal 18/91 hasta completar verificación productiva. Véase el informe vivo de U03.5.
+## U03.5 · Desplegada y verificada técnicamente · 14/12/2026 · Almacén / CASA
+
+Avance vigente 19/91 (20,88 %), U03 5/6 (83,33 %). Main y SHA activo 52fde39, Forge 85765338. Migración aditiva en lote 58 y verificación mediante los diagnósticos 15459355 y 15459376. Activación operativa pendiente de conciliación, cero clientes activados. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. [Informe vivo y relevo](docs/research/UBIKA_U03_5_RESERVAS.md).
 
 ## U03.4 · Desplegada y verificada técnicamente · 14/12/2026 · Administración / TRABAJO
 
