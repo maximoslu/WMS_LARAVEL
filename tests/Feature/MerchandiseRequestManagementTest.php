@@ -951,7 +951,7 @@ class MerchandiseRequestManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Solicitud registrada y notificada correctamente.')
             ->assertSee('Pedido fuera de horario operativo')
-            ->assertSee('order-table', false)
+            ->assertSee('order-lines-title', false)
             ->assertSee('CAJA0030');
 
         $this->travelBack();
@@ -1594,12 +1594,12 @@ class MerchandiseRequestManagementTest extends TestCase
         $response = $this->actingAs($almacen)
             ->get(route('merchandise-requests.show', $request))
             ->assertOk()
-            ->assertSee('Preparación del pedido')
+            ->assertSee('Líneas del pedido')
             ->assertSee('Empezar carga')
             ->assertDontSee('Generar salida')
             ->assertSee('OPERATIVO-001')
             ->assertSee('Linea visible para preparar')
-            ->assertSee('Pendiente de cargar')
+            ->assertSee('Sin registro')
             ->assertSee('Más acciones')
             ->assertSee('Imprimir preparación')
             ->assertSee('Cambiar estado');

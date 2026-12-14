@@ -17377,3 +17377,70 @@ body.brand-body.app-shell-body .labels-quick-actions {
         display: none;
     }
 }
+
+.order-operation-card,
+.order-operation-list,
+.order-operation-line {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.order-operation-card h3,
+.order-prep-head h3,
+.order-operation-line p {
+    margin: 0;
+}
+
+.order-operation-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: .6rem;
+    margin: 0;
+}
+
+.order-operation-grid > div {
+    padding: .65rem;
+    border: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 17%, transparent);
+    border-radius: .55rem;
+}
+
+.order-operation-grid dd {
+    margin: .2rem 0 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.order-operation-list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.order-operation-list > li + li {
+    padding-block-start: .65rem;
+    border-block-start: 1px solid color-mix(in srgb, currentColor 17%, transparent);
+}
+
+.order-operation-record,
+.order-operation-trace {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .35rem .85rem;
+}
+
+.order-operation-record-note {
+    flex-basis: 100%;
+}
+
+.order-operation-grid small,
+.order-operation-record small {
+    display: block;
+}
+
+.order-operation-card,
+.order-operation-line {
+    overflow-wrap: anywhere;
+}

@@ -18,6 +18,7 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
+use App\Support\MerchandiseRequestDetail;
 use App\Support\OperationalTable;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
@@ -438,11 +439,12 @@ class MerchandiseRequestController extends Controller
         Request $request,
         MerchandiseRequest $merchandiseRequest,
         MerchandiseRequestCancellationService $cancellationService,
+        MerchandiseRequestDetail $detail,
     ): View {
         $user = $request->user();
 
         if ($user->hasRole(Role::CLIENTE)) {
-            abort_unless((int) $user->client_id === (int) $merchandiseRequest->client_id, 403);
+            abort_unless($user->client_id !== null && (int) $user->client_id === (int) $merchandiseRequest->client_id, 403);
         } else {
             abort_unless($user->canAccessRole(Role::ALMACEN), 403);
         }
@@ -452,16 +454,16 @@ class MerchandiseRequestController extends Controller
             'requestedBy',
             'lines.item',
             'lines.stockPallet.location.warehouse',
+            'dispatch' => fn ($query) => $query->where('goods_dispatches.client_id', $merchandiseRequest->client_id),
             'dispatch.lines.item',
             'dispatch.lines.stockPallet.location.warehouse',
             'dispatch.lines.allocations.stockPallet.location.warehouse',
             'dispatch.lines.sourceRequestLine',
+            'openDispatch' => fn ($query) => $query->where('goods_dispatches.client_id', $merchandiseRequest->client_id),
             'openDispatch.lines.item',
             'openDispatch.lines.stockPallet.location.warehouse',
             'openDispatch.lines.allocations.stockPallet.location.warehouse',
             'openDispatch.lines.sourceRequestLine',
-            'goodsDispatches.lines.item',
-            'goodsDispatches.lines.allocations',
         ]);
         $canAddInternalLine = ! $user->hasRole(Role::CLIENTE)
             && $user->canAccessRole(Role::ALMACEN)
@@ -471,6 +473,7 @@ class MerchandiseRequestController extends Controller
         return view('merchandise-requests.show', [
             'merchandiseRequest' => $merchandiseRequest,
             'isClient' => $user->hasRole(Role::CLIENTE),
+            'detail' => $detail->build($merchandiseRequest, $user->canAccessRole(Role::ALMACEN)),
             'canCancel' => $user->hasRole(Role::CLIENTE) && $cancellationService->canCancel($merchandiseRequest),
             'canAddInternalLine' => $canAddInternalLine,
             'canEditDraft' => $canEditDraft,

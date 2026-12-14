@@ -11,23 +11,6 @@
             ['label' => $merchandiseRequest->referenceCode()],
         ];
         $dispatch = $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
-        $requestedPallets = $merchandiseRequest->requestedPalletsCount();
-        $requestedPeaks = $merchandiseRequest->requestedPeaksCount();
-        $requestedUnits = (int) $merchandiseRequest->lines->sum('requested_units');
-        $lineCount = $merchandiseRequest->lines->count();
-        $timeline = [
-            ['label' => 'Registrado', 'date' => $merchandiseRequest->submittedAt()],
-            ['label' => 'Preparación', 'date' => $merchandiseRequest->prepared_at],
-            ['label' => 'Enviado', 'date' => $merchandiseRequest->shipped_at],
-            ['label' => 'Completado', 'date' => $merchandiseRequest->completed_at],
-        ];
-        $currentStepIndex = null;
-        foreach ($timeline as $stepIndex => $step) {
-            if (! $step['date']) {
-                $currentStepIndex = $stepIndex;
-                break;
-            }
-        }
         $canStartLoading = ! $isClient && $merchandiseRequest->openDispatch === null && in_array($merchandiseRequest->status, [
             \App\Models\MerchandiseRequest::STATUS_PENDING,
             \App\Models\MerchandiseRequest::STATUS_PREPARING,
@@ -126,22 +109,6 @@
                     <dt>Servicio</dt>
                     <dd>{{ $merchandiseRequest->serviceLevelLabel() }}</dd>
                 </div>
-                <div class="order-meta-item">
-                    <dt>Lineas</dt>
-                    <dd>{{ number_format($lineCount, 0, ',', '.') }}</dd>
-                </div>
-                <div class="order-meta-item">
-                    <dt>Pallets</dt>
-                    <dd>{{ number_format($requestedPallets, 0, ',', '.') }}</dd>
-                </div>
-                <div class="order-meta-item">
-                    <dt>Picos</dt>
-                    <dd>{{ number_format($requestedPeaks, 0, ',', '.') }}</dd>
-                </div>
-                <div class="order-meta-item">
-                    <dt>Unidades</dt>
-                    <dd>{{ number_format($requestedUnits, 0, ',', '.') }}</dd>
-                </div>
             </dl>
 
             @unless ($isClient)
@@ -192,6 +159,9 @@
                     <a href="#editar-lineas-pedido" class="button-secondary compact-button btn-compact">Modificar pedido</a>
                 </div>
             @endif
+            <div class="wms-detail-actions">
+                <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'merchandise-requests.index') }}" class="button-secondary compact-button btn-compact">Volver a pedidos</a>
+            </div>
         </section>
 
         @if (filled($merchandiseRequest->notes))
@@ -219,52 +189,11 @@
             </section>
         @endif
 
-        <section class="surface-card compact-card order-track" aria-label="Seguimiento del pedido">
-            <ol class="order-steps">
-                @foreach ($timeline as $step)
-                    @php
-                        $stepState = $step['date']
-                            ? 'is-complete'
-                            : ($loop->index === $currentStepIndex ? 'is-current' : 'is-pending');
-                    @endphp
-                    <li class="order-step {{ $stepState }}">
-                        <span class="order-step-dot" aria-hidden="true"></span>
-                        <span class="order-step-label">{{ $step['label'] }}</span>
-                        <span class="order-step-date">{{ $step['date']?->format('d/m/Y H:i') ?: 'Pendiente' }}</span>
-                    </li>
-                @endforeach
-            </ol>
-        </section>
+        @include('merchandise-requests.operational-summary')
 
-        <section class="surface-card compact-card order-prep-card" data-order-preparation-section>
+        <section class="surface-card compact-card order-prep-card" data-order-preparation-section aria-labelledby="order-lines-title">
             <div class="order-prep-head">
-                <div>
-                    <strong>Preparación del pedido</strong>
-                    <p>{{ $isClient ? 'Detalle de las líneas solicitadas.' : 'Líneas solicitadas y carga real asociada.' }}</p>
-                </div>
-
-                @unless ($isClient)
-                    <div class="order-primary-action">
-                        @if ($canStartLoading)
-                            <form method="POST" action="{{ route('dispatches.requests.generate', $merchandiseRequest) }}">
-                                @csrf
-                                <input type="hidden" name="return_to_request" value="1">
-                                <button type="submit" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</button>
-                            </form>
-                        @elseif ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT)
-                            <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}">
-                                @csrf
-                                @method('PATCH')
-                                <input type="hidden" name="status" value="{{ \App\Models\MerchandiseRequest::STATUS_COMPLETED }}">
-                                <button type="submit" class="button-primary compact-button btn-compact" onclick="return confirm('¿Marcar este pedido como completado?')">
-                                    Marcar como completado
-                                </button>
-                            </form>
-                        @elseif ($dispatch)
-                            <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</a>
-                        @endif
-                    </div>
-                @endunless
+                <h3 id="order-lines-title">Líneas del pedido</h3>
             </div>
 
             @if ($canAddInternalLine)
@@ -429,105 +358,17 @@
                 </form>
             @endif
 
-            <div class="order-table-wrap">
-                <table class="order-table">
-                    <thead>
-                        <tr>
-                            <th>SKU</th>
-                            <th>Descripción</th>
-                            <th>Lote</th>
-                            <th>Ubicación destino</th>
-                            <th>Cantidad</th>
-                            <th>Necesidad</th>
-                            <th>Uds/pallet</th>
-                            <th>Tipo</th>
-                            @unless ($isClient)
-                                <th>Ubicación de recogida</th>
-                                <th>Cargado</th>
-                                <th>Estado carga</th>
-                            @endunless
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($merchandiseRequest->lines as $line)
-                            @php
-                                $dispatchLine = $dispatch?->lines->first(
-                                    fn ($candidate) => (int) $candidate->source_request_line_id === (int) $line->id
-                                ) ?? $dispatch?->lines->first(
-                                    fn ($candidate) => ! $candidate->is_extra_line && (int) $candidate->item_id === (int) $line->item_id
-                                        && (string) $candidate->line_type === (string) $line->line_type
-                                        && (int) ($candidate->stock_peak_index ?? 0) === (int) ($line->stock_peak_index ?? 0)
-                                );
-                                $requestedLineUnits = $dispatchLine?->requestedUnitsTotal() ?? (int) ($line->requested_units ?? 0);
-                                $loadedLineUnits = $dispatchLine?->loadedUnitsTotal() ?? 0;
-                                $pickingLocationSummaries = collect();
-                                if (! $isClient) {
-                                    $pickingLocationSummaries = $dispatchLine?->pickingLocationSummaries() ?? collect();
-                                    if ($pickingLocationSummaries->isEmpty() && $line->stockPallet !== null) {
-                                        $pickingLocationSummaries = collect([[
-                                            'location' => $line->stockPallet->pickingLocationLabel() ?? 'Sin ubicación registrada',
-                                            'quantity' => null,
-                                        ]]);
-                                    }
-                                }
-                                $loadStateClass = 'pending';
-                                $loadStateLabel = 'Pendiente de cargar';
-
-                                if ($dispatchLine?->confirmed_at !== null || $loadedLineUnits > 0) {
-                                    if ($requestedLineUnits > 0 && $loadedLineUnits > $requestedLineUnits) {
-                                        $loadStateClass = 'difference';
-                                        $loadStateLabel = 'Exceso';
-                                    } elseif ($loadedLineUnits === $requestedLineUnits) {
-                                        $loadStateClass = 'ok';
-                                        $loadStateLabel = 'Completo';
-                                    } elseif ($loadedLineUnits > 0) {
-                                        $loadStateClass = 'partial';
-                                        $loadStateLabel = 'Parcial';
-                                    }
-                                }
-                            @endphp
-                            <tr>
-                                <td class="order-table-strong">{{ $line->item?->sku ?? 'Artículo eliminado' }}</td>
-                                <td>{{ $line->item?->description ?? 'Sin descripción disponible' }}</td>
-                                <td>{{ $line->lot ?: 'NO LOTE' }}</td>
-                                <td>{{ $line->destination_location ?: '-' }}</td>
-                                <td>
-                                    {{ $line->requestedQuantityLabel() }}
-                                    @if ($line->fill_truck)
-                                        <span class="wms-line-type-pill wms-line-type-pill--peak">PARA RELLENAR CAMION</span>
-                                    @endif
-                                </td>
-                                <td>{{ $line->requiredUnitsLabel() ?? '—' }}</td>
-                                <td>{{ $line->unitsLabel() }}</td>
-                                <td><span class="wms-line-type-pill wms-line-type-pill--{{ $line->lineType() }}">{{ $line->lineTypeLabel() }}</span></td>
-                                @unless ($isClient)
-                                    <td>
-                                        @forelse ($pickingLocationSummaries as $pickingSummary)
-                                            <div>
-                                                <strong>{{ $pickingSummary['location'] }}</strong>
-                                                {{ filled($pickingSummary['lot'] ?? null) ? ' · Lote '.$pickingSummary['lot'] : '' }}
-                                                {{ $pickingSummary['quantity'] ? ' · '.$pickingSummary['quantity'] : '' }}
-                                            </div>
-                                        @empty
-                                            Pendiente de asignar ubicación
-                                        @endforelse
-                                    </td>
-                                    <td>{{ $dispatchLine ? $dispatchLine->loadedQuantityLabel() : '—' }}</td>
-                                    <td><span class="warehouse-load-state warehouse-load-state--{{ $loadStateClass }}">{{ $loadStateLabel }}</span></td>
-                                @endunless
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+            @include('merchandise-requests.operational-lines')
         </section>
+
+        @include('merchandise-requests.operational-history')
 
         @unless ($isClient || $merchandiseRequest->isDraft())
             <details class="surface-card compact-card order-secondary-actions" open>
                 <summary>
                     <div>
                         <strong>Más acciones</strong>
-                        <span>Estado, documentos y accesos secundarios</span>
+                        <span>Cambiar el estado del pedido</span>
                     </div>
                 </summary>
 
@@ -550,65 +391,9 @@
                         <button type="submit" class="button-secondary compact-button btn-compact">Guardar estado</button>
                     </form>
 
-                    <div class="wms-action-card">
-                        <strong>Documentos</strong>
-
-                        <a href="{{ route('merchandise-requests.preparation-pdf', $merchandiseRequest) }}" class="button-secondary compact-button btn-compact wms-button-with-icon" target="_blank" rel="noopener noreferrer">
-                            <span class="wms-button-icon" aria-hidden="true"><x-module-icon name="printer" /></span>
-                            Imprimir preparación
-                        </a>
-
-                        @if ($dispatch)
-                            @if (in_array($merchandiseRequest->status, [\App\Models\MerchandiseRequest::STATUS_SENT, \App\Models\MerchandiseRequest::STATUS_COMPLETED], true))
-                                <a href="{{ route('dispatches.delivery-note', $dispatch) }}" class="button-primary compact-button btn-compact wms-button-with-icon" target="_blank" rel="noopener noreferrer">
-                                    <span class="wms-button-icon" aria-hidden="true"><x-module-icon name="printer" /></span>
-                                    Imprimir albarán
-                                </a>
-                            @endif
-                        @endif
-
-                        <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'merchandise-requests.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
-                    </div>
                 </div>
             </details>
         @endunless
 
-        @if ($dispatch && $dispatch->lines->contains(fn ($line) => $line->is_extra_line))
-            <section class="surface-card compact-card order-lines-card">
-                <div class="order-lines-head">
-                    <strong>Carga real adicional</strong>
-                    <span class="ops-page-meta">{{ $dispatch->lines->where('is_extra_line', true)->count() }} líneas</span>
-                </div>
-
-                <div class="order-table-wrap">
-                    <table class="order-table">
-                        <thead>
-                            <tr>
-                                <th>SKU</th>
-                                <th>Descripción</th>
-                                <th>Lote</th>
-                                <th>Cargado</th>
-                                <th>Uds/pallet</th>
-                                <th>Tipo</th>
-                                <th>Observaciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($dispatch->lines->where('is_extra_line', true) as $extraLine)
-                                <tr>
-                                    <td class="order-table-strong">{{ $extraLine->sku }}</td>
-                                    <td>{{ $extraLine->description }}</td>
-                                    <td>{{ $extraLine->lot ?: 'NO LOTE' }}</td>
-                                    <td>{{ $extraLine->loadedQuantityLabel() }}</td>
-                                    <td>{{ $extraLine->unitsLabel() }}</td>
-                                    <td><span class="wms-line-type-pill wms-line-type-pill--{{ $extraLine->lineType() }}">{{ $extraLine->lineTypeLabel() }}</span></td>
-                                    <td>{{ $extraLine->loading_notes ?: 'Sin observaciones' }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        @endif
     </div>
 @endsection

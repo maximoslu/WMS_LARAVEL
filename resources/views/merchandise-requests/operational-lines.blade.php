@@ -1,0 +1,39 @@
+<ul class="order-operation-list" aria-labelledby="order-lines-title">
+    @forelse ($detail['lines'] as $row)
+        @php($line = $row['request_line'])
+        <li class="order-operation-line">
+            <div>
+                <strong>{{ $line->item?->sku ?? 'Artículo eliminado' }}</strong>
+                <p>{{ $line->item?->description }}</p>
+                <small>{{ $line->lineTypeLabel() }} · {{ $line->unitsLabel() }}</small>
+                @if ($line->fill_truck)
+                    <span class="wms-line-type-pill wms-line-type-pill--peak">PARA RELLENAR CAMION</span>
+                @endif
+            </div>
+            <dl class="order-operation-grid">
+                <div>
+                    <dt>Solicitadas</dt>
+                    <dd>{{ number_format($line->requestedUnitsTotal(), 0, ',', '.') }} uds.</dd>
+                    <small>{{ $line->requestedQuantityLabel() }}</small>
+                    @if ($line->requiredUnits())
+                        <small>{{ $line->requiredUnitsLabel() }}</small>
+                    @endif
+                </div>
+                <div><dt>Preparadas</dt><dd>{{ $row['prepared']['units'] === null ? 'Sin registro' : number_format($row['prepared']['units'], 0, ',', '.').' uds.' }}</dd></div>
+                <div><dt>Expedidas</dt><dd>{{ number_format($row['served_units'], 0, ',', '.') }} uds.</dd></div>
+                <div><dt>{{ $merchandiseRequest->remainder_closed_at ? 'Sin servir' : 'Pendientes' }}</dt><dd>{{ number_format($row['pending_units'], 0, ',', '.') }} uds.</dd></div>
+            </dl>
+            @if (filled($line->lot) || filled($line->destination_location) || $row['locations']->isNotEmpty())
+                <div class="order-operation-trace">
+                    @if (filled($line->lot)) <small>Lote solicitado {{ $line->lot }}</small> @endif
+                    @if (filled($line->destination_location)) <small>Destino {{ $line->destination_location }}</small> @endif
+                    @foreach ($row['locations'] as $location)
+                        <small>{{ $location['location'] }}{{ filled($location['lot'] ?? null) ? ' · Lote '.$location['lot'] : '' }}</small>
+                    @endforeach
+                </div>
+            @endif
+        </li>
+    @empty
+        <li>El pedido aún no tiene líneas.</li>
+    @endforelse
+</ul>
