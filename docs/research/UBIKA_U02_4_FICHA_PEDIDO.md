@@ -79,3 +79,15 @@ GitHub recibió en main a01914ba93bc4189437bd39592ad9ee58cb387e3 por avance dire
 DEC-001. TRABAJO, maximoslu/WMS_LARAVEL, principal 39d4212 con cambios ajenos preservados, worktree aislado en codex/ubika-u02-4. CASA no comprobada. Candidata y despliegue publicados. La aceptación visual del control 5 conserva el límite de ancho y zona inferior. Pruebas y compilación acreditadas en los controles 3 y 5. Se conserva documentada la incidencia PDF heredada y los pendientes históricos de infraestructura.
 
 DEC-002. Punto exacto de relevo: verificar en producción la ficha (líneas, expediciones, documentos, DECA y cronología), buscador global, tablas y Hoy con una sesión autorizada de solo lectura y registrar el resultado sin datos de clientes. No volver a publicar main ni repetir pruebas/build si coincide el SHA. Si cumple, actualizar ambos planes, memoria, registro e informe vivo a 14/91 y U02 4/5. Aplicar el prompt DEC-001, DEC-002 y DEC-003 del control 3 con este punto de reanudación. U02.5 queda fuera.
+
+## Control 7 · U02.4 completada con ajuste visual desplegado · 14/12/2026 · Almacén / TRABAJO
+
+Jorge confirmó la validación funcional satisfactoria de U02.4 en producción sobre a01914b (Forge 85703679). El ajuste posterior solo modificó CSS acotado y clases en las vistas de pedido, carga y salida asociada. Ajusta márgenes interiores, bloques y campos, separa casillas, compacta acciones y permite envolver textos largos. Las rutas, los controles de los formularios y las reglas de negocio se conservan.
+
+Suite general 1.085 pruebas y 7.633 aserciones con SQLite en memoria. Vite 7.3.8, 69 módulos compilados. Se revisó el diff de cuatro archivos. El entorno ficticio seguía disponible para inspección manual. No se repitió el acceso bloqueado del navegador. La verificación del ajuste en producción acredita el despliegue y el SHA en Forge, sin captura nueva en producción. La evidencia visual anterior conserva el límite de ancho y zona inferior. La incidencia PDF heredada y los pendientes históricos de colas, alias Forge y exportadores SQL conservan seguimiento separado.
+
+Main y Forge 85704814 coinciden en 8d81eafb5c70f03cf95cd03c1bf477f65598ae59. Publicación por avance directo sin force push. Avance global 14/91 (15,38 %). U02 4/5 (80 %).
+
+DEC-001. TRABAJO, maximoslu/WMS_LARAVEL. Principal 39d4212 con cambios ajenos preservados. Worktree aislado ubika-u02-4/WMS_LARAVEL. Rama de ajuste codex/ubika-u02-4-spacing, documentación en codex/ubika-u02-4. CASA no comprobada. El laboratorio ficticio, su SQLite, compilación y archivos temporales siguen locales en TRABAJO.
+
+DEC-002. Siguiente acción para CASA: hacer fetch sin tocar cambios locales, comparar main y el despliegue 85704814, y leer este cierre publicado. No repetir el despliegue ni iniciar U02.5 sin encargo. Para continuar en otra sesión aplica DEC-001, DEC-002 y DEC-003 del control 3 con este estado como punto de partida.
