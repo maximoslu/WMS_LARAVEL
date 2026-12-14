@@ -28,6 +28,16 @@ class StockReservation extends Model
         return $query->where('remaining_units', '>', 0);
     }
 
+    public function reservationOrder(): BelongsTo
+    {
+        return $this->belongsTo(MerchandiseRequest::class, 'merchandise_request_id');
+    }
+
+    public function logisticUnit(): BelongsTo
+    {
+        return $this->belongsTo(LogisticUnit::class);
+    }
+
     public function batch(): BelongsTo
     {
         return $this->belongsTo(StockPallet::class, 'stock_pallet_id');

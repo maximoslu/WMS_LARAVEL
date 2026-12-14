@@ -32,6 +32,7 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockImportController;
 use App\Http\Controllers\StockInventoryController;
 use App\Http\Controllers\StockRelocationController;
+use App\Http\Controllers\StockReservationController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TiAutoGoodsReceiptExcelImportController;
 use App\Http\Controllers\TiAutoWordDispatchImportController;
@@ -349,6 +350,9 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/solicitudes-mercancia/{merchandiseRequest}/lineas', [MerchandiseRequestController::class, 'updateLines'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.lines.update');
+    Route::post('/solicitudes-mercancia/{merchandiseRequest}/reservas', [StockReservationController::class, 'store'])
+        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->name('merchandise-requests.reservations.store');
     Route::get('/solicitudes-mercancia/{merchandiseRequest}', [MerchandiseRequestController::class, 'show'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('merchandise-requests.show');

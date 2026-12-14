@@ -65,11 +65,15 @@
                     </thead>
                     <tbody>
                         @forelse ($trace['stock'] as $batch)
-                            @php($composition = $trace['stock_composition'][$batch->id])
+                            @php
+                                $composition = $trace['stock_composition'][$batch->id];
+                                $balance = $trace['availability'][$batch->id];
+                            @endphp
                             <tr>
                                 <td>
                                     <strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }} · Partida {{ $composition->batchId }}</small>
                                     <x-shelf-life :dates="$batch->shelf_life" />
+                                    <x-stock-availability :reserved="$balance['reserved']" :available="$balance['available']" :prepared="$balance['prepared']" />
                                     <x-stock-serials :numbers="$batch->serialNumbers()" />
                                     <small><a href="{{ route('stock.logistic-units.index', $batch) }}">Matrículas de partida</a></small>
                                 </td>

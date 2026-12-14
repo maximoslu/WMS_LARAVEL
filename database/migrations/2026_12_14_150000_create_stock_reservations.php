@@ -33,6 +33,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('stock_reservation_id')->constrained()->restrictOnDelete();
             $table->foreignId('merchandise_request_id')->constrained()->restrictOnDelete();
+            $table->foreignId('goods_dispatch_id')->nullable()->constrained()->nullOnDelete();
+            $table->unsignedBigInteger('reverts_event_id')->nullable()->unique('stock_reservation_reversal_unique');
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('operation_key', 100);
             $table->string('fingerprint', 64);

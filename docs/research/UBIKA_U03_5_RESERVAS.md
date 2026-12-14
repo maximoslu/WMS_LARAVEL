@@ -31,3 +31,13 @@ Este control añade consumo físico de reservas durante aplicación de stock, li
 DEC-001. Identifica equipo, preserva sus cambios y coteja GitHub y Forge. Lee estos controles y continúa desde codex/ubika-u03-5. Primera acción exacta: integrar disponibilidad común con las cargas registradas y exponerla en stock, pedido, trazabilidad y previsión. Completar las vías de corrección y someter la candidata a la matriz de pruebas.
 
 DEC-002. Publica el siguiente avance antes del build y las suites. Actualiza el resumen compartido y el relevo. Avance formal 18/91, U03 4/6. Saldo no visible.
+
+## Control 4 · Candidata para laboratorio · 14/12/2026 19:15 Madrid · Almacén / CASA
+
+El control de integridad está publicado en 8c2e8f4. La candidata incorpora la consulta común de reservas y preparación confirmada, y muestra unidades físicas, reservadas, preparadas y disponibles en Stock y trazabilidad. Pedido interno permite reservar, revisar y liberar con la misma autorización que la gestión de líneas. El portal ve las reservas de su propio pedido y el saldo agregado de su cliente. Se añadió reversión de consumo durante la corrección autorizada de salidas. SQLite focalizado 6/22, incluido el solapamiento entre preparación y reserva y la denegación de escritura al portal. Archivos de esta fase: controladores y vistas de pedidos, stock y trazabilidad, disponibilidad y previsión, flujo de salidas, modelos y migración, web.php y pruebas. Ningún cliente activado.
+
+Se publica antes de compilar Vite, ejecutar suite general y repetir MySQL con concurrencia real. Para recuperar una versión previa antes de activar clientes, conservar tablas y registros aditivos, desplegar el release anterior y comprobar que la activación siga vacía. Tras activar un cliente, suspender temporalmente los procesos afectados antes de usar código anterior. El código anterior desconoce los compromisos de stock; conservar esquema, eventos y movimientos y conciliar lo ocurrido durante la suspensión antes de reabrir. No ejecutar el down si ya existen reservas.
+
+DEC-001. Confirma la base CASA o TRABAJO, los cambios ajenos, GitHub y Forge. Usa el árbol de esta candidata. Primera acción exacta: ejecutar el build Vite y usarlo para la suite general y la regresión MySQL aislada. Después ejecutar tests/Support/run-stock-reservations-concurrency-mysql.php en ese mismo laboratorio cuando la regresión haya terminado.
+
+DEC-002. Publica el siguiente control con resultados y diff antes de integrar o desplegar. Avance formal 18/91, U03 4/6, saldo no visible.

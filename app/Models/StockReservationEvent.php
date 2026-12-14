@@ -10,7 +10,7 @@ class StockReservationEvent extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'merchandise_request_id', 'user_id', 'operation_key', 'fingerprint',
+        'merchandise_request_id', 'user_id', 'goods_dispatch_id', 'reverts_event_id', 'operation_key', 'fingerprint',
         'event', 'before_units', 'after_units', 'reason', 'details',
     ];
 

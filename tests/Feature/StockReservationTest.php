@@ -7,10 +7,13 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
+use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\User;
 use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Stock\StockAvailability;
 use App\Services\Stock\StockReservations;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +36,8 @@ class StockReservationTest extends TestCase
             'registered' => 100,
             'eligible' => 100,
             'reserved' => 30,
+            'prepared' => 0,
+            'prepared_reserved' => 0,
             'blocked' => 0,
             'available' => 70,
         ], app(StockAvailability::class)->forBatches([$batch->fresh()])->get($batch->id));
@@ -73,10 +78,12 @@ class StockReservationTest extends TestCase
         $reservation = app(StockReservations::class)->revise($order, $line->id, $batch->id, 75, 'reserve', $actor);
         $dispatch = GoodsDispatch::factory()->for($order->client)->create([
             'merchandise_request_id' => $order->id,
+            'status' => GoodsDispatch::STATUS_PREPARING,
         ]);
         $outgoing = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->create([
             'item_id' => $line->item_id,
             'source_request_line_id' => $line->id,
+            'confirmed_at' => now(),
             'lot' => $batch->lot,
             'units_per_pallet' => 40,
         ]);
@@ -88,7 +95,15 @@ class StockReservationTest extends TestCase
             'loaded_partial_units' => 0,
         ]);
 
-        DB::transaction(fn () => app(StockDispatchAllocationService::class)->apply($dispatch, $actor));
+        $prepared = app(StockAvailability::class)->forBatches([$batch->fresh()])->get($batch->id);
+        $this->assertSame(40, $prepared['prepared']);
+        $this->assertSame(40, $prepared['prepared_reserved']);
+        $this->assertSame(25, $prepared['available']);
+
+        DB::transaction(function () use ($dispatch, $actor): void {
+            app(StockDispatchAllocationService::class)->apply($dispatch, $actor);
+            $dispatch->update(['stock_applied_at' => now()]);
+        });
         $this->assertSame(35, $reservation->fresh()->remaining_units);
         $this->assertSame(60, (int) $batch->fresh()->quantity_units);
         $this->assertSame('consumed', $reservation->events()->latest('id')->value('event'));
@@ -107,6 +122,20 @@ class StockReservationTest extends TestCase
         $this->assertSame('expired', $entry->events()->latest('id')->value('event'));
         $this->assertSame(100, (int) $batch->fresh()->quantity_units);
         $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_customer_cannot_create_a_reservation_and_other_client_stock_is_rejected(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $role = Role::query()->firstOrCreate(['slug' => Role::CLIENTE], ['name' => 'Cliente', 'level' => 10]);
+        $customer = User::factory()->for($role)->create(['client_id' => $order->client_id]);
+        $this->actingAs($customer)->post(route('merchandise-requests.reservations.store', $order), [
+            'line_id' => $line->id, 'batch_id' => $batch->id, 'quantity' => 1,
+        ])->assertForbidden();
+
+        $otherBatch = StockPallet::factory()->create(['lot' => $batch->lot]);
+        $this->expectException(ModelNotFoundException::class);
+        app(StockReservations::class)->revise($order, $line->id, $otherBatch->id, 1, 'wrong-client', $actor);
     }
 
     private function stockAndDemand(): array

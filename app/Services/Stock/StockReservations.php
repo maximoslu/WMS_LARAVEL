@@ -51,7 +51,7 @@ final class StockReservations
         return DB::transaction(function () use ($order, $lineId, $batchId, $quantity, $operationKey, $actor, $reservationId, $logisticUnitId, $serials, $expiresAt, $reason, $fingerprint): StockReservation {
             $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($order->id);
             $previous = StockReservationEvent::query()->where('merchandise_request_id', $order->id)
-                ->where('operation_key', $operationKey)->first();
+                ->where('operation_key', $operationKey)->lockForUpdate()->first();
             if ($previous !== null) {
                 if ($previous->fingerprint !== $fingerprint) {
                     $this->invalid('La clave de operación ya se utilizó con otros datos.');
@@ -60,7 +60,7 @@ final class StockReservations
                 return $previous->reservation;
             }
 
-            $line = $order->lines()->findOrFail($lineId);
+            $line = $order->lines()->lockForUpdate()->findOrFail($lineId);
             $batch = StockPallet::query()->where('client_id', $order->client_id)->lockForUpdate()->findOrFail($batchId);
             $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
                 ->orderBy('id')->lockForUpdate()->get();
@@ -93,7 +93,7 @@ final class StockReservations
                 if ($expiresAt?->isPast()) {
                     $this->invalid('La fecha de caducidad de la reserva debe ser futura.');
                 }
-                $this->validatePhysicalSelection($batch, $active->reject(fn (StockReservation $entry) => $entry->is($reservation)), $logisticUnitId, $serials, $quantity);
+                $this->validatePhysicalSelection($batch, $lineId, $active->reject(fn (StockReservation $entry) => $entry->is($reservation)), $logisticUnitId, $serials, $quantity);
             }
 
             $reservation->fill([
@@ -111,6 +111,51 @@ final class StockReservations
 
             return $reservation;
         }, attempts: 5);
+    }
+
+    /** @param list<int> $batchIds */
+    public function assertPreparation(GoodsDispatch $dispatch, array $batchIds): void
+    {
+        if ($dispatch->client->stock_reservations_enabled_at === null) {
+            return;
+        }
+
+        $batches = StockPallet::query()->where('client_id', $dispatch->client_id)
+            ->whereKey($batchIds)->with('item')->orderBy('id')->lockForUpdate()->get();
+        $preparations = $this->availability->preparations($batches->pluck('id'));
+        $holds = StockReservation::query()->active()->whereIn('stock_pallet_id', $batches->modelKeys())
+            ->with('logisticUnit')->orderBy('id')->lockForUpdate()->get()->groupBy('stock_pallet_id');
+
+        foreach ($batches as $batch) {
+            $loads = $preparations->get($batch->id, collect());
+            $current = $loads->where('dispatch_id', $dispatch->id);
+            if ($current->isEmpty()) {
+                continue;
+            }
+
+            $eligible = $this->availability->eligibleUnits($batch);
+            $entries = $holds->get($batch->id, collect());
+            $before = $loads->where('dispatch_id', '!=', $dispatch->id);
+            if ($eligible === 0 && (int) $batch->quantity_units > 0) {
+                $this->invalid('La partida bloqueada, obsoleta o caducada no se puede preparar.');
+            }
+
+            foreach ($current as $load) {
+                $foreign = $entries->where('merchandise_request_line_id', '!=', $load['line_id']);
+                $serials = $this->serialKeys($load['serials']);
+                if ($foreign->contains(fn (StockReservation $entry): bool => in_array($entry->logisticUnit?->code, $load['codes'], true)
+                    || array_intersect($serials, $this->serialKeys($entry->serials ?? [])) !== [])
+                    || $before->contains(fn (array $other): bool => array_intersect($other['codes'], $load['codes']) !== []
+                        || array_intersect($this->serialKeys($other['serials']), $serials) !== [])) {
+                    $this->invalid('La matrícula o serie está reservada o preparada para otra carga.');
+                }
+            }
+
+            $occupied = $loads->sum('units') + $entries->sum('remaining_units') - $this->availability->preparedOverlap($entries, $loads);
+            if ($occupied > max($eligible, $current->sum('units'))) {
+                $this->invalid('La preparación ocuparía las unidades reservadas o preparadas de otra demanda.');
+            }
+        }
     }
 
     public function consume(
@@ -172,11 +217,50 @@ final class StockReservations
             $entry->save();
             $remaining -= $take;
             $key = 'consume:'.hash('sha256', "$dispatch->id:$correlationId:$leg:$entry->id");
-            $this->record($entry, 'consumed', $before, $key, hash('sha256', $key), $actor, "Salida $dispatch->id");
+            $this->record($entry, 'consumed', $before, $key, hash('sha256', $key), $actor, "Salida $dispatch->id",
+                dispatchId: $dispatch->id, consumedSerials: $pickedSerials);
         }
 
-        if ($active->sum('remaining_units') > max(0, $registered - $physicalUnits)) {
+        $otherLoads = $this->availability->preparations(collect([$batch->id]))->get($batch->id, collect())
+            ->where('dispatch_id', '!=', $dispatch->id);
+        $preparedUnreserved = $otherLoads->sum('units') - $this->availability->preparedOverlap($active, $otherLoads);
+        if ($active->sum('remaining_units') + $preparedUnreserved > max(0, $registered - $physicalUnits)) {
             $this->invalid('La carga ocuparía unidades reservadas para otra demanda o identidad.');
+        }
+    }
+
+    public function restoreDispatch(GoodsDispatch $dispatch, User $actor): void
+    {
+        $events = StockReservationEvent::query()->where('goods_dispatch_id', $dispatch->id)->where('event', 'consumed')
+            ->whereNotExists(fn ($query) => $query->from('stock_reservation_events as reversal')
+                ->whereColumn('reversal.reverts_event_id', 'stock_reservation_events.id'))
+            ->with('reservation')->orderBy('id')->lockForUpdate()->get();
+
+        foreach ($events as $event) {
+            $quantity = $event->before_units - $event->after_units;
+            $details = $event->details;
+            $batch = StockPallet::query()->lockForUpdate()->findOrFail($details['batch_id']);
+            $original = $event->reservation;
+            $entry = StockReservation::query()->active()->whereKey($original->id)->lockForUpdate()->first();
+            if ($entry === null || (int) $entry->stock_pallet_id !== (int) $batch->id
+                || $entry->logistic_unit_id !== $details['logistic_unit_id']) {
+                $entry = $original->replicate();
+                $entry->fill([
+                    'stock_pallet_id' => $batch->id,
+                    'logistic_unit_id' => $details['logistic_unit_id'],
+                    'merchandise_request_line_id' => $details['line_id'],
+                    'remaining_units' => 0,
+                    'serials' => [],
+                ]);
+            }
+
+            $before = $entry->remaining_units;
+            $entry->remaining_units += $quantity;
+            $entry->serials = array_values(array_merge($entry->serials ?? [], $details['consumed_serials']));
+            $entry->save();
+            $key = 'reverse:'.$event->id;
+            $this->record($entry, 'restored', $before, $key, hash('sha256', $key), $actor, "Rectificación de salida $dispatch->id",
+                dispatchId: $dispatch->id, revertsEventId: $event->id);
         }
     }
 
@@ -309,6 +393,10 @@ final class StockReservations
     {
         $anonymous = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
             ->whereNull('logistic_unit_id')->orderBy('id')->lockForUpdate()->get();
+        if ($anonymous->isEmpty()) {
+            return;
+        }
+
         $selectedSerials = $this->serialKeys($serials);
         if ($anonymous->sum('remaining_units') + $identifiedUnits + $quantity > (int) $batch->quantity_units
             || $anonymous->contains(fn (StockReservation $entry): bool => array_intersect($selectedSerials, $this->serialKeys($entry->serials ?? [])) !== [])) {
@@ -417,9 +505,12 @@ final class StockReservations
     }
 
     /** @param Collection<int, StockReservation> $other */
-    private function validatePhysicalSelection(StockPallet $batch, Collection $other, ?int $logisticUnitId, array $serials, int $quantity): void
+    private function validatePhysicalSelection(StockPallet $batch, int $lineId, Collection $other, ?int $logisticUnitId, array $serials, int $quantity): void
     {
-        if ($quantity + $other->sum('remaining_units') > $this->availability->eligibleUnits($batch)) {
+        $otherLoads = $this->availability->preparations(collect([$batch->id]))->get($batch->id, collect())
+            ->where('line_id', '!=', $lineId);
+        $otherPreparedUnreserved = $otherLoads->sum('units') - $this->availability->preparedOverlap($other, $otherLoads);
+        if ($quantity + $other->sum('remaining_units') + $otherPreparedUnreserved > $this->availability->eligibleUnits($batch)) {
             $this->invalid('La partida no tiene suficientes unidades elegibles y libres.');
         }
 
@@ -449,11 +540,13 @@ final class StockReservations
         }
     }
 
-    private function record(StockReservation $reservation, string $event, int $before, string $operationKey, string $fingerprint, ?User $actor, ?string $reason): void
+    private function record(StockReservation $reservation, string $event, int $before, string $operationKey, string $fingerprint, ?User $actor, ?string $reason, ?int $dispatchId = null, ?int $revertsEventId = null, array $consumedSerials = []): void
     {
         $reservation->events()->create([
             'merchandise_request_id' => $reservation->merchandise_request_id,
             'user_id' => $actor?->id,
+            'goods_dispatch_id' => $dispatchId,
+            'reverts_event_id' => $revertsEventId,
             'operation_key' => $operationKey,
             'fingerprint' => $fingerprint,
             'event' => $event,
@@ -467,6 +560,7 @@ final class StockReservations
                 'logistic_unit_id' => $reservation->logistic_unit_id,
                 'serials_before' => $reservation->getPrevious()['serials'] ?? $reservation->getOriginal('serials'),
                 'serials_after' => $reservation->serials,
+                'consumed_serials' => $consumedSerials,
                 'expires_at' => $reservation->expires_at?->toJSON(),
             ],
         ]);

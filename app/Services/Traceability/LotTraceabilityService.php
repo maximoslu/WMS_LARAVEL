@@ -7,6 +7,7 @@ use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\StockPallet;
+use App\Services\Stock\StockAvailability;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockPhysicalComposition;
 use Illuminate\Database\Eloquent\Builder;
@@ -114,6 +115,7 @@ class LotTraceabilityService
         return [
             'lot' => $lot,
             'stock' => $stock,
+            'availability' => app(StockAvailability::class)->forBatches($stock),
             'stock_composition' => $stock->mapWithKeys(fn (StockPallet $batch) => [$batch->id => StockPhysicalComposition::fromStockPallet($batch)]),
             'movements' => $movements,
             'receipt_lines' => $receiptLines,

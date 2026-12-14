@@ -394,6 +394,9 @@
                                 @endif
                                 <td class="stock-total stock-table-number">
                                     {{ number_format($row['quantity_units'], 0, ',', '.') }}
+                                    @if (isset($row['available_units']))
+                                        <x-stock-availability :reserved="$row['reserved_units']" :available="$row['available_units']" :prepared="$row['prepared_units']" />
+                                    @endif
                                     @if ($row['has_deficit'])
                                         <span class="stock-deficit-badge">Déficit por revisar</span>
                                     @endif
@@ -561,6 +564,9 @@
                     </summary>
 
                     <p>{{ $row['description'] }}</p>
+                    @if (isset($row['available_units']))
+                        <x-stock-availability :reserved="$row['reserved_units']" :available="$row['available_units']" :prepared="$row['prepared_units']" />
+                    @endif
 
                     @if ($row['has_deficit'])
                         <span class="stock-deficit-badge">Déficit por revisar</span>
