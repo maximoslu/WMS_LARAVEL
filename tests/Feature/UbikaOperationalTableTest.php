@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\GoodsReceipt;
+use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
+use App\Models\StockPallet;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,10 +38,64 @@ class UbikaOperationalTableTest extends TestCase
             ->assertViewHas('operationalCounts', fn (array $counts): bool => $counts['all'] === 3 && $counts['pending'] === 2 && $counts['draft'] === 1)
             ->assertViewHas('requests', fn ($orders): bool => $orders->total() === 2 && $orders->pluck('id')->all() === [$older->id, $newer->id]);
 
+        $this->from(route('merchandise-requests.index', $filters))
+            ->get(route('merchandise-requests.show', $older))
+            ->assertOk()->assertSee(route('merchandise-requests.index', $filters));
+
         $csv = $this->get(route('merchandise-requests.index', [...$filters, 'export' => 'csv']));
         $csv->assertOk()->assertDownload('pedidos-filtrados.csv');
         $this->assertStringContainsString($older->referenceCode(), $csv->streamedContent());
         $this->assertStringContainsString($newer->referenceCode(), $csv->streamedContent());
         $this->assertStringNotContainsString($foreign->referenceCode(), $csv->streamedContent());
+    }
+
+    public function test_internal_lists_keep_filters_and_protect_csv_routes(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $own = Client::factory()->create(['name' => 'Empresa Tabla']);
+        $other = Client::factory()->create(['name' => 'Empresa Ajena']);
+        GoodsReceipt::factory()->for($own)->create(['receipt_number' => 'LISTADO-ENTRADA']);
+        GoodsReceipt::factory()->for($other)->create(['receipt_number' => 'AJENA-ENTRADA']);
+        GoodsDispatch::factory()->for($own)->create(['dispatch_number' => 'LISTADO-SALIDA']);
+        GoodsDispatch::factory()->for($other)->create(['dispatch_number' => 'AJENA-SALIDA']);
+
+        $portal = User::factory()->withRole(Role::whereSlug(Role::CLIENTE)->firstOrFail())->for($own)->create();
+        foreach (['goods-receipts.index', 'dispatches.index', 'clients.index'] as $name) {
+            $this->actingAs($portal)->get(route($name, ['export' => 'csv']))->assertForbidden();
+        }
+
+        $admin = User::factory()->withRole(Role::whereSlug(Role::ADMINISTRACION)->firstOrFail())->create();
+        $this->actingAs($admin);
+        foreach (['goods-receipts.index' => 'LISTADO-ENTRADA', 'dispatches.index' => 'LISTADO-SALIDA'] as $name => $reference) {
+            $filters = ['search' => 'LISTADO', 'client_id' => $own->id, 'status' => 'draft'];
+            $this->get(route($name, $filters))->assertOk()
+                ->assertViewHas('operationalCounts', fn (array $count): bool => $count['draft'] === 1 && $count['all'] === 1);
+            $csv = $this->get(route($name, [...$filters, 'export' => 'csv']))->assertOk();
+            $this->assertStringContainsString($reference, $csv->streamedContent());
+            $this->assertStringNotContainsString('AJENA-', $csv->streamedContent());
+        }
+        $this->get(route('clients.index', ['search' => 'Empresa Tabla', 'status' => 'all']))->assertOk()
+            ->assertViewHas('operationalCounts', fn (array $count): bool => $count['all'] === 1);
+    }
+
+    public function test_stock_csv_preserves_portal_scope_and_lot_filters(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        [$own, $other] = Client::factory()->count(2)->create()->all();
+        $client = User::factory()->withRole(Role::whereSlug(Role::CLIENTE)->firstOrFail())->for($own)->create();
+        foreach ([[$own, 'SKU-PROPIO', 'LOTE-COMUN'], [$own, 'SKU-OTRO', 'LOTE-DIFERENTE'], [$other, 'SKU-AJENO', 'LOTE-COMUN']] as [$company, $sku, $lot]) {
+            $item = Item::factory()->for($company)->create(['sku' => $sku]);
+            StockPallet::factory()->for($item)->create(['client_id' => $company->id, 'lot' => $lot]);
+        }
+
+        $filters = ['lot' => 'LOTE-COMUN', 'stock_state' => 'with_stock', 'sort' => 'lot-desc', 'client_id' => $other->id];
+        $this->actingAs($client)->get(route('stock.index', $filters))->assertOk()
+            ->assertViewHas('operationalCounts', fn (array $counts): bool => $counts['with_stock'] === 1);
+        $csv = $this->get(route('stock.index', [...$filters, 'export' => 'csv']))->assertOk();
+        $this->assertStringContainsString('SKU-PROPIO', $csv->streamedContent());
+        $this->assertStringNotContainsString('SKU-AJENO', $csv->streamedContent());
+        $this->assertStringNotContainsString('SKU-OTRO', $csv->streamedContent());
     }
 }

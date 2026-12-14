@@ -1,4 +1,4 @@
-@props(['table', 'list', 'counts', 'label' => 'Estado'])
+@props(['table', 'list', 'counts', 'label' => 'Estado', 'statusParam' => 'status'])
 
 @php
     $query = collect(request()->except(['page', 'export']))->filter(fn ($value) => is_scalar($value))->all();
@@ -7,8 +7,8 @@
 <div class="ops-table-controls" data-operational-controls="{{ $table }}">
     <nav aria-label="{{ $label }}" class="ops-table-states">
         @foreach (['all' => 'Todos', ...$list->statuses] as $key => $name)
-            <a href="{{ request()->url() }}?{{ http_build_query([...$query, 'status' => $key]) }}"
-                @if ($list->status === $key) aria-current="page" @endif>
+            <a href="{{ request()->url() }}?{{ http_build_query([...$query, $statusParam => $key]) }}"
+                @if ($list->status === $key) aria-current="true" @endif>
                 {{ $name }} <span>{{ $counts[$key] ?? 0 }}</span>
             </a>
         @endforeach

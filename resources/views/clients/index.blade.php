@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Clientes | MAXIMO WMS')
 @section('topbar_title', 'Clientes')
@@ -57,7 +57,9 @@
         @endif
 
         <section class="surface-card compact-card wms-filter-panel wms-admin-filter-panel">
+            <x-operational-table-controls table="operational-clients" :list="$operationalTable" :counts="$operationalCounts" />
             <form method="GET" action="{{ route('clients.index') }}" class="item-filter-form compact-filters filters-compact wms-filter-grid wms-admin-filter-grid wms-admin-filter-grid--clients">
+                <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
                 <label class="auth-field wms-filter-search">
                     <span>Busqueda</span>
                     <input type="text" name="search" value="{{ $filters['search'] }}" class="auth-input" placeholder="Nombre, codigo o ciudad">
@@ -112,7 +114,7 @@
                 </div>
 
                 <div class="data-table-wrap">
-                    <table class="data-table table-compact wms-admin-table" aria-label="Listado de clientes">
+                    <table id="operational-clients" class="data-table table-compact wms-admin-table" aria-label="Listado de clientes">
                         <thead>
                             <tr>
                                 <th>Cliente</th>

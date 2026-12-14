@@ -3,7 +3,7 @@
     $breadcrumbs = [
         ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
         ['label' => 'Gestión'],
-        ['label' => 'Clientes', 'href' => route('clients.index')],
+        ['label' => 'Clientes', 'href' => \App\Support\OperationalTable::returnUrl(request(), 'clients.index')],
         ['label' => $isEditing ? 'Editar' : 'Crear'],
     ];
 @endphp
@@ -125,7 +125,7 @@
         </label>
 
         <div class="item-form-actions action-buttons">
-            <a href="{{ route('clients.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>
+            <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'clients.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>
             <button type="submit" class="button-primary compact-button btn-compact">{{ $isEditing ? 'Guardar cambios' : 'Crear cliente' }}</button>
         </div>
     </form>

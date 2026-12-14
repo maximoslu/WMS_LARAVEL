@@ -1,7 +1,7 @@
 .ops-table-controls { display: grid; gap: .75rem; margin-block: .85rem; min-width: 0; }
 .ops-table-states, .ops-table-tools, .ops-table-tools form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .ops-table-states a { display: inline-flex; gap: .45rem; align-items: center; min-height: 36px; border: 1px solid #cddbe4; background: #fff; color: #172d40; border-radius: .5rem; padding: .3rem .6rem; }
-.ops-table-states a[aria-current="page"] { background: #086e83; border-color: #086e83; color: #fff; }
+.ops-table-states a[aria-current="true"] { background: #086e83; border-color: #086e83; color: #fff; }
 .ops-table-states span { background: #e7f0f4; color: #172d40; padding: .05rem .4rem; border-radius: 2rem; }
 .ops-table-tools summary { cursor: pointer; padding: .4rem .6rem; }
 .ops-table-tools [data-operational-options] { display:flex; flex-wrap:wrap; gap:.35rem .65rem; }

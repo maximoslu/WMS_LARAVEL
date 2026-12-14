@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', $isClient ? 'STOCK | MAXIMO WMS' : 'Stock | MAXIMO WMS')
 @section('topbar_title', $pageTitle)
@@ -111,7 +111,9 @@
     @endif
 
     <section class="surface-card stock-filter-card compact-card wms-filter-card">
+        <x-operational-table-controls table="operational-stock" :list="$operationalTable" :counts="$operationalCounts" status-param="stock_state" label="Vista de stock" />
         <form method="GET" action="{{ route('stock.index') }}" class="stock-filters compact-filters filters-compact">
+            <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
             @if ($canFilterClients)
                 <label class="auth-field">
                     <span>Cliente</span>
@@ -339,7 +341,7 @@
             </div>
 
             <div class="data-table-wrap stock-table-wrap">
-                <table class="data-table stock-table table-compact stock-table--master{{ $isClient ? ' stock-table--client' : '' }}" aria-label="Vista operativa de stock por partidas">
+                <table id="operational-stock" class="data-table stock-table table-compact stock-table--master{{ $isClient ? ' stock-table--client' : '' }}" aria-label="Vista operativa de stock por partidas">
                     <thead>
                         <tr>
                             <th class="stock-column-sticky">SKU</th>

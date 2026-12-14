@@ -7,7 +7,7 @@
     @php
         $breadcrumbs = [
             ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
-            ['label' => 'PEDIDOS', 'href' => route('merchandise-requests.index')],
+            ['label' => 'PEDIDOS', 'href' => \App\Support\OperationalTable::returnUrl(request(), 'merchandise-requests.index')],
             ['label' => $merchandiseRequest->referenceCode()],
         ];
         $dispatch = $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
@@ -567,7 +567,7 @@
                             @endif
                         @endif
 
-                        <a href="{{ route('merchandise-requests.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
+                        <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'merchandise-requests.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
                     </div>
                 </div>
             </details>

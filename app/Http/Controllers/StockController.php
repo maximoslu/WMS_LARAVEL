@@ -13,6 +13,7 @@ use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockBatchRelocationService;
 use App\Services\Stock\StockExportService;
+use App\Support\OperationalTable;
 use App\Support\Stock\StockOverviewBuilder;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StockController extends Controller
 {
@@ -32,13 +34,13 @@ class StockController extends Controller
         private readonly StockBatchRelocationService $relocations,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
         $user = $request->user();
 
         abort_if($user?->hasRole(Role::CLIENTE) && $user->client_id === null, 403);
 
-        $overview = $this->overviewBuilder->build($user, $request->only([
+        $listFilters = $request->only([
             'client_id',
             'item_id',
             'search',
@@ -51,7 +53,17 @@ class StockController extends Controller
             'location',
             'location_id',
             'location_state',
-        ]));
+            'sort',
+        ]);
+        if ($request->query('export') === 'csv') {
+            return OperationalTable::streamCsv(
+                'stock-listado-filtrado.csv',
+                ['SKU', 'Descripción', 'Lote', 'Estado de partida', 'Unidades', 'Palés', 'Picos'],
+                $this->overviewBuilder->operationalExport($user, $listFilters),
+                fn (array $row): array => [$row['sku'], $row['description'], $row['lot_label'], $row['batch_status_label'], $row['quantity_units'], $row['full_pallets'], $row['peaks_count']],
+            );
+        }
+        $overview = $this->overviewBuilder->build($user, $listFilters);
         $isClient = $user?->hasRole(Role::CLIENTE) === true;
         $user?->loadMissing('client');
         $canFilterClients = $user?->canAccessRole(Role::ALMACEN) === true;
@@ -63,6 +75,13 @@ class StockController extends Controller
         return view('stock.index', [
             'rows' => $overview['rows'],
             'paginator' => $overview['paginator'],
+            'operationalTable' => (object) [
+                'status' => $overview['filters']['stock_state'],
+                'statuses' => ['with_stock' => 'Con stock', 'without_stock' => 'Sin stock'],
+                'sort' => $overview['filters']['sort'],
+                'sorts' => ['lot-asc' => ['Lote A–Z'], 'lot-desc' => ['Lote Z–A']],
+            ],
+            'operationalCounts' => $this->overviewBuilder->operationalCounts($user, $listFilters),
             'summary' => $overview['summary'],
             'filters' => $overview['filters'],
             'clients' => $canFilterClients

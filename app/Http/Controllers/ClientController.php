@@ -15,22 +15,21 @@ use App\Models\ClientReceiptEmailRecipient;
 use App\Models\ClientStockAlertEmailRecipient;
 use App\Models\Role;
 use App\Services\Audit\AuditLogService;
+use App\Support\OperationalTable;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClientController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
-        $status = (string) $request->string('status', 'active');
         $search = trim((string) $request->string('search'));
 
-        $clients = Client::query()
-            ->when($status === 'active', fn ($query) => $query->where('active', true))
-            ->when($status === 'inactive', fn ($query) => $query->where('active', false))
+        $scope = Client::query()
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query->where('name', 'like', '%'.$search.'%')
@@ -39,14 +38,23 @@ class ClientController extends Controller
                         ->orWhere('delivery_country', 'like', '%'.$search.'%');
                 });
             })
-            ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
+            ->orderBy('name');
+        $list = new OperationalTable($scope, $request, ['active' => 'Activos', 'inactive' => 'Inactivos'], [
+            'name-asc' => ['Nombre A–Z', 'name', 'asc'],
+            'name-desc' => ['Nombre Z–A', 'name', 'desc'],
+            'code' => ['Código', 'code', 'asc'],
+        ], 'active', 'active', ['active' => 1, 'inactive' => 0]);
+        if ($request->query('export') === 'csv') {
+            return $list->csv('clientes-filtrados.csv', ['Código', 'Nombre', 'Población', 'País', 'Estado'],
+                fn (Client $row): array => [$row->code, $row->name, $row->delivery_city, $row->delivery_country, $row->active ? 'Activo' : 'Inactivo']);
+        }
 
         return view('clients.index', [
-            'clients' => $clients,
+            'clients' => $list->query()->paginate(20)->withQueryString(),
+            'operationalTable' => $list,
+            'operationalCounts' => $list->counts(),
             'filters' => [
-                'status' => in_array($status, ['all', 'active', 'inactive'], true) ? $status : 'active',
+                'status' => $list->status,
                 'search' => $search,
             ],
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
