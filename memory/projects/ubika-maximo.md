@@ -1,12 +1,12 @@
 # Memoria del plan Ubika para MAXIMO
 
-## U03.6 · Candidata en validación · 14/12/2026 · Almacén / CASA
+## U03.6 · Desplegada y verificada técnicamente · 14/12/2026 · Almacén / CASA
 
-Candidata 32c60c1 sobre main 52fde39. Política optativa por cliente, excepción de Administración y lectura actual de preparaciones bajo bloqueo. Avance acreditado 19/91, U03 5/6. [Informe vivo](../../docs/research/UBIKA_U03_6_ROTACION.md).
+Avance vigente 20/91 (21,98 %), U03 6/6. Main y SHA activo d8c1c62, Forge 85767625, diagnóstico 15460175 y migración lote 59. SQLite 1.114/8.009, MySQL 321/2.615, ensayos concurrentes FIFO y FEFO y Vite 69 módulos. Cero clientes con política activa. [Informe vivo y relevo](../../docs/research/UBIKA_U03_6_ROTACION.md).
 
 ## U03.5 · Desplegada y verificada técnicamente · 14/12/2026 · Almacén / CASA
 
-Avance vigente 19/91 (20,88 %), U03 5/6 (83,33 %). Main y SHA activo 52fde39, Forge 85765338. Migración aditiva en lote 58 y verificación mediante los diagnósticos 15459355 y 15459376. Activación operativa pendiente de conciliación, cero clientes activados. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. [Informe vivo y relevo](../../docs/research/UBIKA_U03_5_RESERVAS.md).
+Avance al cierre de U03.5 19/91 (20,88 %), U03 5/6 (83,33 %). Main y SHA activo 52fde39, Forge 85765338. Migración aditiva en lote 58 y verificación mediante los diagnósticos 15459355 y 15459376. Activación operativa pendiente de conciliación, cero clientes activados. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. [Informe vivo y relevo](../../docs/research/UBIKA_U03_5_RESERVAS.md).
 
 U03.4 cerrada técnicamente en `f604da8`, Forge 85755153. Avance acreditado 18/91 (19,78 %), U03 4/6. La matrícula interna identifica posiciones comprobadas y conserva historial. `stock_pallets` sigue siendo la fuente de saldo. [Informe vivo y prompt de cambio de usuario](../../docs/research/UBIKA_U03_4_MATRICULAS.md) en `codex/ubika-u03-4`. U03.5 requiere encargo explícito.
 
