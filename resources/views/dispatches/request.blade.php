@@ -143,6 +143,9 @@
                 <form method="POST" action="{{ route('dispatches.requests.generate', $merchandiseRequest) }}">
                     @csrf
                     <input type="hidden" name="return_to_request" value="1">
+                @if ($canEditLoading)
+                    @include('dispatches.stock-rotation')
+                @endif
                     <button type="submit" class="button-primary compact-button btn-compact">Empezar carga</button>
                 </form>
             @endif
@@ -240,6 +243,9 @@
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="return_to_request" value="1">
+                @if ($canEditLoading)
+                    @include('dispatches.stock-rotation')
+                @endif
         @endif
 
         <div class="warehouse-request-line-list">
@@ -271,7 +277,8 @@
                     $coverageTargetUnits = $requiredUnits ?? $requestedUnits;
                     $totalLoadedUnits = $servedUnits + $loadedUnits;
                     $pendingUnits = (int) ($lineFulfillment['pending_units_after_current'] ?? max(0, $coverageTargetUnits - $totalLoadedUnits));
-                    $lineStockOptions = collect($stockOptionsByItem[$line->item_id] ?? []);
+                    $ranked = $rotationOptions[$dispatchLine?->id] ?? null;
+                    $lineStockOptions = $ranked?->pluck('batch') ?? collect($stockOptionsByItem[$line->item_id] ?? []);
                     $lineAllocations = $dispatchLine?->allocations ?? collect();
 
                     if ($dispatchLine && $lineAllocations->isEmpty()) {

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockReservations;
+use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Support\Str;
@@ -32,6 +33,7 @@ class StockDispatchAllocationService
     public function apply(GoodsDispatch $dispatch, ?User $user = null, ?string $correlationId = null): void
     {
         $correlationId ??= (string) Str::uuid();
+        app(StockRotation::class)->assertCanApply($dispatch);
         $lines = $dispatch->lines()->with('allocations')->get();
 
         foreach ($lines as $line) {
@@ -418,6 +420,7 @@ class StockDispatchAllocationService
             effectiveAt: $dispatch->sent_at ?? now(),
             metadata: [
                 ...$metadata,
+                ...($dispatch->stock_rotation_confirmation ? ['stock_rotation' => $dispatch->stock_rotation_confirmation] : []),
                 'destination' => $line->destination_location ?? $dispatch->merchandiseRequest?->delivery_address,
                 'delivery_reference' => $dispatch->merchandiseRequest?->delivery_reference,
             ],

@@ -50,6 +50,7 @@ class GoodsDispatch extends Model
         'delivery_address_override',
         'delivery_address_text',
         'transport_data',
+        'stock_rotation_confirmation',
         'deca_document_id',
     ];
 
@@ -57,6 +58,7 @@ class GoodsDispatch extends Model
     {
         return [
             'transport_data' => 'array',
+            'stock_rotation_confirmation' => 'array',
             'sent_at' => 'datetime',
             'completed_at' => 'datetime',
             'delivery_note_sent_at' => 'datetime',

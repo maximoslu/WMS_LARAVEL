@@ -95,6 +95,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
     {
         return [
             'return_to_request' => ['nullable', 'boolean'],
+            'stock_rotation_reason' => ['nullable', 'string', 'max:1000'],
             'transport' => ['sometimes', 'array'],
             'vehicle_type' => ['nullable', 'in:rigid,trailer'],
             'transport_mode' => [$this->has('transport_mode') ? 'required' : 'nullable', 'in:monge,subcontracted,client'],

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StockRotationPolicy;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,12 +26,14 @@ class Client extends Model
         'show_stock_total_to_client',
         'send_order_preparation_pdf_to_client',
         'allow_order_line_required_units',
+        'stock_rotation_policy',
     ];
 
     protected function casts(): array
     {
         return [
             'active' => 'boolean',
+            'stock_rotation_policy' => StockRotationPolicy::class,
             'show_storage_occupancy_to_client' => 'boolean',
             'show_stock_total_to_client' => 'boolean',
             'send_order_preparation_pdf_to_client' => 'boolean',
