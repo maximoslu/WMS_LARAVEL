@@ -76,3 +76,13 @@ Administración debe revisar el alcance de asignación por cliente y nave, la re
 DEC-001. Identifica CASA o TRABAJO, ejecuta fetch, coteja d8c1c62 con Forge 85767625 y conserva los pendientes. Lee este contrato desde codex/ubika-u04-1. Primera acción exacta: revisar con Administración la habilitación por cliente y nave, y recorrer con Almacén el relevo T04. Si el encargo autoriza implementar, comenzar por las tablas y el servicio de comandos con T01–T06 en laboratorio aislado.
 
 DEC-002. Publica el siguiente avance antes de suites o builds. Mantén el relevo preparado al 20 %, detén desarrollo al 10 % y emite informe inmediato al 5 %. U04.2, pilotos y despliegue de código parcial quedan fuera del encargo.
+
+## Control 3 · Cierre de sesión para Administración · 14/12/2026 20:09 Madrid · Almacén / CASA
+
+Saldo comunicado 16 %. Relevo preventivo del control 2 verificado en GitHub en ee6e0c2dabe42cbd5fb09085a3f09015540e654f. Main remoto d8c1c621c73b5d589964068957715fab6b6ecf73 coincide con la última release de Forge 85767625, terminada. El checkout principal CASA está limpio en 59c25eb, 54 commits por detrás. Se preservan bbe359f, d7261bb y 8798015, además de los archivos locales preexistentes. TRABAJO no es accesible desde CASA y su estado actual queda sin verificar.
+
+Los seis contenedores de laboratorio estaban detenidos. El cierre solo actualiza documentación. Avance formal 20/91 (21,98 %). U03 completada técnicamente, U04.1 diseñada y pendiente de implementación, U04 0/6.
+
+DEC-001. En TRABAJO, identifica el checkout, ejecuta fetch, coteja d8c1c62 con Forge 85767625 y conserva cualquier pendiente ajeno. Abre este control en codex/ubika-u04-1. Administración debe revisar quién puede asignar por cliente y nave; Almacén debe recorrer el caso T04 y acordar cómo se conserva la evidencia del paso confirmado. La implementación requiere un encargo explícito.
+
+DEC-002. Se cierra la sesión de Almacén para el cambio de usuario con el relevo publicado. Las pruebas, pilotos, U04.2 y cambios de producción quedan fuera de este cierre.
