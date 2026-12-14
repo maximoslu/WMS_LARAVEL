@@ -100,7 +100,7 @@
             @if (! empty($todayIndicators))
                 <dl class="wms-command-kpis wms-today-kpis" aria-label="Indicadores operativos de Hoy">
                     @foreach ($todayIndicators as $key => $indicator)
-                        <div data-today-indicator="{{ $key }}" @class(['has-alert' => $key === 'incidents' && $indicator['count'] > 0])>
+                        <div data-today-indicator="{{ $key }}" @class(['has-alert' => in_array($key, ['incidents', 'stock-alerts'], true) && $indicator['count'] > 0])>
                             <dt>
                                 @if ($indicator['url'])
                                     <a href="{{ $indicator['url'] }}" aria-describedby="today-{{ $key }}-count today-{{ $key }}-period">{{ $indicator['label'] }}</a>
@@ -214,7 +214,7 @@
                 <section class="surface-card wms-attention-card" aria-labelledby="attention-title">
                     <div class="wms-command-section-heading">
                         <div>
-                            <span class="wms-command-eyebrow">Monitor de avisos</span>
+                            <span class="wms-command-eyebrow">Notificaciones · estado de lectura</span>
                             <h2 id="attention-title">Atención operativa</h2>
                         </div>
                         <span class="wms-attention-total{{ $dashboardPendingTotal > 0 ? ' has-pending' : '' }}">{{ $dashboardPendingTotal }}</span>

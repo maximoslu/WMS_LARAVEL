@@ -5,9 +5,6 @@
 
 @section('content')
     @php
-        $visibleEvents = $events->getCollection();
-        $activeEvents = $visibleEvents->filter(fn ($event) => $event->resolved_at === null)->count();
-        $criticalEvents = $visibleEvents->where('severity', 'critical')->count();
         $selectedClient = $clients->firstWhere('id', (int) ($filters['client_id'] ?? 0));
     @endphp
 
@@ -31,11 +28,11 @@
                 <dl class="wms-list-metrics wms-stock-admin-metrics">
                     <div>
                         <dt>Activas</dt>
-                        <dd>{{ $activeEvents }}</dd>
+                        <dd>{{ $eventTotals->active }}</dd>
                     </div>
                     <div>
                         <dt>Criticas</dt>
-                        <dd>{{ $criticalEvents }}</dd>
+                        <dd>{{ $eventTotals->critical }}</dd>
                     </div>
                     <div>
                         <dt>Reglas</dt>
@@ -64,9 +61,19 @@
                 <label class="auth-field">
                     <span>Estado</span>
                     <select name="status" class="auth-input">
+                        <option value="pending" @selected($filters['status'] === 'pending')>Pendientes de actuación</option>
                         <option value="active" @selected($filters['status'] === 'active')>Activas</option>
                         <option value="resolved" @selected($filters['status'] === 'resolved')>Resueltas</option>
                         <option value="all" @selected($filters['status'] === 'all')>Todas</option>
+                    </select>
+                </label>
+
+                <label class="auth-field">
+                    <span>Prioridad</span>
+                    <select name="severity" class="auth-input">
+                        <option value="">Todas</option>
+                        <option value="critical" @selected($filters['severity'] === 'critical')>Crítica</option>
+                        <option value="warning" @selected($filters['severity'] === 'warning')>Advertencia</option>
                     </select>
                 </label>
 
@@ -80,16 +87,17 @@
                 <span class="wms-filter-muted">Cliente: {{ $selectedClient?->name ?? 'Todos' }}</span>
                 <span class="wms-filter-muted">Estado: {{ match($filters['status']) {
                     'resolved' => 'Resueltas',
+                    'pending' => 'Pendientes de actuación',
                     'all' => 'Todas',
                     default => 'Activas',
                 } }}</span>
-                @if (! empty($filters['client_id']))
+                @if ($showRules)
                     <span class="wms-filter-token">Reglas del cliente visibles</span>
                 @endif
             </div>
         </section>
 
-        @if ($canManage && ! empty($filters['client_id']))
+        @if ($canManage && $showRules)
             <details class="surface-card compact-card traceability-rule-editor wms-stock-rule-editor" @if ($errors->any()) open @endif>
                 <summary>
                     <span>Nueva regla de alerta</span>
@@ -118,7 +126,7 @@
             <div class="wms-table-toolbar">
                 <div>
                     <strong>Eventos</strong>
-                    <span>Solo se notifica al cruzar un umbral o empeorar tras el cooldown.</span>
+                    <span>Reconocer una alerta registra su revisión. Solo la resolución cierra el evento.</span>
                 </div>
                 <div class="wms-table-totals">
                     <span>{{ $events->count() }} visibles</span>
@@ -142,7 +150,20 @@
                         @forelse ($events as $event)
                             <tr>
                                 <td>
-                                    <span class="status-chip small-badge badge-compact trace-alert--{{ $event->severity }} wms-stock-alert-severity wms-stock-alert-severity--{{ $event->severity }}">{{ $event->status }}</span>
+                                    <span class="status-chip small-badge badge-compact trace-alert--{{ $event->severity }} wms-stock-alert-severity wms-stock-alert-severity--{{ $event->severity }}">{{ match ($event->severity) { 'critical' => 'Crítica', 'warning' => 'Advertencia', default => 'Sin prioridad registrada' } }}</span>
+                                    <small class="table-subline">{{ match ($event->status) {
+                                        'acknowledged' => 'Reconocida',
+                                        'silenced' => $event->silenced_until?->isFuture() ? 'Silenciada' : 'Silencio vencido',
+                                        'resolved' => 'Resuelta',
+                                        default => 'Abierta',
+                                    } }}</small>
+                                    @if ($event->resolved_at)
+                                        <small class="table-subline">Cierre {{ $event->resolved_at->format('d/m/Y H:i') }} {{ $event->resolvedBy?->name }}</small>
+                                    @elseif ($event->silenced_until?->isFuture())
+                                        <small class="table-subline">Hasta {{ $event->silenced_until->format('d/m/Y H:i') }}</small>
+                                    @elseif ($event->acknowledged_at)
+                                        <small class="table-subline">Revisión {{ $event->acknowledged_at->format('d/m/Y H:i') }} {{ $event->acknowledgedBy?->name }}</small>
+                                    @endif
                                     <small class="table-subline">{{ $event->triggered_at?->format('d/m/Y H:i') }}</small>
                                 </td>
                                 <td>
@@ -150,7 +171,7 @@
                                     <small class="table-subline">{{ $event->item?->sku }} · {{ $event->item?->description }}</small>
                                 </td>
                                 <td>{{ $event->reason }}</td>
-                                <td>{{ number_format($event->observed_units ?? 0, 0, ',', '.') }} / {{ $event->threshold_units !== null ? number_format($event->threshold_units, 0, ',', '.') : '-' }} uds</td>
+                                <td>{{ $event->observed_units !== null ? number_format($event->observed_units, 0, ',', '.') : '—' }} / {{ $event->threshold_units !== null ? number_format($event->threshold_units, 0, ',', '.') : '-' }} uds</td>
                                 <td>
                                     {{ $event->coverage_days !== null ? number_format($event->coverage_days, 1, ',', '.').' dias' : 'Sin datos' }}
                                     <small class="table-subline">Agotamiento: {{ $event->estimated_exhaustion_date?->format('d/m/Y') ?: 'No estimado' }}</small>
@@ -183,7 +204,7 @@
             <div class="pagination-card surface-card compact-card">{{ $events->links() }}</div>
         @endif
 
-        @if (! empty($filters['client_id']))
+        @if ($showRules)
             <section class="surface-card compact-card wms-table-panel wms-stock-table-panel wms-stock-rules-panel">
                 <div class="wms-table-toolbar">
                     <div>

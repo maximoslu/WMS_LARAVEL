@@ -7,6 +7,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
+use App\Models\StockAlertEvent;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -113,10 +114,16 @@ final class TodayDashboard
                 'period' => $bookingPeriod,
                 'url' => route('bookings.index', [...$bookingDates, 'type' => Booking::TYPE_EXIT]),
             ],
+            ...($internal ? ['stock-alerts' => [
+                'label' => 'Alertas de stock pendientes',
+                'count' => StockAlertEvent::query()->pendingAction()->count(),
+                'period' => 'Sin resolver y sin silencio vigente',
+                'url' => route('traceability.alerts.index', ['status' => 'pending']),
+            ]] : []),
             'incidents' => [
                 'label' => 'Incidencias en entradas',
                 'count' => $internal ? self::receiptIncidents(GoodsReceipt::query())->count() : null,
-                'period' => $internal ? 'Entradas marcadas con incidencia y vigentes' : 'Disponible para perfiles internos',
+                'period' => $internal ? 'Entradas vigentes con incidencia registrada' : 'Disponible para perfiles internos',
                 'url' => $internal ? route('goods-receipts.index', ['incidents' => 1]) : null,
             ],
         ];

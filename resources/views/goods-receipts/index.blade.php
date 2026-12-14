@@ -83,6 +83,9 @@
 
         <section class="surface-card compact-card wms-filter-panel goods-receipts-filter-panel">
             <x-operational-table-controls table="operational-receipts" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
+            @if ($filters['incidents'])
+                <p class="wms-filter-muted">Revisa la observación de la incidencia en la ficha de la entrada.</p>
+            @endif
             <form method="GET" action="{{ route('goods-receipts.index') }}" class="wms-filter-grid goods-receipts-filter-form">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
                 @if ($filters['incidents'])
@@ -227,7 +230,7 @@
                                     </td>
                                     <td>
                                         <div class="wms-row-actions goods-receipts-row-actions">
-                                            <a href="{{ route('goods-receipts.show', $receipt) }}" class="button-secondary compact-button btn-table">Ver</a>
+                                            <a href="{{ route('goods-receipts.show', $receipt) }}" class="button-secondary compact-button btn-table">{{ $filters['incidents'] ? 'Revisar entrada' : 'Ver' }}</a>
 
                                             @if (($canDeleteReceipts || ! $receipt->isConfirmed()) && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED)
                                                 <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-table">Editar</a>
@@ -287,7 +290,7 @@
                         <p class="users-table-email">Creada por: {{ $receipt->creator?->name ?: 'Sin usuario' }}</p>
 
                         <div class="wms-row-actions goods-receipts-row-actions">
-                            <a href="{{ route('goods-receipts.show', $receipt) }}" class="button-secondary compact-button btn-table">Ver</a>
+                            <a href="{{ route('goods-receipts.show', $receipt) }}" class="button-secondary compact-button btn-table">{{ $filters['incidents'] ? 'Revisar entrada' : 'Ver' }}</a>
                             @if (($canDeleteReceipts || ! $receipt->isConfirmed()) && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED)
                                 <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-table">Editar</a>
                             @endif

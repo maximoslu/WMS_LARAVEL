@@ -61,7 +61,7 @@ class UbikaTodayDashboardTest extends TestCase
             $response = $this->get(route('dashboard'))->assertOk()
                 ->assertSee('Indicadores operativos de Hoy')->assertSee(route('bookings.calendar'));
             $indicators = $response->viewData('todayIndicators');
-            $expected = $portal ? [1, 1, 2, 2, 2, null] : [2, 2, 4, 4, 4, 2];
+            $expected = $portal ? [1, 1, 2, 2, 2, null] : [2, 2, 4, 4, 4, 0, 2];
             $this->assertSame($expected, array_column($indicators, 'count'));
 
             foreach (['pending' => 'requests', 'prepared' => 'requests', 'shipped' => 'requests', 'arrivals' => 'bookings', 'departures' => 'bookings', 'incidents' => 'receipts'] as $key => $paginator) {

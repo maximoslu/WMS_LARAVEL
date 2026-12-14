@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -32,6 +33,22 @@ class StockAlertEvent extends Model
             'silenced_until' => 'datetime',
             'resolved_at' => 'datetime',
         ];
+    }
+
+    public function scopePendingAction(Builder $query): Builder
+    {
+        return $query->whereNull('resolved_at')
+            ->where(fn (Builder $events) => $events->whereNull('silenced_until')->orWhere('silenced_until', '<=', now()));
+    }
+
+    public function resolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
+    }
+
+    public function acknowledgedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'acknowledged_by');
     }
 
     public function rule(): BelongsTo

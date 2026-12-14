@@ -28,19 +28,28 @@ class StockAlertController extends Controller
         $this->authorizeTraceabilityRead($request);
         $filters = $request->validate([
             'client_id' => ['nullable', 'integer', 'exists:clients,id'],
-            'status' => ['nullable', Rule::in(['active', 'resolved', 'all'])],
+            'status' => ['nullable', Rule::in(['pending', 'active', 'resolved', 'all'])],
+            'severity' => ['nullable', Rule::in(['warning', 'critical'])],
         ]);
         $clientId = isset($filters['client_id']) ? (int) $filters['client_id'] : null;
         $status = $filters['status'] ?? 'active';
-        $events = StockAlertEvent::query()
-            ->with(['client', 'item', 'rule'])
+        $severity = $filters['severity'] ?? null;
+        $eventQuery = StockAlertEvent::query()
+            ->when($severity, fn (Builder $query) => $query->where('severity', $severity))
+            ->when($status === 'pending', fn (Builder $query) => $query->pendingAction())
             ->when($clientId !== null, fn (Builder $query) => $query->where('client_id', $clientId))
             ->when($status === 'active', fn (Builder $query) => $query->whereNull('resolved_at'))
-            ->when($status === 'resolved', fn (Builder $query) => $query->whereNotNull('resolved_at'))
-            ->latest('triggered_at')
+            ->when($status === 'resolved', fn (Builder $query) => $query->whereNotNull('resolved_at'));
+        $eventTotals = (clone $eventQuery)->selectRaw(
+            'COUNT(CASE WHEN resolved_at IS NULL THEN 1 END) AS active, COUNT(CASE WHEN severity = ? THEN 1 END) AS critical',
+            ['critical'],
+        )->first();
+        $events = $eventQuery->with(['client', 'item', 'resolvedBy:id,name', 'acknowledgedBy:id,name'])
+            ->latest('triggered_at')->latest('id')
             ->paginate(30, ['*'], 'events_page')
             ->withQueryString();
-        $rules = $clientId !== null
+        $showRules = $clientId !== null && $status !== 'pending';
+        $rules = $showRules
             ? StockAlertRule::query()->with(['client', 'item'])->where('client_id', $clientId)->orderBy('item_id')->paginate(30, ['*'], 'rules_page')->withQueryString()
             : StockAlertRule::query()->whereRaw('1 = 0')->paginate(30, ['*'], 'rules_page')->withQueryString();
         $forecasts = $rules->getCollection()->mapWithKeys(fn (StockAlertRule $rule): array => [
@@ -55,11 +64,13 @@ class StockAlertController extends Controller
 
         return view('traceability.alerts.index', [
             'events' => $events,
+            'eventTotals' => $eventTotals,
             'rules' => $rules,
             'forecasts' => $forecasts,
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
-            'items' => $clientId !== null ? Item::query()->where('client_id', $clientId)->where('active', true)->orderBy('sku')->get() : collect(),
-            'filters' => ['client_id' => $clientId, 'status' => $status],
+            'showRules' => $showRules,
+            'items' => $showRules ? Item::query()->where('client_id', $clientId)->where('active', true)->orderBy('sku')->get() : collect(),
+            'filters' => ['client_id' => $clientId, 'status' => $status, 'severity' => $severity],
             'canManage' => $request->user()->canAccessRole(Role::ADMINISTRACION),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
