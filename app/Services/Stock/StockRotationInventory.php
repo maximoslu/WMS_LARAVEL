@@ -16,15 +16,15 @@ final class StockRotationInventory
     public function __construct(private readonly StockAvailability $availability) {}
 
     /** @param Collection<int, StockPallet> $batches */
-    public function snapshot(Collection $batches, ?int $dispatchId): array
+    public function snapshot(Collection $batches, ?int $dispatchId, bool $current = false): array
     {
         $ids = $batches->modelKeys();
-        $loads = $this->availability->preparations(collect($ids));
+        $loads = $this->availability->preparations(collect($ids), $current);
         $holds = StockReservation::query()->active()->whereIn('stock_pallet_id', $ids)
-            ->with('logisticUnit')->get()->groupBy('stock_pallet_id');
-        $units = LogisticUnit::query()->inStock()->whereIn('stock_pallet_id', $ids)->orderBy('id')->get()->groupBy('stock_pallet_id');
+            ->with('logisticUnit')->when($current, fn ($query) => $query->lockForUpdate())->get()->groupBy('stock_pallet_id');
+        $units = LogisticUnit::query()->inStock()->whereIn('stock_pallet_id', $ids)->orderBy('id')->when($current, fn ($query) => $query->lockForUpdate())->get()->groupBy('stock_pallet_id');
         $serials = DB::table('stock_serials')->whereIn('stock_pallet_id', $batches->where('serial_tracked', true)->modelKeys())
-            ->orderBy('number_key')->get(['stock_pallet_id', 'number'])->groupBy('stock_pallet_id');
+            ->orderBy('number_key')->when($current, fn ($query) => $query->lockForUpdate())->get(['stock_pallet_id', 'number'])->groupBy('stock_pallet_id');
 
         return $batches->mapWithKeys(fn (StockPallet $batch): array => [$batch->id => [
             'batch' => $batch,

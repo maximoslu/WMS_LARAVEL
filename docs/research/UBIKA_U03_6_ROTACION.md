@@ -27,3 +27,13 @@ El control técnico está publicado en 9882c04. La candidata bloquea las partida
 DEC-001. Coteja la rama y main 52fde39 con Forge 85765338; conserva el trabajo local de ambos equipos. Primera acción exacta: construir Vite, ejecutar suite general y regresión MySQL con archivos separados, y ejecutar el ensayo de concurrencia después de la regresión MySQL en wms_u036_test.
 
 DEC-002. Publica la validación antes de integrar, y el resultado del diagnóstico antes de dar cierre. Avance acreditado 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.
+
+## Control 4 · Lectura actual y exclusión concurrente · 14/12/2026 19:50 Madrid · Almacén / CASA
+
+El árbol f61852f pasó 1.114/8.009 en SQLite, 321/2.615 en MySQL y Vite con 69 módulos. El primer escenario persistente de concurrencia encontró dos preparaciones confirmadas sobre las mismas 100 unidades bajo REPEATABLE READ. La segunda transacción había abierto una instantánea antes del bloqueo. El control toma el bloqueo del cliente antes de bloquear la expedición y lee las preparaciones vigentes con uniones y bloqueos explícitos. También lee reservas, matrículas y series actuales mientras mantiene los bloqueos de las candidatas. El reensayo en MySQL rechazó la segunda preparación de dos pedidos en FIFO y en FEFO, preservó 100 unidades físicas y generó cero asientos. SQLite focalizado 15/83 tras el ajuste final de las relaciones.
+
+Se verificó en SQLite ficticio la retirada y reaplicación de la única migración de rotación con configuración e historial vacíos. U03.5 permaneció aplicada. El down tiene salvaguarda si ya existe configuración o una confirmación persistida. La revisión de cierre U03 mantiene las evidencias anteriores de entradas, reubicación, inventarios, importación, restauración y DECA; los nuevos ensayos cubren la selección de dos pedidos, el motivo y permisos de excepción y el asiento esperado al expedir.
+
+DEC-001. Coteja la rama con main 52fde39 y Forge 85765338; conserva los pendientes ajenos. Primera acción exacta: ejecutar el build definitivo, la suite SQLite y la regresión MySQL con los dos ensayos concurrentes sobre este árbol. Si superan, publicar el control previo y preparar la release independiente.
+
+DEC-002. Publica el siguiente control antes de integrar. Avance formal 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.

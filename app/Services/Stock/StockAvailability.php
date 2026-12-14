@@ -63,19 +63,25 @@ final class StockAvailability
         });
     }
 
-    public function preparations(Collection $batchIds): Collection
+    public function preparations(Collection $batchIds, bool $current = false): Collection
     {
-        $open = fn (Builder $query) => $query->whereNull('stock_applied_at')->whereIn('status', [
-            GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING,
-        ]);
-        $confirmed = fn (Builder $query) => $query->whereNotNull('confirmed_at')->whereHas('dispatch', $open);
+        $open = [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING];
         $allocated = GoodsDispatchLineAllocation::query()
-            ->whereIn('stock_pallet_id', $batchIds)->whereHas('line', $confirmed)
-            ->with(['line', 'stockPallet'])->get()
+            ->join('goods_dispatch_lines as loading_line', 'loading_line.id', '=', 'goods_dispatch_line_allocations.goods_dispatch_line_id')
+            ->join('goods_dispatches as loading_dispatch', 'loading_dispatch.id', '=', 'loading_line.goods_dispatch_id')
+            ->whereIn('goods_dispatch_line_allocations.stock_pallet_id', $batchIds)
+            ->whereNotNull('loading_line.confirmed_at')
+            ->whereNull('loading_dispatch.stock_applied_at')->whereIn('loading_dispatch.status', $open)
+            ->select('goods_dispatch_line_allocations.*', 'loading_line.source_request_line_id', 'loading_line.goods_dispatch_id')
+            ->when($current, fn (Builder $query) => $query->lockForUpdate())
+            ->with([
+                'line' => fn ($relation) => $current ? $relation->lockForUpdate() : $relation,
+                'stockPallet' => fn ($relation) => $current ? $relation->lockForUpdate() : $relation,
+            ])->get()
             ->map(fn (GoodsDispatchLineAllocation $allocation): array => [
                 'batch_id' => $allocation->stock_pallet_id,
-                'line_id' => $allocation->line->source_request_line_id,
-                'dispatch_id' => $allocation->line->goods_dispatch_id,
+                'line_id' => $allocation->source_request_line_id,
+                'dispatch_id' => $allocation->goods_dispatch_id,
                 'units' => $allocation->loadedUnits(),
                 'pallets' => $allocation->loadedPallets(),
                 'peaks' => array_keys($allocation->selectedPeakUnitsByIndex()),
@@ -85,8 +91,15 @@ final class StockAvailability
                 'codes' => $allocation->logistic_unit_codes ?? [],
             ]);
         $legacy = GoodsDispatchLine::query()
-            ->whereIn('stock_pallet_id', $batchIds)->whereDoesntHave('allocations')
-            ->where($confirmed)->get()
+            ->join('goods_dispatches as loading_dispatch', 'loading_dispatch.id', '=', 'goods_dispatch_lines.goods_dispatch_id')
+            ->leftJoin('goods_dispatch_line_allocations as loading_allocation', 'loading_allocation.goods_dispatch_line_id', '=', 'goods_dispatch_lines.id')
+            ->whereIn('goods_dispatch_lines.stock_pallet_id', $batchIds)
+            ->whereNull('loading_allocation.id')->whereNotNull('goods_dispatch_lines.confirmed_at')
+            ->whereNull('loading_dispatch.stock_applied_at')->whereIn('loading_dispatch.status', $open)
+            ->select('goods_dispatch_lines.*')
+            ->when($current, fn (Builder $query) => $query->lockForUpdate())
+            ->get()
+            ->each(fn (GoodsDispatchLine $line) => $line->setRelation('allocations', collect()))
             ->map(fn (GoodsDispatchLine $line): array => [
                 'batch_id' => $line->stock_pallet_id,
                 'line_id' => $line->source_request_line_id,

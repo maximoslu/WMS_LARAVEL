@@ -66,6 +66,7 @@ class GoodsDispatchWorkflowService
 
         DB::transaction(function () use ($dispatch, $linePayload, $user, $rotationReason): void {
             $this->lockOrder($dispatch);
+            app(StockRotation::class)->lockClient($dispatch);
             $correlationId = $this->audit->correlationId();
             $dispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
@@ -375,6 +376,7 @@ class GoodsDispatchWorkflowService
         try {
             $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $correlationId, &$issuedDocument): array {
                 $this->lockOrder($dispatch);
+                app(StockRotation::class)->lockClient($dispatch);
                 $lockedDispatch = GoodsDispatch::query()
                     ->whereKey($dispatch->id)
                     ->lockForUpdate()
@@ -565,6 +567,7 @@ class GoodsDispatchWorkflowService
     {
         return DB::transaction(function () use ($dispatch): bool {
             $this->lockOrder($dispatch);
+            app(StockRotation::class)->lockClient($dispatch);
             $correlationId = $this->audit->correlationId();
             $lockedDispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
@@ -611,6 +614,7 @@ class GoodsDispatchWorkflowService
     {
         return DB::transaction(function () use ($dispatch): bool {
             $this->lockOrder($dispatch);
+            app(StockRotation::class)->lockClient($dispatch);
             $correlationId = $this->audit->correlationId();
             $lockedDispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)

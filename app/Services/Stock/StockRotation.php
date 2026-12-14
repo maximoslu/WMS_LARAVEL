@@ -21,13 +21,16 @@ final class StockRotation
         private readonly AuditLogService $audit,
     ) {}
 
-    // Acquire the policy and candidate rows before reading preparations in the loading transaction.
-    public function lockForConfirmation(GoodsDispatch $dispatch, array $payload): void
+    public function lockClient(GoodsDispatch $dispatch): ?Client
     {
-        $client = Client::query()->whereKey($dispatch->client_id)
+        return Client::query()->whereKey($dispatch->client_id)
             ->when($dispatch->stock_rotation_confirmation === null, fn ($query) => $query->whereNotNull('stock_rotation_policy'))
             ->lockForUpdate()->first();
+    }
 
+    public function lockForConfirmation(GoodsDispatch $dispatch, array $payload): void
+    {
+        $client = $this->lockClient($dispatch);
         if ($client === null) {
             return;
         }
@@ -131,7 +134,7 @@ final class StockRotation
     {
         $dispatch->load(['lines.allocations', 'lines.sourceRequestLine']);
         $batches = $this->inventory->batches($dispatch, $dispatch->lines->pluck('item_id'), lock: true);
-        $stock = $this->inventory->snapshot($batches, $dispatch->id);
+        $stock = $this->inventory->snapshot($batches, $dispatch->id, current: true);
         $recommended = [];
         $selected = [];
 
