@@ -29,7 +29,9 @@
                                     'created' => 'Alta', 'modified' => 'Modificación', 'released' => 'Liberación',
                                     'consumed' => 'Expedición', 'expired' => 'Caducidad', 'relocated' => 'Reubicación',
                                     'redistributed' => 'Reparto', default => 'Rectificación',
-                                } }} · {{ $event->before_units }} → {{ $event->after_units }} uds@if ($event->reason) · {{ $event->reason }}@endif</li>
+                                } }} · {{ $event->before_units }} → {{ $event->after_units }} uds
+                                    @if ($event->reason) · {{ $event->reason }} @endif
+                                </li>
                             @endforeach
                         </ul>
                     </details>

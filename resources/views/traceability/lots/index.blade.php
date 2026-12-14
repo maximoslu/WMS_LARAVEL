@@ -22,7 +22,9 @@
     </section>
 
     @if ($trace)
-        @php($integrityLabel = ['complete' => 'Completa', 'partial' => 'Parcial', 'inconsistent' => 'Inconsistente'][$trace['integrity']])
+        @php
+            $integrityLabel = ['complete' => 'Completa', 'partial' => 'Parcial', 'inconsistent' => 'Inconsistente'][$trace['integrity']];
+        @endphp
         <section class="surface-card ops-page-header page-header-compact compact-card traceability-lot-header">
             <div class="app-copy"><span class="status-chip small-badge badge-compact trace-status--{{ $trace['integrity'] }}">{{ $integrityLabel }}</span><h1 class="ops-page-title page-title-compact">Lote {{ $trace['lot'] }}</h1><p>{{ number_format($trace['current_units'], 0, ',', '.') }} unidades · {{ number_format($trace['current_pallets'], 2, ',', '.') }} pallets actuales</p></div>
         </section>

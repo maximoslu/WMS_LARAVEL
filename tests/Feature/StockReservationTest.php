@@ -9,13 +9,17 @@ use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\GoodsDispatches\StockDispatchAllocationService;
+use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
+use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockAvailability;
 use App\Services\Stock\StockReservations;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -136,6 +140,53 @@ class StockReservationTest extends TestCase
         $otherBatch = StockPallet::factory()->create(['lot' => $batch->lot]);
         $this->expectException(ModelNotFoundException::class);
         app(StockReservations::class)->revise($order, $line->id, $otherBatch->id, 1, 'wrong-client', $actor);
+    }
+
+    public function test_order_screen_renders_and_customer_only_sees_their_own_totals(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $operatorRole = Role::query()->firstOrCreate(['slug' => Role::ALMACEN], ['name' => 'Almacén', 'level' => 20]);
+        $customerRole = Role::query()->firstOrCreate(['slug' => Role::CLIENTE], ['name' => 'Cliente', 'level' => 10]);
+        $operator = User::factory()->for($operatorRole)->create();
+        $customer = User::factory()->for($customerRole)->create(['client_id' => $order->client_id]);
+        $anotherCustomer = User::factory()->for($customerRole)->create(['client_id' => Client::factory()->create()->id]);
+
+        $this->actingAs($operator)->post(route('merchandise-requests.reservations.store', $order), [
+            'line_id' => $line->id, 'batch_id' => $batch->id, 'quantity' => 7, 'operation_key' => (string) Str::uuid(),
+        ])->assertRedirect(route('merchandise-requests.show', $order))->assertSessionHasNoErrors();
+
+        $this->get(route('merchandise-requests.show', $order))->assertOk()->assertSeeText('Guardar o liberar');
+        $this->actingAs($customer)->get(route('merchandise-requests.show', $order))->assertOk()
+            ->assertSeeText('7 uds reservadas para este pedido')->assertDontSeeText('Guardar o liberar');
+        $this->actingAs($anotherCustomer)->get(route('merchandise-requests.show', $order))->assertForbidden();
+    }
+
+    public function test_a_reserved_logistic_unit_can_be_split_without_losing_or_duplicating_holds(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $units = app(LogisticUnits::class);
+        $unit = $units->issue($batch, 0, [], (string) Str::uuid(), $actor);
+        $entry = app(StockReservations::class)->revise($order, $line->id, $batch->id, 40, 'reserve-pallet', $actor, logisticUnitId: $unit->id);
+        $key = (string) Str::uuid();
+
+        $destinations = $units->splitPiece($batch, $unit->code, 15, [], $key, $actor);
+        $units->splitPiece($batch, $unit->code, 15, [], $key, $actor);
+        $active = StockReservation::query()->active()->get();
+        $this->assertSame(0, $entry->fresh()->remaining_units);
+        $this->assertEqualsCanonicalizing([15, 25], $active->pluck('remaining_units')->all());
+        $this->assertEqualsCanonicalizing($destinations->modelKeys(), $active->pluck('logistic_unit_id')->all());
+        $this->assertSame(100, (int) $batch->fresh()->quantity_units);
+    }
+
+    public function test_order_cancellation_releases_the_untouched_reservations(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $entry = app(StockReservations::class)->revise($order, $line->id, $batch->id, 50, 'hold-before-cancel', $actor);
+        app(MerchandiseRequestCancellationService::class)->cancel($order, $actor);
+
+        $this->assertSame(0, $entry->fresh()->remaining_units);
+        $this->assertSame('released', $entry->events()->latest('id')->value('event'));
+        $this->assertSame(100, (int) $batch->fresh()->quantity_units);
     }
 
     private function stockAndDemand(): array

@@ -41,3 +41,11 @@ Se publica antes de compilar Vite, ejecutar suite general y repetir MySQL con co
 DEC-001. Confirma la base CASA o TRABAJO, los cambios ajenos, GitHub y Forge. Usa el árbol de esta candidata. Primera acción exacta: ejecutar el build Vite y usarlo para la suite general y la regresión MySQL aislada. Después ejecutar tests/Support/run-stock-reservations-concurrency-mysql.php en ese mismo laboratorio cuando la regresión haya terminado.
 
 DEC-002. Publica el siguiente control con resultados y diff antes de integrar o desplegar. Avance formal 18/91, U03 4/6, saldo no visible.
+
+## Control 5 · Corrección de vistas · 14/12/2026 19:19 Madrid · Almacén / CASA
+
+El control 4 quedó en 678a1b3. El build Vite compiló 69 módulos. Se interrumpieron las primeras suite general y regresión MySQL tras detectar compilación Blade inválida en pedido y trazabilidad. Se corrigieron los delimitadores y se añadió cobertura de ficha y permisos del portal, división de matrícula reservada y cancelación. Pruebas focalizadas de reservas y composición pasan 12/100 en SQLite. El control solo modifica vistas, pruebas y esta evidencia. Los resultados completos deben obtenerse sobre este árbol. Main f604da8 y Forge 85755153.
+
+DEC-001. Coteja CASA o TRABAJO, main, Forge y los pendientes ajenos. Continúa desde este control de codex/ubika-u03-5. Primera acción exacta: construir Vite y lanzar la suite SQLite y la regresión MySQL sobre la versión corregida, con directorios de almacenamiento separados. Probar concurrencia tras terminar la regresión MySQL.
+
+DEC-002. Publica el resultado y revisa la trazabilidad de los cambios antes de integrar. Actualiza el resumen compartido. Avance formal 18/91, U03 4/6, saldo no visible.

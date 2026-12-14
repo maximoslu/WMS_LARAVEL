@@ -48,5 +48,5 @@
             <input name="reason" type="text" maxlength="255" class="auth-input">
         </label>
     @endif
-    <button type="submit" class="button button-primary">{{ $entry ? 'Guardar o liberar' : 'Reservar' }}</button>
+    <button type="submit" class="button-primary compact-button">{{ $entry ? 'Guardar o liberar' : 'Reservar' }}</button>
 </form>
