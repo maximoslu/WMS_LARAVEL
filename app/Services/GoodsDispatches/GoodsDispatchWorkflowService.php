@@ -15,6 +15,7 @@ use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockReservations;
+use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
@@ -59,17 +60,18 @@ class GoodsDispatchWorkflowService
      *     remove?:mixed
      * }>  $linePayload
      */
-    public function confirmLoading(GoodsDispatch $dispatch, array $linePayload, User $user): void
+    public function confirmLoading(GoodsDispatch $dispatch, array $linePayload, User $user, ?string $rotationReason = null): void
     {
         $dispatch->loadMissing(['lines.allocations', 'merchandiseRequest']);
 
-        DB::transaction(function () use ($dispatch, $linePayload, $user): void {
+        DB::transaction(function () use ($dispatch, $linePayload, $user, $rotationReason): void {
             $this->lockOrder($dispatch);
             $correlationId = $this->audit->correlationId();
             $dispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            app(StockRotation::class)->lockForConfirmation($dispatch, $linePayload);
             $batchIds = collect($linePayload)->flatMap(fn (array $line) => [
                 $line['stock_pallet_id'] ?? null, ...array_column($line['allocations'] ?? [], 'stock_pallet_id'),
             ])->filter()->unique()->values()->all();
@@ -203,6 +205,8 @@ class GoodsDispatchWorkflowService
                     'prepared_at' => $dispatch->merchandiseRequest->prepared_at ?? now(),
                 ]);
             }
+
+            app(StockRotation::class)->confirm($dispatch, $user, $rotationReason, $correlationId);
 
             if (! $isCorrection) {
                 app(StockReservations::class)->assertPreparation($dispatch, $batchIds);

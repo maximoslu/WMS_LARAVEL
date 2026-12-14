@@ -124,6 +124,18 @@
             </span>
         </label>
 
+        @if ($isEditing)
+            <label class="auth-field">
+                <span>Rotación en preparaciones y expediciones</span>
+                <select name="stock_rotation_policy" class="auth-input">
+                    <option value="">Operativa actual</option>
+                    @foreach (\App\Enums\StockRotationPolicy::cases() as $policy)
+                        <option value="{{ $policy->value }}" @selected(old('stock_rotation_policy', $client->stock_rotation_policy?->value) === $policy->value)>{{ $policy->label() }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endif
+
         <div class="item-form-actions action-buttons">
             <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'clients.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>
             <button type="submit" class="button-primary compact-button btn-compact">{{ $isEditing ? 'Guardar cambios' : 'Crear cliente' }}</button>

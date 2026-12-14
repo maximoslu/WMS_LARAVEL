@@ -77,6 +77,8 @@ final class StockAvailability
                 'line_id' => $allocation->line->source_request_line_id,
                 'dispatch_id' => $allocation->line->goods_dispatch_id,
                 'units' => $allocation->loadedUnits(),
+                'pallets' => $allocation->loadedPallets(),
+                'peaks' => array_keys($allocation->selectedPeakUnitsByIndex()),
                 'serials' => $allocation->serial_numbers ?? [],
                 'codes' => $allocation->logistic_unit_codes ?? [],
             ]);
@@ -88,6 +90,8 @@ final class StockAvailability
                 'line_id' => $line->source_request_line_id,
                 'dispatch_id' => $line->goods_dispatch_id,
                 'units' => $line->loadedUnitsTotal(),
+                'pallets' => $line->loadedPallets(),
+                'peaks' => $line->stock_peak_index ? [(int) $line->stock_peak_index] : [],
                 'serials' => [],
                 'codes' => [],
             ]);

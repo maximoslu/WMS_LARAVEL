@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\StockRotationPolicy;
 use App\Models\Client;
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
@@ -32,6 +33,7 @@ class UpdateClientRequest extends FormRequest
             'show_stock_total_to_client' => ['nullable', 'boolean'],
             'send_order_preparation_pdf_to_client' => ['nullable', 'boolean'],
             'allow_order_line_required_units' => ['nullable', 'boolean'],
+            'stock_rotation_policy' => ['sometimes', 'nullable', Rule::enum(StockRotationPolicy::class)],
         ];
     }
 }

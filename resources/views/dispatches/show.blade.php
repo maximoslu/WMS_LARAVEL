@@ -396,6 +396,7 @@
         </div>
 
         <form method="POST" action="{{ route('dispatches.confirm-loading', $dispatch) }}" class="dispatch-loading-form" data-dispatch-loading-editor data-client-id="{{ $dispatch->client_id }}" data-search-endpoint="{{ $searchEndpoint }}">
+            @include('dispatches.stock-rotation')
             @csrf
             @method('PATCH')
             @include('dispatches._vehicle-type')

@@ -17,6 +17,7 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
+use App\Services\Stock\StockRotation;
 use App\Support\OperationalTable;
 use App\Support\Stock\StockVariantCatalog;
 use App\Support\TransportMode;
@@ -190,6 +191,7 @@ class GoodsDispatchController extends Controller
         return view('dispatches.request', [
             'merchandiseRequest' => $merchandiseRequest,
             'activeDispatch' => $activeDispatch,
+            'rotationOptions' => $activeDispatch ? app(StockRotation::class)->options($activeDispatch) : [],
             'fulfillmentSummary' => $fulfillmentService->summary($merchandiseRequest, $activeDispatch),
             'stockOptionsByItem' => $this->stockOptionsByItem($merchandiseRequest),
             'canCancelRequest' => $request->user()->canAccessRole(Role::ALMACEN)
@@ -405,6 +407,7 @@ class GoodsDispatchController extends Controller
 
         return view('dispatches.show', [
             'dispatch' => $goodsDispatch,
+            'rotationOptions' => app(StockRotation::class)->options($goodsDispatch),
             'pendingRequestUnits' => $goodsDispatch->merchandiseRequest
                 ? $fulfillmentService->summary($goodsDispatch->merchandiseRequest, $goodsDispatch)['pending_units_after_current']
                 : 0,
@@ -421,7 +424,11 @@ class GoodsDispatchController extends Controller
         $issuedDocument = null;
         try {
             DB::transaction(function () use ($request, $goodsDispatch, $workflowService, &$issuedDocument): void {
+                if ($goodsDispatch->merchandise_request_id !== null) {
+                    MerchandiseRequest::query()->lockForUpdate()->findOrFail($goodsDispatch->merchandise_request_id);
+                }
                 $goodsDispatch = GoodsDispatch::whereKey($goodsDispatch->id)->lockForUpdate()->firstOrFail();
+                app(StockRotation::class)->lockForConfirmation($goodsDispatch, $request->validatedLines());
                 $previousDocumentId = $goodsDispatch->deca_document_id;
                 if ($goodsDispatch->canEditDeliveryAddress() && $previousDocumentId === null) {
                     $vehicleUpdates = [];
@@ -447,7 +454,9 @@ class GoodsDispatchController extends Controller
                 if ($request->has('camion_propio') && ! config('deca.dispatch.enabled') && $goodsDispatch->transport_mode === null) {
                     $goodsDispatch->update(['camion_propio' => $request->boolean('camion_propio')]);
                 }
-                $workflowService->confirmLoading($goodsDispatch, $request->validatedLines(), $request->user());
+                $workflowService->confirmLoading(
+                    $goodsDispatch, $request->validatedLines(), $request->user(), $request->validated('stock_rotation_reason'),
+                );
                 if ($request->boolean('finalize_dispatch')) {
                     $workflowService->changeStatus(
                         $goodsDispatch->fresh(), GoodsDispatch::STATUS_SENT, $request->user(),
@@ -502,7 +511,11 @@ class GoodsDispatchController extends Controller
         }
 
         $warning = DB::transaction(function () use ($request, $goodsDispatch, $validated, $workflowService): ?string {
+            if ($goodsDispatch->merchandise_request_id !== null) {
+                MerchandiseRequest::query()->lockForUpdate()->findOrFail($goodsDispatch->merchandise_request_id);
+            }
             $goodsDispatch = GoodsDispatch::query()->whereKey($goodsDispatch->id)->lockForUpdate()->firstOrFail();
+            app(StockRotation::class)->lockForConfirmation($goodsDispatch, []);
             if (in_array($validated['status'], [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)
                 && $request->has('transport')) {
                 $mode = $validated['transport_mode'] ?? $goodsDispatch->transport_mode;

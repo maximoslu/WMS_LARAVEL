@@ -143,6 +143,9 @@
                 <form method="POST" action="{{ route('dispatches.requests.generate', $merchandiseRequest) }}">
                     @csrf
                     <input type="hidden" name="return_to_request" value="1">
+                @if ($canEditLoading)
+                    @include('dispatches.stock-rotation')
+                @endif
                     <button type="submit" class="button-primary compact-button btn-compact">Empezar carga</button>
                 </form>
             @endif
@@ -240,6 +243,9 @@
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="return_to_request" value="1">
+                @if ($canEditLoading)
+                    @include('dispatches.stock-rotation')
+                @endif
         @endif
 
         <div class="warehouse-request-line-list">

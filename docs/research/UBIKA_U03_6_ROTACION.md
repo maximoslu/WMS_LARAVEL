@@ -9,3 +9,13 @@ Contenedor nuevo u03-6-mysql para MySQL 8.4.13 en 127.0.0.1:33321/wms_u036_test.
 DEC-001. Identifica CASA o TRABAJO, coteja carpeta, GitHub y Forge, y conserva los cambios ajenos. Parte de codex/ubika-u03-6. Primera acción exacta: revisar propuestas y confirmación de carga, las asignaciones antiguas, las posiciones y la disponibilidad de U03.5 para incorporar una única política optativa por cliente.
 
 DEC-002. Publica antes de pruebas largas, builds y despliegue. Actualiza el informe, planes, sesión, memoria y resumen compartido. Respeta los umbrales comunicados y deja la activación del piloto U03.5 a Administración. U04 queda fuera de esta entrega.
+
+## Control 2 · Modelo, selección y auditoría · 14/12/2026 19:43 Madrid · Almacén / CASA
+
+El inicio está en f7d0aea. Se configuró la política por cliente con valor nulo inicial, manteniendo el circuito histórico y la activación de reservas independiente. FIFO ordena por entrada e identificador. FEFO ordena por caducidad válida, entrada e identificador y relega fechas ausentes o desconocidas. La propuesta vive en el formulario de preparación y carga. La confirmación protege las partidas, aplica disponibilidad de U03.5, comprueba posición y serie y exige Administración y motivo para apartarse del orden entre partidas compatibles. Auditoría enlaza la propuesta y la carga definitiva, y el movimiento efectivo lleva la referencia a la política. No hay necesidad acreditada para LIFO.
+
+Código en modelos Client y GoodsDispatch, StockRotation y sus opciones físicas, disponibilidad, flujo y asignación de salidas, controladores, formularios y migración 2026_12_14_160000. StockRotationTest comprueba políticas, permisos, excepción repetida, stock reservado, pico matriculado y serie, movimiento y compatibilidad histórica. La ejecución focalizada dio 14 correctas y un fallo de la vista heredada de reservas por falta de manifest Vite en el checkout nuevo. El primer escenario marcado se corrigió usando claves de matrícula en una colección base. Pendientes build, concurrencia real, suites y verificación productiva.
+
+DEC-001. Coteja CASA o TRABAJO, GitHub y Forge, preservando trabajos ajenos. Continúa en este control de codex/ubika-u03-6. Primera acción exacta: verificar la serialización de dos confirmaciones reales en MySQL aislado, afinar la protección de picos y preparar el build.
+
+DEC-002. Publica el siguiente bloque antes de las suites y el despliegue. Avance acreditado 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.
