@@ -100,6 +100,6 @@ class UbikaTodayDashboardTest extends TestCase
         $dispatch = GoodsDispatch::factory()->for($company)->create([
             'merchandise_request_id' => $order->id, 'status' => GoodsDispatch::STATUS_PREPARING,
         ]);
-        GoodsDispatchLine::factory()->for($dispatch)->create(['confirmed_at' => $confirmedAt, 'loaded_pallets' => $pallets]);
+        GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->create(['confirmed_at' => $confirmedAt, 'loaded_pallets' => $pallets]);
     }
 }

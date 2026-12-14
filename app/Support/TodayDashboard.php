@@ -75,7 +75,8 @@ final class TodayDashboard
         $end = $today->addDays(6);
         $bookingDates = ['upcoming' => 1, 'date_from' => $day, 'date_to' => $end->toDateString()];
         $bookingCounts = self::upcoming(self::bookingsFor($user))
-            ->whereBetween('scheduled_date', [$day, $end->toDateString()])
+            ->where('scheduled_date', '>=', $day)
+            ->where('scheduled_date', '<', $end->addDay()->toDateString())
             ->select('type')->selectRaw('COUNT(*) AS total')->groupBy('type')->pluck('total', 'type');
         $mixed = (int) ($bookingCounts[Booking::TYPE_MIXED] ?? 0);
         $bookingPeriod = $today->format('d/m').'–'.$end->format('d/m').' · bookings aprobados o planificados';
