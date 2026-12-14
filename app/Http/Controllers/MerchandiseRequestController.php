@@ -18,6 +18,7 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
+use App\Support\OperationalTable;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
 use App\Support\WmsNavigation;
@@ -31,24 +32,23 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MerchandiseRequestController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
         $user = $request->user();
         $isClient = $user->hasRole(Role::CLIENTE);
-        $status = (string) $request->string('status', 'all');
         $search = trim((string) $request->string('search'));
         $clientId = $request->integer('client_id');
 
         $lotSearch = $search !== '' && LotNormalizer::isNoLotAlias($search) ? LotNormalizer::NO_LOT : $search;
 
-        $requests = MerchandiseRequest::query()
+        $scope = MerchandiseRequest::query()
             ->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
             ->when($isClient, fn (Builder $query) => $query->where('client_id', $user->client_id))
             ->when(! $isClient && $clientId > 0, fn (Builder $query) => $query->where('client_id', $clientId))
-            ->when($status !== 'all' && in_array($status, MerchandiseRequest::statuses(), true), fn (Builder $query) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search, $lotSearch): void {
                 $query->where(function (Builder $query) use ($search, $lotSearch): void {
                     $normalizedCode = preg_replace('/\D+/', '', $search);
@@ -75,15 +75,36 @@ class MerchandiseRequestController extends Controller
                 fn (Builder $query) => $query->latest('submitted_at'),
                 fn (Builder $query) => $query->latest('requested_date')
             )
-            ->latest()
-            ->paginate(12)
-            ->withQueryString();
+            ->latest();
+
+        $list = new OperationalTable($scope, $request, MerchandiseRequest::statusOptions(), [
+            'date-desc' => ['Fecha reciente', 'created_at', 'desc'],
+            'date-asc' => ['Fecha antigua', 'created_at', 'asc'],
+            'status' => ['Estado', 'status', 'asc'],
+        ]);
+        if ($request->query('export') === 'csv') {
+            $headers = ['Pedido', 'Fecha', 'Estado'];
+            if (! $isClient) {
+                $headers[] = 'Cliente';
+            }
+
+            return $list->csv('pedidos-filtrados.csv', $headers, function (MerchandiseRequest $order) use ($isClient): array {
+                $row = [$order->referenceCode(), $order->submittedAt()?->format('Y-m-d H:i'), $order->statusLabel()];
+                if (! $isClient) {
+                    $row[] = $order->client?->name;
+                }
+
+                return $row;
+            });
+        }
 
         return view('merchandise-requests.index', [
-            'requests' => $requests,
+            'requests' => $list->query()->paginate(12)->withQueryString(),
+            'operationalTable' => $list,
+            'operationalCounts' => $list->counts(),
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
             'filters' => [
-                'status' => in_array($status, [...MerchandiseRequest::statuses(), 'all'], true) ? $status : 'all',
+                'status' => $list->status,
                 'search' => $search,
                 'client_id' => $clientId > 0 ? $clientId : null,
             ],

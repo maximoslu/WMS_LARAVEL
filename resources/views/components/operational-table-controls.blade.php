@@ -1,0 +1,36 @@
+@props(['table', 'list', 'counts', 'label' => 'Estado'])
+
+@php
+    $query = collect(request()->except(['page', 'export']))->filter(fn ($value) => is_scalar($value))->all();
+@endphp
+
+<div class="ops-table-controls" data-operational-controls="{{ $table }}">
+    <nav aria-label="{{ $label }}" class="ops-table-states">
+        @foreach (['all' => 'Todos', ...$list->statuses] as $key => $name)
+            <a href="{{ request()->url() }}?{{ http_build_query([...$query, 'status' => $key]) }}"
+                @if ($list->status === $key) aria-current="page" @endif>
+                {{ $name }} <span>{{ $counts[$key] ?? 0 }}</span>
+            </a>
+        @endforeach
+    </nav>
+    <div class="ops-table-tools">
+        <form method="GET" action="{{ request()->url() }}">
+            @foreach (array_diff_key($query, ['sort' => true]) as $key => $value)
+                <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+            @endforeach
+            <label for="{{ $table }}-sort">Orden</label>
+            <select id="{{ $table }}-sort" name="sort">
+                <option value="">Predeterminado</option>
+                @foreach ($list->sorts as $key => [$name])
+                    <option value="{{ $key }}" @selected($list->sort === $key)>{{ $name }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="button-secondary">Ordenar</button>
+        </form>
+        <details data-operational-columns hidden>
+            <summary>Columnas</summary>
+            <div data-operational-options></div>
+        </details>
+        <a class="button-secondary" href="{{ request()->url() }}?{{ http_build_query([...$query, 'export' => 'csv']) }}">CSV filtrado</a>
+    </div>
+</div>
