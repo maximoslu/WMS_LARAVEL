@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## U04.1 · Diseño y criterios publicados · 14/12/2026 · Almacén / CASA
+
+Contrato, estados, permisos, integración y matriz T01–T08 en codex/ubika-u04-1. Implementación pendiente. Avance formal 20/91 y U04 0/6. [Diseño y relevo](../../docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
+
 ## U03.6 · Desplegada y verificada técnicamente · 14/12/2026 · Almacén / CASA
 
 Avance vigente 20/91 (21,98 %), U03 6/6. Main y SHA activo d8c1c62, Forge 85767625, diagnóstico 15460175 y migración lote 59. SQLite 1.114/8.009, MySQL 321/2.615, ensayos concurrentes FIFO y FEFO y Vite 69 módulos. Cero clientes con política activa. [Informe vivo y relevo](../../docs/research/UBIKA_U03_6_ROTACION.md).

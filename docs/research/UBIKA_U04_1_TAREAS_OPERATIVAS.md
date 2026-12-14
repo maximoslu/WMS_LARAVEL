@@ -7,3 +7,72 @@ Saldo comunicado 22 %. Se prepara el relevo desde el inicio. Checkout CASA D:/de
 DEC-001. Identifica el equipo, actualiza referencias, compara GitHub con Forge y preserva los trabajos ajenos. Continúa desde codex/ubika-u04-1. Primera acción exacta: localizar modelos de tareas, workflows de operaciones, auditoría, asignaciones y cola, y documentar el modelo canónico y sus pruebas.
 
 DEC-002. Publica el diseño y el relevo para Administración y Almacén en esta rama. Al 20 % prepara el relevo, al 10 % detén desarrollo y al 5 % entrega el informe sin más herramientas. U04.2 y la activación de pilotos quedan fuera de este control.
+
+## Control 2 · Contrato funcional y relevo · 14/12/2026 19:59 Madrid · Almacén / CASA
+
+El control inicial está publicado en 95d3b61. La rama recupera la documentación de U03.6 y conserva el árbol operativo de main d8c1c62. Este encargo entrega diseño, matriz de pruebas y criterios de aceptación. U04.1 permanece abierta hasta implementar y acreditar el contrato. Avance formal 20/91 (21,98 %), U04 0/6.
+
+### Qué se reutiliza
+
+| Mecanismo en la base d8c1c62 | Uso previsto |
+| --- | --- |
+| [GoodsDispatchWorkflowService](../../app/Services/GoodsDispatches/GoodsDispatchWorkflowService.php), pedidos, entradas y sus líneas | Las operaciones y sus estados comerciales siguen siendo la referencia del trabajo. El motor referencia la operación y registra la evidencia devuelta por su flujo existente. |
+| [StockInventorySessionService](../../app/Services/Stock/StockInventorySessionService.php), sesión de inventario y ubicaciones comprobadas | Reutilizar sesiones, responsables de comprobación y reglas de conciliación. Una tarea puede referenciar una comprobación existente sin crear otra sesión ni repetir un conteo. |
+| [StockAvailability](../../app/Services/Stock/StockAvailability.php), [StockRotation](../../app/Services/Stock/StockRotation.php) y [InventoryMovementService](../../app/Services/Inventory/InventoryMovementService.php) | La selección, los compromisos de stock y las mutaciones físicas permanecen en sus servicios. Confirmar una tarea requiere evidencia del origen allí donde tenga efecto físico. |
+| [AuditLogService](../../app/Services/Audit/AuditLogService.php), roles y naves | Reutilizar auditoría de negocio y correlación, reglas de acceso y relación cliente–nave. Warehouse permite naves compartidas. User expone cliente y roles, sin asignación operativa por nave encontrada en esta base. |
+| [Cola y notificaciones](../../app/Jobs) y [programador](../../routes/console.php) | Ejecutan procesos técnicos. El estado del trabajo humano vive en la base de datos del WMS y se puede consultar aunque esos procesos se reinicien. |
+
+La búsqueda de modelos, rutas, migraciones y pruebas no encontró un agregado general de tareas y pasos. El plan maestro ya distingue esta ausencia de los flujos existentes.
+
+### Modelo propuesto
+
+| Registro | Contrato |
+| --- | --- |
+| Tarea operativa | Identificador, client_id y warehouse_id obligatorios, tipo de trabajo, tipo de origen permitido, referencia al origen, clave estable de ocurrencia, prioridad, estado, responsable opcional y versión. Marcas de alta, actualización, primer inicio y cierre, con actor de alta y de cierre. |
+| Paso | Pertenece a una sola tarea. Posición única dentro de la tarea, tipo de instrucción, referencia a línea o ubicación cuando corresponda, condición de obligatoriedad, estado y marcas de inicio y confirmación. Conserva la evidencia de la operación ejecutada y el usuario que la confirmó. Se preserva el orden y se cierra un paso obligatorio antes de avanzar al siguiente obligatorio. |
+| Evento de tarea | Registro inmutable de transición y comprobante de reintento. Guarda tarea, paso cuando corresponda, acción, estado y responsable anteriores y nuevos, actor, fecha UTC, motivo y referencia de correlación. La pareja tarea y clave de operación es única. Misma clave con otra acción, actor o datos devuelve conflicto. El resultado previo se devuelve únicamente tras comprobar el alcance del solicitante. |
+
+La creación usa una clave de negocio única por cliente, nave, tipo de tarea, operación origen y ocurrencia. Permite, por ejemplo, preparar dos expediciones parciales del mismo pedido con referencias de expedición distintas. Tipo y referencia de origen se resuelven desde una lista cerrada de flujos del servidor. Se verifica su cliente, sus ubicaciones y la nave efectiva. Una nave exclusiva solo acepta su cliente; una nave compartida exige que la operación pertenezca al cliente explícito. Si la nave no puede deducirse, se requiere una selección administrativa comprobable. Las fechas se guardan en UTC y se muestran en la zona operativa. La prioridad usa urgente, alta, normal y baja, con desempate por fecha de alta e identificador.
+
+### Ciclo de vida y permisos
+
+| Acción | Estado inicial → final | Condición y efecto |
+| --- | --- | --- |
+| Asignar | Pendiente → pendiente | Administración asigna un usuario activo de Almacén habilitado para cliente y nave. Una tarea sin responsable no se puede iniciar. |
+| Iniciar o reanudar | Pendiente o pausada → en curso | Solo el responsable vigente. Se fija el primer inicio una vez y cada reanudación deja un evento. |
+| Pausar | En curso → pausada | Responsable vigente. Conserva asignación y pasos ya confirmados. Registra el motivo. |
+| Declarar incidencia | En curso o pausada → con incidencia | Responsable vigente o Administración, con motivo. Impide comenzar y confirmar nuevos pasos hasta resolución. |
+| Resolver incidencia | Con incidencia → pausada | Administración registra la resolución. Conserva evidencias y deja la reanudación al responsable. |
+| Liberar | Pendiente, en curso o pausada → pendiente sin responsable | Responsable vigente o Administración, con motivo, si no hay acción física iniciada con resultado incierto. Conserva los pasos confirmados. La siguiente asignación parte del primer paso pendiente. |
+| Reasignar | Pendiente o pausada → mismo estado con otro responsable | Administración, motivo y nuevo responsable activo dentro del ámbito. Una tarea en curso se pausa antes. Una incidencia se resuelve antes de reanudar trabajo. |
+| Confirmar paso | Tarea en curso; paso pendiente/en curso → confirmado | Responsable vigente, orden de pasos respetado y evidencia del origen si corresponde. Una confirmación repetida no invoca de nuevo el flujo físico. |
+| Cerrar | En curso → cerrada | Responsable vigente, con todos los pasos obligatorios confirmados, sin resultado físico incierto. Estado terminal, con actor y fecha. Las correcciones del origen mantienen su circuito y pueden motivar una tarea posterior explícita. |
+
+Los permisos se recalculan en cada comando. Se reutilizan los roles de Administración y Almacén. La habilitación por nave y cliente debe representarse explícitamente en la implementación cuando no exista una relación utilizable. Hasta que exista esa asignación comprobable, se deniega el comando operativo. La autorización del origen sigue siendo necesaria. El portal Cliente queda fuera del contrato de mutación.
+
+El servicio de comandos comprueba alcance, versión y estado; bloquea la fila de tarea y los pasos afectados, registra el evento y actualiza estado y responsable en una sola transacción. Si un comando también toca el origen, su integración conserva el orden de bloqueo y la idempotencia del flujo existente. Un origen fuera de la misma transacción requiere reconciliar su comprobante antes de confirmar el paso. La modificación del origen, por ejemplo cancelar un pedido, impide nuevas confirmaciones que hayan quedado inválidas. Esta fase define asignación administrativa y controles de escritura de la tarea. La toma exclusiva por terminal y la recuperación tras desconexión son U04.2.
+
+### Pruebas preparadas y criterios de aceptación
+
+Usar dos clientes ficticios, una nave exclusiva por cliente y una nave compartida. Crear un responsable activo, otro de la misma nave, un usuario de ámbito ajeno, un usuario inactivo, Administración y un usuario de portal. Usar un origen real de expedición ficticia con dos pasos obligatorios y uno opcional. Probar SQLite en memoria y MySQL 8.4.13 en un esquema exclusivo nuevo, con pruebas HTTP según se habilite una entrada al servicio. Las pruebas siguientes son especificaciones para la implementación.
+
+| Caso | Ejecución | Criterio observable |
+| --- | --- | --- |
+| T01 · Creación y vínculo | Crear, repetir la clave, cambiar el origen con la misma clave y crear una expedición parcial distinta del mismo pedido. | Una tarea para el primer origen; conflicto ante cambio de datos; ocurrencia válida independiente. Las dos conservan cliente y nave. |
+| T02 · Aislamiento | Cruce de cliente y nave exclusiva, nave compartida con cliente ajeno, rol Cliente, usuario inactivo y ausencia de habilitación. | Mutación y consulta denegadas según alcance. Cero eventos, cambios de estado o filtraciones. |
+| T03 · Estados | Ejecutar asignación, inicio, pausa, reanudación, incidencia, resolución y cierre. Intentar cerrar con un paso obligatorio pendiente o desde incidencia. | Estados, responsables, horas y motivos coinciden con la matriz. Los intentos inválidos no alteran registros. |
+| T04 · Liberación y relevo | Confirmar el primer paso, pausar, liberar, reasignar, reanudar. Repetir con resultado físico incierto. | El nuevo responsable continúa en el segundo paso. El anterior ya no puede escribir. La liberación incierta se rechaza y conserva el historial. |
+| T05 · Reintentos | Repetir creación, confirmación y cierre con la misma clave; cambiar actor o entradas con la clave previa. | Se conserva un evento por comando y una sola evidencia; claves incompatibles devuelven conflicto sin revelar información ajena. |
+| T06 · Escritores concurrentes | Dos conexiones MySQL envían inicio o reasignación sobre la misma versión. | Una transición efectiva. La otra obtiene conflicto o el comprobante del mismo reintento. El caso no valida toma exclusiva de terminal ni recuperación. |
+| T07 · Saldo y fallos | Comparar reservas, stock y libro antes y después de transiciones administrativas; confirmar el paso físico con evidencia del origen y forzar un fallo del evento dentro de la transacción. | Transiciones administrativas dejan saldo intacto. Un paso físico se vincula a la única evidencia del origen. Ante error atómico se conserva el estado anterior y se puede reintentar. |
+| T08 · Históricos | Cerrar dentro de un flujo con DECA, cancelar un origen con pasos pendientes y reejecutar entradas, salidas e inventarios existentes. | Los estados comerciales, documentos, movimientos y conciliación se conservan. Se rechazan nuevas confirmaciones del origen invalidado. |
+
+Entorno comprobado en CASA. Docker 29.10.1 y PHP con PDO MySQL y SQLite. Se observaron apagados los contenedores de entregas anteriores. No se arrancó un esquema para este diseño ni se ejecutaron pruebas de un motor aún no implementado. Las cifras de U03.6 siguen siendo su evidencia, no una prueba de U04.1.
+
+### Relevo para Administración y Almacén
+
+Administración debe revisar el alcance de asignación por cliente y nave, la resolución de incidencias y qué evidencias del origen permiten cerrar trabajo. Almacén debe recorrer T03 y T04 con una expedición ficticia y confirmar que el relevo continúa desde el paso pendiente. La primera implementación se aísla en una rama desde este contrato: migración aditiva, servicio de comandos y pruebas T01–T08 antes de conectar productores reales. Main y Forge mantienen U03.6. Sin código operativo nuevo ni despliegue. Saldo inicial comunicado 22 %; saldo actual no visible.
+
+DEC-001. Identifica CASA o TRABAJO, ejecuta fetch, coteja d8c1c62 con Forge 85767625 y conserva los pendientes. Lee este contrato desde codex/ubika-u04-1. Primera acción exacta: revisar con Administración la habilitación por cliente y nave, y recorrer con Almacén el relevo T04. Si el encargo autoriza implementar, comenzar por las tablas y el servicio de comandos con T01–T06 en laboratorio aislado.
+
+DEC-002. Publica el siguiente avance antes de suites o builds. Mantén el relevo preparado al 20 %, detén desarrollo al 10 % y emite informe inmediato al 5 %. U04.2, pilotos y despliegue de código parcial quedan fuera del encargo.
