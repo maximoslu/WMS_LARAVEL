@@ -27,10 +27,9 @@
             </select>
             <button type="submit" class="button-secondary">Ordenar</button>
         </form>
-        <details data-operational-columns hidden>
-            <summary>Columnas</summary>
-            <div data-operational-options></div>
-        </details>
+        <button type="button" class="button-secondary" data-operational-columns hidden
+            aria-expanded="false" aria-controls="{{ $table }}-columns">Columnas</button>
+        <div id="{{ $table }}-columns" data-operational-options hidden></div>
         <a class="button-secondary" href="{{ request()->url() }}?{{ http_build_query([...$query, 'export' => 'csv']) }}">CSV filtrado</a>
     </div>
 </div>

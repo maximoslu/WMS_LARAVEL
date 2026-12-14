@@ -17,3 +17,7 @@ Primer corte: Pedidos aisló dos empresas, ordenó y exportó correctamente. Una
 ## Control 4 · Antes de MySQL y navegador · 14/12/2026 · Administración / TRABAJO
 
 Pruebas focalizadas SQLite de listados, navegación U01, Stock y buscador U02.1: 33 correctas y 593 aserciones. La variante Stock combinada con/sin existencias incluyó cada artículo una vez en pantalla y en el CSV (6 aserciones adicionales). U02.2 sigue en desarrollo; Main y Forge mantienen la base acreditada en el control 1. Siguiente paso: MySQL con datos ficticios y navegador, luego preparar candidata y validar conjunto. Los seis archivos ajenos se mantienen en el checkout principal. DEC-001 y DEC-002 de control 1.
+
+## Control 5 · MySQL, escritorio y correcciones · 14/12/2026 · Administración / TRABAJO
+
+MySQL 8.4.13, esquema ficticio u02_2_test en localhost:33310: cuatro pruebas focalizadas y 37 aserciones correctas, incluido Stock con/sin existencias. En escritorio se recorrieron los cinco listados. El clic en el selector de columnas no abrió el control inicial; se sustituyó por botón nativo con aria-expanded, pendiente comprobar interacción. El CSV de Pedidos evita cargar líneas, usuario y expediciones innecesarias. Se añade prueba explícita de 1.200 pedidos, páginas y CSV de más de un bloque. Se publican estos cambios antes de ejecutar la aceptación. Main/Forge siguen en la base; pasar luego a validación móvil, visual y candidata.

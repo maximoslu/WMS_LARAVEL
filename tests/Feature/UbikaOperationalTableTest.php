@@ -49,6 +49,41 @@ class UbikaOperationalTableTest extends TestCase
         $this->assertStringNotContainsString($foreign->referenceCode(), $csv->streamedContent());
     }
 
+    public function test_order_pagination_and_chunked_csv_remain_consistent_at_volume(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        [$own, $other] = Client::factory()->count(2)->create()->all();
+        $client = User::factory()->withRole(Role::whereSlug(Role::CLIENTE)->firstOrFail())->for($own)->create();
+
+        foreach ([$own, $other] as $company) {
+            for ($offset = 0; $offset < 600; $offset += 100) {
+                $rows = [];
+                for ($index = $offset; $index < $offset + 100; $index++) {
+                    $rows[] = [
+                        'client_id' => $company->id,
+                        'requested_by' => $client->id,
+                        'status' => $index % 2 === 0 ? MerchandiseRequest::STATUS_PENDING : MerchandiseRequest::STATUS_DRAFT,
+                        'requested_date' => '2025-01-01',
+                        'created_at' => '2025-01-01 10:00:00',
+                        'updated_at' => '2025-01-01 10:00:00',
+                    ];
+                }
+                MerchandiseRequest::query()->insert($rows);
+            }
+        }
+
+        $filters = ['status' => 'pending', 'sort' => 'date-asc', 'page' => 2];
+        $this->actingAs($client)->get(route('merchandise-requests.index', $filters))->assertOk()
+            ->assertViewHas('operationalCounts', fn (array $counts): bool => $counts['all'] === 600 && $counts['pending'] === 300 && $counts['draft'] === 300)
+            ->assertViewHas('requests', fn ($orders): bool => $orders->total() === 300
+                && $orders->currentPage() === 2 && $orders->count() === 12
+                && str_contains($orders->nextPageUrl(), 'status=pending')
+                && str_contains($orders->nextPageUrl(), 'sort=date-asc'));
+        $csv = $this->get(route('merchandise-requests.index', [...$filters, 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertCount(301, explode("\n", trim($csv)));
+    }
+
     public function test_internal_lists_keep_filters_and_protect_csv_routes(): void
     {
         $this->withoutVite();

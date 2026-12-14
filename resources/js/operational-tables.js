@@ -3,10 +3,9 @@ import '../css/operational-tables.css';
 for (const controls of document.querySelectorAll('[data-operational-controls]')) {
     const table = document.getElementById(controls.dataset.operationalControls);
     const header = table?.tHead?.rows[0];
-    const details = controls.querySelector('[data-operational-columns]');
-    if (!header || !details) continue;
-
-    const options = details.querySelector('[data-operational-options]');
+    const toggle = controls.querySelector('[data-operational-columns]');
+    const options = controls.querySelector('[data-operational-options]');
+    if (!header || !toggle || !options) continue;
     const labels = Array.from(header.cells, cell => cell.textContent.trim());
     const key = 'maximo:columns:' + table.id;
     let hidden = [];
@@ -38,5 +37,9 @@ for (const controls of document.querySelectorAll('[data-operational-controls]'))
         options.append(label);
         apply();
     });
-    details.hidden = !options.childElementCount;
+    toggle.hidden = !options.childElementCount;
+    toggle.addEventListener('click', () => {
+        options.hidden = !options.hidden;
+        toggle.setAttribute('aria-expanded', String(!options.hidden));
+    });
 }

@@ -40,13 +40,14 @@ class MerchandiseRequestController extends Controller
     {
         $user = $request->user();
         $isClient = $user->hasRole(Role::CLIENTE);
+        abort_if($isClient && $user->client_id === null, 403);
+
         $search = trim((string) $request->string('search'));
         $clientId = $request->integer('client_id');
 
         $lotSearch = $search !== '' && LotNormalizer::isNoLotAlias($search) ? LotNormalizer::NO_LOT : $search;
 
         $scope = MerchandiseRequest::query()
-            ->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
             ->when($isClient, fn (Builder $query) => $query->where('client_id', $user->client_id))
             ->when(! $isClient && $clientId > 0, fn (Builder $query) => $query->where('client_id', $clientId))
             ->when($search !== '', function (Builder $query) use ($search, $lotSearch): void {
@@ -83,6 +84,7 @@ class MerchandiseRequestController extends Controller
             'status' => ['Estado', 'status', 'asc'],
         ]);
         if ($request->query('export') === 'csv') {
+            $scope->with($isClient ? [] : ['client']);
             $headers = ['Pedido', 'Fecha', 'Estado'];
             if (! $isClient) {
                 $headers[] = 'Cliente';
@@ -99,7 +101,8 @@ class MerchandiseRequestController extends Controller
         }
 
         return view('merchandise-requests.index', [
-            'requests' => $list->query()->paginate(12)->withQueryString(),
+            'requests' => $list->query()->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
+                ->paginate(12)->withQueryString(),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
