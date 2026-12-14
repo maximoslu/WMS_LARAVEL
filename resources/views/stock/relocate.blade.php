@@ -187,7 +187,7 @@
                         @endphp
 
                         <label class="wms-relocation-batch" for="{{ $radioId }}">
-                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" @checked($isSelected) required>
+                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
                             <span class="wms-relocation-batch-main">
                                 <strong>{{ $stockPallet->item?->sku }} / Ubicacion actual: {{ $stockPallet->pickingLocationLabel() ?? 'Sin ubicacion registrada' }}</strong>
                                 <small>{{ $stockPallet->item?->description }}</small>
@@ -195,6 +195,7 @@
                             <span class="wms-relocation-batch-meta">
                                 <span>Partida #{{ $stockPallet->id }}</span>
                                 <span>Lote: {{ $stockPallet->lot ?: 'NO LOTE' }}</span>
+                                <x-shelf-life :dates="$stockPallet->shelf_life" />
                                 <span>{{ number_format((int) $stockPallet->full_pallets, 0, ',', '.') }} pallets</span>
                                 <span>{{ number_format((int) $stockPallet->peaks_count, 0, ',', '.') }} picos</span>
                                 <span>{{ number_format($peakUnits, 0, ',', '.') }} uds pico</span>
@@ -258,6 +259,10 @@
                                         <span>Palets</span>
                                         <input type="number" name="allocations[{{ $index }}][pallets]" value="{{ $allocation['pallets'] ?? 1 }}" min="1" step="1" inputmode="numeric" class="auth-input" data-allocation-pallets>
                                     </label>
+                                    <label class="auth-field" data-split-serials hidden>
+                                        <span>Números de serie (uno por línea)</span>
+                                        <textarea class="auth-input" rows="2" name="allocations[{{ $index }}][serial_numbers]" disabled>{{ $allocation['serial_numbers'] ?? '' }}</textarea>
+                                    </label>
                                     <button type="button" class="button-secondary compact-button btn-compact" data-remove-allocation>Quitar</button>
                                 </div>
                             @endforeach
@@ -285,6 +290,10 @@
                                 <label class="auth-field wms-relocation-pallet-field">
                                     <span>Palets</span>
                                     <input type="number" value="1" min="1" step="1" inputmode="numeric" class="auth-input" data-allocation-pallets data-name-template="allocations[__INDEX__][pallets]">
+                                </label>
+                                <label class="auth-field" data-split-serials hidden>
+                                    <span>Números de serie (uno por línea)</span>
+                                    <textarea class="auth-input" rows="2" data-name-template="allocations[__INDEX__][serial_numbers]" disabled></textarea>
                                 </label>
                                 <button type="button" class="button-secondary compact-button btn-compact" data-remove-allocation>Quitar</button>
                             </div>
@@ -345,6 +354,12 @@
             const allocationRows = () => [...allocations.querySelectorAll('[data-relocation-allocation-row]')];
 
             const updateTotals = () => {
+                const serialsRequired = selectedMode() === 'split' && selectedStock()?.dataset.serialTracked === '1';
+                allocationRows().forEach((row) => {
+                    const group = row.querySelector('[data-split-serials]');
+                    group.hidden = !serialsRequired;
+                    group.querySelector('textarea').disabled = !serialsRequired;
+                });
                 const total = allocationRows().reduce((sum, row) => {
                     const value = Number.parseInt(row.querySelector('[data-allocation-pallets]')?.value ?? '0', 10);
 

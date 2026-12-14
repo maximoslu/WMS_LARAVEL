@@ -45,6 +45,39 @@
 @endforeach
 
 <fieldset class="item-catalog-section">
+    <legend>Vida útil y números de serie</legend>
+    <small class="helper-text">La declaración obligatoria admite fecha desconocida. Un mínimo de días exige una fecha conocida.</small>
+    <div class="item-form-grid">
+        @foreach (\App\Support\Stock\ShelfLife::DATES as $field => $label)
+            <label class="auth-field">
+                <span>{{ $label }}</span>
+                <select class="auth-input" name="catalog[shelf_life][{{ $field }}]">
+                    @foreach (\App\Support\Stock\ShelfLife::MODES as $mode => $caption)
+                        <option value="{{ $mode }}" @selected(old('catalog.shelf_life.'.$field, $catalog['shelf_life'][$field] ?? 'off') === $mode)>{{ $caption }}</option>
+                    @endforeach
+                </select>
+                @error('catalog.shelf_life.'.$field)<small class="form-error">{{ $message }}</small>@enderror
+            </label>
+            <label class="auth-field">
+                <span>{{ $label }} · mínimo de días al recibir</span>
+                <input type="number" min="0" max="36500" class="auth-input" name="catalog[shelf_life][{{ $field }}_min_days]"
+                    value="{{ old('catalog.shelf_life.'.$field.'_min_days', $catalog['shelf_life'][$field.'_min_days'] ?? '') }}">
+                @error('catalog.shelf_life.'.$field.'_min_days')<small class="form-error">{{ $message }}</small>@enderror
+            </label>
+        @endforeach
+        <label class="auth-field">
+            <span>Números de serie</span>
+            <select class="auth-input" name="catalog[shelf_life][serial]">
+                @foreach (['off' => 'Sin control', 'optional' => 'Opcional', 'required' => 'Un número por unidad'] as $mode => $caption)
+                    <option value="{{ $mode }}" @selected(old('catalog.shelf_life.serial', $catalog['shelf_life']['serial'] ?? 'off') === $mode)>{{ $caption }}</option>
+                @endforeach
+            </select>
+            @error('catalog.shelf_life.serial')<small class="form-error">{{ $message }}</small>@enderror
+        </label>
+    </div>
+</fieldset>
+
+<fieldset class="item-catalog-section">
     <legend>Pesos y dimensiones</legend>
     <small class="helper-text">Valores por unidad de artículo. Usa kg para el peso y mm para las dimensiones.</small>
     <div class="item-form-grid">

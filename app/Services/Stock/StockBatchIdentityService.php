@@ -77,6 +77,8 @@ class StockBatchIdentityService
             ->where('item_id', $identity->itemId)
             ->whereRaw('UPPER(lot) = ?', [$identity->lotKey])
             ->where('units_per_pallet', $identity->unitsPerPallet)
+            ->where('shelf_life_key', $identity->shelfLifeKey)
+            ->where('serial_tracked', $identity->serialTracked)
             ->where('active', true)
             ->where(function (Builder $query) use ($identity): void {
                 $query->where('status', $identity->status);

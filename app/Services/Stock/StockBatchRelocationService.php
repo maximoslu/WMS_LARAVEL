@@ -56,13 +56,13 @@ class StockBatchRelocationService
     }
 
     /**
-     * @param  list<array{location: Location, pallets: int, error_key: string}>  $allocations
+     * @param  list<array{location: Location, pallets: int, error_key: string, serial_numbers?: list<string>}>  $allocations
      * @return array{
      *     source: StockPallet,
      *     source_before: array<string, mixed>,
      *     origin_location_id: int|null,
      *     origin_warehouse_id: int|null,
-     *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int}>
+     *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int, serials: array}>
      * }
      */
     public function splitFullPallets(int $stockPalletId, array $allocations): array
@@ -160,6 +160,7 @@ class StockBatchRelocationService
 
             $pallets = (int) $allocation['pallets'];
             $units = $pallets * $unitsPerPallet;
+            $serials = StockSerials::take($stockPallet, $allocation['serial_numbers'] ?? [], $units, $allocation['error_key']);
             $destinationStock = $destinationBatches->first();
 
             if ($destinationStock instanceof StockPallet) {
@@ -169,12 +170,14 @@ class StockBatchRelocationService
             } else {
                 $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units);
             }
+            StockSerials::register($destinationStock, $serials, $allocation['error_key']);
 
             $transfers[] = [
                 'stock_pallet' => $destinationStock->fresh(['client', 'item', 'location.warehouse']),
                 'location' => $destination,
                 'pallets' => $pallets,
                 'units' => $units,
+                'serials' => $serials,
             ];
         }
 
@@ -204,6 +207,8 @@ class StockBatchRelocationService
             status: $stockPallet->status,
             stockCategory: $stockPallet->stock_category,
             blockedReason: $stockPallet->blocked_reason,
+            shelfLifeKey: $stockPallet->shelf_life_key,
+            serialTracked: (bool) $stockPallet->serial_tracked,
         );
     }
 
@@ -215,6 +220,8 @@ class StockBatchRelocationService
             'goods_receipt_id',
             'stock_import_id',
             'lot',
+            'shelf_life',
+            'serial_tracked',
             'units_per_pallet',
             'received_at',
             'imported_at',

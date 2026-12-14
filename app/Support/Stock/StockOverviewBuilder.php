@@ -542,6 +542,8 @@ class StockOverviewBuilder
             'full_pallets' => (int) $pallet->full_pallets,
             'peaks_count' => (int) $pallet->peaks_count,
             'peak_units' => $peakUnits,
+            'shelf_life' => $pallet->shelf_life,
+            'serial_numbers' => $pallet->serialNumbers(),
             'total_pallets' => (int) $pallet->full_pallets + (int) $pallet->peaks_count,
             'warehouse_pallets' => (float) ($pallet->warehouse_pallets ?? ((int) $pallet->full_pallets + (int) $pallet->peaks_count)),
             'peak_1' => (int) $pallet->peak_1,

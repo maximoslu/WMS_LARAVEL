@@ -47,6 +47,7 @@ class InventoryMovementService
             'sku' => $stockPallet->item?->sku,
             'description' => $stockPallet->item?->description,
             'lot' => LotNormalizer::normalize($stockPallet->lot),
+            'shelf_life' => $stockPallet->shelf_life,
             'stock_pallet_id' => $stockPallet->exists ? (int) $stockPallet->id : null,
             'warehouse_id' => $stockPallet->location?->warehouse_id,
             'location_id' => $stockPallet->location_id,
@@ -142,6 +143,7 @@ class InventoryMovementService
             'peaks_delta' => $peakDelta,
             'peaks_after' => $afterPeaks,
             'metadata' => [
+                ...(($after['shelf_life'] ?? $before['shelf_life'] ?? null) ? ['shelf_life' => $after['shelf_life'] ?? $before['shelf_life']] : []),
                 ...$metadata,
                 'active_before' => $before['active'] ?? null,
                 'active_after' => $after['active'] ?? null,

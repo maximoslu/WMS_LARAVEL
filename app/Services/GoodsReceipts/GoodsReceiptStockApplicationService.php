@@ -10,7 +10,9 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Stock\StockBatchIdentityService;
+use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\ShelfLife;
 use App\Support\Stock\StockBatchCalculator;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Support\Collection;
@@ -29,15 +31,27 @@ class GoodsReceiptStockApplicationService
      * Applies the stock impact of a confirmed receipt.
      * Must be called inside a DB transaction.
      */
-    public function apply(GoodsReceipt $receipt, User $user, string $correlationId): void
+    public function apply(GoodsReceipt $receipt, User $user, string $correlationId, bool $newReceipt = true): void
     {
         $receipt->loadMissing([
             'lines.item',
             'lines.location',
         ]);
 
-        $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt): StockBatchIdentity {
+        $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt, $newReceipt): StockBatchIdentity {
             $item = $this->resolveItem($receipt, $line);
+            if ($newReceipt) {
+                ShelfLife::validate($item->catalog['shelf_life'] ?? [], $line->shelf_life, $receipt->received_at?->toDateString() ?? today()->toDateString());
+            }
+            $serialCount = count($line->serial_numbers ?? []);
+            $serialMode = $item->catalog['shelf_life']['serial'] ?? 'off';
+            if (($serialCount > 0 && $serialCount !== (int) $line->quantity_units)
+                || ($newReceipt && (($serialMode === 'required' && $serialCount === 0)
+                    || ($serialMode === 'off' && $serialCount > 0)))) {
+                throw ValidationException::withMessages([
+                    'goods_receipt' => 'Los números de serie de la línea deben corresponder a su configuración y a todas las unidades declaradas.',
+                ]);
+            }
             $unitsPerPallet = (int) ($line->units_per_pallet ?? $item->units_per_pallet);
 
             return $this->identityForLine($receipt, $item, $line, $unitsPerPallet);
@@ -138,6 +152,7 @@ class GoodsReceiptStockApplicationService
         $remainingUnits = $availableUnits - $quantityUnits;
         $remainingWarehousePallets = max(0, $availableWarehousePallets - $warehousePallets);
         $remainingPeaks = $this->subtractPeakDelta($stockPallet, $movement);
+        StockSerials::take($stockPallet, $line->serial_numbers ?? [], $quantityUnits, 'goods_receipt', $line->id);
 
         if ($remainingUnits <= 0 && $remainingWarehousePallets <= 0) {
             $stockPallet->delete();
@@ -288,6 +303,8 @@ class GoodsReceiptStockApplicationService
             'location_id' => $line->location_id,
             'location_text' => $line->location?->code,
             'lot' => LotNormalizer::normalize($line->lot),
+            'shelf_life' => $line->shelf_life,
+            'serial_tracked' => ! empty($line->serial_numbers),
             'units_per_pallet' => $unitsPerPallet,
             'received_at' => $receipt->received_at,
             'status' => StockPallet::STATUS_AVAILABLE,
@@ -298,6 +315,7 @@ class GoodsReceiptStockApplicationService
             ...$this->peakAttributes($stockPeaks),
         ]);
         $stockPallet->save();
+        StockSerials::registerReceipt($stockPallet, $line);
         $after = $this->movements->snapshot($stockPallet->fresh(['client', 'item', 'location.warehouse']));
 
         $this->movements->record(
@@ -310,7 +328,7 @@ class GoodsReceiptStockApplicationService
             sourceLine: $line,
             user: $user,
             effectiveAt: $receipt->received_at?->copy()->startOfDay(),
-            metadata: ['receipt_number' => $receipt->receipt_number],
+            metadata: ['receipt_number' => $receipt->receipt_number, ...($line->serial_numbers ? ['serial_numbers' => $line->serial_numbers] : [])],
         );
 
         $line->forceFill([
@@ -373,6 +391,10 @@ class GoodsReceiptStockApplicationService
         $existing = $this->batchIdentities->getAfterLock($this->identityForLine($receipt, $item, $line, $unitsPerPallet));
 
         if ($existing->count() > 1) {
+            if ($line->serial_numbers) {
+                throw ValidationException::withMessages(['goods_receipt' => 'Hay varias partidas serializadas equivalentes en la ubicación. Revisa las partidas antes de confirmar.']);
+            }
+
             return $this->consolidateTargetBatches($existing);
         }
 
@@ -410,6 +432,8 @@ class GoodsReceiptStockApplicationService
             status: StockPallet::STATUS_AVAILABLE,
             stockCategory: $item->stock_category ?? StockPallet::CATEGORY_IN_USE,
             blockedReason: null,
+            shelfLifeKey: ShelfLife::key($line->shelf_life),
+            serialTracked: ! empty($line->serial_numbers),
         );
     }
 

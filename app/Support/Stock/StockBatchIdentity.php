@@ -16,6 +16,8 @@ final readonly class StockBatchIdentity
         ?string $status,
         ?string $stockCategory,
         ?string $blockedReason,
+        public ?string $shelfLifeKey = null,
+        public bool $serialTracked = false,
     ) {
         $this->lot = LotNormalizer::normalize($lot);
         $this->lotKey = mb_strtoupper($this->lot);
@@ -55,6 +57,8 @@ final readonly class StockBatchIdentity
             status: $stockPallet->status,
             stockCategory: $stockPallet->stock_category,
             blockedReason: $stockPallet->blocked_reason,
+            shelfLifeKey: $stockPallet->shelf_life_key,
+            serialTracked: (bool) $stockPallet->serial_tracked,
         );
     }
 
@@ -71,6 +75,8 @@ final readonly class StockBatchIdentity
             'status' => $this->status,
             'stock_category' => $this->stockCategory,
             'blocked_reason' => $this->blockedReasonKey,
+            ...($this->shelfLifeKey === null ? [] : ['shelf_life' => $this->shelfLifeKey]),
+            ...($this->serialTracked ? ['serial_tracked' => true] : []),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 }

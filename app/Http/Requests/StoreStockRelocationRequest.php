@@ -29,6 +29,7 @@ class StoreStockRelocationRequest extends FormRequest
             ->map(fn (mixed $allocation): array => [
                 'location_id' => $this->normalizeInteger(is_array($allocation) ? ($allocation['location_id'] ?? null) : null),
                 'pallets' => $this->normalizeInteger(is_array($allocation) ? ($allocation['pallets'] ?? null) : null),
+                'serial_numbers' => is_array($allocation) ? ($allocation['serial_numbers'] ?? null) : null,
             ])
             ->filter(fn (array $allocation): bool => $allocation['location_id'] !== null || $allocation['pallets'] !== null)
             ->values()
@@ -60,6 +61,7 @@ class StoreStockRelocationRequest extends FormRequest
             'allocations' => ['exclude_unless:relocation_mode,'.self::MODE_SPLIT, 'required', 'array', 'min:1', 'max:'.self::MAX_DESTINATIONS],
             'allocations.*.location_id' => ['required', 'integer', 'distinct', 'exists:locations,id'],
             'allocations.*.pallets' => ['required', 'integer', 'min:1'],
+            'allocations.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
         ];
     }
 
@@ -148,13 +150,14 @@ class StoreStockRelocationRequest extends FormRequest
         return $this->input('relocation_mode') === self::MODE_SPLIT;
     }
 
-    /** @return list<array{location_id: int, pallets: int}> */
+    /** @return list<array{location_id: int, pallets: int, serial_numbers: string|null}> */
     public function allocations(): array
     {
         return collect($this->input('allocations', []))
             ->map(fn (array $allocation): array => [
                 'location_id' => (int) $allocation['location_id'],
                 'pallets' => (int) $allocation['pallets'],
+                'serial_numbers' => $allocation['serial_numbers'] ?? null,
             ])
             ->values()
             ->all();

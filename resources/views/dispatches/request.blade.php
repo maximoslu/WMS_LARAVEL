@@ -456,11 +456,17 @@
                                                             ->filter(fn ($peakUnits) => $peakUnits > 0)
                                                             ->values();
                                                     @endphp
-                                                    <option value="{{ $stockOption->id }}" data-picking-location="{{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}" @selected((int) $selectedStockPalletId === (int) $stockOption->id)>
+                                                    <option value="{{ $stockOption->id }}" data-serial-tracked="{{ (int) $stockOption->serial_tracked }}" data-picking-location="{{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}" @selected((int) $selectedStockPalletId === (int) $stockOption->id)>
                                                         Lote: {{ $stockOption->lot ?: 'NO LOTE' }} · Ubicación: {{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }} · Uds/pallet reales: {{ number_format((int) $stockOption->units_per_pallet, 0, ',', '.') }} · Stock: {{ number_format((int) $stockOption->full_pallets, 0, ',', '.') }} pallets · Picos: {{ $stockPeaks->isNotEmpty() ? $stockPeaks->implode(', ') : '0' }} · {{ number_format((int) $stockOption->quantity_units, 0, ',', '.') }} uds
+                                                        @foreach (\App\Support\Stock\ShelfLife::labels($stockOption->shelf_life) as $label => $date) · {{ $label }} {{ $date }} @endforeach
                                                     </option>
                                                 @endforeach
                                             </select>
+                                        </label>
+
+                                        <label data-allocation-serials @if (! $selectedStockPallet?->serial_tracked && empty($allocation->serial_numbers)) hidden @endif>
+                                            <span>Números de serie (uno por línea)</span>
+                                            <textarea class="auth-input" rows="3" name="lines[{{ $lineKey }}][allocations][{{ $allocationIndex }}][serial_numbers]" @readonly(! $canEditLoading)>{{ old("lines.$lineKey.allocations.$allocationIndex.serial_numbers", implode("\n", $allocation->serial_numbers ?? [])) }}</textarea>
                                         </label>
 
                                         <div class="warehouse-prep-picking-location" data-assignment-picking>
@@ -529,11 +535,16 @@
                                                             ->filter(fn ($peakUnits) => $peakUnits > 0)
                                                             ->values();
                                                     @endphp
-                                                    <option value="{{ $stockOption->id }}" data-picking-location="{{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}">
+                                                    <option value="{{ $stockOption->id }}" data-serial-tracked="{{ (int) $stockOption->serial_tracked }}" data-picking-location="{{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}">
                                                         Lote: {{ $stockOption->lot ?: 'NO LOTE' }} · Ubicación: {{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }} · Uds/pallet reales: {{ number_format((int) $stockOption->units_per_pallet, 0, ',', '.') }} · Stock: {{ number_format((int) $stockOption->full_pallets, 0, ',', '.') }} pallets · Picos: {{ $stockPeaks->isNotEmpty() ? $stockPeaks->implode(', ') : '0' }} · {{ number_format((int) $stockOption->quantity_units, 0, ',', '.') }} uds
+                                                        @foreach (\App\Support\Stock\ShelfLife::labels($stockOption->shelf_life) as $label => $date) · {{ $label }} {{ $date }} @endforeach
                                                     </option>
                                                 @endforeach
                                             </select>
+                                        </label>
+                                        <label data-allocation-serials hidden>
+                                            <span>Números de serie (uno por línea)</span>
+                                            <textarea class="auth-input" rows="3" name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][serial_numbers]" disabled></textarea>
                                         </label>
                                         <div class="warehouse-prep-picking-location" data-assignment-picking>
                                             <span>Recoger en</span>

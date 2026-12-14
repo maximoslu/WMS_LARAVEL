@@ -23,6 +23,8 @@ class GoodsReceiptLine extends Model
         'sku',
         'description',
         'lot',
+        'shelf_life',
+        'serial_numbers',
         'quantity_units',
         'units_per_pallet',
         'pallet_count',
@@ -44,6 +46,8 @@ class GoodsReceiptLine extends Model
     protected function casts(): array
     {
         return [
+            'shelf_life' => 'array',
+            'serial_numbers' => 'array',
             'quantity_units' => 'integer',
             'units_per_pallet' => 'integer',
             'pallet_count' => 'integer',

@@ -15,4 +15,8 @@
     @empty
         <span>Pendiente de asignar ubicación</span>
     @endforelse
+    @foreach ($line->allocations as $allocation)
+        <x-shelf-life :dates="$allocation->stockPallet?->shelf_life" />
+        <x-stock-serials :numbers="$allocation->serial_numbers" />
+    @endforeach
 </div>
