@@ -3,15 +3,19 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\DecaDocument;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
+use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class UbikaOrderDetailTest extends TestCase
@@ -87,6 +91,69 @@ class UbikaOrderDetailTest extends TestCase
             ->assertDontSee('Operaria de prueba')->assertDontSee('Nota interna ficticia');
         $outsider = User::factory()->withRole($customerRole)->for(Client::factory())->create();
         $this->actingAs($outsider)->get(route('merchandise-requests.show', $order))->assertForbidden();
+    }
+
+    public function test_a_completed_order_displays_the_saved_deca_and_allocated_physical_quantities(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $operator = User::factory()->withRole(Role::whereSlug(Role::ADMINISTRACION)->firstOrFail())->create();
+        $order = MerchandiseRequest::factory()->create(['status' => MerchandiseRequest::STATUS_COMPLETED]);
+        $line = MerchandiseRequestLine::factory()->for($order)->create(['requested_pallets' => 1, 'units_per_pallet' => 100]);
+        $dispatch = $this->dispatch($order, GoodsDispatch::STATUS_COMPLETED, 1);
+        $physicalLine = $this->dispatchLine($dispatch, $line, 1);
+        $stock = StockPallet::factory()->for($line->item)->create(['location_text' => 'Pasillo de prueba A02']);
+        $physicalLine->allocations()->create([
+            'stock_pallet_id' => $stock->id,
+            'lot' => 'FICTICIO-2401', 'location_text' => 'Pasillo de prueba A02', 'units_per_pallet' => 97,
+            'loaded_pallets' => 1, 'loaded_partial_units' => 3, 'selected_peaks' => ['1' => 3],
+        ]);
+        Storage::fake('local')->put('deca/u024-ficticio.pdf', '%PDF-1.4 fixture U02.4');
+        $document = DecaDocument::query()->create([
+            'number' => 'DECA-PRUEBA-U024',
+            'created_by' => $operator->id,
+            'submission_key' => (string) Str::uuid(),
+            'carrier_key' => 'propio',
+            'transport_date' => now()->toDateString(),
+            'snapshot' => [
+                'carrier' => ['name' => 'Transportista ficticio'],
+                'tractor_plate' => '0000BBB',
+                'shipper_name' => 'Empresa ficticia',
+                'origin' => 'Muelle de prueba',
+                'destination' => 'Destino de prueba',
+                'goods' => 'Material ficticio',
+                'weight_kg' => 80,
+            ],
+            'public_token' => 'u024-test-fixture',
+            'public_url' => 'https://example.test/deca/u024-test-fixture',
+            'pdf_path' => 'deca/u024-ficticio.pdf',
+            'pdf_sha256' => hash('sha256', '%PDF-1.4 fixture U02.4'),
+            'pdf_size' => strlen('%PDF-1.4 fixture U02.4'),
+            'issued_at' => now(),
+            'retain_until' => now()->addYear(),
+        ]);
+        $dispatch->update(['deca_document_id' => $document->id]);
+        $detailUrl = route('merchandise-requests.show', $order);
+        $response = $this->actingAs($operator)->get($detailUrl);
+        $response->assertOk()->assertSee('FICTICIO-2401')->assertSee('Pasillo de prueba A02')
+            ->assertSee(route('deca.show', $document))->assertSee(route('deca.download', $document))
+            ->assertDontSee('u024-test-fixture');
+        $detail = $response->viewData('detail');
+        $this->assertSame(100, $detail['sent']['units']);
+        $this->assertSame(1, $detail['sent']['pallets']);
+        $this->assertSame(3, $detail['sent']['peak_units']);
+        $this->assertSame(0, $detail['pending_units']);
+        $this->get(route('deca.show', $document))->assertOk()->assertSee($document->number);
+        $this->get(route('deca.download', $document))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->get(route('dispatches.delivery-note', $dispatch))->assertOk();
+
+        $customer = User::factory()->withRole(Role::whereSlug(Role::CLIENTE)->firstOrFail())
+            ->create(['client_id' => $order->client_id]);
+        $this->actingAs($customer)->get($detailUrl)->assertOk()
+            ->assertDontSee('Pasillo de prueba A02')->assertDontSee(route('deca.download', $document));
+        $this->get(route('deca.download', $document))->assertForbidden();
+        $this->get(route('client-goods-receipts.dispatches.download', $dispatch))->assertOk();
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     private function dispatch(MerchandiseRequest $order, string $status, int $sequence): GoodsDispatch

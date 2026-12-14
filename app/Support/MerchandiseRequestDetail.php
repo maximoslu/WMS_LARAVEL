@@ -42,8 +42,8 @@ class MerchandiseRequestDetail
         });
         $prepared = $shipments->where('sent', false)->flatMap(fn ($shipment) => $shipment['actual']);
         $sent = $shipments->where('sent', true)->flatMap(fn ($shipment) => $shipment['actual']);
-        $loadedByRequestLine = $prepared->filter(fn ($line) => $line->source_request_line_id !== null)
-            ->groupBy('source_request_line_id');
+        $loadedByRequestLine = $prepared->whereNotNull('source_request_line_id')->groupBy('source_request_line_id');
+        $shippedByRequestLine = $sent->whereNotNull('source_request_line_id')->groupBy('source_request_line_id');
 
         return [
             'requested_units' => $order->lines->sum(fn ($line) => $line->requestedUnitsTotal()),
@@ -51,9 +51,17 @@ class MerchandiseRequestDetail
             'sent' => $this->composition($sent),
             'pending_units' => $fulfillment['pending_units'],
             'shipments' => $shipments,
-            'lines' => $fulfillment['lines']->map(function (array $row) use ($loadedByRequestLine, $internal): array {
-                $loaded = $loadedByRequestLine->get($row['request_line']->id, collect());
+            'lines' => $fulfillment['lines']->map(function (array $row) use ($loadedByRequestLine, $shippedByRequestLine, $internal): array {
+                $line = $row['request_line'];
+                $loaded = $loadedByRequestLine->get($line->id, collect());
+                $shipped = $shippedByRequestLine->get($line->id, collect());
                 $row['prepared'] = $this->composition($loaded);
+                $row['actual_lots'] = $loaded->concat($shipped)->flatMap(
+                    fn (GoodsDispatchLine $dispatchLine) => $dispatchLine->hasLoadingAllocations()
+                        ? $dispatchLine->allocations->pluck('lot')
+                        : [$dispatchLine->lot],
+                )->filter()->unique()->values();
+                $row['requested_location'] = $internal ? $line->stockPallet?->pickingLocationLabel() : null;
                 $row['locations'] = $internal ? $row['served_picking_locations']
                     ->concat($loaded->flatMap(fn (GoodsDispatchLine $line) => $line->pickingLocationSummaries()))
                     ->unique(fn (array $location) => [$location['location'], $location['lot'] ?? null])->values() : collect();
