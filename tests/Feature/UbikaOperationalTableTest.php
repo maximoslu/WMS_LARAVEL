@@ -79,6 +79,25 @@ class UbikaOperationalTableTest extends TestCase
             ->assertViewHas('operationalCounts', fn (array $count): bool => $count['all'] === 1);
     }
 
+    public function test_stock_all_view_and_csv_include_unstocked_items_once(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $warehouseUser = User::factory()->withRole(Role::whereSlug(Role::ALMACEN)->firstOrFail())->create();
+        $stocked = Item::factory()->for($client)->create(['sku' => 'ALFA-TABLA']);
+        Item::factory()->for($client)->create(['sku' => 'BETA-TABLA']);
+        StockPallet::factory()->for($stocked)->create(['client_id' => $client->id, 'lot' => 'Z-01']);
+        $filters = ['client_id' => $client->id, 'search' => 'TABLA', 'stock_state' => 'all', 'sort' => 'lot-desc'];
+
+        $this->actingAs($warehouseUser)->get(route('stock.index', $filters))
+            ->assertOk()->assertViewHas('operationalCounts', ['all' => 2, 'with_stock' => 1, 'without_stock' => 1])
+            ->assertViewHas('paginator', fn ($paginator) => $paginator->total() === 2);
+        $csv = $this->get(route('stock.index', [...$filters, 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertSame(1, substr_count($csv, 'ALFA-TABLA'));
+        $this->assertSame(1, substr_count($csv, 'BETA-TABLA'));
+    }
+
     public function test_stock_csv_preserves_portal_scope_and_lot_filters(): void
     {
         $this->withoutVite();
