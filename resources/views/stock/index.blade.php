@@ -495,6 +495,7 @@
                                                 @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN) && $row['row_type'] === 'stock' && $row['item_id'])
                                                     <div class="action-buttons">
                                                         <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
+                                                        <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
                                                         <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
                                                         @if ($canAdjustStock)
                                                             <a href="{{ route('stock.adjustments.stock-pallet', $row['id']) }}" class="button-secondary compact-button btn-compact">Regularizar</a>
@@ -651,6 +652,7 @@
                     @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN) && $row['row_type'] === 'stock' && $row['item_id'])
                         <div class="item-form-actions action-buttons">
                             <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
+                            <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
                             <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
                             @if ($canAdjustStock)
                                 <a href="{{ route('stock.adjustments.stock-pallet', $row['id']) }}" class="button-secondary compact-button btn-compact">Regularizar</a>

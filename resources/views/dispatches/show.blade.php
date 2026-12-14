@@ -447,6 +447,8 @@
                         </div>
 
                         @include('dispatches.partials.picking-locations', ['line' => $line])
+                        <x-logistic-codes :name="'lines[line_'.$line->id.'][logistic_unit_codes]'"
+                            :codes="preg_split('/\s+/', trim((string) old('lines.line_'.$line->id.'.logistic_unit_codes', $line->allocations->flatMap(fn ($allocation) => $allocation->logistic_unit_codes ?? [])->implode(' '))), flags: PREG_SPLIT_NO_EMPTY)" />
 
                         <div class="wms-loading-row-fields">
                             <label class="auth-field">
@@ -565,6 +567,8 @@
                                 <span>Números de serie (uno por línea)</span>
                                 <textarea class="auth-input" rows="3" name="lines[{{ $rowKey }}][serial_numbers]">{{ $payload['serial_numbers'] ?? '' }}</textarea>
                             </label>
+                            <x-logistic-codes :name="'lines['.$rowKey.'][logistic_unit_codes]'"
+                                :codes="preg_split('/\s+/', trim((string) ($payload['logistic_unit_codes'] ?? '')), flags: PREG_SPLIT_NO_EMPTY)" />
 
                             <label class="auth-field">
                                 <span>Observaciones de carga</span>
@@ -664,6 +668,7 @@
                             <span>Números de serie (uno por línea)</span>
                             <textarea class="auth-input" rows="3" name="lines[__KEY__][serial_numbers]" disabled></textarea>
                         </label>
+                        <x-logistic-codes name="lines[__KEY__][logistic_unit_codes]" />
 
                         <label class="auth-field">
                             <span>Observaciones de carga</span>

@@ -468,6 +468,9 @@
                                             <span>Números de serie (uno por línea)</span>
                                             <textarea class="auth-input" rows="3" name="lines[{{ $lineKey }}][allocations][{{ $allocationIndex }}][serial_numbers]" @readonly(! $canEditLoading)>{{ old("lines.$lineKey.allocations.$allocationIndex.serial_numbers", implode("\n", $allocation->serial_numbers ?? [])) }}</textarea>
                                         </label>
+                                        <x-logistic-codes :name="'lines['.$lineKey.'][allocations]['.$allocationIndex.'][logistic_unit_codes]'"
+                                            :codes="preg_split('/\s+/', trim((string) old('lines.'.$lineKey.'.allocations.'.$allocationIndex.'.logistic_unit_codes', implode(' ', $allocation->logistic_unit_codes ?? []))), flags: PREG_SPLIT_NO_EMPTY)"
+                                            :locked="! $canEditLoading" />
 
                                         <div class="warehouse-prep-picking-location" data-assignment-picking>
                                             <span>Recoger en</span>
@@ -546,6 +549,7 @@
                                             <span>Números de serie (uno por línea)</span>
                                             <textarea class="auth-input" rows="3" name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][serial_numbers]" disabled></textarea>
                                         </label>
+                                        <x-logistic-codes :name="'lines['.$lineKey.'][allocations]['.$templateIndex.'][logistic_unit_codes]'" />
                                         <div class="warehouse-prep-picking-location" data-assignment-picking>
                                             <span>Recoger en</span>
                                             <strong data-picking-location-label>Pendiente de asignar ubicación</strong>

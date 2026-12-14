@@ -264,6 +264,10 @@
                                         <textarea class="auth-input" rows="2" name="allocations[{{ $index }}][serial_numbers]" disabled>{{ $allocation['serial_numbers'] ?? '' }}</textarea>
                                     </label>
                                     <button type="button" class="button-secondary compact-button btn-compact" data-remove-allocation>Quitar</button>
+                                    <label class="auth-field">
+                                        <span>Matrículas del destino (si corresponde)</span>
+                                        <textarea class="auth-input" rows="2" name="allocations[{{ $index }}][logistic_unit_codes]">{{ $allocation['logistic_unit_codes'] ?? '' }}</textarea>
+                                    </label>
                                 </div>
                             @endforeach
                         </div>
@@ -296,6 +300,10 @@
                                     <textarea class="auth-input" rows="2" data-name-template="allocations[__INDEX__][serial_numbers]" disabled></textarea>
                                 </label>
                                 <button type="button" class="button-secondary compact-button btn-compact" data-remove-allocation>Quitar</button>
+                                <label class="auth-field">
+                                    <span>Matrículas del destino (si corresponde)</span>
+                                    <textarea class="auth-input" rows="2" data-name-template="allocations[__INDEX__][logistic_unit_codes]"></textarea>
+                                </label>
                             </div>
                         </template>
                     </div>

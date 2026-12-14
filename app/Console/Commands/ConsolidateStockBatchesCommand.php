@@ -78,6 +78,7 @@ class ConsolidateStockBatchesCommand extends Command
             ->with(['item', 'location.warehouse'])
             ->where('active', true)
             ->where('serial_tracked', false)
+            ->whereDoesntHave('logisticUnits', fn ($query) => $query->inStock())
             ->whereHas('item')
             ->when($this->option('client'), fn ($query, $clientId) => $query->where('client_id', (int) $clientId))
             ->when($this->option('sku'), fn ($query, $sku) => $query->whereHas('item', fn ($itemQuery) => $itemQuery->where('sku', $sku)))

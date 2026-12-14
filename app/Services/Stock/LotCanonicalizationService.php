@@ -284,7 +284,7 @@ class LotCanonicalizationService
 
     private function canConsolidateStockGroup(Collection $group): bool
     {
-        if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null || (bool) $stock->serial_tracked)) {
+        if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null || (bool) $stock->serial_tracked || $stock->logisticUnits()->inStock()->exists())) {
             return false;
         }
 
@@ -295,6 +295,10 @@ class LotCanonicalizationService
 
     private function stockGroupConflictReason(Collection $group): string
     {
+        if ($group->contains(fn (StockPallet $stock): bool => $stock->logisticUnits()->inStock()->exists())) {
+            return 'Partidas con matrículas activas.';
+        }
+
         if ($group->contains(fn (StockPallet $stock): bool => (bool) $stock->serial_tracked)) {
             return 'Partidas serializadas: deben revisarse conservando la procedencia de las unidades.';
         }

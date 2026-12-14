@@ -4,6 +4,8 @@
 
 Avance formal 17/91. Base `ce805f1`, rama `codex/ubika-u03-4`. [Modelo y relevo](docs/research/UBIKA_U03_4_MATRICULAS.md).
 
+Control 2. Registro, etiqueta y circuitos conectados en desarrollo. Pendientes validaciones MySQL, suite, build y Forge.
+
 ## U03.3 · Desplegada y verificada técnicamente · 14/12/2026 · Administración / TRABAJO
 
 Avance 17/91 (18,68 %), U03 3/6. Main y SHA activo `ce805f1`. Forge 85723594 desplegado y diagnóstico 15442321 correcto para las dos migraciones y para fechas y series en memoria. SQLite 1.095 pruebas y 7.870 aserciones. MySQL 159/1.490 y pasada focalizada final 134/896. Vite 69 módulos. Revisión visual móvil pendiente por denegación del navegador. Checkout principal y todos sus pendientes preservados. [Informe vivo y relevo de U03.3](docs/research/UBIKA_U03_3_CONTROLES_FISICOS.md).

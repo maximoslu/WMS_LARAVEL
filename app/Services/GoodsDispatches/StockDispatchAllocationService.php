@@ -11,6 +11,7 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Stock\StockSerials;
+use App\Services\Stock\LogisticUnits;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -101,9 +102,14 @@ class StockDispatchAllocationService
             ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets)
             : 0;
 
-        if ($stockPallet->serial_tracked && ($missingPallets > 0 || $missingPartialUnits > 0)) {
+        $codes = $allocation->logistic_unit_codes ?? [];
+        if (($stockPallet->serial_tracked || $codes !== []) && ($missingPallets > 0 || $missingPartialUnits > 0)) {
             throw $this->insufficientStockError($line);
         }
+        app(LogisticUnits::class)->dispatch(
+            $stockPallet, $codes, $loadedPallets, $allocation->selectedPeakUnitsByIndex(),
+            $loadedPartialUnits, $allocation->serial_numbers ?? [],
+        );
         $serials = StockSerials::take(
             $stockPallet,
             $allocation->serial_numbers ?? [],
@@ -120,7 +126,8 @@ class StockDispatchAllocationService
             $user,
             $correlationId,
             "allocation:{$allocation->id}",
-            ['allocation_id' => $allocation->id, ...($serials ? ['stock_serials' => $serials] : [])],
+            ['allocation_id' => $allocation->id, ...($serials ? ['stock_serials' => $serials] : []),
+                ...($codes ? ['logistic_unit_codes' => $codes] : [])],
         );
 
         $this->recordStockDeficit(

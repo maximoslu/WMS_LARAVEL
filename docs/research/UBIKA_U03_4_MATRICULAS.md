@@ -8,6 +8,14 @@ Modelo previsto. Una matrícula interna identifica contenido físicamente consta
 
 Archivos de este control: ambos planes, sesión, memoria, informe de U03.4 y documentos del relevo anterior recuperados de GitHub. Revisados entorno, composición U03.1, catálogo, fechas y series U03.3, etiquetas anteriores, búsqueda y puntos de mutación. Pruebas funcionales y build pendientes. Avance formal 17/91 (18,68 %), U03 3/6. U02.5 y validaciones visuales quedan en seguimiento separado.
 
+## Control 2 · Modelo y circuitos implementados · 14/12/2026 13:27 Madrid · Administración / TRABAJO
+
+Registro aditivo de matrículas, eventos y asignación a expediciones. El alta se confirma por observación de palé/pico en la ficha de partida. La etiqueta imprime el identificador interno con barras Code 39. La ficha de trazabilidad y el buscador resuelven el código, con acceso por cliente. Se registra la composición original y el vínculo entre matrículas resultantes y retiradas. La división física genera dos picos y conserva cantidad, fechas, series y el dato de palés de almacén. La agrupación permite varias posiciones de una misma partida.
+
+Implementadas las selecciones de matrícula para las cargas y los repartos entre ubicaciones, y el historial de reubicación y expedición. Las operaciones que alterarían contenido identificado sin selección quedan protegidas. La mercancía histórica sin alta conserva el circuito anterior. La migración no rellena registros. La posición física se comprueba por partida bajo bloqueo de fila y el alta/reagrupación usa una clave de operación con huella de la petición. El modelo, servicios, controladores, rutas, vistas y pruebas están en desarrollo. Main y Forge permanecen en U03.3.
+
+Primera acción exacta. Ejecutar Pint, comprobar pruebas focalizadas de U03.4 en SQLite y MySQL aislados, verificar lectura de etiqueta con un decodificador y ensayar dos solicitudes concurrentes. Completar regresiones, suite y build con directorios de almacenamiento separados. Aplicar el prompt de reanudación. Saldo restante no visible.
+
 ### Punto de reanudación
 
 DEC-001. Identifica CASA (D:/dev/WMS_LARAVEL) o TRABAJO (C:/DEV/WMS_LARAVEL_PORTATIL), área y origen del checkout. Lee AGENTS.md, memoria, ambos planes y los informes vigentes de U03.3 y U03.4. Comprueba carpeta, cambios pendientes, rama, remoto, HEAD y fetch. Contrasta GitHub y Forge, preserva trabajo ajeno, verifica el entorno aislado y distingue lo que no se ha verificado.

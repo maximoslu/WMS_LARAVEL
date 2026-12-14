@@ -8,6 +8,7 @@ use App\Models\Item;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Services\Stock\StockSerials;
+use App\Services\Stock\LogisticUnits;
 use App\Support\WmsLineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -77,6 +78,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     'loaded_pallets' => $payload['loaded_pallets'] ?? null,
                     'loaded_partial_units' => $payload['loaded_partial_units'] ?? $payload['loaded_units_partial'] ?? null,
                     'serial_numbers' => $payload['serial_numbers'] ?? null,
+                    'logistic_unit_codes' => $payload['logistic_unit_codes'] ?? null,
                     'allocations' => $payload['allocations'] ?? null,
                     'loading_notes' => $payload['loading_notes'] ?? null,
                     'remove' => $payload['remove'] ?? null,
@@ -110,11 +112,13 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             'lines.*.loaded_pallets' => ['nullable', 'integer', 'min:0'],
             'lines.*.loaded_partial_units' => ['nullable', 'integer', 'min:0'],
             'lines.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
+            'lines.*.logistic_unit_codes' => ['nullable', 'string', 'max:6000'],
             'lines.*.allocations' => ['nullable', 'array'],
             'lines.*.allocations.*.stock_pallet_id' => ['nullable', 'integer'],
             'lines.*.allocations.*.loaded_pallets' => ['nullable', 'integer', 'min:0'],
             'lines.*.allocations.*.loaded_partial_units' => ['nullable', 'integer', 'min:0'],
             'lines.*.allocations.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
+            'lines.*.allocations.*.logistic_unit_codes' => ['nullable', 'string', 'max:6000'],
             'lines.*.allocations.*.selected_peak_indices' => ['nullable', 'array'],
             'lines.*.allocations.*.selected_peak_indices.*' => ['integer', 'min:1'],
             'lines.*.loading_notes' => ['nullable', 'string', 'max:1000'],
@@ -396,6 +400,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                             'units' => $unitsPerPeak,
                         ]] : [],
                         'serial_numbers' => StockSerials::parse($payload['serial_numbers'] ?? null, "lines.$rowKey.serial_numbers"),
+                        'logistic_unit_codes' => LogisticUnits::codes($payload['logistic_unit_codes'] ?? null),
                         'lot' => filled($stockPallet->lot) ? trim((string) $stockPallet->lot) : null,
                         'location_text' => filled($stockPallet->location_text) ? trim((string) $stockPallet->location_text) : null,
                     ]],
@@ -446,6 +451,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     'loaded_partial_units' => $loadedPartialUnits,
                     'selected_peaks' => [],
                     'serial_numbers' => StockSerials::parse($payload['serial_numbers'] ?? null, "lines.$rowKey.serial_numbers"),
+                    'logistic_unit_codes' => LogisticUnits::codes($payload['logistic_unit_codes'] ?? null),
                     'lot' => filled($stockPallet->lot) ? trim((string) $stockPallet->lot) : null,
                     'location_text' => filled($stockPallet->location_text) ? trim((string) $stockPallet->location_text) : null,
                 ]] : [],
@@ -507,6 +513,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 'loaded_pallets' => $line->isPalletLine() ? ($submittedLoadedPallets ?? $loadedQuantity) : 0,
                 'loaded_partial_units' => $loadedPartialUnits,
                 'serial_numbers' => $payload['serial_numbers'] ?? null,
+                'logistic_unit_codes' => $payload['logistic_unit_codes'] ?? null,
                 'selected_peak_indices' => $line->isPeakLine() && ($payload['stock_peak_index'] ?? $line->stock_peak_index)
                     ? [$payload['stock_peak_index'] ?? $line->stock_peak_index]
                     : [],
@@ -641,6 +648,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 'loaded_partial_units' => $allocationPartialUnits,
                 'selected_peaks' => $selectedPeaks,
                 'serial_numbers' => StockSerials::parse($allocationPayload['serial_numbers'] ?? null, "lines.$rowKey.allocations.$allocationIndex.serial_numbers"),
+                'logistic_unit_codes' => LogisticUnits::codes($allocationPayload['logistic_unit_codes'] ?? null),
                 'lot' => filled($stockPallet?->lot) ? trim((string) $stockPallet->lot) : null,
                 'location_text' => filled($stockPallet?->location_text) ? trim((string) $stockPallet?->location_text) : null,
             ];
@@ -659,6 +667,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     'loaded_pallets' => 0,
                     'loaded_partial_units' => $peakUnits,
                     'serial_numbers' => StockSerials::parse($payload['serial_numbers'] ?? null, "lines.$rowKey.serial_numbers"),
+                    'logistic_unit_codes' => LogisticUnits::codes($payload['logistic_unit_codes'] ?? null),
                     'selected_peaks' => [[
                         'index' => (int) $line->stock_peak_index,
                         'units' => $peakUnits,

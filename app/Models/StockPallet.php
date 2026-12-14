@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Stock\LogisticUnits;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\ShelfLife;
 use App\Support\Stock\StockBatchCalculator;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -190,6 +192,16 @@ class StockPallet extends Model
             if ($declaredWarehousePallets === null || $declaredWarehousePallets === '') {
                 $stockPallet->warehouse_pallets = (int) $stockPallet->full_pallets + (int) $stockPallet->peaks_count;
             }
+
+            if ($stockPallet->exists && $stockPallet->isDirty()) {
+                app(LogisticUnits::class)->assertCovered($stockPallet);
+            }
+        });
+
+        static::deleting(function (self $batch): void {
+            if ($batch->logisticUnits()->inStock()->exists()) {
+                throw ValidationException::withMessages(['logistic_units' => 'La partida tiene matrículas en almacén.']);
+            }
         });
     }
 
@@ -240,6 +252,11 @@ class StockPallet extends Model
         return $this->serial_tracked
             ? DB::table('stock_serials')->where('stock_pallet_id', $this->id)->orderBy('id')->pluck('number')->all()
             : [];
+    }
+
+    public function logisticUnits(): HasMany
+    {
+        return $this->hasMany(LogisticUnit::class);
     }
 
     /**

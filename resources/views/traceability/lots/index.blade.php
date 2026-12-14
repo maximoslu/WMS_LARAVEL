@@ -71,6 +71,7 @@
                                     <strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }} · Partida {{ $composition->batchId }}</small>
                                     <x-shelf-life :dates="$batch->shelf_life" />
                                     <x-stock-serials :numbers="$batch->serialNumbers()" />
+                                    <small><a href="{{ route('stock.logistic-units.index', $batch) }}">Matrículas de partida</a></small>
                                 </td>
                                 <td>{{ $batch->active ? 'Activa' : 'Histórica' }} · {{ $batch->statusLabel() }}</td>
                                 <td>{{ $batch->location?->warehouse?->name ?: 'Sin almacén' }}<small class="table-subline">{{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }}</small></td>

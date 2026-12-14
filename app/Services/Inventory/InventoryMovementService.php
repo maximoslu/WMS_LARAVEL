@@ -2,6 +2,7 @@
 
 namespace App\Services\Inventory;
 
+use App\Services\Stock\LogisticUnits;
 use App\Jobs\EvaluateStockAlertsJob;
 use App\Models\InventoryMovement;
 use App\Models\StockPallet;
@@ -158,6 +159,8 @@ class InventoryMovementService
             'recorded_at' => now(),
             'created_at' => now(),
         ]);
+
+        app(LogisticUnits::class)->recordMovement($movement, $user);
 
         if ($movement->item_id !== null) {
             DB::afterCommit(fn () => EvaluateStockAlertsJob::dispatch(
