@@ -1,10 +1,8 @@
 # Registro de sesiones — WMS_LARAVEL
 
-## U03.4 · Modelo y punto de partida · 14/12/2026 · Administración / TRABAJO
+## U03.4 · Desplegada y verificada técnicamente · 14/12/2026 · Administración / TRABAJO
 
-Avance formal 17/91. Base `ce805f1`, rama `codex/ubika-u03-4`. [Modelo y relevo](docs/research/UBIKA_U03_4_MATRICULAS.md).
-
-Control 2. Registro, etiqueta y circuitos conectados en desarrollo. Pendientes validaciones MySQL, suite, build y Forge.
+Avance 18/91 (19,78 %), U03 4/6. Main y SHA activo `f604da8`, Forge 85755153, diagnóstico 15454022. Migración aditiva aplicada en lote 57. Suite 1.099/7.926; MySQL 307/2.579, dos ensayos concurrentes; Vite 69 módulos. [Informe vivo y prompt para el cambio de usuario](docs/research/UBIKA_U03_4_MATRICULAS.md).
 
 ## U03.3 · Desplegada y verificada técnicamente · 14/12/2026 · Administración / TRABAJO
 

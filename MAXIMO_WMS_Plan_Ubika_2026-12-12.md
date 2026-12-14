@@ -1,8 +1,12 @@
 # MAXIMO WMS · Plan maestro Ubika
 
+## U03.4 · Desplegada y verificada técnicamente · 14/12/2026
+
+Avance vigente 18/91 (19,78 %), U03 4/6 (66,67 %). Main `f604da8`, Forge 85755153, diagnóstico 15454022. U02.5 y las validaciones visuales pendientes conservan su seguimiento.
+
 ## U03.3 · Desplegada y verificada técnicamente · 14/12/2026
 
-Avance vigente 17/91 tareas (18,68 %). U03 3/6. U02.5 conserva la aceptación productiva pendiente.
+Avance al cierre de U03.3 17/91 (18,68 %), U03 3/6.
 
 Main `ce805f1`, Forge `85723594`, diagnóstico `15442321`. Suite general 1.095 pruebas y 7.870 aserciones. [Informe vivo y relevo de U03.3](docs/research/UBIKA_U03_3_CONTROLES_FISICOS.md).
 
@@ -253,8 +257,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 - [x] **U03.2.** Ampliar artículos con códigos alternativos/EAN, embalajes, unidad/caja/palé, pesos, medidas, familia y requisitos opcionales. Conservar la conversión usada en documentos históricos.
 - [x] **U03.3.** Añadir caducidad y consumo preferente donde apliquen, requisitos de vida útil y número de serie opcional. Resolver fechas desconocidas y lotes compartidos entre ubicaciones sin inventar información.
   - Verificada técnicamente en producción. [Informe vivo y validaciones](docs/research/UBIKA_U03_3_CONTROLES_FISICOS.md).
-- [ ] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.
-  - [Modelo y pruebas de U03.4 en desarrollo](docs/research/UBIKA_U03_4_MATRICULAS.md).
+- [x] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.
+  - [Evidencia y relevo de U03.4](docs/research/UBIKA_U03_4_MATRICULAS.md).
 - [ ] **U03.5.** Implementar reservas: creación, modificación, liberación, consumo y caducidad si corresponde. Compartir la misma definición de disponible entre oficina, portal, previsión y futura API.
 - [ ] **U03.6.** Añadir políticas de selección FIFO/FEFO y excepciones autorizadas. Preparar LIFO solo para operativas que lo requieran. Integrar todas las mutaciones con el libro de movimientos existente.
 
