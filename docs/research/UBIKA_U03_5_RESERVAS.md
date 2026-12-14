@@ -69,3 +69,11 @@ AC01 y AC03 acreditados con permisos, separación del lote de otro cliente y con
 DEC-001. Confirma la rama, el entorno y los cambios ajenos. Coteja f604da8 y Forge 85755153 antes de integrar. Primera acción exacta: ensayar la protección de la migración con una reserva y un movimiento posterior en el laboratorio. Publicar exclusivamente el árbol operativo de U03.5 por avance directo cuando se confirme la recuperación. Verificar el SHA activo, lote de migración, salud, servicio, ruta y programador por Forge.
 
 DEC-002. Este control precede a la publicación de main. Deja el resultado de Forge y el cierre en el informe y el resumen compartido. Avance formal 18/91, U03 4/6, saldo no visible.
+
+## Control 8 · Ensayo de recuperación · 14/12/2026 19:26 Madrid · Almacén / CASA
+
+Sobre MySQL 8.4.13 ficticio, se volvió a ejecutar la concurrencia y se registró un movimiento posterior de +1 unidad. Antes y después del intento de reversión aditiva se observaron 101 unidades registradas, 70 reservadas, un evento de reserva y el movimiento de +1. La migración rechazó la reversión destructiva y conservó el lote de migración. Se verificó el procedimiento de recuperación que conserva el esquema y el historial.
+
+DEC-001. Compara main f604da8 con Forge 85755153 y preserva los trabajos ajenos. El árbol operativo validado está en b926fe9 y los controles documentales permanecen en la rama de desarrollo. Primera acción exacta: integrar por avance directo solo los cambios de U03.5, esperar el despliegue y comprobar el SHA de current, migración, ruta, programación y disponibilidad en memoria.
+
+DEC-002. Publica el cierre al obtener la evidencia productiva. Avance formal 18/91, U03 4/6, saldo no visible.
