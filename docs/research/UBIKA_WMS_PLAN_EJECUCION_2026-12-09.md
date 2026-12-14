@@ -1,5 +1,9 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
+## U02.2 · Cerrada · 14/12/2026 08:17 Madrid · Administración / TRABAJO
+
+Pedidos, Entradas, Salidas, Stock y Clientes desplegados y verificados en producción. Main 795fcac, Forge 85694572. Avance 12/91 tareas (13,19 %) y 2/16 entregas cerradas. Suite 1.080 pruebas y 7.489 aserciones; MySQL 8.4 y Vite correctos. Los asuntos históricos de colas, alias Forge y exportadores SQL continúan en seguimiento. [Evidencia y relevo](UBIKA_U02_2_TABLAS_FILTROS.md). El próximo encargo requiere DEC-001, DEC-002 y autorización explícita para su alcance.
+
 
 ## U02.1 · Cerrada · 14/12/2026 07:46 Madrid · Administración / TRABAJO
 
@@ -116,7 +120,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 **Resultado:** encontrar información y actuar sobre el trabajo del día desde una misma estructura.
 
 - [x] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
-- [ ] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
+- [x] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
 - [ ] **U02.3.** Implementar Hoy con pendientes, preparados, expedidos, próximas llegadas/salidas e incidencias disponibles. Cada cifra abre su listado explicativo; no se confunden avisos sin leer con pedidos pendientes.
 - [ ] **U02.4.** Crear la ficha operativa de pedido: líneas, cantidades solicitadas/reales, estados, expediciones parciales, documentos, DECA y cronología.
 - [ ] **U02.5.** Integrar alertas y un acceso a resolución. Medir carga de consultas y acordar límites de respuesta con el volumen real; usar estados vacíos y explicaciones cuando falte información.

@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## U02.2 · Cerrada · 14/12/2026 08:17 Madrid · Administración / TRABAJO
+
+Pedidos, Entradas, Salidas, Stock y Clientes desplegados y verificados en producción. Main 795fcac, Forge 85694572. Avance 12/91 tareas (13,19 %) y 2/16 entregas cerradas. Suite 1.080 pruebas y 7.489 aserciones; MySQL 8.4 y Vite correctos. Los asuntos históricos de colas, alias Forge y exportadores SQL continúan en seguimiento. [Evidencia y relevo](docs/research/UBIKA_U02_2_TABLAS_FILTROS.md). El próximo encargo requiere DEC-001, DEC-002 y autorización explícita para su alcance.
+
 
 ## U02.1 · Cerrada · 14/12/2026 07:46 Madrid · Administración / TRABAJO
 
