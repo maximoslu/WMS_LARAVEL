@@ -740,3 +740,5 @@ U02.3 en desarrollo en codex/ubika-u02-3. El panel Hoy y sus filtros se publican
 U03.2 abierta el 14/12/2026 por Administración / TRABAJO. Avance formal 15/91. Consultar docs/research/UBIKA_U03_2_CATALOGO.md en codex/ubika-u03-2.
 
 U03.2 control 2 · Implementación focalizada publicada en desarrollo. SQLite 3 pruebas y 69 aserciones. Pendientes MySQL, suite, build, revisión visual y verificación productiva. Avance 15/91. Véase el informe vivo de U03.2.
+
+U03.2 control 3 · Candidata validada con MySQL 65/733, suite SQLite 1.092/7.809, Vite 69 módulos y revisión móvil. Avance 15/91 hasta verificación en producción. Véase el informe vivo U03.2.
