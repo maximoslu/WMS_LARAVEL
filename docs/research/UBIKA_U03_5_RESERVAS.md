@@ -21,3 +21,13 @@ Implementados el esquema aditivo, la marca de activación por cliente inicialmen
 DEC-001. Confirma el equipo, actualiza referencias, compara GitHub con Forge y preserva los cambios ajenos. Parte de este control en codex/ubika-u03-5. Primera acción exacta: integrar consumo de reserva con la transacción de aplicación de existencias por source_request_line_id y proteger el saldo de otras demandas en todos los caminos de expedición. Después, conectar cambios físicos, preparación, cancelaciones, interfaz y pruebas.
 
 DEC-002. Publica el siguiente bloque en desarrollo antes de pruebas prolongadas y actualiza la documentación y el resumen compartido. Aplica la cadencia y los umbrales del control 1. Avance formal 18/91, U03 4/6. Saldo no visible.
+
+## Control 3 · Salida, caducidad y cambios físicos · 14/12/2026 19:07 Madrid · Almacén / CASA
+
+El modelo base se publicó en 5283074 con árbol idéntico al commit local 84f9248. MySQL 8.4.13 aislado pasa 3/8 sobre ese modelo. SQLite pasa 5/17 en este bloque, incluida salida parcial con conciliación del saldo y caducidad repetida. El primer intento de regresión de vistas encontró que faltaba el manifest Vite en el checkout nuevo. Sus resultados parciales no acreditan la regresión; repetir con el manifest compilado de la candidata.
+
+Este control añade consumo físico de reservas durante aplicación de stock, liberación en cancelación o cierre, caducidad en el programador, protección ante bajas y ajustes, y continuidad de reservas en repartos y cambios de matrícula compatibles. Archivos: StockPallet, controladores de pedidos y reubicación, flujo y asignación de salidas, cancelación, StockReservations, StockAvailability, LogisticUnits, LotCanonicalizationService, StockBatchRelocationService, routes/console.php y StockReservationTest. Pendientes: verificación de corrección de salida ya aplicada, conciliación con preparación, interfaz, permisos, concurrencia real y regresión completa. Main y Forge continúan en U03.4.
+
+DEC-001. Identifica equipo, preserva sus cambios y coteja GitHub y Forge. Lee estos controles y continúa desde codex/ubika-u03-5. Primera acción exacta: integrar disponibilidad común con las cargas registradas y exponerla en stock, pedido, trazabilidad y previsión. Completar las vías de corrección y someter la candidata a la matriz de pruebas.
+
+DEC-002. Publica el siguiente avance antes del build y las suites. Actualiza el resumen compartido y el relevo. Avance formal 18/91, U03 4/6. Saldo no visible.

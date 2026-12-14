@@ -12,6 +12,7 @@ use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
@@ -652,6 +653,7 @@ class MerchandiseRequestController extends Controller
                             ]);
                         }
 
+                        $this->assertReservationFits($line, 0);
                         $line->delete();
                         $dispatchLine?->delete();
                         $updates['removed_count'] = ($updates['removed_count'] ?? 0) + 1;
@@ -676,6 +678,7 @@ class MerchandiseRequestController extends Controller
                         ]);
                     }
 
+                    $this->assertReservationFits($line, $requestedUnits);
                     $line->update([
                         'requested_pallets' => $line->isPalletLine() ? $quantity : 0,
                         'requested_peaks' => $line->isPeakLine() ? $quantity : 0,
@@ -929,5 +932,15 @@ class MerchandiseRequestController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    private function assertReservationFits(MerchandiseRequestLine $line, int $quantity): void
+    {
+        $reserved = (int) StockReservation::query()->active()->where('merchandise_request_line_id', $line->id)->sum('remaining_units');
+        if ($reserved > $quantity) {
+            throw ValidationException::withMessages([
+                'lines' => 'Libera las unidades reservadas antes de reducir o eliminar esta línea.',
+            ]);
+        }
     }
 }

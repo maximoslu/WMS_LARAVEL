@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockReservations;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\ShelfLife;
 use App\Support\Stock\StockBatchCalculator;
@@ -195,10 +196,12 @@ class StockPallet extends Model
 
             if ($stockPallet->exists && $stockPallet->isDirty()) {
                 app(LogisticUnits::class)->assertCovered($stockPallet);
+                app(StockReservations::class)->assertCovered($stockPallet);
             }
         });
 
         static::deleting(function (self $batch): void {
+            app(StockReservations::class)->assertDeletable([$batch->id]);
             if ($batch->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null) {
                 throw ValidationException::withMessages(['logistic_units' => 'La partida tiene matrículas en almacén.']);
             }

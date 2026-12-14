@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -27,3 +28,9 @@ Schedule::command('wms:backups:prune --days=365 --type=stock_snapshot_daily --ap
 Schedule::command('wms:stock-imports:prune-temp --hours=24 --apply')
     ->dailyAt('03:15')
     ->withoutOverlapping();
+
+Artisan::command('wms:stock-reservations:expire', function (StockReservations $reservations) {
+    $this->info($reservations->expireDue().' reservas caducadas.');
+})->purpose('Libera las reservas vencidas sin carga física registrada');
+
+Schedule::command('wms:stock-reservations:expire')->everyFiveMinutes()->withoutOverlapping();

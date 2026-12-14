@@ -2,6 +2,8 @@
 
 namespace App\Services\Stock;
 
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
@@ -13,6 +15,7 @@ use App\Support\Stock\LotNormalizer;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class StockReservations
@@ -78,6 +81,10 @@ final class StockReservations
 
             $before = $reservation->remaining_units;
             $this->validateOrder($order, $line, $batch, $reservation, $quantity);
+            if ($reservation->exists && $this->hasPreparedUnits($lineId)
+                && ($quantity < $before || $serials !== ($reservation->serials ?? []))) {
+                $this->invalid('Revisa la carga registrada antes de liberar o cambiar las unidades preparadas.');
+            }
             if ($quantity < $before && ! filled($reason)) {
                 $this->invalid('Indica el motivo de la liberación.');
             }
@@ -106,6 +113,275 @@ final class StockReservations
         }, attempts: 5);
     }
 
+    public function consume(
+        StockPallet $batch,
+        GoodsDispatch $dispatch,
+        GoodsDispatchLine $line,
+        int $physicalUnits,
+        array $serials,
+        array $logisticCodes,
+        ?User $actor,
+        string $correlationId,
+        string $leg,
+    ): void {
+        $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
+            ->orderBy('id')->lockForUpdate()->get();
+        if ($active->isEmpty() && $dispatch->client->stock_reservations_enabled_at === null) {
+            return;
+        }
+
+        $registered = (int) $batch->getOriginal('quantity_units');
+        if ($physicalUnits > 0 && $this->availability->eligibleUnits($batch, $registered) === 0) {
+            $this->invalid('La partida no es elegible para la expedición.');
+        }
+
+        $codesById = $batch->logisticUnits()->whereIn('code', $logisticCodes)->pluck('code', 'id');
+        $loadedKeys = $this->serialKeys($serials);
+        $remaining = $physicalUnits;
+
+        foreach ($active as $entry) {
+            $ownsReservation = $dispatch->merchandise_request_id !== null
+                && (int) $entry->merchandise_request_id === (int) $dispatch->merchandise_request_id
+                && (int) $entry->merchandise_request_line_id === (int) $line->source_request_line_id;
+            $heldSerials = $entry->serials ?? [];
+            $pickedSerials = array_values(array_filter($heldSerials, fn (string $number): bool => in_array(mb_strtoupper($number), $loadedKeys, true)));
+            $pickedUnit = $codesById->has($entry->logistic_unit_id);
+            if (! $ownsReservation && ($pickedSerials !== [] || $pickedUnit)) {
+                $this->invalid('La serie o matrícula cargada pertenece a otra demanda.');
+            }
+
+            if (! $ownsReservation || $remaining <= 0) {
+                continue;
+            }
+
+            $take = match (true) {
+                $entry->logistic_unit_id !== null => $pickedUnit ? $entry->remaining_units : 0,
+                $heldSerials !== [] => count($pickedSerials),
+                default => min($remaining, $entry->remaining_units),
+            };
+            if ($take === 0) {
+                continue;
+            }
+            if ($take > $remaining) {
+                $this->invalid('La carga no contiene todas las unidades seleccionadas.');
+            }
+
+            $before = $entry->remaining_units;
+            $entry->remaining_units -= $take;
+            $entry->serials = array_values(array_diff($heldSerials, $pickedSerials));
+            $entry->save();
+            $remaining -= $take;
+            $key = 'consume:'.hash('sha256', "$dispatch->id:$correlationId:$leg:$entry->id");
+            $this->record($entry, 'consumed', $before, $key, hash('sha256', $key), $actor, "Salida $dispatch->id");
+        }
+
+        if ($active->sum('remaining_units') > max(0, $registered - $physicalUnits)) {
+            $this->invalid('La carga ocuparía unidades reservadas para otra demanda o identidad.');
+        }
+    }
+
+    public function releaseOrder(MerchandiseRequest $order, User $actor, string $reason): void
+    {
+        $batchIds = StockReservation::query()->active()->where('merchandise_request_id', $order->id)
+            ->distinct()->pluck('stock_pallet_id');
+        StockPallet::query()->whereKey($batchIds)->orderBy('id')->lockForUpdate()->get(['id']);
+
+        $active = StockReservation::query()->active()->where('merchandise_request_id', $order->id)
+            ->orderBy('id')->lockForUpdate()->get();
+
+        foreach ($active as $entry) {
+            $this->close($entry, 'released', 'close-order:'.$entry->id, $actor, $reason);
+        }
+    }
+
+    private function close(StockReservation $entry, string $event, string $key, ?User $actor, string $reason): void
+    {
+        $before = $entry->remaining_units;
+        $entry->update(['remaining_units' => 0, 'serials' => []]);
+        $this->record($entry, $event, $before, $key, hash('sha256', $key), $actor, $reason);
+    }
+
+    public function assertCovered(StockPallet $batch): void
+    {
+        $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
+            ->orderBy('id')->lockForUpdate()->get();
+        if ($active->isEmpty()) {
+            return;
+        }
+
+        if (! $batch->active || $batch->isDirty(['client_id', 'item_id', 'serial_tracked'])
+            || LotNormalizer::normalize($batch->getRawOriginal('lot')) !== $batch->lot
+            || $active->sum('remaining_units') > (int) $batch->quantity_units) {
+            $this->invalid('El cambio dejaría una reserva sin las existencias de su partida.');
+        }
+
+        if ($batch->serial_tracked) {
+            $numbers = DB::table('stock_serials')->where('stock_pallet_id', $batch->id)
+                ->lockForUpdate()->pluck('number')->all();
+            $reserved = $active->flatMap(fn (StockReservation $entry): array => $entry->serials ?? [])->all();
+            if (array_diff($this->serialKeys($reserved), $this->serialKeys($numbers)) !== []) {
+                $this->invalid('El cambio retiraría números de serie de una reserva.');
+            }
+        }
+    }
+
+    /** @param list<int> $batchIds */
+    public function assertDeletable(array $batchIds): void
+    {
+        if (StockReservation::query()->whereIn('stock_pallet_id', $batchIds)->active()->lockForUpdate()->first(['id']) !== null) {
+            $this->invalid('La partida tiene reservas activas.');
+        }
+    }
+
+    public function transfer(
+        StockPallet $source,
+        StockPallet $destination,
+        int $sourceUnitsAfterTransfer,
+        int $movedUnits,
+        array $serials,
+        array $codes,
+        ?User $actor,
+    ): void {
+        $active = StockReservation::query()->where('stock_pallet_id', $source->id)->active()
+            ->orderBy('id')->lockForUpdate()->get();
+        if ($active->isEmpty()) {
+            return;
+        }
+
+        $movedUnitIds = $destination->logisticUnits()->inStock()->whereIn('code', $codes)->pluck('id');
+        $movedSerialKeys = $this->serialKeys($serials);
+        $generic = $active->filter(fn (StockReservation $entry): bool => $entry->logistic_unit_id === null && empty($entry->serials));
+
+        foreach ($active->diff($generic) as $entry) {
+            if ($entry->logistic_unit_id !== null) {
+                if ($movedUnitIds->contains($entry->logistic_unit_id)) {
+                    $this->transferEntry($entry, $destination, $entry->remaining_units, $entry->serials ?? [], $actor);
+                }
+
+                continue;
+            }
+
+            $selected = array_values(array_filter($entry->serials, fn (string $number): bool => in_array(mb_strtoupper($number), $movedSerialKeys, true)));
+            if ($selected !== []) {
+                $this->transferEntry($entry, $destination, count($selected), $selected, $actor);
+            }
+        }
+
+        $overhang = max(0, $active->where('stock_pallet_id', $source->id)->sum('remaining_units') - $sourceUnitsAfterTransfer);
+        $moveable = $destination->logisticUnits()->inStock()->whereIn('code', $codes)->get();
+        $anonymousMoved = $source->serial_tracked
+            ? 0
+            : $movedUnits - $moveable->sum(fn (LogisticUnit $unit): int => $unit->quantity());
+        if ($overhang > $generic->sum('remaining_units') || $overhang > $anonymousMoved) {
+            $this->invalid('El reparto separaría las unidades de una reserva. Revisa las series y las matrículas.');
+        }
+
+        foreach ($generic as $entry) {
+            if ($overhang === 0) {
+                break;
+            }
+            $take = min($overhang, $entry->remaining_units);
+            $this->transferEntry($entry, $destination, $take, [], $actor);
+            $overhang -= $take;
+        }
+    }
+
+    private function transferEntry(StockReservation $entry, StockPallet $destination, int $quantity, array $serials, ?User $actor): void
+    {
+        $before = $entry->remaining_units;
+        $key = 'move:'.Str::uuid();
+        if ($before === $quantity) {
+            $entry->update(['stock_pallet_id' => $destination->id]);
+            $this->record($entry, 'relocated', $before, $key, hash('sha256', $key), $actor, 'Reparto entre ubicaciones');
+
+            return;
+        }
+
+        $new = $entry->replicate();
+        $entry->update(['remaining_units' => $before - $quantity, 'serials' => array_values(array_diff($entry->serials ?? [], $serials))]);
+        $new->fill(['stock_pallet_id' => $destination->id, 'remaining_units' => $quantity, 'serials' => $serials])->save();
+        $this->record($entry, 'redistributed', $before, $key, hash('sha256', $key), $actor, "Reparto a reserva {$new->id}");
+        $key .= ':destination';
+        $this->record($new, 'redistributed', 0, $key, hash('sha256', $key), $actor, "Reparto desde reserva {$entry->id}");
+    }
+
+    public function assertCanIdentify(StockPallet $batch, int $quantity, int $identifiedUnits, array $serials): void
+    {
+        $anonymous = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
+            ->whereNull('logistic_unit_id')->orderBy('id')->lockForUpdate()->get();
+        $selectedSerials = $this->serialKeys($serials);
+        if ($anonymous->sum('remaining_units') + $identifiedUnits + $quantity > (int) $batch->quantity_units
+            || $anonymous->contains(fn (StockReservation $entry): bool => array_intersect($selectedSerials, $this->serialKeys($entry->serials ?? [])) !== [])) {
+            $this->invalid('Libera la reserva de estas unidades antes de registrar su matrícula.');
+        }
+    }
+
+    /** @param Collection<int, LogisticUnit> $sources */
+    public function replaceUnits(Collection $sources, Collection $destinations, User $actor): void
+    {
+        $held = StockReservation::query()->active()->whereIn('logistic_unit_id', $sources->pluck('id'))
+            ->orderBy('id')->lockForUpdate()->get();
+        if ($held->isEmpty()) {
+            return;
+        }
+        if ($held->count() !== $sources->count() || $held->pluck('merchandise_request_line_id')->unique()->count() !== 1
+            || $held->map(fn (StockReservation $entry) => $entry->expires_at?->toJSON())->unique()->count() !== 1) {
+            $this->invalid('Agrupa solo matrículas de la misma demanda y caducidad, o libera antes las reservas.');
+        }
+        if ($held->sum('remaining_units') !== $destinations->sum(fn (LogisticUnit $unit): int => $unit->quantity())) {
+            $this->invalid('El cambio de matrículas debe conservar todas las unidades reservadas.');
+        }
+
+        $first = $held->first();
+        foreach ($held as $entry) {
+            $this->close($entry, 'redistributed', 'repack:'.Str::uuid(), $actor, 'Sustitución de matrículas');
+        }
+
+        foreach ($destinations as $unit) {
+            $new = $first->replicate();
+            $new->fill([
+                'logistic_unit_id' => $unit->id,
+                'remaining_units' => $unit->quantity(),
+                'serials' => collect($unit->contents['pieces'])->pluck('serials')->flatten()->all(),
+            ])->save();
+            $key = 'repack:'.Str::uuid();
+            $this->record($new, 'redistributed', 0, $key, hash('sha256', $key), $actor, 'Reservas de origen: '.$held->modelKeys()[0]);
+        }
+    }
+
+    public function expireDue(): int
+    {
+        $expired = 0;
+        StockReservation::query()->active()->where('expires_at', '<=', now())->eachById(function (StockReservation $candidate) use (&$expired): void {
+            $expired += (int) DB::transaction(function () use ($candidate): bool {
+                MerchandiseRequest::query()->lockForUpdate()->findOrFail($candidate->merchandise_request_id);
+                StockPallet::query()->lockForUpdate()->findOrFail($candidate->stock_pallet_id);
+                $entry = StockReservation::query()->active()->lockForUpdate()->find($candidate->id);
+                if ($entry === null || $entry->expires_at === null || $entry->expires_at->isFuture()
+                    || $this->hasPreparedUnits((int) $entry->merchandise_request_line_id)) {
+                    return false;
+                }
+
+                $this->close($entry, 'expired', 'expire:'.$entry->id, null, 'Caducidad de la reserva');
+
+                return true;
+            }, attempts: 5);
+        });
+
+        return $expired;
+    }
+
+    private function hasPreparedUnits(int $lineId): bool
+    {
+        return GoodsDispatchLine::query()->where('source_request_line_id', $lineId)
+            ->whereNotNull('confirmed_at')
+            ->whereHas('dispatch', fn ($query) => $query->whereNull('stock_applied_at')->whereIn('status', [
+                GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING,
+            ]))
+            ->with('allocations')->get()
+            ->contains(fn (GoodsDispatchLine $line): bool => $line->hasActualLoadedQuantity());
+    }
+
     private function validateOrder(
         MerchandiseRequest $order,
         MerchandiseRequestLine $line,
@@ -132,7 +408,10 @@ final class StockReservations
 
         $alreadyReserved = (int) StockReservation::query()->active()->where('merchandise_request_line_id', $line->id)
             ->when($reservation->exists, fn ($query) => $query->whereKeyNot($reservation->id))->sum('remaining_units');
-        if ($quantity + $alreadyReserved > ($line->requiredUnits() ?? $line->requestedUnitsTotal())) {
+        $alreadyShipped = GoodsDispatchLine::query()->where('source_request_line_id', $line->id)
+            ->whereHas('dispatch', fn ($query) => $query->whereNotNull('stock_applied_at'))
+            ->with('allocations')->get()->sum(fn (GoodsDispatchLine $dispatchLine): int => $dispatchLine->loadedUnitsTotal());
+        if ($quantity + $alreadyReserved + $alreadyShipped > ($line->requiredUnits() ?? $line->requestedUnitsTotal())) {
             $this->invalid('La reserva supera la cantidad solicitada en la línea.');
         }
     }

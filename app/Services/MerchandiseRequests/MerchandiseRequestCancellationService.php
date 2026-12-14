@@ -7,12 +7,16 @@ use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Stock\StockReservations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class MerchandiseRequestCancellationService
 {
-    public function __construct(private readonly AuditLogService $audit) {}
+    public function __construct(
+        private readonly AuditLogService $audit,
+        private readonly StockReservations $reservations,
+    ) {}
 
     public function canCancel(MerchandiseRequest $request): bool
     {
@@ -57,6 +61,7 @@ class MerchandiseRequestCancellationService
                 }
             }
 
+            $this->reservations->releaseOrder($lockedRequest, $user, 'Cancelación del pedido');
             $lockedRequest->update([
                 'status' => MerchandiseRequest::STATUS_CANCELLED,
                 'cancelled_at' => $lockedRequest->cancelled_at ?? now(),

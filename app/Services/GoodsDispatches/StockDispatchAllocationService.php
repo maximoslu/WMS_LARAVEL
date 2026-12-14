@@ -11,6 +11,7 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Support\Str;
@@ -18,7 +19,10 @@ use Illuminate\Validation\ValidationException;
 
 class StockDispatchAllocationService
 {
-    public function __construct(private readonly InventoryMovementService $movements) {}
+    public function __construct(
+        private readonly InventoryMovementService $movements,
+        private readonly StockReservations $reservations,
+    ) {}
 
     /**
      * Deducts the real loaded quantities of a dispatch from client stock.
@@ -106,6 +110,11 @@ class StockDispatchAllocationService
         if (($stockPallet->serial_tracked || $codes !== []) && ($missingPallets > 0 || $missingPartialUnits > 0)) {
             throw $this->insufficientStockError($line);
         }
+        $this->reservations->consume(
+            $stockPallet, $dispatch, $line, (int) $before['units'] - (int) $stockPallet->quantity_units,
+            $allocation->serial_numbers ?? [], $codes, $user, $correlationId, "allocation:{$allocation->id}",
+        );
+
         app(LogisticUnits::class)->dispatch(
             $stockPallet, $codes, $loadedPallets, $allocation->selectedPeakUnitsByIndex(),
             $loadedPartialUnits, $allocation->serial_numbers ?? [],
@@ -163,6 +172,7 @@ class StockDispatchAllocationService
         $before = $this->movements->snapshot($stockPallet);
 
         $missingUnits = $this->applyPartialUnitsToStockPallet($stockPallet, $line, $units, [], 0);
+        $this->reservations->consume($stockPallet, $dispatch, $line, $units - $missingUnits, [], [], $user, $correlationId, 'partial');
 
         $stockPallet->save();
         $this->recordDispatchMovement(
@@ -295,6 +305,7 @@ class StockDispatchAllocationService
             $this->guardUnitsPerPallet($line, $unitsPerPallet);
             $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - ($availablePallets * $unitsPerPallet));
             $this->decrementWarehousePallets($stockPallet, $availablePallets);
+            $this->reservations->consume($stockPallet, $dispatch, $line, (int) $before['units'] - (int) $stockPallet->quantity_units, [], [], $user, $correlationId, 'pallet');
             $stockPallet->save();
             $this->recordDispatchMovement(
                 $dispatch,
@@ -345,6 +356,7 @@ class StockDispatchAllocationService
             $before = $this->movements->snapshot($batch);
             $batch->quantity_units = max(0, (int) $batch->quantity_units - ($take * $unitsPerPallet));
             $this->decrementWarehousePallets($batch, $take);
+            $this->reservations->consume($batch, $dispatch, $line, (int) $before['units'] - (int) $batch->quantity_units, [], [], $user, $correlationId, 'pallet-batch-'.$batch->id);
             $batch->save();
             $line->allocations()->create([
                 'stock_pallet_id' => $batch->id,

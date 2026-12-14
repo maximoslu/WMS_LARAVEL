@@ -4,6 +4,7 @@ namespace App\Services\Stock;
 
 use App\Models\Location;
 use App\Models\StockPallet;
+use App\Models\User;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Validation\ValidationException;
 
@@ -65,7 +66,7 @@ class StockBatchRelocationService
      *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int, serials: array, logistic_unit_codes: list<string>}>
      * }
      */
-    public function splitFullPallets(int $stockPalletId, array $allocations): array
+    public function splitFullPallets(int $stockPalletId, array $allocations, ?User $actor = null): array
     {
         $candidate = StockPallet::query()
             ->with('location.warehouse')
@@ -137,6 +138,7 @@ class StockBatchRelocationService
             ? (int) $stockPallet->location->warehouse_id
             : null;
         $transfers = [];
+        $unitsAtSource = (int) $stockPallet->quantity_units;
 
         foreach ($allocations as $allocation) {
             $destination = $allocation['location'];
@@ -173,6 +175,11 @@ class StockBatchRelocationService
             StockSerials::register($destinationStock, $serials, $allocation['error_key']);
             $codes = $allocation['logistic_unit_codes'] ?? [];
             app(LogisticUnits::class)->relocate($stockPallet, $destinationStock, $codes, $pallets, array_column($serials, 'number'));
+
+            $unitsAtSource -= $units;
+            app(StockReservations::class)->transfer(
+                $stockPallet, $destinationStock, $unitsAtSource, $units, array_column($serials, 'number'), $codes, $actor,
+            );
 
             $transfers[] = [
                 'stock_pallet' => $destinationStock->fresh(['client', 'item', 'location.warehouse']),

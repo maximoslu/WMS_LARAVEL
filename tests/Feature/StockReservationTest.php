@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\StockPallet;
+use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Stock\StockAvailability;
 use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -61,6 +65,48 @@ class StockReservationTest extends TestCase
 
         $this->expectException(ValidationException::class);
         app(StockReservations::class)->revise($order, $line->id, $batch->id, 1, 'expired', $actor);
+    }
+
+    public function test_a_partial_dispatch_consumes_only_its_reserved_units(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $reservation = app(StockReservations::class)->revise($order, $line->id, $batch->id, 75, 'reserve', $actor);
+        $dispatch = GoodsDispatch::factory()->for($order->client)->create([
+            'merchandise_request_id' => $order->id,
+        ]);
+        $outgoing = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->create([
+            'item_id' => $line->item_id,
+            'source_request_line_id' => $line->id,
+            'lot' => $batch->lot,
+            'units_per_pallet' => 40,
+        ]);
+        $outgoing->allocations()->create([
+            'stock_pallet_id' => $batch->id,
+            'lot' => $batch->lot,
+            'units_per_pallet' => 40,
+            'loaded_pallets' => 1,
+            'loaded_partial_units' => 0,
+        ]);
+
+        DB::transaction(fn () => app(StockDispatchAllocationService::class)->apply($dispatch, $actor));
+        $this->assertSame(35, $reservation->fresh()->remaining_units);
+        $this->assertSame(60, (int) $batch->fresh()->quantity_units);
+        $this->assertSame('consumed', $reservation->events()->latest('id')->value('event'));
+        $this->assertSame(25, app(StockAvailability::class)->forBatches([$batch->fresh()])->get($batch->id)['available']);
+    }
+
+    public function test_expiration_releases_once_without_a_stock_movement(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $service = app(StockReservations::class);
+        $entry = $service->revise($order, $line->id, $batch->id, 50, 'hold', $actor, expiresAt: now()->addHour());
+
+        $this->travel(2)->hours();
+        $this->assertSame(1, $service->expireDue());
+        $this->assertSame(0, $service->expireDue());
+        $this->assertSame('expired', $entry->events()->latest('id')->value('event'));
+        $this->assertSame(100, (int) $batch->fresh()->quantity_units);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     private function stockAndDemand(): array

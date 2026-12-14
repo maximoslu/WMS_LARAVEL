@@ -49,6 +49,7 @@ final class LogisticUnits
                 $this->invalid('Identifica las series de esta posición sin repetir las ya matriculadas.');
             }
 
+            app(StockReservations::class)->assertCanIdentify($batch, $quantity, $occupied->sum('quantity'), $serials);
             $unit = $this->create($batch, [[
                 'slot' => $slot,
                 'quantity' => $quantity,
@@ -103,6 +104,7 @@ final class LogisticUnits
             $event = $split ? 'dividida' : 'agrupada';
             $history = ['from' => $sources->pluck('code')->all(), 'to' => $destinations->pluck('code')->all()];
 
+            app(StockReservations::class)->replaceUnits($sources, $destinations, $user);
             foreach ($sources as $source) {
                 $source->update(['status' => LogisticUnit::RETIRED]);
                 $this->record($source, $event, $user, $history);
@@ -166,6 +168,8 @@ final class LogisticUnits
                 $destinations->push($this->create($batch, [$part], $key, $fingerprint, $index));
             }
             $this->assertCovered($batch);
+
+            app(StockReservations::class)->replaceUnits(new Collection([$source]), $destinations, $user);
 
             $history = ['from' => [$source->code], 'to' => $destinations->pluck('code')->all()];
             $movement = $ledger->record(

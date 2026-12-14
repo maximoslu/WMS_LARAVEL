@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 final class StockAvailability
 {
-    public function eligibleUnits(StockPallet $batch): int
+    public function eligibleUnits(StockPallet $batch, ?int $registeredUnits = null): int
     {
         $item = $batch->item;
         $expiry = $batch->shelf_life['expiry'] ?? ShelfLife::UNKNOWN;
@@ -24,7 +24,7 @@ final class StockAvailability
             return 0;
         }
 
-        return max(0, (int) $batch->quantity_units);
+        return max(0, $registeredUnits ?? (int) $batch->quantity_units);
     }
 
     /** @param iterable<StockPallet> $batches */

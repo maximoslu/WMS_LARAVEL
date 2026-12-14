@@ -14,6 +14,7 @@ use App\Services\Inventory\InventoryMovementService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
@@ -492,6 +493,14 @@ class GoodsDispatchWorkflowService
 
                 if ($requestPayload !== []) {
                     $merchandiseRequest->update($requestPayload);
+
+                    if (in_array($merchandiseRequest->status, [
+                        MerchandiseRequest::STATUS_SENT, MerchandiseRequest::STATUS_COMPLETED, MerchandiseRequest::STATUS_CANCELLED,
+                    ], true)) {
+                        app(StockReservations::class)->releaseOrder(
+                            $merchandiseRequest, $user, $remainderCloseReason ?: 'Cierre del pedido',
+                        );
+                    }
                 }
 
                 $this->audit->record(
