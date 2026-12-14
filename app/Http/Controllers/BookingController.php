@@ -14,6 +14,7 @@ use App\Services\Bookings\BookingNotificationService;
 use App\Services\GoogleCalendarService;
 use App\Services\Warehouses\WarehouseIntegrityService;
 use App\Support\Bookings\GoogleCalendarEventDeduplicator;
+use App\Support\TodayDashboard;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -347,12 +348,15 @@ class BookingController extends Controller
     {
         $isClient = $user->hasRole(Role::CLIENTE);
 
-        return Booking::query()
+        return TodayDashboard::bookingsFor($user)
             ->with(['client', 'requestedBy.role', 'assignedTo', 'approvedBy', 'cancelledBy'])
-            ->when($isClient, fn (Builder $query) => $query->where('client_id', $user->client_id))
+            ->when($filters['upcoming'], TodayDashboard::upcoming(...))
             ->when(! $isClient && ! empty($filters['client_id']), fn (Builder $query) => $query->where('client_id', $filters['client_id']))
             ->when(! empty($filters['status']) && $filters['status'] !== 'all', fn (Builder $query) => $query->where('status', $filters['status']))
-            ->when(! empty($filters['type']) && $filters['type'] !== 'all', fn (Builder $query) => $query->where('type', $filters['type']))
+            ->when(! empty($filters['type']) && $filters['type'] !== 'all', function (Builder $query) use ($filters): void {
+                $includeMixed = $filters['upcoming'] && in_array($filters['type'], [Booking::TYPE_ENTRY, Booking::TYPE_EXIT], true);
+                $query->whereIn('type', $includeMixed ? [$filters['type'], Booking::TYPE_MIXED] : [$filters['type']]);
+            })
             ->when(! empty($filters['date_from']), fn (Builder $query) => $query->whereDate('scheduled_date', '>=', $filters['date_from']))
             ->when(! empty($filters['date_to']), fn (Builder $query) => $query->whereDate('scheduled_date', '<=', $filters['date_to']))
             ->when(! empty($filters['search']), function (Builder $query) use ($filters): void {
@@ -378,6 +382,7 @@ class BookingController extends Controller
             'date_from' => filled($request->string('date_from')) ? (string) $request->string('date_from') : null,
             'date_to' => filled($request->string('date_to')) ? (string) $request->string('date_to') : null,
             'status' => (string) $request->string('status', 'all'),
+            'upcoming' => $request->boolean('upcoming'),
             'type' => (string) $request->string('type', 'all'),
             'search' => trim((string) $request->string('search')),
         ];

@@ -14,6 +14,8 @@
             ! $isClient && filled($filters['client_id']) ? 'Cliente seleccionado' : null,
             $filters['status'] !== 'all' ? 'Estado: '.(\App\Models\MerchandiseRequest::statusOptions()[$filters['status']] ?? $filters['status']) : null,
             filled($filters['search']) ? 'Busqueda: '.$filters['search'] : null,
+            $filters['prepared'] ? 'Carga confirmada en salida abierta' : null,
+            $filters['shipped_on'] ? 'Primera expedición: '.$filters['shipped_on'].' (Madrid)' : null,
         ])->filter();
         $totalPallets = $requests->getCollection()->sum(fn ($request) => $request->requestedPalletsCount());
         $totalPeaks = $requests->getCollection()->sum(fn ($request) => $request->requestedPeaksCount());
@@ -68,6 +70,12 @@
             <x-operational-table-controls table="operational-orders" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
             <form method="GET" action="{{ route('merchandise-requests.index') }}" class="wms-filter-grid">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
+                @if ($filters['prepared'])
+                    <input type="hidden" name="prepared" value="1">
+                @endif
+                @if ($filters['shipped_on'])
+                    <input type="hidden" name="shipped_on" value="{{ $filters['shipped_on'] }}">
+                @endif
                 @unless ($isClient)
                     <label class="auth-field">
                         <span>Cliente</span>

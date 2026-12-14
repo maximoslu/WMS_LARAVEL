@@ -12725,6 +12725,54 @@ body.brand-body.app-shell-body .wms-command-kpis dd {
     white-space: nowrap;
 }
 
+body.brand-body.app-shell-body .wms-command-kpis.wms-today-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body.brand-body.app-shell-body .wms-today-kpis > div {
+    position: relative;
+    align-content: start;
+    gap: 0.3rem;
+}
+
+body.brand-body.app-shell-body .wms-today-kpis dt,
+body.brand-body.app-shell-body .wms-today-kpis .wms-today-period {
+    overflow: visible;
+    white-space: normal;
+    text-transform: none;
+    color: #c9dde6;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+body.brand-body.app-shell-body .wms-today-kpis dt a {
+    color: #f0f8fa;
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+}
+
+.wms-today-kpis dt a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: 7px;
+    content: "";
+}
+
+.wms-today-kpis dt a:focus-visible::after {
+    outline: 2px solid #62d1dc;
+    outline-offset: 2px;
+}
+
+body.brand-body.app-shell-body .wms-today-kpis dd {
+    white-space: normal;
+}
+
+@media (max-width: 700px) {
+    body.brand-body.app-shell-body .wms-command-kpis.wms-today-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 body.brand-body.app-shell-body .wms-quick-panel {
     display: grid;
     gap: 0.6rem;

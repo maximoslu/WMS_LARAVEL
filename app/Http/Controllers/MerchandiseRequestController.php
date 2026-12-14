@@ -21,6 +21,7 @@ use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
 use App\Support\OperationalTable;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
+use App\Support\TodayDashboard;
 use App\Support\WmsNavigation;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,11 +45,14 @@ class MerchandiseRequestController extends Controller
 
         $search = trim((string) $request->string('search'));
         $clientId = $request->integer('client_id');
+        $prepared = $request->boolean('prepared');
+        $shipmentDate = $request->validate(['shipped_on' => 'nullable|date_format:Y-m-d'])['shipped_on'] ?? null;
 
         $lotSearch = $search !== '' && LotNormalizer::isNoLotAlias($search) ? LotNormalizer::NO_LOT : $search;
 
-        $scope = MerchandiseRequest::query()
-            ->when($isClient, fn (Builder $query) => $query->where('client_id', $user->client_id))
+        $scope = TodayDashboard::ordersFor($user)
+            ->when($prepared, TodayDashboard::prepared(...))
+            ->when($shipmentDate !== null, fn (Builder $query) => TodayDashboard::shippedOn($query, $shipmentDate))
             ->when(! $isClient && $clientId > 0, fn (Builder $query) => $query->where('client_id', $clientId))
             ->when($search !== '', function (Builder $query) use ($search, $lotSearch): void {
                 $query->where(function (Builder $query) use ($search, $lotSearch): void {
@@ -104,6 +108,8 @@ class MerchandiseRequestController extends Controller
             'status' => $list->status,
             'search' => $search,
             'client_id' => ! $isClient && $clientId > 0 ? $clientId : null,
+            'prepared' => $prepared ? 1 : null,
+            'shipped_on' => $shipmentDate,
         ];
 
         return view('merchandise-requests.index', [

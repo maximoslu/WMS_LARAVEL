@@ -238,3 +238,5 @@ Aceptación parcial, bloqueada para integración. MySQL 8.4.13 verifica compatib
 Código, pruebas y resultados U02.1-E publicados hasta 95caaf8. Las [instrucciones de reproducción del laboratorio desde CASA](../../docs/research/UBIKA_U02_MYSQL_CASA.md) permiten generar sus propios datos ficticios. El control 31 del informe vivo documenta la sincronización, los límites y la primera acción. Integración pendiente por p95 en Pedidos para Cliente y comprobación de trazas.
 
 U02.2 · 14/12/2026 · Implementación publicada en codex/ubika-u02-2. Validación inicial SQLite superada. El control vivo de tablas y filtros recoge evidencias y continuación MySQL/navegador. Avance formal 11/91 hasta completar validación y despliegue.
+
+U02.3 en desarrollo en codex/ubika-u02-3. El panel Hoy y sus filtros se publican antes de contrastar cifras, perfiles, navegador y producción. Avance formal 12/91. Véase el informe vivo de U02.3.

@@ -26,6 +26,7 @@ use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\OperationalTable;
+use App\Support\TodayDashboard;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
 use App\Support\WmsNavigation;
@@ -62,10 +63,12 @@ class GoodsReceiptController extends Controller
         $search = trim((string) $request->string('search'));
         $dateFrom = trim((string) $request->string('date_from'));
         $dateTo = trim((string) $request->string('date_to'));
+        $incidents = $request->boolean('incidents');
 
         $scope = GoodsReceipt::query()
             ->with(['client', 'supplier', 'creator'])
             ->withCount(['lines', 'stockPallets'])
+            ->when($incidents, TodayDashboard::receiptIncidents(...))
             ->when($clientFilter > 0, fn ($query) => $query->where('client_id', $clientFilter))
             ->when($supplierFilter > 0, fn ($query) => $query->where('supplier_id', $supplierFilter))
             ->when($search !== '', function ($query) use ($search): void {
@@ -107,6 +110,7 @@ class GoodsReceiptController extends Controller
                 'search' => $search,
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
+                'incidents' => $incidents ? 1 : null,
             ],
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);

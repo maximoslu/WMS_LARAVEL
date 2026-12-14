@@ -39,6 +39,10 @@
             $activeFilterBadges[] = 'Tipo: '.($typeOptions[$filters['type']] ?? $filters['type']);
         }
 
+        if ($filters['upcoming']) {
+            $activeFilterBadges[] = 'Aprobados o planificados · incluye bookings mixtos del tipo seleccionado';
+        }
+
         if (filled($filters['search'] ?? null)) {
             $activeFilterBadges[] = 'Busqueda: '.$filters['search'];
         }
@@ -91,6 +95,9 @@
 
         <section class="surface-card compact-card wms-filter-panel booking-filter-panel">
             <form method="GET" action="{{ route('bookings.index') }}" class="item-filter-form compact-filters filters-compact wms-filter-grid booking-filter-form">
+                @if ($filters['upcoming'])
+                    <input type="hidden" name="upcoming" value="1">
+                @endif
                 @unless ($isClient)
                     <label class="auth-field">
                         <span>Cliente</span>
