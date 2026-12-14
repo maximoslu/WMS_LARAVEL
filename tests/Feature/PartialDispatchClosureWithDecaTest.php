@@ -119,6 +119,31 @@ class PartialDispatchClosureWithDecaTest extends TestCase
             ->assertOk()->assertSeeText('12 palés completos')->assertSeeText('800 uds')->assertSee('Abrir salida');
         $this->assertSame($deca, $sent->decaDocument->fresh()->getRawOriginal());
 
+        $stockBefore = $stock->fresh()->getRawOriginal();
+        $sentBefore = $sent->getRawOriginal();
+        $dispatchLineBefore = $line->fresh()->getRawOriginal();
+        $orderLine = $request->lines()->firstOrFail();
+        $orderLineBefore = $orderLine->getRawOriginal();
+        $item = $stock->item;
+
+        $this->put(route('items.update', $item), [
+            'client_id' => $item->client_id,
+            'sku' => $item->sku,
+            'description' => $item->description,
+            'status' => $item->status,
+            'units_per_pallet' => $item->units_per_pallet,
+            'catalog' => ['packages' => [['name' => 'Caja nueva', 'units_per_box' => 24, 'boxes_per_pallet' => 25]]],
+        ])->assertRedirect(route('items.index'))->assertSessionHasNoErrors();
+
+        $this->assertSame(600, $item->fresh()->catalog['packages'][0]['units_per_pallet']);
+        $this->assertSame($stockBefore, $stock->fresh()->getRawOriginal());
+        $this->assertSame($ledger, $movement->fresh()->getRawOriginal());
+        $this->assertSame($sentBefore, $sent->fresh()->getRawOriginal());
+        $this->assertSame($dispatchLineBefore, $line->fresh()->getRawOriginal());
+        $this->assertSame($orderLineBefore, $orderLine->fresh()->getRawOriginal());
+        $this->assertSame($deca, $sent->decaDocument->fresh()->getRawOriginal());
+        $this->assertSame(800, $line->fresh()->loadedUnitsTotal());
+
         $this->actingAs($this->warehouseUser)
             ->post(route('dispatches.requests.generate', $request->fresh()), ['return_to_request' => '1'])
             ->assertRedirect(route('dispatches.requests.show', $request));

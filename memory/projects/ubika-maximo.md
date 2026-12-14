@@ -262,3 +262,5 @@ U02.2 · 14/12/2026 · Implementación publicada en codex/ubika-u02-2. Validaci�
 U02.3 en desarrollo en codex/ubika-u02-3. El panel Hoy y sus filtros se publican antes de contrastar cifras, perfiles, navegador y producción. Avance formal 12/91. Véase el informe vivo de U02.3.
 
 U03.2 abierta el 14/12/2026 por Administración / TRABAJO. Avance formal 15/91. Consultar docs/research/UBIKA_U03_2_CATALOGO.md en codex/ubika-u03-2.
+
+U03.2 control 2 · Implementación focalizada publicada en desarrollo. SQLite 3 pruebas y 69 aserciones. Pendientes MySQL, suite, build, revisión visual y verificación productiva. Avance 15/91. Véase el informe vivo de U03.2.

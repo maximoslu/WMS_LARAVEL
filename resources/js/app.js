@@ -1830,6 +1830,47 @@ const setupGoodsReceiptLines = () => {
     updateAiSubmitState();
 };
 
+const setupItemCatalog = () => {
+    document.querySelectorAll('[data-item-catalog-list]').forEach((list) => {
+        if (list.dataset.catalogBound === 'true') {
+            return;
+        }
+
+        const rows = list.querySelector('[data-item-catalog-rows]');
+        const template = list.querySelector('[data-item-catalog-template]');
+        const addButton = list.querySelector('[data-item-catalog-add]');
+        const updateLimit = () => {
+            addButton.disabled = rows.childElementCount >= Number(list.dataset.limit);
+        };
+        let nextIndex = 0;
+        const assignIndex = (row) => {
+            row.querySelectorAll('[name]').forEach((field) => {
+                field.name = field.name.replace(/\[(?:__row__|\d+)\](?=\[[^\]]+\]$)/, '[' + nextIndex + ']');
+            });
+            nextIndex++;
+        };
+
+        Array.from(rows.children).forEach(assignIndex);
+        addButton.addEventListener('click', () => {
+            const row = template.content.firstElementChild.cloneNode(true);
+            assignIndex(row);
+            rows.append(row);
+            updateLimit();
+            row.querySelector('input, select')?.focus();
+        });
+        rows.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-item-catalog-remove]');
+            if (button) {
+                button.closest('[data-item-catalog-row]').remove();
+                updateLimit();
+                addButton.focus();
+            }
+        });
+        updateLimit();
+        list.dataset.catalogBound = 'true';
+    });
+};
+
 const setupItemFormLocations = () => {
     const form = document.querySelector('[data-item-form]');
 
@@ -2640,6 +2681,7 @@ const boot = () => {
     setupGoodsReceiptIncidentFields();
     setupGoodsReceiptLines();
     setupItemFormLocations();
+    setupItemCatalog();
     setupSupplierPicker();
     setupMerchandiseRequestBuilder();
     setupGoodsDispatchBuilder();

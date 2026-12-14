@@ -10,6 +10,7 @@ use App\Models\StockPallet;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Locations\LocationIntegrityService;
+use App\Services\Search\SearchTerm;
 use App\Support\Locations\LocationCode;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
@@ -81,7 +82,8 @@ class AjaxSearchController extends Controller
             ->where(function (Builder $builder) use ($query): void {
                 $builder
                     ->where('sku', 'like', '%'.$query.'%')
-                    ->orWhere('description', 'like', '%'.$query.'%');
+                    ->orWhere('description', 'like', '%'.$query.'%')
+                    ->orWhereHas('codes', fn (Builder $codes) => $codes->whereColumn('item_codes.client_id', 'items.client_id')->whereRaw("item_codes.value LIKE ? ESCAPE '!'", ['%'.SearchTerm::escapeLike($query).'%']));
             })
             ->orderBy('sku')
             ->limit($limit)

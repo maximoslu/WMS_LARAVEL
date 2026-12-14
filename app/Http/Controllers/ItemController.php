@@ -8,7 +8,9 @@ use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
 use App\Services\Audit\AuditLogService;
+use App\Services\Items\SaveItemCatalog;
 use App\Services\Locations\LocationIntegrityService;
+use App\Services\Search\SearchTerm;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +35,8 @@ class ItemController extends Controller
                 $query->where(function ($query) use ($search): void {
                     $query
                         ->where('sku', 'like', '%'.$search.'%')
-                        ->orWhere('description', 'like', '%'.$search.'%');
+                        ->orWhere('description', 'like', '%'.$search.'%')
+                        ->orWhereHas('codes', fn ($codes) => $codes->whereColumn('item_codes.client_id', 'items.client_id')->whereRaw("item_codes.value LIKE ? ESCAPE '!'", ['%'.SearchTerm::escapeLike($search).'%']));
                 });
             })
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
@@ -75,7 +78,8 @@ class ItemController extends Controller
     public function store(StoreItemRequest $request, AuditLogService $audit): RedirectResponse
     {
         DB::transaction(function () use ($request, $audit): void {
-            $item = Item::query()->create($this->payload($request->validated()));
+            $item = new Item;
+            app(SaveItemCatalog::class)->save($item, $this->payload($request->validated()), $request->validated());
             $audit->record(
                 event: 'item_created',
                 module: 'items',
@@ -83,9 +87,9 @@ class ItemController extends Controller
                 auditable: $item,
                 user: $request->user(),
                 clientId: $item->client_id,
-                newValues: $item->toArray(),
+                newValues: $item->load('codes')->toArray(),
             );
-        });
+        }, 3);
 
         return redirect()
             ->route('items.index')
@@ -96,6 +100,7 @@ class ItemController extends Controller
     {
         $clients = Client::query()->orderBy('name')->get();
         $locations = $this->locationOptions($this->selectedClientId($request, $item));
+        $item->load('codes');
 
         return view('items.edit', [
             'item' => $item,
@@ -108,9 +113,9 @@ class ItemController extends Controller
 
     public function update(UpdateItemRequest $request, Item $item, AuditLogService $audit): RedirectResponse
     {
-        $old = $item->toArray();
-        DB::transaction(function () use ($request, $item, $audit, $old): void {
-            $item->update($this->payload($request->validated()));
+        DB::transaction(function () use ($request, $item, $audit): void {
+            $item = Item::query()->lockForUpdate()->findOrFail($item->getKey());
+            $old = app(SaveItemCatalog::class)->save($item, $this->payload($request->validated()), $request->validated());
             $audit->record(
                 event: 'item_updated',
                 module: 'items',
@@ -119,9 +124,9 @@ class ItemController extends Controller
                 user: $request->user(),
                 clientId: $item->client_id,
                 oldValues: $old,
-                newValues: $item->fresh()->toArray(),
+                newValues: $item->load('codes')->toArray(),
             );
-        });
+        }, 3);
 
         return redirect()
             ->route('items.index')

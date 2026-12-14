@@ -85,7 +85,7 @@
                             name="search"
                             value="{{ $filters['search'] }}"
                             class="auth-input"
-                            placeholder="Buscar articulo"
+                            placeholder="SKU, descripción, referencia o código"
                         >
                     </label>
 

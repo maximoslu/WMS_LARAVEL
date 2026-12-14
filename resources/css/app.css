@@ -4247,6 +4247,47 @@ body.brand-body.app-shell-body .items-grid {
     gap: 0.9rem;
 }
 
+.item-catalog-section {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--border, #d6deea);
+    border-radius: 0.75rem;
+}
+
+.item-catalog-section legend {
+    padding-inline: 0.4rem;
+    font-weight: 700;
+}
+
+.item-catalog-rows,
+.item-catalog-row {
+    display: grid;
+    gap: 0.75rem;
+    min-inline-size: 0;
+}
+
+.item-catalog-rows:empty {
+    display: none;
+}
+
+.item-catalog-row + .item-catalog-row {
+    border-top: 1px solid var(--border, #d6deea);
+    padding-top: 0.75rem;
+}
+
+.item-catalog-row > button {
+    justify-self: start;
+}
+
+@media (max-width: 640px) {
+    .item-catalog-section {
+        padding: 0.75rem;
+    }
+}
+
 body.brand-body.app-shell-body .ops-page-header {
     padding: 1.2rem 1.25rem;
     border-left: 4px solid var(--brand-slate-dark);
