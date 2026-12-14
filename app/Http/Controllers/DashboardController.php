@@ -7,7 +7,9 @@ use App\Models\Role;
 use App\Services\GoogleCalendarService;
 use App\Support\Bookings\GoogleCalendarEventDeduplicator;
 use App\Support\Notifications\NotificationPresentation;
+use App\Support\TodayDashboard;
 use App\Support\WmsNavigation;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -18,6 +20,7 @@ class DashboardController extends Controller
         Request $request,
         GoogleCalendarService $googleCalendarService,
         GoogleCalendarEventDeduplicator $eventDeduplicator,
+        TodayDashboard $todayDashboard,
     ): View {
         $user = $request->user();
         $pendingByModule = $user->unreadNotifications()
@@ -38,11 +41,11 @@ class DashboardController extends Controller
                 return $section;
             })
             ->all();
-        $calendarStart = now()->startOfWeek(Carbon::MONDAY);
+        $today = CarbonImmutable::now(TodayDashboard::TIMEZONE)->startOfDay();
+        $calendarStart = now(TodayDashboard::TIMEZONE)->startOfWeek(Carbon::MONDAY);
         $calendarEnd = $calendarStart->copy()->addDays(6);
-        $calendarBookings = Booking::query()
+        $calendarBookings = TodayDashboard::bookingsFor($user)
             ->with(['client'])
-            ->when($user->hasRole(Role::CLIENTE), fn ($query) => $query->where('client_id', $user->client_id))
             ->whereIn('status', [
                 Booking::STATUS_APPROVED,
                 Booking::STATUS_PLANNED,
@@ -75,9 +78,7 @@ class DashboardController extends Controller
         return view('dashboard.index', [
             'navigationSections' => $navigationSections,
             'isClient' => $user->hasRole(Role::CLIENTE),
-            'currentRoleName' => $user->role?->name ?? 'Sin rol asignado',
-            'visibleModuleCount' => collect($navigationSections)
-                ->sum(fn (array $section): int => count($section['children'])),
+            'todayIndicators' => $todayDashboard->forUser($user, $today),
             'bookingCalendarDays' => $calendarDays,
             'bookingCalendarStart' => $calendarStart,
             'bookingCalendarEnd' => $calendarEnd,

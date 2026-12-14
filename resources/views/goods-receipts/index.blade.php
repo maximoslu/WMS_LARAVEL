@@ -35,6 +35,7 @@
             filled($filters['search']) ? 'Busqueda: '.$filters['search'] : null,
             filled($filters['date_from']) ? 'Desde: '.$filters['date_from'] : null,
             filled($filters['date_to']) ? 'Hasta: '.$filters['date_to'] : null,
+            $filters['incidents'] ? 'Con incidencia registrada' : null,
         ])->filter();
     @endphp
     <x-breadcrumbs :items="$breadcrumbs" />
@@ -84,6 +85,9 @@
             <x-operational-table-controls table="operational-receipts" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
             <form method="GET" action="{{ route('goods-receipts.index') }}" class="wms-filter-grid goods-receipts-filter-form">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
+                @if ($filters['incidents'])
+                    <input type="hidden" name="incidents" value="1">
+                @endif
                 <label class="auth-field">
                     <span>Cliente</span>
                     <select name="client_id" class="auth-input">

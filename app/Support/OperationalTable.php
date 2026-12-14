@@ -44,7 +44,7 @@ final class OperationalTable
         $filters = array_filter(array_intersect_key($filters, array_flip([
             'client_id', 'supplier_id', 'search', 'status', 'sort', 'page', 'date_from', 'date_to',
             'lot', 'item_id', 'location', 'location_id', 'location_state', 'stock_state',
-            'batch_status', 'stock_category', 'only_peaks', 'per_page',
+            'batch_status', 'stock_category', 'only_peaks', 'per_page', 'prepared', 'shipped_on', 'incidents',
         ])), fn ($value) => is_string($value) && strlen($value) <= 500);
 
         if ($request->user()?->hasRole(Role::CLIENTE)) {

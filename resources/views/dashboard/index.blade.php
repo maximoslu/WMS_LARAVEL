@@ -18,7 +18,7 @@
         $dashboardGoogleEvents = $showGoogleCalendarLayer
             ? $bookingCalendarDays->sum(fn (array $day) => $day['google_events']->count())
             : 0;
-        $dashboardAgendaTotal = $dashboardAgendaBookings + $dashboardGoogleEvents;
+
         $dashboardQuickActions = collect([
             [
                 'module' => 'solicitudes',
@@ -90,36 +90,30 @@
 
         <section class="surface-card wms-command-hero" aria-labelledby="dashboard-title">
             <div class="wms-command-hero-copy">
-                <span class="wms-command-kicker">Centro de mando WMS</span>
                 <h1 id="dashboard-title">El almacén hoy</h1>
-                <p>Prioridades, accesos operativos y planificación semanal en una sola vista.</p>
-                <span class="wms-command-week">
-                    Semana del {{ $bookingCalendarStart->format('d/m') }} al {{ $bookingCalendarEnd->format('d/m/Y') }}
-                </span>
+                <p>Pedidos, actividad prevista e incidencias registradas. Horario de Madrid.</p>
+                @if (empty($todayIndicators))
+                    <p>Los indicadores operativos no están disponibles para esta cuenta.</p>
+                @endif
             </div>
 
-            <dl class="wms-command-kpis" aria-label="Resumen del panel de control">
-                <div>
-                    <dt>Rol</dt>
-                    <dd>{{ $currentRoleName }}</dd>
-                    <span>Perfil activo</span>
-                </div>
-                <div class="{{ $dashboardPendingTotal > 0 ? 'has-alert' : '' }}">
-                    <dt>Pendientes</dt>
-                    <dd>{{ $dashboardPendingTotal }}</dd>
-                    <span>{{ $dashboardPendingTotal === 1 ? 'Aviso activo' : 'Avisos activos' }}</span>
-                </div>
-                <div>
-                    <dt>Agenda semana</dt>
-                    <dd>{{ $dashboardAgendaTotal }}</dd>
-                    <span>{{ $dashboardAgendaTotal === 1 ? 'Actividad' : 'Actividades' }}</span>
-                </div>
-                <div>
-                    <dt>Módulos activos</dt>
-                    <dd>{{ $visibleModuleCount }}</dd>
-                    <span>Según permisos</span>
-                </div>
-            </dl>
+            @if (! empty($todayIndicators))
+                <dl class="wms-command-kpis wms-today-kpis" aria-label="Indicadores operativos de Hoy">
+                    @foreach ($todayIndicators as $key => $indicator)
+                        <div data-today-indicator="{{ $key }}" @class(['has-alert' => $key === 'incidents' && $indicator['count'] > 0])>
+                            <dt>
+                                @if ($indicator['url'])
+                                    <a href="{{ $indicator['url'] }}" aria-describedby="today-{{ $key }}-count today-{{ $key }}-period">{{ $indicator['label'] }}</a>
+                                @else
+                                    {{ $indicator['label'] }}
+                                @endif
+                            </dt>
+                            <dd id="today-{{ $key }}-count">{{ $indicator['count'] ?? 'No disponible' }}</dd>
+                            <dd id="today-{{ $key }}-period" class="wms-today-period">{{ $indicator['period'] }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
         </section>
 
         <section class="surface-card wms-quick-panel" aria-labelledby="quick-actions-title">
@@ -175,7 +169,7 @@
                                 </div>
                                 <div class="wms-module-group-counters">
                                     @if ($sectionPendingTotal > 0)
-                                        <span class="wms-pending-count">{{ $sectionPendingTotal }} pendiente{{ $sectionPendingTotal === 1 ? '' : 's' }}</span>
+                                        <span class="wms-pending-count">{{ $sectionPendingTotal }} aviso{{ $sectionPendingTotal === 1 ? '' : 's' }}</span>
                                     @endif
                                     <span class="wms-module-count">{{ count($section['children']) }}</span>
                                 </div>
@@ -230,7 +224,7 @@
                         <div class="wms-attention-empty">
                             <span aria-hidden="true">✓</span>
                             <div>
-                                <strong>Sin pendientes</strong>
+                                <strong>Sin avisos sin leer</strong>
                                 <p>No hay avisos operativos sin leer.</p>
                             </div>
                         </div>
@@ -246,7 +240,7 @@
                                     </span>
                                     <span>
                                         <strong>{{ $module['display_title'] ?? $module['title'] }}</strong>
-                                        <small>{{ $pendingCount }} pendiente{{ $pendingCount === 1 ? '' : 's' }} por revisar</small>
+                                        <small>{{ $pendingCount }} aviso{{ $pendingCount === 1 ? '' : 's' }} sin leer</small>
                                     </span>
                                     <b>{{ $pendingCount }}</b>
                                 </a>

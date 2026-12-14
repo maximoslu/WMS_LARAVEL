@@ -45,7 +45,7 @@ class NotificationCenterTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('ops-index-link has-pending', false)
-            ->assertSee('1 pendiente');
+            ->assertSee('1 aviso');
     }
 
     public function test_dashboard_highlights_users_for_unread_access_notifications(): void
@@ -61,7 +61,7 @@ class NotificationCenterTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Usuarios y roles')
-            ->assertSee('1 pendiente');
+            ->assertSee('1 aviso');
     }
 
     public function test_dashboard_removes_module_highlight_when_notification_is_read(): void
@@ -78,7 +78,7 @@ class NotificationCenterTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('has-pending', false)
-            ->assertDontSee('1 pendiente');
+            ->assertDontSee('1 aviso');
     }
 
     public function test_dashboard_does_not_expose_highlight_for_modules_hidden_by_role(): void
