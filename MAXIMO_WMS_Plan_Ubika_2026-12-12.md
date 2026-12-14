@@ -1,6 +1,38 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
+## Control 1 · U02.4 en desarrollo · 14/12/2026 · Almacén / TRABAJO
+
+[Informe vivo y relevo de U02.4](docs/research/UBIKA_U02_4_FICHA_PEDIDO.md)
+
+## U02.3 · Cerrada · 14/12/2026 08:52 Madrid · Administración / TRABAJO
+
+Panel Hoy desplegado y verificado. Main fab0b6d, Forge 85696959. Avance 13/91 tareas (14,29 %) y 2/16 entregas cerradas. Suite 1.082 pruebas y 7.581 aserciones; MySQL 8.4 y Vite correctos. Los asuntos históricos de colas, alias Forge y exportadores SQL continúan en seguimiento. [Evidencia y relevo](docs/research/UBIKA_U02_3_PANEL_HOY.md). U02.4 queda para otro encargo.
+
+## U02.2 · Cerrada · 14/12/2026 08:17 Madrid · Administración / TRABAJO
+
+Pedidos, Entradas, Salidas, Stock y Clientes desplegados y verificados en producción. Main 795fcac, Forge 85694572. Avance 12/91 tareas (13,19 %) y 2/16 entregas cerradas. Suite 1.080 pruebas y 7.489 aserciones; MySQL 8.4 y Vite correctos. Los asuntos históricos de colas, alias Forge y exportadores SQL continúan en seguimiento. [Evidencia y relevo](docs/research/UBIKA_U02_2_TABLAS_FILTROS.md). El próximo encargo requiere DEC-001, DEC-002 y autorización explícita para su alcance.
+
+
+## U02.1 · Cerrada · 14/12/2026 07:46 Madrid · Administración / TRABAJO
+
+Buscador operativo en Forge 85691207 y main 16efe817. Criterios originales acreditados en control 51. La revisión de la ruta, controlador y servicios confirma ejecución síncrona sin trabajos en cola. Avance 11/91 (12,09 %), 2/16 entregas cerradas. U02.2 sigue pendiente. Los contadores generales de cola y los dos asuntos de privacidad quedan como seguimiento de infraestructura. Ver control 53.
+
+
+## U02.1 · Producción verificada funcionalmente · 14/12/2026 07:09 Madrid · Administración / TRABAJO
+
+Buscador desplegado y operativo en main 16efe817, Forge 85691207. Se abrió por botón y Ctrl+K en sesión autorizada del dominio corporativo; una consulta no sensible devolvió resultados y abrió un destino autorizado. /up y /login HTTP 200, sin migraciones pendientes, worker Running, scheduler instalado cada minuto. Forge Commands terminó sin salida utilizable para contadores de cola y fallidos. U02.1 desplegada y verificada funcionalmente, comprobación operativa de contadores pendiente. Avance formal 10/91 y 2/16 hasta cierre. U02.2 sigue pendiente. Ver control 51 del informe vivo.
+
+## U02.1-E · Estado en CASA · 13/12/2026
+
+El [control 49 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) cierra la sesión de Almacén en CASA. Buscador global sin desplegar. Main b0628fe y Forge 85646756 conservados; candidata independiente 16efe817 verificada. Antes de integrar, Administración debe cerrar la privacidad del alias Forge y de los exportadores SQL. Se conservan todas las evidencias. Avance 10/91 tareas y 2/16 entregas; U02.2 pendiente.
+
+
+## Cierre vigente de U01 · 13/12/2026 · Almacén / CASA
+
+U01 cerrada y verificada el 13/12/2026 a las 09:18 de Madrid. GitHub main y release activa de Forge en `7cc66e0267e4ce6ff203b6b8e4f07673c894aa28`. Despliegue automático [85638613](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85638613) correcto en 52 s. Hoy, Entradas y Pedidos cargaron con U01 en sesión autorizada de lectura. /up y /login HTTP 200, 75 migraciones aplicadas, 0 pendientes, 0 trabajos pendientes o fallidos, worker activo y scheduler instalado con cinco tareas. U01.1–U01.5 cerradas. Avance global 10/91 tareas y 2/16 entregas cerradas (10,99 % por tareas). U02 sin iniciar. El [informe vivo de U01](docs/research/UBIKA_U01_DISENO_2026-12-12.md) recoge preparación, reversión y verificación productiva. Los controles anteriores se conservan como historial.
+
+
+## Control histórico 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 
 Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
 
@@ -9,7 +41,7 @@ Control 6 acredita en TRABAJO 1.053 pruebas / 7.048 comprobaciones / 80,84 s, SQ
 Siguiente bloque acotado: comprobar entorno ficticio, publicar control y ejecutar solo build y validación visual de Entradas/Pedidos a 390 px tras f2ecd8e, guardando evidencia saneada y revisando foco/Escape. No repetir suite general idéntica ni U00; no desplegar ni iniciar U02. Informe detallado y prompt en docs/research/UBIKA_U01_DISENO_2026-12-12.md, control 9. Este control sustituye los prompts anteriores que todavía indicaban recuperar código, repetir defectos ya corregidos o desplegar dentro de esta inspección.
 
 
-## Control vigente 4 · 13/12/2026 07:57 Madrid · Administración / TRABAJO
+## Control histórico 4 · 13/12/2026 07:57 Madrid · Administración / TRABAJO
 
 INC-001 resuelta. Worktree localizado en C:/Users/jorge/.codex/worktrees/ubika-u01/WMS_LARAVEL, rama codex/ubika-u01. Recuperación local 2822f20d22b8a74d464ca4b7ff862d0be6109a6c. Merge normal con dec5a49 de CASA, preservando ambas historias y registros completos, publicado en 3cf6f93a42791afca42677d2bb1cdf6f105dbce2. SHA remoto comprobado con git ls-remote. Main permanece en 125f857. Ningún despliegue nuevo. Forge actual pendiente de consulta, última evidencia 85616140.
 Recuperados 13 archivos de U01, incluidos config/wms.php, resources/css/u01.css, resources/js/app.js, resources/views/layouts/dashboard.blade.php, resources/views/dashboard/index.blade.php, vite.config.js, tests/Feature/UbikaNavigationTest.php, modelos HTML y sistema visual. Todos publicados. Documentos de CASA conservados por merge. Los seis archivos ajenos conservan SHA-256. CASA local no se ha inspeccionado desde TRABAJO.
@@ -18,17 +50,17 @@ Estado U01.1–U01.5 parcial, ninguna cerrada. Suite final, revisión visual com
 Primera acción exacta. Consultar Forge, reproducir los dos defectos de PHPUnit sobre el commit publicado y verificar si responden al nuevo mapa o a una pérdida de acceso. Publicar cada corrección antes de pruebas prolongadas. El servidor ficticio 8011 no está activo al reanudar, reiniciar desde el entorno independiente existente sin regenerar datos ni tocar .env.
 La falta de créditos interrumpió la sesión anterior antes de publicar el código. Las comprobaciones y la publicación autorizada han vuelto a funcionar en esta sesión.
 
-### Prompt autónomo vigente
+### Prompt del control 4
 
 DEC-001. Identifica CASA o TRABAJO y el origen del worktree, lee AGENTS.md, memoria, maestro e informe vivo. Comprueba status, remoto, rama, HEAD y fetch, contrasta main y Forge. Conserva todos los cambios ajenos y evita trabajar sobre la carpeta principal atrasada.
 DEC-002 reforzada. Publica el punto de control antes de nuevas modificaciones y cada avance técnico significativo, como máximo cada diez minutos efectivos cuando sea posible. Publica antes de suites, builds, comprobaciones prolongadas y despliegues. Mantén informe vivo, memoria, SESSION_LOG.md y resumen compartido actualizados con hora, área/equipo, rama/commit, archivos, pruebas, pendientes y primera acción. Reserva recursos para el relevo. Parciales solo en desarrollo, nunca en main ni producción.
 Continúa U01.1–U01.5 en codex/ubika-u01. INC-001 ya está resuelta por 2822f20 y merge 3cf6f93 con CASA dec5a49. No reinicies ni reconstruyas código. Revisa el último control antes de actuar. Reproduce los defectos cacheados, revisa accesibilidad móvil y completa capturas y validación de 1920, 1366, 1024 y 390 px con datos ficticios. Publica antes de la suite general y build, registra resultados persistentes. Integra en main y despliega solo con aceptación satisfecha y verifica Forge. Conserva U00 cerrada y seis archivos ajenos. No iniciar U02.
 
 
-**Edición compartida del 12 de diciembre de 2026 · Revisión 3.5 · Administración y Almacén · España peninsular**
+**Edición compartida del 13 de diciembre de 2026 · Revisión 3.6 · Administración y Almacén · España peninsular**
 16 entregas · 91 tareas principales · 5 asuntos de mantenimiento de U00 · 18 casos de aceptación
 
-> **U00 cerrada el 12/12/2026.** Las cinco tareas base y los cinco puntos de mantenimiento están completos. U01 está autorizada, recuperada y publicada en desarrollo; validación y despliegue pendientes; U02–U15 siguen sin iniciar. Conservar los acuerdos y las evidencias posteriores del hilo maestro.
+> **U00 y U01 cerradas y verificadas.** U02–U15 pendientes. El avance y las evidencias del cierre productivo de U01 constan en el control vigente.
 
 ## Cómo usar esta fuente en ChatGPT
 
@@ -50,8 +82,8 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | Código | Entrega | Requiere | Jornadas estimadas | Completadas / total | Estado al 12/12 |
 |---|---|---|---:|---:|---|
 | U00 | Base comprobada y definición operativa | — | 2–4 | 5 / 5 | Cerrada y verificada |
-| U01 | Diseño y navegación | U00 | 3–5 | 0 / 5 | En recuperación; pendiente de código de TRABAJO |
-| U02 | Buscador, tablas y panel Hoy | U01 | 4–7 | 0 / 5 | Pendiente |
+| U01 | Diseño y navegación | U00 | 3–5 | 5 / 5 | Cerrada y verificada en producción |
+| U02 | Buscador, tablas y panel Hoy | U01 | 4–7 | 1 / 5 | En curso |
 | U03 | Identidad física, lotes y reservas | U00; antes de activar la PDA | 8–14 | 0 / 6 | Pendiente |
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
 | U05 | Recepción y ubicación guiadas | U04 | 5–9 | 0 / 5 | Pendiente |
@@ -65,7 +97,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | U13 | Dirección y simulación | U09, U11, U12 e histórico válido | 12–20 | 0 / 6 | Pendiente |
 | U14 | Gamificación y puesta en marcha guiada | U04, U08, U11 | 4–7 | 0 / 4 | Pendiente |
 | U15 | Validación integral y extensión | Entregas aplicables anteriores | 3–6 | 0 / 5 | Pendiente |
-| **Total** | **16 entregas** | — | **102–176** | **5 / 91** | **86 tareas pendientes. Mantenimiento aparte** |
+| **Total** | **16 entregas** | — | **102–176** | **10 / 91** | **81 tareas pendientes, 2/16 entregas cerradas. Mantenimiento aparte** |
 
 Total de referencia del núcleo: **102–176 jornadas, aproximadamente 20–35 semanas de dedicación**. Cada conector externo se presupuestará por separado; reserva inicial orientativa de 3–10 jornadas por conector corriente, revisable al estudiar su documentación, contrato y pruebas. Los conectores complejos pueden excederla. La emisión fiscal de U09 también se reestimará al concretar su solución.
 
@@ -80,7 +112,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## Estado y evidencias de cierre de U00
 
-**Avance de las tareas principales** · 5 de 91 completadas y 86 pendientes. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
+**Avance al cierre de U00** · 5 de 91 completadas y 86 pendientes en ese momento. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
 
 | Código | Estado registrado | Evidencia y límite |
 |---|---|---|
@@ -165,15 +197,15 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U01 · Replicar la organización visual
 
-**U00 cerrada y U01 autorizada.** Recuperar primero los cambios técnicos de TRABAJO; no duplicarlos.
+**U01 cerrada y verificada en producción el 13/12/2026.** Consultar el control vigente y la matriz de aceptación.
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
-- [ ] **U01.1.** Definir componentes y estilos: lateral oscuro, superficie clara, tarjetas, tipografía legible, espaciado, botones, filtros y estados con texto y color. Preparar pantallas modelo de Hoy, pedidos, ficha y PDA.
-- [ ] **U01.2.** Reorganizar el menú: Hoy, Entradas, Pedidos y salidas, Stock, Nave, Devoluciones, Clientes, Facturación, PDA, Conexiones y Configuración. Mostrar cada destino cuando exista y esté permitido.
-- [ ] **U01.3.** Mantener acceso a bookings, calendario, DECA, importadores y operaciones diarias dentro del nuevo mapa de navegación.
-- [ ] **U01.4.** Unificar cabecera, filtros de cliente/almacén, migas de navegación, avisos y acciones. Definir qué filtros se conservan al cambiar de pantalla.
-- [ ] **U01.5.** Aplicar el diseño al dashboard y a una pantalla real de entradas y pedidos. Validar escritorio, pantalla estrecha, teclado y móvil; extender luego los componentes compartidos.
+- [x] **U01.1.** Definir componentes y estilos: lateral oscuro, superficie clara, tarjetas, tipografía legible, espaciado, botones, filtros y estados con texto y color. Preparar pantallas modelo de Hoy, pedidos, ficha y PDA.
+- [x] **U01.2.** Reorganizar el menú: Hoy, Entradas, Pedidos y salidas, Stock, Nave, Devoluciones, Clientes, Facturación, PDA, Conexiones y Configuración. Mostrar cada destino cuando exista y esté permitido.
+- [x] **U01.3.** Mantener acceso a bookings, calendario, DECA, importadores y operaciones diarias dentro del nuevo mapa de navegación.
+- [x] **U01.4.** Unificar cabecera, filtros de cliente/almacén, migas de navegación, avisos y acciones. Definir qué filtros se conservan al cambiar de pantalla.
+- [x] **U01.5.** Aplicar el diseño al dashboard y a una pantalla real de entradas y pedidos. Validar escritorio, pantalla estrecha, teclado y móvil; extender luego los componentes compartidos.
 
 **Cierre:** comparación visual documentada con la referencia, sin rutas perdidas ni permisos ampliados por el rediseño. Las pantallas reales conservan su funcionamiento.
 
@@ -181,9 +213,9 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** encontrar información y actuar sobre el trabajo del día desde una misma estructura.
 
-- [ ] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
-- [ ] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
-- [ ] **U02.3.** Implementar Hoy con pendientes, preparados, expedidos, próximas llegadas/salidas e incidencias disponibles. Cada cifra abre su listado explicativo; no se confunden avisos sin leer con pedidos pendientes.
+- [x] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
+- [x] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
+- [x] **U02.3.** Implementar Hoy con pendientes, preparados, expedidos, próximas llegadas/salidas e incidencias disponibles. Cada cifra abre su listado explicativo; no se confunden avisos sin leer con pedidos pendientes.
 - [ ] **U02.4.** Crear la ficha operativa de pedido: líneas, cantidades solicitadas/reales, estados, expediciones parciales, documentos, DECA y cronología.
 - [ ] **U02.5.** Integrar alertas y un acceso a resolución. Medir carga de consultas y acordar límites de respuesta con el volumen real; usar estados vacíos y explicaciones cuando falte información.
 
@@ -667,3 +699,28 @@ Las doce combinaciones de Hoy/Entradas/Pedidos con 1920×1080, 1366×768, 1024×
 ## Control 8 · 13/12/2026 · corrección móvil publicada antes del build
 
 resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita heredar la base vertical de 22rem al apilar la cabecera. La suite general anterior continúa acreditada con 1053 pruebas y 7048 aserciones; el cambio posterior es exclusivamente CSS. Pendiente build y comprobación visual focalizada. No hay cambios en producción.
+
+
+## INC-002 · 13/12/2026 · Administración / TRABAJO
+
+Cierre técnico verificado en main b0628fe, Forge 85646756. U02 sincronizada sin reaplicar el parche ni desplegar el buscador. Accesos históricos sin verificar. Consultar el control 7 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md para evidencias, límites y relevo.
+
+## U02.1-B · 13/12/2026 · Administración / TRABAJO
+
+Endpoint autenticado GET /busqueda-global y proveedor Pedidos implementados en desarrollo. Pruebas focalizadas en c505712, 27 correctas y 263 aserciones en SQLite en memoria con datos ficticios. La empresa se toma de la cuenta autenticada y se aplica en SQL. INC-002 sigue intacta. U02.1 sigue abierta por proveedores restantes, interfaz y validación de cierre. U02.2 sigue pendiente. Detalle y relevo en el control 11 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md.
+
+## U02.1-C · 13/12/2026 · Administración / TRABAJO
+
+Cinco proveedores publicados y validados en desarrollo: Artículos y variantes, Lotes, Ubicaciones, Clientes y Documentos. Comprobación conjunta GlobalSearchTest y AjaxSearchTest sobre 132ecf4: 32 pruebas, 422 aserciones en SQLite en memoria. U02.1 sigue abierta por interfaz y verificación de cierre. Main b0628fe, Forge 85646756. U02.2 sigue pendiente. Ver control 19 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md para evidencias, límites y relevo.
+
+## U02.1-D · 13/12/2026 · Administración / TRABAJO
+
+Diálogo de búsqueda integrado en la cabecera U01 y validado en desarrollo. Cuatro perfiles ficticios, escritorio y móvil 390 × 844, teclado, retorno del foco, menú U01 y navegación a un pedido autorizados. 68 pruebas y 739 aserciones, Vite 67 módulos. Capturas ficticias en docs/research/evidencias-u02. Consultar control 25 de docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.1-E pendiente, U02.2 sin iniciar.
+
+## U02.1-E · 13/12/2026 · Administración / TRABAJO
+
+Aceptación parcial, bloqueada para integración. MySQL 8.4.13 verifica compatibilidad, AC01/AC14 y 70 pruebas/750 aserciones. POST con CSRF evita registrar q en la URL y los errores SQL se sanean. Navegador valida errores, caída de red y respuesta tardía. Con 19.208 líneas de pedido el perfil Cliente supera 250 ms, p95 máxima 3.496,78 ms. Falta estabilizar el plan y verificar el tratamiento de cuerpos y trazas en la infraestructura. Control 30 y matriz de aceptación en docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md. U02.2 sigue pendiente.
+
+U02.2 · 14/12/2026 · Implementación publicada en codex/ubika-u02-2. Validación inicial SQLite superada. El control vivo de tablas y filtros recoge evidencias y continuación MySQL/navegador. Avance formal 11/91 hasta completar validación y despliegue.
+
+U02.3 en desarrollo en codex/ubika-u02-3. El panel Hoy y sus filtros se publican antes de contrastar cifras, perfiles, navegador y producción. Avance formal 12/91. Véase el informe vivo de U02.3.
