@@ -37,3 +37,13 @@ Se verificó en SQLite ficticio la retirada y reaplicación de la única migraci
 DEC-001. Coteja la rama con main 52fde39 y Forge 85765338; conserva los pendientes ajenos. Primera acción exacta: ejecutar el build definitivo, la suite SQLite y la regresión MySQL con los dos ensayos concurrentes sobre este árbol. Si superan, publicar el control previo y preparar la release independiente.
 
 DEC-002. Publica el siguiente control antes de integrar. Avance formal 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.
+
+## Control 5 · Candidata validada antes del despliegue · 14/12/2026 19:52 Madrid · Almacén / CASA
+
+Árbol operativo validado 32c60c13267065cd9ddd44d028d8d1831ed85f89. Suite SQLite 1.114 pruebas y 8.009 aserciones. MySQL 8.4.13 321 pruebas y 2.615 aserciones. El fixture de trigger SQLite se ejecutó en la general. Ensayos reales FIFO y FEFO, cada uno con dos pedidos de 100 unidades y una única preparación confirmada, conservación de 100 unidades y cero movimientos. Las pruebas focalizadas cubren fechas y desempates, aislamiento de stock comprometido, matrícula y series, motivo y permisos de excepción, reintento sin doble consumo y vínculo del movimiento a la auditoría. Vite 69 módulos.
+
+Reversión ensayada en SQLite sin actividad, con retirada y reaplicación exclusiva de U03.6. En MySQL el down se negó a borrar dos clientes configurados y dos confirmaciones ficticias; quedaron 200 unidades y cero movimientos antes y después. Para volver a un release anterior, conservar el esquema y el historial; si hay clientes activados, detener temporalmente sus preparaciones y conciliarlas antes de reabrir con otra versión. U03.5 conserva su activación independiente.
+
+DEC-001. Confirma los pendientes de ambos equipos y coteja main 52fde39 con Forge 85765338. Primera acción exacta: publicar solo los 19 archivos operativos de la candidata por avance directo de main. Esperar el despliegue automático, comprobar SHA, migraciones, /up, /login, rutas, colas, worker y programador y ensayar las políticas en memoria.
+
+DEC-002. Publica el cierre al obtener la evidencia productiva. Avance acreditado 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.
