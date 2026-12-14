@@ -55,7 +55,7 @@
 
     <x-breadcrumbs :items="$breadcrumbs" />
 
-    <div class="wms-detail-page wms-load-page">
+    <div class="wms-detail-page wms-load-page wms-order-spacing">
     @if (session('status'))
         <div class="alert alert-success">{{ session('status') }}</div>
     @endif

@@ -35,7 +35,7 @@
 
     <x-breadcrumbs :items="$breadcrumbs" />
 
-    <div class="wms-detail-page wms-dispatch-detail">
+    <div @class(['wms-detail-page wms-dispatch-detail', 'wms-order-spacing' => $dispatch->merchandise_request_id !== null])>
     @if (session('status'))
         <div class="alert alert-success">{{ session('status') }}</div>
     @endif

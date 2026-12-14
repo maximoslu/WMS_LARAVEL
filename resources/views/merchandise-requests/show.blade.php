@@ -34,7 +34,7 @@
 
     <x-breadcrumbs :items="$breadcrumbs" />
 
-    <div class="order-detail wms-detail-page">
+    <div class="order-detail wms-detail-page wms-order-spacing">
         @if (session('status'))
             <div class="order-alert order-alert--success" role="status">
                 <span class="order-alert-icon" aria-hidden="true">

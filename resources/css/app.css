@@ -17444,3 +17444,87 @@ body.brand-body.app-shell-body .labels-quick-actions {
 .order-operation-line {
     overflow-wrap: anywhere;
 }
+
+/* Pedido y salida asociada: ritmo común para lectura y edición. */
+body.brand-body.app-shell-body .wms-order-spacing {
+    --detail-inset: 1.25rem;
+    --detail-gap: .875rem;
+    min-inline-size: 0;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing :is(
+    .order-operation-card, .order-prep-card, .order-secondary-actions,
+    .wms-flow-card, .wms-action-card, .wms-load-lines, [data-deca-transport]
+) {
+    padding: var(--detail-inset);
+    min-inline-size: 0;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing :is(
+    .order-operation-card, .order-operation-line, .wms-action-card,
+    .dispatch-loading-form, [data-deca-transport]
+) {
+    gap: var(--detail-gap);
+}
+
+body.brand-body.app-shell-body .wms-order-spacing [data-deca-transport] {
+    display: grid;
+    margin-block-end: var(--detail-gap);
+}
+
+body.brand-body.app-shell-body .wms-order-spacing :is(.order-prep-head, .order-secondary-actions summary) {
+    padding: 0 0 var(--detail-gap);
+    margin-block-end: var(--detail-gap);
+    background: transparent;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing .wms-detail-header {
+    row-gap: .5rem;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing .wms-detail-actions {
+    gap: .5rem;
+    padding: 0 var(--detail-inset) .5rem;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing .order-operation-list > li + li {
+    padding-block-start: var(--detail-gap);
+}
+
+body.brand-body.app-shell-body .wms-order-spacing .order-operation-grid > div {
+    padding: .75rem;
+    min-inline-size: 0;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing .auth-field {
+    min-inline-size: 0;
+    gap: .375rem;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing :is(.auth-input, .wms-loading-row-fields, .wms-filter-grid) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: flex-start;
+    gap: .625rem;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing label > input[type="checkbox"] {
+    flex: none;
+    margin: .2em 0 0;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing :is(.order-operation-record, .wms-line-card, .wms-loading-editor-list) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    body.brand-body.app-shell-body .wms-order-spacing {
+        --detail-inset: .875rem;
+        --detail-gap: .75rem;
+    }
+}
