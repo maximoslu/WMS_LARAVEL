@@ -1,6 +1,6 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-## Control 5 · U02.4 aceptación visual y publicación · 14/12/2026 · Almacén / TRABAJO
+## Control 6 · U02.4 desplegada, comprobación funcional pendiente · 14/12/2026 · Almacén / TRABAJO
 
 [Informe vivo y relevo de U02.4](docs/research/UBIKA_U02_4_FICHA_PEDIDO.md)
 
