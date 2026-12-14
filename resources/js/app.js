@@ -1296,6 +1296,21 @@ const setupGoodsReceiptLines = () => {
         field.dataset.autofilled = isAutofilled ? 'true' : 'false';
     };
 
+    const resetShelfLife = (row, policy = {}) => {
+        row.querySelectorAll('[data-shelf-life]').forEach((group) => {
+            const mode = policy[group.dataset.shelfLife] ?? 'off';
+            group.hidden = mode === 'off';
+            group.disabled = group.hidden;
+            group.querySelectorAll('input, textarea').forEach((input) => {
+                if (input.type === 'checkbox') {
+                    input.checked = false;
+                } else {
+                    input.value = '';
+                }
+            });
+        });
+    };
+
     const peakFields = (row) => Array.from(row.querySelectorAll('[data-line-peak]'));
 
     const recalculateTotalFromBreakdown = (row) => {
@@ -1527,6 +1542,10 @@ const setupGoodsReceiptLines = () => {
             }),
             hasSelection: () => (itemIdField?.value ?? '') !== '',
             onSelect: (item) => {
+                if (String(item.id) !== itemIdField?.value) {
+                    resetShelfLife(row, item.shelf_life_policy);
+                }
+
                 if (itemIdField) {
                     itemIdField.value = String(item.id);
                 }
@@ -1561,6 +1580,7 @@ const setupGoodsReceiptLines = () => {
                 hideCreateItem();
             },
             onInputChange: () => {
+                resetShelfLife(row);
                 if (itemIdField) {
                     itemIdField.value = '';
                 }
@@ -1570,6 +1590,7 @@ const setupGoodsReceiptLines = () => {
                 hideCreateItem();
             },
             onClear: () => {
+                resetShelfLife(row);
                 if (itemIdField) {
                     itemIdField.value = '';
                 }
@@ -2113,6 +2134,12 @@ const bindDispatchExtraAutocomplete = (row, clientId, endpoint) => {
             return;
         }
 
+        const serialGroup = row.querySelector('[data-dispatch-extra-serials]');
+        if (serialGroup) {
+            serialGroup.hidden = !item.serial_tracked;
+            serialGroup.querySelector('textarea').disabled = serialGroup.hidden;
+        }
+
         if (itemIdField) {
             itemIdField.value = String(item.item_id);
         }
@@ -2306,7 +2333,15 @@ const setupWarehouseRequestAllocations = () => {
     };
 
     const updateVisiblePeakGroup = (assignment) => {
-        const selectedStockId = assignment.querySelector('[data-stock-select]')?.value ?? '';
+        const stockSelect = assignment.querySelector('[data-stock-select]');
+        const selectedStockId = stockSelect?.value ?? '';
+        const serialGroup = assignment.querySelector('[data-allocation-serials]');
+        if (serialGroup) {
+            const input = serialGroup.querySelector('textarea');
+            const tracked = stockSelect?.selectedOptions[0]?.dataset.serialTracked === '1';
+            serialGroup.hidden = !tracked && !input.value;
+            input.disabled = !tracked || input.readOnly;
+        }
 
         assignment.querySelectorAll('[data-peak-group]').forEach((group) => {
             const shouldShow = selectedStockId !== '' && group.dataset.stockId === selectedStockId;

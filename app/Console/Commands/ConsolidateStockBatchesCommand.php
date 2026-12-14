@@ -77,6 +77,7 @@ class ConsolidateStockBatchesCommand extends Command
         return StockPallet::query()
             ->with(['item', 'location.warehouse'])
             ->where('active', true)
+            ->where('serial_tracked', false)
             ->whereHas('item')
             ->when($this->option('client'), fn ($query, $clientId) => $query->where('client_id', (int) $clientId))
             ->when($this->option('sku'), fn ($query, $sku) => $query->whereHas('item', fn ($itemQuery) => $itemQuery->where('sku', $sku)))

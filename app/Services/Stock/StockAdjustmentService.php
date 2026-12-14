@@ -117,6 +117,11 @@ class StockAdjustmentService
 
         $before = $this->movements->snapshot($stockPallet);
         $quantityDelta = $request->quantityDelta();
+        if ($stockPallet->serial_tracked && $quantityDelta > 0) {
+            throw ValidationException::withMessages([
+                'stock_pallet_id' => 'Los ajustes de esta partida requieren identificar las unidades serializadas mediante una entrada o salida.',
+            ]);
+        }
         $afterQuantity = $request->action() === StoreStockAdjustmentRequest::ACTION_REMOVE
             ? (int) $stockPallet->quantity_units - $quantityDelta
             : (int) $stockPallet->quantity_units + $quantityDelta;
@@ -151,6 +156,8 @@ class StockAdjustmentService
             status: $stockPallet->status,
             stockCategory: $stockPallet->stock_category,
             blockedReason: $stockPallet->blocked_reason,
+            shelfLifeKey: $stockPallet->shelf_life_key,
+            serialTracked: (bool) $stockPallet->serial_tracked,
         );
     }
 

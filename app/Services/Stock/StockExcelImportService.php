@@ -718,6 +718,11 @@ class StockExcelImportService
         ];
 
         foreach ($stockPallets as $stockPallet) {
+            if (($stockPallet->serial_tracked || $stockPallet->shelf_life_key !== null)
+                && ((int) $stockPallet->quantity_units !== 0 || (float) $stockPallet->warehouse_pallets !== 0.0)) {
+                throw new InvalidArgumentException('La foto Excel no identifica fechas o series de partidas existentes. Revisa las partidas controladas de este cliente antes de sustituir el stock.');
+            }
+
             $before = $this->movements->snapshot($stockPallet);
 
             foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakNumber) {

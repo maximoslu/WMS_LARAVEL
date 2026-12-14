@@ -277,12 +277,14 @@ class LotCanonicalizationService
             (string) $stock->status,
             (string) $stock->stock_category,
             (int) (bool) $stock->active,
+            $stock->shelf_life_key ?? '',
+            (int) (bool) $stock->serial_tracked,
         ]);
     }
 
     private function canConsolidateStockGroup(Collection $group): bool
     {
-        if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null)) {
+        if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null || (bool) $stock->serial_tracked)) {
             return false;
         }
 
@@ -293,6 +295,10 @@ class LotCanonicalizationService
 
     private function stockGroupConflictReason(Collection $group): string
     {
+        if ($group->contains(fn (StockPallet $stock): bool => (bool) $stock->serial_tracked)) {
+            return 'Partidas serializadas: deben revisarse conservando la procedencia de las unidades.';
+        }
+
         if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null)) {
             return 'No se consolida automaticamente: ubicacion/almacen ambiguo sin location_id.';
         }

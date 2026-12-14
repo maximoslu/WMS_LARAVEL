@@ -67,7 +67,11 @@
                         @forelse ($trace['stock'] as $batch)
                             @php($composition = $trace['stock_composition'][$batch->id])
                             <tr>
-                                <td><strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }} · Partida {{ $composition->batchId }}</small></td>
+                                <td>
+                                    <strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }} · Partida {{ $composition->batchId }}</small>
+                                    <x-shelf-life :dates="$batch->shelf_life" />
+                                    <x-stock-serials :numbers="$batch->serialNumbers()" />
+                                </td>
                                 <td>{{ $batch->active ? 'Activa' : 'Histórica' }} · {{ $batch->statusLabel() }}</td>
                                 <td>{{ $batch->location?->warehouse?->name ?: 'Sin almacén' }}<small class="table-subline">{{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }}</small></td>
                                 <td class="numeric-cell">{{ number_format($composition->sourceUnits, 0, ',', '.') }}</td>

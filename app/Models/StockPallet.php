@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\ShelfLife;
 use App\Support\Stock\StockBatchCalculator;
 use Database\Factories\StockPalletFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class StockPallet extends Model
@@ -41,6 +43,8 @@ class StockPallet extends Model
         'location_text',
         'pallet_code',
         'lot',
+        'shelf_life',
+        'serial_tracked',
         'quantity_units',
         'units_per_pallet',
         'full_pallets',
@@ -69,6 +73,8 @@ class StockPallet extends Model
     protected function casts(): array
     {
         return [
+            'shelf_life' => 'array',
+            'serial_tracked' => 'boolean',
             'quantity_units' => 'integer',
             'units_per_pallet' => 'integer',
             'full_pallets' => 'integer',
@@ -93,6 +99,10 @@ class StockPallet extends Model
     protected static function booted(): void
     {
         static::saving(function (self $stockPallet): void {
+            if ($stockPallet->isDirty('shelf_life')) {
+                $stockPallet->shelf_life_key = ShelfLife::key($stockPallet->shelf_life);
+            }
+
             $itemClientId = $stockPallet->item?->client_id
                 ?? Item::query()->whereKey($stockPallet->item_id)->value('client_id');
 
@@ -222,6 +232,14 @@ class StockPallet extends Model
         $locationText = trim((string) $this->location_text);
 
         return $locationText !== '' ? $locationText : null;
+    }
+
+    /** @return list<string> */
+    public function serialNumbers(): array
+    {
+        return $this->serial_tracked
+            ? DB::table('stock_serials')->where('stock_pallet_id', $this->id)->orderBy('id')->pluck('number')->all()
+            : [];
     }
 
     /**

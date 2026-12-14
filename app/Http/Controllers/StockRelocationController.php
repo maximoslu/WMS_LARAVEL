@@ -12,6 +12,7 @@ use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockBatchRelocationService;
+use App\Services\Stock\StockSerials;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -162,6 +163,7 @@ class StockRelocationController extends Controller
                         'location' => $location,
                         'pallets' => $allocation['pallets'],
                         'error_key' => "allocations.{$index}.location_id",
+                        'serial_numbers' => StockSerials::parse($allocation['serial_numbers'], "allocations.{$index}.serial_numbers"),
                     ];
                 })
                 ->all();
@@ -199,6 +201,7 @@ class StockRelocationController extends Controller
                         'destination_stock_pallet_id' => $transfer['stock_pallet']->id,
                         'pallets_moved' => $transfer['pallets'],
                         'units_moved' => $transfer['units'],
+                        ...($transfer['serials'] ? ['stock_serials' => $transfer['serials']] : []),
                     ],
                 );
             }

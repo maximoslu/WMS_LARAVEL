@@ -113,6 +113,34 @@
             @enderror
         </label>
 
+        @foreach (\App\Support\Stock\ShelfLife::DATES as $key => $dateLabel)
+            @php
+                $mode = $shelfLifePolicies[$row['item_id'] ?? 0][$key] ?? 'off';
+                $date = $row[$key.'_date'] ?? '';
+                $unknown = (bool) ($row[$key.'_unknown'] ?? false);
+                $visible = $mode !== 'off' || $date !== '' || $unknown;
+            @endphp
+            <fieldset class="auth-field goods-receipt-line-field" data-shelf-life="{{ $key }}" @if (! $visible) hidden disabled @endif>
+                <legend>{{ $dateLabel }}</legend>
+                <label class="auth-field">
+                    <span>Fecha</span>
+                    <input type="date" class="auth-input" name="lines[{{ $index }}][{{ $key }}_date]" value="{{ $date }}">
+                </label>
+                <label><input type="checkbox" name="lines[{{ $index }}][{{ $key }}_unknown]" value="1" @checked($unknown)> Desconocida</label>
+                @error("lines.$index.{$key}_date")<small class="form-error">{{ $message }}</small>@enderror
+            </fieldset>
+        @endforeach
+
+        @php($serialVisible = ($shelfLifePolicies[$row['item_id'] ?? 0]['serial'] ?? 'off') !== 'off' || filled($row['serial_numbers'] ?? null))
+        <fieldset class="auth-field goods-receipt-line-field goods-receipt-line-field--wide" data-shelf-life="serial" @if (! $serialVisible) hidden disabled @endif>
+            <legend>Números de serie</legend>
+            <label class="auth-field">
+                <span>Un número por línea</span>
+                <textarea class="auth-input" rows="3" name="lines[{{ $index }}][serial_numbers]">{{ $row['serial_numbers'] ?? '' }}</textarea>
+            </label>
+            @error("lines.$index.serial_numbers")<small class="form-error">{{ $message }}</small>@enderror
+        </fieldset>
+
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--quantity">
             <span>Total uds</span>
             <input

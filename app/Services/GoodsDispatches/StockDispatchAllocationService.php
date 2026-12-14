@@ -10,6 +10,7 @@ use App\Models\Item;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -78,6 +79,9 @@ class StockDispatchAllocationService
         }
 
         $this->guardSameClient($dispatch, $stockPallet);
+        if ($stockPallet->serial_tracked && (int) $stockPallet->item_id !== (int) $line->item_id) {
+            throw $this->unresolvedStockError($line);
+        }
         $before = $this->movements->snapshot($stockPallet);
 
         $availablePallets = min($loadedPallets, max(0, (int) $stockPallet->full_pallets));
@@ -97,6 +101,16 @@ class StockDispatchAllocationService
             ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets)
             : 0;
 
+        if ($stockPallet->serial_tracked && ($missingPallets > 0 || $missingPartialUnits > 0)) {
+            throw $this->insufficientStockError($line);
+        }
+        $serials = StockSerials::take(
+            $stockPallet,
+            $allocation->serial_numbers ?? [],
+            ($loadedPallets * $unitsPerPallet) + $loadedPartialUnits,
+            'dispatch',
+        );
+
         $stockPallet->save();
         $this->recordDispatchMovement(
             $dispatch,
@@ -106,7 +120,7 @@ class StockDispatchAllocationService
             $user,
             $correlationId,
             "allocation:{$allocation->id}",
-            ['allocation_id' => $allocation->id],
+            ['allocation_id' => $allocation->id, ...($serials ? ['stock_serials' => $serials] : [])],
         );
 
         $this->recordStockDeficit(
@@ -138,6 +152,7 @@ class StockDispatchAllocationService
         }
 
         $this->guardSameClient($dispatch, $stockPallet);
+        $this->requireSerialAllocation($stockPallet);
         $before = $this->movements->snapshot($stockPallet);
 
         $missingUnits = $this->applyPartialUnitsToStockPallet($stockPallet, $line, $units, [], 0);
@@ -265,6 +280,7 @@ class StockDispatchAllocationService
             }
 
             $this->guardSameClient($dispatch, $stockPallet);
+            $this->requireSerialAllocation($stockPallet);
             $before = $this->movements->snapshot($stockPallet);
 
             $availablePallets = min($remaining, max(0, (int) $stockPallet->full_pallets));
@@ -310,6 +326,7 @@ class StockDispatchAllocationService
             if ($remaining <= 0) {
                 break;
             }
+            $this->requireSerialAllocation($batch);
 
             $take = min($remaining, (int) $batch->full_pallets);
 
@@ -563,6 +580,15 @@ class StockDispatchAllocationService
         return $stockPallet->warehouse_pallets !== null
             ? (float) $stockPallet->warehouse_pallets
             : (float) ((int) $stockPallet->full_pallets + (int) $stockPallet->peaks_count);
+    }
+
+    private function requireSerialAllocation(StockPallet $stockPallet): void
+    {
+        if ($stockPallet->serial_tracked) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Selecciona la partida e indica los números de serie de las unidades expedidas.',
+            ]);
+        }
     }
 
     private function guardSameClient(GoodsDispatch $dispatch, StockPallet $stockPallet): void

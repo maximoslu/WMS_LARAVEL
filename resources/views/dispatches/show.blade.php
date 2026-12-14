@@ -463,6 +463,13 @@
                                 >
                             </label>
 
+                            @if ($line->stockPallet?->serial_tracked)
+                                <label class="auth-field">
+                                    <span>Números de serie (uno por línea)</span>
+                                    <textarea class="auth-input" rows="3" name="lines[line_{{ $line->id }}][serial_numbers]">{{ old('lines.line_'.$line->id.'.serial_numbers', $line->allocations->flatMap(fn ($allocation) => $allocation->serial_numbers ?? [])->implode("\n")) }}</textarea>
+                                </label>
+                            @endif
+
                             <label class="auth-field">
                                 <span>Observaciones de carga</span>
                                 <textarea
@@ -552,6 +559,11 @@
                                     class="auth-input merchandise-request-summary-input"
                                     required
                                 >
+                            </label>
+
+                            <label class="auth-field" data-dispatch-extra-serials @if (blank($payload['serial_numbers'] ?? null)) hidden @endif>
+                                <span>Números de serie (uno por línea)</span>
+                                <textarea class="auth-input" rows="3" name="lines[{{ $rowKey }}][serial_numbers]">{{ $payload['serial_numbers'] ?? '' }}</textarea>
                             </label>
 
                             <label class="auth-field">
@@ -646,6 +658,11 @@
                                 class="auth-input merchandise-request-summary-input"
                                 required
                             >
+                        </label>
+
+                        <label class="auth-field" data-dispatch-extra-serials hidden>
+                            <span>Números de serie (uno por línea)</span>
+                            <textarea class="auth-input" rows="3" name="lines[__KEY__][serial_numbers]" disabled></textarea>
                         </label>
 
                         <label class="auth-field">

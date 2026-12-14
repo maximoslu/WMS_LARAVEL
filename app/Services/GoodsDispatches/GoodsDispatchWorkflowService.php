@@ -13,6 +13,7 @@ use App\Services\Deca\DispatchDecaService;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
+use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
 use Illuminate\Support\Facades\DB;
@@ -276,6 +277,7 @@ class GoodsDispatchWorkflowService
             }
 
             $before = $this->movements->snapshot($stockPallet);
+            StockSerials::register($stockPallet, $movement->metadata['stock_serials'] ?? [], 'dispatch');
             $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - (int) $movement->units_delta);
             $stockPallet->warehouse_pallets = (float) ($stockPallet->warehouse_pallets ?? 0) - (float) $movement->warehouse_pallets_delta;
 
@@ -295,7 +297,7 @@ class GoodsDispatchWorkflowService
                 source: $dispatch,
                 user: $user,
                 effectiveAt: now(),
-                metadata: ['reason' => 'Correccion del albaran enviado.', 'reversed_movement_id' => $movement->id],
+                metadata: ['reason' => 'Correccion del albaran enviado.', 'reversed_movement_id' => $movement->id, ...array_intersect_key($movement->metadata ?? [], ['stock_serials' => true])],
                 reversalOfId: $movement->id,
             );
         }
@@ -332,6 +334,7 @@ class GoodsDispatchWorkflowService
                 'loaded_pallets' => $loadedPallets,
                 'loaded_partial_units' => $loadedPartialUnits,
                 'selected_peaks' => $allocation['selected_peaks'] ?? [],
+                'serial_numbers' => ($allocation['serial_numbers'] ?? []) ?: null,
             ]);
         }
 

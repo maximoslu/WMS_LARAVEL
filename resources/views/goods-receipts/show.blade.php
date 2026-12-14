@@ -430,7 +430,11 @@
                                 <td>{{ $line->item?->sku ?: ($line->sku ?: '-') }}</td>
                                 <td>{{ $line->description ?: ($line->item?->description ?: '-') }}</td>
                                 <td>{{ $line->lot ?: '-' }}</td>
-                                <td>{{ number_format($line->quantity_units, 0, ',', '.') }}</td>
+                                <td>
+                                    {{ number_format($line->quantity_units, 0, ',', '.') }}
+                                    <x-shelf-life :dates="$line->shelf_life" />
+                                    <x-stock-serials :numbers="$line->serial_numbers" />
+                                </td>
                                 <td>{{ $line->units_per_pallet ? number_format($line->units_per_pallet, 0, ',', '.') : '-' }}</td>
                                 <td>{{ number_format($line->pallet_count, 0, ',', '.') }}</td>
                                 <td>{{ collect($line->peakUnits())->map(fn (int $peak): string => number_format($peak, 0, ',', '.'))->implode(' + ') ?: '-' }}</td>
@@ -483,7 +487,10 @@
                             <tr>
                                 <td>{{ $stockPallet->item?->sku ?: '-' }}</td>
                                 <td>{{ $stockPallet->lot ?: '-' }}</td>
-                                <td>{{ number_format($stockPallet->quantity_units, 0, ',', '.') }}</td>
+                                <td>
+                                    {{ number_format($stockPallet->quantity_units, 0, ',', '.') }}
+                                    <x-shelf-life :dates="$stockPallet->shelf_life" />
+                                </td>
                                 <td>{{ number_format($stockPallet->units_per_pallet ?? 0, 0, ',', '.') }}</td>
                                 <td>{{ number_format($stockPallet->full_pallets ?? 0, 0, ',', '.') }}</td>
                                 <td>{{ number_format($stockPallet->peaks_count ?? 0, 0, ',', '.') }}</td>

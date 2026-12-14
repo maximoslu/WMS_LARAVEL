@@ -11,6 +11,7 @@ use App\Http\Requests\UpdateGoodsReceiptRequest;
 use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
+use App\Models\Item;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\Supplier;
@@ -25,7 +26,9 @@ use App\Services\GoodsReceipts\GoodsReceiptItemResolver;
 use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\Locations\LocationIntegrityService;
+use App\Services\Stock\StockSerials;
 use App\Support\OperationalTable;
+use App\Support\Stock\ShelfLife;
 use App\Support\TodayDashboard;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
@@ -428,6 +431,7 @@ class GoodsReceiptController extends Controller
                         $goodsReceipt->fresh(['lines.item', 'lines.location']),
                         $request->user(),
                         $correlationId,
+                        newReceipt: false,
                     );
 
                     $goodsReceipt->forceFill([
@@ -716,13 +720,21 @@ class GoodsReceiptController extends Controller
      */
     private function formData(Request $request, GoodsReceipt $receipt): array
     {
+        $lineValues = $this->lineValues($request, $receipt);
+        $clientId = $this->selectedClientId($request, $receipt);
+
         return [
             'receipt' => $receipt,
             'clients' => $clients = Client::query()->where('active', true)->orderBy('name')->get(),
             'suppliers' => Supplier::query()->where('active', true)->orderBy('name')->get(),
             'locations' => $locations = $this->locationOptions($this->selectedClientId($request, $receipt)),
             'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
-            'lineValues' => $this->lineValues($request, $receipt),
+            'lineValues' => $lineValues,
+            'shelfLifePolicies' => Item::query()
+                ->where('client_id', $clientId)
+                ->whereKey(array_values(array_filter(array_column($lineValues, 'item_id'))))
+                ->get(['id', 'catalog'])
+                ->mapWithKeys(fn (Item $item) => [$item->id => $item->catalog['shelf_life'] ?? []]),
             'submissionToken' => $request->old('submission_token') ?: (string) Str::uuid(),
             'searchEndpoint' => route('ajax.items'),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
@@ -763,6 +775,11 @@ class GoodsReceiptController extends Controller
                     'sku' => $line->sku,
                     'description' => $line->description,
                     'lot' => $line->lot,
+                    'serial_numbers' => implode("\n", $line->serial_numbers ?? []),
+                    ...collect(ShelfLife::DATES)->flatMap(fn ($label, $key) => [
+                        $key.'_date' => ($line->shelf_life[$key] ?? null) === ShelfLife::UNKNOWN ? null : ($line->shelf_life[$key] ?? null),
+                        $key.'_unknown' => ($line->shelf_life[$key] ?? null) === ShelfLife::UNKNOWN,
+                    ])->all(),
                     'quantity_units' => $line->quantity_units,
                     'units_per_pallet' => $line->units_per_pallet,
                     'pallet_count' => $line->pallet_count,
@@ -818,6 +835,8 @@ class GoodsReceiptController extends Controller
                 'sku' => $item?->sku ?? ($line['sku'] ?? null),
                 'description' => $item?->description ?? ($line['description'] ?? null),
                 'lot' => $line['lot'] ?? null,
+                'shelf_life' => ShelfLife::fromInput($line),
+                'serial_numbers' => StockSerials::parse($line['serial_numbers'] ?? null, 'goods_receipt') ?: null,
                 'quantity_units' => $line['quantity_units'] ?? 0,
                 'units_per_pallet' => $line['units_per_pallet'] ?? $item?->units_per_pallet,
                 'pallet_count' => $line['pallet_count'] ?? 0,

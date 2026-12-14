@@ -449,7 +449,7 @@
                                                     <div><dt>Descripcion</dt><dd>{{ $row['description'] }}</dd></div>
                                                     <div><dt>Lote</dt><dd>{{ $row['lot_label'] }}</dd></div>
                                                     <div><dt>Fecha entrada</dt><dd>{{ $row['received_at'] ?? '-' }}</dd></div>
-                                                    <div><dt>Cantidad total</dt><dd>{{ number_format($row['quantity_units'], 0, ',', '.') }}</dd></div>
+                                                    <div><dt>Cantidad total</dt><dd>{{ number_format($row['quantity_units'], 0, ',', '.') }}<x-shelf-life :dates="$row['shelf_life'] ?? null" /><x-stock-serials :numbers="$row['serial_numbers'] ?? []" /></dd></div>
                                                     <div><dt>Uds/palé</dt><dd>{{ $row['units_per_pallet_label'] }}</dd></div>
                                                     @if ($isClient)
                                                         <div><dt>Palés totales</dt><dd>{{ number_format($row['total_pallets'], 0, ',', '.') }}</dd></div>
@@ -596,6 +596,8 @@
                             <div>
                                 <span>Cantidad</span>
                                 <strong>{{ number_format($row['quantity_units'], 0, ',', '.') }} uds</strong>
+                                <x-shelf-life :dates="$row['shelf_life'] ?? null" />
+                                <x-stock-serials :numbers="$row['serial_numbers'] ?? []" />
                             </div>
                             <div>
                                 <span>Desglose</span>

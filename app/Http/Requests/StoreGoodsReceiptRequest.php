@@ -101,6 +101,11 @@ class StoreGoodsReceiptRequest extends FormRequest
                     'pallet_count' => $palletCount ?? 0,
                     'pico_units' => ($picoUnits ?? 0) > 0 ? $picoUnits : null,
                     'location_id' => $locationId,
+                    'expiry_date' => $line['expiry_date'] ?? null,
+                    'expiry_unknown' => $line['expiry_unknown'] ?? null,
+                    'best_before_date' => $line['best_before_date'] ?? null,
+                    'best_before_unknown' => $line['best_before_unknown'] ?? null,
+                    'serial_numbers' => $line['serial_numbers'] ?? null,
                 ], $peaks);
             })
             ->filter(function (array $line): bool {
@@ -165,6 +170,11 @@ class StoreGoodsReceiptRequest extends FormRequest
             'lines.*.pallet_count' => ['nullable', 'integer', 'min:0'],
             'lines.*.pico_units' => ['nullable', 'integer', 'min:0'],
             'lines.*.location_id' => ['nullable', 'exists:locations,id'],
+            'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
+            'lines.*.expiry_unknown' => ['nullable', 'boolean'],
+            'lines.*.best_before_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
+            'lines.*.best_before_unknown' => ['nullable', 'boolean'],
+            'lines.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
         ];
 
         foreach (range(1, 10) as $peakNumber) {

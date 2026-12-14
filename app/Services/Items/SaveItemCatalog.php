@@ -31,6 +31,9 @@ final class SaveItemCatalog
         }
 
         $catalog = array_replace($item->catalog ?? [], $validated['catalog'] ?? []);
+        if (isset($validated['catalog']['shelf_life'])) {
+            $catalog['shelf_life'] = array_replace($item->catalog['shelf_life'] ?? [], $validated['catalog']['shelf_life']);
+        }
         $catalog = array_filter($catalog, fn ($value) => $value !== null && $value !== []);
         if (isset($catalog['packages'])) {
             $catalog['packages'] = array_map(function (array $package): array {
