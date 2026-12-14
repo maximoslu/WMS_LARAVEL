@@ -22,6 +22,12 @@ El control de implementación `f220707` está en GitHub. Se corrigieron referenc
 
 Primera acción exacta. Tratar este control como candidata, ejecutar suite general y regresión MySQL con almacenes temporales separados, ejecutar el ensayo concurrente y cotejar los archivos que se integrarán. Main `ce805f1`, Forge 85723594. Avance formal 17/91 hasta producción.
 
+## Control 4 · Candidata protegida contra cambios concurrentes · 14/12/2026 · Administración / TRABAJO
+
+El alta ahora confirma la referencia de composición que vio el operario. Si la partida cambió, exige volver a observarla. La conciliación por alias de lote vuelve a bloquear y comprobar las partidas antes de consolidar. La importación, baja y consolidación preservan las matrículas activas. La prueba focalizada de la candidata pasa 4 pruebas / 56 aserciones, incluido el rechazo de una composición antigua. Pint correcto. Vite final 69 módulos.
+
+Las ejecuciones largas iniciadas sobre el árbol anterior vieron ese cambio de validación mientras ya corrían. Sus conteos (1.098/7.901 y 306/2.554 antes del único fallo por faltar la nueva referencia) no acreditan el árbol final. Suite y MySQL se lanzaron sobre la candidata estable con almacenamiento separado. Pendientes resultados, integración y diagnóstico. Avance 17/91. Primera acción exacta: recoger ambas ejecuciones y el ensayo concurrente; si pasan, comparar árbol y publicar el release por avance directo.
+
 ### Punto de reanudación
 
 DEC-001. Identifica CASA (D:/dev/WMS_LARAVEL) o TRABAJO (C:/DEV/WMS_LARAVEL_PORTATIL), área y origen del checkout. Lee AGENTS.md, memoria, ambos planes y los informes vigentes de U03.3 y U03.4. Comprueba carpeta, cambios pendientes, rama, remoto, HEAD y fetch. Contrasta GitHub y Forge, preserva trabajo ajeno, verifica el entorno aislado y distingue lo que no se ha verificado.

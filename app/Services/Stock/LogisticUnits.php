@@ -15,19 +15,22 @@ use Illuminate\Validation\ValidationException;
 
 final class LogisticUnits
 {
-    public function issue(StockPallet $batch, int $slot, array $serials, string $key, User $user): LogisticUnit
+    public function issue(StockPallet $batch, int $slot, array $serials, string $key, User $user, ?string $observedComposition = null): LogisticUnit
     {
-        return DB::transaction(function () use ($batch, $slot, $serials, $key, $user): LogisticUnit {
+        return DB::transaction(function () use ($batch, $slot, $serials, $key, $user, $observedComposition): LogisticUnit {
             $batch = StockPallet::query()->lockForUpdate()->findOrFail($batch->id);
             $serialKeys = array_map(self::serialKey(...), $serials);
             sort($serialKeys);
-            $fingerprint = $this->fingerprint(['issue', $batch->id, $slot, $serialKeys]);
+            $fingerprint = $this->fingerprint(['issue', $batch->id, $slot, $serialKeys, $observedComposition]);
             $existing = $this->replay($batch, $key, $fingerprint)->first();
             if ($existing) {
                 return $existing;
             }
 
             $composition = StockPhysicalComposition::fromStockPallet($batch);
+            if ($observedComposition !== null && $composition->reference !== $observedComposition) {
+                $this->invalid('La composición de la partida ha cambiado. Comprueba de nuevo la posición física.');
+            }
             $occupied = $this->active($batch)->flatMap(fn (LogisticUnit $unit) => $unit->contents['pieces']);
             $full = $slot === 0;
             $quantity = $full ? $composition->batchIdentity->unitsPerPallet : ($composition->peaksBySlot[$slot] ?? 0);

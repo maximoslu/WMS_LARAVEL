@@ -199,7 +199,7 @@ class StockPallet extends Model
         });
 
         static::deleting(function (self $batch): void {
-            if ($batch->logisticUnits()->inStock()->exists()) {
+            if ($batch->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null) {
                 throw ValidationException::withMessages(['logistic_units' => 'La partida tiene matrículas en almacén.']);
             }
         });

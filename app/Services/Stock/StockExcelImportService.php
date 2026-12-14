@@ -718,7 +718,7 @@ class StockExcelImportService
         ];
 
         foreach ($stockPallets as $stockPallet) {
-            if ($stockPallet->logisticUnits()->inStock()->exists()) {
+            if ($stockPallet->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null) {
                 throw new InvalidArgumentException('La foto Excel sustituiría una partida con matrículas activas.');
             }
             if (($stockPallet->serial_tracked || $stockPallet->shelf_life_key !== null)

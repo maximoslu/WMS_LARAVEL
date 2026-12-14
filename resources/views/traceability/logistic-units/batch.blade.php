@@ -22,6 +22,7 @@
             <form method="post" action="{{ route('stock.logistic-units.store', $batch) }}" class="item-form-grid">
                 @csrf
                 <input type="hidden" name="operation_key" value="{{ old('operation_key', (string) \Illuminate\Support\Str::uuid()) }}">
+                <input type="hidden" name="composition_reference" value="{{ $composition->reference }}">
                 <label class="auth-field"><span>Posición física</span>
                     <select class="auth-input" name="slot" required>
                         @if ($fullAvailable > 0)

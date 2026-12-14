@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockBatchRelocationService;
+use App\Support\Stock\StockPhysicalComposition;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -40,9 +41,13 @@ class LogisticUnitsTest extends TestCase
         $original = $batch->getRawOriginal();
         $this->assertDatabaseCount('logistic_units', 0);
         $key = (string) Str::uuid();
-        $payload = ['operation_key' => $key, 'slot' => 1, 'observed' => '1'];
+        $payload = ['operation_key' => $key, 'slot' => 1, 'observed' => '1',
+            'composition_reference' => StockPhysicalComposition::fromStockPallet($batch)->reference];
 
-        $this->actingAs($operator)->post(route('stock.logistic-units.store', $batch), $payload)
+        $this->actingAs($operator)->post(route('stock.logistic-units.store', $batch),
+            array_replace($payload, ['composition_reference' => str_repeat('0', 64)]))
+            ->assertSessionHasErrors('logistic_units');
+        $this->post(route('stock.logistic-units.store', $batch), $payload)
             ->assertRedirect()->assertSessionHasNoErrors();
         $unit = LogisticUnit::query()->sole();
         $this->assertMatchesRegularExpression('/\A'.LogisticUnit::CODE_PATTERN.'\z/', $unit->code);

@@ -140,7 +140,8 @@ class ConsolidateStockBatchesCommand extends Command
             ->orderBy('id')
             ->get();
 
-        if ($rows->count() < 2) {
+        if ($rows->count() < 2
+            || $rows->contains(fn (StockPallet $row) => $row->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null)) {
             return;
         }
 
