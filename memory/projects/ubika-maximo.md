@@ -1,8 +1,10 @@
 # Memoria del plan Ubika para MAXIMO
 
-## U03.1 · Modelo definido, implementación en curso · 14/12/2026
+## U03.1 · Completada y desplegada · 14/12/2026
 
 [Informe vivo y relevo de U03.1](../../docs/research/UBIKA_U03_1_IDENTIDAD_FISICA.md)
+
+Avance vigente: 15/91 tareas (16,48 %). U02.5 conserva la aceptación productiva pendiente.
 
 ## U02.5 · Desplegada y técnicamente validada, aceptación productiva pendiente · 14/12/2026
 

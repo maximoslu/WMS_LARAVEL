@@ -1,8 +1,10 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-## U03.1 · Modelo definido, implementación en curso · 14/12/2026
+## U03.1 · Completada y desplegada · 14/12/2026
 
 [Informe vivo y relevo de U03.1](docs/research/UBIKA_U03_1_IDENTIDAD_FISICA.md)
+
+Avance vigente: 15/91 tareas (16,48 %). U02.5 conserva la aceptación productiva pendiente.
 
 ## U02.5 · Desplegada y técnicamente validada, aceptación productiva pendiente · 14/12/2026
 
@@ -235,7 +237,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** representar qué mercancía concreta se puede mover y reservar.
 
-- [ ] **U03.1.** Definir la relación entre partidas agregadas actuales y unidades logísticas individuales. Diseñar migraciones compatibles y un procedimiento de conversión que mantenga los saldos.
+- [x] **U03.1.** Definir la relación entre partidas agregadas actuales y unidades logísticas individuales. Diseñar migraciones compatibles y un procedimiento de conversión que mantenga los saldos.
 - [ ] **U03.2.** Ampliar artículos con códigos alternativos/EAN, embalajes, unidad/caja/palé, pesos, medidas, familia y requisitos opcionales. Conservar la conversión usada en documentos históricos.
 - [ ] **U03.3.** Añadir caducidad y consumo preferente donde apliquen, requisitos de vida útil y número de serie opcional. Resolver fechas desconocidas y lotes compartidos entre ubicaciones sin inventar información.
 - [ ] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.

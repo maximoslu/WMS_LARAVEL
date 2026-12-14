@@ -35,3 +35,19 @@ Candidata independiente codex/ubika-u03-1-release en 8d5a610033c94ad18d9e5dbab10
 En la reconciliación multicliente las 6 filas de 225 unidades se mantuvieron intactas (1.350 registradas, 1.125 activas). Para las tres partidas activas del mismo cliente y lote, el desglose representa 605 de las 675 unidades y acota el residuo a 70 en la variante cuya composición es incompleta. No se asignaron posiciones a la partida histórica, al déficit ni a composiciones incompatibles. En la entrada confirmada de 225 uds. hay dos posiciones de 100 y un pico de 25. En la salida parcial se expidieron 800 uds. y quedaron 1.200, con el movimiento de -800 y el DECA sin cambios por la consulta. La relectura preserva referencias en estado idéntico. Si se revierte, basta un git revert de la entrega por el circuito GitHub → Forge; no hay migración inversa ni restauración de inventario.
 
 Primera acción: cotejar main tras fetch, integrar solo 8d5a610033c94ad18d9e5dbab103bc42562463bc mediante avance directo, supervisar Forge y verificar la ruta desplegada sin consultar datos reales. Avance formal 14/91 hasta verificar el release. DEC-001, DEC-002, DEC-003 y DEC-004 del control 1.
+
+## Control 4 · U03.1 completada y desplegada · 14/12/2026 11:58 +01:00 · Almacén / TRABAJO
+
+GitHub main y Forge 85715188 coinciden en 8d5a610033c94ad18d9e5dbab103bc42562463bc. Despliegue automático por avance directo sin force push. Comprobación técnica en producción: Forge Commands 15438373 confirmó el SHA del directorio current, la ruta traceability.lots.index y la salida U03.1 OK con una partida construida en memoria. No se consultaron saldos ni datos reales.
+
+La trazabilidad relaciona cada partida registrada con el rango de posiciones de palé completo y los índices de pico observados. La referencia de cada posición está acotada a la huella de composición y a la fila. El saldo sigue en stock_pallets; el contador decimal de palés de almacén conserva su significado propio. Se exponen residuos, déficits, historiales y datos contradictorios sin inventar etiquetas. La cronología usa las cantidades efectivas de las salidas existentes y conserva los vínculos a los movimientos y documentos emitidos.
+
+MySQL 8.4.13 aislado: 41 pruebas y 327 aserciones. Se conciliaron saldos antes y después por cliente, artículo, lote, ubicación, estado, categoría, actividad y variante. Se compararon además filas completas, huellas reejecutadas, referencias sin duplicar, movimientos históricos, entrada confirmada y expedición parcial con DECA. Suite general SQLite: 1.089 pruebas y 7.724 aserciones. Vite: 69 módulos.
+
+Recuperación. Ante una regresión, revertir el commit de aplicación 8d5a610033c94ad18d9e5dbab103bc42562463bc con git revert sobre una rama que parta del main vigente, validar el diff y desplegar mediante Forge. No ejecutar una migración inversa, reconstruir movimientos ni restaurar datos para este cambio: la composición no se guarda. Volver a consultar la partida recalcula su composición desde la fuente. Las partidas sin desglose completo requieren observación física antes de construir una matrícula en la entrega futura que corresponda.
+
+DEC-001. TRABAJO, maximoslu/WMS_LARAVEL. Principal 39d4212 con cambios ajenos preservados. Worktree aislado ubika-u03-1/WMS_LARAVEL. Rama de release codex/ubika-u03-1-release y relevo codex/ubika-u03-1. CASA no comprobada desde este equipo. Quedan en TRABAJO la base ficticia de MySQL, las dependencias copiadas y la compilación local.
+
+Avance 15/91 (16,48 %). U02.5 mantiene la aceptación productiva pendiente; U02 4/5 y 2/16 entregas cerradas. Infraestructura histórica en seguimiento separado.
+
+DEC-002. Siguiente acción para CASA: hacer fetch sin tocar cambios locales, comparar main con Forge 85715188 y leer los controles 1–4. Para futuras sesiones seguir DEC-001, DEC-002, DEC-003 y DEC-004 del control 1 con este cierre como estado vigente. No repetir el despliegue ni iniciar U03.2 sin encargo.
