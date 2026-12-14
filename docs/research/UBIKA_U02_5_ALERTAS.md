@@ -25,3 +25,13 @@ Medición sintética con 12.000 eventos, 100 reglas, 25 clientes y 25 incidencia
 Objetivos propuestos, sujetos a validación con volumen real y acuerdo operativo: p95 de hasta 25 ms para el contador, 100 ms para los indicadores de Hoy y 150 ms para preparar la página del listado al volumen ensayado. No son garantías de latencia HTTP. No se repitió el benchmark del buscador. El script de la medición queda en C:/DEV/WMS_LARAVEL_PORTATIL/tmp/U025-benchmark.php.
 
 Vite compiló 69 módulos. El laboratorio de revisión manual escucha en localhost:8025 con datos ficticios. Se solicitó comprobar escritorio y ventana estrecha, los enlaces de Hoy y los estados. Aplicar DEC-001, DEC-002 y DEC-003 del control 1.
+
+## Control 3 · Desplegada, aceptación de escritorio, móvil y producción pendiente · 14/12/2026 · Almacén / TRABAJO
+
+GitHub main avanzó sin fuerza de 8d81eaf a 9d0e7e516797448b7aba2f84cbe60e539fd6d02b, sin incluir cambios de documentación u otros trabajos. Forge 85708662 confirmó ese SHA con estado Deployed por Push to deploy. Suite general final en SQLite: 1.086 pruebas y 7.657 aserciones. Vite: 69 módulos. MySQL y rendimiento en control 2. El diff de publicación contiene ocho archivos de alerta, Hoy, entradas y pruebas. Sin migraciones ni cambios en los mecanismos de notificación o resolución.
+
+DEC-001. TRABAJO, maximoslu/WMS_LARAVEL. Principal 39d4212 con cambios ajenos preservados, CASA inaccesible. Worktree aislado ubika-u02-5; rama codex/ubika-u02-5 contiene código y relevo. El laboratorio ficticio, SQLite de la suite, MySQL en 127.0.0.1:33315, servidor local 8025, dependencias copiadas y scripts temporales permanecen en TRABAJO. Los archivos definitivos están publicados.
+
+DEC-002. Se solicitó la comprobación manual de escritorio y ventana estrecha en el laboratorio, y de funcionamiento en producción, debido al bloqueo previo del navegador de Codex. SHA verificado por Forge; presentación y navegación en producción pendientes de acreditación. No declarar visible ni operativa la funcionalidad hasta tener esa comprobación. Avance formal 14/91 (15,38 %), U02 4/5 y 2/16 entregas cerradas. Saldo inicial comunicado 61 %; sin lectura posterior disponible.
+
+Primera acción para CASA o TRABAJO: aplicar DEC-001, DEC-002 y DEC-003 del control 1, recopilar los resultados manuales solicitados y cotejar GitHub main y Forge 85708662. No volver a publicar ni repetir las pruebas acreditadas si el árbol es idéntico. Si se confirman los criterios, cerrar U02.5 y U02, actualizar ambos planes, memoria, registro e informe a 15/91 (16,48 %) y 3/16. No iniciar U03.1. Los pendientes históricos conservan su propio seguimiento.

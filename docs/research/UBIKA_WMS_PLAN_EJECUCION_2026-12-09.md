@@ -1,6 +1,6 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-## U02.5 · Candidata en validación · 14/12/2026
+## U02.5 · Desplegada, aceptación pendiente · 14/12/2026
 
 [Informe vivo y relevo de U02.5](UBIKA_U02_5_ALERTAS.md)
 
