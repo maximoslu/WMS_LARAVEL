@@ -1,10 +1,16 @@
 # Memoria del plan Ubika para MAXIMO
 
+## U03.2 · Completada y desplegada · 14/12/2026
+
+Avance vigente: 16/91 tareas (17,58 %). U03: 2/6. U02.5 conserva la aceptación productiva pendiente.
+
+Main `e8b6183`, Forge `85718043`. MySQL aislado 65 pruebas y 733 aserciones. Suite general 1.092 pruebas y 7.809 aserciones. [Informe vivo y relevo de U03.2](../../docs/research/UBIKA_U03_2_CATALOGO.md)
+
 ## U03.1 · Completada y desplegada · 14/12/2026
 
 [Informe vivo y relevo de U03.1](../../docs/research/UBIKA_U03_1_IDENTIDAD_FISICA.md)
 
-Avance vigente: 15/91 tareas (16,48 %). U02.5 conserva la aceptación productiva pendiente.
+Avance al cierre de U03.1: 15/91 tareas (16,48 %). U02.5 conserva la aceptación productiva pendiente.
 
 ## U02.5 · Desplegada y técnicamente validada, aceptación productiva pendiente · 14/12/2026
 

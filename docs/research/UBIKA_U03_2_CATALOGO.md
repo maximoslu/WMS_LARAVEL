@@ -28,3 +28,17 @@ Conciliación: una entrada confirmada conserva 225 unidades (dos palés de 100 y
 
 GitHub y el último despliegue Forge `85715188` coinciden en `8d5a610`. Checkout principal y todos sus pendientes preservados. Primera acción exacta: verificar equivalencia de archivos ejecutables y avanzar main al commit de release indicado a continuación. Esperar Push to deploy y confirmar migración, SHA de current y comportamiento en memoria en Forge Commands antes de cerrar. Avance formal 15/91. Sigue vigente el prompt del control 1.
 Release probado: e8b61838f23c9956a0fde33836f9a6ea977375e4.
+
+## Control 4 · U03.2 desplegada y verificada técnicamente · 14/12/2026 12:27 Madrid · Administración / TRABAJO
+
+GitHub `main`, la rama `codex/ubika-u03-2-release` y el directorio activo de Forge coinciden en `e8b61838f23c9956a0fde33836f9a6ea977375e4`. [Forge 85718043](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85718043) muestra Desplegado por Push to deploy, migración finalizada, activación y reinicio del worker. [Diagnóstico 15439709](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15439709) confirmó el SHA de `current` y `2026_12_14_120000_add_item_catalog` aplicada en lote 55. [Diagnóstico 15439801](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15439801) devolvió `EAN OK 00123457` con un objeto en memoria. Los sondeos suplementarios del buscador y de la ruta Artisan no devolvieron salida utilizable. La comprobación de búsqueda autenticada y de guardado de fichas se realizó en el laboratorio ficticio.
+
+La URL pública de salud y el inicio de sesión respondieron 200. La ruta de alta sin sesión redirigió al inicio de sesión. El CSS y JavaScript enlazados por la página publicada respondieron 200 e incluyen los controles de U03.2. No se crearon artículos ni se editaron existencias en producción.
+
+U03.2 conserva las referencias alternativas, EAN y otros códigos como texto. La clave normalizada impide códigos duplicados para un cliente. Una variante comercial se identifica por nombre, con vínculo opcional al embalaje definido en su ficha. Los pesos se indican en kg y las dimensiones en mm por unidad. Los embalajes alternativos pueden informar unidades por caja, cajas por palé y unidades por palé. Familia y requisitos son opcionales. Se mantienen los snapshots y las fuentes de stock existentes. Véase la conciliación y las pruebas del control 3.
+
+Recuperación ante una regresión. Preparar un revert del commit de aplicación sobre el main vigente y desplegar mediante GitHub y Forge. La migración añade campos y tabla compatibles con la versión anterior. Conservar el esquema y los datos de catálogo durante un revert de código para mantener lo introducido después del despliegue.
+
+Avance formal **16/91 (17,58 %)**, U03 **2/6**. U02.5 mantiene la aceptación productiva pendiente. Los seis archivos ajenos de correo y pruebas y todos los demás cambios del checkout principal quedan preservados. Allí sigue `39d4212`; CASA no ha sido comprobada. Artefactos locales ignorados por Git: dependencias, build, base ficticia y logs. El servidor de la revisión visual se detuvo. Saldo restante no visible.
+
+Siguiente acción para CASA. Actualizar las referencias sin tocar sus cambios locales, comprobar que `origin/main` y Forge coinciden con este control y leer el relevo de `codex/ubika-u03-2`. No repetir el despliegue acreditado. U03.3 queda para un encargo explícito de Jorge precedido de DEC-001 y DEC-002.

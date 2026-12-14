@@ -7457,3 +7457,7 @@ U03.2 abierta el 14/12/2026 por Administración / TRABAJO. Avance formal 15/91. 
 U03.2 control 2 · Implementación focalizada publicada en desarrollo. SQLite 3 pruebas y 69 aserciones. Pendientes MySQL, suite, build, revisión visual y verificación productiva. Avance 15/91. Véase el informe vivo de U03.2.
 
 U03.2 control 3 · Candidata validada con MySQL 65/733, suite SQLite 1.092/7.809, Vite 69 módulos y revisión móvil. Avance 15/91 hasta verificación en producción. Véase el informe vivo U03.2.
+
+## U03.2 · 14/12/2026 12:27 Madrid · Administración / TRABAJO
+
+Artículos, códigos y embalajes desplegados en main e8b61838f23c9956a0fde33836f9a6ea977375e4 y Forge 85718043. Migración aplicada y EAN con ceros validado en memoria en producción. MySQL 65/733, suite general 1.092/7.809, Vite 69 módulos y revisión móvil. Conciliación de stock y documentos con datos ficticios. Avance 16/91 (17,58 %) y U03 2/6. U02.5 pendiente de aceptación. Siguiente acción para CASA: cotejar main y Forge y leer el [control 4 de U03.2](docs/research/UBIKA_U03_2_CATALOGO.md).
