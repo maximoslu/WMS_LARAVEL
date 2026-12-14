@@ -43,6 +43,7 @@ final class StockRotationInventory
             ->where('client_id', $dispatch->client_id)
             ->whereIn('item_id', $itemIds)
             ->where('active', true)
+            ->where('stock_category', '!=', StockPallet::CATEGORY_MISC)
             ->orderBy('id')
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get();
@@ -60,6 +61,7 @@ final class StockRotationInventory
         $loads = $stock['loads'];
         $remaining = $stock['eligible'] - $foreign->sum('remaining_units') - $loads->sum('units')
             + $this->availability->preparedOverlap($foreign, $loads);
+        $hasUnassignedPartial = $loads->contains(fn (array $load): bool => ($load['partial'] ?? 0) > array_sum($load['peak_units'] ?? []));
         $unavailableCodes = $loads->pluck('codes')->flatten()->merge($foreign->map->logisticUnit->filter()->pluck('code'))->all();
         $unavailableSerials = $this->serialKeys($loads->pluck('serials')->flatten()->merge($foreign->pluck('serials')->flatten())->all());
         $claimedPeaks = $loads->pluck('peaks')->flatten()->map(fn ($slot) => (int) $slot)->all();
@@ -77,8 +79,8 @@ final class StockRotationInventory
             'units' => max(0, (int) $remaining),
             'pallets' => max(0, $stock['physical']->fullPallets - $claimedPallets - $heldPieces->where('slot', 0)->count()),
             'peaks' => array_diff_key($stock['physical']->peaksBySlot, array_flip(array_merge($claimedPeaks, $heldPieces->pluck('slot')->all()))),
-            'unlabelled_pallets' => max(0, $stock['physical']->fullPallets - $labelledPieces->where('slot', 0)->count() - $loadedUnlabelled->sum('pallets')),
-            'unlabelled_peaks' => array_diff_key($stock['physical']->peaksBySlot, array_flip(array_merge($claimedPeaks, $labelledPieces->pluck('slot')->all()))),
+            'unlabelled_pallets' => $hasUnassignedPartial ? 0 : max(0, $stock['physical']->fullPallets - $labelledPieces->where('slot', 0)->count() - $loadedUnlabelled->sum('pallets')),
+            'unlabelled_peaks' => $hasUnassignedPartial ? [] : array_diff_key($stock['physical']->peaksBySlot, array_flip(array_merge($claimedPeaks, $labelledPieces->pluck('slot')->all()))),
             'codes' => $units,
             'serials' => array_values(array_diff($this->serialKeys($stock['serials']), $unavailableSerials)),
         ];

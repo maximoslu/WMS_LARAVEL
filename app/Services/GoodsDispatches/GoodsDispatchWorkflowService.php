@@ -379,6 +379,9 @@ class GoodsDispatchWorkflowService
                     ->whereKey($dispatch->id)
                     ->lockForUpdate()
                     ->firstOrFail();
+                if (in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
+                    app(StockRotation::class)->lockForConfirmation($lockedDispatch, []);
+                }
                 $lockedDispatch->load([
                     'client',
                     'merchandiseRequest.lines.item',
@@ -567,6 +570,7 @@ class GoodsDispatchWorkflowService
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            app(StockRotation::class)->lockForConfirmation($lockedDispatch, []);
             $lockedDispatch->load(['client', 'merchandiseRequest', 'lines.item']);
 
             if (! in_array($lockedDispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {

@@ -277,7 +277,8 @@
                     $coverageTargetUnits = $requiredUnits ?? $requestedUnits;
                     $totalLoadedUnits = $servedUnits + $loadedUnits;
                     $pendingUnits = (int) ($lineFulfillment['pending_units_after_current'] ?? max(0, $coverageTargetUnits - $totalLoadedUnits));
-                    $lineStockOptions = collect($stockOptionsByItem[$line->item_id] ?? []);
+                    $ranked = $rotationOptions[$dispatchLine?->id] ?? null;
+                    $lineStockOptions = $ranked?->pluck('batch') ?? collect($stockOptionsByItem[$line->item_id] ?? []);
                     $lineAllocations = $dispatchLine?->allocations ?? collect();
 
                     if ($dispatchLine && $lineAllocations->isEmpty()) {

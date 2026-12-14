@@ -24,7 +24,8 @@ final class StockRotation
     // Acquire the policy and candidate rows before reading preparations in the loading transaction.
     public function lockForConfirmation(GoodsDispatch $dispatch, array $payload): void
     {
-        $client = Client::query()->whereKey($dispatch->client_id)->whereNotNull('stock_rotation_policy')
+        $client = Client::query()->whereKey($dispatch->client_id)
+            ->when($dispatch->stock_rotation_confirmation === null, fn ($query) => $query->whereNotNull('stock_rotation_policy'))
             ->lockForUpdate()->first();
 
         if ($client === null) {
@@ -226,6 +227,10 @@ final class StockRotation
             $plainUnits = max(0, $plainPallets) * $stock['physical']->batchIdentity->unitsPerPallet + array_sum($free['unlabelled_peaks']);
             $labelledSerials = $this->inventory->serialKeys($stock['units']->flatMap(fn ($unit) => $unit->contents['pieces'])
                 ->pluck('serials')->flatten()->all());
+            $manualPartial = $claim['partial'] - array_sum($claim['peak_units']);
+            if ($manualPartial > 0 && $stock['loads']->isNotEmpty()) {
+                $this->invalid('Identifica los picos cuando otra carga ya tiene unidades preparadas en esta partida.');
+            }
             if ($plainPallets < 0 || $claim['partial'] > $plainUnits || array_diff_assoc($claim['peak_units'], $free['unlabelled_peaks']) !== []
                 || array_intersect($labelledSerials, $claim['serials']) !== []) {
                 $this->invalid('Identifica las matrículas de las posiciones seleccionadas.');

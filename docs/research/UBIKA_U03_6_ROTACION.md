@@ -19,3 +19,11 @@ Código en modelos Client y GoodsDispatch, StockRotation y sus opciones físicas
 DEC-001. Coteja CASA o TRABAJO, GitHub y Forge, preservando trabajos ajenos. Continúa en este control de codex/ubika-u03-6. Primera acción exacta: verificar la serialización de dos confirmaciones reales en MySQL aislado, afinar la protección de picos y preparar el build.
 
 DEC-002. Publica el siguiente bloque antes de las suites y el despliegue. Avance acreditado 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.
+
+## Control 3 · Candidata antes del build y de las suites · 14/12/2026 19:46 Madrid · Almacén / CASA
+
+El control técnico está publicado en 9882c04. La candidata bloquea las partidas candidatas antes de consultar preparaciones, conserva el asiento del libro en la aplicación física y usa el mismo orden para proponer partidas en la pantalla de almacén. Si una carga previa tomó unidades sueltas sin identificar posiciones, solicita identificar los picos en vez de reasignar una posición dudosa. Se distinguen fechas válidas y desconocidas. StockRotationTest pasa 5 pruebas y 37 aserciones en SQLite. El ensayo nuevo de MySQL fuerza a competir dos pedidos por una sola partida para cada política. Faltan resultados del build final, suite general, hechos de concurrencia y regresión MySQL.
+
+DEC-001. Coteja la rama y main 52fde39 con Forge 85765338; conserva el trabajo local de ambos equipos. Primera acción exacta: construir Vite, ejecutar suite general y regresión MySQL con archivos separados, y ejecutar el ensayo de concurrencia después de la regresión MySQL en wms_u036_test.
+
+DEC-002. Publica la validación antes de integrar, y el resultado del diagnóstico antes de dar cierre. Avance acreditado 19/91, U03 5/6. Saldo inicial comunicado 58 %, lectura actual no visible.
