@@ -1,5 +1,7 @@
 # Memoria del plan Ubika para MAXIMO
 
+Candidata U03.5 b926fe9 validada en laboratorio el 14/12/2026. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. Avance formal 18/91 hasta completar verificación productiva. Véase el informe vivo de U03.5.
+
 U03.4 cerrada técnicamente en `f604da8`, Forge 85755153. Avance acreditado 18/91 (19,78 %), U03 4/6. La matrícula interna identifica posiciones comprobadas y conserva historial. `stock_pallets` sigue siendo la fuente de saldo. [Informe vivo y prompt de cambio de usuario](../../docs/research/UBIKA_U03_4_MATRICULAS.md) en `codex/ubika-u03-4`. U03.5 requiere encargo explícito.
 
 U03.3 está desplegada y verificada técnicamente en `ce805f1`, Forge 85723594. Avance acreditado 17/91 (18,68 %), U03 3/6. Las fechas viven en la partida y los movimientos nuevos. Las series identifican unidades y se comprueban por artículo del cliente. Consultar el [informe vivo](../../docs/research/UBIKA_U03_3_CONTROLES_FISICOS.md) en `codex/ubika-u03-3` para evidencias, protecciones y limitación de la revisión visual. U02.5 sigue en seguimiento separado. U03.4 requiere un encargo explícito.

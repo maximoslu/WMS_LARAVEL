@@ -1,5 +1,7 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
+Candidata U03.5 b926fe9 validada en laboratorio el 14/12/2026. SQLite 1.109/7.972, MySQL 299/2.485, dos ensayos concurrentes y Vite 69 módulos. Avance formal 18/91 hasta completar verificación productiva. Véase el informe vivo de U03.5.
+
 ## U03.4 · Desplegada y verificada técnicamente · 14/12/2026
 
 Avance vigente 18/91 (19,78 %), U03 4/6 (66,67 %). Main `f604da8`, Forge 85755153, diagnóstico 15454022. U02.5 y las validaciones visuales pendientes conservan su seguimiento.

@@ -59,3 +59,13 @@ También se igualó la cifra de unidades disponibles del selector de artículos 
 DEC-001. Recupera este control desde codex/ubika-u03-5 y coteja carpeta, GitHub y Forge. Primera acción exacta: verificar ambos escenarios de concurrencia con dos procesos y repetir las dos suites sobre este árbol. Main f604da8 y Forge 85755153.
 
 DEC-002. Publica el siguiente control antes de integrar, con cifras y revisión del diff. Avance formal 18/91, U03 4/6, saldo no visible.
+
+## Control 7 · Validación previa a despliegue · 14/12/2026 19:25 Madrid · Almacén / CASA
+
+Candidata operativa b926fe95a81307befc8aa6fa19014505e28b4271. Suite general SQLite 1.109 pruebas y 7.972 aserciones. MySQL 8.4.13 aislado 299 pruebas y 2.485 aserciones. Se excluyó únicamente el ensayo de importación con trigger escrito en SQLite; pasó en la suite general. Dos procesos concurrentes conceden solo 70 unidades de las 100 registradas a uno de dos pedidos. Dos procesos con la misma operación recuperan la misma reserva y un único evento. Vite final 69 módulos. El diff entre main y la candidata pasa git diff --check.
+
+AC01 y AC03 acreditados con permisos, separación del lote de otro cliente y concurrencia. AC04 incluye tamaños reales, picos y división de matrículas. AC05 y AC06 cubren salida parcial, DECA y reintento de aplicación de existencias. AC07 cubre reparto y continuidad de matrícula y series de una reserva. AC09 conserva la discrepancia controlada en sus regresiones. No se activan clientes en el despliegue técnico.
+
+DEC-001. Confirma la rama, el entorno y los cambios ajenos. Coteja f604da8 y Forge 85755153 antes de integrar. Primera acción exacta: ensayar la protección de la migración con una reserva y un movimiento posterior en el laboratorio. Publicar exclusivamente el árbol operativo de U03.5 por avance directo cuando se confirme la recuperación. Verificar el SHA activo, lote de migración, salud, servicio, ruta y programador por Forge.
+
+DEC-002. Este control precede a la publicación de main. Deja el resultado de Forge y el cierre en el informe y el resumen compartido. Avance formal 18/91, U03 4/6, saldo no visible.
