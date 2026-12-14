@@ -9,7 +9,7 @@
     @php
         $breadcrumbs = [
             ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
-            ['label' => 'Stock', 'href' => route('stock.index', ['client_id' => $stockPallet->client_id])],
+            ['label' => 'Stock', 'href' => \App\Support\OperationalTable::returnUrl(request(), 'stock.index', ['client_id' => $stockPallet->client_id])],
             ['label' => 'Editar ubicacion'],
         ];
         $peakUnits = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
@@ -98,7 +98,7 @@
             </div>
 
             <div class="item-form-actions action-buttons">
-                <a href="{{ route('stock.index', ['client_id' => $stockPallet->client_id]) }}" class="button-secondary compact-button btn-compact">Cancelar</a>
+                <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'stock.index', ['client_id' => $stockPallet->client_id]) }}" class="button-secondary compact-button btn-compact">Cancelar</a>
                 <button type="submit" class="button-primary compact-button btn-compact">Guardar ubicacion</button>
             </div>
         </form>

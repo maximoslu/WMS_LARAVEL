@@ -8,7 +8,7 @@
         $breadcrumbs = [
             ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
             ['label' => 'Operaciones'],
-            ['label' => 'Entradas', 'href' => route('goods-receipts.index')],
+            ['label' => 'Entradas', 'href' => \App\Support\OperationalTable::returnUrl(request(), 'goods-receipts.index')],
             ['label' => $receipt->receipt_number ?: 'Entrada #'.$receipt->id],
         ];
         $hasAiProposal = is_array($receipt->ai_extracted_data) && $receipt->ai_extracted_data !== [];
@@ -116,7 +116,7 @@
         </dl>
 
         <div class="ops-page-actions page-actions-compact action-buttons goods-receipt-header-actions wms-detail-actions">
-            <a href="{{ route('goods-receipts.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
+            <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'goods-receipts.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
             @if ($hasDocument)
                 <a href="{{ route('goods-receipts.document', $receipt) }}" target="_blank" rel="noreferrer" class="button-secondary compact-button btn-compact">Ver documento</a>
             @endif

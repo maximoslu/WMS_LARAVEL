@@ -25,6 +25,7 @@ use App\Services\GoodsReceipts\GoodsReceiptItemResolver;
 use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\Locations\LocationIntegrityService;
+use App\Support\OperationalTable;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
 use App\Support\WmsNavigation;
@@ -54,21 +55,19 @@ class GoodsReceiptController extends Controller
         private readonly AuditLogService $audit,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
         $clientFilter = $request->integer('client_id');
         $supplierFilter = $request->integer('supplier_id');
-        $status = (string) $request->string('status', 'all');
         $search = trim((string) $request->string('search'));
         $dateFrom = trim((string) $request->string('date_from'));
         $dateTo = trim((string) $request->string('date_to'));
 
-        $receipts = GoodsReceipt::query()
+        $scope = GoodsReceipt::query()
             ->with(['client', 'supplier', 'creator'])
             ->withCount(['lines', 'stockPallets'])
             ->when($clientFilter > 0, fn ($query) => $query->where('client_id', $clientFilter))
             ->when($supplierFilter > 0, fn ($query) => $query->where('supplier_id', $supplierFilter))
-            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
@@ -79,20 +78,32 @@ class GoodsReceiptController extends Controller
             })
             ->when($dateFrom !== '', fn ($query) => $query->whereDate('received_at', '>=', $dateFrom))
             ->when($dateTo !== '', fn ($query) => $query->whereDate('received_at', '<=', $dateTo))
-            ->latest('id')
-            ->paginate(25)
-            ->withQueryString();
+            ->latest('id');
+        $list = new OperationalTable($scope, $request, [
+            GoodsReceipt::STATUS_DRAFT => 'Borrador',
+            GoodsReceipt::STATUS_PENDING_REVIEW => 'Pendiente de revisión',
+            GoodsReceipt::STATUS_CONFIRMED => 'Confirmada',
+            GoodsReceipt::STATUS_CANCELLED => 'Cancelada',
+        ], [
+            'date-desc' => ['Recepción reciente', 'received_at', 'desc'],
+            'date-asc' => ['Recepción antigua', 'received_at', 'asc'],
+            'reference' => ['Referencia', 'receipt_number', 'asc'],
+        ]);
+        if ($request->query('export') === 'csv') {
+            return $list->csv('entradas-filtradas.csv', ['Entrada', 'Albarán', 'Cliente', 'Proveedor', 'Fecha', 'Estado'],
+                fn (GoodsReceipt $row): array => [$row->receipt_number, $row->external_document_number, $row->client?->name, $row->supplier?->name, $row->received_at?->format('Y-m-d'), $row->statusLabel()]);
+        }
 
         return view('goods-receipts.index', [
-            'receipts' => $receipts,
+            'receipts' => $list->query()->paginate(25)->withQueryString(),
+            'operationalTable' => $list,
+            'operationalCounts' => $list->counts(),
             'clients' => Client::query()->orderBy('name')->get(),
             'suppliers' => Supplier::query()->where('active', true)->orderBy('name')->get(),
             'filters' => [
                 'client_id' => $clientFilter > 0 ? $clientFilter : null,
                 'supplier_id' => $supplierFilter > 0 ? $supplierFilter : null,
-                'status' => in_array($status, ['all', GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED, GoodsReceipt::STATUS_CANCELLED], true)
-                    ? $status
-                    : 'all',
+                'status' => $list->status,
                 'search' => $search,
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,

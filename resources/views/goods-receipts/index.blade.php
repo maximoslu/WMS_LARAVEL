@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Entradas | MAXIMO WMS')
 @section('topbar_title', 'Entradas')
@@ -81,7 +81,9 @@
         @endif
 
         <section class="surface-card compact-card wms-filter-panel goods-receipts-filter-panel">
+            <x-operational-table-controls table="operational-receipts" :list="$operationalTable" :counts="$operationalCounts" :filters="$filters" />
             <form method="GET" action="{{ route('goods-receipts.index') }}" class="wms-filter-grid goods-receipts-filter-form">
+                <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
                 <label class="auth-field">
                     <span>Cliente</span>
                     <select name="client_id" class="auth-input">
@@ -177,7 +179,7 @@
                 </div>
 
                 <div class="wms-table-wrap goods-receipts-table-wrap">
-                    <table class="wms-data-table goods-receipts-table" aria-label="Listado de entradas">
+                    <table id="operational-receipts" class="wms-data-table goods-receipts-table" aria-label="Listado de entradas">
                         <thead>
                             <tr>
                                 <th>Entrada</th>

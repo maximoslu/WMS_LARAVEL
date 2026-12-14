@@ -1,0 +1,11 @@
+.ops-table-controls { display: grid; gap: .75rem; margin-block: .85rem; min-width: 0; }
+.ops-table-states, .ops-table-tools, .ops-table-tools form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.ops-table-states a { display: inline-flex; gap: .45rem; align-items: center; min-height: 36px; border: 1px solid #cddbe4; background: #fff; color: #172d40; border-radius: .5rem; padding: .3rem .6rem; }
+.ops-table-states a[aria-current="true"] { background: #086e83; border-color: #086e83; color: #fff; }
+.ops-table-states span { background: #e7f0f4; color: #172d40; padding: .05rem .4rem; border-radius: 2rem; }
+.ops-table-tools [data-operational-options] { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: .35rem .65rem; }
+.ops-table-tools [hidden] { display: none !important; }
+.ops-table-tools [data-operational-options] label { display: inline-flex; align-items: center; gap: .3rem; }
+.ops-table-tools [data-operational-options] input { min-height: 0 !important; }
+.ops-column-hidden { display: none !important; }
+@media (max-width: 640px) { .ops-table-states a { min-height: 44px; } .ops-table-tools form { width: 100%; } }

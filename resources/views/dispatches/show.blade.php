@@ -28,7 +28,7 @@
     @php
         $breadcrumbs = [
             ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
-            ['label' => 'Salidas', 'href' => route('dispatches.index')],
+            ['label' => 'Salidas', 'href' => \App\Support\OperationalTable::returnUrl(request(), 'dispatches.index')],
             ['label' => $dispatch->dispatchNumber()],
         ];
     @endphp
@@ -106,7 +106,7 @@
         </dl>
 
         <div class="wms-detail-actions wms-dispatch-actions">
-            <a href="{{ route('dispatches.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
+            <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'dispatches.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
             @if ($dispatch->merchandiseRequest)
                 <a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}" class="button-secondary compact-button btn-compact">Ver pedido origen</a>
             @endif

@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Salidas | MAXIMO WMS')
 @section('topbar_title', 'Salida de mercancía')
@@ -125,11 +125,33 @@
             @endif
         </section>
 
+        <section class="surface-card compact-card">
+            <x-operational-table-controls table="operational-dispatches" :list="$operationalTable" :counts="$operationalCounts"
+                :filters="['client_id' => $filterClientId ?: null, 'search' => $filterSearch]" />
+            <form method="GET" action="{{ route('dispatches.index') }}" class="wms-filter-grid">
+                <input type="hidden" name="status" value="{{ $operationalTable->status }}">
+                <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
+                <label>Cliente
+                    <select name="client_id">
+                        <option value="">Todos</option>
+                        @foreach ($filterClients as $client)
+                            <option value="{{ $client->id }}" @selected($filterClientId === $client->id)>{{ $client->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label>Salida o referencia del pedido
+                    <input type="search" name="search" value="{{ $filterSearch }}" maxlength="100">
+                </label>
+                <button type="submit" class="button-primary">Filtrar</button>
+                <a class="button-secondary" href="{{ route('dispatches.index') }}">Limpiar</a>
+            </form>
+        </section>
+
         @if ($dispatches->isEmpty())
             <article class="surface-card compact-card wms-empty-state dispatch-table-wrap">
                 <span class="wms-status-chip wms-status-chip--neutral">Sin salidas</span>
                 <div>
-                    <h3>Todavía no hay salidas registradas.</h3>
+                    <h3>No hay salidas con estos filtros.</h3>
                     <p>Las salidas manuales o generadas desde pedido apareceran aqui con su estado operativo.</p>
                 </div>
                 <a href="{{ route('dispatches.create') }}" class="button-primary compact-button btn-compact">
@@ -149,7 +171,7 @@
                 </div>
 
                 <div class="wms-table-wrap dispatch-table-wrap">
-                    <table class="wms-data-table dispatch-table" aria-label="Listado de salidas">
+                    <table id="operational-dispatches" class="wms-data-table dispatch-table" aria-label="Listado de salidas">
                         <thead>
                             <tr>
                                 <th>Salida</th>

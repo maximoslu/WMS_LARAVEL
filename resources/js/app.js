@@ -3,6 +3,7 @@ import './bootstrap';
 import './deca';
 import './dispatch-deca';
 import './global-search';
+import './operational-tables';
 
 const setupAppDrawer = () => {
     const body = document.body;

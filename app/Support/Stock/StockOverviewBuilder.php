@@ -24,16 +24,12 @@ class StockOverviewBuilder
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{filters: array<string, mixed>, rows: Collection<int, array<string, mixed>>, paginator: LengthAwarePaginator, summary: array<string, int|float>}
+     * @return array{filters: array<string, mixed>, filterQuery: array<string, mixed>, rows: Collection<int, array<string, mixed>>, paginator: LengthAwarePaginator, summary: array<string, int|float>}
      */
     public function build(User $user, array $filters = []): array
     {
         $normalizedFilters = $this->normalizeFilters($user, $filters);
-        $paginator = match ($normalizedFilters['stock_state']) {
-            'with_stock' => $this->paginateStockRows($normalizedFilters),
-            'without_stock' => $this->paginateWithoutStockRows($normalizedFilters),
-            default => $this->paginateAllRows($normalizedFilters),
-        };
+        $paginator = $this->paginateOperationalRows($normalizedFilters);
         $rows = collect($paginator->items());
         $summaryQuery = $this->stockQuery($normalizedFilters);
         $physicalSummaryQuery = $normalizedFilters['is_client']
@@ -42,6 +38,7 @@ class StockOverviewBuilder
 
         return [
             'filters' => $normalizedFilters,
+            'filterQuery' => $this->paginationQuery($normalizedFilters),
             'rows' => $rows->values(),
             'paginator' => $paginator,
             'summary' => [
@@ -459,6 +456,7 @@ class StockOverviewBuilder
                 ? $stockState
                 : 'with_stock',
             'is_client' => $isClient,
+            'sort' => in_array($filters['sort'] ?? '', ['lot-asc', 'lot-desc'], true) ? $filters['sort'] : '',
         ];
     }
 
@@ -472,6 +470,7 @@ class StockOverviewBuilder
             'lot' => $filters['lot'],
             'only_peaks' => $filters['only_peaks'] ? 1 : 0,
             'per_page' => $filters['per_page'],
+            'sort' => $filters['sort'],
             'stock_state' => $filters['stock_state'],
             'batch_status' => $filters['batch_status'],
             'stock_category' => $filters['stock_category'],
@@ -729,18 +728,63 @@ class StockOverviewBuilder
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function paginateStockRows(array $filters): LengthAwarePaginator
+    private function paginateOperationalRows(array $filters, ?int $page = null): LengthAwarePaginator
     {
+        return match ($filters['stock_state']) {
+            'with_stock' => $this->paginateStockRows($filters, $page),
+            'without_stock' => $this->paginateWithoutStockRows($filters, $page),
+            default => $this->paginateAllRows($filters, $page),
+        };
+    }
+
+    public function operationalCounts(User $user, array $filters): array
+    {
+        $filters = $this->normalizeFilters($user, $filters);
         if ($filters['is_client']) {
-            return $this->paginateClientRows($filters, includeWithoutStock: false);
+            $with = $this->clientRows($filters, includeWithoutStock: false)->count();
+        } else {
+            $with = $this->stockQuery($filters)->reorder()->count();
+        }
+        $without = $this->withoutStockQuery($filters)->reorder()->count();
+
+        return ['all' => $with + $without, 'with_stock' => $with, 'without_stock' => $without];
+    }
+
+    public function operationalExport(User $user, array $filters): iterable
+    {
+        $filters = $this->normalizeFilters($user, $filters);
+        if ($filters['is_client'] && $filters['stock_state'] !== 'without_stock') {
+            yield from $this->clientRows($filters, $filters['stock_state'] === 'all');
+
+            return;
         }
 
-        $paginator = $this->stockQuery($filters)
-            ->paginate(
-                perPage: $filters['per_page'],
-                columns: ['*'],
-                pageName: 'page',
-            );
+        $filters['per_page'] = 250;
+        for ($page = 1; ; $page++) {
+            $rows = $this->paginateOperationalRows($filters, $page);
+            yield from $rows->items();
+            if (! $rows->hasMorePages()) {
+                return;
+            }
+        }
+    }
+
+    private function paginateStockRows(array $filters, ?int $page = null): LengthAwarePaginator
+    {
+        if ($filters['is_client']) {
+            return $this->paginateClientRows($filters, includeWithoutStock: false, page: $page);
+        }
+
+        $stock = $this->stockQuery($filters);
+        if ($filters['sort'] !== '') {
+            $stock->reorder('lot', $filters['sort'] === 'lot-desc' ? 'desc' : 'asc')->orderBy('id');
+        }
+        $paginator = $stock->paginate(
+            perPage: $filters['per_page'],
+            columns: ['*'],
+            pageName: 'page',
+            page: $page,
+        );
 
         return $paginator
             ->appends($this->paginationQuery($filters))
@@ -750,13 +794,14 @@ class StockOverviewBuilder
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function paginateWithoutStockRows(array $filters): LengthAwarePaginator
+    private function paginateWithoutStockRows(array $filters, ?int $page = null): LengthAwarePaginator
     {
         $paginator = $this->withoutStockQuery($filters)
             ->paginate(
                 perPage: $filters['per_page'],
                 columns: ['*'],
                 pageName: 'page',
+                page: $page,
             );
 
         return $paginator
@@ -767,19 +812,20 @@ class StockOverviewBuilder
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function paginateAllRows(array $filters): LengthAwarePaginator
+    private function paginateAllRows(array $filters, ?int $page = null): LengthAwarePaginator
     {
         if ($filters['is_client']) {
-            return $this->paginateClientRows($filters, includeWithoutStock: true);
+            return $this->paginateClientRows($filters, includeWithoutStock: true, page: $page);
         }
 
         $stockIndexQuery = $this->stockIndexQuery($filters);
         $withoutStockIndexQuery = $this->withoutStockIndexQuery($filters);
-        $page = LengthAwarePaginator::resolveCurrentPage('page');
+        $page ??= LengthAwarePaginator::resolveCurrentPage('page');
         $perPage = $filters['per_page'];
         $unionQuery = $stockIndexQuery->unionAll($withoutStockIndexQuery);
         $rowsPage = DB::query()
             ->fromSub($unionQuery, 'stock_index')
+            ->when($filters['sort'] !== '', fn ($query) => $query->orderBy('lot_sort', $filters['sort'] === 'lot-desc' ? 'desc' : 'asc'))
             ->orderBy('sort_group')
             ->orderBy('received_at_sort')
             ->orderBy('sku_sort')
@@ -841,7 +887,7 @@ class StockOverviewBuilder
      *
      * @param  array<string, mixed>  $filters
      */
-    private function paginateClientRows(array $filters, bool $includeWithoutStock): LengthAwarePaginator
+    private function clientRows(array $filters, bool $includeWithoutStock): Collection
     {
         $stockRows = $this->stockQuery($filters)
             ->get()
@@ -856,10 +902,17 @@ class StockOverviewBuilder
                     ->map(fn (Item $item): array => $this->buildWithoutStockRow($item))
             )
             : $stockRows;
-        $rows = $rows
-            ->sortBy([['sku', 'asc'], ['lot_label', 'asc']])
-            ->values();
-        $page = LengthAwarePaginator::resolveCurrentPage('page');
+        $order = $filters['sort'] === ''
+            ? [['sku', 'asc'], ['lot_label', 'asc']]
+            : [['lot_label', $filters['sort'] === 'lot-desc' ? 'desc' : 'asc'], ['sku', 'asc']];
+
+        return $rows->sortBy($order)->values();
+    }
+
+    private function paginateClientRows(array $filters, bool $includeWithoutStock, ?int $page = null): LengthAwarePaginator
+    {
+        $rows = $this->clientRows($filters, $includeWithoutStock);
+        $page ??= LengthAwarePaginator::resolveCurrentPage('page');
         $perPage = $filters['per_page'];
 
         return new LengthAwarePaginator(
@@ -1049,11 +1102,12 @@ class StockOverviewBuilder
     {
         return $this->stockQuery($filters)
             ->getQuery()
-            ->join('items', 'stock_pallets.item_id', '=', 'items.id')
+            ->reorder()
+            ->joinSub(Item::query()->select(['id', 'sku']), 'items', 'stock_pallets.item_id', '=', 'items.id')
             ->selectRaw("'stock' as row_type")
             ->selectRaw('stock_pallets.id as row_id')
             ->selectRaw('0 as sort_group')
-            ->selectRaw("COALESCE(DATE_FORMAT(stock_pallets.received_at, '%Y-%m-%d'), '9999-12-31') as received_at_sort")
+            ->selectRaw("COALESCE(DATE(stock_pallets.received_at), '9999-12-31') as received_at_sort")
             ->selectRaw('items.sku as sku_sort')
             ->selectRaw("COALESCE(stock_pallets.lot, '') as lot_sort");
     }
@@ -1065,6 +1119,7 @@ class StockOverviewBuilder
     {
         return $this->withoutStockQuery($filters)
             ->getQuery()
+            ->reorder()
             ->selectRaw("'master_without_stock' as row_type")
             ->selectRaw('items.id as row_id')
             ->selectRaw('1 as sort_group')

@@ -17,6 +17,7 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
+use App\Support\OperationalTable;
 use App\Support\Stock\StockVariantCatalog;
 use App\Support\TransportMode;
 use App\Support\WmsNavigation;
@@ -28,10 +29,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GoodsDispatchController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
         $pendingRequests = MerchandiseRequest::query()
             ->with(['client', 'requestedBy', 'dispatch', 'openDispatch'])
@@ -45,15 +47,35 @@ class GoodsDispatchController extends Controller
             ->limit(8)
             ->get();
 
-        $dispatches = GoodsDispatch::query()
+        $clientId = $request->integer('client_id');
+        $search = trim((string) $request->string('search'));
+        $scope = GoodsDispatch::query()
             ->with(['client', 'creator', 'merchandiseRequest'])
-            ->latest('id')
-            ->paginate(12)
-            ->withQueryString();
+            ->when($clientId > 0, fn ($query) => $query->where('client_id', $clientId))
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->where('dispatch_number', 'like', '%'.$search.'%')
+                ->orWhereHas('merchandiseRequest', fn ($orders) => $orders
+                    ->whereColumn('merchandise_requests.client_id', 'goods_dispatches.client_id')
+                    ->where('delivery_reference', 'like', '%'.$search.'%'))))
+            ->latest('id');
+        $list = new OperationalTable($scope, $request, GoodsDispatch::statusOptions(), [
+            'date-desc' => ['Creación reciente', 'created_at', 'desc'],
+            'date-asc' => ['Creación antigua', 'created_at', 'asc'],
+            'reference' => ['Salida', 'dispatch_number', 'asc'],
+        ]);
+        if ($request->query('export') === 'csv') {
+            return $list->csv('salidas-filtradas.csv', ['Salida', 'Cliente', 'Fecha', 'Estado'],
+                fn (GoodsDispatch $row): array => [$row->dispatchNumber(), $row->client?->name, $row->created_at?->format('Y-m-d H:i'), $row->statusLabel()]);
+        }
 
         return view('dispatches.index', [
             'pendingRequests' => $pendingRequests,
-            'dispatches' => $dispatches,
+            'dispatches' => $list->query()->paginate(12)->withQueryString(),
+            'operationalTable' => $list,
+            'operationalCounts' => $list->counts(),
+            'filterClients' => Client::query()->orderBy('name')->get(['id', 'name']),
+            'filterClientId' => $clientId,
+            'filterSearch' => $search,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
