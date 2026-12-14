@@ -15,3 +15,13 @@ DEC-001. Identifica CASA (D:/dev/WMS_LARAVEL) o TRABAJO (C:/DEV/WMS_LARAVEL_PORT
 DEC-002. Continúa por el último control de U02.5, publica avances, actualiza ambos planes, memoria, registro y este informe. Reserva capacidad para el relevo y aplica 20/10/5 %. Verifica antes de contabilizar el cierre y deja un punto exacto de reanudación. Si queda incompleto, publícalo solo en desarrollo. No iniciar U03.1.
 
 DEC-003. Indica modelo y razonamiento adecuados en el siguiente encargo.
+
+## Control 2 · Rendimiento y laboratorio · 14/12/2026 · Almacén / TRABAJO
+
+MySQL Community 8.4.13 en localhost:33315. Regresión de Alertas, Trazabilidad y Hoy: 25 pruebas y 231 aserciones. Se verificaron permisos, paginación, prioridad, empresa, resolución, reconocimiento, silencio vigente y vencido y el estado de lectura independiente.
+
+Medición sintética con 12.000 eventos, 100 reglas, 25 clientes y 25 incidencias de entrada. Veinte repeticiones tras un calentamiento, sin red HTTP, renderizado ni navegador. Contador de stock: 900 pendientes, una consulta, p50 3,30 ms y p95 3,62 ms. Indicadores de Hoy: 8 consultas, p50 14,43 ms y p95 15,68 ms. Preparación del listado con 30 filas y 900 resultados totales: 11 consultas, p50 37,12 ms y p95 40,53 ms. Las relaciones de cliente, artículo y responsables se precargan por página. El filtro Pendientes de actuación omite la previsión de reglas. EXPLAIN del contador muestra recorrido completo de unas 12.040 filas estimadas; los índices existentes por cliente, prioridad y fecha son útiles para sus filtros, pero no cubren la condición global de resolución y silencio. Se mantiene el esquema dado el tiempo medido.
+
+Objetivos propuestos, sujetos a validación con volumen real y acuerdo operativo: p95 de hasta 25 ms para el contador, 100 ms para los indicadores de Hoy y 150 ms para preparar la página del listado al volumen ensayado. No son garantías de latencia HTTP. No se repitió el benchmark del buscador. El script de la medición queda en C:/DEV/WMS_LARAVEL_PORTATIL/tmp/U025-benchmark.php.
+
+Vite compiló 69 módulos. El laboratorio de revisión manual escucha en localhost:8025 con datos ficticios. Se solicitó comprobar escritorio y ventana estrecha, los enlaces de Hoy y los estados. Aplicar DEC-001, DEC-002 y DEC-003 del control 1.
