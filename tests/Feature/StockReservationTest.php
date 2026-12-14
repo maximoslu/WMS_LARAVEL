@@ -6,15 +6,18 @@ use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
-use App\Services\GoodsDispatches\StockDispatchAllocationService;
+use App\Models\Warehouse;
+use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockAvailability;
+use App\Services\Stock\StockBatchRelocationService;
 use App\Services\Stock\StockReservations;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -104,10 +107,11 @@ class StockReservationTest extends TestCase
         $this->assertSame(40, $prepared['prepared_reserved']);
         $this->assertSame(25, $prepared['available']);
 
-        DB::transaction(function () use ($dispatch, $actor): void {
-            app(StockDispatchAllocationService::class)->apply($dispatch, $actor);
-            $dispatch->update(['stock_applied_at' => now()]);
-        });
+        $dispatch->update(['status' => GoodsDispatch::STATUS_SENT]);
+        $workflow = app(GoodsDispatchWorkflowService::class);
+        $this->assertTrue($workflow->applyMissingStock($dispatch));
+        $this->assertFalse($workflow->applyMissingStock($dispatch));
+        $this->assertSame(1, $reservation->events()->where('event', 'consumed')->count());
         $this->assertSame(35, $reservation->fresh()->remaining_units);
         $this->assertSame(60, (int) $batch->fresh()->quantity_units);
         $this->assertSame('consumed', $reservation->events()->latest('id')->value('event'));
@@ -187,6 +191,40 @@ class StockReservationTest extends TestCase
         $this->assertSame(0, $entry->fresh()->remaining_units);
         $this->assertSame('released', $entry->events()->latest('id')->value('event'));
         $this->assertSame(100, (int) $batch->fresh()->quantity_units);
+    }
+
+    public function test_a_reserved_serialized_pallet_keeps_its_reservation_at_the_new_location(): void
+    {
+        [$order, $line, $batch, $actor] = $this->stockAndDemand();
+        $batch->update(['quantity_units' => 3, 'units_per_pallet' => 2, 'peak_1' => 1, 'serial_tracked' => true]);
+        $receiptId = DB::table('goods_receipts')->insertGetId([
+            'client_id' => $order->client_id, 'created_by' => $actor->id, 'status' => 'confirmed',
+        ]);
+        $receiptLineId = DB::table('goods_receipt_lines')->insertGetId([
+            'goods_receipt_id' => $receiptId, 'item_id' => $batch->item_id, 'quantity_units' => 3,
+        ]);
+        foreach (['01-A', '01-B', '01-C'] as $serial) {
+            DB::table('stock_serials')->insert([
+                'item_id' => $batch->item_id, 'stock_pallet_id' => $batch->id, 'goods_receipt_line_id' => $receiptLineId,
+                'number' => $serial, 'number_key' => hash('sha256', $serial),
+            ]);
+        }
+        $unit = app(LogisticUnits::class)->issue($batch->fresh(), 0, ['01-A', '01-B'], (string) Str::uuid(), $actor);
+        $entry = app(StockReservations::class)->revise($order, $line->id, $batch->id, 2, 'reserve-serials', $actor,
+            logisticUnitId: $unit->id, serials: ['01-A', '01-B']);
+        $warehouse = Warehouse::factory()->for($order->client)->create();
+        $destination = Location::factory()->for($warehouse)->create();
+
+        $result = DB::transaction(fn () => app(StockBatchRelocationService::class)->splitFullPallets($batch->id, [
+            ['location' => $destination, 'pallets' => 1, 'error_key' => 'destination',
+                'logistic_unit_codes' => [$unit->code], 'serial_numbers' => ['01-A', '01-B']],
+        ], $actor));
+        $relocated = $result['transfers'][0]['stock_pallet'];
+        $this->assertSame($relocated->id, $entry->fresh()->stock_pallet_id);
+        $this->assertSame(['01-A', '01-B'], $relocated->serialNumbers());
+        $this->assertSame(['01-C'], $batch->fresh()->serialNumbers());
+        $this->assertSame(2, $entry->fresh()->remaining_units);
+        $this->assertSame(3, (int) StockPallet::query()->where('item_id', $batch->item_id)->sum('quantity_units'));
     }
 
     private function stockAndDemand(): array

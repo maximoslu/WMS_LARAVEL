@@ -49,3 +49,13 @@ El control 4 quedó en 678a1b3. El build Vite compiló 69 módulos. Se interrump
 DEC-001. Coteja CASA o TRABAJO, main, Forge y los pendientes ajenos. Continúa desde este control de codex/ubika-u03-5. Primera acción exacta: construir Vite y lanzar la suite SQLite y la regresión MySQL sobre la versión corregida, con directorios de almacenamiento separados. Probar concurrencia tras terminar la regresión MySQL.
 
 DEC-002. Publica el resultado y revisa la trazabilidad de los cambios antes de integrar. Actualiza el resumen compartido. Avance formal 18/91, U03 4/6, saldo no visible.
+
+## Control 6 · Reintento concurrente con lectura actual · 14/12/2026 19:23 Madrid · Almacén / CASA
+
+El árbol publicado 98eef66 superó suite general SQLite 1.108/7.964 y Vite 69 módulos. MySQL 298 pruebas correctas y 2.477 aserciones; el único fallo fue el trigger del fixture StockImportTest que usa sintaxis de SQLite, ya registrado en U03.4. El primer escenario concurrente concedió una única reserva para dos pedidos. El reintento concurrente leyó el evento confirmado, pero la relación se resolvió dentro de una instantánea MySQL anterior al commit. En este control tanto el evento como su reserva se leen bajo bloqueo. El ejecutable de concurrencia ahora devuelve un código real de fallo si encuentra una excepción.
+
+También se igualó la cifra de unidades disponibles del selector de artículos y analítica con Stock y trazabilidad, y se añadió una comprobación de carga registrada antes de cancelar una expedición en los clientes activados. Las pruebas focalizadas pasan 10/46. Acreditan reubicación con matrícula y series, reserva dividida y ajuste de stock repetido por el punto de entrada existente. El árbol cambia en StockReservations, GoodsDispatchWorkflowService, StockVariantCatalog, ClientInventoryAnalyticsService, la vista de reservas y los dos archivos de pruebas. Requiere repetir build, suite y regresión MySQL en el árbol final. La regresión MySQL excluirá el fixture SQL exclusivo de SQLite, que sí se ejecuta en la suite general.
+
+DEC-001. Recupera este control desde codex/ubika-u03-5 y coteja carpeta, GitHub y Forge. Primera acción exacta: verificar ambos escenarios de concurrencia con dos procesos y repetir las dos suites sobre este árbol. Main f604da8 y Forge 85755153.
+
+DEC-002. Publica el siguiente control antes de integrar, con cifras y revisión del diff. Avance formal 18/91, U03 4/6, saldo no visible.

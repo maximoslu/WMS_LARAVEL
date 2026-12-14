@@ -24,6 +24,10 @@ $root = dirname(__DIR__, 2);
 require $root.'/vendor/autoload.php';
 $app = require $root.'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+set_exception_handler(static function (Throwable $exception): never {
+    fwrite(STDERR, $exception::class.': '.$exception->getMessage().PHP_EOL);
+    exit(1);
+});
 
 if (($argv[1] ?? null) === 'worker') {
     [, , $orderId, $lineId, $batchId, $actorId, $operationKey, $hold] = $argv;

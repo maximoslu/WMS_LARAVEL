@@ -5,6 +5,7 @@ namespace App\Services\Traceability;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\StockPallet;
+use App\Services\Stock\StockAvailability;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -69,11 +70,17 @@ class ClientInventoryAnalyticsService
             ->when($category !== null, fn ($query) => $query->where('stock_category', $category))
             ->when(filled($lot), fn ($query) => $query->where('lot', $lot))
             ->when($warehouseId !== null, fn ($query) => $query->whereHas('location', fn ($locationQuery) => $locationQuery->where('warehouse_id', $warehouseId)));
+        $availableUnits = 0;
+        $reservedUnits = 0;
+        $availability = app(StockAvailability::class);
+        (clone $stock)->with('item')->chunkById(500, function ($batches) use ($availability, &$availableUnits, &$reservedUnits): void {
+            $balances = $availability->forBatches($batches);
+            $availableUnits += (int) $balances->sum('available');
+            $reservedUnits += (int) $balances->sum('reserved');
+        });
         $stockSummary = [
-            'available_units' => (int) (clone $stock)
-                ->where('status', StockPallet::STATUS_AVAILABLE)
-                ->where('stock_category', StockPallet::CATEGORY_IN_USE)
-                ->sum('quantity_units'),
+            'available_units' => $availableUnits,
+            'reserved_units' => $reservedUnits,
             'blocked_units' => (int) (clone $stock)
                 ->where(fn ($query) => $query->where('status', StockPallet::STATUS_BLOCKED)->orWhere('stock_category', StockPallet::CATEGORY_BLOCKED))
                 ->sum('quantity_units'),

@@ -57,7 +57,7 @@ final class StockReservations
                     $this->invalid('La clave de operación ya se utilizó con otros datos.');
                 }
 
-                return $previous->reservation;
+                return $previous->reservation()->lockForUpdate()->firstOrFail();
             }
 
             $line = $order->lines()->lockForUpdate()->findOrFail($lineId);
@@ -470,6 +470,14 @@ final class StockReservations
             ->contains(fn (GoodsDispatchLine $line): bool => $line->hasActualLoadedQuantity());
     }
 
+    public function matchesBatch(MerchandiseRequestLine $line, StockPallet $batch): bool
+    {
+        $lot = LotNormalizer::normalize($line->lot);
+
+        return (int) $line->item_id === (int) $batch->item_id
+            && ($lot === $batch->lot || ($lot === LotNormalizer::NO_LOT && $line->stock_pallet_id === null));
+    }
+
     private function validateOrder(
         MerchandiseRequest $order,
         MerchandiseRequestLine $line,
@@ -489,8 +497,7 @@ final class StockReservations
         if ($order->client->stock_reservations_enabled_at === null) {
             $this->invalid('Las reservas todavía no están activadas para este cliente.');
         }
-        if ((int) $line->item_id !== (int) $batch->item_id
-            || (filled($line->lot) && LotNormalizer::normalize($line->lot) !== $batch->lot)) {
+        if (! $this->matchesBatch($line, $batch)) {
             $this->invalid('El artículo y el lote deben corresponder a la línea del pedido.');
         }
 
@@ -534,7 +541,7 @@ final class StockReservations
         }
 
         if (! $batch->serial_tracked || count($serials) !== $quantity
-            || array_diff($serialKeys, $this->serialKeys($batch->serialNumbers())) !== []
+            || array_diff($serialKeys, $this->serialKeys(DB::table('stock_serials')->where('stock_pallet_id', $batch->id)->lockForUpdate()->pluck('number')->all())) !== []
             || $other->contains(fn (StockReservation $entry): bool => array_intersect($serialKeys, $this->serialKeys($entry->serials ?? [])) !== [])) {
             $this->invalid('Selecciona un número de serie libre de la partida por unidad reservada.');
         }

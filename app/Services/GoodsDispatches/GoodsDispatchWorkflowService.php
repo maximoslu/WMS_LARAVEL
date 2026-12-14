@@ -713,6 +713,12 @@ class GoodsDispatchWorkflowService
             ]);
         }
 
+        if ($newStatus === GoodsDispatch::STATUS_CANCELLED && $dispatch->client->stock_reservations_enabled_at !== null
+            && ($dispatch->hasStockApplied() || $dispatch->lines->contains(fn (GoodsDispatchLine $line): bool => $line->hasActualLoadedQuantity()))) {
+            throw ValidationException::withMessages([
+                'status' => 'Revisa la carga registrada antes de cancelar una expedición.',
+            ]);
+        }
         if (in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
             if (! $dispatch->hasConfirmedLoading()) {
                 throw ValidationException::withMessages([

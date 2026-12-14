@@ -7,7 +7,7 @@
                 $entries = $reservations->get($line->id, collect());
                 $choices = $reservationBatches->get($line->item_id, collect())
                     ->filter(fn ($batch) => $batchAvailability[$batch->id]['available'] > 0
-                        && (! filled($line->lot) || $line->lot === $batch->lot));
+                        && app(\App\Services\Stock\StockReservations::class)->matchesBatch($line, $batch));
             @endphp
             @if ($entries->isNotEmpty() || ($canReserve && $choices->isNotEmpty()))
                 <div class="order-meta-item">

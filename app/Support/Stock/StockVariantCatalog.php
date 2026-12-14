@@ -5,11 +5,15 @@ namespace App\Support\Stock;
 use App\Models\Item;
 use App\Models\StockPallet;
 use App\Services\Search\SearchTerm;
+use App\Services\Stock\StockAvailability;
 use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class StockVariantCatalog
 {
+    public function __construct(private readonly StockAvailability $availability) {}
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -66,8 +70,11 @@ class StockVariantCatalog
             ->limit(max($limit, 15))
             ->get();
 
+        $batches = $items->flatMap(fn (Item $item) => $item->stockPallets
+            ->each(fn (StockPallet $batch) => $batch->setRelation('item', $item)));
+        $balances = $this->availability->forBatches($batches);
         $variants = $items
-            ->flatMap(fn (Item $item) => $this->variantsForItem($item, $requireAvailableStock))
+            ->flatMap(fn (Item $item) => $this->variantsForItem($item, $balances, $requireAvailableStock))
             ->values()
             ->all();
 
@@ -125,12 +132,16 @@ class StockVariantCatalog
             ->keyBy('id');
 
         $stockPallets = StockPallet::query()
+            ->with('item')
+            ->when($clientId !== null, fn (Builder $builder) => $builder->where('client_id', $clientId))
             ->whereIn('id', $stockPalletIds)
             ->get()
             ->keyBy('id');
 
+        $balances = $this->availability->forBatches($stockPallets);
+
         return $rows
-            ->map(function (array $payload) use ($items, $stockPallets): ?array {
+            ->map(function (array $payload) use ($items, $stockPallets, $balances): ?array {
                 $itemId = (int) ($payload['item_id'] ?? 0);
                 $item = $items->get($itemId);
 
@@ -150,9 +161,14 @@ class StockVariantCatalog
                 $quantity = (int) ($payload['quantity'] ?? 0);
                 $stockPallet = $stockPalletId !== null ? $stockPallets->get($stockPalletId) : null;
 
+                if ($stockPallet !== null && (int) $stockPallet->item_id !== (int) $item->id) {
+                    return null;
+                }
+                $balance = $balances->get($stockPalletId);
+
                 $variant = match (true) {
-                    $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0))),
-                    $lineType === WmsLineType::PALLET && $stockPallet instanceof StockPallet => $this->buildPalletVariant($item, $stockPallet),
+                    $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0)), $balance),
+                    $lineType === WmsLineType::PALLET && $stockPallet instanceof StockPallet => $this->buildPalletVariant($item, $stockPallet, $balance),
                     default => $this->buildFallbackVariant($item),
                 };
 
@@ -179,18 +195,20 @@ class StockVariantCatalog
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function variantsForItem(Item $item, bool $requireAvailableStock = false): array
+    private function variantsForItem(Item $item, Collection $balances, bool $requireAvailableStock): array
     {
         $variants = collect();
-        $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => $this->batchHasAvailableVariants($stockPallet));
+        $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => $this->batchHasAvailableVariants($stockPallet)
+            && (! $requireAvailableStock || $balances[$stockPallet->id]['available'] > 0));
 
         if ($availableBatches->isEmpty()) {
             return $requireAvailableStock ? [] : [$this->buildFallbackVariant($item)];
         }
 
         foreach ($availableBatches as $stockPallet) {
+            $balance = $balances[$stockPallet->id];
             if ((int) $stockPallet->full_pallets > 0) {
-                $variants->push($this->buildPalletVariant($item, $stockPallet));
+                $variants->push($this->buildPalletVariant($item, $stockPallet, $balance));
             }
 
             foreach (range(1, StockPallet::MAX_PEAK_COLUMNS) as $peakIndex) {
@@ -200,7 +218,7 @@ class StockVariantCatalog
                     continue;
                 }
 
-                $variants->push($this->buildPeakVariant($item, $stockPallet, $peakIndex, $peakUnits));
+                $variants->push($this->buildPeakVariant($item, $stockPallet, $peakIndex, $peakUnits, $balance));
             }
         }
 
@@ -257,7 +275,7 @@ class StockVariantCatalog
     /**
      * @return array<string, mixed>
      */
-    private function buildPalletVariant(Item $item, StockPallet $stockPallet): array
+    private function buildPalletVariant(Item $item, StockPallet $stockPallet, array $balance): array
     {
         $availablePallets = max(0, (int) $stockPallet->full_pallets);
         $availablePeaks = $this->countAvailablePeaks($stockPallet);
@@ -283,6 +301,8 @@ class StockVariantCatalog
             'units_per_pallet' => $unitsPerPallet,
             'units_per_peak' => null,
             'available_pallets' => $availablePallets,
+            'available_units' => $balance['available'],
+            'reserved_units' => $balance['reserved'],
             'available_peaks' => $availablePeaks,
             'quantity_min' => 1,
             'quantity_max' => $availablePallets > 0 ? $availablePallets : null,
@@ -291,8 +311,9 @@ class StockVariantCatalog
                 $unitsPerPallet > 0
                     ? number_format($unitsPerPallet, 0, ',', '.').' uds/pallet reales'
                     : 'Sin uds/pallet reales registradas',
-                $availablePallets > 0 ? number_format($availablePallets, 0, ',', '.').' pallets disponibles' : null,
+                $availablePallets > 0 ? number_format($availablePallets, 0, ',', '.').' palés físicos' : null,
                 $availablePeaks > 0 ? number_format($availablePeaks, 0, ',', '.').' picos' : null,
+                number_format($balance['available'], 0, ',', '.').' uds disponibles',
                 $location ? 'Ubicación '.$location : null,
             ]),
             'label' => $item->sku.' · '.$item->description,
@@ -304,7 +325,7 @@ class StockVariantCatalog
     /**
      * @return array<string, mixed>|null
      */
-    private function buildPeakVariant(Item $item, StockPallet $stockPallet, int $peakIndex, int $peakUnits): ?array
+    private function buildPeakVariant(Item $item, StockPallet $stockPallet, int $peakIndex, int $peakUnits, array $balance): ?array
     {
         if ($peakUnits <= 0) {
             return null;
@@ -333,14 +354,17 @@ class StockVariantCatalog
             'units_per_pallet' => max(0, (int) $stockPallet->units_per_pallet),
             'units_per_peak' => $peakUnits,
             'available_pallets' => $availablePallets,
+            'available_units' => $balance['available'],
+            'reserved_units' => $balance['reserved'],
             'available_peaks' => $availablePeaks,
             'quantity_min' => 1,
             'quantity_max' => 1,
             'meta' => $this->metaString([
                 'Lote '.$lot,
                 'Pico '.$peakIndex.' · '.number_format($peakUnits, 0, ',', '.').' uds',
-                $availablePallets > 0 ? number_format($availablePallets, 0, ',', '.').' pallets disponibles' : null,
+                $availablePallets > 0 ? number_format($availablePallets, 0, ',', '.').' palés físicos' : null,
                 $availablePeaks > 0 ? number_format($availablePeaks, 0, ',', '.').' picos' : null,
+                number_format($balance['available'], 0, ',', '.').' uds disponibles',
                 $location ? 'Ubicación '.$location : null,
             ]),
             'label' => $item->sku.' · '.$item->description,
