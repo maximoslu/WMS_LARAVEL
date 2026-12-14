@@ -9,6 +9,7 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Locations\LocationIntegrityService;
+use App\Services\Stock\StockAvailability;
 use App\Support\Locations\LocationCode;
 use App\Support\Warehouses\WarehouseCode;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,6 +21,7 @@ class StockOverviewBuilder
 {
     public function __construct(
         private readonly LocationIntegrityService $locationIntegrity,
+        private readonly StockAvailability $availability,
     ) {}
 
     /**
@@ -169,7 +171,7 @@ class StockOverviewBuilder
             'is_client' => $normalized['is_client'],
         ];
 
-        $stockRows = $this->stockQuery($baseFilters, includeDeficits: false)
+        $batches = $this->stockQuery($baseFilters, includeDeficits: false)
             ->when($normalized['warehouse_id'] !== null, function (Builder $query) use ($normalized): void {
                 $query->whereHas(
                     'location',
@@ -183,8 +185,8 @@ class StockOverviewBuilder
                     fn (Builder $itemQuery) => $itemQuery->where('active', $normalized['item_state'] === 'active')
                 );
             })
-            ->get()
-            ->map(fn (StockPallet $pallet): array => $this->buildStockRow($pallet));
+            ->get();
+        $stockRows = $this->buildStockRows($batches);
 
         $zeroRows = collect();
 
@@ -494,7 +496,14 @@ class StockOverviewBuilder
     /**
      * @return array<string, mixed>
      */
-    private function buildStockRow(StockPallet $pallet): array
+    private function buildStockRows(Collection $batches): Collection
+    {
+        $balances = $this->availability->forBatches($batches);
+
+        return $batches->map(fn (StockPallet $pallet): array => $this->buildStockRow($pallet, $balances[$pallet->id]));
+    }
+
+    private function buildStockRow(StockPallet $pallet, array $balance): array
     {
         $item = $pallet->item;
         $defaultLocation = $item?->defaultLocation;
@@ -530,6 +539,9 @@ class StockOverviewBuilder
             'location_label' => $this->locationLabel($pallet) ?: 'Sin ubicacion',
             'default_location_label' => $this->defaultLocationLabel($defaultLocation),
             'quantity_units' => (int) $pallet->quantity_units,
+            'reserved_units' => $balance['reserved'],
+            'available_units' => $balance['available'],
+            'prepared_units' => $balance['prepared'],
             'has_deficit' => (int) $pallet->quantity_units < 0,
             'units_per_pallet' => $pallet->units_per_pallet !== null
                 ? (int) $pallet->units_per_pallet
@@ -788,9 +800,9 @@ class StockOverviewBuilder
             page: $page,
         );
 
-        return $paginator
-            ->appends($this->paginationQuery($filters))
-            ->through(fn (StockPallet $pallet): array => $this->buildStockRow($pallet));
+        $paginator->setCollection($this->buildStockRows($paginator->getCollection()));
+
+        return $paginator->appends($this->paginationQuery($filters));
     }
 
     /**
@@ -848,11 +860,11 @@ class StockOverviewBuilder
             ->pluck('row_id')
             ->map(fn ($id) => (int) $id)
             ->all();
-        $stockRows = StockPallet::query()
+        $batches = StockPallet::query()
             ->with(['client', 'item.client', 'item.defaultLocation.warehouse', 'location.warehouse'])
             ->whereIn('id', $stockIds)
-            ->get()
-            ->keyBy('id');
+            ->get();
+        $stockRows = $this->buildStockRows($batches)->keyBy('id');
         $withoutStockRows = Item::query()
             ->with(['client', 'defaultLocation.warehouse'])
             ->whereIn('id', $withoutStockIds)
@@ -860,9 +872,7 @@ class StockOverviewBuilder
             ->keyBy('id');
         $items = $rowsPage->map(function (object $row) use ($stockRows, $withoutStockRows): ?array {
             if ($row->row_type === 'stock') {
-                $pallet = $stockRows->get((int) $row->row_id);
-
-                return $pallet ? $this->buildStockRow($pallet) : null;
+                return $stockRows->get((int) $row->row_id);
             }
 
             $item = $withoutStockRows->get((int) $row->row_id);
@@ -891,9 +901,7 @@ class StockOverviewBuilder
      */
     private function clientRows(array $filters, bool $includeWithoutStock): Collection
     {
-        $stockRows = $this->stockQuery($filters)
-            ->get()
-            ->map(fn (StockPallet $pallet): array => $this->buildStockRow($pallet))
+        $stockRows = $this->buildStockRows($this->stockQuery($filters)->get())
             ->groupBy(fn (array $row): string => $row['item_id'].'|'.($row['lot'] ?? '').'|'.$row['stock_category'])
             ->map(fn (Collection $group): array => $this->aggregateClientRows($group));
 
@@ -953,6 +961,9 @@ class StockOverviewBuilder
         return array_replace($first, [
             'id' => 'client-'.$first['item_id'].'-'.substr(sha1(($first['lot'] ?? '').'|'.$first['stock_category']), 0, 10),
             'quantity_units' => (int) $rows->sum('quantity_units'),
+            'reserved_units' => (int) $rows->sum('reserved_units'),
+            'available_units' => (int) $rows->sum('available_units'),
+            'prepared_units' => (int) $rows->sum('prepared_units'),
             'has_deficit' => $rows->contains(fn (array $row): bool => $row['has_deficit']),
             'full_pallets' => (int) $rows->sum('full_pallets'),
             'peaks_count' => (int) $rows->sum('peaks_count'),

@@ -12,12 +12,15 @@ use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
+use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
+use App\Services\Stock\StockAvailability;
 use App\Support\MerchandiseRequestDetail;
 use App\Support\OperationalTable;
 use App\Support\Stock\LotNormalizer;
@@ -469,6 +472,22 @@ class MerchandiseRequestController extends Controller
             && $user->canAccessRole(Role::ALMACEN)
             && $this->canAcceptInternalLines($merchandiseRequest);
         $canEditDraft = $this->canAccessDraft($user, $merchandiseRequest);
+        $internal = $user->canAccessRole(Role::ALMACEN);
+        $canReserve = $internal && $merchandiseRequest->client->stock_reservations_enabled_at !== null
+            && in_array($merchandiseRequest->status, [
+                MerchandiseRequest::STATUS_PENDING, MerchandiseRequest::STATUS_PREPARING, MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
+            ], true);
+        $reservations = StockReservation::query()->where('client_id', $merchandiseRequest->client_id)
+            ->where('merchandise_request_id', $merchandiseRequest->id)
+            ->when($internal, fn (Builder $query) => $query->with(['batch.location', 'events' => fn ($events) => $events->latest('id')]))
+            ->when(! $internal, fn (Builder $query) => $query->active())
+            ->orderBy('id')->get()->groupBy('merchandise_request_line_id');
+        $batches = $canReserve
+            ? StockPallet::query()->where('client_id', $merchandiseRequest->client_id)
+                ->whereIn('item_id', $merchandiseRequest->lines->pluck('item_id'))
+                ->withPhysicalStock()->with(['item', 'location', 'logisticUnits' => fn ($query) => $query->inStock()])
+                ->orderBy('lot')->orderBy('id')->get()
+            : collect();
 
         return view('merchandise-requests.show', [
             'merchandiseRequest' => $merchandiseRequest,
@@ -476,6 +495,10 @@ class MerchandiseRequestController extends Controller
             'detail' => $detail->build($merchandiseRequest, $user->canAccessRole(Role::ALMACEN)),
             'canCancel' => $user->hasRole(Role::CLIENTE) && $cancellationService->canCancel($merchandiseRequest),
             'canAddInternalLine' => $canAddInternalLine,
+            'canReserve' => $canReserve,
+            'reservations' => $reservations,
+            'reservationBatches' => $batches->groupBy('item_id'),
+            'batchAvailability' => app(StockAvailability::class)->forBatches($batches),
             'canEditDraft' => $canEditDraft,
             'selectedItems' => $canAddInternalLine
                 ? app(StockVariantCatalog::class)->hydrateSelections(old('lines', []), (int) $merchandiseRequest->client_id)
@@ -652,6 +675,7 @@ class MerchandiseRequestController extends Controller
                             ]);
                         }
 
+                        $this->assertReservationFits($line, 0);
                         $line->delete();
                         $dispatchLine?->delete();
                         $updates['removed_count'] = ($updates['removed_count'] ?? 0) + 1;
@@ -676,6 +700,7 @@ class MerchandiseRequestController extends Controller
                         ]);
                     }
 
+                    $this->assertReservationFits($line, $requestedUnits);
                     $line->update([
                         'requested_pallets' => $line->isPalletLine() ? $quantity : 0,
                         'requested_peaks' => $line->isPeakLine() ? $quantity : 0,
@@ -929,5 +954,15 @@ class MerchandiseRequestController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    private function assertReservationFits(MerchandiseRequestLine $line, int $quantity): void
+    {
+        $reserved = (int) StockReservation::query()->active()->where('merchandise_request_line_id', $line->id)->sum('remaining_units');
+        if ($reserved > $quantity) {
+            throw ValidationException::withMessages([
+                'lines' => 'Libera las unidades reservadas antes de reducir o eliminar esta línea.',
+            ]);
+        }
     }
 }

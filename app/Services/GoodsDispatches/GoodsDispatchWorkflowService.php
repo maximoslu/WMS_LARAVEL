@@ -14,6 +14,7 @@ use App\Services\Inventory\InventoryMovementService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
@@ -63,11 +64,17 @@ class GoodsDispatchWorkflowService
         $dispatch->loadMissing(['lines.allocations', 'merchandiseRequest']);
 
         DB::transaction(function () use ($dispatch, $linePayload, $user): void {
+            $this->lockOrder($dispatch);
             $correlationId = $this->audit->correlationId();
             $dispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            $batchIds = collect($linePayload)->flatMap(fn (array $line) => [
+                $line['stock_pallet_id'] ?? null, ...array_column($line['allocations'] ?? [], 'stock_pallet_id'),
+            ])->filter()->unique()->values()->all();
+            StockPallet::query()->where('client_id', $dispatch->client_id)->whereKey($batchIds)
+                ->orderBy('id')->lockForUpdate()->get(['id']);
             $dispatch->load(['lines.allocations', 'merchandiseRequest']);
 
             $isCorrection = $dispatch->status === GoodsDispatch::STATUS_SENT;
@@ -84,6 +91,7 @@ class GoodsDispatchWorkflowService
 
             if ($isCorrection) {
                 $this->reverseAppliedDispatchStock($dispatch, $user, $correlationId);
+                app(StockReservations::class)->restoreDispatch($dispatch, $user);
             } elseif ($dispatch->hasStockApplied() || $dispatch->status === GoodsDispatch::STATUS_COMPLETED) {
                 throw ValidationException::withMessages([
                     'dispatch' => 'La carga de una salida enviada o completada no se puede modificar.',
@@ -196,8 +204,15 @@ class GoodsDispatchWorkflowService
                 ]);
             }
 
+            if (! $isCorrection) {
+                app(StockReservations::class)->assertPreparation($dispatch, $batchIds);
+            }
+
             if ($isCorrection) {
                 $this->stockAllocationService->apply($dispatch->fresh(), $user, $correlationId);
+                if ($dispatch->merchandiseRequest?->status === MerchandiseRequest::STATUS_SENT) {
+                    app(StockReservations::class)->releaseOrder($dispatch->merchandiseRequest, $user, 'Rectificación de salida de pedido cerrado');
+                }
                 $dispatch->update([
                     'stock_applied_at' => now(),
                     'stock_applied_by' => $user->id,
@@ -355,6 +370,7 @@ class GoodsDispatchWorkflowService
         $issuedDocument = null;
         try {
             $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $correlationId, &$issuedDocument): array {
+                $this->lockOrder($dispatch);
                 $lockedDispatch = GoodsDispatch::query()
                     ->whereKey($dispatch->id)
                     ->lockForUpdate()
@@ -492,6 +508,14 @@ class GoodsDispatchWorkflowService
 
                 if ($requestPayload !== []) {
                     $merchandiseRequest->update($requestPayload);
+
+                    if (in_array($merchandiseRequest->status, [
+                        MerchandiseRequest::STATUS_SENT, MerchandiseRequest::STATUS_COMPLETED, MerchandiseRequest::STATUS_CANCELLED,
+                    ], true)) {
+                        app(StockReservations::class)->releaseOrder(
+                            $merchandiseRequest, $user, $remainderCloseReason ?: 'Cierre del pedido',
+                        );
+                    }
                 }
 
                 $this->audit->record(
@@ -533,6 +557,7 @@ class GoodsDispatchWorkflowService
     public function applyMissingStock(GoodsDispatch $dispatch): bool
     {
         return DB::transaction(function () use ($dispatch): bool {
+            $this->lockOrder($dispatch);
             $correlationId = $this->audit->correlationId();
             $lockedDispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
@@ -577,6 +602,7 @@ class GoodsDispatchWorkflowService
     public function repairWarehouseStock(GoodsDispatch $dispatch): bool
     {
         return DB::transaction(function () use ($dispatch): bool {
+            $this->lockOrder($dispatch);
             $correlationId = $this->audit->correlationId();
             $lockedDispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
@@ -664,6 +690,13 @@ class GoodsDispatchWorkflowService
         }
     }
 
+    private function lockOrder(GoodsDispatch $dispatch): void
+    {
+        if ($dispatch->merchandise_request_id !== null) {
+            MerchandiseRequest::query()->lockForUpdate()->findOrFail($dispatch->merchandise_request_id);
+        }
+    }
+
     private function guardStatusTransition(GoodsDispatch $dispatch, string $newStatus): void
     {
         $allowedTransitions = [
@@ -680,6 +713,12 @@ class GoodsDispatchWorkflowService
             ]);
         }
 
+        if ($newStatus === GoodsDispatch::STATUS_CANCELLED && $dispatch->client->stock_reservations_enabled_at !== null
+            && ($dispatch->hasStockApplied() || $dispatch->lines->contains(fn (GoodsDispatchLine $line): bool => $line->hasActualLoadedQuantity()))) {
+            throw ValidationException::withMessages([
+                'status' => 'Revisa la carga registrada antes de cancelar una expedición.',
+            ]);
+        }
         if (in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
             if (! $dispatch->hasConfirmedLoading()) {
                 throw ValidationException::withMessages([

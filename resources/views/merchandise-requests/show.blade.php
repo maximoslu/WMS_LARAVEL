@@ -190,6 +190,7 @@
         @endif
 
         @include('merchandise-requests.operational-summary')
+        @include('merchandise-requests.reservations')
 
         <section class="surface-card compact-card order-prep-card" data-order-preparation-section aria-labelledby="order-lines-title">
             <div class="order-prep-head">

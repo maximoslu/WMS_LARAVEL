@@ -366,6 +366,8 @@ class LotCanonicalizationService
             return ['deleted' => 0, 'target_id' => (int) $target->id];
         }
 
+        app(StockReservations::class)->assertDeletable($duplicateIds);
+
         foreach (['merchandise_request_lines', 'goods_dispatch_lines', 'goods_dispatch_line_allocations', 'inventory_movements'] as $table) {
             if (Schema::hasTable($table) && Schema::hasColumn($table, 'stock_pallet_id')) {
                 $this->db->table($table)

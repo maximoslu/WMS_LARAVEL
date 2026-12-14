@@ -169,7 +169,7 @@ class StockRelocationController extends Controller
                     ];
                 })
                 ->all();
-            $split = $this->relocations->splitFullPallets($request->stockPalletId(), $allocations);
+            $split = $this->relocations->splitFullPallets($request->stockPalletId(), $allocations, $request->user());
             $correlationId = $this->audit->correlationId();
             $source = $split['source'];
 

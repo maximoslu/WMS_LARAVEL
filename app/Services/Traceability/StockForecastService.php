@@ -7,6 +7,8 @@ use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\StockPallet;
+use App\Models\StockReservation;
+use App\Services\Stock\StockAvailability;
 use Illuminate\Support\Carbon;
 
 class StockForecastService
@@ -36,10 +38,23 @@ class StockForecastService
                 ->where('stock_category', '!=', StockPallet::CATEGORY_OBSOLETE);
         }
 
-        $availableUnits = (int) (clone $availableQuery)->sum('quantity_units');
+        $batches = $availableQuery->with('item')->get();
+        $balances = app(StockAvailability::class)->forBatches($batches);
+        $availableUnits = (int) $balances->sum('available');
+        $availableUnits += (int) $batches->sum(function (StockPallet $batch) use ($includeBlocked, $includeObsolete): int {
+            $blocked = $batch->status === StockPallet::STATUS_BLOCKED || $batch->stock_category === StockPallet::CATEGORY_BLOCKED;
+            $obsolete = $batch->status === StockPallet::STATUS_OBSOLETE || $batch->stock_category === StockPallet::CATEGORY_OBSOLETE;
+
+            return ($includeBlocked && $blocked) || ($includeObsolete && $obsolete) ? max(0, (int) $batch->quantity_units) : 0;
+        });
         $availablePallets = (float) (clone $availableQuery)->sum('warehouse_pallets');
         $pendingDemand = $this->pendingDemandUnits($item);
-        $netAvailable = max(0, $availableUnits - $pendingDemand - $safetyStockUnits);
+        $coveredDemand = (int) StockReservation::query()->active()
+            ->whereIn('stock_pallet_id', $balances->filter(fn (array $balance) => $balance['eligible'] > 0)->keys())
+            ->whereHas('reservationOrder', fn ($query) => $query->whereIn('status', [
+                MerchandiseRequest::STATUS_PENDING, MerchandiseRequest::STATUS_PREPARING,
+            ]))->sum('remaining_units');
+        $netAvailable = max(0, $availableUnits - max(0, $pendingDemand - $coveredDemand) - $safetyStockUnits);
         $since = now()->subDays(90)->startOfDay();
         $daily = InventoryMovement::query()
             ->where('client_id', $item->client_id)

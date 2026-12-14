@@ -22,7 +22,9 @@
     </section>
 
     @if ($trace)
-        @php($integrityLabel = ['complete' => 'Completa', 'partial' => 'Parcial', 'inconsistent' => 'Inconsistente'][$trace['integrity']])
+        @php
+            $integrityLabel = ['complete' => 'Completa', 'partial' => 'Parcial', 'inconsistent' => 'Inconsistente'][$trace['integrity']];
+        @endphp
         <section class="surface-card ops-page-header page-header-compact compact-card traceability-lot-header">
             <div class="app-copy"><span class="status-chip small-badge badge-compact trace-status--{{ $trace['integrity'] }}">{{ $integrityLabel }}</span><h1 class="ops-page-title page-title-compact">Lote {{ $trace['lot'] }}</h1><p>{{ number_format($trace['current_units'], 0, ',', '.') }} unidades · {{ number_format($trace['current_pallets'], 2, ',', '.') }} pallets actuales</p></div>
         </section>
@@ -65,11 +67,15 @@
                     </thead>
                     <tbody>
                         @forelse ($trace['stock'] as $batch)
-                            @php($composition = $trace['stock_composition'][$batch->id])
+                            @php
+                                $composition = $trace['stock_composition'][$batch->id];
+                                $balance = $trace['availability'][$batch->id];
+                            @endphp
                             <tr>
                                 <td>
                                     <strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }} · Partida {{ $composition->batchId }}</small>
                                     <x-shelf-life :dates="$batch->shelf_life" />
+                                    <x-stock-availability :reserved="$balance['reserved']" :available="$balance['available']" :prepared="$balance['prepared']" />
                                     <x-stock-serials :numbers="$batch->serialNumbers()" />
                                     <small><a href="{{ route('stock.logistic-units.index', $batch) }}">Matrículas de partida</a></small>
                                 </td>
