@@ -1,8 +1,14 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
+## U03.3 · Desplegada y verificada técnicamente · 14/12/2026
+
+Avance vigente 17/91 tareas (18,68 %). U03 3/6. U02.5 conserva la aceptación productiva pendiente.
+
+Main `ce805f1`, Forge `85723594`, diagnóstico `15442321`. Suite general 1.095 pruebas y 7.870 aserciones. [Informe vivo y relevo de U03.3](UBIKA_U03_3_CONTROLES_FISICOS.md).
+
 ## U03.2 · Completada y desplegada · 14/12/2026
 
-Avance vigente: 16/91 tareas (17,58 %). U03: 2/6. U02.5 conserva la aceptación productiva pendiente.
+Avance al cierre de U03.2 16/91 tareas (17,58 %). U03 2/6.
 
 Main `e8b6183`, Forge `85718043`. MySQL aislado 65 pruebas y 733 aserciones. Suite general 1.092 pruebas y 7.809 aserciones. [Informe vivo y relevo de U03.2](UBIKA_U03_2_CATALOGO.md)
 
@@ -159,8 +165,8 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 - [x] **U03.1.** Definir la relación entre partidas agregadas actuales y unidades logísticas individuales. Diseñar migraciones compatibles y un procedimiento de conversión que mantenga los saldos.
 - [x] **U03.2.** Ampliar artículos con códigos alternativos/EAN, embalajes, unidad/caja/palé, pesos, medidas, familia y requisitos opcionales. Conservar la conversión usada en documentos históricos.
-- [ ] **U03.3.** Añadir caducidad y consumo preferente donde apliquen, requisitos de vida útil y número de serie opcional. Resolver fechas desconocidas y lotes compartidos entre ubicaciones sin inventar información.
-  - En desarrollo para Administración / TRABAJO. [Informe vivo y validaciones](UBIKA_U03_3_CONTROLES_FISICOS.md).
+- [x] **U03.3.** Añadir caducidad y consumo preferente donde apliquen, requisitos de vida útil y número de serie opcional. Resolver fechas desconocidas y lotes compartidos entre ubicaciones sin inventar información.
+  - Verificada técnicamente en producción. [Informe vivo y validaciones](UBIKA_U03_3_CONTROLES_FISICOS.md).
 - [ ] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.
 - [ ] **U03.5.** Implementar reservas: creación, modificación, liberación, consumo y caducidad si corresponde. Compartir la misma definición de disponible entre oficina, portal, previsión y futura API.
 - [ ] **U03.6.** Añadir políticas de selección FIFO/FEFO y excepciones autorizadas. Preparar LIFO solo para operativas que lo requieran. Integrar todas las mutaciones con el libro de movimientos existente.

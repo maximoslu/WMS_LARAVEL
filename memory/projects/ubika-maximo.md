@@ -1,10 +1,10 @@
 # Memoria del plan Ubika para MAXIMO
 
-U03.3 está en desarrollo en `codex/ubika-u03-3`, base `e8b6183`. Consultar el [informe vivo](../../docs/research/UBIKA_U03_3_CONTROLES_FISICOS.md). Avance acreditado 16/91 (17,58 %). U02.5 sigue en seguimiento separado.
+U03.3 está desplegada y verificada técnicamente en `ce805f1`, Forge 85723594. Avance acreditado 17/91 (18,68 %), U03 3/6. Las fechas viven en la partida y los movimientos nuevos. Las series identifican unidades y se comprueban por artículo del cliente. Consultar el [informe vivo](../../docs/research/UBIKA_U03_3_CONTROLES_FISICOS.md) en `codex/ubika-u03-3` para evidencias, protecciones y limitación de la revisión visual. U02.5 sigue en seguimiento separado. U03.4 requiere un encargo explícito.
 
 ## U03.2 · Completada y desplegada · 14/12/2026
 
-Avance vigente: 16/91 tareas (17,58 %). U03: 2/6. U02.5 conserva la aceptación productiva pendiente.
+Avance al cierre de U03.2 16/91 tareas (17,58 %). U03 2/6.
 
 Main `e8b6183`, Forge `85718043`. MySQL aislado 65 pruebas y 733 aserciones. Suite general 1.092 pruebas y 7.809 aserciones. [Informe vivo y relevo de U03.2](../../docs/research/UBIKA_U03_2_CATALOGO.md)
 
