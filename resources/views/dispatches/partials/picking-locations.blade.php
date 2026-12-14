@@ -18,5 +18,8 @@
     @foreach ($line->allocations as $allocation)
         <x-shelf-life :dates="$allocation->stockPallet?->shelf_life" />
         <x-stock-serials :numbers="$allocation->serial_numbers" />
+        @foreach ($allocation->logistic_unit_codes ?? [] as $code)
+            <a href="{{ route('traceability.logistic-units.show', $code) }}">{{ $code }}</a>
+        @endforeach
     @endforeach
 </div>

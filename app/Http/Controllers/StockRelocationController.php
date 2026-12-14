@@ -11,6 +11,7 @@ use App\Models\StockPallet;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\LocationIntegrityService;
+use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockBatchRelocationService;
 use App\Services\Stock\StockSerials;
 use App\Support\WmsNavigation;
@@ -164,6 +165,7 @@ class StockRelocationController extends Controller
                         'pallets' => $allocation['pallets'],
                         'error_key' => "allocations.{$index}.location_id",
                         'serial_numbers' => StockSerials::parse($allocation['serial_numbers'], "allocations.{$index}.serial_numbers"),
+                        'logistic_unit_codes' => LogisticUnits::codes($allocation['logistic_unit_codes']),
                     ];
                 })
                 ->all();
@@ -202,6 +204,7 @@ class StockRelocationController extends Controller
                         'pallets_moved' => $transfer['pallets'],
                         'units_moved' => $transfer['units'],
                         ...($transfer['serials'] ? ['stock_serials' => $transfer['serials']] : []),
+                        ...($transfer['logistic_unit_codes'] ? ['logistic_unit_codes' => $transfer['logistic_unit_codes']] : []),
                     ],
                 );
             }

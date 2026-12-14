@@ -198,6 +198,13 @@ class LotCanonicalizationService
         }
 
         foreach ($collisions as $identity => $group) {
+            if ($apply) {
+                $ids = $group->pluck('id');
+                $group = StockPallet::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->get();
+                if ($group->count() !== $ids->count() || $group->contains(fn (StockPallet $stock) => $this->stockIdentity($stock) !== $identity)) {
+                    throw new \RuntimeException('La composición de las partidas ha cambiado. Repite la conciliación de lotes.');
+                }
+            }
             $summary = $this->stockGroupSummary($identity, $group);
             $result['stock_collisions'][] = $summary;
 
@@ -284,7 +291,8 @@ class LotCanonicalizationService
 
     private function canConsolidateStockGroup(Collection $group): bool
     {
-        if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null || (bool) $stock->serial_tracked)) {
+        if ($group->contains(fn (StockPallet $stock): bool => $stock->location_id === null
+            || (bool) $stock->serial_tracked || $stock->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null)) {
             return false;
         }
 
@@ -295,6 +303,10 @@ class LotCanonicalizationService
 
     private function stockGroupConflictReason(Collection $group): string
     {
+        if ($group->contains(fn (StockPallet $stock): bool => $stock->logisticUnits()->inStock()->exists())) {
+            return 'Partidas con matrículas activas.';
+        }
+
         if ($group->contains(fn (StockPallet $stock): bool => (bool) $stock->serial_tracked)) {
             return 'Partidas serializadas: deben revisarse conservando la procedencia de las unidades.';
         }

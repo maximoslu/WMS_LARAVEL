@@ -6,6 +6,7 @@ use App\Jobs\EvaluateStockAlertsJob;
 use App\Models\InventoryMovement;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\Stock\LogisticUnits;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -158,6 +159,8 @@ class InventoryMovementService
             'recorded_at' => now(),
             'created_at' => now(),
         ]);
+
+        app(LogisticUnits::class)->recordMovement($movement, $user);
 
         if ($movement->item_id !== null) {
             DB::afterCommit(fn () => EvaluateStockAlertsJob::dispatch(

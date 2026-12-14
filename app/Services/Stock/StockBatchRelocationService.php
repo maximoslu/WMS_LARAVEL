@@ -56,13 +56,13 @@ class StockBatchRelocationService
     }
 
     /**
-     * @param  list<array{location: Location, pallets: int, error_key: string, serial_numbers?: list<string>}>  $allocations
+     * @param  list<array{location: Location, pallets: int, error_key: string, serial_numbers?: list<string>, logistic_unit_codes?: list<string>}>  $allocations
      * @return array{
      *     source: StockPallet,
      *     source_before: array<string, mixed>,
      *     origin_location_id: int|null,
      *     origin_warehouse_id: int|null,
-     *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int, serials: array}>
+     *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int, serials: array, logistic_unit_codes: list<string>}>
      * }
      */
     public function splitFullPallets(int $stockPalletId, array $allocations): array
@@ -171,6 +171,8 @@ class StockBatchRelocationService
                 $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units);
             }
             StockSerials::register($destinationStock, $serials, $allocation['error_key']);
+            $codes = $allocation['logistic_unit_codes'] ?? [];
+            app(LogisticUnits::class)->relocate($stockPallet, $destinationStock, $codes, $pallets, array_column($serials, 'number'));
 
             $transfers[] = [
                 'stock_pallet' => $destinationStock->fresh(['client', 'item', 'location.warehouse']),
@@ -178,6 +180,7 @@ class StockBatchRelocationService
                 'pallets' => $pallets,
                 'units' => $units,
                 'serials' => $serials,
+                'logistic_unit_codes' => $codes,
             ];
         }
 

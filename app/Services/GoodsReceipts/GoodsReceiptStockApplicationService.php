@@ -441,6 +441,11 @@ class GoodsReceiptStockApplicationService
     private function consolidateTargetBatches(Collection $batches): StockPallet
     {
         $batches = $batches->sortBy('id')->values();
+        if ($batches->contains(fn (StockPallet $batch) => $batch->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null)) {
+            throw ValidationException::withMessages([
+                'goods_receipt' => 'Hay partidas equivalentes con matrículas activas. Revisa su composición antes de consolidarlas.',
+            ]);
+        }
 
         /** @var StockPallet $keeper */
         $keeper = $batches->first();

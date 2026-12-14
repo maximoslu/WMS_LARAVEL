@@ -20,6 +20,7 @@ class GoodsDispatchLineAllocation extends Model
         'loaded_partial_units',
         'selected_peaks',
         'serial_numbers',
+        'logistic_unit_codes',
     ];
 
     protected function casts(): array
@@ -31,6 +32,7 @@ class GoodsDispatchLineAllocation extends Model
             'loaded_partial_units' => 'integer',
             'selected_peaks' => 'array',
             'serial_numbers' => 'array',
+            'logistic_unit_codes' => 'array',
         ];
     }
 

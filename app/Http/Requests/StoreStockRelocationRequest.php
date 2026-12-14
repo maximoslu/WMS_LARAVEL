@@ -30,6 +30,7 @@ class StoreStockRelocationRequest extends FormRequest
                 'location_id' => $this->normalizeInteger(is_array($allocation) ? ($allocation['location_id'] ?? null) : null),
                 'pallets' => $this->normalizeInteger(is_array($allocation) ? ($allocation['pallets'] ?? null) : null),
                 'serial_numbers' => is_array($allocation) ? ($allocation['serial_numbers'] ?? null) : null,
+                'logistic_unit_codes' => is_array($allocation) ? ($allocation['logistic_unit_codes'] ?? null) : null,
             ])
             ->filter(fn (array $allocation): bool => $allocation['location_id'] !== null || $allocation['pallets'] !== null)
             ->values()
@@ -62,6 +63,7 @@ class StoreStockRelocationRequest extends FormRequest
             'allocations.*.location_id' => ['required', 'integer', 'distinct', 'exists:locations,id'],
             'allocations.*.pallets' => ['required', 'integer', 'min:1'],
             'allocations.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
+            'allocations.*.logistic_unit_codes' => ['nullable', 'string', 'max:6000'],
         ];
     }
 
@@ -150,7 +152,7 @@ class StoreStockRelocationRequest extends FormRequest
         return $this->input('relocation_mode') === self::MODE_SPLIT;
     }
 
-    /** @return list<array{location_id: int, pallets: int, serial_numbers: string|null}> */
+    /** @return list<array{location_id: int, pallets: int, serial_numbers: string|null, logistic_unit_codes: string|null}> */
     public function allocations(): array
     {
         return collect($this->input('allocations', []))
@@ -158,6 +160,7 @@ class StoreStockRelocationRequest extends FormRequest
                 'location_id' => (int) $allocation['location_id'],
                 'pallets' => (int) $allocation['pallets'],
                 'serial_numbers' => $allocation['serial_numbers'] ?? null,
+                'logistic_unit_codes' => $allocation['logistic_unit_codes'] ?? null,
             ])
             ->values()
             ->all();

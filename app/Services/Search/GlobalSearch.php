@@ -2,6 +2,7 @@
 
 namespace App\Services\Search;
 
+use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\User;
@@ -30,11 +31,29 @@ class GlobalSearch
         return array_values(array_filter([
             ['key' => 'items', 'label' => 'Artículos y variantes', 'results' => $this->items->results($term, $clientId)],
             ['key' => 'lots', 'label' => 'Lotes', 'results' => $this->lots->results($term, $clientId)],
+            ['key' => 'logistic-units', 'label' => 'Matrículas', 'results' => $this->logisticUnits($term, $clientId)],
             ['key' => 'locations', 'label' => 'Ubicaciones', 'results' => $clientId === null ? $this->locations->results($term) : []],
             ['key' => 'clients', 'label' => 'Clientes', 'results' => $canSeeClients ? $this->clients->results($term) : []],
             ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
             ['key' => 'documents', 'label' => 'Documentos', 'results' => $this->documents->results($term, $clientId)],
         ], fn (array $group): bool => $group['results'] !== []));
+    }
+
+    private function logisticUnits(string $term, ?int $clientId): array
+    {
+        $code = strtoupper($term);
+        if (! preg_match('/\AWMS-[0-9A-F]{1,20}\z/', $code)) {
+            return [];
+        }
+
+        return LogisticUnit::query()
+            ->when($clientId !== null, fn (Builder $query) => $query->where('client_id', $clientId))
+            ->where('code', 'like', $code.'%')->orderBy('code')->limit(SearchTerm::LIMIT)->get()
+            ->map(fn (LogisticUnit $unit): array => [
+                'label' => $unit->code,
+                'subtitle' => $unit->statusLabel(),
+                'url' => route('traceability.logistic-units.show', $unit, absolute: false),
+            ])->all();
     }
 
     private function orders(string $term, ?int $clientId): array
