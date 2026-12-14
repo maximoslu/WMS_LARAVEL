@@ -6,7 +6,11 @@
 [data-receipt-transport-mode][hidden],
 [data-legacy-own-truck][hidden],
 [data-receipt-vehicle-type][hidden],
-[data-deca-transport] [hidden] {
+[data-deca-transport] [hidden],
+[data-shelf-life][hidden],
+[data-allocation-serials][hidden],
+[data-dispatch-extra-serials][hidden],
+[data-split-serials][hidden] {
     display: none !important;
 }
 

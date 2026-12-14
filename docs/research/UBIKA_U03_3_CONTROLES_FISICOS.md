@@ -16,7 +16,17 @@ Las series corresponden a unidades físicas. El registro de series en existencia
 
 Protecciones. Una foto Excel que carece de fechas y series se rechaza si reemplazaría saldo controlado. Una regularización cuantitativa genérica no puede descontar ni crear unidades dentro de una partida serializada sin identificar las unidades. La consolidación operativa conserva las fechas y evita consolidar automáticamente partidas serializadas preexistentes.
 
-La referencia de Composer inicialmente resolvió clases de U03.2 por un enlace de vendor. Se corrigió copiando localmente las dependencias y comprobando la ruta de la clase con ReflectionClass. Las ejecuciones hechas antes de esa corrección no acreditan U03.3. La primera comprobación correcta validó el circuito de series y detectó una comparación de fixture en la prueba de histórico, corregida para comparar dos lecturas del mismo modelo. El build provisional compiló 69 módulos. Pendientes las pruebas finales y la verificación de Forge.
+La referencia de Composer inicialmente resolvió clases de U03.2 por un enlace de vendor. Se corrigió copiando localmente las dependencias y comprobando la ruta de la clase con ReflectionClass. Las ejecuciones hechas antes de esa corrección no acreditan U03.3. La primera comprobación correcta validó el circuito de series y detectó una comparación de fixture en la prueba de histórico, corregida para comparar dos lecturas del mismo modelo.
+
+## Control 3 · Punto recuperable y validación · 14/12/2026 · Administración / TRABAJO
+
+El punto de control `2d96e5bae86efd06ef75a17ddd8dffda461559ac` está en GitHub en `codex/ubika-u03-3`. Forge 85718043 consultado en sesión autorizada, estado Deployed y SHA base `e8b6183`. GitHub main coincide. No se ha actualizado producción en este control.
+
+Laboratorio MySQL 8.4.13 con ambas migraciones aplicadas sobre datos ficticios. El primer intento paralelo compartió archivos temporales con SQLite. Separados los directorios, las regresiones MySQL pasaron 159 pruebas y 1.490 aserciones. Se excluyeron un fixture de descripción PDF superior al ancho MySQL y un fixture que crea un trigger con sintaxis SQLite. Ambos pasan en la suite general SQLite, que con almacenamiento separado pasó 1.095 pruebas y 7.870 aserciones. Se repite la verificación para el ajuste final del alta rápida y de la visibilidad de campos. Vite final compiló 69 módulos. La política del navegador denegó el acceso a la URL ficticia de localhost, por lo que queda sin comprobación visual móvil.
+
+Conciliación cubierta: el lote común conserva 300 unidades en tres partidas, incluidas las 50 unidades históricas con sus valores originales. La entrada de 125 mantiene un palé completo, un pico de 25 y dos palés de almacén. Una expedición de una serie deja dos unidades, un palé completo y un palé de almacén. Una serie ajena provoca rollback. Una serie duplicada en el mismo artículo se rechaza; la misma serie puede existir para otro cliente. La recepción, las fechas desconocidas y el mínimo de vida útil se comprobaron por las rutas de entrada. Stock y movimientos antiguos no se reescribieron durante los ensayos.
+
+Primera acción exacta. Recoger las pruebas finales en el worktree de U03.3, comparar los archivos operativos y preparar el avance de main desde `e8b6183`. La validación productiva debe acreditar el despliegue, las dos migraciones y el SHA de `current` por Forge. Avance formal 16/91 hasta completar esa comprobación.
 
 ### Punto de reanudación
 

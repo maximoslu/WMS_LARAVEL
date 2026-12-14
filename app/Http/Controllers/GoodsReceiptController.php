@@ -156,6 +156,7 @@ class GoodsReceiptController extends Controller
                 'sku' => $item->sku,
                 'description' => $item->description,
                 'units_per_pallet' => $item->units_per_pallet,
+                'shelf_life_policy' => (object) ($item->catalog['shelf_life'] ?? []),
                 'default_location_id' => $item->default_location_id,
                 'client_id' => $item->client_id,
                 'status' => $item->status,
