@@ -12,9 +12,7 @@
 <div class="surface-card item-form-card entity-form compact-card">
     <div class="item-form-header">
         <div class="app-copy">
-            <span class="status-chip small-badge badge-compact">{{ $isEditing ? 'Edición' : 'Alta' }}</span>
             <h2 class="ops-page-title page-title-compact">{{ $isEditing ? 'Editar artículo' : 'Nuevo artículo' }}</h2>
-            <p>Define cliente, SKU, estado, ubicación por defecto opcional y paletizado estándar.</p>
         </div>
     </div>
 
@@ -24,7 +22,11 @@
             @method('PUT')
         @endif
 
-        <div class="item-form-grid">
+        <input type="hidden" name="item_catalog_form" value="1">
+
+        <fieldset class="item-catalog-section">
+            <legend>Identificación</legend>
+            <div class="item-form-grid">
             <label class="auth-field">
                 <span>Cliente propietario</span>
                 <select name="client_id" class="auth-input" data-item-client required>
@@ -41,7 +43,7 @@
             </label>
 
             <label class="auth-field">
-                <span>SKU</span>
+                <span>Referencia principal (SKU)</span>
                 <input
                     type="text"
                     name="sku"
@@ -85,7 +87,7 @@
             </label>
 
             <label class="auth-field">
-                <span>Cantidad por palet</span>
+                <span>Unidades por palé (valor operativo)</span>
                 <input
                     type="number"
                     min="1"
@@ -119,17 +121,10 @@
                     <small class="form-error">{{ $message }}</small>
                 @enderror
             </label>
-        </div>
+            </div>
+        </fieldset>
 
-        <div class="item-form-hint">
-            <strong>Nota operativa</strong>
-            <p>El lote se asigna en las entradas de mercancía. Un mismo artículo puede tener varias partidas o lotes.</p>
-        </div>
-
-        <div class="item-form-hint">
-            <strong>Referencia maestra</strong>
-            <p>El artículo define la referencia. Los lotes y fechas de entrada se gestionan en el inventario y en las entradas.</p>
-        </div>
+        @include('items._catalog')
 
         <div class="item-form-actions action-buttons">
             <a href="{{ route('items.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>

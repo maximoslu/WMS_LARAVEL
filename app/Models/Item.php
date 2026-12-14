@@ -38,6 +38,7 @@ class Item extends Model
         'status',
         'stock_category',
         'default_location_id',
+        'catalog',
     ];
 
     protected $hidden = [
@@ -48,6 +49,7 @@ class Item extends Model
     {
         return [
             'active' => 'boolean',
+            'catalog' => 'array',
             'units_per_pallet' => 'integer',
             'default_location_id' => 'integer',
         ];
@@ -76,6 +78,11 @@ class Item extends Model
     public function defaultLocation(): BelongsTo
     {
         return $this->belongsTo(Location::class, 'default_location_id');
+    }
+
+    public function codes(): HasMany
+    {
+        return $this->hasMany(ItemCode::class)->orderBy('id');
     }
 
     public function stockPallets(): HasMany

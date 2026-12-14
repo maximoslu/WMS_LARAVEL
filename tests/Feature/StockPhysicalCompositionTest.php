@@ -131,6 +131,20 @@ class StockPhysicalCompositionTest extends TestCase
         $this->assertSame(225, (int) $movement->units_delta);
         $before = $this->balances();
         $ledgerBefore = $movement->getRawOriginal();
+        $receiptBefore = $receipt->fresh()->getRawOriginal();
+        $receiptLineBefore = $receipt->lines()->sole()->getRawOriginal();
+
+        $this->put(route('items.update', $item), [
+            'client_id' => $client->id,
+            'sku' => $item->sku,
+            'description' => $item->description,
+            'status' => $item->status,
+            'units_per_pallet' => 100,
+            'catalog' => ['packages' => [['name' => 'Embalaje posterior', 'units_per_pallet' => 300]]],
+        ])->assertRedirect(route('items.index'))->assertSessionHasNoErrors();
+
+        $this->assertSame($receiptBefore, $receipt->fresh()->getRawOriginal());
+        $this->assertSame($receiptLineBefore, $receipt->lines()->sole()->getRawOriginal());
         $trace = app(LotTraceabilityService::class)->trace($client->id, 'ENTRADA-U031');
         $this->assertSame($receipt->id, $trace['receipt_lines']->sole()->goods_receipt_id);
         $this->assertSame([100, 100, 25], array_column(iterator_to_array($trace['stock_composition'][$batch->id]->positions()), 'units'));

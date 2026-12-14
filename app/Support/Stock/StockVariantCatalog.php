@@ -4,6 +4,7 @@ namespace App\Support\Stock;
 
 use App\Models\Item;
 use App\Models\StockPallet;
+use App\Services\Search\SearchTerm;
 use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -43,6 +44,7 @@ class StockVariantCatalog
                 $builder
                     ->where('sku', 'like', '%'.$normalizedQuery.'%')
                     ->orWhere('description', 'like', '%'.$normalizedQuery.'%')
+                    ->orWhereHas('codes', fn (Builder $codes) => $codes->whereColumn('item_codes.client_id', 'items.client_id')->whereRaw("item_codes.value LIKE ? ESCAPE '!'", ['%'.SearchTerm::escapeLike($normalizedQuery).'%']))
                     ->orWhereHas('stockPallets', function (Builder $builder) use ($normalizedQuery, $lotQuery): void {
                         $builder
                             ->where('active', true)
