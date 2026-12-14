@@ -1,6 +1,6 @@
 # Registro de sesiones — WMS_LARAVEL
 
-## U02.5 · Forge confirmado, aceptación visual y en producción pendiente · 14/12/2026
+## U02.5 · Desplegada y técnicamente validada, aceptación productiva pendiente · 14/12/2026
 
 [Informe vivo y relevo de U02.5](docs/research/UBIKA_U02_5_ALERTAS.md)
 

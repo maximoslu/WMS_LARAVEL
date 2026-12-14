@@ -1,8 +1,10 @@
 # Memoria del plan Ubika para MAXIMO
 
-## U02.5 · Forge confirmado, aceptación visual y en producción pendiente · 14/12/2026
+## U02.5 · Desplegada y técnicamente validada, aceptación productiva pendiente · 14/12/2026
 
 [Informe vivo y relevo de U02.5](../../docs/research/UBIKA_U02_5_ALERTAS.md)
+
+**DEC-004.** Resolver comprobaciones rutinarias con accesos y herramientas autorizados, reutilizar la evidencia vigente y evitar preguntas rutinarias o repetir intentos bloqueados. Consultar el control 5 para los límites y la reanudación.
 
 ## Control 7 · U02.4 completada con ajuste visual desplegado · 14/12/2026 · Almacén / TRABAJO
 
