@@ -8,6 +8,7 @@ use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\StockPallet;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\StockPhysicalComposition;
 use Illuminate\Database\Eloquent\Builder;
 
 class LotTraceabilityService
@@ -104,7 +105,7 @@ class LotTraceabilityService
                 'at' => $line->dispatch?->sent_at ?? $line->dispatch?->completed_at ?? $line->created_at,
                 'type' => 'dispatch_document',
                 'label' => 'Salida '.$line->dispatch?->dispatch_number,
-                'units' => -$line->loadedUnits(),
+                'units' => -$line->loadedUnitsTotal(),
                 'record' => $line,
             ]))
             ->sortBy(fn (array $entry) => $entry['at']?->timestamp ?? 0)
@@ -113,6 +114,7 @@ class LotTraceabilityService
         return [
             'lot' => $lot,
             'stock' => $stock,
+            'stock_composition' => $stock->mapWithKeys(fn (StockPallet $batch) => [$batch->id => StockPhysicalComposition::fromStockPallet($batch)]),
             'movements' => $movements,
             'receipt_lines' => $receiptLines,
             'dispatch_lines' => $dispatchLines,

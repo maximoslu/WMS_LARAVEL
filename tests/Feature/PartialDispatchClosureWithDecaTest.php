@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Client;
 use App\Models\GoodsDispatch;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\Traceability\LotTraceabilityService;
+use App\Support\Stock\StockPhysicalComposition;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -100,6 +103,21 @@ class PartialDispatchClosureWithDecaTest extends TestCase
         $this->assertNotNull($dispatch->fresh()->deca_document_id);
         $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $request->fresh()->status);
         $this->assertSame(1200, (int) $stock->fresh()->quantity_units);
+        $sent = $dispatch->fresh();
+        $movement = InventoryMovement::query()->where('stock_pallet_id', $stock->id)
+            ->where('movement_type', InventoryMovement::DISPATCH)->sole();
+        $ledger = $movement->getRawOriginal();
+        $deca = $sent->decaDocument->getRawOriginal();
+        $trace = app(LotTraceabilityService::class)->trace($stock->client_id, $stock->lot);
+        $composition = $trace['stock_composition'][$stock->id];
+        $this->assertSame(12, $composition->fullPallets);
+        $this->assertSame(1200, array_sum(array_column(iterator_to_array($composition->positions()), 'units')));
+        $this->assertSame(-800, (int) $movement->units_delta);
+        $this->assertNotSame(StockPhysicalComposition::fromStockPallet($stock)->reference, $composition->reference);
+        $this->assertSame($ledger, $movement->fresh()->getRawOriginal());
+        $this->get(route('traceability.lots.index', ['client_id' => $stock->client_id, 'lot' => $stock->lot]))
+            ->assertOk()->assertSeeText('12 palés completos')->assertSeeText('800 uds')->assertSee('Abrir salida');
+        $this->assertSame($deca, $sent->decaDocument->fresh()->getRawOriginal());
 
         $this->actingAs($this->warehouseUser)
             ->post(route('dispatches.requests.generate', $request->fresh()), ['return_to_request' => '1'])

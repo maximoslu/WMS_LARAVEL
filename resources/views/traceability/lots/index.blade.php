@@ -41,7 +41,7 @@
             </section>
             <section class="surface-card compact-card traceability-detail-card"><h2>Un paso adelante</h2>
                 @forelse ($trace['dispatch_lines'] as $line)
-                    <article><strong>{{ $line->dispatch?->dispatchNumber() }}</strong><span>{{ $line->dispatch?->merchandiseRequest?->delivery_reference ?: 'Sin referencia de entrega' }}</span><span>{{ $line->dispatch?->sent_at?->format('d/m/Y') ?: 'Fecha no identificada' }} · {{ number_format($line->loadedUnits(), 0, ',', '.') }} uds</span>@if ($line->dispatch)<a href="{{ route('dispatches.show', $line->dispatch) }}">Abrir salida</a>@endif</article>
+                    <article><strong>{{ $line->dispatch?->dispatchNumber() }}</strong><span>{{ $line->dispatch?->merchandiseRequest?->delivery_reference ?: 'Sin referencia de entrega' }}</span><span>{{ $line->dispatch?->sent_at?->format('d/m/Y') ?: 'Fecha no identificada' }} · {{ number_format($line->loadedUnitsTotal(), 0, ',', '.') }} uds</span>@if ($line->dispatch)<a href="{{ route('dispatches.show', $line->dispatch) }}">Abrir salida</a>@endif</article>
                 @empty
                     <p class="helper-text">No hay salidas verificables vinculadas a este lote.</p>
                 @endforelse
@@ -50,9 +50,59 @@
 
         <section class="surface-card stock-table-shell compact-card">
             <div class="item-form-header"><div class="app-copy"><h2 class="ops-page-title page-title-compact">Partidas y ubicaciones</h2></div></div>
-            <div class="data-table-wrap"><table class="data-table table-compact"><thead><tr><th>SKU</th><th>Estado</th><th>Almacen / ubicacion</th><th class="numeric-cell">Unidades</th><th class="numeric-cell">Pallets</th></tr></thead><tbody>
-                @forelse ($trace['stock'] as $batch)<tr><td><strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }}</small></td><td>{{ $batch->active ? 'Activa' : 'Historica' }} · {{ $batch->status }}</td><td>{{ $batch->location?->warehouse?->name ?: 'Sin almacen' }}<small class="table-subline">{{ $batch->location?->code ?: 'Sin ubicacion' }}</small></td><td class="numeric-cell">{{ number_format($batch->quantity_units, 0, ',', '.') }}</td><td class="numeric-cell">{{ number_format($batch->warehouse_pallets, 2, ',', '.') }}</td></tr>@empty<tr><td colspan="5">No hay partidas para este lote.</td></tr>@endforelse
-            </tbody></table></div>
+            <p class="helper-text">La composición se reconstruye a partir del saldo y el desglose de cada partida. Los palés de almacén se muestran como un dato separado.</p>
+            <div class="data-table-wrap">
+                <table class="data-table table-compact">
+                    <thead>
+                        <tr>
+                            <th>SKU / partida</th>
+                            <th>Estado</th>
+                            <th>Almacén / ubicación</th>
+                            <th class="numeric-cell">Unidades</th>
+                            <th class="numeric-cell">Palés de almacén</th>
+                            <th>Composición registrada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($trace['stock'] as $batch)
+                            @php($composition = $trace['stock_composition'][$batch->id])
+                            <tr>
+                                <td><strong>{{ $batch->item?->sku }}</strong><small class="table-subline">{{ $batch->item?->description }} · Partida {{ $composition->batchId }}</small></td>
+                                <td>{{ $batch->active ? 'Activa' : 'Histórica' }} · {{ $batch->statusLabel() }}</td>
+                                <td>{{ $batch->location?->warehouse?->name ?: 'Sin almacén' }}<small class="table-subline">{{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }}</small></td>
+                                <td class="numeric-cell">{{ number_format($composition->sourceUnits, 0, ',', '.') }}</td>
+                                <td class="numeric-cell">{{ $composition->warehousePallets !== null ? number_format($composition->warehousePallets, 2, ',', '.') : 'Sin dato' }}</td>
+                                <td>
+                                    @switch($composition->state)
+                                        @case('historical')
+                                            Partida histórica
+                                            @break
+                                        @case('deficit')
+                                            Saldo negativo
+                                            @break
+                                        @case('unreconciled')
+                                            Desglose incompatible con los datos de la partida
+                                            @break
+                                        @default
+                                            {{ $composition->fullPallets }} palés completos
+                                            @if ($composition->fullPallets > 0)
+                                                de {{ number_format($composition->batchIdentity->unitsPerPallet, 0, ',', '.') }} uds.
+                                            @endif
+                                            @foreach ($composition->peaksBySlot as $slot => $units)
+                                                <small class="table-subline">Pico {{ $slot }} · {{ number_format($units, 0, ',', '.') }} uds.</small>
+                                            @endforeach
+                                    @endswitch
+                                    @if ($composition->unassignedUnits > 0 && $composition->state !== 'historical')
+                                        <small class="table-subline">{{ number_format($composition->unassignedUnits, 0, ',', '.') }} uds. sin desglose</small>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6">No hay partidas para este lote.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <section class="surface-card compact-card traceability-timeline"><h2>Cronologia</h2>
