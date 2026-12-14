@@ -23,10 +23,12 @@
                 <div><dt>Expedidas</dt><dd>{{ number_format($row['served_units'], 0, ',', '.') }} uds.</dd></div>
                 <div><dt>{{ $merchandiseRequest->remainder_closed_at ? 'Sin servir' : 'Pendientes' }}</dt><dd>{{ number_format($row['pending_units'], 0, ',', '.') }} uds.</dd></div>
             </dl>
-            @if (filled($line->lot) || filled($line->destination_location) || $row['locations']->isNotEmpty())
+            @if (filled($line->lot) || filled($line->destination_location) || $row['locations']->isNotEmpty() || $row['actual_lots']->isNotEmpty() || $row['requested_location'])
                 <div class="order-operation-trace">
                     @if (filled($line->lot)) <small>Lote solicitado {{ $line->lot }}</small> @endif
                     @if (filled($line->destination_location)) <small>Destino {{ $line->destination_location }}</small> @endif
+                    @if ($row['actual_lots']->isNotEmpty()) <small>Lotes de carga {{ $row['actual_lots']->join(', ') }}</small> @endif
+                    @if ($row['requested_location']) <small>Ubicación vinculada al pedido {{ $row['requested_location'] }}</small> @endif
                     @foreach ($row['locations'] as $location)
                         <small>{{ $location['location'] }}{{ filled($location['lot'] ?? null) ? ' · Lote '.$location['lot'] : '' }}</small>
                     @endforeach
