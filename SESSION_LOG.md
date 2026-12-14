@@ -1,5 +1,10 @@
 # Registro de sesiones — WMS_LARAVEL
 
+
+## U02.1 · Producción verificada funcionalmente · 14/12/2026 07:09 Madrid · Administración / TRABAJO
+
+Buscador desplegado y operativo en main 16efe817, Forge 85691207. Se abrió por botón y Ctrl+K en sesión autorizada del dominio corporativo; una consulta no sensible devolvió resultados y abrió un destino autorizado. /up y /login HTTP 200, sin migraciones pendientes, worker Running, scheduler instalado cada minuto. Forge Commands terminó sin salida utilizable para contadores de cola y fallidos. U02.1 desplegada y verificada funcionalmente, comprobación operativa de contadores pendiente. Avance formal 10/91 y 2/16 hasta cierre. U02.2 sigue pendiente. Ver control 51 del informe vivo.
+
 ## U02.1-E · Estado en CASA · 13/12/2026
 
 El [control 49 de U02.1](docs/research/UBIKA_U02_1_BUSCADOR_GLOBAL.md) cierra la sesión de Almacén en CASA. Buscador global sin desplegar. Main b0628fe y Forge 85646756 conservados; candidata independiente 16efe817 verificada. Antes de integrar, Administración debe cerrar la privacidad del alias Forge y de los exportadores SQL. Se conservan todas las evidencias. Avance 10/91 tareas y 2/16 entregas; U02.2 pendiente.
