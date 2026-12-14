@@ -525,3 +525,16 @@ DEC-001. Worktree aislado inc-002-trabajo/WMS_LARAVEL, base fda08ca igual a orig
 El diagnóstico autorizado de solo lectura wms:maintenance:status, Forge 15430100, marcó Finished sin archivo de salida. Pendientes y fallidos sin verificar; no hay evidencia nueva para atribuir una incidencia a U02.1 ni para certificar su ausencia en las colas. El acceso SSH disponible en este equipo no cuenta con agente conectado, y el intento previo no tenía huella conocida para el dominio. No se altera el acceso.
 
 U02.1 sigue publicada y operativa según control 51, cierre formal pendiente; 10/91. Continúan pendientes la política del alias Forge y los consumidores/exportadores SQL. DEC-002 publicar solo este relevo. Siguiente acción: un operador autorizado obtiene únicamente database_jobs y failed_jobs mediante el diagnóstico existente o consulta agregada de solo lectura; si hay trabajos, aporta antigüedad y tipo de error saneados. No redesplegar ni iniciar U02.2.
+
+
+## U02.1 · Cerrada · 14/12/2026 07:46 Madrid · Administración / TRABAJO
+
+Buscador operativo en Forge 85691207 y main 16efe817. Criterios originales acreditados en control 51. La revisión de la ruta, controlador y servicios confirma ejecución síncrona sin trabajos en cola. Avance 11/91 (12,09 %), 2/16 entregas cerradas. U02.2 sigue pendiente. Los contadores generales de cola y los dos asuntos de privacidad quedan como seguimiento de infraestructura. Ver control 53.
+
+DEC-001. TRABAJO principal C:/DEV/WMS_LARAVEL_PORTATIL, worktree aislado inc-002-trabajo/WMS_LARAVEL en 9a308a31 igual a GitHub tras fetch. CASA local sin verificar. Main 16efe817 coincide con Forge 85691207 acreditado en control 52; no se repite diagnóstico ni despliegue. Los seis archivos ajenos se preservan. No se usó laboratorio.
+
+Controlador de cola productivo database y fallidos database-uuids en el último diagnóstico productivo acreditado; jobs es el nombre por defecto configurable y failed_jobs la tabla de fallidos. Se revisó el panel de Auditoría en el código desplegado: la previsualización solo cuenta fallidos históricos por fechas y no ofrece contador de pendientes. No se ejecutó una previsualización incompleta. No se dispone de otro canal de lectura ya operativo: SSH sin sesión autorizada disponible y Forge Commands excluido por el encargo. No se obtuvieron contadores ni se clasificaron trabajos. Intervención mínima para seguimiento: un operador autorizado confirma tablas y aporta ambos totales, y solo si hay trabajos, edad y clase/error saneados.
+
+El POST del buscador ejecuta consultas y devuelve JSON en la misma petición; no despacha jobs y excluye TrackUserActivity. Cola y fallidos no son criterios originales de U02.1 ni una dependencia efectiva. No se han observado incidencias atribuibles al buscador en las comprobaciones acreditadas. Cierre formal según encargo acotado, manteniendo abiertos los seguimientos de alias Forge y consumidores/exportadores SQL, además de los contadores generales.
+
+DEC-002: publicar solo documentación de cierre en desarrollo; al retomar aplicar DEC-001, verificar el control 53 y compartirlo con Almacén. Esperar encargo separado antes de empezar U02.2.

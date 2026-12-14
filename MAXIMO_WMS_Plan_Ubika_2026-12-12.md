@@ -1,6 +1,11 @@
 # MAXIMO WMS · Plan maestro Ubika
 
 
+## U02.1 · Cerrada · 14/12/2026 07:46 Madrid · Administración / TRABAJO
+
+Buscador operativo en Forge 85691207 y main 16efe817. Criterios originales acreditados en control 51. La revisión de la ruta, controlador y servicios confirma ejecución síncrona sin trabajos en cola. Avance 11/91 (12,09 %), 2/16 entregas cerradas. U02.2 sigue pendiente. Los contadores generales de cola y los dos asuntos de privacidad quedan como seguimiento de infraestructura. Ver control 53.
+
+
 ## U02.1 · Producción verificada funcionalmente · 14/12/2026 07:09 Madrid · Administración / TRABAJO
 
 Buscador desplegado y operativo en main 16efe817, Forge 85691207. Se abrió por botón y Ctrl+K en sesión autorizada del dominio corporativo; una consulta no sensible devolvió resultados y abrió un destino autorizado. /up y /login HTTP 200, sin migraciones pendientes, worker Running, scheduler instalado cada minuto. Forge Commands terminó sin salida utilizable para contadores de cola y fallidos. U02.1 desplegada y verificada funcionalmente, comprobación operativa de contadores pendiente. Avance formal 10/91 y 2/16 hasta cierre. U02.2 sigue pendiente. Ver control 51 del informe vivo.
@@ -66,7 +71,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 |---|---|---|---:|---:|---|
 | U00 | Base comprobada y definición operativa | — | 2–4 | 5 / 5 | Cerrada y verificada |
 | U01 | Diseño y navegación | U00 | 3–5 | 5 / 5 | Cerrada y verificada en producción |
-| U02 | Buscador, tablas y panel Hoy | U01 | 4–7 | 0 / 5 | Pendiente |
+| U02 | Buscador, tablas y panel Hoy | U01 | 4–7 | 1 / 5 | En curso |
 | U03 | Identidad física, lotes y reservas | U00; antes de activar la PDA | 8–14 | 0 / 6 | Pendiente |
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
 | U05 | Recepción y ubicación guiadas | U04 | 5–9 | 0 / 5 | Pendiente |
@@ -196,7 +201,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** encontrar información y actuar sobre el trabajo del día desde una misma estructura.
 
-- [ ] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
+- [x] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
 - [ ] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
 - [ ] **U02.3.** Implementar Hoy con pendientes, preparados, expedidos, próximas llegadas/salidas e incidencias disponibles. Cada cifra abre su listado explicativo; no se confunden avisos sin leer con pedidos pendientes.
 - [ ] **U02.4.** Crear la ficha operativa de pedido: líneas, cantidades solicitadas/reales, estados, expediciones parciales, documentos, DECA y cronología.
