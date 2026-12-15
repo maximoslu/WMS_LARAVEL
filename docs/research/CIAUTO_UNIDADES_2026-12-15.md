@@ -81,3 +81,13 @@ Excepción temporal y conversión aditiva terminadas en desarrollo. SQLite focal
 ## Control 12 · 15/12/2026 14:30 Madrid · Administración / TRABAJO
 
 Rama de desarrollo e9532dd. MySQL 8.4 aislado pasó 106 pruebas y 865 aserciones. Se excluyó el caso heredado cuya descripción excede la columna MySQL y que sí ejecuta SQLite. Dos procesos de salida concurrentes y un reintento sobre el mismo stock ficticio dejaron saldo -3 con delta -8. Vite compiló 69 módulos. Suite general SQLite en curso tras preparar el manifiesto. Main y Forge siguen en 45ff3c1 / 85846818. Primera acción exacta: verificar el resultado SQLite, publicar y cotejar el despliegue. Simular con --include-deficits y ejecutar con la huella en mantenimiento breve. Mantener todos los negativos y conciliar ocupación y exclusiones.
+
+## Control 13 · 15/12/2026 14:38 Madrid · Administración / TRABAJO
+
+Cierre técnico completo. GitHub main 336a5b8 y Forge [85849208](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85849208) activos. La migración del permiso se aplicó. La [auditoría 15497198](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15497198) acredita la conversión de las 17 referencias pendientes y 85 partidas, incluidas las 49 negativas. Se conservaron -10.683 unidades de déficit. El saldo neto P se mantuvo en 128.934 unidades, con ocupación de 2.760 palés. Ajustes de regularización 0. La copia privada fue cotejada, el stock y el catálogo fuera de alcance conservaron su huella y /up y /login devolvieron HTTP 200.
+
+La [comprobación 15497225](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15497225) verificó una petición productiva de una unidad con déficit en solo lectura, sin crear una salida. SQLite 1.127 / 8.157, MySQL 106 / 865, ensayo MySQL de dos salidas concurrentes con reintento y Vite 69 módulos. Se excluyó en MySQL la prueba heredada de descripción demasiado larga, ejecutada en SQLite. U04.1 permanece en acdda6e. Sin cambios en la carpeta principal de TRABAJO.
+
+DEC-001. Identifica el equipo y conserva los cambios previos. Comprueba carpeta, rama, HEAD, referencias remotas y Forge. Lee este cierre y el resumen compartido.
+DEC-002. Publica el punto de avance y actualiza informe, registro y memoria. No repitas la conversión acreditada ni inicies U04.1 sin encargo.
+Primera acción para CASA o TRABAJO: cotejar el SHA activo y conservar la excepción hasta terminar el inventario físico. Administración puede desmarcar «Permitir salidas por unidades con déficit» en la ficha de TIAUTO. Queda para Almacén documentar la primera salida real y la futura conciliación física.
