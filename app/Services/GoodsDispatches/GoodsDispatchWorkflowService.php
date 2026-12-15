@@ -67,7 +67,8 @@ class GoodsDispatchWorkflowService
 
         DB::transaction(function () use ($dispatch, $linePayload, $user, $rotationReason): void {
             $this->lockOrder($dispatch);
-            app(StockRotation::class)->lockClient($dispatch);
+            $automaticUnits = in_array(true, array_column($linePayload, 'automatic_unit_allocation'), true);
+            app(StockRotation::class)->lockClient($dispatch, $automaticUnits);
             $correlationId = $this->audit->correlationId();
             $dispatch = GoodsDispatch::query()
                 ->whereKey($dispatch->id)
@@ -104,6 +105,7 @@ class GoodsDispatchWorkflowService
 
             $confirmedAt = now();
             $existingLines = $dispatch->lines->keyBy('id');
+            $automaticLines = collect();
 
             foreach ($linePayload as $rowKey => $payload) {
                 $lineId = isset($payload['line_id']) && $payload['line_id'] !== null
@@ -147,7 +149,31 @@ class GoodsDispatchWorkflowService
                         continue;
                     }
 
+                    if ($payload['automatic_unit_allocation'] ?? false) {
+                        if (! $line->automatic_unit_allocation && $line->confirmed_at !== null
+                            && $line->loadedUnitsTotal() === $loadedPartialUnits) {
+                            continue;
+                        }
+
+                        $line->update([
+                            'stock_pallet_id' => null,
+                            'stock_peak_index' => null,
+                            'loaded_pallets' => 0,
+                            'loaded_peaks' => 0,
+                            'loaded_partial_units' => $loadedPartialUnits,
+                            'automatic_unit_allocation' => true,
+                            'loading_notes' => $loadingNotes,
+                            'confirmed_by' => $user->id,
+                            'confirmed_at' => $confirmedAt,
+                        ]);
+                        $this->syncAllocations($line, []);
+                        $automaticLines->push($line);
+
+                        continue;
+                    }
+
                     $line->update([
+                        'automatic_unit_allocation' => false,
                         'stock_pallet_id' => $line->lineType() === WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit()
                             ? ($payload['stock_pallet_id'] ?? null)
                             : ($payload['stock_pallet_id'] ?? $line->stock_pallet_id),
@@ -208,6 +234,12 @@ class GoodsDispatchWorkflowService
                     'prepared_by' => $user->id,
                     'prepared_at' => $dispatch->merchandiseRequest->prepared_at ?? now(),
                 ]);
+            }
+
+            foreach ($automaticLines->sortBy('id') as $line) {
+                $allocations = app(StockRotation::class)->allocateUnits($dispatch, $line);
+                $this->syncAllocations($line, $allocations);
+                $batchIds = [...$batchIds, ...array_column($allocations, 'stock_pallet_id')];
             }
 
             app(StockRotation::class)->confirm($dispatch, $user, $rotationReason, $correlationId);

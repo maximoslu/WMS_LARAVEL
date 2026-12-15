@@ -17,6 +17,8 @@
     $requestedUnits = $dispatch->requestedUnitsCount();
     $loadedUnits = $dispatch->loadedUnitsCount();
     $lineCount = $dispatch->lines->count();
+    $unitDispatchGroups = $dispatch->lines->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT)
+        ->groupBy(fn ($line) => $line->item_id.':'.(int) $line->is_extra_line);
     $sourceLabel = $dispatch->type === \App\Models\GoodsDispatch::TYPE_REQUEST ? 'Salida desde pedido' : 'Salida manual';
     $canCorrectSentDispatch = auth()->user()?->isSuperAdmin() && $dispatch->status === \App\Models\GoodsDispatch::STATUS_SENT && $dispatch->deca_document_id === null;
     $deliveryNoteLabel = in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true)
@@ -409,6 +411,24 @@
 
             <div class="wms-loading-editor-list" data-dispatch-loading-rows>
                 @foreach ($dispatch->lines as $line)
+                    @if ($line->lineType() === \App\Support\WmsLineType::UNIT && ! $canCorrectSentDispatch)
+                        @php($units = $unitDispatchGroups[$line->item_id.':'.(int) $line->is_extra_line])
+                        @continue($line->id !== $units->first()->id)
+                        @php
+                            $unitRequested = $units->sum->requestedUnitsTotal();
+                            $unitLoaded = $units->sum->loadedUnitsTotal();
+                        @endphp
+                        @include('dispatches.partials.unit-loading', [
+                            'unitDispatchLine' => $line,
+                            'unitSku' => $line->sku,
+                            'unitDescription' => $line->description,
+                            'unitServed' => 0,
+                            'unitPending' => max(0, $unitRequested - $unitLoaded),
+                            'unitConfirmed' => $units->every(fn ($unitLine) => $unitLine->confirmed_at !== null),
+                            'unitEditable' => true,
+                        ])
+                        @continue
+                    @endif
                     @php
                         $input = $existingLineInputs->get((string) $line->id, []);
                         $removeRequested = filter_var($input['remove'] ?? false, FILTER_VALIDATE_BOOL);
@@ -757,7 +777,9 @@
                         @endif
                         <span>Cargado {{ $line->loadedQuantityLabel() }}</span>
                         <span>{{ $line->unitsLabel() }}</span>
-                        <span>{{ $line->lot ? 'Lote '.$line->lot : 'NO LOTE' }}</span>
+                        @if (! $line->automatic_unit_allocation)
+                            <span>{{ $line->lot ? 'Lote '.$line->lot : 'NO LOTE' }}</span>
+                        @endif
                         <span>{{ $line->loading_notes ?: 'Sin observaciones' }}</span>
                     </div>
 

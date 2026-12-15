@@ -38,6 +38,7 @@ class GoodsDispatchLine extends Model
         'loaded_pallets',
         'loaded_peaks',
         'loaded_partial_units',
+        'automatic_unit_allocation',
         'loading_notes',
         'confirmed_by',
         'confirmed_at',
@@ -61,6 +62,7 @@ class GoodsDispatchLine extends Model
             'loaded_pallets' => 'integer',
             'loaded_peaks' => 'integer',
             'loaded_partial_units' => 'integer',
+            'automatic_unit_allocation' => 'boolean',
             'confirmed_at' => 'datetime',
             'is_extra_line' => 'boolean',
             'fill_truck' => 'boolean',
@@ -148,6 +150,10 @@ class GoodsDispatchLine extends Model
 
     public function loadedPartialUnits(): int
     {
+        if ($this->automatic_unit_allocation) {
+            return (int) $this->loaded_partial_units;
+        }
+
         if ($this->hasLoadingAllocations()) {
             return (int) $this->loadingAllocations()->sum(fn (GoodsDispatchLineAllocation $allocation): int => $allocation->loadedPartialUnits());
         }
@@ -196,6 +202,10 @@ class GoodsDispatchLine extends Model
 
     public function loadedUnitsTotal(): int
     {
+        if ($this->automatic_unit_allocation) {
+            return $this->loadedPartialUnits();
+        }
+
         if ($this->hasLoadingAllocations()) {
             return (int) $this->loadingAllocations()
                 ->sum(fn (GoodsDispatchLineAllocation $allocation): int => $allocation->loadedUnits());
@@ -394,6 +404,10 @@ class GoodsDispatchLine extends Model
      */
     public function pickingLocationSummaries(): Collection
     {
+        if ($this->automatic_unit_allocation) {
+            return collect();
+        }
+
         if (! $this->relationLoaded('allocations')) {
             $this->load('allocations.stockPallet.location.warehouse');
         } else {

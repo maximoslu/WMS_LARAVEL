@@ -78,6 +78,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     'stock_peak_index' => $payload['stock_peak_index'] ?? null,
                     'loaded_quantity' => $payload['loaded_quantity'] ?? $payload['loaded_pallets'] ?? null,
                     'loaded_pallets' => $payload['loaded_pallets'] ?? null,
+                    'automatic_units' => $payload['automatic_units'] ?? null,
                     'loaded_partial_units' => $payload['loaded_partial_units'] ?? $payload['loaded_units_partial'] ?? null,
                     'serial_numbers' => $payload['serial_numbers'] ?? null,
                     'logistic_unit_codes' => $payload['logistic_unit_codes'] ?? null,
@@ -113,6 +114,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             'lines.*.stock_peak_index' => ['nullable', 'integer', 'min:1'],
             'lines.*.loaded_quantity' => ['nullable', 'integer', 'min:0'],
             'lines.*.loaded_pallets' => ['nullable', 'integer', 'min:0'],
+            'lines.*.automatic_units' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'lines.*.loaded_partial_units' => ['nullable', 'integer', 'min:0'],
             'lines.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
             'lines.*.logistic_unit_codes' => ['nullable', 'string', 'max:6000'],
@@ -238,6 +240,8 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             ->get()
             ->keyBy('id');
 
+        $seenLineIds = [];
+
         foreach ($submittedLines as $rowKey => $payload) {
             $rowKey = (string) $rowKey;
             $payload = is_array($payload) ? $payload : [];
@@ -267,6 +271,30 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     continue;
                 }
 
+                if (isset($payload['automatic_units'])) {
+                    $group = $existingLines->filter(fn (GoodsDispatchLine $candidate) => $candidate->lineType() === WmsLineType::UNIT
+                        && $candidate->item_id === $line->item_id && $candidate->is_extra_line === $line->is_extra_line);
+                    $ids = $group->modelKeys();
+
+                    if ($line->lineType() !== WmsLineType::UNIT || $remove || $this->isSentCorrection()
+                        || array_intersect($ids, $seenLineIds) !== []) {
+                        $errors["lines.$rowKey.automatic_units"] = 'Selecciona una línea unitaria válida de esta carga.';
+
+                        continue;
+                    }
+
+                    $seenLineIds = [...$seenLineIds, ...$ids];
+                    $resolvedLines = [...$resolvedLines, ...$this->automaticUnitLines($group, (int) $payload['automatic_units'])];
+
+                    continue;
+                }
+
+                if (in_array($lineId, $seenLineIds, true)) {
+                    $errors["lines.$rowKey.line_id"] = 'La línea de carga ya está incluida.';
+
+                    continue;
+                }
+                $seenLineIds[] = $lineId;
                 $lineAllocations = $this->resolveAllocationsForLine(
                     $payload,
                     $line,
@@ -304,6 +332,12 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     'loading_notes' => $loadingNotes,
                     'remove' => $remove,
                 ];
+
+                continue;
+            }
+
+            if (isset($payload['automatic_units'])) {
+                $errors["lines.$rowKey.automatic_units"] = 'Selecciona una línea unitaria válida de esta carga.';
 
                 continue;
             }
@@ -489,6 +523,37 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
     /**
      * @return array<string, string>
      */
+    private function automaticUnitLines(\Illuminate\Database\Eloquent\Collection $group, int $quantity): array
+    {
+        $group = $group->sortBy('id');
+        $remaining = $quantity;
+        $amounts = [];
+
+        foreach ($group as $line) {
+            $loaded = min($remaining, $line->loadedUnitsTotal());
+            $amounts[$line->id] = $loaded;
+            $remaining -= $loaded;
+        }
+
+        foreach ($group as $line) {
+            $additional = min($remaining, max(0, $line->requestedUnitsTotal() - $amounts[$line->id]));
+            $amounts[$line->id] += $additional;
+            $remaining -= $additional;
+        }
+        $amounts[$group->last()->id] += $remaining;
+
+        return $group->map(fn (GoodsDispatchLine $line): array => [
+            'line_id' => $line->id,
+            'item_id' => $line->item_id,
+            'line_type' => WmsLineType::UNIT,
+            'loaded_pallets' => 0,
+            'loaded_partial_units' => $amounts[$line->id],
+            'automatic_unit_allocation' => true,
+            'loading_notes' => $line->loading_notes,
+            'remove' => false,
+        ])->values()->all();
+    }
+
     private function resolvedErrors(): array
     {
         if ($this->resolvedErrors !== null) {

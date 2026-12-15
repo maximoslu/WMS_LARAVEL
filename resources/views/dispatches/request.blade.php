@@ -14,6 +14,12 @@
         $dispatch = $activeDispatch ?? $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
         $fulfillmentSummary = $fulfillmentSummary ?? ['target_units' => 0, 'served_units' => 0, 'current_units' => 0, 'pending_units_after_current' => 0, 'lines' => collect()];
         $fulfillmentLines = collect($fulfillmentSummary['lines'] ?? [])->keyBy(fn ($line) => (int) $line['request_line']->id);
+        $unitRequestGroups = $merchandiseRequest->lines
+            ->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT)->groupBy('item_id');
+        $unitDispatchGroups = $dispatch?->lines
+            ->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT && ! $line->is_extra_line)->groupBy('item_id') ?? collect();
+        $visibleLineCount = $merchandiseRequest->lines->count() - $unitRequestGroups->sum->count() + $unitRequestGroups->count();
+        $onlyUnits = $unitRequestGroups->sum->count() === $merchandiseRequest->lines->count();
         $requestedPallets = $merchandiseRequest->requestedPalletsCount();
         $requestedPeaks = $merchandiseRequest->requestedPeaksCount();
         $canGenerateDispatch = $merchandiseRequest->openDispatch === null && ($fulfillmentSummary['has_pending_after_current'] ?? true) && in_array($merchandiseRequest->status, [
@@ -184,8 +190,12 @@
         </div>
         <div>
             <span>Carga real</span>
-            <strong>{{ number_format($loadedPalletsTotal, 0, ',', '.') }} pallets · {{ number_format($loadedPeaksTotal, 0, ',', '.') }} picos</strong>
-            <small>{{ number_format($servedUnitsTotal + $loadedUnitsTotal, 0, ',', '.') }} de {{ number_format($requestedUnitsTotal, 0, ',', '.') }} unidades</small>
+            @if ($onlyUnits)
+                <strong>{{ number_format($servedUnitsTotal + $loadedUnitsTotal, 0, ',', '.') }} de {{ number_format($requestedUnitsTotal, 0, ',', '.') }} unidades</strong>
+            @else
+                <strong>{{ number_format($loadedPalletsTotal, 0, ',', '.') }} pallets · {{ number_format($loadedPeaksTotal, 0, ',', '.') }} picos</strong>
+                <small>{{ number_format($servedUnitsTotal + $loadedUnitsTotal, 0, ',', '.') }} de {{ number_format($requestedUnitsTotal, 0, ',', '.') }} unidades</small>
+            @endif
         </div>
         <div>
             <span>Pendiente</span>
@@ -235,7 +245,7 @@
     <section class="surface-card compact-card warehouse-request-lines wms-load-lines" data-request-lines-section>
         <div class="warehouse-request-lines-head">
             <strong>LÍNEAS DEL PEDIDO Y CARGA REAL</strong>
-            <span>{{ $merchandiseRequest->lines->count() }} {{ $merchandiseRequest->lines->count() === 1 ? 'línea' : 'líneas' }}</span>
+            <span>{{ $visibleLineCount }} {{ $visibleLineCount === 1 ? 'línea' : 'líneas' }}</span>
         </div>
 
         @if ($dispatch)
@@ -250,6 +260,28 @@
 
         <div class="warehouse-request-line-list">
             @foreach ($merchandiseRequest->lines as $line)
+                @if ($line->lineType() === \App\Support\WmsLineType::UNIT)
+                    @php
+                        $unitLines = $unitRequestGroups[$line->item_id];
+                    @endphp
+                    @continue($unitLines->first()->id !== $line->id)
+                    @php
+                        $unitSummaries = $fulfillmentLines->only($unitLines->modelKeys());
+                        $unitDispatchLines = $unitDispatchGroups->get($line->item_id, collect());
+                        $unitRequested = (int) $unitSummaries->sum('target_units');
+                        $unitServed = (int) $unitSummaries->sum('served_units');
+                        $unitLoaded = $unitDispatchLines->sum->loadedUnitsTotal();
+                    @endphp
+                    @include('dispatches.partials.unit-loading', [
+                        'unitDispatchLine' => $unitDispatchLines->first(),
+                        'unitSku' => $line->item?->sku ?? 'Artículo eliminado',
+                        'unitDescription' => $line->item?->description ?? 'Sin descripción',
+                        'unitPending' => max(0, $unitRequested - $unitServed - $unitLoaded),
+                        'unitConfirmed' => $unitDispatchLines->isNotEmpty() && $unitDispatchLines->every(fn ($unitLine) => $unitLine->confirmed_at !== null),
+                        'unitEditable' => $canEditLoading,
+                    ])
+                    @continue
+                @endif
                 @php
                     $dispatchLine = $dispatch?->lines->first(
                         fn ($candidate) => (int) $candidate->source_request_line_id === (int) $line->id

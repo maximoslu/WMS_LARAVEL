@@ -1,11 +1,12 @@
-@if ($dispatch->client->stock_rotation_policy && ! $dispatch->hasStockApplied())
+@php($manualRotationLines = $dispatch->lines->reject(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT))
+@if ($dispatch->client->stock_rotation_policy && ! $dispatch->hasStockApplied() && $manualRotationLines->isNotEmpty())
     <section class="surface-card compact-card" aria-label="Rotación del stock">
         <h3>Propuesta {{ $dispatch->client->stock_rotation_policy->label() }}</h3>
         <p>Selecciona la primera partida compatible con el formato y la cantidad que se han cargado.</p>
         @if ($dispatch->client->stock_rotation_policy === \App\Enums\StockRotationPolicy::Fefo)
             <p>Las partidas sin caducidad válida se proponen después de las fechadas.</p>
         @endif
-        @foreach ($dispatch->lines as $rotationLine)
+        @foreach ($manualRotationLines as $rotationLine)
             @php
                 $candidates = $rotationOptions[$rotationLine->id] ?? collect();
             @endphp

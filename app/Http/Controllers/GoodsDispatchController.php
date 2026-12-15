@@ -432,7 +432,9 @@ class GoodsDispatchController extends Controller
                 if ($goodsDispatch->merchandise_request_id !== null) {
                     MerchandiseRequest::query()->lockForUpdate()->findOrFail($goodsDispatch->merchandise_request_id);
                 }
-                app(StockRotation::class)->lockClient($goodsDispatch);
+                app(StockRotation::class)->lockClient(
+                    $goodsDispatch, in_array(true, array_column($request->validatedLines(), 'automatic_unit_allocation'), true),
+                );
                 $goodsDispatch = GoodsDispatch::whereKey($goodsDispatch->id)->lockForUpdate()->firstOrFail();
                 app(StockRotation::class)->lockForConfirmation($goodsDispatch, $request->validatedLines());
                 $previousDocumentId = $goodsDispatch->deca_document_id;

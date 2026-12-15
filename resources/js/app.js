@@ -2551,6 +2551,14 @@ const setupWarehouseRequestAllocations = () => {
     };
 
     const updateLine = (line) => {
+        if (line.dataset.recordedUnits !== undefined) {
+            const units = line.querySelector('[data-automatic-unit-load]')?.value ?? line.dataset.recordedUnits;
+            const pending = parsePositiveInteger(line.dataset.requestedUnits)
+                - parsePositiveInteger(line.dataset.servedUnits) - parsePositiveInteger(units);
+            line.dataset.livePendingUnits = String(Math.max(0, pending));
+            return;
+        }
+
         let totalPallets = 0;
         let totalPeaks = 0;
         let totalPartialUnits = 0;

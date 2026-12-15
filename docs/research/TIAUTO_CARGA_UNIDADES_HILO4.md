@@ -13,3 +13,7 @@ DEC-001. Identifica CASA (D:/dev/WMS_LARAVEL) o TRABAJO (C:/DEV/WMS_LARAVEL_PORT
 DEC-002. Tras cada avance significativo actualiza expediente compartido, SESSION_LOG.md, memoria y este informe. Reserva capacidad para el relevo, publica puntos seguros en la rama, documenta pruebas, tareas pendientes y primera acción. Mantén fuera de main el trabajo incompleto y entrega un prompt autónomo si se interrumpe.
 
 DEC-003. Hilo 4 urgente, Administración, razonamiento alto. Continúa en codex/tiauto-carga-hilo4 desde la última evidencia publicada. Confirma la exclusividad con Hilo 1 antes de promover. El pedido real se consulta únicamente en lectura. No iniciar U04.3 desde este hilo.
+
+## 15/12/2026 18:07 Madrid · Implementación pendiente de validación
+
+El formulario de pedido agrupa las líneas unitarias por referencia y precarga lo pendiente al iniciar. Tras guardar un parcial conserva la cantidad confirmada. La confirmación asigna existencias elegibles con FIFO/FEFO o ID ascendente. Registra la diferencia de TI-AUTOMOTIVE al enviar. Las cantidades de preparación no modifican saldo. La migración aditiva identifica asignaciones contables y el albarán evita atribuirles lotes físicos. Las partidas con identidad protegida mantienen su integridad. Cambios en controlador, petición, modelo, flujo de carga/stock, rotación, Vite, vistas y prueba focalizada. Pendientes pruebas, captura y exclusividad de main. Primera acción exacta: ejecutar focalizadas, MySQL del Hilo 4 y suite general con el bootstrap de laboratorio basado en migrate aditivo.

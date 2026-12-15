@@ -7467,3 +7467,5 @@ Primera acción pendiente: supervisar la release automática, confirmar SHA y mi
 ## 15/12/2026 · Hilo 4 · Administración / TRABAJO
 
 Carga automática por unidades. Base 2fc3a60 / Forge 85871771. Worktree y MySQL propios. Coordinación con Hilo 1 pendiente. [Registro](docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md).
+
+Hilo 4 · Implementación en rama aislada. Reparto contable, déficit al enviar y formulario agrupado. Pendientes focalizadas, MySQL, suite general, Vite, captura y coordinación. Ver registro.
