@@ -1,4 +1,6 @@
-@php($manualRotationLines = $dispatch->lines->reject(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT))
+@php
+    $manualRotationLines = $dispatch->lines->reject(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT);
+@endphp
 @if ($dispatch->client->stock_rotation_policy && ! $dispatch->hasStockApplied() && $manualRotationLines->isNotEmpty())
     <section class="surface-card compact-card" aria-label="Rotación del stock">
         <h3>Propuesta {{ $dispatch->client->stock_rotation_policy->label() }}</h3>

@@ -106,17 +106,19 @@
                 <dt>Servicio</dt>
                 <dd>{{ $merchandiseRequest->serviceLevelLabel() }}</dd>
             </div>
-            <div>
-                <dt>Pallets</dt>
-                <dd>{{ number_format($requestedPallets, 0, ',', '.') }}</dd>
-            </div>
-            <div>
-                <dt>Picos</dt>
-                <dd>{{ number_format($requestedPeaks, 0, ',', '.') }}</dd>
-            </div>
+            @unless ($onlyUnits)
+                <div>
+                    <dt>Pallets</dt>
+                    <dd>{{ number_format($requestedPallets, 0, ',', '.') }}</dd>
+                </div>
+                <div>
+                    <dt>Picos</dt>
+                    <dd>{{ number_format($requestedPeaks, 0, ',', '.') }}</dd>
+                </div>
+            @endunless
             <div>
                 <dt>Líneas</dt>
-                <dd>{{ number_format($merchandiseRequest->lines->count(), 0, ',', '.') }}</dd>
+                <dd>{{ number_format($visibleLineCount, 0, ',', '.') }}</dd>
             </div>
             <div>
                 <dt>Unidades</dt>

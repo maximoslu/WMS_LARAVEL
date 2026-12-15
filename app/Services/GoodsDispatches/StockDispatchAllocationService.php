@@ -36,7 +36,8 @@ class StockDispatchAllocationService
     {
         $correlationId ??= (string) Str::uuid();
         app(StockRotation::class)->assertCanApply($dispatch);
-        $lines = $dispatch->lines()->with('allocations')->get();
+        $lines = $dispatch->lines()->with('allocations')->get()
+            ->sortBy(fn (GoodsDispatchLine $line) => [(bool) $line->automatic_unit_allocation, $line->id]);
 
         foreach ($lines as $line) {
             if ($line->automatic_unit_allocation) {

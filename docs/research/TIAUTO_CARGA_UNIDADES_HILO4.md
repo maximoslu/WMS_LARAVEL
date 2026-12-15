@@ -14,6 +14,10 @@ DEC-002. Tras cada avance significativo actualiza expediente compartido, SESSION
 
 DEC-003. Hilo 4 urgente, Administración, razonamiento alto. Continúa en codex/tiauto-carga-hilo4 desde la última evidencia publicada. Confirma la exclusividad con Hilo 1 antes de promover. El pedido real se consulta únicamente en lectura. No iniciar U04.3 desde este hilo.
 
-## 15/12/2026 18:07 Madrid · Implementación pendiente de validación
+## 15/12/2026 18:03 Madrid · Implementación pendiente de validación
 
 El formulario de pedido agrupa las líneas unitarias por referencia y precarga lo pendiente al iniciar. Tras guardar un parcial conserva la cantidad confirmada. La confirmación asigna existencias elegibles con FIFO/FEFO o ID ascendente. Registra la diferencia de TI-AUTOMOTIVE al enviar. Las cantidades de preparación no modifican saldo. La migración aditiva identifica asignaciones contables y el albarán evita atribuirles lotes físicos. Las partidas con identidad protegida mantienen su integridad. Cambios en controlador, petición, modelo, flujo de carga/stock, rotación, Vite, vistas y prueba focalizada. Pendientes pruebas, captura y exclusividad de main. Primera acción exacta: ejecutar focalizadas, MySQL del Hilo 4 y suite general con el bootstrap de laboratorio basado en migrate aditivo.
+
+## 15/12/2026 18:10 Madrid · Validación y cambio de base
+
+Foco SQLite 27/361 superado, incluidas las comprobaciones de albarán y compatibilidad. Captura en laboratorio 8104, lectura y edición de 1.800 a 1.100, 700 pendientes, sin enviar. GitHub main ac7c47f y Forge 85874218 Deployed cotejados después de la publicación de U04.3 por Hilo 1. Incorporar esa base al Hilo 4 y repetir la suite, MySQL y build. El expediente compartido pide constancia de la ventana exclusiva. Siguiente acción: cerrar validación sobre ac7c47f y cotejar el estado de integración.

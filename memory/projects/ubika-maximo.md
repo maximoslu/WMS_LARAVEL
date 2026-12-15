@@ -271,3 +271,5 @@ Primera acción pendiente: supervisar la release automática, confirmar SHA y mi
 Carga por unidades de TI-AUTOMOTIVE sobre 2fc3a60 / Forge 85871771. Consultar [registro y relevo](../../docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md) y el expediente de coordinación antes de promover U04.3.
 
 Hilo 4 · Implementación publicada para validar en la rama independiente. U04.3 conserva su rama y laboratorio. Main y Forge requieren ventana exclusiva coordinada.
+
+Hilo 4 · U04.3 publicada desde Hilo 1 durante la prueba del hotfix. Cotejados main ac7c47f y Forge 85874218. Validar de nuevo la candidata independiente sobre esta base.

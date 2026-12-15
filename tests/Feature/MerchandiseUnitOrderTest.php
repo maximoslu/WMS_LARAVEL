@@ -76,7 +76,8 @@ class MerchandiseUnitOrderTest extends TestCase
         $line = $dispatch->lines()->sole();
         $this->assertSame(1800, $line->requestedUnitsTotal());
         $this->assertNull($line->stock_pallet_id);
-        $this->get(route('dispatches.requests.show', $order))->assertOk()->assertSeeText('LOTE-A')->assertSeeText('LOTE-B');
+        $this->get(route('dispatches.requests.show', $order))->assertOk()->assertSeeText('Cantidad a cargar (uds)')->assertSee('value="1800"', false)
+            ->assertDontSeeText('LOTE-A')->assertDontSeeText('LOTE-B');
 
         $operator = $this->actor(Role::ALMACEN);
         $replacement = $this->actor(Role::ALMACEN);

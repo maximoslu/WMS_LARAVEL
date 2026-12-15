@@ -79,8 +79,8 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
             ->assertSee('700 uds')->assertSee('value="1100"', false);
 
         $this->send($dispatch, 'leave_pending')->assertSessionDoesntHaveErrors();
-        $this->confirm($dispatch, $line, 1100)->assertSessionHasErrors();
-        $this->assertSame(2 + 1, $this->movements($dispatch)->count());
+        $this->confirm($dispatch, $line, 1100)->assertForbidden();
+        $this->assertSame(3, $this->movements($dispatch)->count());
         $this->assertSame(0, $first->fresh()->quantity_units);
         $this->assertSame(1200, $second->fresh()->quantity_units);
 
@@ -129,6 +129,61 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
         $this->assertSame(-1800, (int) $this->movements($dispatch)->sole()->units_delta);
     }
 
+    public function test_mixed_order_uses_automatic_units_and_the_existing_manual_pallet_allocation(): void
+    {
+        [$client, $item, $order, $dispatch, $line] = $this->order();
+        $unitBatch = $this->batch($item, 1800, 'LOTE-UNIDADES');
+        $palletItem = Item::factory()->create(['client_id' => $client->id, 'units_per_pallet' => 100]);
+        $palletBatch = $this->batch($palletItem, 100, 'LOTE-PALET', null, ['units_per_pallet' => 100, 'full_pallets' => 1, 'warehouse_pallets' => 1]);
+        $source = MerchandiseRequestLine::factory()->create([
+            'merchandise_request_id' => $order->id, 'item_id' => $palletItem->id, 'line_type' => 'pallet',
+            'lot' => $palletBatch->lot, 'units_per_pallet' => 100, 'requested_pallets' => 1, 'requested_units' => 100,
+            'stock_pallet_id' => $palletBatch->id,
+        ]);
+        $palletLine = $dispatch->lines()->create([
+            'source_request_line_id' => $source->id, 'item_id' => $palletItem->id, 'sku' => $palletItem->sku,
+            'description' => $palletItem->description, 'line_type' => 'pallet', 'pallets' => 1, 'requested_pallets' => 1,
+            'requested_units' => 100, 'units_per_pallet' => 100, 'stock_pallet_id' => $palletBatch->id,
+        ]);
+
+        $this->get(route('dispatches.requests.show', $order))->assertOk()
+            ->assertSeeText('Cantidad a cargar (uds)')->assertSeeText('Añadir otra partida')
+            ->assertSeeText('LOTE-PALET')->assertDontSeeText('LOTE-UNIDADES');
+
+        $this->patch(route('dispatches.confirm-loading', $dispatch), [
+            'lines' => [
+                ['line_id' => $line->id, 'automatic_units' => 1800],
+                ['line_id' => $palletLine->id, 'allocations' => [
+                    ['stock_pallet_id' => $palletBatch->id, 'loaded_pallets' => 1],
+                ]],
+            ],
+        ])->assertSessionDoesntHaveErrors();
+        $this->send($dispatch)->assertSessionDoesntHaveErrors();
+
+        $this->assertSame(0, $unitBatch->fresh()->quantity_units);
+        $this->assertSame(0, $palletBatch->fresh()->quantity_units);
+        $this->assertSame(1, $palletLine->fresh()->loadedPallets());
+        $this->assertSame(2, $this->movements($dispatch)->count());
+    }
+
+    public function test_resubmitting_the_same_legacy_quantity_preserves_its_allocation_and_confirmation(): void
+    {
+        [, $item, , $dispatch, $line] = $this->order();
+        $batch = $this->batch($item, 1800, 'LOTE-LEGADO');
+        $confirmation = now()->subDay()->startOfSecond();
+        $line->update(['loaded_partial_units' => 1000, 'confirmed_at' => $confirmation, 'confirmed_by' => auth()->id()]);
+        $allocation = $line->allocations()->create([
+            'stock_pallet_id' => $batch->id, 'loaded_pallets' => 0, 'loaded_partial_units' => 1000,
+        ]);
+
+        $this->confirm($dispatch, $line, 1000)->assertSessionDoesntHaveErrors();
+
+        $this->assertSame($allocation->id, $line->allocations()->sole()->id);
+        $this->assertTrue($line->fresh()->confirmed_at->eq($confirmation));
+        $this->assertSame(1000, $line->fresh()->loadedUnitsTotal());
+        $this->assertSame(1800, $batch->fresh()->quantity_units);
+    }
+
     public function test_other_client_cannot_use_tiauto_stock_or_its_deficit_permission(): void
     {
         [$client, $item, , $dispatch, $line] = $this->order(clientCode: 'FRIESLAND');
@@ -151,6 +206,7 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
     {
         Bus::fake();
         $this->seed([RoleSeeder::class, ClientSeeder::class]);
+        Client::factory()->create(['id' => 4, 'code' => 'TIAUTO', 'name' => 'TI-AUTOMOTIVE']);
         $client = Client::where('code', $clientCode)->sole();
         $warehouse = User::factory()->create(['role_id' => Role::where('slug', Role::ALMACEN)->sole()->id]);
         $this->actingAs($warehouse);
@@ -161,6 +217,8 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
         $dispatch = GoodsDispatch::factory()->create([
             'client_id' => $client->id, 'created_by' => $warehouse->id, 'merchandise_request_id' => $order->id,
             'type' => GoodsDispatch::TYPE_REQUEST, 'status' => GoodsDispatch::STATUS_PREPARING, 'vehicle_type' => 'rigid',
+            'transport_mode' => 'client',
+            'transport_data' => ['tractor_plate' => '0000TEST', 'carrier_name' => 'Transporte ficticio', 'carrier_tax_id' => 'TEST'],
         ]);
 
         return [$client, $item, $order, $dispatch, $this->line($item, $order, $dispatch, $quantity)];
@@ -175,7 +233,7 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
 
         return $dispatch->lines()->create([
             'source_request_line_id' => $source->id, 'item_id' => $item->id, 'sku' => $item->sku,
-            'description' => $item->description, 'line_type' => 'unit', 'requested_units' => $quantity,
+            'description' => $item->description, 'line_type' => 'unit', 'pallets' => 0, 'requested_units' => $quantity,
         ]);
     }
 

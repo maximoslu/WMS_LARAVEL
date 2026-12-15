@@ -31,7 +31,7 @@ final class StockRotation
 
     public function lockForConfirmation(GoodsDispatch $dispatch, array $payload): void
     {
-        $client = $this->lockClient($dispatch);
+        $client = $this->lockClient($dispatch, in_array(true, array_column($payload, 'automatic_unit_allocation'), true));
         if ($client === null) {
             return;
         }
@@ -74,6 +74,9 @@ final class StockRotation
         if ($remaining === 0) {
             return [];
         }
+        if (($line->item?->catalog['shelf_life']['serial'] ?? null) === 'required') {
+            $this->invalid("La referencia {$line->sku} exige verificar números de serie.");
+        }
 
         $batches = $this->inventory->batches($dispatch, collect([$line->item_id]), lock: true);
         $stock = $this->inventory->snapshot($batches, null, current: true);
@@ -99,8 +102,7 @@ final class StockRotation
             }
         }
 
-        if ($remaining > 0 && (! $dispatch->client->allowsUnitStockDeficit()
-            || ($line->item?->catalog['shelf_life']['serial'] ?? null) === 'required')) {
+        if ($remaining > 0 && ! $dispatch->client->allowsUnitStockDeficit()) {
             throw ValidationException::withMessages([
                 'lines' => "No hay unidades disponibles suficientes para {$line->sku}. Revisa la cantidad a cargar.",
             ]);
@@ -117,13 +119,13 @@ final class StockRotation
         }
 
         $available = $this->inventory->capacity($stock, $line->source_request_line_id);
-        if ($stock['units']->isNotEmpty() || $stock['loads']->isNotEmpty()) {
-            // Leave identified and already committed positions intact. Loose units can still be shared.
+        $hasPhysicalClaims = $stock['loads']->contains(fn (array $load) => ! ($load['automatic_units'] ?? false));
+        if ($stock['units']->isNotEmpty() || $hasPhysicalClaims) {
+            // Protect registered positions when allocating anonymous units.
             return min($available['units'], max(0, $physical->unassignedUnits - $stock['loads']->sum('partial')));
         }
 
-        return min($available['units'], $physical->unassignedUnits + array_sum($available['unlabelled_peaks'])
-            + $available['unlabelled_pallets'] * $physical->batchIdentity->unitsPerPallet);
+        return $available['units'];
     }
 
     public function confirm(GoodsDispatch $dispatch, User $actor, ?string $reason, string $correlationId): void
@@ -265,8 +267,8 @@ final class StockRotation
     private function matching(array $stock, GoodsDispatchLine $line): array
     {
         $request = $line->sourceRequestLine;
-        $lot = LotNormalizer::normalize($request?->lot);
-        $restrictLot = $request !== null && ($lot !== LotNormalizer::NO_LOT || $request->stock_pallet_id !== null);
+        $lot = LotNormalizer::normalize($request?->lot ?? ($line->automatic_unit_allocation ? $line->lot : null));
+        $restrictLot = $lot !== LotNormalizer::NO_LOT || $request?->stock_pallet_id !== null;
 
         return array_filter($stock, fn (array $row): bool => (int) $row['batch']->item_id === (int) $line->item_id
             && (! $restrictLot || $row['batch']->lot === $lot));
@@ -293,6 +295,7 @@ final class StockRotation
             'peaks' => array_keys($peaks),
             'peak_units' => $peaks,
             'partial' => $allocation->loadedPartialUnits(),
+            ...($line->automatic_unit_allocation ? ['automatic_units' => true] : []),
             'codes' => $codes,
             'serials' => $serials,
         ];

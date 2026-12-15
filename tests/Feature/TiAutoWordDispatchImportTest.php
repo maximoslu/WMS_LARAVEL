@@ -55,7 +55,8 @@ class TiAutoWordDispatchImportTest extends TestCase
         $client->forceFill(['unit_managed_sku_prefix' => 'P'])->save();
         $item = Item::factory()->for($client)->create(['sku' => 'P-UNIT-01', 'units_per_pallet' => 0]);
         $batch = StockPallet::factory()->for($client)->for($item)->create([
-            'lot' => 'LOTE REAL', 'quantity_units' => 17, 'units_per_pallet' => 0, 'peak_1' => 0, 'warehouse_pallets' => 0,
+            'lot' => 'LOTE REAL', 'quantity_units' => 17, 'units_per_pallet' => 0, 'full_pallets' => 0,
+            'peaks_count' => 0, 'peak_1' => 0, 'warehouse_pallets' => 0,
         ]);
         $word = $this->word([
             ['Etiquetas de fila', 'R2999BDN', 'Total general'],
@@ -73,12 +74,14 @@ class TiAutoWordDispatchImportTest extends TestCase
         $this->assertSame('pallet', $dispatch->lines()->where('sku', 'N-PALET-01')->sole()->line_type);
 
         $this->actingAs($operator)->get(route('dispatches.show', $dispatch))
-            ->assertOk()->assertSeeText('Partida de recogida')->assertSeeText('LOTE REAL');
+            ->assertOk()->assertSeeText('Cantidad a cargar (uds)')->assertSee('value="12"', false)
+            ->assertDontSeeText('Partida de recogida')->assertDontSeeText('LOTE REAL')->assertSeeText('Pallets cargados');
         $this->patch(route('dispatches.confirm-loading', $dispatch), [
-            'lines' => [['line_id' => $unitLine->id, 'stock_pallet_id' => $batch->id, 'loaded_quantity' => 5]],
+            'lines' => [['line_id' => $unitLine->id, 'automatic_units' => 5]],
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(5, $unitLine->fresh()->loadedUnitsTotal());
+        $this->assertSame($batch->id, $unitLine->allocations()->sole()->stock_pallet_id);
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 

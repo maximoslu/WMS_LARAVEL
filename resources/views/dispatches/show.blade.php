@@ -19,6 +19,7 @@
     $lineCount = $dispatch->lines->count();
     $unitDispatchGroups = $dispatch->lines->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT)
         ->groupBy(fn ($line) => $line->item_id.':'.(int) $line->is_extra_line);
+    $onlyUnits = $unitDispatchGroups->sum->count() === $lineCount;
     $sourceLabel = $dispatch->type === \App\Models\GoodsDispatch::TYPE_REQUEST ? 'Salida desde pedido' : 'Salida manual';
     $canCorrectSentDispatch = auth()->user()?->isSuperAdmin() && $dispatch->status === \App\Models\GoodsDispatch::STATUS_SENT && $dispatch->deca_document_id === null;
     $deliveryNoteLabel = in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true)
@@ -93,14 +94,16 @@
                 <dt>Lineas</dt>
                 <dd>{{ number_format($lineCount, 0, ',', '.') }}</dd>
             </div>
-            <div class="order-meta-item">
-                <dt>Pallets</dt>
-                <dd>{{ number_format($requestedPallets, 0, ',', '.') }} / {{ number_format($loadedPallets, 0, ',', '.') }}</dd>
-            </div>
-            <div class="order-meta-item">
-                <dt>Picos</dt>
-                <dd>{{ number_format($requestedPeaks, 0, ',', '.') }} / {{ number_format($loadedPeaks, 0, ',', '.') }}</dd>
-            </div>
+            @unless ($onlyUnits)
+                <div class="order-meta-item">
+                    <dt>Pallets</dt>
+                    <dd>{{ number_format($requestedPallets, 0, ',', '.') }} / {{ number_format($loadedPallets, 0, ',', '.') }}</dd>
+                </div>
+                <div class="order-meta-item">
+                    <dt>Picos</dt>
+                    <dd>{{ number_format($requestedPeaks, 0, ',', '.') }} / {{ number_format($loadedPeaks, 0, ',', '.') }}</dd>
+                </div>
+            @endunless
             <div class="order-meta-item">
                 <dt>Unidades</dt>
                 <dd>{{ number_format($requestedUnits, 0, ',', '.') }} / {{ number_format($loadedUnits, 0, ',', '.') }}</dd>
@@ -412,7 +415,9 @@
             <div class="wms-loading-editor-list" data-dispatch-loading-rows>
                 @foreach ($dispatch->lines as $line)
                     @if ($line->lineType() === \App\Support\WmsLineType::UNIT && ! $canCorrectSentDispatch)
-                        @php($units = $unitDispatchGroups[$line->item_id.':'.(int) $line->is_extra_line])
+                        @php
+                            $units = $unitDispatchGroups[$line->item_id.':'.(int) $line->is_extra_line];
+                        @endphp
                         @continue($line->id !== $units->first()->id)
                         @php
                             $unitRequested = $units->sum->requestedUnitsTotal();

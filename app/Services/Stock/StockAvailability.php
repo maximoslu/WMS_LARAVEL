@@ -87,6 +87,7 @@ final class StockAvailability
                 'peaks' => array_keys($allocation->selectedPeakUnitsByIndex()),
                 'peak_units' => $allocation->selectedPeakUnitsByIndex(),
                 'partial' => $allocation->loadedPartialUnits(),
+                'automatic_units' => (bool) $allocation->line?->automatic_unit_allocation,
                 'serials' => $allocation->serial_numbers ?? [],
                 'codes' => $allocation->logistic_unit_codes ?? [],
             ]);
