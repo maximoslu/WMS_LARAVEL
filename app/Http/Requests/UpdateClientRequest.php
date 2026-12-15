@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MerchandiseManagementMode;
+
 use App\Enums\StockRotationPolicy;
 use App\Models\Client;
 use App\Models\Role;
@@ -21,6 +23,7 @@ class UpdateClientRequest extends FormRequest
         $client = $this->route('client');
 
         return [
+            'merchandise_management_mode' => ['sometimes', 'required', Rule::enum(MerchandiseManagementMode::class)],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:60', Rule::unique('clients', 'code')->ignore($client)],
             'delivery_address' => ['nullable', 'string', 'max:1000'],

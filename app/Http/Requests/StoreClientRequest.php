@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MerchandiseManagementMode;
+
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,6 +18,7 @@ class StoreClientRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'merchandise_management_mode' => ['sometimes', 'required', Rule::enum(MerchandiseManagementMode::class)],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:60', Rule::unique('clients', 'code')],
             'delivery_address' => ['nullable', 'string', 'max:1000'],

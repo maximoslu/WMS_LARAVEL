@@ -3,7 +3,7 @@
 
 ## 15/12/2026 · CIAUTO-UNIDADES · Administración / TRABAJO
 
-Intervención prioritaria abierta en codex/ciauto-unidades sobre d8c1c62, cotejado con Forge 85767625. U04.1 permanece en su rama. [Registro y relevo](docs/research/CIAUTO_UNIDADES_2026-12-15.md).
+Intervención prioritaria abierta en codex/ciauto-unidades sobre d8c1c62, cotejado con Forge 85767625. U04.1 permanece en su rama. Configuración inicial y simulación de solo lectura listas para pruebas. Forge consultado por identidad. [Registro y relevo](docs/research/CIAUTO_UNIDADES_2026-12-15.md).
 
 ## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 

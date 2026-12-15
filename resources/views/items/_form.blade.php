@@ -86,17 +86,34 @@
                 @enderror
             </label>
 
+            @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                <label class="auth-field">
+                    <span>Modalidad de gestión de mercancía</span>
+                    <select name="merchandise_management_mode" class="auth-input">
+                        <option value="">Heredar del cliente</option>
+                        @foreach (\App\Enums\MerchandiseManagementMode::cases() as $mode)
+                            <option value="{{ $mode->value }}" @selected(old('merchandise_management_mode', $item->merchandise_management_mode?->value) === $mode->value)>{{ $mode->label() }}</option>
+                        @endforeach
+                    </select>
+                    @error('merchandise_management_mode')
+                        <small class="form-error">{{ $message }}</small>
+                    @enderror
+                </label>
+            @elseif ($isEditing)
+                <p>Modalidad de gestión de mercancía · {{ $item->effectiveMerchandiseManagementMode()->label() }}</p>
+            @endif
+
             <label class="auth-field">
-                <span>Unidades por palé (valor operativo)</span>
+                <span>Unidades por palé</span>
                 <input
                     type="number"
                     min="1"
                     step="1"
                     name="units_per_pallet"
-                    value="{{ old('units_per_pallet', $item->units_per_pallet) }}"
+                    value="{{ old('units_per_pallet', $item->units_per_pallet ?: null) }}"
                     class="auth-input"
-                    required
                 >
+                <small class="helper-text">Obligatorio cuando el artículo se gestiona por palés.</small>
                 @error('units_per_pallet')
                     <small class="form-error">{{ $message }}</small>
                 @enderror

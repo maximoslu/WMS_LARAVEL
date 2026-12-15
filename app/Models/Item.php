@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\MerchandiseManagementMode;
+
 use Database\Factories\ItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +36,7 @@ class Item extends Model
         'lot',
         'lot_key',
         'units_per_pallet',
+        'merchandise_management_mode',
         'active',
         'status',
         'stock_category',
@@ -51,6 +54,7 @@ class Item extends Model
             'active' => 'boolean',
             'catalog' => 'array',
             'units_per_pallet' => 'integer',
+            'merchandise_management_mode' => MerchandiseManagementMode::class,
             'default_location_id' => 'integer',
         ];
     }
@@ -68,6 +72,12 @@ class Item extends Model
                 : self::CATEGORY_IN_USE;
             $item->active = $item->status === self::STATUS_ACTIVE;
         });
+    }
+
+    public function effectiveMerchandiseManagementMode(): MerchandiseManagementMode
+    {
+        return $this->merchandise_management_mode
+            ?? $this->client->merchandiseManagementModeForSku($this->sku);
     }
 
     public function client(): BelongsTo

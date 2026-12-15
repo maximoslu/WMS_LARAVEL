@@ -124,6 +124,24 @@
             </span>
         </label>
 
+        <fieldset class="item-catalog-section">
+            <legend>Modalidad de gestión de mercancía</legend>
+            <label class="auth-field">
+                <span>Modalidad predeterminada</span>
+                <select name="merchandise_management_mode" class="auth-input" required>
+                    @foreach (\App\Enums\MerchandiseManagementMode::cases() as $mode)
+                        <option value="{{ $mode->value }}" @selected(old('merchandise_management_mode', $client->merchandise_management_mode?->value ?? 'pallets') === $mode->value)>{{ $mode->label() }}</option>
+                    @endforeach
+                </select>
+                @error('merchandise_management_mode')
+                    <small class="form-error">{{ $message }}</small>
+                @enderror
+            </label>
+            @if ($client->unit_managed_sku_prefix)
+                <small class="helper-text">Las referencias que comienzan por {{ $client->unit_managed_sku_prefix }} se gestionan por unidades de forma predeterminada.</small>
+            @endif
+        </fieldset>
+
         @if ($isEditing)
             <label class="auth-field">
                 <span>Rotación en preparaciones y expediciones</span>

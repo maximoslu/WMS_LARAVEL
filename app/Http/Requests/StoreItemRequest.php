@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MerchandiseManagementMode;
+use App\Models\Client;
 use App\Models\Item;
 use App\Models\ItemCode;
 use App\Models\Role;
@@ -14,7 +16,8 @@ class StoreItemRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole(Role::ALMACEN) ?? false;
+        return ($this->user()?->canAccessRole(Role::ALMACEN) ?? false)
+            && (! $this->exists('merchandise_management_mode') || $this->user()->canAccessRole(Role::ADMINISTRACION));
     }
 
     protected function prepareForValidation(): void
@@ -41,7 +44,8 @@ class StoreItemRequest extends FormRequest
             'client_id' => ['required', 'exists:clients,id'],
             'sku' => ['required', 'string', 'max:100'],
             'description' => ['required', 'string', 'max:255'],
-            'units_per_pallet' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            'merchandise_management_mode' => ['sometimes', 'nullable', Rule::enum(MerchandiseManagementMode::class)],
+            'units_per_pallet' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
             'status' => ['required', Rule::in(Item::statuses())],
             'default_location_id' => ['nullable', 'exists:locations,id'],
             'catalog' => ['sometimes', 'array:packages,net_weight_kg,gross_weight_kg,length_mm,width_mm,height_mm,family,requirements,shelf_life'],
@@ -78,6 +82,17 @@ class StoreItemRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             if ($validator->errors()->isNotEmpty()) {
                 return;
+            }
+
+            $client = Client::query()->findOrFail($this->integer('client_id'));
+            $item = $this->route('item');
+            $override = $this->exists('merchandise_management_mode')
+                ? MerchandiseManagementMode::tryFrom((string) $this->input('merchandise_management_mode'))
+                : $item?->merchandise_management_mode;
+
+            $mode = $override ?? $client->merchandiseManagementModeForSku((string) $this->input('sku'));
+            if ($mode === MerchandiseManagementMode::Pallets && ! $this->filled('units_per_pallet')) {
+                $validator->errors()->add('units_per_pallet', 'Indica las unidades por palé.');
             }
 
             $locationId = $this->integer('default_location_id');

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Enums\StockRotationPolicy;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,6 +28,7 @@ class Client extends Model
         'send_order_preparation_pdf_to_client',
         'allow_order_line_required_units',
         'stock_rotation_policy',
+        'merchandise_management_mode',
     ];
 
     protected function casts(): array
@@ -34,11 +36,22 @@ class Client extends Model
         return [
             'active' => 'boolean',
             'stock_rotation_policy' => StockRotationPolicy::class,
+            'merchandise_management_mode' => MerchandiseManagementMode::class,
             'show_storage_occupancy_to_client' => 'boolean',
             'show_stock_total_to_client' => 'boolean',
             'send_order_preparation_pdf_to_client' => 'boolean',
             'allow_order_line_required_units' => 'boolean',
         ];
+    }
+
+    public function merchandiseManagementModeForSku(string $sku): MerchandiseManagementMode
+    {
+        if (filled($this->unit_managed_sku_prefix)
+            && str_starts_with(mb_strtoupper($sku), mb_strtoupper($this->unit_managed_sku_prefix))) {
+            return MerchandiseManagementMode::Units;
+        }
+
+        return $this->merchandise_management_mode ?? MerchandiseManagementMode::Pallets;
     }
 
     public function requiresVehicleType(): bool
