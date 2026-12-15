@@ -247,3 +247,21 @@ DEC-002. Se publica este control antes de implementar. Primera acción exacta: i
 La asignación se persiste en la misma fila de la tarea, con una generación, una huella de la sesión autenticada y su vencimiento. El bloqueo de la fila precede al cambio de propietario, la renovación y la ejecución. Los reintentos consultan el recibo de U04.1. La recuperación de un paso físico incierto exige comprobante vigente o resolución explícita y motivada de Administración después de verificar que el origen no contiene evidencia de ejecución.
 
 Prueba focalizada SQLite inicial 15 / 334. MySQL 8.4 aislado en localhost 33325: aplicado sobre 8ab542f, rollback vacío y reaplicación del cambio aditivo correctos. Pendientes carreras multiproceso, regresiones completas, Vite y verificación productiva. Avance formal 21/91.
+
+## Control 3 · 15/12/2026 17:43 Madrid · Candidata verificada
+
+SQLite general OK (1142 tests, 8492 assertions). MySQL 8.4.13 OK (408 tests, 3343 assertions). Vite 69 módulos, Pint y diff comprobados. Instalación limpia y actualización correctas. El rollback vacío se aplicó y reaplicó. Con asignaciones ficticias guardadas la retirada se negó y conservó la migración. Siete carreras multiproceso con conexiones MySQL separadas superadas. Main 8ab542f y Forge 85864844 cotejados. Avance formal 21/91 hasta completar la verificación productiva.
+
+| Criterio | Resultado acreditado |
+| --- | --- |
+| AC-U042-01 y 02 | Dos operarios y dos sesiones del mismo usuario. Una única adquisición efectiva en cada carrera. |
+| AC-U042-03 y 04 | La sesión vigente renueva sin cambiar versión. La caducada no renueva ni confirma trabajo nuevo. |
+| AC-U042-05 y 08 | Recupera pasos y recibos del servidor. Continúa por el primer pendiente y conserva la confirmación previa. |
+| AC-U042-06 y 07 | Un UUID repetido devuelve el recibo original sin duplicar efectos. La sesión sustituida queda invalidada. |
+| AC-U042-09 | Un paso físico incierto no se inicia de nuevo ni se reasigna hasta comprobarlo. Si existe un movimiento, se exige evidencia para confirmar y se rechaza declarar que no se ejecutó. |
+| AC-U042-10 | Consulta y adquisición denegadas fuera del par cliente/nave autorizado. |
+| AC-U042-11 | Si renueva primero, sigue una asignación vigente. Si la reasignación tras vencer se confirma primero, el latido antiguo se rechaza. |
+| AC-U042-12 y 13 | La tarea cerrada no se toma ni se ejecuta. La recuperación mantiene stock, reservas y movimientos. |
+| AC-U042-14 | TI-AUTOMOTIVE de laboratorio: 1.800 solicitadas, 1.100 expedidas de dos lotes, 700 pendientes, reconexión al siguiente paso, relevo y cierre con dos movimientos y sin duplicados. |
+
+Primera acción pendiente: supervisar la release automática, confirmar SHA y migración, comprobar rutas y roles, worker, cola, scheduler, salud y acceso. Verificar en solo lectura el pedido unitario y la ausencia de pilotos.
