@@ -172,9 +172,13 @@ const normalizeVariantKey = (value) => String(value ?? '')
     .trim()
     .replace(/[^a-zA-Z0-9_-]+/g, '_');
 
-const lineTypeLabel = (lineType) => lineType === 'peak' ? 'Pico' : 'Pallet completo';
+const lineTypeLabel = (lineType) => ({ peak: 'Pico', unit: 'Unidad' })[lineType] ?? 'Pallet completo';
 
 const quantityLabel = (lineType, quantity = 1) => {
+    if (lineType === 'unit') {
+        return quantity === 1 ? 'unidad' : 'unidades';
+    }
+
     if (lineType === 'peak') {
         return quantity === 1 ? 'pico' : 'picos';
     }
@@ -183,6 +187,10 @@ const quantityLabel = (lineType, quantity = 1) => {
 };
 
 const quantityFieldLabel = (lineType, loaded = false) => {
+    if (lineType === 'unit') {
+        return loaded ? 'Unidades cargadas' : 'Unidades';
+    }
+
     if (lineType === 'peak') {
         return loaded ? 'Picos cargados' : 'Picos';
     }
@@ -190,9 +198,15 @@ const quantityFieldLabel = (lineType, loaded = false) => {
     return loaded ? 'Pallets cargados' : 'Pallets';
 };
 
-const formatVariantUnits = (item) => item.line_type === 'peak'
-    ? `${formatNumber.format(item.units_per_peak ?? 0)} uds`
-    : `${formatNumber.format(item.units_per_pallet ?? 0)} uds/pallet`;
+const formatVariantUnits = (item) => {
+    if (item.line_type === 'unit') {
+        return 'Por unidades';
+    }
+
+    return item.line_type === 'peak'
+        ? `${formatNumber.format(item.units_per_peak ?? 0)} uds`
+        : `${formatNumber.format(item.units_per_pallet ?? 0)} uds/pallet`;
+};
 
 const formatRequestedQuantity = (item, quantity) => `${formatNumber.format(quantity)} ${quantityLabel(item.line_type, quantity)}`;
 
@@ -213,7 +227,9 @@ const renderVariantPreview = (item, quantity = null) => {
         ? `Pico ${escapeHtml(item.stock_peak_index ?? '')} · ${escapeHtml(formatVariantUnits(item))}`
         : item.available_pallets
             ? `${formatNumber.format(item.available_pallets)} pallets visibles`
-            : 'Pallet genérico';
+            : item.line_type === 'unit'
+                ? (item.available_units == null ? 'Cantidad por unidades' : `${formatNumber.format(item.available_units)} unidades disponibles`)
+                : 'Pallet genérico';
     const extraAvailability = item.available_peaks
         ? `<span>${formatNumber.format(item.available_peaks)} picos visibles</span>`
         : '';
@@ -239,7 +255,9 @@ const renderVariantAutocompleteOption = (item) => {
         ? `Pico ${escapeHtml(item.stock_peak_index ?? '')} · ${escapeHtml(formatVariantUnits(item))}`
         : item.available_pallets
             ? `${formatNumber.format(item.available_pallets)} pallets disponibles`
-            : 'Pallet genérico';
+            : item.line_type === 'unit'
+                ? (item.available_units == null ? 'Cantidad por unidades' : `${formatNumber.format(item.available_units)} unidades disponibles`)
+                : 'Pallet genérico';
     const secondary = [
         item.lot ? `Lote ${item.lot}` : 'NO LOTE',
         formatVariantUnits(item),
@@ -1561,7 +1579,9 @@ const setupGoodsReceiptLines = () => {
                 }
 
                 if (unitsField) {
-                    unitsField.value = item.units_per_pallet ? String(item.units_per_pallet) : '';
+                    unitsField.value = item.merchandise_management_mode !== 'units' && item.units_per_pallet
+                        ? String(item.units_per_pallet)
+                        : '';
                     markAutofilled(unitsField, true);
                 }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\Item;
@@ -418,7 +419,17 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 continue;
             }
 
-            $loadedPallets = max(0, $submittedLoadedPallets ?? $loadedQuantity);
+            $unitLine = $lineType === WmsLineType::UNIT;
+            if ($unitLine && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Pallets) {
+                $errors["lines.$rowKey.line_type"] = 'La referencia se gestiona por palés.';
+
+                continue;
+            }
+
+            $loadedPallets = $unitLine ? 0 : max(0, $submittedLoadedPallets ?? $loadedQuantity);
+            if ($unitLine && $loadedPartialUnits === 0) {
+                $loadedPartialUnits = $loadedQuantity;
+            }
 
             if ($loadedPartialUnits > 0) {
                 if (! $stockPallet instanceof StockPallet) {
@@ -427,7 +438,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     continue;
                 }
 
-                if (! $this->loadingFitsStock($stockPallet, $loadedPallets, $loadedPartialUnits, null)) {
+                if (! $this->loadingFitsStock($stockPallet, $loadedPallets, $loadedPartialUnits, null, $unitLine)) {
                     $errors["lines.$rowKey.stock_pallet_id"] = 'La carga real supera el stock disponible en la partida seleccionada.';
 
                     continue;
@@ -440,7 +451,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 'sku' => $item->sku,
                 'description' => $item->description,
                 'stock_pallet_id' => $stockPallet?->id,
-                'line_type' => WmsLineType::PALLET,
+                'line_type' => $lineType,
                 'stock_peak_index' => null,
                 'lot' => filled($stockPallet?->lot) ? trim((string) $stockPallet->lot) : null,
                 'location_text' => filled($stockPallet?->location_text) ? trim((string) $stockPallet?->location_text) : null,
@@ -518,7 +529,9 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             $rawAllocations = collect([[
                 'stock_pallet_id' => $payload['stock_pallet_id'] ?? $line->stock_pallet_id,
                 'loaded_pallets' => $line->isPalletLine() ? ($submittedLoadedPallets ?? $loadedQuantity) : 0,
-                'loaded_partial_units' => $loadedPartialUnits,
+                'loaded_partial_units' => $line->lineType() === WmsLineType::UNIT && ($payload['loaded_partial_units'] ?? null) === null
+                    ? $loadedQuantity
+                    : $loadedPartialUnits,
                 'serial_numbers' => $payload['serial_numbers'] ?? null,
                 'logistic_unit_codes' => $payload['logistic_unit_codes'] ?? null,
                 'selected_peak_indices' => $line->isPeakLine() && ($payload['stock_peak_index'] ?? $line->stock_peak_index)
@@ -641,7 +654,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 $usedPartialUnitsByStock[$stockId] = ($usedPartialUnitsByStock[$stockId] ?? 0) + $allocationPartialUnits;
 
                 if (! $this->isSentCorrection()
-                    && ! $this->loadingFitsStock($stockPallet, $usedPalletsByStock[$stockId], $usedPartialUnitsByStock[$stockId], null)) {
+                    && ! $this->loadingFitsStock($stockPallet, $usedPalletsByStock[$stockId], $usedPartialUnitsByStock[$stockId], null, $line->lineType() === WmsLineType::UNIT)) {
                     $errors["lines.$rowKey.allocations.$allocationIndex.stock_pallet_id"] = 'La carga real supera el stock disponible en la partida seleccionada.';
 
                     return null;
@@ -708,7 +721,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             ->all();
     }
 
-    private function loadingFitsStock(?StockPallet $stockPallet, int $loadedPallets, int $loadedPartialUnits, ?int $preferredPeakIndex): bool
+    private function loadingFitsStock(?StockPallet $stockPallet, int $loadedPallets, int $loadedPartialUnits, ?int $preferredPeakIndex, bool $unitLine = false): bool
     {
         if ($loadedPallets <= 0 && $loadedPartialUnits <= 0) {
             return true;
@@ -716,6 +729,10 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
 
         if (! $stockPallet instanceof StockPallet) {
             return $loadedPartialUnits <= 0;
+        }
+
+        if ($unitLine) {
+            return $loadedPartialUnits <= (int) $stockPallet->quantity_units;
         }
 
         $availablePallets = max(0, (int) $stockPallet->full_pallets);

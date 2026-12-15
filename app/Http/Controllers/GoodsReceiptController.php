@@ -839,7 +839,7 @@ class GoodsReceiptController extends Controller
                 'shelf_life' => ShelfLife::fromInput($line),
                 'serial_numbers' => StockSerials::parse($line['serial_numbers'] ?? null, 'goods_receipt') ?: null,
                 'quantity_units' => $line['quantity_units'] ?? 0,
-                'units_per_pallet' => $line['units_per_pallet'] ?? $item?->units_per_pallet,
+                'units_per_pallet' => array_key_exists('units_per_pallet', $line) ? $line['units_per_pallet'] : $item?->units_per_pallet,
                 'pallet_count' => $line['pallet_count'] ?? 0,
                 'pico_units' => $line['pico_units'] ?? null,
                 ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))

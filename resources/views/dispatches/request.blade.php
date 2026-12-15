@@ -442,7 +442,8 @@
                                                 .number_format($allocationPallets * $allocationUnitsPerPallet, 0, ',', '.').' uds';
                                         }
                                         if ((int) ($allocation->loaded_partial_units ?? 0) > 0) {
-                                            $pickingQuantityParts[] = 'pico '.number_format((int) $allocation->loaded_partial_units, 0, ',', '.').' uds';
+                                            $quantityLabel = $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT ? '' : 'pico ';
+                                            $pickingQuantityParts[] = $quantityLabel.number_format((int) $allocation->loaded_partial_units, 0, ',', '.').' uds';
                                         }
                                     @endphp
 
@@ -495,7 +496,7 @@
                                                 <input type="number" min="0" step="1" name="lines[{{ $lineKey }}][allocations][{{ $allocationIndex }}][loaded_pallets]" value="{{ $allocationLoadedPallets }}" class="auth-input" data-loaded-pallets @disabled(! $canEditLoading)>
                                             </label>
                                             <label>
-                                                <span>Pico uds manual</span>
+                                                <span>{{ $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT ? 'Unidades' : 'Pico uds manual' }}</span>
                                                 <input type="number" min="0" step="1" name="lines[{{ $lineKey }}][allocations][{{ $allocationIndex }}][loaded_partial_units]" value="{{ $allocationManualPartialUnits }}" class="auth-input" data-loaded-partial-units @disabled(! $canEditLoading)>
                                             </label>
                                             <div class="warehouse-prep-assignment-total">
@@ -565,7 +566,7 @@
                                         <div class="warehouse-prep-input-grid">
                                             <label><span>Unidades finales</span><input type="number" min="0" step="1" value="0" class="auth-input" data-loaded-final-units></label>
                                             <label><span>Palets</span><input type="number" min="0" step="1" name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][loaded_pallets]" value="0" class="auth-input" data-loaded-pallets></label>
-                                            <label><span>Pico uds manual</span><input type="number" min="0" step="1" name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][loaded_partial_units]" value="0" class="auth-input" data-loaded-partial-units></label>
+                                            <label><span>{{ $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT ? 'Unidades' : 'Pico uds manual' }}</span><input type="number" min="0" step="1" name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][loaded_partial_units]" value="0" class="auth-input" data-loaded-partial-units></label>
                                             <div class="warehouse-prep-assignment-total"><span>Total asignación</span><strong><span data-assignment-total>0</span> uds</strong></div>
                                         </div>
                                         <div class="warehouse-prep-peaks" data-peak-groups>

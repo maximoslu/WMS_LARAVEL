@@ -105,9 +105,11 @@ class MerchandiseRequestLine extends Model
 
     public function requestedQuantity(): int
     {
-        return $this->isPeakLine()
-            ? $this->requestedPeaksCount()
-            : $this->requestedPalletsCount();
+        return match ($this->lineType()) {
+            WmsLineType::UNIT => $this->requestedUnitsTotal(),
+            WmsLineType::PEAK => $this->requestedPeaksCount(),
+            default => $this->requestedPalletsCount(),
+        };
     }
 
     public function requestedQuantityLabel(): string
@@ -153,6 +155,10 @@ class MerchandiseRequestLine extends Model
 
     public function unitsLabel(): string
     {
+        if ($this->lineType() === WmsLineType::UNIT) {
+            return 'Por unidades';
+        }
+
         if ($this->isPeakLine()) {
             return number_format((int) ($this->units_per_peak ?? 0), 0, ',', '.').' uds';
         }

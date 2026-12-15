@@ -2,6 +2,7 @@
 
 namespace App\Support\Stock;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\Item;
 use App\Models\StockPallet;
 use App\Services\Search\SearchTerm;
@@ -167,6 +168,7 @@ class StockVariantCatalog
                 $balance = $balances->get($stockPalletId);
 
                 $variant = match (true) {
+                    $lineType === WmsLineType::UNIT => $this->buildUnitVariant($item, $stockPallet, $balance),
                     $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0)), $balance),
                     $lineType === WmsLineType::PALLET && $stockPallet instanceof StockPallet => $this->buildPalletVariant($item, $stockPallet, $balance),
                     default => $this->buildFallbackVariant($item),
@@ -198,15 +200,27 @@ class StockVariantCatalog
     private function variantsForItem(Item $item, Collection $balances, bool $requireAvailableStock): array
     {
         $variants = collect();
-        $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => $this->batchHasAvailableVariants($stockPallet)
+        $mode = $item->effectiveMerchandiseManagementMode();
+        $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => ($this->batchHasAvailableVariants($stockPallet)
+            || ($mode !== MerchandiseManagementMode::Pallets && (int) $stockPallet->quantity_units > 0))
             && (! $requireAvailableStock || $balances[$stockPallet->id]['available'] > 0));
 
         if ($availableBatches->isEmpty()) {
-            return $requireAvailableStock ? [] : [$this->buildFallbackVariant($item)];
+            return $requireAvailableStock ? [] : [
+                $mode === MerchandiseManagementMode::Pallets ? $this->buildFallbackVariant($item) : $this->buildUnitVariant($item),
+            ];
         }
 
         foreach ($availableBatches as $stockPallet) {
             $balance = $balances[$stockPallet->id];
+            if ($mode !== MerchandiseManagementMode::Pallets && $balance['available'] > 0) {
+                $variants->push($this->buildUnitVariant($item, $stockPallet, $balance));
+            }
+
+            if ($mode === MerchandiseManagementMode::Units) {
+                continue;
+            }
+
             if ((int) $stockPallet->full_pallets > 0) {
                 $variants->push($this->buildPalletVariant($item, $stockPallet, $balance));
             }
@@ -371,6 +385,34 @@ class StockVariantCatalog
             'search_value' => $item->sku,
             'summary' => 'Pico '.$peakIndex.' · '.number_format($peakUnits, 0, ',', '.').' uds',
         ];
+    }
+
+    private function buildUnitVariant(Item $item, ?StockPallet $batch = null, ?array $balance = null): array
+    {
+        $key = implode(':', [WmsLineType::UNIT, $item->id, $batch?->id ?? 'catalog']);
+        $available = $balance['available'] ?? null;
+        $lot = $batch?->lot ?? LotNormalizer::NO_LOT;
+        $location = $batch?->location_text;
+
+        return array_replace($this->buildFallbackVariant($item), [
+            'variant_key' => $key,
+            'id' => $key,
+            'line_type' => WmsLineType::UNIT,
+            'line_type_label' => WmsLineType::label(WmsLineType::UNIT),
+            'stock_pallet_id' => $batch?->id,
+            'lot' => $lot,
+            'location_text' => $location,
+            'serial_tracked' => (bool) $batch?->serial_tracked,
+            'units_per_pallet' => 0,
+            'available_units' => $available,
+            'reserved_units' => $balance['reserved'] ?? null,
+            'quantity_max' => $available,
+            'summary' => 'Unidades · lote '.$lot,
+            'meta' => $this->metaString([
+                $available === null ? null : number_format($available, 0, ',', '.').' uds disponibles',
+                $location ? 'Ubicación '.$location : null,
+            ]),
+        ]);
     }
 
     private function countAvailablePeaks(StockPallet $stockPallet): int

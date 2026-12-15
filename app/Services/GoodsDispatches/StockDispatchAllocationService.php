@@ -15,6 +15,8 @@ use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
+use App\Support\Stock\StockPhysicalComposition;
+use App\Support\WmsLineType;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -202,6 +204,22 @@ class StockDispatchAllocationService
     ): int {
         $remaining = max(0, $units);
         $warehousePalletsRemoved = 0;
+
+        if ($line->lineType() === WmsLineType::UNIT) {
+            if ($units > (int) $stockPallet->quantity_units) {
+                throw $this->insufficientStockError($line);
+            }
+
+            $composition = StockPhysicalComposition::fromStockPallet($stockPallet);
+            if (in_array($composition->state, ['unreconciled', 'deficit', 'historical'], true)) {
+                throw $this->insufficientStockError($line);
+            }
+
+            $manualUnits = max(0, $remaining - array_sum($selectedPeakUnitsByIndex));
+            $take = min($manualUnits, $composition->unassignedUnits);
+            $stockPallet->quantity_units -= $take;
+            $remaining -= $take;
+        }
 
         foreach ($selectedPeakUnitsByIndex as $peakIndex => $selectedUnits) {
             if ($remaining <= 0) {

@@ -2,8 +2,10 @@
 
 namespace App\Support\Stock;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\Item;
 use App\Models\StockPallet;
+use App\Services\Stock\StockAvailability;
 use App\Support\WmsLineType;
 
 class StockLinePayloadResolver
@@ -66,6 +68,7 @@ class StockLinePayloadResolver
             ->all();
 
         $items = Item::query()
+            ->with('client')
             ->where('client_id', $clientId)
             ->when($activeOnly, fn ($query) => $query->where('active', true))
             ->whereIn('id', $itemIds)
@@ -105,6 +108,10 @@ class StockLinePayloadResolver
         $errors = [];
         $requestedPalletsByStock = [];
         $requestedPeaksByStock = [];
+        $requestedUnitsByStock = [];
+        $unitBalances = app(StockAvailability::class)->forBatches(
+            $stockPallets->filter(fn (StockPallet $batch) => $items->get($batch->item_id)?->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets),
+        );
 
         foreach ($positiveRows as $row) {
             $payload = $row['payload'];
@@ -127,6 +134,13 @@ class StockLinePayloadResolver
 
             if (! $item instanceof Item) {
                 $errors["lines.$rowKey.item_id"] = 'Selecciona una referencia válida para este cliente.';
+
+                continue;
+            }
+
+            $mode = $item->effectiveMerchandiseManagementMode();
+            if ($lineType === WmsLineType::UNIT && $mode === MerchandiseManagementMode::Pallets) {
+                $errors["lines.$rowKey.line_type"] = 'La referencia se gestiona por palés.';
 
                 continue;
             }
@@ -156,6 +170,34 @@ class StockLinePayloadResolver
 
             if ($stockPallet instanceof StockPallet && (int) $stockPallet->item_id !== $item->id) {
                 $errors["lines.$rowKey.stock_pallet_id"] = 'La partida seleccionada no coincide con la referencia elegida.';
+
+                continue;
+            }
+
+            if ($lineType === WmsLineType::UNIT) {
+                $totalRequested = ($requestedUnitsByStock[$stockPalletId] ?? 0) + $quantity;
+                if ($requireAvailableStock && $totalRequested > ($unitBalances->get($stockPalletId)['available'] ?? 0)) {
+                    $errors["lines.$rowKey.quantity"] = 'Las unidades solicitadas superan la disponibilidad de esta partida.';
+
+                    continue;
+                }
+
+                $requestedUnitsByStock[$stockPalletId] = $totalRequested;
+                $resolvedLines[] = [
+                    'item_id' => $item->id,
+                    'sku' => $item->sku,
+                    'description' => $item->description,
+                    'stock_pallet_id' => $stockPallet?->id,
+                    'line_type' => WmsLineType::UNIT,
+                    'stock_peak_index' => null,
+                    'lot' => $stockPallet?->lot,
+                    'location_text' => $stockPallet?->location_text,
+                    'units_per_pallet' => 0,
+                    'units_per_peak' => null,
+                    'requested_pallets' => 0,
+                    'requested_peaks' => 0,
+                    'requested_units' => $quantity,
+                ];
 
                 continue;
             }

@@ -2,6 +2,8 @@
 
 namespace App\Services\GoodsReceipts;
 
+use App\Enums\MerchandiseManagementMode;
+use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\Item;
@@ -56,9 +58,9 @@ class GoodsReceiptItemResolver
         $description = $this->normalizeNullableText($line->description);
         $unitsPerPallet = (int) ($line->units_per_pallet ?? 0);
 
-        if ($sku === null || $description === null || $unitsPerPallet <= 0) {
+        if ($sku === null || $description === null) {
             throw ValidationException::withMessages([
-                'goods_receipt' => "La linea {$line->id} necesita articulo o datos suficientes para crearlo (SKU, descripcion y unidades por pallet).",
+                'goods_receipt' => "La linea {$line->id} necesita articulo o datos suficientes para crearlo (SKU y descripción).",
             ]);
         }
 
@@ -121,7 +123,8 @@ class GoodsReceiptItemResolver
             return $existingItem;
         }
 
-        if ($description === null || $unitsPerPallet <= 0) {
+        $mode = Client::query()->findOrFail($clientId)->merchandiseManagementModeForSku($sku);
+        if ($description === null || ($unitsPerPallet <= 0 && $mode === MerchandiseManagementMode::Pallets)) {
             throw ValidationException::withMessages([
                 'goods_receipt' => 'Faltan datos para crear automaticamente un articulo nuevo desde la entrada.',
             ]);

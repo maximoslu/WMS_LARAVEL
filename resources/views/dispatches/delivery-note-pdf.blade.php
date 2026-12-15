@@ -41,6 +41,10 @@
     <body>
         @php($deliveredLines = $dispatch->lines->filter(fn ($line) => $line->hasDeliveredQuantity()))
         @php($totalDeliveredPeaks = $deliveredLines->sum(function ($line) {
+            if ($line->lineType() === \App\Support\WmsLineType::UNIT) {
+                return 0;
+            }
+
             if ($line->allocations->isNotEmpty()) {
                 return $line->allocations->sum(function ($allocation) {
                     $selectedPeakUnits = collect($allocation->selectedPeakUnitsByIndex())->sum();

@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MerchandiseManagementMode;
+use App\Models\Client;
 use App\Models\Item;
 use App\Models\Role;
 use App\Models\Supplier;
@@ -55,8 +57,11 @@ class StoreGoodsReceiptRequest extends FormRequest
                 $item = $itemId !== null ? Item::query()->find($itemId) : null;
                 $description = $this->normalizeNullableText($line['description'] ?? null) ?? $item?->description;
                 $quantityUnits = $this->normalizeInteger($line['quantity_units'] ?? 0);
-                $unitsPerPallet = $this->normalizeNullableInteger($line['units_per_pallet'] ?? null)
-                    ?? ($item?->units_per_pallet !== null ? (int) $item->units_per_pallet : null);
+                $declaredCapacity = $this->normalizeNullableInteger($line['units_per_pallet'] ?? null);
+                $mode = $item?->effectiveMerchandiseManagementMode()
+                    ?? ($clientId === null ? null : Client::query()->find($clientId)?->merchandiseManagementModeForSku($sku ?? ''));
+                $catalogCapacity = (int) ($item?->units_per_pallet ?? 0);
+                $unitsPerPallet = $declaredCapacity ?? ($catalogCapacity > 0 ? $catalogCapacity : null);
                 $palletCount = $this->normalizeNullableInteger($line['pallet_count'] ?? null);
                 $peaks = $this->normalizePeaks($line);
                 $picoUnits = $this->validPeakTotal($peaks);
@@ -66,6 +71,10 @@ class StoreGoodsReceiptRequest extends FormRequest
                     && $line['pallet_count'] !== ''
                     && $line['pallet_count'] !== null
                     && (int) $line['pallet_count'] > 0;
+
+                if ($mode === MerchandiseManagementMode::Units && ! $manualPalletCountProvided && ! $picoUnits) {
+                    $unitsPerPallet = null;
+                }
 
                 if ($unitsPerPallet !== null && ($manualPalletCountProvided || $manualPicoUnitsProvided)) {
                     $computedTotal = ((int) ($palletCount ?? 0) * $unitsPerPallet) + (int) ($picoUnits ?? 0);
@@ -202,6 +211,7 @@ class StoreGoodsReceiptRequest extends FormRequest
             }
 
             $clientId = $this->integer('client_id');
+            $client = Client::query()->find($clientId);
             $supplierId = $this->integer('supplier_id');
 
             if ($supplierId > 0) {
@@ -244,7 +254,8 @@ class StoreGoodsReceiptRequest extends FormRequest
                         $validator->errors()->add("lines.$index.description", 'Indica la descripcion para crear el articulo nuevo desde la entrada.');
                     }
 
-                    if ($unitsPerPallet === null || $unitsPerPallet <= 0) {
+                    if (($unitsPerPallet === null || $unitsPerPallet <= 0)
+                        && ($client?->merchandiseManagementModeForSku($sku) ?? MerchandiseManagementMode::Pallets) === MerchandiseManagementMode::Pallets) {
                         $validator->errors()->add("lines.$index.units_per_pallet", 'Indica las unidades por pallet para crear el articulo nuevo desde la entrada.');
                     }
                 }

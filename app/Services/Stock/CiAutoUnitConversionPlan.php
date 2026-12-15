@@ -52,6 +52,7 @@ final class CiAutoUnitConversionPlan
 
             return [
                 'batch_id' => $batch->id,
+                'converted_at' => $batch->getRawOriginal('unit_management_converted_at'),
                 'item_id' => $batch->item_id,
                 'lot' => $batch->lot,
                 'location_id' => $batch->location_id,
@@ -87,6 +88,8 @@ final class CiAutoUnitConversionPlan
         $plan = [
             'client_id' => $client->id,
             'client_code' => $client->code,
+            'current_prefix' => $client->unit_managed_sku_prefix,
+            'default_mode' => $client->merchandise_management_mode->value,
             'prefix' => self::PREFIX,
             'catalog_items' => $items->toArray(),
             'batches' => $rows->all(),

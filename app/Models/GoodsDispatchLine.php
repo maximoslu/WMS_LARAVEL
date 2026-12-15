@@ -165,9 +165,11 @@ class GoodsDispatchLine extends Model
 
     public function requestedQuantity(): int
     {
-        return $this->isPeakLine()
-            ? $this->requestedPeaks()
-            : $this->requestedPallets();
+        return match ($this->lineType()) {
+            WmsLineType::UNIT => $this->requestedUnitsTotal(),
+            WmsLineType::PEAK => $this->requestedPeaks(),
+            default => $this->requestedPallets(),
+        };
     }
 
     public function requestedUnitsTotal(): int
@@ -185,9 +187,11 @@ class GoodsDispatchLine extends Model
 
     public function loadedQuantity(): int
     {
-        return $this->isPeakLine()
-            ? $this->loadedPeaks()
-            : $this->loadedPallets();
+        return match ($this->lineType()) {
+            WmsLineType::UNIT => $this->loadedPartialUnits(),
+            WmsLineType::PEAK => $this->loadedPeaks(),
+            default => $this->loadedPallets(),
+        };
     }
 
     public function loadedUnitsTotal(): int
@@ -235,6 +239,12 @@ class GoodsDispatchLine extends Model
 
     public function loadedQuantityLabel(): string
     {
+        if ($this->lineType() === WmsLineType::UNIT) {
+            $quantity = $this->loadedQuantity();
+
+            return number_format($quantity, 0, ',', '.').' '.WmsLineType::quantityLabel($this->lineType(), $quantity);
+        }
+
         if ($this->loadedPartialUnits() > 0) {
             $parts = [];
 
@@ -368,6 +378,10 @@ class GoodsDispatchLine extends Model
 
     public function unitsLabel(): string
     {
+        if ($this->lineType() === WmsLineType::UNIT) {
+            return 'Por unidades';
+        }
+
         if ($this->isPeakLine()) {
             return number_format((int) ($this->units_per_peak ?? 0), 0, ',', '.').' uds';
         }

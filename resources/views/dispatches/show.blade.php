@@ -453,7 +453,11 @@
 
                         <div class="wms-loading-row-fields">
                             <label class="auth-field">
-                                <span>{{ $line->isPeakLine() ? 'Picos cargados' : 'Pallets cargados' }}</span>
+                                <span>{{ match ($line->lineType()) {
+                                    \App\Support\WmsLineType::UNIT => 'Unidades cargadas',
+                                    \App\Support\WmsLineType::PEAK => 'Picos cargados',
+                                    default => 'Pallets cargados',
+                                } }}</span>
                                 <input
                                     type="number"
                                     min="0"
@@ -510,7 +514,7 @@
                             </div>
                             <div class="wms-line-card-badges">
                                 <span class="ops-status">Extra</span>
-                                <span class="wms-line-type-pill" data-dispatch-extra-type-label>{{ ($payload['line_type'] ?? 'pallet') === 'peak' ? 'Pico' : 'Pallet completo' }}</span>
+                                <span class="wms-line-type-pill" data-dispatch-extra-type-label>{{ \App\Support\WmsLineType::label($payload['line_type'] ?? null) }}</span>
                             </div>
                         </div>
 

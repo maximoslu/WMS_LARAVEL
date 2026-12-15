@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Support\Stock\LotNormalizer;
+use App\Support\WmsLineType;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -193,6 +194,7 @@ final class StockRotation
             'dispatch_line_id' => (int) $line->id,
             'line_id' => $line->source_request_line_id,
             'batch_id' => (int) $allocation->stock_pallet_id,
+            'line_type' => $line->lineType(),
             'units' => $allocation->loadedUnits(),
             'pallets' => $allocation->loadedPallets(),
             'pallet_units' => $allocation->actualUnitsPerPallet(),
@@ -228,6 +230,9 @@ final class StockRotation
         } else {
             $plainPallets = $free['unlabelled_pallets'] - $claim['pallets'];
             $plainUnits = max(0, $plainPallets) * $stock['physical']->batchIdentity->unitsPerPallet + array_sum($free['unlabelled_peaks']);
+            if ($claim['line_type'] === WmsLineType::UNIT) {
+                $plainUnits += $stock['physical']->unassignedUnits;
+            }
             $labelledSerials = $this->inventory->serialKeys($stock['units']->flatMap(fn ($unit) => $unit->contents['pieces'])
                 ->pluck('serials')->flatten()->all());
             $manualPartial = $claim['partial'] - array_sum($claim['peak_units']);
@@ -287,7 +292,12 @@ final class StockRotation
                 $left -= $plain * $size;
             }
 
-            $loose = min($partial, $left, ($free['unlabelled_pallets'] - $plain) * $size + array_sum($free['unlabelled_peaks']));
+            $plainUnits = ($free['unlabelled_pallets'] - $plain) * $size + array_sum($free['unlabelled_peaks']);
+            if ($line->lineType() === WmsLineType::UNIT) {
+                $plainUnits += $stock['physical']->unassignedUnits;
+            }
+
+            $loose = min($partial, $left, $plainUnits);
             $partial -= $loose;
             $selectedPartial += $loose;
             if ($selectedPallets > 0 || $selectedPartial > 0) {

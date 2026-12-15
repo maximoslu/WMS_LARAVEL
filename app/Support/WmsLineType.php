@@ -8,6 +8,8 @@ final class WmsLineType
 
     public const PEAK = 'peak';
 
+    public const UNIT = 'unit';
+
     /**
      * @return list<string>
      */
@@ -16,6 +18,7 @@ final class WmsLineType
         return [
             self::PALLET,
             self::PEAK,
+            self::UNIT,
         ];
     }
 
@@ -27,6 +30,7 @@ final class WmsLineType
         return [
             self::PALLET => 'Pallet completo',
             self::PEAK => 'Pico',
+            self::UNIT => 'Unidad',
         ];
     }
 
@@ -39,6 +43,7 @@ final class WmsLineType
     {
         return match ($lineType) {
             self::PEAK => $quantity === 1 ? 'pico' : 'picos',
+            self::UNIT => $quantity === 1 ? 'unidad' : 'unidades',
             default => $quantity === 1 ? 'pallet' : 'pallets',
         };
     }

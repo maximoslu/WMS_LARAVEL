@@ -97,6 +97,7 @@ class AjaxSearchController extends Controller
                 'description' => $item->description,
                 'client_id' => $item->client_id,
                 'units_per_pallet' => $item->units_per_pallet,
+                'merchandise_management_mode' => $item->effectiveMerchandiseManagementMode()->value,
                 'shelf_life_policy' => (object) ($item->catalog['shelf_life'] ?? []),
                 'default_location_id' => $item->default_location_id,
                 'status' => $item->status,

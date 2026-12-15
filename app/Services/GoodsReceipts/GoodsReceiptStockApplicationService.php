@@ -2,6 +2,7 @@
 
 namespace App\Services\GoodsReceipts;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
@@ -52,7 +53,7 @@ class GoodsReceiptStockApplicationService
                     'goods_receipt' => 'Los números de serie de la línea deben corresponder a su configuración y a todas las unidades declaradas.',
                 ]);
             }
-            $unitsPerPallet = (int) ($line->units_per_pallet ?? $item->units_per_pallet);
+            $unitsPerPallet = $this->receiptCapacity($item, $line);
 
             return $this->identityForLine($receipt, $item, $line, $unitsPerPallet);
         });
@@ -261,10 +262,10 @@ class GoodsReceiptStockApplicationService
     private function applyLine(GoodsReceipt $receipt, GoodsReceiptLine $line, User $user, string $correlationId): void
     {
         $item = $this->resolveItem($receipt, $line);
-        $unitsPerPallet = (int) ($line->units_per_pallet ?? $item->units_per_pallet);
+        $unitsPerPallet = $this->receiptCapacity($item, $line);
         $quantityUnits = (int) $line->quantity_units;
 
-        if ($unitsPerPallet <= 0) {
+        if ($unitsPerPallet <= 0 && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Pallets) {
             throw ValidationException::withMessages([
                 'goods_receipt' => "La linea {$line->id} necesita unidades por pallet para generar stock.",
             ]);
@@ -276,10 +277,12 @@ class GoodsReceiptStockApplicationService
             ]);
         }
 
-        [$fullPallets, $peakUnits] = $this->splitLine($line, $unitsPerPallet, $quantityUnits);
+        [$fullPallets, $peakUnits] = $unitsPerPallet > 0
+            ? $this->splitLine($line, $unitsPerPallet, $quantityUnits)
+            : [0, []];
         $picoUnits = array_sum($peakUnits);
 
-        if ($fullPallets === 0 && $picoUnits === 0) {
+        if ($unitsPerPallet > 0 && $fullPallets === 0 && $picoUnits === 0) {
             throw ValidationException::withMessages([
                 'goods_receipt' => "La linea {$line->id} no genera una partida valida.",
             ]);
@@ -418,6 +421,24 @@ class GoodsReceiptStockApplicationService
             'peak_9' => 0,
             'peak_10' => 0,
         ]);
+    }
+
+    private function receiptCapacity(Item $item, GoodsReceiptLine $line): int
+    {
+        $mode = $item->effectiveMerchandiseManagementMode();
+        $capacity = $line->units_per_pallet;
+
+        if ($capacity === null && $mode !== MerchandiseManagementMode::Pallets) {
+            $hasDeclaredPallets = (int) $line->pallet_count > 0 || ! empty($line->pico_units)
+                || collect(range(1, StockPallet::MAX_PEAK_COLUMNS))->contains(fn (int $number): bool => (int) $line->{'peak_'.$number} > 0);
+            if ($hasDeclaredPallets) {
+                throw ValidationException::withMessages(['goods_receipt' => "Indica la capacidad de los palés o picos declarados en la línea {$line->id}."]);
+            }
+
+            return 0;
+        }
+
+        return (int) ($capacity ?? $item->units_per_pallet);
     }
 
     private function identityForLine(GoodsReceipt $receipt, Item $item, GoodsReceiptLine $line, int $unitsPerPallet): StockBatchIdentity
