@@ -1,6 +1,10 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
+## Avance vigente · U04.1 · 15/12/2026
+
+21/91 tareas cerradas (23,08 %), U04 1/6. Motor de tareas desplegado y verificado en main 8ab542f, Forge 85864844. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.2 requiere un encargo explícito. [Informe vivo y evidencias](docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
+
+## Control histórico 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 
 Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
 
@@ -80,7 +84,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## Estado y evidencias de cierre de U00
 
-**Avance de las tareas principales** · 5 de 91 completadas y 86 pendientes. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
+**Avance de las tareas principales** · 21 de 91 completadas (23,08 %) y 70 pendientes. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
 
 | Código | Estado registrado | Evidencia y límite |
 |---|---|---|
@@ -169,11 +173,11 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** oficina, portal y PDA comparten un diseño reconocible y consistente.
 
-- [ ] **U01.1.** Definir componentes y estilos: lateral oscuro, superficie clara, tarjetas, tipografía legible, espaciado, botones, filtros y estados con texto y color. Preparar pantallas modelo de Hoy, pedidos, ficha y PDA.
-- [ ] **U01.2.** Reorganizar el menú: Hoy, Entradas, Pedidos y salidas, Stock, Nave, Devoluciones, Clientes, Facturación, PDA, Conexiones y Configuración. Mostrar cada destino cuando exista y esté permitido.
-- [ ] **U01.3.** Mantener acceso a bookings, calendario, DECA, importadores y operaciones diarias dentro del nuevo mapa de navegación.
-- [ ] **U01.4.** Unificar cabecera, filtros de cliente/almacén, migas de navegación, avisos y acciones. Definir qué filtros se conservan al cambiar de pantalla.
-- [ ] **U01.5.** Aplicar el diseño al dashboard y a una pantalla real de entradas y pedidos. Validar escritorio, pantalla estrecha, teclado y móvil; extender luego los componentes compartidos.
+- [x] **U01.1.** Definir componentes y estilos: lateral oscuro, superficie clara, tarjetas, tipografía legible, espaciado, botones, filtros y estados con texto y color. Preparar pantallas modelo de Hoy, pedidos, ficha y PDA.
+- [x] **U01.2.** Reorganizar el menú: Hoy, Entradas, Pedidos y salidas, Stock, Nave, Devoluciones, Clientes, Facturación, PDA, Conexiones y Configuración. Mostrar cada destino cuando exista y esté permitido.
+- [x] **U01.3.** Mantener acceso a bookings, calendario, DECA, importadores y operaciones diarias dentro del nuevo mapa de navegación.
+- [x] **U01.4.** Unificar cabecera, filtros de cliente/almacén, migas de navegación, avisos y acciones. Definir qué filtros se conservan al cambiar de pantalla.
+- [x] **U01.5.** Aplicar el diseño al dashboard y a una pantalla real de entradas y pedidos. Validar escritorio, pantalla estrecha, teclado y móvil; extender luego los componentes compartidos.
 
 **Cierre:** comparación visual documentada con la referencia, sin rutas perdidas ni permisos ampliados por el rediseño. Las pantallas reales conservan su funcionamiento.
 
@@ -181,10 +185,10 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** encontrar información y actuar sobre el trabajo del día desde una misma estructura.
 
-- [ ] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
-- [ ] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
-- [ ] **U02.3.** Implementar Hoy con pendientes, preparados, expedidos, próximas llegadas/salidas e incidencias disponibles. Cada cifra abre su listado explicativo; no se confunden avisos sin leer con pedidos pendientes.
-- [ ] **U02.4.** Crear la ficha operativa de pedido: líneas, cantidades solicitadas/reales, estados, expediciones parciales, documentos, DECA y cronología.
+- [x] **U02.1.** Crear búsqueda global de artículos, lotes, ubicaciones, clientes, pedidos y documentos. Añadir atajo de teclado, resultados agrupados y enlaces a acciones permitidas.
+- [x] **U02.2.** Unificar las tablas: pestañas por estado y contadores, búsqueda, filtros, orden, paginación, columnas seleccionables y exportación con los mismos criterios.
+- [x] **U02.3.** Implementar Hoy con pendientes, preparados, expedidos, próximas llegadas/salidas e incidencias disponibles. Cada cifra abre su listado explicativo; no se confunden avisos sin leer con pedidos pendientes.
+- [x] **U02.4.** Crear la ficha operativa de pedido: líneas, cantidades solicitadas/reales, estados, expediciones parciales, documentos, DECA y cronología.
 - [ ] **U02.5.** Integrar alertas y un acceso a resolución. Medir carga de consultas y acordar límites de respuesta con el volumen real; usar estados vacíos y explicaciones cuando falte información.
 
 **Cierre:** búsqueda aislada por permisos; contadores y listados coinciden; filtros sobreviven a la vuelta desde una ficha; las exportaciones no incluyen clientes ajenos. El riesgo por corte se ampliará cuando existan datos suficientes en U06/U13.
@@ -193,12 +197,12 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** representar qué mercancía concreta se puede mover y reservar.
 
-- [ ] **U03.1.** Definir la relación entre partidas agregadas actuales y unidades logísticas individuales. Diseñar migraciones compatibles y un procedimiento de conversión que mantenga los saldos.
-- [ ] **U03.2.** Ampliar artículos con códigos alternativos/EAN, embalajes, unidad/caja/palé, pesos, medidas, familia y requisitos opcionales. Conservar la conversión usada en documentos históricos.
-- [ ] **U03.3.** Añadir caducidad y consumo preferente donde apliquen, requisitos de vida útil y número de serie opcional. Resolver fechas desconocidas y lotes compartidos entre ubicaciones sin inventar información.
-- [ ] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.
-- [ ] **U03.5.** Implementar reservas: creación, modificación, liberación, consumo y caducidad si corresponde. Compartir la misma definición de disponible entre oficina, portal, previsión y futura API.
-- [ ] **U03.6.** Añadir políticas de selección FIFO/FEFO y excepciones autorizadas. Preparar LIFO solo para operativas que lo requieran. Integrar todas las mutaciones con el libro de movimientos existente.
+- [x] **U03.1.** Definir la relación entre partidas agregadas actuales y unidades logísticas individuales. Diseñar migraciones compatibles y un procedimiento de conversión que mantenga los saldos.
+- [x] **U03.2.** Ampliar artículos con códigos alternativos/EAN, embalajes, unidad/caja/palé, pesos, medidas, familia y requisitos opcionales. Conservar la conversión usada en documentos históricos.
+- [x] **U03.3.** Añadir caducidad y consumo preferente donde apliquen, requisitos de vida útil y número de serie opcional. Resolver fechas desconocidas y lotes compartidos entre ubicaciones sin inventar información.
+- [x] **U03.4.** Crear matrículas persistentes de palé/bulto, etiquetas y relaciones de contenido. Resolver división, agrupación y movimientos conservando su historia.
+- [x] **U03.5.** Implementar reservas: creación, modificación, liberación, consumo y caducidad si corresponde. Compartir la misma definición de disponible entre oficina, portal, previsión y futura API.
+- [x] **U03.6.** Añadir políticas de selección FIFO/FEFO y excepciones autorizadas. Preparar LIFO solo para operativas que lo requieran. Integrar todas las mutaciones con el libro de movimientos existente.
 
 **Cierre:** saldo antes/después conciliado; dos pedidos concurrentes no reservan la misma disponibilidad; bloqueo/caducidad impiden asignación normal; una repetición no duplica movimientos. Verificar con MySQL y conservar el circuito explícito de discrepancias físicas.
 
@@ -206,7 +210,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Resultado:** el operario recibe una instrucción concreta y el sistema controla su ejecución.
 
-- [ ] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
+- [x] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
 - [ ] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
 - [ ] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
 - [ ] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
