@@ -14,6 +14,7 @@ if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || ! (
     || ($driver === 'mysql' && getenv('DB_HOST') === '127.0.0.1' && (
         (getenv('DB_PORT') === '33324' && in_array($database, ['wms_u041_test', 'wms_u041_clean'], true))
         || (getenv('DB_PORT') === '33325' && in_array($database, ['wms_u042_test', 'wms_u042_clean'], true))
+        || (getenv('DB_PORT') === '33326' && in_array($database, ['wms_u043_h1', 'wms_u043_h1_clean'], true))
     ))
 )) {
     throw new RuntimeException('Este bootstrap exige una base desechable de U04 y sin DB_URL.');

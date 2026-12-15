@@ -266,6 +266,37 @@ SQLite general OK (1142 tests, 8492 assertions). MySQL 8.4.13 OK (408 tests, 334
 
 Primera acción pendiente: supervisar la release automática, confirmar SHA y migración, comprobar rutas y roles, worker, cola, scheduler, salud y acceso. Verificar en solo lectura el pedido unitario y la ausencia de pilotos.
 
+## Control 4 · 15/12/2026 17:46 Madrid · Cierre técnico U04.2
+
+Administración / TRABAJO. [GitHub main 2fc3a60](https://github.com/maximoslu/WMS_LARAVEL/commit/2fc3a60056a2ef34da6860756a01608e479e0c9c) y [Forge 85871771](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85871771) activos. Base 8ab542f. El [diagnóstico de solo lectura 15504627](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15504627) acredita SHA, lote 63, siete rutas autenticadas con roles, seis programas, cero habilitaciones, asignaciones, tareas, pasos y eventos, y cero trabajos pendientes o fallidos. Worker Running y scheduler instalado cada minuto. /up y /login HTTP 200. La consulta de tareas sin sesión respondió HTTP 401. El JavaScript de pedidos servido coincide con el build.
+
+La vigencia efectiva es de 300 segundos, con latido recomendado de 60. La sesión anterior no puede renovar ni confirmar al caducar o ser sustituida. Los comprobantes, autor y fecha se conservan. AC-U042-01 a AC-U042-14 superados. SQLite 1.142 / 8.492. MySQL 408 / 3.343 y focalizada del motor, asignación y pedido unitario 15 / 334. Siete carreras MySQL multiproceso. Vite compiló 69 módulos. Pint y diff comprobados. Instalación limpia y actualización correctas. Reversión y reaplicación probadas sin asignaciones. La protección impide retirar el esquema con historial.
+
+TI-AUTOMOTIVE conserva la excepción exclusiva de déficit unitario. En producción, PMBE0004ABF73 devuelve una opción y acepta 1.800 unidades sin asignar a partida o lote y con cero errores. Laboratorio: se expidieron 1.100 de dos lotes, quedaron 700 pendientes, reconexión y cierre con dos movimientos y sin duplicados. Cero pilotos y cero tareas ficticias en producción.
+
+Avance formal 22/91 (24,18 %), U04 2/6. Validación técnica concluida. Administración y Almacén conservan la aceptación operativa previa al primer piloto. El contrato de la futura PDA está documentado. U04.3 espera un nuevo encargo.
+
+DEC-001. TRABAJO C:/DEV/WMS_LARAVEL_PORTATIL sigue en 39d4212 con seis cambios versionados y demás pendientes preservados. La rama U04.1 codex/ubika-u04-1-integracion sigue en 613b1e9. CASA no accesible desde este equipo. Candidata y cierre en codex/ubika-u04-2. Las bases y registros de ejecución ficticios quedan en el laboratorio de TRABAJO. Las pruebas y su evidencia resumida se pueden reproducir desde GitHub.
+DEC-002. Continuidad publicada en ambos planes, informe vivo, memoria, registro y resumen compartido. Siguiente acción exacta en CASA: hacer fetch preservando su checkout, cotejar 2fc3a60 / 85871771 y leer el control 4 de codex/ubika-u04-2 antes de cualquier nuevo encargo. Para un piloto, Administración revisa las habilitaciones y Almacén recorre toma, desconexión y comprobación física. Saldo no visible.
+
+U04.3 · 15/12/2026 17:51 Madrid · Administración / TRABAJO · Hilo 1. Control inicial y contrato publicados sobre 2fc3a60 / Forge 85871771. Worktree aislado. Avance 22/91. Primera acción: implementar identidad PIN y terminal usando el contrato U04.2.
+
+## Control 2 · 15/12/2026 17:59 Madrid · Terminal e identidad en integración
+
+Contrato publicado en 40a52d7. El terminal usa vistas independientes, controles táctiles, captura exacta de código, recuperación y renovación U04.2. El subagente único de identidad entregó 1df553a con SQLite 5/122. Hilo 1 incorpora ese commit y conserva el aislamiento del acceso web. Siguiente acción: migración MySQL 33326, validar acciones HTTP del terminal, revisar el navegador a 390 px y ejecutar regresiones. Avance formal 22/91.
+
+## Control 3 · 15/12/2026 18:06 Madrid · Comprobaciones antes de las suites finales
+
+Identidad integrada en bfc5b26 (subagente 1df553a). PIN por operario y par cliente/nave, de 6 a 12 dígitos, protegido mediante HMAC de aplicación y bcrypt. La ventana de 15 minutos limita a 5 fallos por cuenta en el conjunto de terminales y 15 por dispositivo. Sesión PDA de 8 horas como máximo, además de la vigencia del navegador. La administración y el acceso PDA permanecen separados. Cerrar la sesión WMS antes de entregar el equipo. Si se rota la clave de aplicación, restablecer los PIN y aprovisionar de nuevo los navegadores necesarios.
+
+MySQL localhost 33326: migración aplicada desde 2fc3a60, retirada vacía y reaplicación correctas. Foco inicial SQLite 21/508. Navegador local a 390 px: aprovisionamiento ficticio, acceso con PIN, asignación, instrucción con 1.800 unidades, rechazo del código ajeno, Enter sin confirmación automática y recuperación de la tarea en el segundo paso tras recargar. Mejora aplicada: la ubicación muestra también su código y los comprobantes ya consumidos no se ofrecen otra vez. Siguiente acción: suites finales, capturas, cotejar releases y promover si se cumplen los criterios. Avance formal 22/91.
+
+## Control 4 · 15/12/2026 18:08 Madrid · Candidata verificada
+
+SQLite general OK (1148 tests, 8668 assertions). MySQL 8.4 aislado OK (414 tests, 3519 assertions). Vite 71 módulos, Pint y diff comprobados. MySQL instalación limpia y actualización correctas. Retirada en esquema vacío y reaplicación comprobadas. Navegador a 390 px con teclado y ratón: flujo de acceso PIN, toma, rechazo de código incorrecto, confirmación sin doble envío por Enter, recarga al siguiente paso e incidencia registrada. Sin desbordamiento horizontal a 320, 390 y 768 px. Capturas ficticias de acceso, instrucción e incidencia. El gesto en hardware PDA, el piloto y las comprobaciones físicas siguen pendientes de aceptación operativa.
+
+Cotejados main 2fc3a60 y Forge 85871771. Se promueve solo la candidata de Hilo 1. Siguiente acción: verificar activación, lote, página pública y recursos, rutas de administración y sesión PDA, worker/cola y scheduler. Confirmar en solo lectura cero dispositivos, PIN, sesiones y habilitaciones en producción, y que TI-AUTOMOTIVE conserva su excepción. Avance formal 22/91 hasta producción verificada.
+
 ## Incidencia prioritaria Hilo 4 · 15/12/2026
 
 Carga por unidades de TI-AUTOMOTIVE sobre 2fc3a60 / Forge 85871771. Consultar [registro y relevo](../../docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md) y el expediente de coordinación antes de promover U04.3.
