@@ -273,3 +273,6 @@ Primera acción pendiente: supervisar la release automática, confirmar SHA y mi
 
 ## HILO 2 · U04.4 · 15/12/2026 17:57 Madrid · Componentes y contrato
  de escaneo y cámara, puente PDA, pruebas y demo en codex/ubika-u04-4-preparacion. Node 24/24. Contrato HILO 1 40a52d7 cotejado. Primera acción: recorrer la demo aislada, puerto 18444. Informe docs/research/UBIKA_U04_4_COMPONENTES_ESCANEO.md. Avance acreditado 22/91.
+
+## HILO 2 · U04.4 · 15/12/2026 18:00 Madrid · Preparación publicada
+ TRABAJO, rama codex/ubika-u04-4-preparacion, componentes 1051406, contrato U04.3 40a52d7. Node 24/24 y demo en Chrome 158 con teclado, GS1, duplicado, rechazo y alternativa manual; cámara simulada en Node, ensayos físicos pendientes. Laboratorio terminado. Main 2fc3a60 y Forge 85871771, avance oficial 22/91. Sin cambios locales propios de U04.4. Primera acción autorizada futura: cotejar el contrato de la candidata, incorporar módulos, verificar dispositivos y regresión integrada. Véase docs/research/UBIKA_U04_4_COMPONENTES_ESCANEO.md.
