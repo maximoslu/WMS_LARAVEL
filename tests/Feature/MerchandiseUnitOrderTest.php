@@ -137,7 +137,10 @@ class MerchandiseUnitOrderTest extends TestCase
         ];
         $receipt = $commands->execute($operator, $task->id, $confirmation);
         $this->assertSame($secondStep->id, $receipt['next_step_id']);
-        $this->assertSame($receipt, $commands->execute($operator, $task->id, $confirmation));
+        $this->assertJsonStringEqualsJsonString(
+            json_encode($receipt, JSON_THROW_ON_ERROR),
+            json_encode($commands->execute($operator, $task->id, $confirmation), JSON_THROW_ON_ERROR),
+        );
         $original = $firstStep->fresh()->getRawOriginal();
         $run($operator, 'pause', ['reason' => 'Fin de turno']);
         $run($admin, 'reassign', ['reason' => 'Relevo', 'assignee_id' => $replacement->id]);

@@ -96,7 +96,8 @@ final class TaskCommands
                 $this->access->view($actor, $task, lock: true);
                 $this->authorizeAction($actor, $task, $action);
                 $fingerprint = $this->fingerprint([$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason]);
-                $event = $task->events()->where('operation_key', $key)->first();
+                // MySQL must read the receipt committed by any writer that held the task lock.
+                $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
                 if ($event) {
                     return $this->replay($event, $fingerprint);
                 }

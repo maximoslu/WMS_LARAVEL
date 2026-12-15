@@ -1986,13 +1986,20 @@ class StockImportTest extends TestCase
                 ],
             ]),
         )['stock_import'];
-        DB::unprepared("CREATE TRIGGER force_stock_import_failure BEFORE INSERT ON stock_pallets WHEN NEW.lot = 'FAIL-2' BEGIN SELECT RAISE(ABORT, 'forced intermediate failure'); END");
+        $injected = false;
+        DB::connection()->beforeExecuting(static function (string $query, array $bindings) use (&$injected): void {
+            if (! $injected && preg_match('/^insert into [`"]stock_pallets[`"]/i', $query) && in_array('FAIL-2', $bindings, true)) {
+                $injected = true;
+                throw new \RuntimeException('forced intermediate failure');
+            }
+        });
 
         $this->actingAs($user)->post(route('stock.import.confirm'), [
             'stock_import_id' => $stockImport->id,
             'acknowledge_snapshot_replacement' => '1',
         ])->assertSessionHasErrors('file');
 
+        $this->assertTrue($injected);
         $this->assertSame(StockImport::STATUS_PENDING_CONFIRMATION, $stockImport->fresh()->status);
         $this->assertTrue($legacyStock->fresh()->active);
         $this->assertSame(100, $legacyStock->fresh()->quantity_units);

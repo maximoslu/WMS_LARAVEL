@@ -120,3 +120,11 @@ DEC-002. Se publica este control antes de recuperar código. Próxima acción: r
 
 Motor, rutas, migración y pruebas recuperados de acdda6e. Revisión de alcance: solo se escriben tareas, pasos, eventos, habilitaciones y auditoría. Los comprobantes se leen del flujo de origen, con el pedido bloqueado antes de la expedición. CiAuto conserva las reglas, importadores y vistas de main. Prueba integrada ampliada a 1.800 unidades, dos lotes, 1.100 expedidas, 700 pendientes, relevo y reintento sin nuevas deducciones. El ensayo focalizado ejecutó las transiciones y detectó una comparación de representación decimal de ocupación corregida a valor numérico. Vite 69 módulos. MySQL 8.4.13 disponible, sin tabla de migraciones en wms_u041_test.
 Primera acción pendiente: migrar el esquema de main y aplicar, revertir y reaplicar U04.1 con tablas vacías. Probar también instalación limpia, suite general, MySQL focalizado y concurrencia. Candidata en desarrollo y avance 20/91.
+
+## Control 9 · 15/12/2026 16:37 Madrid · Administración / TRABAJO
+
+Migración aplicada sobre el esquema de c7d2319, revertida con tablas vacías y reaplicada en lote 2 del laboratorio. Instalación limpia MySQL 8.4.13 también correcta. Comparación de esquemas de ambos recorridos: 54 columnas, 34 posiciones de índices y 13 claves foráneas coincidentes. Con tareas ficticias guardadas, la reversión se negó y conservó la migración y el historial.
+
+El ensayo multiproceso reprodujo un 409 erróneo ante el mismo UUID por la vista anterior de MySQL REPEATABLE READ. Lectura vigente del recibo bajo bloqueo después de bloquear la tarea. Ensayo final: mismo UUID y un evento; UUID distinto y 409; reasignaciones competidoras y 409. Prueba de turno en modo palés y mixto, más el caso completo de 1.800 unidades. Las pruebas conservan la evidencia y comprueban que cerrar la tarea no altera el saldo. El comparador del recibo compara el JSON ignorando el orden de claves. Las regresiones de PDF y del importador usan una descripción dentro del límite del campo e inyectan un fallo en la segunda inserción sin DDL específico de SQLite. Sus aserciones se conservan.
+
+Suites finales SQLite y MySQL en curso. Vite 69 módulos. Próximo paso: cotejar resultados, aplicar Pint, revisar diff y verificar que main y Forge siguen en c7d2319 / 85862990 antes de promover. Avance formal 20/91.

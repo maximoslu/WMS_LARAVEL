@@ -2328,7 +2328,7 @@ class GoodsDispatchManagementTest extends TestCase
         GoodsDispatchLine::factory()->create([
             'goods_dispatch_id' => $dispatch->id,
             'sku' => 'PDF-SKU-001',
-            'description' => 'PDF-SKU-001 - Descripción extensa del artículo para impresión compacta '.str_repeat('con información técnica ', 10).'FINAL-NO-VISIBLE',
+            'description' => 'PDF-SKU-001 - Descripción extensa del artículo para impresión compacta '.str_repeat('con información técnica ', 7).'FINAL-NO-VISIBLE',
             'lot' => 'LOTE-PDF',
             'destination_location' => 'DIGITAL',
             'units_per_pallet' => 100,

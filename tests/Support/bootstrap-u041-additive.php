@@ -11,7 +11,7 @@ $driver = getenv('DB_CONNECTION');
 $database = getenv('DB_DATABASE');
 if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || ! (
     ($driver === 'sqlite' && $database === ':memory:')
-    || ($driver === 'mysql' && getenv('DB_HOST') === '127.0.0.1' && getenv('DB_PORT') === '33324' && $database === 'wms_u041_test')
+    || ($driver === 'mysql' && getenv('DB_HOST') === '127.0.0.1' && getenv('DB_PORT') === '33324' && in_array($database, ['wms_u041_test', 'wms_u041_clean'], true))
 )) {
     throw new RuntimeException('Este bootstrap exige la base desechable de U04.1 y sin DB_URL.');
 }

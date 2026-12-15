@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -144,9 +146,10 @@ class OperationalTasksTest extends TestCase
         $this->assertSame(OperationalTask::PENDING, $steps[2]->fresh()->status);
     }
 
-    public function test_t04_shift_handover_keeps_original_proof_and_rejects_uncertain_physical_work(): void
+    #[DataProvider('palletBearingModes')]
+    public function test_t04_shift_handover_keeps_original_proof_and_rejects_uncertain_physical_work(MerchandiseManagementMode $mode): void
     {
-        [$dispatch, $line] = $this->physicalDispatch();
+        [$dispatch, $line, $stock] = $this->physicalDispatch($mode);
         $task = $this->newTask($dispatch, [
             $this->step('physical', $line->id), $this->step(), $this->step(required: false),
         ]);
@@ -173,6 +176,17 @@ class OperationalTasksTest extends TestCase
         $this->assertSame($this->operator->id, $first->fresh()->confirmed_by);
         $this->assertSame($this->replacement->id, $second->fresh()->confirmed_by);
         $this->assertDatabaseCount('inventory_movements', 1);
+        $loose = $mode === MerchandiseManagementMode::UnitsAndPallets ? 25 : 0;
+        $this->assertSame(100 + $loose, $stock->fresh()->quantity_units);
+        $this->assertSame($loose, $stock->fresh()->peak_1);
+    }
+
+    public static function palletBearingModes(): array
+    {
+        return [
+            'palés' => [MerchandiseManagementMode::Pallets],
+            'mixta con unidades sueltas' => [MerchandiseManagementMode::UnitsAndPallets],
+        ];
     }
 
     public function test_t05_event_replays_return_original_result_and_reject_altered_input(): void
@@ -278,7 +292,7 @@ class OperationalTasksTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 1);
     }
 
-    private function physicalDispatch(): array
+    private function physicalDispatch(MerchandiseManagementMode $mode = MerchandiseManagementMode::Pallets): array
     {
         $dispatch = $this->dispatch([
             'status' => GoodsDispatch::STATUS_PREPARING, 'delivery_address_override' => true, 'delivery_address_text' => 'Destino ficticio',
@@ -287,10 +301,11 @@ class OperationalTasksTest extends TestCase
                 'articulated' => '0', 'special_authorization' => '0',
             ],
         ]);
-        $item = Item::factory()->for($this->client)->create(['units_per_pallet' => 100]);
+        $item = Item::factory()->for($this->client)->create(['units_per_pallet' => 100, 'merchandise_management_mode' => $mode]);
+        $loose = $mode === MerchandiseManagementMode::UnitsAndPallets ? 25 : 0;
         $location = Location::factory()->for($this->warehouse)->create();
         $stock = StockPallet::factory()->for($item)->for($this->client)->for($location)->create([
-            'units_per_pallet' => 100, 'quantity_units' => 200, 'peak_1' => 0,
+            'units_per_pallet' => 100, 'quantity_units' => 200 + $loose, 'peak_1' => $loose,
         ]);
         $line = GoodsDispatchLine::factory()->create([
             'goods_dispatch_id' => $dispatch->id, 'stock_pallet_id' => $stock->id, 'item_id' => $item->id, 'units_per_pallet' => 100,
