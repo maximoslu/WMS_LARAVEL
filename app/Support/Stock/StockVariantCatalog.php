@@ -201,12 +201,13 @@ class StockVariantCatalog
     {
         $variants = collect();
         $mode = $item->effectiveMerchandiseManagementMode();
+        $allowDeficit = $mode !== MerchandiseManagementMode::Pallets && $item->client->allowsUnitStockDeficit();
         $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => ($this->batchHasAvailableVariants($stockPallet)
             || ($mode !== MerchandiseManagementMode::Pallets && (int) $stockPallet->quantity_units > 0))
             && (! $requireAvailableStock || $balances[$stockPallet->id]['available'] > 0));
 
         if ($availableBatches->isEmpty()) {
-            return $requireAvailableStock ? [] : [
+            return $requireAvailableStock && ! $allowDeficit ? [] : [
                 $mode === MerchandiseManagementMode::Pallets ? $this->buildFallbackVariant($item) : $this->buildUnitVariant($item),
             ];
         }
@@ -391,6 +392,7 @@ class StockVariantCatalog
     {
         $key = implode(':', [WmsLineType::UNIT, $item->id, $batch?->id ?? 'catalog']);
         $available = $balance['available'] ?? null;
+        $allowDeficit = $item->client->allowsUnitStockDeficit();
         $lot = $batch?->lot ?? LotNormalizer::NO_LOT;
         $location = $batch?->location_text;
 
@@ -406,11 +408,13 @@ class StockVariantCatalog
             'units_per_pallet' => 0,
             'available_units' => $available,
             'reserved_units' => $balance['reserved'] ?? null,
-            'quantity_max' => $available,
+            'quantity_max' => $allowDeficit ? null : $available,
             'summary' => 'Unidades · lote '.$lot,
+            'allows_stock_deficit' => $allowDeficit,
             'meta' => $this->metaString([
                 $available === null ? null : number_format($available, 0, ',', '.').' uds disponibles',
                 $location ? 'Ubicación '.$location : null,
+                $allowDeficit ? 'Déficit permitido y pendiente de regularización' : null,
             ]),
         ]);
     }

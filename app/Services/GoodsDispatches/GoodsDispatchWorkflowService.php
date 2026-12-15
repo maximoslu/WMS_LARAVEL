@@ -3,6 +3,7 @@
 namespace App\Services\GoodsDispatches;
 
 use App\Models\GoodsDispatch;
+use App\Support\WmsLineType;
 use App\Models\GoodsDispatchLine;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
@@ -147,7 +148,9 @@ class GoodsDispatchWorkflowService
                     }
 
                     $line->update([
-                        'stock_pallet_id' => $payload['stock_pallet_id'] ?? $line->stock_pallet_id,
+                        'stock_pallet_id' => $line->lineType() === WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit()
+                            ? ($payload['stock_pallet_id'] ?? null)
+                            : ($payload['stock_pallet_id'] ?? $line->stock_pallet_id),
                         'stock_peak_index' => $payload['stock_peak_index'] ?? $line->stock_peak_index,
                         'lot' => $payload['lot'] ?? $line->lot,
                         'loaded_pallets' => $loadedPallets,

@@ -145,6 +145,7 @@ class StockLinePayloadResolver
                 continue;
             }
 
+            $allowDeficit = $lineType === WmsLineType::UNIT && $item->client->allowsUnitStockDeficit();
             $stockPallet = $stockPalletId !== null ? $stockPallets->get($stockPalletId) : null;
 
             if ($requireAvailableStock && $stockPalletId === null && $lineType === WmsLineType::PALLET) {
@@ -156,7 +157,7 @@ class StockLinePayloadResolver
                 $stockPalletId = $stockPallet?->id;
             }
 
-            if ($requireAvailableStock && ! $stockPallet instanceof StockPallet) {
+            if ($requireAvailableStock && ! $allowDeficit && ! $stockPallet instanceof StockPallet) {
                 $errors["lines.$rowKey.stock_pallet_id"] = 'La referencia seleccionada no tiene stock disponible para este cliente.';
 
                 continue;
@@ -176,7 +177,7 @@ class StockLinePayloadResolver
 
             if ($lineType === WmsLineType::UNIT) {
                 $totalRequested = ($requestedUnitsByStock[$stockPalletId] ?? 0) + $quantity;
-                if ($requireAvailableStock && $totalRequested > ($unitBalances->get($stockPalletId)['available'] ?? 0)) {
+                if ($requireAvailableStock && ! $allowDeficit && $totalRequested > ($unitBalances->get($stockPalletId)['available'] ?? 0)) {
                     $errors["lines.$rowKey.quantity"] = 'Las unidades solicitadas superan la disponibilidad de esta partida.';
 
                     continue;

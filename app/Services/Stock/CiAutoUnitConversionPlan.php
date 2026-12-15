@@ -16,11 +16,15 @@ final class CiAutoUnitConversionPlan
 {
     public const PREFIX = 'P';
 
-    public function inspect(int $clientId, string $clientCode): array
+    public function inspect(int $clientId, string $clientCode, bool $includeDeficits = false): array
     {
         $client = Client::query()->find($clientId);
         if (! $client || $client->code !== $clientCode || ! $client->active) {
             throw new InvalidArgumentException('El identificador y el código deben corresponder al mismo cliente activo.');
+        }
+
+        if ($includeDeficits && ! $client->isCiAuto()) {
+            throw new InvalidArgumentException('La conversión de déficits está limitada a TIAUTO, ID 4.');
         }
 
         $items = $client->items()->whereRaw('UPPER(SUBSTR(sku, 1, 1)) = ?', [self::PREFIX])->orderBy('id')
@@ -35,18 +39,18 @@ final class CiAutoUnitConversionPlan
             ->orderBy('id')->get()->groupBy('stock_pallet_id');
         $preparations = app(StockAvailability::class)->preparations($batchIds);
 
-        $rows = $batches->map(function (StockPallet $batch) use ($reserves, $preparations): array {
+        $rows = $batches->map(function (StockPallet $batch) use ($reserves, $preparations, $includeDeficits): array {
             $composition = StockPhysicalComposition::fromStockPallet($batch);
             $holds = $reserves->get($batch->id, collect());
             $loads = $preparations->get($batch->id, collect());
             $serials = $batch->serialNumbers();
             $blocked = match (true) {
-                in_array($composition->state, ['unreconciled', 'deficit'], true) => 'Composición incompatible con el saldo registrado.',
+                ($composition->state === 'unreconciled' || ($composition->state === 'deficit' && ! $includeDeficits)) => 'Composición incompatible con el saldo registrado.',
                 $batch->warehouse_pallets === null => 'Ocupación física sin acreditar.',
                 $batch->serial_tracked && count($serials) !== $composition->sourceUnits => 'El número de series no coincide con el saldo.',
                 $batch->logisticUnits->isNotEmpty() => 'Matrícula activa que requiere preservar su composición logística.',
                 $loads->isNotEmpty() => 'Preparación confirmada en una carga abierta.',
-                $holds->sum('remaining_units') > $composition->sourceUnits => 'Reservas superiores al saldo de la partida.',
+                $holds->sum('remaining_units') > max(0, $composition->sourceUnits) => 'Reservas superiores al saldo de la partida.',
                 default => null,
             };
 
@@ -91,6 +95,8 @@ final class CiAutoUnitConversionPlan
             'current_prefix' => $client->unit_managed_sku_prefix,
             'default_mode' => $client->merchandise_management_mode->value,
             'prefix' => self::PREFIX,
+            'include_deficits' => $includeDeficits,
+            'allow_unit_stock_deficit' => $client->allowsUnitStockDeficit(),
             'catalog_items' => $items->toArray(),
             'batches' => $rows->all(),
             'open_orders' => $orders,
@@ -100,6 +106,8 @@ final class CiAutoUnitConversionPlan
                 'catalog_items' => $items->count(),
                 'stocked_items' => $rows->pluck('item_id')->unique()->count(),
                 'batches' => $rows->count(),
+                'negative_batches' => $rows->where('units_before', '<', 0)->count(),
+                'negative_units' => $rows->where('units_before', '<', 0)->sum('units_before'),
                 'blocked_batches' => $rows->whereNotNull('blocked_reason')->count(),
                 'units_before' => $rows->sum('units_before'),
                 'units_after' => $rows->sum('units_after'),

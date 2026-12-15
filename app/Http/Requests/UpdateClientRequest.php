@@ -35,6 +35,7 @@ class UpdateClientRequest extends FormRequest
             'show_stock_total_to_client' => ['nullable', 'boolean'],
             'send_order_preparation_pdf_to_client' => ['nullable', 'boolean'],
             'allow_order_line_required_units' => ['nullable', 'boolean'],
+            'allow_unit_stock_deficit' => [$client->isCiAuto() ? 'sometimes' : 'prohibited', 'boolean'],
             'stock_rotation_policy' => ['sometimes', 'nullable', Rule::enum(StockRotationPolicy::class)],
         ];
     }

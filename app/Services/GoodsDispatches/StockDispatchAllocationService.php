@@ -88,7 +88,8 @@ class StockDispatchAllocationService
         }
 
         $this->guardSameClient($dispatch, $stockPallet);
-        if ($stockPallet->serial_tracked && (int) $stockPallet->item_id !== (int) $line->item_id) {
+        if (($stockPallet->serial_tracked || $line->lineType() === WmsLineType::UNIT)
+            && (int) $stockPallet->item_id !== (int) $line->item_id) {
             throw $this->unresolvedStockError($line);
         }
         $before = $this->movements->snapshot($stockPallet);
@@ -107,7 +108,7 @@ class StockDispatchAllocationService
         }
 
         $missingPartialUnits = $loadedPartialUnits > 0
-            ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets)
+            ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets, $dispatch->client->allowsUnitStockDeficit())
             : 0;
 
         $codes = $allocation->logistic_unit_codes ?? [];
@@ -175,7 +176,7 @@ class StockDispatchAllocationService
         $this->requireSerialAllocation($stockPallet);
         $before = $this->movements->snapshot($stockPallet);
 
-        $missingUnits = $this->applyPartialUnitsToStockPallet($stockPallet, $line, $units, [], 0);
+        $missingUnits = $this->applyPartialUnitsToStockPallet($stockPallet, $line, $units, [], 0, $dispatch->client->allowsUnitStockDeficit());
         $this->reservations->consume($stockPallet, $dispatch, $line, $units - $missingUnits, [], [], $user, $correlationId, 'partial');
 
         $stockPallet->save();
@@ -201,16 +202,22 @@ class StockDispatchAllocationService
         int $units,
         array $selectedPeakUnitsByIndex = [],
         int $alreadyLoadedPallets = 0,
+        bool $allowDeficit = false,
     ): int {
         $remaining = max(0, $units);
         $warehousePalletsRemoved = 0;
 
         if ($line->lineType() === WmsLineType::UNIT) {
-            if ($units > (int) $stockPallet->quantity_units) {
+            if (! $allowDeficit && $units > (int) $stockPallet->quantity_units) {
                 throw $this->insufficientStockError($line);
             }
 
             $composition = StockPhysicalComposition::fromStockPallet($stockPallet);
+            if ($allowDeficit && $selectedPeakUnitsByIndex === []
+                && in_array($composition->state, ['unreconciled', 'deficit'], true)) {
+                return $remaining;
+            }
+
             if (in_array($composition->state, ['unreconciled', 'deficit', 'historical'], true)) {
                 throw $this->insufficientStockError($line);
             }
@@ -568,10 +575,19 @@ class StockDispatchAllocationService
             return;
         }
 
-        $clientId = Item::query()->whereKey($line->item_id)->value('client_id');
+        $unitLine = $line->lineType() === WmsLineType::UNIT;
+        if ($unitLine && ! $dispatch->client->allowsUnitStockDeficit()) {
+            throw $this->insufficientStockError($line);
+        }
 
-        if ($clientId === null || (int) $clientId !== (int) $dispatch->client_id) {
+        $item = Item::query()->find($line->item_id);
+
+        if (! $item || (int) $item->client_id !== (int) $dispatch->client_id) {
             throw $this->unresolvedStockError($line);
+        }
+
+        if ($unitLine && ($item->catalog['shelf_life']['serial'] ?? null) === 'required') {
+            throw $this->insufficientStockError($line);
         }
 
         // Keep the physical batch nonnegative and show the discrepancy in its own audited balance.
@@ -580,7 +596,7 @@ class StockDispatchAllocationService
             'item_id' => $line->item_id,
             'lot' => $lot,
             'quantity_units' => 0,
-            'units_per_pallet' => max(0, (int) $line->units_per_pallet),
+            'units_per_pallet' => $unitLine ? 0 : max(0, (int) $line->units_per_pallet),
             'warehouse_pallets' => 0,
             'notes' => 'Déficit de stock generado por la salida '.$dispatch->dispatchNumber().'; revisar y regularizar.',
             'active' => true,

@@ -28,6 +28,7 @@ class Client extends Model
         'send_order_preparation_pdf_to_client',
         'allow_order_line_required_units',
         'stock_rotation_policy',
+        'allow_unit_stock_deficit',
         'merchandise_management_mode',
     ];
 
@@ -35,6 +36,7 @@ class Client extends Model
     {
         return [
             'active' => 'boolean',
+            'allow_unit_stock_deficit' => 'boolean',
             'stock_rotation_policy' => StockRotationPolicy::class,
             'merchandise_management_mode' => MerchandiseManagementMode::class,
             'show_storage_occupancy_to_client' => 'boolean',
@@ -52,6 +54,16 @@ class Client extends Model
         }
 
         return $this->merchandise_management_mode ?? MerchandiseManagementMode::Pallets;
+    }
+
+    public function isCiAuto(): bool
+    {
+        return (int) $this->id === 4 && $this->code === 'TIAUTO';
+    }
+
+    public function allowsUnitStockDeficit(): bool
+    {
+        return $this->isCiAuto() && $this->allow_unit_stock_deficit;
     }
 
     public function requiresVehicleType(): bool

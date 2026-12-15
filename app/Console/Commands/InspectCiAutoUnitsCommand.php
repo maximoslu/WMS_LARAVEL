@@ -8,7 +8,7 @@ use InvalidArgumentException;
 
 final class InspectCiAutoUnitsCommand extends Command
 {
-    protected $signature = 'wms:ciauto-units:inspect {client : Identificador interno} {code : Código exacto} {--details : Incluye partidas y operaciones abiertas}';
+    protected $signature = 'wms:ciauto-units:inspect {client : Identificador interno} {code : Código exacto} {--details : Incluye partidas y operaciones abiertas} {--include-deficits : Conserva y convierte saldos negativos}';
 
     protected $description = 'Simula en solo lectura el cambio de representación de las referencias P';
 
@@ -22,7 +22,7 @@ final class InspectCiAutoUnitsCommand extends Command
         }
 
         try {
-            $plan = $conversion->inspect($clientId, $this->argument('code'));
+            $plan = $conversion->inspect($clientId, $this->argument('code'), (bool) $this->option('include-deficits'));
         } catch (InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
 

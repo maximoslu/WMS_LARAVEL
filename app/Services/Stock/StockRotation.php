@@ -25,7 +25,7 @@ final class StockRotation
     public function lockClient(GoodsDispatch $dispatch): ?Client
     {
         return Client::query()->whereKey($dispatch->client_id)
-            ->when($dispatch->stock_rotation_confirmation === null, fn ($query) => $query->whereNotNull('stock_rotation_policy'))
+            ->when($dispatch->stock_rotation_confirmation === null, fn ($query) => $query->where(fn ($query) => $query->whereNotNull('stock_rotation_policy')->orWhere('id', 4)))
             ->lockForUpdate()->first();
     }
 
@@ -140,7 +140,8 @@ final class StockRotation
         $selected = [];
 
         foreach ($dispatch->lines->sortBy('id') as $line) {
-            if ($line->loadedUnitsTotal() <= 0) {
+            if ($line->loadedUnitsTotal() <= 0
+                || ($line->lineType() === WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit())) {
                 continue;
             }
 

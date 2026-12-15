@@ -9,7 +9,7 @@ use RuntimeException;
 
 final class ConvertCiAutoUnitsCommand extends Command
 {
-    protected $signature = 'wms:ciauto-units:convert {client : Identificador interno} {code : Código exacto} {--execute : Ejecuta la conversión} {--expect= : Huella de la simulación} {--actor= : ID del usuario de Administración} {--forge-reference= : Referencia de ejecución autorizada en Forge}';
+    protected $signature = 'wms:ciauto-units:convert {client : Identificador interno} {code : Código exacto} {--execute : Ejecuta la conversión} {--expect= : Huella de la simulación} {--actor= : ID del usuario de Administración} {--forge-reference= : Referencia de ejecución autorizada en Forge} {--include-deficits : Conserva los negativos y habilita la excepción}';
 
     protected $description = 'Convierte las referencias P con una simulación vigente y una copia privada verificada';
 
@@ -17,7 +17,7 @@ final class ConvertCiAutoUnitsCommand extends Command
     {
         $clientId = filter_var($this->argument('client'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if (! $this->option('execute')) {
-            return $this->call('wms:ciauto-units:inspect', ['client' => $this->argument('client'), 'code' => $this->argument('code')]);
+            return $this->call('wms:ciauto-units:inspect', ['client' => $this->argument('client'), 'code' => $this->argument('code'), '--include-deficits' => $this->option('include-deficits')]);
         }
 
         $expected = (string) $this->option('expect');
@@ -35,7 +35,7 @@ final class ConvertCiAutoUnitsCommand extends Command
         }
 
         try {
-            $result = $conversion->execute($clientId, $this->argument('code'), $expected, $actor, $forgeReference);
+            $result = $conversion->execute($clientId, $this->argument('code'), $expected, $actor, $forgeReference, (bool) $this->option('include-deficits'));
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
 

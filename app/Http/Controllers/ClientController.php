@@ -287,7 +287,7 @@ class ClientController extends Controller
         bool $defaultAllowOrderLineRequiredUnits,
     ): array {
         return [
-            ...array_intersect_key($validated, ['stock_rotation_policy' => true, 'merchandise_management_mode' => true]),
+            ...array_intersect_key($validated, ['stock_rotation_policy' => true, 'merchandise_management_mode' => true, 'allow_unit_stock_deficit' => true]),
             'name' => $validated['name'],
             'code' => strtoupper(trim((string) $validated['code'])),
             'delivery_address' => $validated['delivery_address'] ?? null,

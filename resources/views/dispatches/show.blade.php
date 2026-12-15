@@ -463,7 +463,7 @@
                                 <label class="auth-field">
                                     <span>Partida de recogida</span>
                                     <select name="lines[line_{{ $line->id }}][stock_pallet_id]" class="auth-input">
-                                        <option value="">Selecciona lote y ubicación</option>
+                                        <option value="">{{ $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona lote y ubicación' }}</option>
                                         @foreach ($unitStockOptionsByItem[$line->item_id] ?? [] as $batch)
                                             @continue($batch->quantity_units <= 0 || ($line->lot && $line->lot !== \App\Support\Stock\LotNormalizer::NO_LOT && $line->lot !== $batch->lot))
                                             <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>

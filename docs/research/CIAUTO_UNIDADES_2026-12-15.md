@@ -73,3 +73,7 @@ Primera acción exacta. Consultar el control 9 y el comando 15496314. Conciliar 
 ## Control 10 · Administración / TRABAJO
 
 Segunda intervención autorizada. Main y Forge cotejados en 45ff3c1. Rama codex/ciauto-negativo aislada. Primera acción: conservar los déficits y reutilizar el registro existente de salida.
+
+## Control 11 · TRABAJO
+
+Excepción temporal y conversión aditiva terminadas en desarrollo. SQLite focalizado 3 / 36. Primera acción: ejecutar suite general, MySQL, concurrencia y Vite, y cotejar la simulación antes de convertir. Producción sin cambios.

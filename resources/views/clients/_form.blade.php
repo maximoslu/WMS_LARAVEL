@@ -142,6 +142,16 @@
             @endif
         </fieldset>
 
+        @if ($isEditing && $client->isCiAuto())
+            <label class="toggle-field">
+                <input type="hidden" name="allow_unit_stock_deficit" value="0">
+                <input type="checkbox" name="allow_unit_stock_deficit" value="1" @checked(old('allow_unit_stock_deficit', $client->allow_unit_stock_deficit))>
+                <span>Permitir salidas por unidades con déficit
+                    <small class="helper-text">Excepción temporal hasta la conciliación del inventario físico.</small>
+                </span>
+            </label>
+        @endif
+
         @if ($isEditing)
             <label class="auth-field">
                 <span>Rotación en preparaciones y expediciones</span>

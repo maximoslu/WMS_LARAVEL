@@ -456,7 +456,7 @@
                                         <label>
                                             <span>Partida / lote / ubicación</span>
                                             <select name="lines[{{ $lineKey }}][allocations][{{ $allocationIndex }}][stock_pallet_id]" class="auth-input" data-stock-select @disabled(! $canEditLoading)>
-                                                <option value="">Selecciona partida</option>
+                                                <option value="">{{ $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona partida' }}</option>
                                                 @foreach ($lineStockOptions as $stockOption)
                                                     @php
                                                         $stockPeaks = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
@@ -538,7 +538,7 @@
                                         <label>
                                             <span>Partida / lote / ubicación</span>
                                             <select name="lines[{{ $lineKey }}][allocations][{{ $templateIndex }}][stock_pallet_id]" class="auth-input" data-stock-select>
-                                                <option value="">Selecciona partida</option>
+                                                <option value="">{{ $dispatchLine->lineType() === \App\Support\WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona partida' }}</option>
                                                 @foreach ($lineStockOptions as $stockOption)
                                                     @php
                                                         $stockPeaks = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))

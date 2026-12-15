@@ -285,7 +285,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 $loadedPallets = (int) collect($lineAllocations)->sum('loaded_pallets');
                 $loadedPartialUnits = (int) collect($lineAllocations)->sum('loaded_partial_units');
                 $loadedPeaks = (int) collect($lineAllocations)->sum(fn (array $allocation): int => count($allocation['selected_peaks']));
-                $stockPalletId = $lineAllocations[0]['stock_pallet_id'] ?? $line->stock_pallet_id;
+                $stockPalletId = $lineAllocations !== [] ? $lineAllocations[0]['stock_pallet_id'] : $line->stock_pallet_id;
                 $stockPeakIndex = $lineAllocations[0]['selected_peaks'][0]['index'] ?? $line->stock_peak_index;
 
                 $resolvedLines[] = [
@@ -432,7 +432,8 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 $loadedPartialUnits = $loadedQuantity;
             }
 
-            if ($loadedPartialUnits > 0) {
+            $allowDeficit = $unitLine && $dispatch->client->allowsUnitStockDeficit();
+            if ($loadedPartialUnits > 0 && ! $allowDeficit) {
                 if (! $stockPallet instanceof StockPallet) {
                     $errors["lines.$rowKey.stock_pallet_id"] = 'Selecciona una partida concreta para cargar unidades parciales.';
 
@@ -562,6 +563,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
         $usedPalletsByStock = [];
         $usedPartialUnitsByStock = [];
         $usedPeakKeys = [];
+        $allowDeficit = $line->lineType() === WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit();
 
         foreach ($rawAllocations as $allocationIndex => $allocationPayload) {
             $allocationPayload = is_array($allocationPayload) ? $allocationPayload : [];
@@ -581,6 +583,12 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 $errors["lines.$rowKey.allocations.$allocationIndex.selected_peak_indices"] = 'No puedes usar el mismo pico dos veces en la misma preparacion.';
 
                 return null;
+            }
+
+            if ($stockPalletId === null && $manualPartialUnits > 0 && $allowDeficit
+                && $rawAllocations->count() === 1 && $selectedPeakIndices === []
+                && blank($allocationPayload['logistic_unit_codes'] ?? null) && blank($allocationPayload['serial_numbers'] ?? null)) {
+                return [['stock_pallet_id' => null, 'loaded_pallets' => 0, 'loaded_partial_units' => $manualPartialUnits, 'selected_peaks' => [], 'lot' => $line->lot]];
             }
 
             if ($stockPalletId === null && ($manualPartialUnits > 0 || $selectedPeakIndices !== [] || filled($allocationPayload['logistic_unit_codes'] ?? null))) {
@@ -662,7 +670,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 $usedPalletsByStock[$stockId] = ($usedPalletsByStock[$stockId] ?? 0) + $loadedPallets;
                 $usedPartialUnitsByStock[$stockId] = ($usedPartialUnitsByStock[$stockId] ?? 0) + $allocationPartialUnits;
 
-                if (! $this->isSentCorrection()
+                if (! $this->isSentCorrection() && ! $allowDeficit
                     && ! $this->loadingFitsStock($stockPallet, $usedPalletsByStock[$stockId], $usedPartialUnitsByStock[$stockId], null, $line->lineType() === WmsLineType::UNIT)) {
                     $errors["lines.$rowKey.allocations.$allocationIndex.stock_pallet_id"] = 'La carga real supera el stock disponible en la partida seleccionada.';
 
