@@ -1,6 +1,5 @@
 @php
-    $stateLabels = ['pending' => 'Pendiente', 'assigned' => 'Asignada', 'active' => 'Activa', 'paused' => 'Pausada', 'blocked' => 'Bloqueada', 'closed' => 'Cerrada'];
-    $stateTotals = ['pending' => 'Pendientes', 'assigned' => 'Asignadas', 'active' => 'Activas', 'paused' => 'Pausadas', 'blocked' => 'Bloqueadas', 'closed' => 'Cerradas'];
+    $stateLabels = ['pending' => 'Pendiente', 'assigned' => 'Asignada', 'active' => 'Activa', 'paused' => 'Pausada', 'blocked' => 'Bloqueada', 'closed' => 'Finalizada'];
     $kindLabels = [
         'preparacion' => 'Preparación',
         'recepcion' => 'Recepción',
@@ -10,8 +9,6 @@
         'expedicion' => 'Expedición',
     ];
 
-    $priorityLabels = ['urgent' => 'Urgente', 'high' => 'Alta', 'normal' => 'Normal', 'low' => 'Baja'];
-    $assignmentLabels = ['current' => 'Vigente', 'expired' => 'Caducada', 'none' => 'Sin asignación'];
 
     $filterFields = [
         'client_id' => ['Cliente', 'Todos los clientes'],
@@ -29,7 +26,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tablero de turno | MAXIMO WMS</title>
+    <title>Panel de turno | MAXIMO WMS</title>
     <link rel="icon" href="{{ asset('brand/maximo-icon.png') }}" type="image/png">
     <style>
         :root {
@@ -293,7 +290,7 @@
     <main class="shell" id="contenido" tabindex="-1">
         <header class="hero">
             <div>
-                <h1>Tablero de turno</h1>
+                <h1>Panel de turno</h1>
                 <p>Consulta de tareas, incidencias y carga de trabajo por responsable.</p>
             </div>
             <div class="timestamp">
@@ -312,7 +309,7 @@
                 <p>Totales de la selección filtrada en todas las páginas.</p>
             </div>
             <dl class="metrics">
-                @foreach ($stateTotals as $state => $label)
+                @foreach ($options['state'] as $state => $label)
                     <div class="metric" data-state="{{ $state }}">
                         <dt><span class="dot" aria-hidden="true"></span>{{ $label }}</dt>
                         <dd>{{ $counts[$state] }}</dd>
@@ -322,8 +319,8 @@
             <div class="assignment-summary">
                 <h3>Asignaciones</h3>
                 <span><b>{{ $assignmentCounts['current'] }}</b> vigentes</span>
-                <span><b>{{ $assignmentCounts['expired'] }}</b> caducadas</span>
-                <span><b>{{ $assignmentCounts['none'] }}</b> sin asignación</span>
+                <span><b>{{ $assignmentCounts['expired'] }}</b> vencidas</span>
+                <span><b>{{ $assignmentCounts['none'] }}</b> sin toma</span>
             </div>
         </section>
 
@@ -367,7 +364,7 @@
                                 <th scope="col">Estado</th>
                                 <th scope="col">Prioridad</th>
                                 <th scope="col">Asignación</th>
-                                <th scope="col" class="number" title="Desde el inicio hasta el cierre o la hora de consulta">Tiempo (min)</th>
+                                <th scope="col" class="number" title="Desde el inicio hasta el cierre o la hora de consulta">Desde inicio (min)</th>
                                 <th scope="col">Incidencia</th>
                             </tr>
                         </thead>
@@ -378,9 +375,9 @@
                                     <td>{{ $task['client'] }} <span class="subtext">{{ $task['warehouse'] }}</span></td>
                                     <td>{{ $task['assignee'] ?? 'Sin responsable' }}</td>
                                     <td><span class="pill" data-kind="{{ $task['state'] }}">{{ $stateLabels[$task['state']] }}</span></td>
-                                    <td><span class="pill" data-kind="{{ $task['priority'] }}">{{ $priorityLabels[$task['priority']] }}</span></td>
+                                    <td><span class="pill" data-kind="{{ $task['priority'] }}">{{ $options['priority'][$task['priority']] }}</span></td>
                                     <td>
-                                        <span class="pill" data-kind="{{ $task['assignment'] }}">{{ $assignmentLabels[$task['assignment']] }}</span>
+                                        <span class="pill" data-kind="{{ $task['assignment'] }}">{{ $options['assignment'][$task['assignment']] }}</span>
                                         @if ($task['expires_at'] !== null)
                                             @php($expiryMadrid = $task['expires_at']->copy()->setTimezone('Europe/Madrid'))
                                             <time class="subtext" datetime="{{ $expiryMadrid->toIso8601String() }}">{{ $expiryMadrid->format('d/m/Y H:i') }}</time>
@@ -441,7 +438,7 @@
                                 <th scope="col" class="number">Activas</th>
                                 <th scope="col" class="number">Bloqueadas</th>
                                 <th scope="col" class="number">Asignaciones vigentes</th>
-                                <th scope="col" class="number">Asignaciones caducadas</th>
+                                <th scope="col" class="number">Asignaciones vencidas</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -460,9 +457,9 @@
                 </div>
             @endif
 
-            @if ($workload instanceof \Illuminate\Contracts\Pagination\Paginator && ($workload->hasPages() || $workload->currentPage() > 1))
+            @if ($workload->hasPages() || $workload->currentPage() > 1)
                 <div class="page-footer">
-                    <p class="note">Página {{ $workload->currentPage() }}</p>
+                    <p class="note">Página {{ $workload->currentPage() }} de {{ $workload->lastPage() }}</p>
                     <nav class="page-links" aria-label="Paginación de carga de trabajo">
                         @if ($workload->previousPageUrl())
                             <a class="button" href="{{ $workload->previousPageUrl() }}#carga">Anterior</a>

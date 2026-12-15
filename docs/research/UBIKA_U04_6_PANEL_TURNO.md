@@ -17,3 +17,75 @@ El controlador requiere Administración activa y las consultas parten de TaskAcc
 Próxima acción: integrar la vista y las pruebas focalizadas, ejecutar la matriz SQLite/MySQL y comprobar navegación y capturas. U04.6 continúa en preparación.
 
 Madrid: 15/12/2026 17:56.
+
+## Control 3 · Preparación funcional verificada
+
+### Panel y contrato
+
+- Administración activa y Superadmin según las reglas vigentes de U04.1 y U04.2. Se reutilizan TaskAccess::actor y TaskAccess::visible. Para Administración se exige un par habilitado de cliente y nave, también en naves compartidas. Superadmin mantiene su alcance habitual de clientes y naves compatibles y activos. El catálogo del filtro solo lista valores de tareas visibles. Responder a un identificador ajeno devuelve una selección vacía, sin mostrar datos del otro ámbito.
+- Los seis estados son excluyentes. Pendiente es la tarea pendiente sin responsable. Asignada es la pendiente con responsable. Las otras cuatro categorías reflejan en curso, pausa, incidencia y cierre. La vigencia usa la fecha de caducidad de U04.2 en un único instante de consulta. Si la fecha coincide con el instante, la toma se considera vencida. Las tareas cerradas figuran sin toma. El panel solo expone el vencimiento y el estado de vigencia.
+- El tiempo mostrado son minutos transcurridos desde el primer inicio hasta el cierre o la consulta e incluye pausas. Una tarea bloqueada muestra el motivo del último evento de incidencia. La carga suma tareas abiertas por operario. Incluye activas, bloqueadas y tomas vigentes o vencidas del filtro aplicado. El alcance temporal se limita a ese cálculo de actividad. El calendario de turnos queda pendiente de la integración.
+- La lista se ordena por prioridad, fecha de alta e ID. Los totales cubren toda la selección. Tareas y carga tienen paginadores independientes de 30 filas. Las consultas y agregaciones se ejecutan en la base de datos. El controlador y la vista se incorporarán al circuito web cuando se autorice la integración.
+- La demostración registra su única vista en un router de laboratorio, reconoce solo loopback y usa una copia SQLite de datos ficticios. El router sirve el logo de MAXIMO y el favicon. Las solicitudes al router se limitan a la demostración y sus recursos estáticos. El cambio funcional consta de consultas, controlador y vista, con el esquema de U04.1 y U04.2.
+
+### Evidencias
+
+| Comprobación | Resultado |
+| --- | --- |
+| SQLite en memoria | 6 pruebas y 202 aserciones |
+| MySQL 8.4.13 en Docker local, puerto 33446 | 6 pruebas y 202 aserciones. 86 migraciones aplicadas con migrate |
+| Permisos, consistencia y volumen | Actores anónimos e inactivos, Administración, Almacén, cliente y Superadmin. Ámbitos cruzados, filtros manipulados, vencimiento en el instante exacto, motivo vigente y consultas sin escrituras. Cola ficticia de 1.041 tareas con orden y consulta acotada. Paginación separada con 61 responsables |
+| Chrome de prueba, 1440 × 980 | 44 tareas ficticias en dos páginas, filtro de cuatro bloqueadas, motivo desplegable, carga filtrada, limpieza de filtros y logo cargado. Sin errores JS. HTTP 404 para acceso a la ruta de login del WMS y 405 para POST al panel |
+| Validación de cambios | Pint en los cinco archivos PHP, plantilla Blade renderizada y git diff --check |
+
+[Captura del resumen y filtros](evidencias/u046-panel/01-resumen.png) · [Captura de incidencias y carga filtrada](evidencias/u046-panel/02-incidencias-carga.png)
+
+### Reproducción en un worktree limpio
+
+Preparar dependencias de Composer desde el repositorio. La demostración y las pruebas arrancan solo con su configuración aislada. El archivo SQLite se genera en storage/framework/cache y queda fuera de Git.
+
+~~~powershell
+php tests/Support/u046-board-demo.php --seed
+php -S 127.0.0.1:18446 -t public tests/Support/u046-board-demo.php
+~~~
+
+Abrir http://127.0.0.1:18446/panel-turno. El filtro Estado → Bloqueadas muestra cuatro tareas. Abrir la primera incidencia, ir a Carga de trabajo y comprobar los responsables. Limpiar para volver a la lista completa. En SQLite de demostración los vencimientos y el tiempo evolucionan con el reloj local. Las pruebas PHP congelan el instante.
+
+~~~powershell
+$env:APP_ENV = 'testing'
+$env:DB_CONNECTION = 'sqlite'
+$env:DB_DATABASE = ':memory:'
+php vendor/bin/phpunit --bootstrap tests/Support/bootstrap-u046-synthetic.php tests/Feature/ShiftBoardTest.php
+~~~
+
+Para repetir en MySQL, usar otro terminal y el contenedor dedicado wms-u046-hilo3-mysql. Si existe, arrancarlo con docker start wms-u046-hilo3-mysql. Si aún no existe, crearlo con el comando siguiente para la base ficticia. El bootstrap comprueba el host, el puerto y el nombre de la base antes de aplicar migraciones.
+
+~~~powershell
+docker run --name wms-u046-hilo3-mysql --publish 127.0.0.1:33446:3306 --env MYSQL_ALLOW_EMPTY_PASSWORD=yes --env MYSQL_ROOT_HOST=% --env MYSQL_DATABASE=wms_u046_synthetic --detach mysql:8.4
+docker exec wms-u046-hilo3-mysql mysql -uroot -N -e 'SELECT VERSION();'
+$env:APP_ENV = 'testing'
+$env:DB_CONNECTION = 'mysql'
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '33446'
+$env:DB_DATABASE = 'wms_u046_synthetic'
+$env:DB_USERNAME = 'root'
+$env:DB_PASSWORD = ''
+php vendor/bin/phpunit --bootstrap tests/Support/bootstrap-u046-synthetic.php tests/Feature/ShiftBoardTest.php
+docker stop wms-u046-hilo3-mysql
+~~~
+
+### Estado y primera acción
+
+Preparación publicada en codex/ubika-u04-6-hilo3. El avance formal sigue en 22/91 (24,18 %), U04 2/6. Main seguía en 2fc3a60 durante la verificación. Forge 85871771 fue cotejado al iniciar. U04.6 sigue abierta. El worktree principal de TRABAJO conserva los seis archivos versionados y demás cambios locales previos. Los datos sintéticos, dependencias y cachés del laboratorio quedan locales y se pueden regenerar. El estado local de CASA queda por comprobar.
+
+Pendientes para el encargo de integración: U04.3–U04.5 verificadas, navegación y autorización productivas, asignación por capacidad, rol y prioridad, concurrencia de adjudicación, proximidad con geometría acreditada si existe, y validación de cierre con dos terminales, código incorrecto, reconexión e incidencia en oficina. El siguiente responsable debe comparar la rama de preparación con el main que resulte de U04.5 y revisar el contrato de consulta antes de modificar rutas o integrar escrituras.
+
+### Texto de relevo para la integración cuando se autorice
+
+> DEC-001. Antes de modificar archivos, identifica el equipo por la carpeta y el repositorio. CASA usa D:/dev/WMS_LARAVEL y TRABAJO usa C:/DEV/WMS_LARAVEL_PORTATIL. Si estás en una carpeta aislada, identifica su origen. Revisa el último informe de relevo, el área y la tarea en curso para evitar duplicidades. Comprueba los cambios pendientes, el remoto, la rama y el commit local. Actualiza las referencias remotas, comprueba el último commit compartido y compara la base local, GitHub y el despliegue de Forge. Indica qué está sincronizado, qué solo existe en cada equipo y qué no se ha podido verificar. Si falta trabajo del otro equipo, conserva sus archivos y pide el relevo verificado. Aísla la tarea sobre la base correcta y comprueba el entorno local de pruebas. Al terminar, devuelve equipo, rama, commit publicado, estado de Forge, pendientes locales y siguiente acción para el otro equipo.
+>
+> DEC-002. Lee AGENTS.md y reserva capacidad para este relevo. Publica controles en la rama de desarrollo y anota archivos, pruebas, resultados, pendientes y primera acción en el informe, SESSION_LOG.md, memoria y resumen compartido. Con saldo visible o comunicado, prepara el relevo al 20 %, detén desarrollo al 10 % y entrega el informe inmediato al 5 %. Si se interrumpe el trabajo, conserva los cambios ajenos, publica el avance revisado en la rama y aplica el formato de relevo del proyecto. Mantén fuera de main el código incompleto.
+>
+> DEC-003. Principal GPT-6.2 Sol alto. Distribuye consultas, permisos y reglas al carril técnico, vista al carril de interfaz y volumen, permisos y concurrencia al de pruebas, en worktrees separados y con un único responsable de integrar y desplegar. Alcance exclusivo U04.6. Primera acción: verificar que U04.3, U04.4 y U04.5 estén cerradas, cotejar su main con Forge, leer este informe de la rama codex/ubika-u04-6-hilo3 y comparar el contrato de lectura publicado contra la base vigente. Reutiliza el panel y sus pruebas. Cierra la asignación y el recorrido con dos terminales solo con encargo autorizado y con evidencias. No adelantes U05.
+
+Madrid: 15/12/2026 18:00. Administración / TRABAJO.

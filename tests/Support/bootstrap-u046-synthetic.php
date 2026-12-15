@@ -12,7 +12,7 @@ $safeDatabase = ($driver === 'sqlite' && $database === ':memory:')
 
 $root = dirname(__DIR__, 2);
 if (getenv('APP_ENV') !== 'testing' || ! $safeDatabase || getenv('DB_URL') || getenv('DB_SOCKET')
-    || getenv('APP_CONFIG_CACHE') || file_exists($root.'/.env') || file_exists($root.'/.env.u046-isolated') || file_exists($root.'/.env.u046-isolated.testing')
+    || getenv('APP_CONFIG_CACHE') !== false || getenv('APP_ROUTES_CACHE') !== false || file_exists($root.'/.env') || file_exists($root.'/.env.u046-isolated') || file_exists($root.'/.env.u046-isolated.testing')
     || file_exists($root.'/bootstrap/cache/config.php')) {
     throw new RuntimeException('Este bootstrap exige exclusivamente el laboratorio desechable de U04.6.');
 }

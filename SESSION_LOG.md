@@ -7470,3 +7470,5 @@ Primera acción pendiente: supervisar la release automática, confirmar SHA y mi
 Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 85871771. TRABAJO / Administración. Avance 22/91. Véase [informe de preparación](docs/research/UBIKA_U04_6_PANEL_TURNO.md).
 
 15/12/2026 17:56 Madrid. Panel U04.6: consultas aisladas y laboratorio SQLite/MySQL operativo. Pendientes integración de vista y pruebas focalizadas. Véase control 2 del informe de preparación.
+
+15/12/2026 18:00 Madrid. U04.6 preparación funcional verificada y registrada para publicar solo en codex/ubika-u04-6-hilo3. SQLite y MySQL 8.4.13 pasaron 6 pruebas y 202 aserciones cada uno, incluida la cola de 1.041 tareas. Chrome validó la demostración ficticia con 44 tareas y dejó dos capturas. U04.6 abierta. Avance formal 22/91. Primera acción cuando se autorice la integración: comprobar U04.3–U04.5 y cotejar el contrato de lectura con main vigente.
