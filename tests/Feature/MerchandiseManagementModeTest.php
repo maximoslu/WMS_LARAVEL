@@ -347,9 +347,19 @@ class MerchandiseManagementModeTest extends TestCase
         $this->assertSame(10, $batch->fresh()->quantity_units);
         $this->assertCount(1, Storage::disk('local')->allFiles('ciauto-conversions'));
         $this->app->instance(AuditLogService::class, $realAudit);
-        $result = app(ConvertCiAutoUnits::class)->execute($client->id, $client->code, $plan['fingerprint'], $actor);
-        $this->assertFalse($result['replayed']);
-        $this->assertSame(1, $result['converted_batches']);
+        $this->artisan('wms:ciauto-units:convert', [
+            'client' => $client->id,
+            'code' => $client->code,
+            '--expect' => $plan['fingerprint'],
+            '--execute' => true,
+            '--forge-reference' => 'FORGE-TEST-CIAUTO',
+        ])->assertSuccessful();
+
+        $audit = AuditLog::query()->where('event', 'ciauto_units_converted')->sole();
+        $this->assertSame('forge', $audit->source);
+        $this->assertNull($audit->user_id);
+        $this->assertSame('FORGE-TEST-CIAUTO', $audit->metadata['forge_reference']);
+        $this->assertSame(1, $audit->metadata['converted_batches']);
     }
 
     private function user(string $role): User

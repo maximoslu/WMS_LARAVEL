@@ -20,10 +20,17 @@ final class ConvertCiAutoUnits
         private readonly AuditLogService $audit,
     ) {}
 
-    public function execute(int $clientId, string $code, string $expectedFingerprint, User $actor): array
-    {
-        if (! $actor->active || ! $actor->canAccessRole(Role::ADMINISTRACION)) {
-            throw new RuntimeException('La conversión requiere un usuario de Administración.');
+    public function execute(
+        int $clientId,
+        string $code,
+        string $expectedFingerprint,
+        ?User $actor,
+        ?string $forgeReference = null,
+    ): array {
+        if ($actor
+            ? (! $actor->active || ! $actor->canAccessRole(Role::ADMINISTRACION))
+            : (PHP_SAPI !== 'cli' || blank($forgeReference))) {
+            throw new RuntimeException('Identifica un usuario de Administración o la ejecución autorizada desde Forge.');
         }
 
         if (app()->isProduction()) {
@@ -36,7 +43,7 @@ final class ConvertCiAutoUnits
             }
         }
 
-        return DB::transaction(function () use ($clientId, $code, $expectedFingerprint, $actor): array {
+        return DB::transaction(function () use ($clientId, $code, $expectedFingerprint, $actor, $forgeReference): array {
             $client = Client::query()->lockForUpdate()->findOrFail($clientId);
             if ($client->code !== $code || ! $client->active) {
                 throw new RuntimeException('El identificador y el código deben corresponder al mismo cliente activo.');
@@ -114,6 +121,7 @@ final class ConvertCiAutoUnits
 
             $result = [
                 'plan_fingerprint' => $expectedFingerprint,
+                'forge_reference' => $forgeReference,
                 'backup_path' => $backupPath,
                 'backup_sha256' => hash('sha256', $copy),
                 'eligible_items' => $eligible->count(),
@@ -133,7 +141,7 @@ final class ConvertCiAutoUnits
                 oldValues: ['unit_managed_sku_prefix' => $oldPrefix],
                 newValues: ['unit_managed_sku_prefix' => $client->unit_managed_sku_prefix],
                 metadata: $result,
-                source: 'console',
+                source: $forgeReference === null ? 'console' : 'forge',
             );
 
             return $result + ['replayed' => false];
