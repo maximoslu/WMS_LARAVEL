@@ -7463,3 +7463,18 @@ SQLite general OK (1142 tests, 8492 assertions). MySQL 8.4.13 OK (408 tests, 334
 | AC-U042-14 | TI-AUTOMOTIVE de laboratorio: 1.800 solicitadas, 1.100 expedidas de dos lotes, 700 pendientes, reconexión al siguiente paso, relevo y cierre con dos movimientos y sin duplicados. |
 
 Primera acción pendiente: supervisar la release automática, confirmar SHA y migración, comprobar rutas y roles, worker, cola, scheduler, salud y acceso. Verificar en solo lectura el pedido unitario y la ausencia de pilotos.
+
+## Control 4 · 15/12/2026 17:46 Madrid · Cierre técnico U04.2
+
+Administración / TRABAJO. [GitHub main 2fc3a60](https://github.com/maximoslu/WMS_LARAVEL/commit/2fc3a60056a2ef34da6860756a01608e479e0c9c) y [Forge 85871771](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85871771) activos. Base 8ab542f. El [diagnóstico de solo lectura 15504627](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15504627) acredita SHA, lote 63, siete rutas autenticadas con roles, seis programas, cero habilitaciones, asignaciones, tareas, pasos y eventos, y cero trabajos pendientes o fallidos. Worker Running y scheduler instalado cada minuto. /up y /login HTTP 200. La consulta de tareas sin sesión respondió HTTP 401. El JavaScript de pedidos servido coincide con el build.
+
+La vigencia efectiva es de 300 segundos, con latido recomendado de 60. La sesión anterior no puede renovar ni confirmar al caducar o ser sustituida. Los comprobantes, autor y fecha se conservan. AC-U042-01 a AC-U042-14 superados. SQLite 1.142 / 8.492. MySQL 408 / 3.343 y focalizada del motor, asignación y pedido unitario 15 / 334. Siete carreras MySQL multiproceso. Vite compiló 69 módulos. Pint y diff comprobados. Instalación limpia y actualización correctas. Reversión y reaplicación probadas sin asignaciones. La protección impide retirar el esquema con historial.
+
+TI-AUTOMOTIVE conserva la excepción exclusiva de déficit unitario. En producción, PMBE0004ABF73 devuelve una opción y acepta 1.800 unidades sin asignar a partida o lote y con cero errores. Laboratorio: se expidieron 1.100 de dos lotes, quedaron 700 pendientes, reconexión y cierre con dos movimientos y sin duplicados. Cero pilotos y cero tareas ficticias en producción.
+
+Avance formal 22/91 (24,18 %), U04 2/6. Validación técnica concluida. Administración y Almacén conservan la aceptación operativa previa al primer piloto. El contrato de la futura PDA está documentado. U04.3 espera un nuevo encargo.
+
+DEC-001. TRABAJO C:/DEV/WMS_LARAVEL_PORTATIL sigue en 39d4212 con seis cambios versionados y demás pendientes preservados. La rama U04.1 codex/ubika-u04-1-integracion sigue en 613b1e9. CASA no accesible desde este equipo. Candidata y cierre en codex/ubika-u04-2. Las bases y registros de ejecución ficticios quedan en el laboratorio de TRABAJO. Las pruebas y su evidencia resumida se pueden reproducir desde GitHub.
+DEC-002. Continuidad publicada en ambos planes, informe vivo, memoria, registro y resumen compartido. Siguiente acción exacta en CASA: hacer fetch preservando su checkout, cotejar 2fc3a60 / 85871771 y leer el control 4 de codex/ubika-u04-2 antes de cualquier nuevo encargo. Para un piloto, Administración revisa las habilitaciones y Almacén recorre toma, desconexión y comprobación física. Saldo no visible.
+
+U04.3 · 15/12/2026 17:51 Madrid · Administración / TRABAJO · Hilo 1. Control inicial y contrato publicados sobre 2fc3a60 / Forge 85871771. Worktree aislado. Avance 22/91. Primera acción: implementar identidad PIN y terminal usando el contrato U04.2.
