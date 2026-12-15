@@ -115,3 +115,8 @@ Primera acción exacta. Aplicar, revertir sobre tablas vacías y volver a aplica
 
 DEC-001 completada. TRABAJO C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212 con seis archivos modificados y pendientes sin seguimiento preservados. CASA no accesible desde este equipo. GitHub main c7d2319 coincide con Forge 85862990 Desplegado. U04.1 histórica acdda6e, limpia y publicada sobre d8c1c62. Candidata aislada codex/ubika-u04-1-integracion creada desde c7d2319. El 20/91 sigue vigente.
 DEC-002. Se publica este control antes de recuperar código. Próxima acción: recuperar el motor y sus pruebas por alcance, revisar las interacciones con CiAuto y aplicar la migración en MySQL desechable sobre el esquema de main.
+
+## Control 8 · 15/12/2026 16:32 Madrid · Administración / TRABAJO
+
+Motor, rutas, migración y pruebas recuperados de acdda6e. Revisión de alcance: solo se escriben tareas, pasos, eventos, habilitaciones y auditoría. Los comprobantes se leen del flujo de origen, con el pedido bloqueado antes de la expedición. CiAuto conserva las reglas, importadores y vistas de main. Prueba integrada ampliada a 1.800 unidades, dos lotes, 1.100 expedidas, 700 pendientes, relevo y reintento sin nuevas deducciones. El ensayo focalizado ejecutó las transiciones y detectó una comparación de representación decimal de ocupación corregida a valor numérico. Vite 69 módulos. MySQL 8.4.13 disponible, sin tabla de migraciones en wms_u041_test.
+Primera acción pendiente: migrar el esquema de main y aplicar, revertir y reaplicar U04.1 con tablas vacías. Probar también instalación limpia, suite general, MySQL focalizado y concurrencia. Candidata en desarrollo y avance 20/91.

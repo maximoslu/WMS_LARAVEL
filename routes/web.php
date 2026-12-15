@@ -26,6 +26,7 @@ use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -97,6 +98,19 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
 });
 
 Route::middleware('auth')->group(function (): void {
+
+    Route::prefix('gestion/tareas-operativas')->name('operational-tasks.')->group(function (): void {
+        Route::get('/', [OperationalTaskController::class, 'index'])
+            ->middleware('minimum.role:'.Role::ALMACEN)->name('index');
+        Route::post('/', [OperationalTaskController::class, 'store'])
+            ->middleware('minimum.role:'.Role::ADMINISTRACION)->name('store');
+        Route::get('/{task}', [OperationalTaskController::class, 'show'])
+            ->whereNumber('task')->middleware('minimum.role:'.Role::ALMACEN)->name('show');
+        Route::post('/{task}/comandos', [OperationalTaskController::class, 'execute'])
+            ->whereNumber('task')->middleware('minimum.role:'.Role::ALMACEN)->name('execute');
+        Route::put('/habilitaciones/{user}', [OperationalTaskController::class, 'scope'])
+            ->whereNumber('user')->middleware('minimum.role:'.Role::SUPERADMIN)->name('scope');
+    });
 
     Route::get('/gestion/trazabilidad/matriculas/{logisticUnit}', [LogisticUnitController::class, 'show'])
         ->middleware('minimum.role:'.Role::CLIENTE)->name('traceability.logistic-units.show');

@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Services\OperationalTasks;
+
+use App\Models\GoodsDispatch;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryMovement;
+use App\Models\MerchandiseRequest;
+use App\Models\OperationalTask;
+use App\Models\OperationalTaskStep;
+use App\Models\StockInventoryLocation;
+use App\Models\StockInventorySession;
+use App\Models\StockReservationEvent;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
+
+final class TaskOrigin
+{
+    public const SOURCES = [
+        'dispatch' => GoodsDispatch::class,
+        'receipt' => GoodsReceipt::class,
+        'inventory' => StockInventorySession::class,
+    ];
+
+    public function resolve(OperationalTask $task): Model
+    {
+        $model = self::SOURCES[$task->source_type] ?? null;
+        $order = null;
+        if ($model === GoodsDispatch::class) {
+            $orderId = GoodsDispatch::query()->where('client_id', $task->client_id)->whereKey($task->source_id)->value('merchandise_request_id');
+            $order = $orderId === null ? null : MerchandiseRequest::query()->lockForUpdate()->find($orderId);
+        }
+        $origin = $model ? $model::query()->where('client_id', $task->client_id)->lockForUpdate()->find($task->source_id) : null;
+        if (! $origin || $origin->status === 'cancelled'
+            || ($origin instanceof GoodsDispatch && $origin->merchandise_request_id !== null && (! $order
+                || (int) $order->id !== (int) $origin->merchandise_request_id || (int) $order->client_id !== (int) $task->client_id
+                || $order->status === MerchandiseRequest::STATUS_CANCELLED))) {
+            $this->invalid('El origen no está vigente para el cliente de la tarea.');
+        }
+
+        if ($origin instanceof StockInventorySession) {
+            if (! $this->inventoryLocations($origin, $task)->exists()) {
+                $this->invalid('La sesión no incluye comprobaciones para ese cliente y nave.');
+            }
+        } else {
+            $observed = $this->movements($origin, $task)->whereNotNull('warehouse_id')->distinct()->pluck('warehouse_id');
+            $locations = $origin instanceof GoodsReceipt
+                ? $origin->loadMissing('lines.location')->lines->pluck('location')
+                : $origin->loadMissing(['lines.stockPallet.location', 'lines.allocations.stockPallet.location'])->lines
+                    ->flatMap(fn ($line) => [$line->stockPallet?->location, ...$line->allocations->map(fn ($allocation) => $allocation->stockPallet?->location)]);
+            $warehouses = $observed->isEmpty() ? $locations->filter()->pluck('warehouse_id') : $observed;
+            if ($warehouses->contains(fn ($warehouseId) => (int) $warehouseId !== (int) $task->warehouse_id)) {
+                $this->invalid('La nave de la tarea no coincide con las ubicaciones acreditadas del origen.');
+            }
+        }
+
+        return $origin;
+    }
+
+    public function validateStep(Model $origin, OperationalTask $task, OperationalTaskStep $step): void
+    {
+        if ($step->kind === 'check' && $step->source_ref === null) {
+            return;
+        }
+        if ($step->source_ref === null || ($step->kind === 'reservation' && ! $origin instanceof GoodsDispatch)
+            || ! ($origin instanceof StockInventorySession ? $this->inventoryLocations($origin, $task) : $origin->lines())
+                ->whereKey($step->source_ref)->exists()) {
+            $this->invalid('La referencia del paso no pertenece a la operación y nave indicadas.');
+        }
+    }
+
+    public function evidence(Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId): ?array
+    {
+        $this->validateStep($origin, $task, $step);
+        if ($step->kind === 'check' && $evidenceId === null) {
+            return null;
+        }
+
+        if ($step->kind === 'reservation' && $origin instanceof GoodsDispatch) {
+            $line = $origin->lines()->findOrFail($step->source_ref);
+            $event = StockReservationEvent::query()->where('goods_dispatch_id', $origin->id)
+                ->where('merchandise_request_id', $origin->merchandise_request_id)->where('event', 'consumed')
+                ->whereNotExists(fn ($reversal) => $reversal->selectRaw('1')->from('stock_reservation_events as reversal')
+                    ->whereColumn('reversal.reverts_event_id', 'stock_reservation_events.id'))->find($evidenceId);
+            if ($event && $line->source_request_line_id !== null
+                && (int) ($event->details['client_id'] ?? 0) === (int) $task->client_id
+                && (int) ($event->details['line_id'] ?? 0) === (int) $line->source_request_line_id
+                && $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
+                    ->where('source_line_id', $line->id)->where('stock_pallet_id', $event->details['batch_id'] ?? null)
+                    ->where('movement_type', InventoryMovement::DISPATCH)->exists()) {
+                return ['type' => 'reservation_event', 'id' => $event->id, 'actor_id' => $event->user_id, 'at' => $event->created_at?->toJSON()];
+            }
+        } elseif ($step->kind === 'physical' && $origin instanceof StockInventorySession) {
+            $location = $this->inventoryLocations($origin, $task)->where('check_state', StockInventoryLocation::STATUS_CHECKED)
+                ->whereNotNull('checked_at')->whereNotNull('checked_by')->find($evidenceId);
+            if ($location && (int) $location->id === (int) $step->source_ref
+                && $location->finalized_status !== StockInventoryLocation::STATUS_NEEDS_REVIEW) {
+                return ['type' => 'inventory_check', 'id' => $location->id, 'actor_id' => $location->checked_by, 'at' => $location->checked_at->toJSON()];
+            }
+        } elseif ($step->kind === 'physical') {
+            $expected = $origin instanceof GoodsDispatch ? InventoryMovement::DISPATCH : InventoryMovement::RECEIPT;
+            $stockApplied = $origin->hasStockApplied();
+            $movement = $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
+                ->where('source_line_id', $step->source_ref)->where('movement_type', $expected)
+                ->where('units_delta', $origin instanceof GoodsDispatch ? '<' : '>', 0)->find($evidenceId);
+            if ($stockApplied && $movement) {
+                return ['type' => 'inventory_movement', 'id' => $movement->id, 'actor_id' => $movement->user_id, 'at' => $movement->effective_at?->toJSON()];
+            }
+        }
+
+        $this->invalid('Se requiere un comprobante vigente del origen para este paso.');
+    }
+
+    private function inventoryLocations(StockInventorySession $origin, OperationalTask $task): HasMany
+    {
+        return $origin->locations()->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id);
+    }
+
+    private function movements(Model $origin, OperationalTask $task): Builder
+    {
+        return InventoryMovement::query()->where('client_id', $task->client_id)
+            ->where('source_type', $origin->getMorphClass())->where('source_id', $origin->id)
+            ->whereIn('movement_type', [InventoryMovement::DISPATCH, InventoryMovement::RECEIPT])
+            ->whereNotExists(fn ($reversal) => $reversal->selectRaw('1')->from('inventory_movements as reversal')
+                ->whereColumn('reversal.reversal_of_id', 'inventory_movements.id'));
+    }
+
+    private function invalid(string $message): never
+    {
+        throw ValidationException::withMessages(['source' => $message]);
+    }
+}
