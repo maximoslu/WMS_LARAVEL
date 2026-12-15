@@ -86,3 +86,15 @@ Los seis contenedores de laboratorio estaban detenidos. El cierre solo actualiza
 DEC-001. En TRABAJO, identifica el checkout, ejecuta fetch, coteja d8c1c62 con Forge 85767625 y conserva cualquier pendiente ajeno. Abre este control en codex/ubika-u04-1. Administración debe revisar quién puede asignar por cliente y nave; Almacén debe recorrer el caso T04 y acordar cómo se conserva la evidencia del paso confirmado. La implementación requiere un encargo explícito.
 
 DEC-002. Se cierra la sesión de Almacén para el cambio de usuario con el relevo publicado. Las pruebas, pilotos, U04.2 y cambios de producción quedan fuera de este cierre.
+
+## Control 4 · Inicio de implementación · 15/12/2026 06:13 Madrid · Administración / TRABAJO
+
+GitHub main `d8c1c621c73b5d589964068957715fab6b6ecf73`. Relevo CASA `7966196eb66f4fa80ad8d65deb37a783f098bf83`, recuperado en `codex/ubika-u04-1`. El árbol operativo de partida coincide con main. Forge 85767625 y SHA constan en diagnóstico 15460175, último acreditado antes de este control. /up y /login HTTP 200 observados. Checkout principal TRABAJO `C:/DEV/WMS_LARAVEL_PORTATIL` en `39d4212`; se preservan los seis archivos ajenos y los demás pendientes. CASA local no accesible desde TRABAJO. Worktree `C:/Users/jorge/.codex/worktrees/ubika-u04-1/WMS_LARAVEL`. Docker restablecido, PHP 8.4.22 con PDO MySQL y SQLite. Laboratorio por inicializar.
+
+Decisión conservadora. Administración y Almacén necesitan habilitación explícita del par cliente/nave. Superadmin puede mantener habilitaciones y administrar tareas dentro de su alcance de cuenta. Almacén opera sus propias asignaciones vigentes. Se reconocerán comprobantes persistidos de expedición, recepción e inventario; el motor no repite acciones de origen ni modifica reservas, stock o rotación. La entrada HTTP es para el motor; no se conectan productores automáticos ni pilotos.
+
+Este control cambia informe, sesión y memoria. Pruebas y build pendientes. Avance formal 20/91. Primera acción exacta: crear la migración aditiva, la autorización, el resolvedor de orígenes y el servicio de comandos bajo transacción. Después, reproducir T01–T08 en bases desechables previamente migradas mediante `migrate`.
+
+DEC-001. Identifica CASA o TRABAJO y el origen del worktree. Lee AGENTS.md, sesión, memoria, ambos planes, resumen compartido y controles de U04.1. Ejecuta fetch, contrasta main y Forge, identifica cambios locales y preserva los trabajos ajenos. Comprueba el laboratorio antes de probar.
+
+DEC-002. Publica el punto inicial antes del código, un control tras avances significativos y como máximo cada diez minutos cuando sea posible, y un control antes de suites, builds e integración. Actualiza informe, sesión, memoria y resumen compartido. Al 20 % prepara el relevo, al 10 % detén desarrollo, al 5 % entrega el informe sin más herramientas. Publica avances incompletos solo en desarrollo. Aplica DEC-003 y DEC-004 y mantén U04.2 fuera del encargo.

@@ -1,5 +1,7 @@
 # Memoria del plan Ubika para MAXIMO
 
+U04.1 en implementación por Administración / TRABAJO sobre `d8c1c62` y el relevo CASA `7966196`. Avance formal 20/91. [Control vigente](../../docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
+
 ## U04.1 · Diseño y criterios publicados · 14/12/2026 · Almacén / CASA
 
 Contrato, estados, permisos, integración y matriz T01–T08 en codex/ubika-u04-1. Implementación pendiente. Avance formal 20/91 y U04 0/6. [Diseño y relevo](../../docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
