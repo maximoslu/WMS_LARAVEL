@@ -119,7 +119,7 @@
                                 <button type="button" class="ajax-autocomplete-clear" data-autocomplete-clear hidden>Limpiar</button>
                             </div>
                             <div class="ajax-autocomplete-panel" data-autocomplete-panel hidden>
-                                <div class="ajax-autocomplete-status" data-autocomplete-status>Escribe 2 caracteres.</div>
+                                <div class="ajax-autocomplete-status" data-autocomplete-status hidden></div>
                                 <div class="ajax-autocomplete-list" data-autocomplete-list role="listbox"></div>
                             </div>
                         </div>
@@ -127,7 +127,7 @@
 
                     <div hidden data-request-selection-preview></div>
 
-                    <label class="auth-field wms-quantity-field merchandise-request-entry-quantity">
+                    <label class="auth-field merchandise-request-entry-quantity">
                         <span data-request-picker-label>Cantidad</span>
                         <input type="number" min="1" step="1" value="1" class="auth-input" data-request-picker-quantity>
                     </label>

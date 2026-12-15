@@ -322,6 +322,7 @@ const createAutocomplete = (root, options = {}) => {
 
     const setStatus = (message) => {
         status.textContent = message;
+        status.hidden = message === '';
     };
 
     const positionPanel = () => {
@@ -467,6 +468,13 @@ const createAutocomplete = (root, options = {}) => {
     input.addEventListener('input', () => {
         window.clearTimeout(timer);
 
+        if (options.preventImplicitSubmit) {
+            controller?.abort();
+            results = [];
+            setStatus('');
+            closePanel();
+        }
+
         if (input.value.trim() !== selectedLabel) {
             selectedLabel = '';
             options.onInputChange?.(input.value.trim());
@@ -477,12 +485,21 @@ const createAutocomplete = (root, options = {}) => {
     });
 
     input.addEventListener('focus', () => {
+        if (options.preventImplicitSubmit && input.value.trim().length < minChars) {
+            return;
+        }
         if (results.length > 0 || status.textContent !== '') {
             openPanel();
         }
     });
 
     input.addEventListener('keydown', (event) => {
+        if (options.preventImplicitSubmit && event.key === 'Enter') {
+            if (event.isComposing) {
+                return;
+            }
+            event.preventDefault();
+        }
         if (panel.hidden || results.length === 0) {
             if (event.key === 'ArrowDown' && input.value.trim().length >= minChars) {
                 openPanel();
@@ -836,7 +853,7 @@ const setupMerchandiseRequestBuilder = () => {
 
     const updatePickerForItem = (item) => {
         quantityLabelNode.textContent = item?.line_type === 'unit'
-            ? 'Cantidad solicitada (unidades)'
+            ? 'Unidades'
             : item ? quantityFieldLabel(item.line_type) : 'Cantidad';
         quantityInput.disabled = !item;
         addButton.disabled = !item;
@@ -939,6 +956,7 @@ const setupMerchandiseRequestBuilder = () => {
     };
 
     const autocomplete = createAutocomplete(form.querySelector('[data-request-item-picker]'), {
+        preventImplicitSubmit: true,
         buildParams: () => ({
             client_id: form.dataset.clientId ?? '',
             active_only: '1',
@@ -951,6 +969,8 @@ const setupMerchandiseRequestBuilder = () => {
             cache.set(selectedItemKey, item);
             updatePickerForItem(item);
             setFeedback(`${item.sku} lista.`, 'success');
+            quantityInput.focus();
+            quantityInput.select();
         },
         onInputChange: () => {
             selectedItemKey = '';
@@ -994,9 +1014,18 @@ const setupMerchandiseRequestBuilder = () => {
             selected_quantity: nextQuantity,
         });
         renderSummary();
-        setFeedback(`${item.sku} añadida.`, 'success');
-        quantityInput.value = '1';
         autocomplete?.clear();
+        setFeedback(`${item.sku} añadida.`, 'success');
+        autocomplete?.input.focus();
+    });
+
+    quantityInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            if (!event.repeat) {
+                addButton.click();
+            }
+        }
     });
 
     summaryRows.addEventListener('input', (event) => {

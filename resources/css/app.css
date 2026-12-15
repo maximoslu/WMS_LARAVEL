@@ -11477,7 +11477,30 @@ body.brand-body.app-shell-body .wms-request-create .merchandise-request-line-row
 }
 
 body.brand-body.app-shell-body .wms-request-create .merchandise-request-entry-row {
-    padding: 0.78rem;
+    --request-control-height: 2.75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, 9rem) auto;
+    gap: 0.65rem 0.85rem;
+    padding: 1rem;
+}
+
+.wms-request-create .merchandise-request-entry-row :is(.auth-input, .ajax-autocomplete-clear, .merchandise-request-entry-add) {
+    box-sizing: border-box;
+    height: var(--request-control-height);
+    min-height: var(--request-control-height);
+    margin-block: 0;
+}
+
+.wms-request-create .merchandise-request-entry-row .ajax-autocomplete-control .auth-input {
+    min-width: 0;
+}
+
+.wms-request-create .merchandise-request-entry-row .ajax-autocomplete-clear {
+    flex: none;
+    padding-inline: 0.5rem;
+}
+
+.wms-request-create .merchandise-request-entry-row .helper-text {
+    margin: 0;
 }
 
 body.brand-body.app-shell-body .wms-request-create .merchandise-request-line-table-head {
@@ -11573,12 +11596,15 @@ body.brand-body.app-shell-body .wms-request-create .client-pending-orders-table 
 
 @media (max-width: 900px) {
     body.brand-body.app-shell-body .wms-request-create .merchandise-request-entry-row {
-        grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem);
+        grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    body.brand-body.app-shell-body .wms-request-create .merchandise-request-entry-add,
-    body.brand-body.app-shell-body .wms-request-create .merchandise-request-entry-row .helper-text {
+    body.brand-body.app-shell-body .wms-request-create .merchandise-request-reference-field {
         grid-column: 1 / -1;
+    }
+
+    body.brand-body.app-shell-body .wms-request-create .merchandise-request-entry-add {
+        grid-column: auto;
     }
 }
 
