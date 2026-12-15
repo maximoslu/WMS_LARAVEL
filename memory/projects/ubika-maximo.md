@@ -265,3 +265,8 @@ SQLite general OK (1142 tests, 8492 assertions). MySQL 8.4.13 OK (408 tests, 334
 | AC-U042-14 | TI-AUTOMOTIVE de laboratorio: 1.800 solicitadas, 1.100 expedidas de dos lotes, 700 pendientes, reconexión al siguiente paso, relevo y cierre con dos movimientos y sin duplicados. |
 
 Primera acción pendiente: supervisar la release automática, confirmar SHA y migración, comprobar rutas y roles, worker, cola, scheduler, salud y acceso. Verificar en solo lectura el pedido unitario y la ausencia de pilotos.
+
+
+# U04.6 · Preparación del panel de turno — Hilo 3
+
+Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 85871771. TRABAJO / Administración. Avance 22/91. Véase [informe de preparación](../../docs/research/UBIKA_U04_6_PANEL_TURNO.md).
