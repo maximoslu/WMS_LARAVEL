@@ -99,3 +99,8 @@ Main 336a5b8 y Forge 85849208 cotejados. Rama aislada codex/ciauto-pedidos. Prim
 ## Control 15 · Pedidos por unidades · TRABAJO
 
 PMBE0004ABF73 se guarda en una línea de 1.800 unidades desde el portal y se edita en Administración. Preparación ficticia de dos lotes y expedición parcial verificadas. Primera acción: ejecutar regresiones, build y revisión visual, y desplegar solo si pasan.
+
+## Control 16 · 15/12/2026 16:09 Madrid · Administración / TRABAJO
+
+Validación de pedidos por unidades finalizada en el worktree ciauto-pedidos. SQLite general 1.128 pruebas y 8.197 aserciones. MySQL 8.4 aislado 170 pruebas y 1.364 aserciones. El caso heredado cuya descripción excede la columna MySQL se ejecutó en SQLite. Vite compiló 69 módulos. En el portal local, PMBE0004ABF73 con dos partidas mostró una opción, admitió 1.800 unidades en una línea, guardó una edición a 1.750 y reabrió el borrador corregido a 1.800. La prueba automatizada cubrió Administración, portal, permisos y preparación parcial de 1.100 unidades de dos lotes. Se guardaron dos capturas del entorno ficticio.
+Primera acción pendiente: integrar en main si sigue en 336a5b8, cotejar el despliegue Forge y verificar buscador y validación en producción en solo lectura.

@@ -829,8 +829,17 @@ const setupMerchandiseRequestBuilder = () => {
         }).join('');
     };
 
+    const maxOrderUnits = 4294967295;
+    const parseOrderUnitQuantity = (value) => parsePositiveInteger(
+        value.trim().replace(/^(\d{1,3}(?:\.\d{3})+)$/, (_, grouped) => grouped.replaceAll('.', '')),
+    );
+
     const updatePickerForItem = (item) => {
-        quantityLabelNode.textContent = item?.line_type === 'unit' ? 'Cantidad solicitada (unidades)' : quantityFieldLabel(item?.line_type ?? 'pallet');
+        quantityLabelNode.textContent = item?.line_type === 'unit'
+            ? 'Cantidad solicitada (unidades)'
+            : item ? quantityFieldLabel(item.line_type) : 'Cantidad';
+        quantityInput.disabled = !item;
+        addButton.disabled = !item;
         quantityInput.type = item?.line_type === 'unit' ? 'text' : 'number';
         quantityInput.inputMode = 'numeric';
 
@@ -903,7 +912,7 @@ const setupMerchandiseRequestBuilder = () => {
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
                     <span>${usesUnits ? 'Unidades' : 'Pallets'}</span>
-                    <input type="number" min="1" step="1" ${editableMainQuantity ? maxAttribute : 'disabled'} value="${escapeHtml(palletValue)}" class="auth-input merchandise-request-summary-input" ${editableMainQuantity ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
+                    <input ${usesUnits ? 'type="text" inputmode="numeric"' : 'type="number" min="1" step="1"'} ${editableMainQuantity ? maxAttribute : 'disabled'} value="${escapeHtml(palletValue)}" class="auth-input merchandise-request-summary-input" ${editableMainQuantity ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
                 </label>
                 <label class="auth-field merchandise-request-line-quantity" ${usesUnits ? 'hidden' : ''}>
                     <span>Picos</span>
@@ -958,7 +967,7 @@ const setupMerchandiseRequestBuilder = () => {
     addButton.addEventListener('click', () => {
         const item = cache.get(selectedItemKey);
         const quantity = quantityInput.type === 'text'
-            ? parsePositiveInteger(quantityInput.value.trim().replace(/^(\d{1,3}(?:\.\d{3})+)$/, (_, grouped) => grouped.replaceAll('.', '')))
+            ? parseOrderUnitQuantity(quantityInput.value)
             : parsePositiveInteger(quantityInput.value);
 
         if (!item || !Number.isFinite(quantity) || quantity <= 0) {
@@ -973,9 +982,10 @@ const setupMerchandiseRequestBuilder = () => {
 
         const currentQuantity = lines.get(selectedItemKey)?.selected_quantity ?? 0;
         const nextQuantity = item.line_type === 'peak' ? 1 : currentQuantity + quantity;
+        const max = item.quantity_max ?? (item.line_type === 'unit' ? maxOrderUnits : Infinity);
 
-        if (item.quantity_max && nextQuantity > Number(item.quantity_max)) {
-            setFeedback(`Esta partida solo muestra ${formatNumber.format(item.quantity_max)} pallets visibles. Ajusta la cantidad o añade otra partida.`, 'error');
+        if (nextQuantity > max) {
+            setFeedback(`El máximo para esta línea es ${formatRequestedQuantity(item, Number(max))}. Ajusta la cantidad.`, 'error');
             return;
         }
 
@@ -1052,6 +1062,22 @@ const setupMerchandiseRequestBuilder = () => {
         const item = lines.get(lineKey);
 
         if (!item) {
+            return;
+        }
+
+        if (item.line_type === 'unit') {
+            const quantity = parseOrderUnitQuantity(input.value);
+            const max = item.quantity_max ?? maxOrderUnits;
+            const valid = Number.isFinite(quantity) && quantity <= max;
+            input.setCustomValidity(valid ? '' : `Introduce una cantidad entera entre 1 y ${formatNumber.format(max)}.`);
+            if (valid) {
+                lines.set(lineKey, { ...item, selected_quantity: quantity });
+                syncHiddenInputs();
+                if (summaryUnits) {
+                    const total = selectedItems().reduce((sum, line) => line.line_type === 'unit' ? sum + line.selected_quantity : sum, 0);
+                    summaryUnits.textContent = formatNumber.format(total);
+                }
+            }
             return;
         }
 
