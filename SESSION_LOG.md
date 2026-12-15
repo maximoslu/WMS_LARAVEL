@@ -7463,3 +7463,7 @@ SQLite general OK (1142 tests, 8492 assertions). MySQL 8.4.13 OK (408 tests, 334
 | AC-U042-14 | TI-AUTOMOTIVE de laboratorio: 1.800 solicitadas, 1.100 expedidas de dos lotes, 700 pendientes, reconexión al siguiente paso, relevo y cierre con dos movimientos y sin duplicados. |
 
 Primera acción pendiente: supervisar la release automática, confirmar SHA y migración, comprobar rutas y roles, worker, cola, scheduler, salud y acceso. Verificar en solo lectura el pedido unitario y la ausencia de pilotos.
+
+
+## HILO 2 · U04.4 · 15/12/2026 · Control inicial
+ independiente autorizada desde TRABAJO en codex/ubika-u04-4-preparacion, base 2fc3a60 y Forge 85871771. Avance acreditado 22/91. Primera acción: implementar escaneo independiente y pruebas en su propio laboratorio. Informe vivo: docs/research/UBIKA_U04_4_COMPONENTES_ESCANEO.md.
