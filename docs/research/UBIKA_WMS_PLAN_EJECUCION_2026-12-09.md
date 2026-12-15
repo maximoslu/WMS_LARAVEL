@@ -4,7 +4,7 @@
 
 21/91 tareas cerradas (23,08 %), U04 1/6. Motor de tareas desplegado y verificado en main 8ab542f, Forge 85864844. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.2 requiere un encargo explícito. [Informe vivo y evidencias](UBIKA_U04_1_TAREAS_OPERATIVAS.md).
 
-Fecha inicial 09/12/2026 · Revisión 9 del 13/12/2026 · U00 cerrada · 5 de 91 tareas terminadas · U01 recuperada, en validación; U02–U15 pendientes
+Fecha inicial 09/12/2026 · Revisión histórica 9 del 13/12/2026 · En esa fecha se habían cerrado 5 de 91 tareas y U01 estaba en validación.
 
 Base: [estudio funcional y técnico](UBIKA_WMS_ESTUDIO_2026-12-09.md).
 

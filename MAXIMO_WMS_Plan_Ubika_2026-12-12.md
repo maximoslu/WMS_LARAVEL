@@ -4,7 +4,7 @@
 
 21/91 tareas cerradas (23,08 %), U04 1/6. Motor de tareas desplegado y verificado en main 8ab542f, Forge 85864844. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.2 requiere un encargo explícito. [Informe vivo y evidencias](docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
 
-## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
+## Control histórico 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 
 Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
 
