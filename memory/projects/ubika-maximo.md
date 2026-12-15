@@ -196,3 +196,8 @@ resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita 
 ## 15/12/2026 · CiAuto · Conversión final y déficit temporal
 
 Main 336a5b8 y Forge 85849208 verificados. Las 107 referencias P operan por unidades. Conversión final conciliada y permiso exclusivo para TIAUTO. [Informe técnico](../../docs/research/CIAUTO_UNIDADES_2026-12-15.md).
+
+## Control 7 · 15/12/2026 16:29 Madrid · Administración / TRABAJO
+
+DEC-001 completada. TRABAJO C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212 con seis archivos modificados y pendientes sin seguimiento preservados. CASA no accesible desde este equipo. GitHub main c7d2319 coincide con Forge 85862990 Desplegado. U04.1 histórica acdda6e, limpia y publicada sobre d8c1c62. Candidata aislada codex/ubika-u04-1-integracion creada desde c7d2319. El 20/91 sigue vigente.
+DEC-002. Se publica este control antes de recuperar código. Próxima acción: recuperar el motor y sus pruebas por alcance, revisar las interacciones con CiAuto y aplicar la migración en MySQL desechable sobre el esquema de main.

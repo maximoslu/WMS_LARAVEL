@@ -7394,3 +7394,8 @@ Main 336a5b8 y Forge 85849208 verificados. Las 107 referencias P operan por unid
 
 Validación de pedidos por unidades finalizada en el worktree ciauto-pedidos. SQLite general 1.128 pruebas y 8.197 aserciones. MySQL 8.4 aislado 170 pruebas y 1.364 aserciones. El caso heredado cuya descripción excede la columna MySQL se ejecutó en SQLite. Vite compiló 69 módulos. En el portal local, PMBE0004ABF73 con dos partidas mostró una opción, admitió 1.800 unidades en una línea, guardó una edición a 1.750 y reabrió el borrador corregido a 1.800. La prueba automatizada cubrió Administración, portal, permisos y preparación parcial de 1.100 unidades de dos lotes. Se guardaron dos capturas del entorno ficticio.
 Primera acción pendiente: integrar en main si sigue en 336a5b8, cotejar el despliegue Forge y verificar buscador y validación en producción en solo lectura.
+
+## Control 7 · 15/12/2026 16:29 Madrid · Administración / TRABAJO
+
+DEC-001 completada. TRABAJO C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212 con seis archivos modificados y pendientes sin seguimiento preservados. CASA no accesible desde este equipo. GitHub main c7d2319 coincide con Forge 85862990 Desplegado. U04.1 histórica acdda6e, limpia y publicada sobre d8c1c62. Candidata aislada codex/ubika-u04-1-integracion creada desde c7d2319. El 20/91 sigue vigente.
+DEC-002. Se publica este control antes de recuperar código. Próxima acción: recuperar el motor y sus pruebas por alcance, revisar las interacciones con CiAuto y aplicar la migración en MySQL desechable sobre el esquema de main.
