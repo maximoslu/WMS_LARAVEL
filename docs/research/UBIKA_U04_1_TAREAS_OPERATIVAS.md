@@ -98,3 +98,9 @@ Este control cambia informe, sesión y memoria. Pruebas y build pendientes. Avan
 DEC-001. Identifica CASA o TRABAJO y el origen del worktree. Lee AGENTS.md, sesión, memoria, ambos planes, resumen compartido y controles de U04.1. Ejecuta fetch, contrasta main y Forge, identifica cambios locales y preserva los trabajos ajenos. Comprueba el laboratorio antes de probar.
 
 DEC-002. Publica el punto inicial antes del código, un control tras avances significativos y como máximo cada diez minutos cuando sea posible, y un control antes de suites, builds e integración. Actualiza informe, sesión, memoria y resumen compartido. Al 20 % prepara el relevo, al 10 % detén desarrollo, al 5 % entrega el informe sin más herramientas. Publica avances incompletos solo en desarrollo. Aplica DEC-003 y DEC-004 y mantén U04.2 fuera del encargo.
+
+## Control 5 · Motor y entrada HTTP · 15/12/2026 06:20 Madrid · Administración / TRABAJO
+
+Control inicial publicado en `7755ad3`. En desarrollo: migración de habilitaciones, tareas, pasos y eventos; permisos por par, entrada HTTP autenticada, resolución de expediciones, recepciones e inventario, y validación de comprobantes de movimientos, inventario y consumo de reservas. Servicio bajo bloqueo de fila y versión, evento inmutable que conserva el recibo del comando y auditoría de negocio en la misma transacción. T04 preserva al autor original de cada paso y bloquea la cesión mientras haya una acción física incierta.
+
+No hay conexión automática a productores ni habilitaciones sembradas. MySQL 8.4.13 escucha en `127.0.0.1:33324/wms_u041_test`. Implementación publicada antes de pruebas. Pendientes T01–T08, concurrencia real, recuperación, build y Forge. Primera acción exacta: crear las pruebas del contrato y aplicar migraciones aditivas en bases de laboratorio sin usar el reinicio destructivo de Laravel. Avance formal 20/91. Saldo no visible.
