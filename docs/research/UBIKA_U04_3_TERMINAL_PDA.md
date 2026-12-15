@@ -21,3 +21,9 @@ El terminal usa una sesión PDA separada del acceso administrativo. Un dispositi
 ## Control 2 · 15/12/2026 17:59 Madrid · Terminal e identidad en integración
 
 Contrato publicado en 40a52d7. El terminal usa vistas independientes, controles táctiles, captura exacta de código, recuperación y renovación U04.2. El subagente único de identidad entregó 1df553a con SQLite 5/122. Hilo 1 incorpora ese commit y conserva el aislamiento del acceso web. Siguiente acción: migración MySQL 33326, validar acciones HTTP del terminal, revisar el navegador a 390 px y ejecutar regresiones. Avance formal 22/91.
+
+## Control 3 · 15/12/2026 18:06 Madrid · Comprobaciones antes de las suites finales
+
+Identidad integrada en bfc5b26 (subagente 1df553a). PIN por operario y par cliente/nave, de 6 a 12 dígitos, protegido mediante HMAC de aplicación y bcrypt. La ventana de 15 minutos limita a 5 fallos por cuenta en el conjunto de terminales y 15 por dispositivo. Sesión PDA de 8 horas como máximo, además de la vigencia del navegador. La administración y el acceso PDA permanecen separados. Cerrar la sesión WMS antes de entregar el equipo. Si se rota la clave de aplicación, restablecer los PIN y aprovisionar de nuevo los navegadores necesarios.
+
+MySQL localhost 33326: migración aplicada desde 2fc3a60, retirada vacía y reaplicación correctas. Foco inicial SQLite 21/508. Navegador local a 390 px: aprovisionamiento ficticio, acceso con PIN, asignación, instrucción con 1.800 unidades, rechazo del código ajeno, Enter sin confirmación automática y recuperación de la tarea en el segundo paso tras recargar. Mejora aplicada: la ubicación muestra también su código y los comprobantes ya consumidos no se ofrecen otra vez. Siguiente acción: suites finales, capturas, cotejar releases y promover si se cumplen los criterios. Avance formal 22/91.

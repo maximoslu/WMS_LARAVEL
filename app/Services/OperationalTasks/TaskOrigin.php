@@ -121,15 +121,17 @@ final class TaskOrigin
                 return [];
             }
 
-            return $this->physicalMovements($origin, $task, $step)->orderBy('id')->get()->map(fn (InventoryMovement $movement) => [
-                'id' => $movement->id,
-                'label' => implode(' · ', array_filter([$movement->lot, abs($movement->units_delta).' uds.'])),
-            ])->all();
+            return $this->physicalMovements($origin, $task, $step)
+                ->whereNotIn('id', $this->consumedProofs('inventory_movement'))->orderBy('id')->get()->map(fn (InventoryMovement $movement) => [
+                    'id' => $movement->id,
+                    'label' => implode(' · ', array_filter([$movement->lot, abs($movement->units_delta).' uds.'])),
+                ])->all();
         }
 
         $ids = $origin instanceof StockInventorySession
-            ? [$step->source_ref]
-            : StockReservationEvent::query()->where('goods_dispatch_id', $origin->id)->where('event', 'consumed')->pluck('id');
+            ? StockInventoryLocation::query()->whereKey($step->source_ref)->whereNotIn('id', $this->consumedProofs('inventory_check'))->pluck('id')
+            : StockReservationEvent::query()->where('goods_dispatch_id', $origin->id)->where('event', 'consumed')
+                ->whereNotIn('id', $this->consumedProofs('reservation_event'))->pluck('id');
         $options = [];
         foreach ($ids as $id) {
             try {
@@ -141,6 +143,11 @@ final class TaskOrigin
         }
 
         return $options;
+    }
+
+    private function consumedProofs(string $type): Builder
+    {
+        return OperationalTaskStep::query()->where('evidence_type', $type)->whereNotNull('evidence_id')->select('evidence_id');
     }
 
     private function physicalMovements(Model $origin, OperationalTask $task, OperationalTaskStep $step): Builder

@@ -285,6 +285,7 @@ function setupTerminal(root) {
         if (working) return;
         working = true;
         root.setAttribute('aria-busy', 'true');
+        notice('Enviando la acción…');
         remember(record);
         try {
             await request(record.url, 'POST', record.body);

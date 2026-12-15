@@ -162,7 +162,7 @@ class PdaTaskController extends Controller
         }
         if ($task->source_type === 'inventory') {
             $line = StockInventoryLocation::query()->findOrFail($step->source_ref);
-            $detail['locations'] = [['location' => $line->location_label ?? $line->location_code]];
+            $detail['locations'] = [['location' => $this->locationLabel($line->location_code, $line->location_label)]];
             $detail['codes'] = array_values(array_filter([$line->location_code]));
 
             return $detail;
@@ -174,22 +174,32 @@ class PdaTaskController extends Controller
         if ($line instanceof GoodsDispatchLine) {
             $line->loadMissing(['stockPallet.location', 'allocations.stockPallet.location']);
             $detail['quantity'] = $line->requestedQuantityLabel();
-            $detail['locations'] = $line->pickingLocationSummaries()->all();
-            $locations = $line->allocations->map(fn ($allocation) => $allocation->stockPallet?->location?->code)
-                ->push($line->stockPallet?->location?->code);
+            $locations = $line->allocations->isEmpty()
+                ? collect([$line->stockPallet?->location?->code])
+                : $line->allocations->map(fn ($allocation) => $allocation->stockPallet?->location?->code);
+            $detail['locations'] = $line->pickingLocationSummaries()->map(function (array $row, int $index) use ($locations): array {
+                $row['location'] = $this->locationLabel($locations->get($index), $row['location']);
+
+                return $row;
+            })->all();
         } elseif ($line instanceof GoodsReceiptLine) {
             $detail['quantity'] = number_format($line->quantity_units, 0, ',', '.').' uds.';
             if ($line->location !== null) {
-                $detail['locations'] = [['location' => $line->location->displayLabel(), 'lot' => $line->lot]];
+                $detail['locations'] = [['location' => $this->locationLabel($line->location->code, $line->location->displayLabel()), 'lot' => $line->lot]];
             }
             $locations = collect([$line->location?->code]);
         }
 
         $detail['codes'] = collect([$detail['sku']])
-            ->concat($line->item?->codes->pluck('value') ?? [])
+            ->concat($line->item?->codes->where('client_id', $task->client_id)->pluck('value') ?? [])
             ->concat($locations)->filter(fn ($value) => is_string($value) && $value !== '')->unique()->values()->all();
 
         return $detail;
+    }
+
+    private function locationLabel(?string $code, ?string $label): string
+    {
+        return implode(' · ', array_unique(array_filter([$code, $label])));
     }
 
     private function json(array $data): JsonResponse
