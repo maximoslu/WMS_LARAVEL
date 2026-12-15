@@ -128,3 +128,9 @@ Migración aplicada sobre el esquema de c7d2319, revertida con tablas vacías y 
 El ensayo multiproceso reprodujo un 409 erróneo ante el mismo UUID por la vista anterior de MySQL REPEATABLE READ. Lectura vigente del recibo bajo bloqueo después de bloquear la tarea. Ensayo final: mismo UUID y un evento; UUID distinto y 409; reasignaciones competidoras y 409. Prueba de turno en modo palés y mixto, más el caso completo de 1.800 unidades. Las pruebas conservan la evidencia y comprueban que cerrar la tarea no altera el saldo. El comparador del recibo compara el JSON ignorando el orden de claves. Las regresiones de PDF y del importador usan una descripción dentro del límite del campo e inyectan un fallo en la segunda inserción sin DDL específico de SQLite. Sus aserciones se conservan.
 
 Suites finales SQLite y MySQL en curso. Vite 69 módulos. Próximo paso: cotejar resultados, aplicar Pint, revisar diff y verificar que main y Forge siguen en c7d2319 / 85862990 antes de promover. Avance formal 20/91.
+
+## Control 10 · 15/12/2026 16:39 Madrid · Candidata verificada
+
+SQLite general: OK (1137 tests, 8367 assertions). MySQL 8.4.13: 403 pruebas y 3.218 aserciones. T01–T08 más el circuito de unidades: 10 pruebas y 209 aserciones en MySQL. Concurrencia multiproceso con tres casos superados. Vite 69 módulos, Pint y diff comprobados. Main y Forge cotejados en c7d2319 / 85862990. Se integra solo la candidata de U04.1 y se espera el despliegue automático.
+
+Primera acción tras la activación: cotejar migración, rutas y permisos, worker, cola y scheduler, salud y acceso. Verificar en solo lectura el pedido por unidades y confirmar cero habilitaciones, tareas y pilotos. Si hay una regresión crítica, revertir el cambio de código a través de GitHub y Forge dejando las tablas aditivas disponibles. El avance oficial se actualiza tras esta comprobación.
