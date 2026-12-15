@@ -1,6 +1,6 @@
 # U04.4 · Preparación de componentes de escaneo
 
-## Control 1 · 15/12/2026 · HILO 2 · Administración / TRABAJO
+## Control 1 · 15/12/2026 17:51 Madrid · HILO 2 · Administración / TRABAJO
 
 DEC-001. Checkout principal `C:/DEV/WMS_LARAVEL_PORTATIL` en `39d4212`, con seis cambios versionados y otros archivos ajenos conservados. CASA `D:/dev/WMS_LARAVEL` no accesible desde esta máquina. Tras fetch, GitHub main `2fc3a60056a2ef34da6860756a01608e479e0c9c` coincide con [Forge 85871771](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85871771), Deployed, consultado en lectura. Cierre U04.2 en `codex/ubika-u04-2` · `1518690`. La revisión inicial no encontró una rama U04.3 publicada. HILO 1 conserva esa implementación. Avance acreditado 22/91 (24,18 %).
 
@@ -15,3 +15,40 @@ DEC-003. Perfil indicado GPT-6.2 Sol, razonamiento alto. Un principal realiza es
 > DEC-002. Publica controles antes de cambios y pruebas prolongadas, tras avances significativos y como máximo cada diez minutos de trabajo efectivo cuando sea posible. Actualiza informe vivo, sesión, memoria y resumen compartido, indicando Madrid, equipo, SHA, archivos, pruebas, pendientes y primera acción. Con límites conocidos, prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 %. Código parcial solo en desarrollo.
 >
 > DEC-003. GPT-6.2 Sol, razonamiento alto. Primera acción del control inicial: crear los módulos de lectura y sus pruebas sintéticas. Conserva la separación de U04.3 y el circuito de producción.
+
+
+## Control 2 · 15/12/2026 17:57 Madrid · Componentes y pruebas de componente
+
+Implementados cuatro módulos en `resources/js/scan/`, dos archivos de pruebas Node y una demostración en `tests/Support/scan-demo/`. Pruebas iniciales Node 22.20.0: 24/24 superadas. Se corrigió el GTIN ficticio del ejemplo después de comprobar su dígito de control. El control de componentes incluye la publicación en esta rama; quedan el recorrido de navegador en el laboratorio, los ensayos físicos y la regresión integrada. Avance formal 22/91.
+
+Contrato U04.3 consultado una vez en el commit publicado [40a52d7](https://github.com/maximoslu/WMS_LARAVEL/blob/40a52d7d03fe2c9741361fdeaf14aaf14501c600/docs/research/UBIKA_U04_3_TERMINAL_PDA.md). Biblioteca, prueba y demo propias. HILO 1 conserva terminal, campo, estado y comandos. Primera acción exacta. Abrir la demostración en el puerto propio 18444 y comprobar Enter, consecutivas, duplicadas, GS1, rechazo y alternativa manual según las capacidades del navegador.
+
+### Contrato para HILO 1
+
+- El terminal `[data-pda-terminal]` conserva el input `type="text"` `[data-pda-scan]` y el indicador `[data-pda-scan-status]`. El lector como teclado puede seguir usando la entrada nativa y Enter del terminal. Para sustituir esa captura más adelante, `bindScanInput(input, submit)` entrega una cadena por pulsación, limpia el búfer de captura, transforma Ctrl+] en GS y devuelve una función para retirar el manejador. Usa un único propietario de Enter en ese campo.
+- `createPdaScanAdapter(terminal)` ofrece `submit(raw, { source, format, syntax })` y `reset()`. Solo una lectura aceptada emite `pda:scan` sobre el contenedor. Su único dato es `detail.raw`, con la cadena original, incluidos prefijo AIM, ceros y separadores. El receptor de HILO 1 rellena el campo y anuncia la captura. La aplicación decide qué operación confirma y qué valida en servidor.
+- La cámara se crea con `createCameraScanner({ video, onRead, onState })`. Llama a `start()` desde un gesto de usuario y a `stop()` al cerrar la vista. `onRead(raw, { source, format })` se puede pasar a `adapter.submit`. `onState` informa de permiso, compatibilidad, actividad, varios códigos y fallo. El consumidor conserva siempre un campo manual. `inspectCamera()` permite detectar capacidad sin pedir permiso. HTTPS o loopback y `BarcodeDetector` con los formatos necesarios son requisitos de cámara. Las imágenes se procesan en memoria en el navegador. [MDN BarcodeDetector](https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector/getSupportedFormats_static) · [MDN getUserMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia).
+- El resultado local es `accepted` con `reading`, `duplicate` con `reading` o `invalid` con `reason` y, cuando se conoce, `ai`. `reading.value` y cada valor GS1 son cadenas. Se omite la repetición consecutiva del mismo contenido dentro de 350 ms de la última entrega, con configuración `duplicateWindowMs`. Una lectura distinta se admite de inmediato. La cámara retiene el código sostenido hasta que cambia o pasan dos fotogramas sin detección. La confirmación idempotente y la recuperación de red siguen su propio alcance U04.5.
+- Perfil GS1 preparado. AIs `00, 01, 02, 10–13, 15–17, 20–22, 30, 37, 240, 241, 250, 251, 400, 410–417, 420, 422, 3100–3105, 3300–3305`. Admite AIM GS1-128, DataMatrix, QR, DataBar y DotCode, HRI entre paréntesis, ASCII 29 o literales `<GS>` y `<FNC1>` dentro de una captura identificada como GS1. Para un lector que entrega solo dígitos sin señal GS1, especifica `syntax: 'gs1'` cuando el flujo conoce esa simbología. Un campo variable sin separador se consume hasta el final. El parser verifica forma y dígito de control de las claves soportadas. Los AIs ajenos al perfil se rechazan con un motivo identificable. Las reglas entre AIs, Digital Link, variantes de firmware y calendario no están incluidas en este perfil. [Diccionario oficial GS1](https://ref.gs1.org/tools/gs1-barcode-syntax-resource/syntax-dictionary/) · [Especificaciones GS1 sobre AIM](https://ref.gs1.org/standards/genspecs/#page=323).
+
+```js
+import { createPdaScanAdapter } from './scan/pda-adapter.js';
+import { createCameraScanner } from './scan/camera.js';
+
+const adapter = createPdaScanAdapter(terminal);
+const camera = createCameraScanner({
+    video,
+    onRead: adapter.submit,
+    onState: showCameraState,
+});
+// Llamar a camera.start() con el botón. Al salir: camera.stop().
+```
+
+### Reproducción del laboratorio propio
+
+```powershell
+node --test tests/Unit/js/scanner.test.js tests/Unit/js/camera.test.js
+node tests/Support/scan-demo/server.mjs 18444
+```
+
+Abrir `http://127.0.0.1:18444/`. El servidor entrega exclusivamente la página, CSS, JS y módulos de lectura aprobados en su lista de rutas. Detenerlo con Ctrl+C al terminar. Las pruebas de cámara inyectan un detector y pistas ficticios. El control de navegador se registra abajo.

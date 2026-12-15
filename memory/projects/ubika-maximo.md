@@ -269,3 +269,7 @@ Primera acción pendiente: supervisar la release automática, confirmar SHA y mi
 
 ## HILO 2 · U04.4 · 15/12/2026 · Control inicial
  independiente autorizada desde TRABAJO en codex/ubika-u04-4-preparacion, base 2fc3a60 y Forge 85871771. Avance acreditado 22/91. Primera acción: implementar escaneo independiente y pruebas en su propio laboratorio. Informe vivo: docs/research/UBIKA_U04_4_COMPONENTES_ESCANEO.md.
+
+
+## HILO 2 · U04.4 · 15/12/2026 17:57 Madrid · Componentes y contrato
+ de escaneo y cámara, puente PDA, pruebas y demo en codex/ubika-u04-4-preparacion. Node 24/24. Contrato HILO 1 40a52d7 cotejado. Primera acción: recorrer la demo aislada, puerto 18444. Informe docs/research/UBIKA_U04_4_COMPONENTES_ESCANEO.md. Avance acreditado 22/91.
