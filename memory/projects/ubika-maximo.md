@@ -1,6 +1,6 @@
 # Memoria del plan Ubika para MAXIMO
 
-U04.1 en implementación por Administración / TRABAJO sobre `d8c1c62` y el relevo CASA `7966196`. Avance formal 20/91. [Control vigente](../../docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
+U04.1 en validación por Administración / TRABAJO sobre `d8c1c62` y el relevo CASA `7966196`. Motor en `c09338c` y T01–T08 SQLite 8/126. Avance formal 20/91. [Control 6 y verificaciones pendientes](../../docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
 
 ## U04.1 · Diseño y criterios publicados · 14/12/2026 · Almacén / CASA
 

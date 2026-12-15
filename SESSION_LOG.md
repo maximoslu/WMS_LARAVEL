@@ -2,7 +2,7 @@
 
 ## U04.1 · Implementación iniciada · 15/12/2026 · Administración / TRABAJO
 
-Base operativa `d8c1c62`, relevo CASA `7966196`, rama `codex/ubika-u04-1`. Avance formal 20/91. [Control 4 y punto de reanudación](docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
+Base operativa `d8c1c62`, relevo CASA `7966196`, rama `codex/ubika-u04-1`. Motor publicado en `c09338c`. T01–T08 SQLite pasan con 126 aserciones. Quedan suite general, MySQL, concurrencia, migración, build y Forge. Avance formal 20/91. [Control 6 y punto de reanudación](docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
 
 ## U04.1 · Diseño y criterios publicados · 14/12/2026 · Almacén / CASA
 

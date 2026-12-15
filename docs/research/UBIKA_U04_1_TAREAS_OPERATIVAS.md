@@ -104,3 +104,9 @@ DEC-002. Publica el punto inicial antes del código, un control tras avances sig
 Control inicial publicado en `7755ad3`. En desarrollo: migración de habilitaciones, tareas, pasos y eventos; permisos por par, entrada HTTP autenticada, resolución de expediciones, recepciones e inventario, y validación de comprobantes de movimientos, inventario y consumo de reservas. Servicio bajo bloqueo de fila y versión, evento inmutable que conserva el recibo del comando y auditoría de negocio en la misma transacción. T04 preserva al autor original de cada paso y bloquea la cesión mientras haya una acción física incierta.
 
 No hay conexión automática a productores ni habilitaciones sembradas. MySQL 8.4.13 escucha en `127.0.0.1:33324/wms_u041_test`. Implementación publicada antes de pruebas. Pendientes T01–T08, concurrencia real, recuperación, build y Forge. Primera acción exacta: crear las pruebas del contrato y aplicar migraciones aditivas en bases de laboratorio sin usar el reinicio destructivo de Laravel. Avance formal 20/91. Saldo no visible.
+
+## Control 6 · Antes de suites y build · 15/12/2026 06:26 Madrid · Administración / TRABAJO
+
+Motor publicado en `c09338c`. T01–T08 pasan en SQLite con 126 aserciones. T04 comprueba el rechazo de relevo ante una acción física incierta y la continuación desde el primer pendiente, con todos los campos del paso confirmado intactos. T07 deja intacta una reserva de otro pedido y prueba que un fallo de auditoría revierte el comando. T08 compara el DECA histórico y su PDF. Se publica la prueba de concurrencia multiproceso MySQL antes de ejecutarla.
+
+Primera acción exacta. Aplicar, revertir sobre tablas vacías y volver a aplicar la nueva migración en el contenedor ficticio. Ejecutar SQLite general, MySQL focalizado, concurrencia y Vite. Publicar evidencias antes de integrar. Avance formal 20/91 y saldo no visible.
