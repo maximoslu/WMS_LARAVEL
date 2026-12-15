@@ -304,3 +304,5 @@ Carga por unidades de TI-AUTOMOTIVE sobre 2fc3a60 / Forge 85871771. Consultar [r
 Hilo 4 · Implementación publicada para validar en la rama independiente. U04.3 conserva su rama y laboratorio. Main y Forge requieren ventana exclusiva coordinada.
 
 Hilo 4 · U04.3 publicada desde Hilo 1 durante la prueba del hotfix. Cotejados main ac7c47f y Forge 85874218. Validar de nuevo la candidata independiente sobre esta base.
+
+Hilo 4 · 15/12/2026 18:16 Madrid. Carga por unidades desplegada en ac1b7dc / Forge 85874659, verificada con seis referencias en el pedido de TI-AUTOMOTIVE. La corrección conserva producción U04.3. Próxima acción en CASA: fetch preservando el checkout y cotejo de ambas referencias. [Informe](../../docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md).

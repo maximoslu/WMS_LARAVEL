@@ -7502,3 +7502,5 @@ Carga automática por unidades. Base 2fc3a60 / Forge 85871771. Worktree y MySQL 
 Hilo 4 · Implementación en rama aislada. Reparto contable, déficit al enviar y formulario agrupado. Pendientes focalizadas, MySQL, suite general, Vite, captura y coordinación. Ver registro.
 
 Hilo 4 · Foco SQLite 27/361 y captura ficticia verificados. Base productiva actualizada por Hilo 1 a ac7c47f / Forge 85874218. Próxima validación sobre la nueva base.
+
+Hilo 4 · 15/12/2026 18:16 Madrid · Cierre técnico Administración / TRABAJO. Main ac1b7dc y Forge 85874659 Deployed. Migración y pantalla productiva de seis referencias verificadas en lectura. SQLite 1.155/8.758, foco 16/208, MySQL 160/1.742, actualización de pedido anterior y Vite 71. [Registro](docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md).
