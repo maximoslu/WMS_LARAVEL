@@ -29,6 +29,7 @@ class StoreGoodsReceiptRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $clientId = $this->normalizeNullableInteger($this->input('client_id'));
+        $client = $clientId === null ? null : Client::query()->find($clientId);
         $hasIncident = $this->boolean('has_incident');
         $submissionToken = $this->normalizeNullableText($this->input('submission_token'));
 
@@ -39,7 +40,7 @@ class StoreGoodsReceiptRequest extends FormRequest
         }
 
         $lines = collect($this->input('lines', []))
-            ->map(function (mixed $line) use ($clientId): array {
+            ->map(function (mixed $line) use ($client, $clientId): array {
                 $line = is_array($line) ? $line : [];
 
                 $itemId = $this->normalizeNullableInteger($line['item_id'] ?? null);
@@ -59,7 +60,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                 $quantityUnits = $this->normalizeInteger($line['quantity_units'] ?? 0);
                 $declaredCapacity = $this->normalizeNullableInteger($line['units_per_pallet'] ?? null);
                 $mode = $item?->effectiveMerchandiseManagementMode()
-                    ?? ($clientId === null ? null : Client::query()->find($clientId)?->merchandiseManagementModeForSku($sku ?? ''));
+                    ?? $client?->merchandiseManagementModeForSku($sku ?? '');
                 $catalogCapacity = (int) ($item?->units_per_pallet ?? 0);
                 $unitsPerPallet = $declaredCapacity ?? ($catalogCapacity > 0 ? $catalogCapacity : null);
                 $palletCount = $this->normalizeNullableInteger($line['pallet_count'] ?? null);

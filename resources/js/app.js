@@ -861,7 +861,9 @@ const setupMerchandiseRequestBuilder = () => {
         summaryRows.innerHTML = selected.map((line, index) => {
             const key = escapeHtml(line.variant_key ?? line.id);
             const maxAttribute = line.quantity_max ? `max="${escapeHtml(line.quantity_max)}"` : '';
-            const palletValue = line.line_type === 'pallet' ? line.selected_quantity : 0;
+            const usesUnits = line.line_type === 'unit';
+            const palletValue = line.line_type === 'pallet' || usesUnits ? line.selected_quantity : 0;
+            const editableMainQuantity = line.line_type === 'pallet' || usesUnits;
             const peakValue = line.line_type === 'peak' ? line.selected_quantity : 0;
             const location = line.location_text ? ` · Ubicación ${line.location_text}` : '';
             const destinationLocation = line.destination_location ?? '';
@@ -885,10 +887,10 @@ const setupMerchandiseRequestBuilder = () => {
                     <small>${escapeHtml(formatVariantUnits(line))} · ${escapeHtml(line.lot ? `Lote ${line.lot}` : 'NO LOTE')}${escapeHtml(location)}</small>
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
-                    <span>Pallets</span>
-                    <input type="number" min="1" step="1" ${line.line_type === 'pallet' ? maxAttribute : 'disabled'} value="${escapeHtml(palletValue)}" class="auth-input merchandise-request-summary-input" ${line.line_type === 'pallet' ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
+                    <span>${usesUnits ? 'Unidades' : 'Pallets'}</span>
+                    <input type="number" min="1" step="1" ${editableMainQuantity ? maxAttribute : 'disabled'} value="${escapeHtml(palletValue)}" class="auth-input merchandise-request-summary-input" ${editableMainQuantity ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
                 </label>
-                <label class="auth-field merchandise-request-line-quantity">
+                <label class="auth-field merchandise-request-line-quantity" ${usesUnits ? 'hidden' : ''}>
                     <span>Picos</span>
                     <input type="number" min="1" step="1" ${line.line_type === 'peak' ? maxAttribute : 'disabled'} value="${escapeHtml(peakValue)}" class="auth-input merchandise-request-summary-input" ${line.line_type === 'peak' ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
                 </label>

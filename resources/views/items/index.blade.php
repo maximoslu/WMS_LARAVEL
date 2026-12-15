@@ -1,4 +1,4 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Articulos | MAXIMO WMS')
 @section('topbar_title', 'Articulos')
@@ -172,7 +172,7 @@
                             </div>
                             <div>
                                 <dt>Cantidad por pallet</dt>
-                                <dd>{{ number_format($item->units_per_pallet, 0, ',', '.') }} uds/palet</dd>
+                                <dd>{{ $item->effectiveMerchandiseManagementMode() === \App\Enums\MerchandiseManagementMode::Units ? 'Por unidades' : number_format($item->units_per_pallet, 0, ',', '.').' uds/palet' }}</dd>
                             </div>
                         </dl>
 
@@ -226,7 +226,7 @@
                                     <td><strong>{{ $item->sku }}</strong></td>
                                     <td>{{ $item->description }}</td>
                                     <td>{{ $item->defaultLocation?->code ?: 'Sin ubicación' }}</td>
-                                    <td>{{ number_format($item->units_per_pallet, 0, ',', '.') }} uds/palet</td>
+                                    <td>{{ $item->effectiveMerchandiseManagementMode() === \App\Enums\MerchandiseManagementMode::Units ? 'Por unidades' : number_format($item->units_per_pallet, 0, ',', '.').' uds/palet' }}</td>
                                     <td>
                                         <span class="status-badge item-status-badge item-status-badge--{{ $item->status }} wms-status-chip wms-status-chip--{{ $item->status }}">
                                             {{ $item->statusLabel() }}

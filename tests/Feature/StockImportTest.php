@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
@@ -92,6 +93,33 @@ class StockImportTest extends TestCase
         $this->assertSame([], $stockImport->detected_sheets_json['ignored']);
         $this->assertSame(5, $stockImport->summary_json['catalog_items_detected']);
         $this->assertSame(StockImport::STATUS_PENDING_CONFIRMATION, $stockImport->status);
+    }
+
+    public function test_unit_import_keeps_declared_quantities_and_explicit_occupancy_separate(): void
+    {
+        $client = Client::factory()->create(['merchandise_management_mode' => MerchandiseManagementMode::Units]);
+        Item::factory()->for($client)->create(['sku' => 'P-RAW', 'units_per_pallet' => 999]);
+        $file = $this->makeWorkbookUpload([
+            'GENERAL' => [
+                ['SKU', 'Descripcion', 'Lote', 'Cantidad', 'Uds/Pallet', 'Pallets', 'Pico 1'],
+                ['P-RAW', 'Sin capacidad física', 'LOTE-U', 37, null, null, null],
+                ['P-PACK', 'Capacidad observada', 'LOTE-P', 24, 10, 2, 4],
+                ['P-CONFLICT', 'Cantidades contradictorias', 'LOTE-C', 12, 10, 2, null],
+            ],
+        ]);
+
+        $disk = Storage::fake('local');
+        $disk->putFileAs('', $file, 'ciauto-unidades.xlsx');
+        $preview = app(StockExcelImportService::class)->parseWorkbook($disk->path('ciauto-unidades.xlsx'), $client);
+        $rows = collect($preview['rows'])->keyBy('sku');
+        $this->assertSame(37, $rows['P-RAW']['quantity_units']);
+        $this->assertSame(0, $rows['P-RAW']['units_per_pallet']);
+        $this->assertEquals(0, $rows['P-RAW']['warehouse_pallets']);
+        $this->assertSame(24, $rows['P-PACK']['quantity_units']);
+        $this->assertSame(4, $rows['P-PACK']['peak_1']);
+        $this->assertEquals(2, $rows['P-PACK']['warehouse_pallets']);
+        $this->assertFalse($rows->has('P-CONFLICT'));
+        $this->assertStringContainsString('contradice su composición física', implode(' ', $preview['row_errors']));
     }
 
     public function test_preview_normalizes_excel_headers_for_units_and_peaks(): void

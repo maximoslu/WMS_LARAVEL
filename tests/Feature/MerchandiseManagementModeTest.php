@@ -9,9 +9,15 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Audit\AuditLogService;
+use App\Services\DailyOperations\DailyOperationTotalsService;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\Stock\CiAutoUnitConversionPlan;
@@ -203,6 +209,7 @@ class MerchandiseManagementModeTest extends TestCase
         $this->assertFalse($workflow->applyMissingStock($dispatch));
         $this->assertSame(12, $batch->fresh()->quantity_units);
         $this->assertSame('0.00', $batch->fresh()->warehouse_pallets);
+        $this->assertSame(0, app(DailyOperationTotalsService::class)->dispatchLogisticUnits($dispatch->fresh()));
         $this->assertDatabaseCount('inventory_movements', 1);
     }
 
@@ -230,6 +237,18 @@ class MerchandiseManagementModeTest extends TestCase
         ]);
         DB::table('stock_pallets')->where('id', $badBatch->id)->update(['full_pallets' => 4]);
 
+        $order = MerchandiseRequest::factory()->for($client)->create();
+        $orderLine = $order->lines()->create([
+            'item_id' => $item->id, 'stock_pallet_id' => $goodBatch->id, 'line_type' => 'pallet',
+            'lot' => $goodBatch->lot, 'units_per_pallet' => 10, 'requested_units' => 20, 'requested_pallets' => 2,
+        ]);
+        $reservation = StockReservation::query()->create([
+            'client_id' => $client->id, 'merchandise_request_id' => $order->id,
+            'merchandise_request_line_id' => $orderLine->id, 'stock_pallet_id' => $goodBatch->id, 'remaining_units' => 20,
+        ]);
+        $orderBefore = $orderLine->fresh()->getRawOriginal();
+        $reservationBefore = $reservation->fresh()->getRawOriginal();
+
         $actor = $this->user(Role::ADMINISTRACION);
         $conversion = app(ConvertCiAutoUnits::class);
         $plans = app(CiAutoUnitConversionPlan::class);
@@ -250,6 +269,10 @@ class MerchandiseManagementModeTest extends TestCase
         $this->assertSame(150, $result['units_before']);
         $this->assertSame(150, $result['units_after']);
         $this->assertSame([$blocked->id], $result['excluded_item_ids']);
+        $this->assertSame($orderBefore, $orderLine->fresh()->getRawOriginal());
+        $this->assertSame($reservationBefore, $reservation->fresh()->getRawOriginal());
+        $this->assertSame($orderLine->id, $plan['open_orders'][0]['line_id']);
+        $this->assertSame(20, $plan['batches'][0]['reservations'][0]['remaining_units']);
         $this->assertEquals(16, $result['warehouse_pallets']);
         $this->assertSame(MerchandiseManagementMode::Units, $item->fresh()->effectiveMerchandiseManagementMode());
         $this->assertSame(MerchandiseManagementMode::Pallets, $blocked->fresh()->effectiveMerchandiseManagementMode());
@@ -264,6 +287,69 @@ class MerchandiseManagementModeTest extends TestCase
         $this->assertTrue($conversion->execute($client->id, $client->code, $plan['fingerprint'], $actor)['replayed']);
         $this->assertSame(1, AuditLog::query()->where('event', 'ciauto_units_converted')->count());
         $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_loose_unit_split_and_adjustment_keep_location_and_occupancy_separate(): void
+    {
+        $client = Client::factory()->create(['merchandise_management_mode' => MerchandiseManagementMode::Units]);
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $origin = Location::factory()->for($warehouse)->create(['code' => 'CHI-1-A']);
+        $destination = Location::factory()->for($warehouse)->create(['code' => 'CHI-1-B']);
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 0]);
+        $batch = StockPallet::factory()->for($client)->for($item)->create([
+            'lot' => 'UNITARIO', 'location_id' => $origin->id, 'quantity_units' => 17, 'units_per_pallet' => 0,
+            'peak_1' => 0, 'warehouse_pallets' => 0,
+        ]);
+        $this->actingAs($this->user(Role::ALMACEN))->post(route('stock.relocations.store'), [
+            'client_id' => $client->id, 'item_id' => $item->id, 'stock_pallet_id' => $batch->id, 'relocation_mode' => 'split',
+            'allocations' => [['location_id' => $destination->id, 'units' => 5]],
+        ])->assertSessionHasNoErrors();
+
+        $transferred = StockPallet::query()->where('item_id', $item->id)->where('location_id', $destination->id)->sole();
+        $this->assertSame(5, $transferred->quantity_units);
+        $this->assertSame(12, $batch->fresh()->quantity_units);
+        $this->assertSame($batch->lot, $transferred->lot);
+        $this->assertSame('0.00', $transferred->warehouse_pallets);
+        $this->assertEquals(0, InventoryMovement::query()->sole()->warehouse_pallets_delta);
+
+        $this->actingAs($this->user(Role::SUPERADMIN))->post(route('stock.adjustments.store'), [
+            'client_id' => $client->id, 'item_id' => $item->id, 'stock_pallet_id' => $transferred->id,
+            'mode' => 'existing', 'action' => 'add', 'quantity_units' => 2, 'note' => 'Recuento ficticio', 'confirmed' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(7, $transferred->fresh()->quantity_units);
+        $this->assertSame('0.00', $transferred->fresh()->warehouse_pallets);
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    public function test_conversion_rolls_back_configuration_and_batch_marker_if_audit_fails(): void
+    {
+        Storage::fake('local');
+        $client = Client::factory()->create(['code' => 'TESTAUTO']);
+        $item = Item::factory()->for($client)->create(['sku' => 'P-ROLLBACK']);
+        $batch = StockPallet::factory()->for($client)->for($item)->create([
+            'quantity_units' => 10, 'units_per_pallet' => 5, 'peak_1' => 0, 'warehouse_pallets' => 2,
+        ]);
+        $actor = $this->user(Role::ADMINISTRACION);
+        $plan = app(CiAutoUnitConversionPlan::class)->inspect($client->id, $client->code);
+        $realAudit = app(AuditLogService::class);
+        $this->mock(AuditLogService::class)->shouldReceive('record')->once()->andThrow(new RuntimeException('Auditoría de prueba'));
+        try {
+            app(ConvertCiAutoUnits::class)->execute($client->id, $client->code, $plan['fingerprint'], $actor);
+            $this->fail('Se confirmó la conversión sin auditoría.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Auditoría de prueba', $exception->getMessage());
+        }
+
+        $this->assertNull($client->fresh()->unit_managed_sku_prefix);
+        $this->assertNull($item->fresh()->merchandise_management_mode);
+        $this->assertNull($batch->fresh()->getRawOriginal('unit_management_converted_at'));
+        $this->assertSame(10, $batch->fresh()->quantity_units);
+        $this->assertCount(1, Storage::disk('local')->allFiles('ciauto-conversions'));
+        $this->app->instance(AuditLogService::class, $realAudit);
+        $result = app(ConvertCiAutoUnits::class)->execute($client->id, $client->code, $plan['fingerprint'], $actor);
+        $this->assertFalse($result['replayed']);
+        $this->assertSame(1, $result['converted_batches']);
     }
 
     private function user(string $role): User

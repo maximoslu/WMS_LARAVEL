@@ -121,7 +121,13 @@ final class CiAutoUnitConversionPlan
         return DB::table($table.' as operation')
             ->join($lines.' as line', 'operation.id', '=', 'line.'.$foreignKey)
             ->where('operation.client_id', $clientId)
-            ->whereIn('line.item_id', $itemIds)
+            ->where(function ($query) use ($lines, $itemIds): void {
+                $query->whereIn('line.item_id', $itemIds);
+                if ($lines === 'goods_receipt_lines') {
+                    $query->orWhere(fn ($query) => $query->whereNull('line.item_id')
+                        ->whereRaw('UPPER(SUBSTR(line.sku, 1, 1)) = ?', [self::PREFIX]));
+                }
+            })
             ->whereIn('operation.status', $statuses)
             ->orderBy('operation.id')
             ->orderBy('line.id')

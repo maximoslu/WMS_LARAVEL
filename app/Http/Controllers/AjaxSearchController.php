@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
@@ -92,7 +93,10 @@ class AjaxSearchController extends Controller
                 'id' => $item->id,
                 'label' => $item->sku.' - '.$item->description,
                 'value' => $item->sku,
-                'meta' => trim(($item->client?->name ? $item->client->name.' · ' : '').number_format($item->units_per_pallet, 0, ',', '.').' uds/pallet'),
+                'meta' => ($item->client?->name ? $item->client->name.' · ' : '')
+                    .($item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units
+                        ? 'Por unidades'
+                        : number_format($item->units_per_pallet, 0, ',', '.').' uds/pallet'),
                 'sku' => $item->sku,
                 'description' => $item->description,
                 'client_id' => $item->client_id,

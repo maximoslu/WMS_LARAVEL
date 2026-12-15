@@ -3,7 +3,7 @@
 
 ## 15/12/2026 · CIAUTO-UNIDADES · Administración / TRABAJO
 
-Intervención prioritaria abierta en codex/ciauto-unidades sobre d8c1c62, cotejado con Forge 85767625. U04.1 permanece en su rama. Configuración, entrada, preparación y conversión verificadas con 6 pruebas / 67 aserciones en cada motor. Importación y reubicación listas para regresión. Forge consultado en solo lectura. [Registro y relevo](docs/research/CIAUTO_UNIDADES_2026-12-15.md).
+Intervención prioritaria abierta en codex/ciauto-unidades sobre d8c1c62, cotejado con Forge 85767625. U04.1 permanece en su rama. Suite SQLite 1.122 / 8.096, focalizadas posteriores 9 / 99, Vite y concurrencia MySQL superados. Forge consultado en solo lectura. [Registro y relevo](docs/research/CIAUTO_UNIDADES_2026-12-15.md).
 
 ## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 

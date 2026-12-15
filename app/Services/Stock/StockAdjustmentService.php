@@ -94,6 +94,12 @@ class StockAdjustmentService
 
         $isEmptyBatch = (int) $stockPallet->quantity_units <= 0;
 
+        if ($request->integer('quantity_units') > 0 && ! $stockPallet->canSplitLooseUnits()) {
+            throw ValidationException::withMessages([
+                'quantity_units' => 'La composición de la partida ha cambiado. Revisa la regularización.',
+            ]);
+        }
+
         if (
             ! $isEmptyBatch
             && (int) $stockPallet->units_per_pallet > 0
@@ -208,6 +214,12 @@ class StockAdjustmentService
         $stockPallet = $existing->first();
 
         if ($stockPallet instanceof StockPallet) {
+            if ($request->integer('quantity_units') > 0 && ! $stockPallet->canSplitLooseUnits()) {
+                throw ValidationException::withMessages([
+                    'quantity_units' => 'La partida existente tiene ocupación física o composición de palés.',
+                ]);
+            }
+
             $request->attributes->set('stock_adjustment_before_snapshot', $this->movements->snapshot($stockPallet));
             $this->applyBreakdown(
                 $stockPallet,

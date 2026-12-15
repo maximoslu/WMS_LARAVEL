@@ -268,7 +268,15 @@
                             </label>
                         </fieldset>
 
-                        <section class="wms-adjustment-breakdown item-form-field--full" data-adjustment-breakdown>
+                        @php($unitsAdjustment = $selectedItem?->effectiveMerchandiseManagementMode() !== \App\Enums\MerchandiseManagementMode::Pallets
+                            && ($summaryStockPallet ? $summaryStockPallet->canSplitLooseUnits() : $selectedItem !== null))
+                        @if ($unitsAdjustment)
+                            <label class="auth-field item-form-field--full">
+                                <span>Unidades sueltas que se ajustarán</span>
+                                <input name="quantity_units" type="number" min="1" step="1" value="{{ old('quantity_units') }}" class="auth-input" required>
+                            </label>
+                        @endif
+                        <fieldset class="wms-adjustment-breakdown item-form-field--full" data-adjustment-breakdown @disabled($unitsAdjustment) @if ($unitsAdjustment) hidden @endif>
                             <div class="wms-adjustment-breakdown-head">
                                 <div>
                                     <strong>¿Cuánto stock quieres ajustar?</strong>
@@ -310,7 +318,7 @@
                                 <div class="wms-adjustment-peak-list" data-peak-list></div>
                                 <p class="helper-text" data-peak-empty>Sin picos en este ajuste.</p>
                             </div>
-                        </section>
+                        </fieldset>
 
                         <label class="auth-field item-form-field--full">
                             <span>Motivo de regularización</span>

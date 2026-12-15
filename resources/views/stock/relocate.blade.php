@@ -238,7 +238,7 @@
                     <div class="wms-relocation-mode-panel" data-relocation-panel="{{ \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT }}">
                         <div class="wms-relocation-split-note">
                             <strong>Reparto entre ubicaciones</strong>
-                            <span>Puedes añadir hasta 50 destinos.</span>
+                            <span>Puedes añadir hasta 50 destinos. <span data-relocation-remainder>Los palets que no asignes se quedan en la ubicacion actual.</span></span>
                         </div>
 
                         <div class="wms-relocation-allocation-list" data-relocation-allocations data-next-index="{{ count($allocationRows) }}">
@@ -380,6 +380,9 @@
                 const available = availableQuantity();
                 const splitLabel = looseUnits() ? 'Repartir unidades' : 'Repartir palets';
                 workflow.querySelector('[data-relocation-split-title]').textContent = splitLabel;
+                workflow.querySelector('[data-relocation-remainder]').textContent = looseUnits()
+                    ? 'Las unidades que no asignes se quedan en la ubicación actual.'
+                    : 'Los palets que no asignes se quedan en la ubicacion actual.';
                 submitLabel.textContent = selectedMode() === 'split' ? splitLabel : 'Reubicar partida completa';
 
                 totalOutput.textContent = String(total);

@@ -26,8 +26,14 @@ final class ConvertCiAutoUnits
             throw new RuntimeException('La conversión requiere un usuario de Administración.');
         }
 
-        if (app()->isProduction() && ! app()->isDownForMaintenance()) {
-            throw new RuntimeException('Cierra temporalmente la operativa y la cola antes de convertir el stock.');
+        if (app()->isProduction()) {
+            if ($clientId !== 4 || $code !== 'TIAUTO') {
+                throw new RuntimeException('La conversión productiva está limitada a TI AUTOMOTIVE, código TIAUTO, ID 4.');
+            }
+
+            if (! app()->isDownForMaintenance()) {
+                throw new RuntimeException('Cierra temporalmente la operativa y la cola antes de convertir el stock.');
+            }
         }
 
         return DB::transaction(function () use ($clientId, $code, $expectedFingerprint, $actor): array {

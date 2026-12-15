@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Role;
@@ -36,6 +37,7 @@ class StoreStockAdjustmentRequest extends FormRequest
             'item_id' => $this->normalizeInteger($this->input('item_id')),
             'stock_pallet_id' => $this->normalizeInteger($this->input('stock_pallet_id')),
             'location_id' => $this->normalizeInteger($this->input('location_id')),
+            'quantity_units' => $this->normalizeInteger($this->input('quantity_units')),
             'full_pallets' => $this->normalizeInteger($this->input('full_pallets')),
             'units_per_pallet' => $this->normalizeInteger($this->input('units_per_pallet')),
             'peak_units' => $this->normalizeInteger($this->input('peak_units')) ?? 0,
@@ -59,8 +61,9 @@ class StoreStockAdjustmentRequest extends FormRequest
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
             'status' => ['required', Rule::in(StockPallet::statuses())],
             'stock_category' => ['required', Rule::in(StockPallet::stockCategories())],
-            'full_pallets' => ['required', 'integer', 'min:0', 'max:999999'],
-            'units_per_pallet' => ['required', 'integer', 'min:1', 'max:999999999'],
+            'quantity_units' => ['nullable', 'integer', 'min:1', 'max:999999999'],
+            'full_pallets' => ['required_without:quantity_units', 'nullable', 'integer', 'min:0', 'max:999999'],
+            'units_per_pallet' => ['required_without:quantity_units', 'nullable', 'integer', 'min:1', 'max:999999999'],
             'peak_units' => ['nullable', 'integer', 'min:0', 'max:999999999'],
             'peaks' => ['nullable', 'array', 'max:'.StockPallet::MAX_PEAK_COLUMNS],
             'peaks.*' => ['required', 'integer', 'min:1', 'max:999999999'],
@@ -104,6 +107,14 @@ class StoreStockAdjustmentRequest extends FormRequest
             $stockPallet = $this->stockPalletId() !== null
                 ? StockPallet::query()->whereKey($this->stockPalletId())->first()
                 : null;
+
+            if ($this->integer('quantity_units') > 0) {
+                if ($item?->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Pallets
+                    || $this->fullPallets() > 0 || $this->unitsPerPallet() > 0 || $this->peaks() !== []
+                    || ($stockPallet && ! $stockPallet->canSplitLooseUnits())) {
+                    $validator->errors()->add('quantity_units', 'El ajuste por unidades requiere una partida de unidades sueltas.');
+                }
+            }
 
             if ($stockPallet instanceof StockPallet) {
                 if ((int) $stockPallet->client_id !== $this->clientId() || (int) $stockPallet->item_id !== $this->itemId()) {
@@ -241,7 +252,7 @@ class StoreStockAdjustmentRequest extends FormRequest
 
     public function quantityDelta(): int
     {
-        return ($this->fullPallets() * $this->unitsPerPallet()) + $this->peakUnits();
+        return $this->integer('quantity_units') ?: ($this->fullPallets() * $this->unitsPerPallet()) + $this->peakUnits();
     }
 
     public function signedQuantityDelta(): int

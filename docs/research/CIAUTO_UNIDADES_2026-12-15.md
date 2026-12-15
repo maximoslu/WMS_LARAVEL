@@ -25,3 +25,11 @@ Primera acción exacta. Ejecutar regresiones focalizadas en los dos motores con 
 ## Control 4 · 15/12/2026 13:50 12a15ri15 · Administración / TRABAJO
 
 Jorge confirmó que CiAuto es TI AUTOMOTIVE (TIAUTO, ID interno 4). Ya pasan 6 pruebas y 67 aserciones en cada motor, con cobertura de entrada, preparación, conversión, copia, discrepancia, exclusiones y reintento. Se ajustaron importación, conteo operativo de ocupación y reparto de unidades sueltas. Se publica antes de lanzar la suite. Primera acción exacta: ejecutar las regresiones, comprobar el laboratorio visual y conciliar operaciones abiertas y partidas ambiguas mediante Forge. Mantener el avance formal de Ubika y U04.1 separados. Sin escrituras productivas.
+
+## Control 5 · 15/12/2026 14:01 12a15ri15 · Administración / TRABAJO
+
+Suite SQLite 1.122 / 8.096 superada en ejecución aislada. El bloque focalizado posterior sobre el código final pasó 9 / 99, incluida importación con capacidad variable y discrepancias, conservación de pedido y reserva, reversión ante un fallo simulado y reintento. El ensayo concurrente MySQL ejecutó dos instancias con un único registro de conversión y saldo y ocupación idénticos. Vite compiló 69 módulos. Revisión de navegador en ficha de cliente, edición de artículo y selección del artículo en Entradas.
+
+La primera suite lanzada en paralelo compartía el directorio de pruebas de documentos. La repetición aislada resolvió los fallos DECA. La regresión MySQL inicial incluyó incompatibilidades de tipos devueltos en pruebas de facturación y una descripción de prueba demasiado larga. Se reprodujeron en la base d8c1c62. Se corrigió la regresión visual de texto de la reubicación y se verificó con 42 pruebas y 377 comprobaciones en SQLite.
+
+Forge 15494833 identifica el saldo de partida y 15494928 comprueba que no hay reservas ni matrículas activas, ni líneas de pedido, entrada o salida abiertas en el alcance examinado. Consultar el detalle productivo en Forge. Primera acción exacta: ejecutar la regresión final MySQL y el build sobre esta rama, revisar el diff y verificar copia y recuperación antes de la ventana controlada. Si el resto de criterios pasa, integrar exclusivamente esta rama y supervisar Forge. Sin escrituras productivas.

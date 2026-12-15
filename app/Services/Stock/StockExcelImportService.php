@@ -343,7 +343,9 @@ class StockExcelImportService
                             'description' => $catalogItem['description'],
                             'lot' => null,
                             'lot_key' => '',
-                            'units_per_pallet' => $catalogItem['units_per_pallet'] ?? 1,
+                            'units_per_pallet' => $catalogItem['units_per_pallet'] ?? (
+                                $lockedClient->merchandiseManagementModeForSku($catalogItem['sku']) === MerchandiseManagementMode::Pallets ? 1 : 0
+                            ),
                             'active' => $itemStatus === Item::STATUS_ACTIVE,
                             'status' => $itemStatus,
                             'stock_category' => $catalogItem['stock_category'] ?? StockPallet::CATEGORY_IN_USE,
