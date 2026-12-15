@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Enums\MerchandiseManagementMode;
-
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;

@@ -12,6 +12,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\StockPallet;
+use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -300,6 +301,10 @@ class DailyOperationTotalsService
     private function dispatchLineLogisticUnits(GoodsDispatchLine $line): int
     {
         $pallets = $line->loadedPallets();
+
+        if ($line->lineType() === WmsLineType::UNIT) {
+            return $pallets;
+        }
 
         if ($line->isPeakLine()) {
             return $pallets + $line->loadedPeaks();

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Enums\MerchandiseManagementMode;
-
 use Database\Factories\ItemFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

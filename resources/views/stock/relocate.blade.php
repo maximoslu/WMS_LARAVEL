@@ -187,7 +187,7 @@
                         @endphp
 
                         <label class="wms-relocation-batch" for="{{ $radioId }}">
-                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
+                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-loose-units="{{ $stockPallet->canSplitLooseUnits() ? (int) $stockPallet->quantity_units : 0 }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
                             <span class="wms-relocation-batch-main">
                                 <strong>{{ $stockPallet->item?->sku }} / Ubicacion actual: {{ $stockPallet->pickingLocationLabel() ?? 'Sin ubicacion registrada' }}</strong>
                                 <small>{{ $stockPallet->item?->description }}</small>
@@ -222,23 +222,23 @@
                         <label class="wms-relocation-mode-option">
                             <input type="radio" name="relocation_mode" value="{{ \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT }}" data-relocation-mode @checked($relocationMode === \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT)>
                             <span>
-                                <strong>Repartir palets completos</strong>
-                                <small>Indica cuantos palets van a cada ubicacion. Lo no repartido permanece en origen.</small>
+                                <strong data-relocation-split-title>Repartir palets completos</strong>
+                                <small>Indica la cantidad para cada ubicación. El resto permanece en origen.</small>
                             </span>
                         </label>
                         <label class="wms-relocation-mode-option">
                             <input type="radio" name="relocation_mode" value="{{ \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE }}" data-relocation-mode @checked($relocationMode === \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE)>
                             <span>
                                 <strong>Mover partida completa</strong>
-                                <small>Traslada todos sus palets y picos a una sola ubicacion.</small>
+                                <small>Traslada toda la mercancía y su ocupación a una sola ubicación.</small>
                             </span>
                         </label>
                     </div>
 
                     <div class="wms-relocation-mode-panel" data-relocation-panel="{{ \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT }}">
                         <div class="wms-relocation-split-note">
-                            <strong>Reparto fisico por palets</strong>
-                            <span>Puedes añadir hasta 50 destinos. Los palets que no asignes se quedan en la ubicacion actual.</span>
+                            <strong>Reparto entre ubicaciones</strong>
+                            <span>Puedes añadir hasta 50 destinos.</span>
                         </div>
 
                         <div class="wms-relocation-allocation-list" data-relocation-allocations data-next-index="{{ count($allocationRows) }}">
@@ -256,8 +256,8 @@
                                         </select>
                                     </label>
                                     <label class="auth-field wms-relocation-pallet-field">
-                                        <span>Palets</span>
-                                        <input type="number" name="allocations[{{ $index }}][pallets]" value="{{ $allocation['pallets'] ?? 1 }}" min="1" step="1" inputmode="numeric" class="auth-input" data-allocation-pallets>
+                                        <span data-allocation-quantity-label>Palets</span>
+                                        <input type="number" name="allocations[{{ $index }}][pallets]" value="{{ $allocation['units'] ?? $allocation['pallets'] ?? 1 }}" min="1" step="1" inputmode="numeric" class="auth-input" data-allocation-pallets>
                                     </label>
                                     <label class="auth-field" data-split-serials hidden>
                                         <span>Números de serie (uno por línea)</span>
@@ -275,7 +275,7 @@
                         <div class="wms-relocation-allocation-actions">
                             <button type="button" class="button-secondary compact-button btn-compact" data-add-allocation>Añadir otro destino</button>
                             <p>
-                                Palets seleccionados: <strong data-allocation-total>0</strong> de
+                                Cantidad seleccionada: <strong data-allocation-total>0</strong> de
                                 <strong data-allocation-available>0</strong> disponibles.
                             </p>
                         </div>
@@ -292,7 +292,7 @@
                                     </select>
                                 </label>
                                 <label class="auth-field wms-relocation-pallet-field">
-                                    <span>Palets</span>
+                                    <span data-allocation-quantity-label>Palets</span>
                                     <input type="number" value="1" min="1" step="1" inputmode="numeric" class="auth-input" data-allocation-pallets data-name-template="allocations[__INDEX__][pallets]">
                                 </label>
                                 <label class="auth-field" data-split-serials hidden>
@@ -357,13 +357,17 @@
 
             const selectedMode = () => modeInputs.find((input) => input.checked)?.value ?? 'split';
             const selectedStock = () => workflow.querySelector('input[name="stock_pallet_id"]:checked');
-            const availablePallets = () => Number.parseInt(selectedStock()?.dataset.fullPallets ?? '0', 10) || 0;
+            const looseUnits = () => Number.parseInt(selectedStock()?.dataset.looseUnits ?? '0', 10) || 0;
+            const availableQuantity = () => looseUnits() || Number.parseInt(selectedStock()?.dataset.fullPallets ?? '0', 10) || 0;
 
             const allocationRows = () => [...allocations.querySelectorAll('[data-relocation-allocation-row]')];
 
             const updateTotals = () => {
                 const serialsRequired = selectedMode() === 'split' && selectedStock()?.dataset.serialTracked === '1';
                 allocationRows().forEach((row) => {
+                    const input = row.querySelector('[data-allocation-pallets]');
+                    input.name = input.name.replace(/\[(pallets|units)\]$/, looseUnits() ? '[units]' : '[pallets]');
+                    row.querySelector('[data-allocation-quantity-label]').textContent = looseUnits() ? 'Unidades' : 'Palets';
                     const group = row.querySelector('[data-split-serials]');
                     group.hidden = !serialsRequired;
                     group.querySelector('textarea').disabled = !serialsRequired;
@@ -373,7 +377,10 @@
 
                     return sum + (Number.isFinite(value) && value > 0 ? value : 0);
                 }, 0);
-                const available = availablePallets();
+                const available = availableQuantity();
+                const splitLabel = looseUnits() ? 'Repartir unidades' : 'Repartir palets';
+                workflow.querySelector('[data-relocation-split-title]').textContent = splitLabel;
+                submitLabel.textContent = selectedMode() === 'split' ? splitLabel : 'Reubicar partida completa';
 
                 totalOutput.textContent = String(total);
                 availableOutput.textContent = String(available);

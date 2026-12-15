@@ -97,9 +97,15 @@ class StockBatchRelocationService
             ]);
         }
 
+        $loose = $stockPallet->canSplitLooseUnits();
         $requestedPallets = collect($allocations)->sum('pallets');
+        $requestedUnits = collect($allocations)->sum('units');
 
-        if ($requestedPallets < 1 || $requestedPallets > (int) $stockPallet->full_pallets) {
+        if ($loose && ($requestedPallets !== 0 || $requestedUnits < 1 || $requestedUnits > (int) $stockPallet->quantity_units)) {
+            throw ValidationException::withMessages(['allocations' => 'Las unidades solicitadas ya no coinciden con la partida.']);
+        }
+
+        if (! $loose && ($requestedUnits !== 0 || $requestedPallets < 1 || $requestedPallets > (int) $stockPallet->full_pallets)) {
             throw ValidationException::withMessages([
                 'allocations' => 'La cantidad total a repartir ya no coincide con los palets completos disponibles. Vuelve a intentarlo.',
             ]);
@@ -107,13 +113,13 @@ class StockBatchRelocationService
 
         $unitsPerPallet = (int) $stockPallet->units_per_pallet;
 
-        if ($unitsPerPallet <= 0) {
+        if (! $loose && $unitsPerPallet <= 0) {
             throw ValidationException::withMessages([
                 'allocations' => 'La partida no tiene unidades por palet validas para poder dividirla.',
             ]);
         }
 
-        $movedUnits = $requestedPallets * $unitsPerPallet;
+        $movedUnits = $loose ? $requestedUnits : $requestedPallets * $unitsPerPallet;
         $remainingUnits = (int) $stockPallet->quantity_units - $movedUnits;
         $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
             ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
@@ -161,13 +167,15 @@ class StockBatchRelocationService
             }
 
             $pallets = (int) $allocation['pallets'];
-            $units = $pallets * $unitsPerPallet;
+            $units = $loose ? (int) $allocation['units'] : $pallets * $unitsPerPallet;
             $serials = StockSerials::take($stockPallet, $allocation['serial_numbers'] ?? [], $units, $allocation['error_key']);
             $destinationStock = $destinationBatches->first();
 
             if ($destinationStock instanceof StockPallet) {
                 $destinationStock->quantity_units = (int) $destinationStock->quantity_units + $units;
-                $destinationStock->warehouse_pallets = null;
+                if (! $loose) {
+                    $destinationStock->warehouse_pallets = null;
+                }
                 $destinationStock->save();
             } else {
                 $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units);
@@ -192,7 +200,9 @@ class StockBatchRelocationService
         }
 
         $stockPallet->quantity_units = $remainingUnits;
-        $stockPallet->warehouse_pallets = null;
+        if (! $loose) {
+            $stockPallet->warehouse_pallets = null;
+        }
         $stockPallet->active = (int) $stockPallet->quantity_units > 0;
         $stockPallet->save();
 

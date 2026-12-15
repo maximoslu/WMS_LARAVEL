@@ -163,6 +163,7 @@ class StockRelocationController extends Controller
                     return [
                         'location' => $location,
                         'pallets' => $allocation['pallets'],
+                        'units' => $allocation['units'],
                         'error_key' => "allocations.{$index}.location_id",
                         'serial_numbers' => StockSerials::parse($allocation['serial_numbers'], "allocations.{$index}.serial_numbers"),
                         'logistic_unit_codes' => LogisticUnits::codes($allocation['logistic_unit_codes']),
@@ -198,7 +199,9 @@ class StockRelocationController extends Controller
                     source: $source,
                     user: $request->user(),
                     metadata: [
-                        'reason' => 'Reparto operativo de palets completos entre ubicaciones.',
+                        'reason' => $transfer['pallets'] > 0
+                            ? 'Reparto operativo de palés completos entre ubicaciones.'
+                            : 'Reparto operativo de unidades entre ubicaciones.',
                         'source_stock_pallet_id' => $source->id,
                         'destination_stock_pallet_id' => $transfer['stock_pallet']->id,
                         'pallets_moved' => $transfer['pallets'],
@@ -222,7 +225,7 @@ class StockRelocationController extends Controller
             $this->audit->record(
                 event: 'stock_batch_split_relocated',
                 module: 'stock',
-                description: 'Partida de stock repartida por palets completos entre varias ubicaciones.',
+                description: 'Partida de stock repartida entre varias ubicaciones.',
                 auditable: $source,
                 user: $request->user(),
                 clientId: $source->client_id,
@@ -263,11 +266,9 @@ class StockRelocationController extends Controller
             ])
             ->with(
                 'status',
-                sprintf(
-                    'Reubicacion repartida correctamente: %d palets en %d ubicaciones. El stock total no ha cambiado.',
-                    $palletsMoved,
-                    $destinationCount,
-                ),
+                $palletsMoved > 0
+                    ? sprintf('Reubicacion repartida correctamente: %d palets en %d ubicaciones. El stock total no ha cambiado.', $palletsMoved, $destinationCount)
+                    : sprintf('Reubicación repartida correctamente: %d unidades en %d ubicaciones.', collect($result['transfers'])->sum('units'), $destinationCount),
             );
     }
 

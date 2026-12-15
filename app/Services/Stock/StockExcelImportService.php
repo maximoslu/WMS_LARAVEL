@@ -2,6 +2,7 @@
 
 namespace App\Services\Stock;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Exceptions\StaleStockImportException;
 use App\Models\Client;
 use App\Models\InventoryMovement;
@@ -908,6 +909,7 @@ class StockExcelImportService
                         $sheetConfig['stock_category'],
                         $existingItems,
                         $lineNumber,
+                        $client,
                     );
 
                     // Cuenta cada linea interna (SKU que empieza por "_") detectada, tenga o no stock.
@@ -1306,6 +1308,7 @@ class StockExcelImportService
         string $stockCategory,
         $existingItems,
         int $lineNumber,
+        Client $client,
     ): array {
         $values = $row->toArray();
         $sku = $this->stringValue($values[$headerMap['sku']] ?? null);
@@ -1399,8 +1402,9 @@ class StockExcelImportService
             $blockedReason = 'Importado desde pestana OBSOLETO';
         }
 
-        $unitsPerPallet = $this->integerValue($values[$headerMap['units_per_pallet'] ?? -1] ?? null)
-            ?? (int) ($existingItem?->units_per_pallet ?? 0);
+        $declaredCapacity = $this->integerValue($values[$headerMap['units_per_pallet'] ?? -1] ?? null);
+        $mode = $existingItem?->merchandise_management_mode ?? $client->merchandiseManagementModeForSku($sku);
+        $unitsPerPallet = $declaredCapacity ?? (int) ($existingItem?->units_per_pallet ?? 0);
 
         $catalogItem = [
             'sku' => $sku,
@@ -1438,6 +1442,43 @@ class StockExcelImportService
                 'error' => null,
                 'error_group' => null,
             ];
+        }
+
+        $unitQuantity = $mode === MerchandiseManagementMode::Units
+            || ($mode === MerchandiseManagementMode::UnitsAndPallets && $unitsPerPallet <= 0);
+        if ($unitQuantity && ($quantityFromFile ?? 0) > 0) {
+            $hasComposition = ($fullPalletsFromFile ?? 0) > 0 && ($declaredCapacity ?? 0) > 0;
+            $physicalUnits = $hasComposition ? $fullPalletsFromFile * $declaredCapacity + $peakUnits : $peakUnits;
+
+            if ($physicalUnits > $quantityFromFile || ($hasComposition && $physicalUnits !== $quantityFromFile)) {
+                return [
+                    'row' => null, 'catalog_item' => $catalogItem, 'skip' => false,
+                    'message' => null, 'warning' => null, 'warning_group' => null,
+                    'error' => "Fila $lineNumber de $sheetName: la cantidad de $sku contradice su composición física.",
+                    'error_group' => null,
+                ];
+            }
+
+            return [
+                'row' => [
+                    'sku' => $sku, 'description' => $description, 'lot' => $lot, 'location_code' => null,
+                    'location_text' => $locationText, 'quantity_units' => $quantityFromFile,
+                    'units_per_pallet' => $hasComposition ? $declaredCapacity : 0,
+                    'full_pallets' => $hasComposition ? $fullPalletsFromFile : 0,
+                    'peaks_count' => count(array_filter($peaks)),
+                    'warehouse_pallets' => max(0.0, ($fullPalletsDecimalFromFile ?? 0.0) + ($warehousePeaksFromFile ?? 0.0)),
+                    'received_at' => $this->dateValue($values[$headerMap['received_at'] ?? -1] ?? null),
+                    'status' => $status, 'stock_category' => $stockCategory, 'blocked_reason' => $blockedReason, 'source_sheet' => $sheetName,
+                    ...collect($peaks)->mapWithKeys(fn (int $units, int $slot) => ['peak_'.$slot => $units])->all(),
+                ],
+                'catalog_item' => $catalogItem,
+                'skip' => false, 'message' => null, 'warning' => null, 'warning_group' => null,
+                'error' => null, 'error_group' => null,
+            ];
+        }
+
+        if ($mode === MerchandiseManagementMode::Units && ($declaredCapacity ?? 0) <= 0) {
+            $unitsPerPallet = 0;
         }
 
         if ($unitsPerPallet <= 0) {

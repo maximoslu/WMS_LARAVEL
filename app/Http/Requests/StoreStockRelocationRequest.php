@@ -29,10 +29,11 @@ class StoreStockRelocationRequest extends FormRequest
             ->map(fn (mixed $allocation): array => [
                 'location_id' => $this->normalizeInteger(is_array($allocation) ? ($allocation['location_id'] ?? null) : null),
                 'pallets' => $this->normalizeInteger(is_array($allocation) ? ($allocation['pallets'] ?? null) : null),
+                'units' => $this->normalizeInteger(is_array($allocation) ? ($allocation['units'] ?? null) : null),
                 'serial_numbers' => is_array($allocation) ? ($allocation['serial_numbers'] ?? null) : null,
                 'logistic_unit_codes' => is_array($allocation) ? ($allocation['logistic_unit_codes'] ?? null) : null,
             ])
-            ->filter(fn (array $allocation): bool => $allocation['location_id'] !== null || $allocation['pallets'] !== null)
+            ->filter(fn (array $allocation): bool => $allocation['location_id'] !== null || $allocation['pallets'] !== null || $allocation['units'] !== null)
             ->values()
             ->all();
         $mode = $this->input('relocation_mode');
@@ -61,7 +62,8 @@ class StoreStockRelocationRequest extends FormRequest
             'destination_location_id' => ['exclude_unless:relocation_mode,'.self::MODE_WHOLE, 'required', 'integer', 'exists:locations,id'],
             'allocations' => ['exclude_unless:relocation_mode,'.self::MODE_SPLIT, 'required', 'array', 'min:1', 'max:'.self::MAX_DESTINATIONS],
             'allocations.*.location_id' => ['required', 'integer', 'distinct', 'exists:locations,id'],
-            'allocations.*.pallets' => ['required', 'integer', 'min:1'],
+            'allocations.*.pallets' => ['nullable', 'required_without:allocations.*.units', 'integer', 'min:1'],
+            'allocations.*.units' => ['nullable', 'required_without:allocations.*.pallets', 'integer', 'min:1'],
             'allocations.*.serial_numbers' => ['nullable', 'string', 'max:120000'],
             'allocations.*.logistic_unit_codes' => ['nullable', 'string', 'max:6000'],
         ];
@@ -158,7 +160,8 @@ class StoreStockRelocationRequest extends FormRequest
         return collect($this->input('allocations', []))
             ->map(fn (array $allocation): array => [
                 'location_id' => (int) $allocation['location_id'],
-                'pallets' => (int) $allocation['pallets'],
+                'pallets' => (int) ($allocation['pallets'] ?? 0),
+                'units' => (int) ($allocation['units'] ?? 0),
                 'serial_numbers' => $allocation['serial_numbers'] ?? null,
                 'logistic_unit_codes' => $allocation['logistic_unit_codes'] ?? null,
             ])
@@ -168,13 +171,25 @@ class StoreStockRelocationRequest extends FormRequest
 
     private function validateSplit(Validator $validator, StockPallet $stockPallet, int $clientId): void
     {
-        if ((int) $stockPallet->units_per_pallet <= 0 || (int) $stockPallet->full_pallets <= 0) {
+        $loose = $stockPallet->canSplitLooseUnits();
+        if (! $loose && ((int) $stockPallet->units_per_pallet <= 0 || (int) $stockPallet->full_pallets <= 0)) {
             $validator->errors()->add('allocations', 'La partida seleccionada no tiene palets completos divisibles para repartir.');
 
             return;
         }
 
-        $requestedPallets = collect($this->allocations())->sum('pallets');
+        $allocations = collect($this->allocations());
+        if ($allocations->contains(fn (array $allocation) => $loose ? $allocation['pallets'] > 0 : $allocation['units'] > 0)) {
+            $validator->errors()->add('allocations', 'La cantidad debe corresponder al tipo de partida seleccionada.');
+
+            return;
+        }
+
+        if ($loose && $allocations->sum('units') > (int) $stockPallet->quantity_units) {
+            $validator->errors()->add('allocations', 'Las unidades solicitadas superan el stock de la partida.');
+        }
+
+        $requestedPallets = $allocations->sum('pallets');
 
         if ($requestedPallets > (int) $stockPallet->full_pallets) {
             $validator->errors()->add(

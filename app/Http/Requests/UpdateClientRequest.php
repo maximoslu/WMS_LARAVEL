@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Enums\MerchandiseManagementMode;
-
 use App\Enums\StockRotationPolicy;
 use App\Models\Client;
 use App\Models\Role;

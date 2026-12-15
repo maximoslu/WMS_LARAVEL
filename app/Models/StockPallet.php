@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockReservations;
 use App\Support\Stock\LotNormalizer;
@@ -236,6 +237,15 @@ class StockPallet extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function canSplitLooseUnits(): bool
+    {
+        return (int) $this->units_per_pallet === 0
+            && (int) $this->full_pallets === 0
+            && (int) $this->peaks_count === 0
+            && $this->warehouse_pallets === '0.00'
+            && $this->item?->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets;
     }
 
     public function pickingLocationLabel(): ?string
