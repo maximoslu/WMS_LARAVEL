@@ -57,7 +57,7 @@ class StockBatchRelocationService
     }
 
     /**
-     * @param  list<array{location: Location, pallets: int, error_key: string, serial_numbers?: list<string>, logistic_unit_codes?: list<string>}>  $allocations
+     * @param  list<array{location: Location, pallets: int, units?: int, error_key: string, serial_numbers?: list<string>, logistic_unit_codes?: list<string>}>  $allocations
      * @return array{
      *     source: StockPallet,
      *     source_before: array<string, mixed>,

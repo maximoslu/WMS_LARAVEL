@@ -59,7 +59,7 @@ class GoodsDispatchLineAllocation extends Model
         return $locationText !== '' ? $locationText : null;
     }
 
-    public function pickingQuantityLabel(): ?string
+    public function pickingQuantityLabel(bool $unitLine = false): ?string
     {
         $parts = [];
         $pallets = $this->loadedPallets();
@@ -74,7 +74,7 @@ class GoodsDispatchLineAllocation extends Model
         }
 
         if ($partialUnits > 0) {
-            $parts[] = 'pico '.number_format($partialUnits, 0, ',', '.').' uds';
+            $parts[] = ($unitLine ? '' : 'pico ').number_format($partialUnits, 0, ',', '.').' uds';
         }
 
         return $parts !== [] ? implode(' + ', $parts) : null;

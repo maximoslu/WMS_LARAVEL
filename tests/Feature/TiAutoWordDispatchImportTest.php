@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\Item;
 use App\Models\Role;
+use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\GoodsDispatches\TiAutoWordDispatchImportService;
 use Database\Seeders\RoleSeeder;
@@ -38,13 +39,47 @@ class TiAutoWordDispatchImportTest extends TestCase
 
         $this->assertSame(GoodsDispatch::STATUS_DRAFT, $dispatch->status);
         $this->assertSame(2, $dispatch->lines()->count());
-        $this->assertSame(2202, $dispatch->lines()->sum('requested_units'));
+        $this->assertSame(2202, (int) $dispatch->lines()->sum('requested_units'));
         $this->assertDatabaseHas('goods_dispatch_lines', ['goods_dispatch_id' => $dispatch->id, 'sku' => 'PMBE0001ACF73', 'requested_units' => 480, 'lot' => 'NO LOTE']);
         $this->assertDatabaseHas('goods_dispatch_lines', ['goods_dispatch_id' => $dispatch->id, 'sku' => 'PMBE0015ABF73', 'requested_units' => 1722, 'lot' => 'NO LOTE']);
         $this->assertStringContainsString('PMBE0001ACF73', $dispatch->notes);
         $this->assertStringContainsString('total general impreso', mb_strtolower($dispatch->notes));
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->actingAs($user)->get(route('dispatches.show', $dispatch))->assertOk()->assertSee('480 uds')->assertSee('1.722 uds');
+    }
+
+    public function test_word_import_uses_units_for_configured_references_and_keeps_other_references_on_pallets(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create(['code' => 'TIAUTO']);
+        $client->forceFill(['unit_managed_sku_prefix' => 'P'])->save();
+        $item = Item::factory()->for($client)->create(['sku' => 'P-UNIT-01', 'units_per_pallet' => 0]);
+        $batch = StockPallet::factory()->for($client)->for($item)->create([
+            'lot' => 'LOTE REAL', 'quantity_units' => 17, 'units_per_pallet' => 0, 'peak_1' => 0, 'warehouse_pallets' => 0,
+        ]);
+        $word = $this->word([
+            ['Etiquetas de fila', 'R2999BDN', 'Total general'],
+            ['P-UNIT-01', '12', '12'],
+            ['N-PALET-01', '18', '18'],
+            ['Total general', '30', '30'],
+        ]);
+
+        $operator = $this->warehouseUser();
+        $dispatch = app(TiAutoWordDispatchImportService::class)->createDraft($word, $operator);
+        $unitLine = $dispatch->lines()->where('sku', 'P-UNIT-01')->sole();
+        $this->assertSame('unit', $unitLine->line_type);
+        $this->assertSame(12, $unitLine->requestedUnitsTotal());
+        $this->assertSame(0, $unitLine->requestedPallets());
+        $this->assertSame('pallet', $dispatch->lines()->where('sku', 'N-PALET-01')->sole()->line_type);
+
+        $this->actingAs($operator)->get(route('dispatches.show', $dispatch))
+            ->assertOk()->assertSeeText('Partida de recogida')->assertSeeText('LOTE REAL');
+        $this->patch(route('dispatches.confirm-loading', $dispatch), [
+            'lines' => [['line_id' => $unitLine->id, 'stock_pallet_id' => $batch->id, 'loaded_quantity' => 5]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(5, $unitLine->fresh()->loadedUnitsTotal());
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     public function test_missing_reference_is_created_for_ti_auto_with_provisional_catalog_details(): void
@@ -110,7 +145,7 @@ class TiAutoWordDispatchImportTest extends TestCase
 
         $this->assertSame(GoodsDispatch::STATUS_DRAFT, $dispatch->status);
         $this->assertSame($client->id, $dispatch->client_id);
-        $this->assertSame(69, $dispatch->lines()->sum('requested_units'));
+        $this->assertSame(69, (int) $dispatch->lines()->sum('requested_units'));
         $this->assertSame(3, $dispatch->lines()->count());
         $this->assertDatabaseHas('goods_dispatch_lines', ['goods_dispatch_id' => $dispatch->id, 'item_id' => $item->id, 'lot' => 'TR001', 'requested_units' => 28, 'notes' => 'Columna del pedido: POPURRI']);
         $this->assertDatabaseHas('goods_dispatch_lines', ['goods_dispatch_id' => $dispatch->id, 'lot' => 'TR002', 'requested_units' => 21]);
@@ -150,7 +185,7 @@ class TiAutoWordDispatchImportTest extends TestCase
             [['Etiquetas de fila', 'POPURRI', 'Total general'], ['REF1', '49', '49'], ['TR001', '28', '28'], ['TR002', '21', '21'], ['', '', '']],
         ), $user);
 
-        $this->assertSame(369, $dispatch->lines()->sum('requested_units'));
+        $this->assertSame(369, (int) $dispatch->lines()->sum('requested_units'));
         $this->assertSame(3, $dispatch->lines()->count());
         $this->assertStringContainsString('320 uds sin desglose de lote', $dispatch->notes);
         $this->assertDatabaseHas('goods_dispatch_lines', ['goods_dispatch_id' => $dispatch->id, 'sku' => 'REF2', 'requested_units' => 320, 'lot' => 'NO LOTE']);

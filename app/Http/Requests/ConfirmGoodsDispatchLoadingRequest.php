@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockSerials;
+use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -592,6 +593,14 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
 
             if ($stockPalletId !== null && ! $stockPallet instanceof StockPallet) {
                 $errors["lines.$rowKey.allocations.$allocationIndex.stock_pallet_id"] = 'La partida seleccionada no coincide con la referencia elegida.';
+
+                return null;
+            }
+
+            $expectedLot = LotNormalizer::normalize($line->lot);
+            if ($stockPallet && $line->lineType() === WmsLineType::UNIT
+                && $expectedLot !== LotNormalizer::NO_LOT && $stockPallet->lot !== $expectedLot) {
+                $errors["lines.$rowKey.allocations.$allocationIndex.stock_pallet_id"] = 'La partida no coincide con el lote solicitado.';
 
                 return null;
             }

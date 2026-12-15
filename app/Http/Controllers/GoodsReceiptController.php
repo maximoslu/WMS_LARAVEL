@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Http\Requests\ApplyGoodsReceiptAiProposalRequest;
 use App\Http\Requests\AttachGoodsReceiptDocumentRequest;
 use App\Http\Requests\QuickCreateGoodsReceiptItemRequest;
@@ -830,6 +831,7 @@ class GoodsReceiptController extends Controller
 
         foreach ($lines as $line) {
             $item = $this->itemResolver->resolveForPayload((int) $receipt->client_id, $line);
+            $usesUnits = $item && $item->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets;
 
             $receipt->lines()->create([
                 'item_id' => $item?->id ?? null,
@@ -839,7 +841,7 @@ class GoodsReceiptController extends Controller
                 'shelf_life' => ShelfLife::fromInput($line),
                 'serial_numbers' => StockSerials::parse($line['serial_numbers'] ?? null, 'goods_receipt') ?: null,
                 'quantity_units' => $line['quantity_units'] ?? 0,
-                'units_per_pallet' => array_key_exists('units_per_pallet', $line) ? $line['units_per_pallet'] : $item?->units_per_pallet,
+                'units_per_pallet' => $usesUnits ? ($line['units_per_pallet'] ?? null) : ($line['units_per_pallet'] ?? $item?->units_per_pallet),
                 'pallet_count' => $line['pallet_count'] ?? 0,
                 'pico_units' => $line['pico_units'] ?? null,
                 ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))

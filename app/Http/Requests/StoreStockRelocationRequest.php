@@ -154,7 +154,7 @@ class StoreStockRelocationRequest extends FormRequest
         return $this->input('relocation_mode') === self::MODE_SPLIT;
     }
 
-    /** @return list<array{location_id: int, pallets: int, serial_numbers: string|null, logistic_unit_codes: string|null}> */
+    /** @return list<array{location_id: int, pallets: int, units: int, serial_numbers: string|null, logistic_unit_codes: string|null}> */
     public function allocations(): array
     {
         return collect($this->input('allocations', []))

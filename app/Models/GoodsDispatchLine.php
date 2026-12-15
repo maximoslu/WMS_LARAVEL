@@ -404,7 +404,7 @@ class GoodsDispatchLine extends Model
             return $this->allocations->map(fn (GoodsDispatchLineAllocation $allocation): array => [
                 'location' => $allocation->pickingLocationLabel() ?? 'Sin ubicación registrada',
                 'lot' => $allocation->lot,
-                'quantity' => $allocation->pickingQuantityLabel(),
+                'quantity' => $allocation->pickingQuantityLabel($this->lineType() === WmsLineType::UNIT),
                 'units' => $allocation->loadedUnits(),
             ])->values();
         }

@@ -21,6 +21,7 @@ use App\Services\Stock\StockRotation;
 use App\Support\OperationalTable;
 use App\Support\Stock\StockVariantCatalog;
 use App\Support\TransportMode;
+use App\Support\WmsLineType;
 use App\Support\WmsNavigation;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -193,7 +194,7 @@ class GoodsDispatchController extends Controller
             'activeDispatch' => $activeDispatch,
             'rotationOptions' => $activeDispatch ? app(StockRotation::class)->options($activeDispatch) : [],
             'fulfillmentSummary' => $fulfillmentService->summary($merchandiseRequest, $activeDispatch),
-            'stockOptionsByItem' => $this->stockOptionsByItem($merchandiseRequest),
+            'stockOptionsByItem' => $this->stockOptionsByItem($merchandiseRequest->client_id, $merchandiseRequest->lines->pluck('item_id')),
             'canCancelRequest' => $request->user()->canAccessRole(Role::ALMACEN)
                 && $cancellationService->canCancel($merchandiseRequest),
             'canAddInternalLine' => $canAddInternalLine,
@@ -407,6 +408,10 @@ class GoodsDispatchController extends Controller
 
         return view('dispatches.show', [
             'dispatch' => $goodsDispatch,
+            'unitStockOptionsByItem' => $this->stockOptionsByItem(
+                $goodsDispatch->client_id,
+                $goodsDispatch->lines->where('line_type', WmsLineType::UNIT)->pluck('item_id'),
+            ),
             'rotationOptions' => app(StockRotation::class)->options($goodsDispatch),
             'pendingRequestUnits' => $goodsDispatch->merchandiseRequest
                 ? $fulfillmentService->summary($goodsDispatch->merchandiseRequest, $goodsDispatch)['pending_units_after_current']
@@ -645,10 +650,9 @@ class GoodsDispatchController extends Controller
     /**
      * @return array<int, Collection<int, StockPallet>>
      */
-    private function stockOptionsByItem(MerchandiseRequest $merchandiseRequest): array
+    private function stockOptionsByItem(int $clientId, Collection $itemIds): array
     {
-        $itemIds = $merchandiseRequest->lines
-            ->pluck('item_id')
+        $itemIds = $itemIds
             ->filter()
             ->map(fn ($itemId) => (int) $itemId)
             ->unique()
@@ -661,7 +665,7 @@ class GoodsDispatchController extends Controller
 
         return StockPallet::query()
             ->with('location.warehouse')
-            ->where('client_id', $merchandiseRequest->client_id)
+            ->where('client_id', $clientId)
             ->whereIn('item_id', $itemIds)
             ->where('active', true)
             ->where('status', StockPallet::STATUS_AVAILABLE)

@@ -172,7 +172,7 @@
                         <td class="col-delivered">
                             @if ($line->allocations->isNotEmpty())
                                 @foreach ($line->allocations as $allocation)
-                                    <div>{{ $allocation->pickingQuantityLabel() }}</div>
+                                    <div>{{ $allocation->pickingQuantityLabel($line->lineType() === \App\Support\WmsLineType::UNIT) }}</div>
                                 @endforeach
                             @else
                                 {{ $line->loadedQuantityLabel() }}

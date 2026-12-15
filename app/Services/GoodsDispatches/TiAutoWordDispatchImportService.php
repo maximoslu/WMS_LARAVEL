@@ -2,10 +2,12 @@
 
 namespace App\Services\GoodsDispatches;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\Item;
 use App\Models\User;
+use App\Support\WmsLineType;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Http\UploadedFile;
@@ -38,7 +40,7 @@ class TiAutoWordDispatchImportService
                         'description' => $sku,
                         'lot' => null,
                         'lot_key' => '',
-                        'units_per_pallet' => 1,
+                        'units_per_pallet' => $client->merchandiseManagementModeForSku($sku) === MerchandiseManagementMode::Units ? 0 : 1,
                         'status' => Item::STATUS_ACTIVE,
                         'stock_category' => Item::CATEGORY_IN_USE,
                     ]);
@@ -59,7 +61,10 @@ class TiAutoWordDispatchImportService
                 $reviewNotice .= ' ATENCIÓN: '.implode(' ', $warnings);
             }
             if ($createdSkus !== []) {
-                $reviewNotice .= ' ATENCIÓN: referencias creadas en el catálogo de TI Auto: '.implode(', ', $createdSkus).'. Revisar descripción y unidades por palé (valor provisional: 1) antes de confirmar la carga.';
+                $reviewNotice .= ' ATENCIÓN: referencias creadas en el catálogo de TI Auto: '.implode(', ', $createdSkus).'. Revisar la descripción antes de confirmar la carga.';
+                if (collect($createdSkus)->contains(fn (string $sku): bool => $items->get($sku)->units_per_pallet === 1)) {
+                    $reviewNotice .= ' Revisar las unidades por palé de las referencias paletizadas (valor provisional: 1).';
+                }
             }
             $dispatch = GoodsDispatch::query()->create([
                 'client_id' => $client->id,
@@ -74,7 +79,8 @@ class TiAutoWordDispatchImportService
             ]);
 
             foreach ($lines as $line) {
-                $item = $items->get($line['sku']);
+                $item = $items->get($line['sku'])->setRelation('client', $client);
+                $unitLine = $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units;
                 if (isset($line['reported_units'])) {
                     $lineNotes = 'Suma de ubicaciones del Word: '.number_format($line['units'], 0, ',', '.').' uds. Total impreso: '.number_format($line['reported_units'], 0, ',', '.').' uds; revisar discrepancia.';
                 } elseif (! empty($line['missing_lot_detail'])) {
@@ -87,14 +93,14 @@ class TiAutoWordDispatchImportService
 
                 $dispatch->lines()->create([
                     'item_id' => $item->id,
-                    'line_type' => 'pallet',
+                    'line_type' => $unitLine ? WmsLineType::UNIT : WmsLineType::PALLET,
                     'sku' => $item->sku,
                     'description' => $item->description,
                     'lot' => $line['lot'],
-                    'units_per_pallet' => $line['units'],
-                    'pallets' => 1,
+                    'units_per_pallet' => $unitLine ? 0 : $line['units'],
+                    'pallets' => $unitLine ? 0 : 1,
                     'requested_units' => $line['units'],
-                    'requested_pallets' => 1,
+                    'requested_pallets' => $unitLine ? 0 : 1,
                     'requested_peaks' => 0,
                     'loaded_pallets' => 0,
                     'loaded_partial_units' => 0,

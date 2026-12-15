@@ -414,7 +414,9 @@
                         <input type="hidden" name="lines[line_{{ $line->id }}][line_id]" value="{{ $line->id }}">
                         <input type="hidden" name="lines[line_{{ $line->id }}][item_id]" value="{{ $line->item_id }}">
                         <input type="hidden" name="lines[line_{{ $line->id }}][line_type]" value="{{ $line->lineType() }}">
-                        <input type="hidden" name="lines[line_{{ $line->id }}][stock_pallet_id]" value="{{ $line->stock_pallet_id }}">
+                        @if ($line->lineType() !== \App\Support\WmsLineType::UNIT)
+                            <input type="hidden" name="lines[line_{{ $line->id }}][stock_pallet_id]" value="{{ $line->stock_pallet_id }}">
+                        @endif
                         <input type="hidden" name="lines[line_{{ $line->id }}][stock_peak_index]" value="{{ $line->stock_peak_index }}">
                         <input type="hidden" name="lines[line_{{ $line->id }}][remove]" value="0" data-dispatch-remove-flag>
 
@@ -452,6 +454,18 @@
                             :codes="preg_split('/\s+/', trim((string) old('lines.line_'.$line->id.'.logistic_unit_codes', $line->allocations->flatMap(fn ($allocation) => $allocation->logistic_unit_codes ?? [])->implode(' '))), flags: PREG_SPLIT_NO_EMPTY)" />
 
                         <div class="wms-loading-row-fields">
+                            @if ($line->lineType() === \App\Support\WmsLineType::UNIT)
+                                <label class="auth-field">
+                                    <span>Partida de recogida</span>
+                                    <select name="lines[line_{{ $line->id }}][stock_pallet_id]" class="auth-input">
+                                        <option value="">Selecciona lote y ubicación</option>
+                                        @foreach ($unitStockOptionsByItem[$line->item_id] ?? [] as $batch)
+                                            @continue($batch->quantity_units <= 0 || ($line->lot && $line->lot !== \App\Support\Stock\LotNormalizer::NO_LOT && $line->lot !== $batch->lot))
+                                            <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            @endif
                             <label class="auth-field">
                                 <span>{{ match ($line->lineType()) {
                                     \App\Support\WmsLineType::UNIT => 'Unidades cargadas',
@@ -470,7 +484,7 @@
                                 >
                             </label>
 
-                            @if ($line->stockPallet?->serial_tracked)
+                            @if ($line->stockPallet?->serial_tracked || ($line->lineType() === \App\Support\WmsLineType::UNIT && collect($unitStockOptionsByItem[$line->item_id] ?? [])->contains('serial_tracked', true)))
                                 <label class="auth-field">
                                     <span>Números de serie (uno por línea)</span>
                                     <textarea class="auth-input" rows="3" name="lines[line_{{ $line->id }}][serial_numbers]">{{ old('lines.line_'.$line->id.'.serial_numbers', $line->allocations->flatMap(fn ($allocation) => $allocation->serial_numbers ?? [])->implode("\n")) }}</textarea>
@@ -555,6 +569,18 @@
                         </article>
 
                         <div class="wms-loading-row-fields">
+                            @if ($line->lineType() === \App\Support\WmsLineType::UNIT)
+                                <label class="auth-field">
+                                    <span>Partida de recogida</span>
+                                    <select name="lines[line_{{ $line->id }}][stock_pallet_id]" class="auth-input">
+                                        <option value="">Selecciona lote y ubicación</option>
+                                        @foreach ($unitStockOptionsByItem[$line->item_id] ?? [] as $batch)
+                                            @continue($batch->quantity_units <= 0 || ($line->lot && $line->lot !== \App\Support\Stock\LotNormalizer::NO_LOT && $line->lot !== $batch->lot))
+                                            <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            @endif
                             <label class="auth-field">
                                 <span data-dispatch-extra-quantity-label>{{ ($payload['line_type'] ?? 'pallet') === 'peak' ? 'Picos cargados' : 'Pallets cargados' }}</span>
                                 <input
