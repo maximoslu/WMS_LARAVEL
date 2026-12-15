@@ -17,3 +17,7 @@ El panel reutiliza U04.2 mediante `GET /gestion/tareas-operativas`, detalle y co
 ## Límite del contrato
 
 El terminal usa una sesión PDA separada del acceso administrativo. Un dispositivo aprovisionado pertenece a un cliente y una nave. La comprobación de PIN activa solo a su operario habilitado en esa pareja. La adquisición, renovación, confirmación y los recibos siguen el motor U04.2. Las confirmaciones físicas consumen comprobantes del flujo de origen; el terminal no crea movimientos ni concilia reservas. Reautenticar o reconectar requiere consultar el estado antes de continuar.
+
+## Control 2 · 15/12/2026 17:59 Madrid · Terminal e identidad en integración
+
+Contrato publicado en 40a52d7. El terminal usa vistas independientes, controles táctiles, captura exacta de código, recuperación y renovación U04.2. El subagente único de identidad entregó 1df553a con SQLite 5/122. Hilo 1 incorpora ese commit y conserva el aislamiento del acceso web. Siguiente acción: migración MySQL 33326, validar acciones HTTP del terminal, revisar el navegador a 390 px y ejecutar regresiones. Avance formal 22/91.

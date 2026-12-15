@@ -280,3 +280,7 @@ DEC-001. TRABAJO C:/DEV/WMS_LARAVEL_PORTATIL sigue en 39d4212 con seis cambios v
 DEC-002. Continuidad publicada en ambos planes, informe vivo, memoria, registro y resumen compartido. Siguiente acción exacta en CASA: hacer fetch preservando su checkout, cotejar 2fc3a60 / 85871771 y leer el control 4 de codex/ubika-u04-2 antes de cualquier nuevo encargo. Para un piloto, Administración revisa las habilitaciones y Almacén recorre toma, desconexión y comprobación física. Saldo no visible.
 
 U04.3 · 15/12/2026 17:51 Madrid · Administración / TRABAJO · Hilo 1. Control inicial y contrato publicados sobre 2fc3a60 / Forge 85871771. Worktree aislado. Avance 22/91. Primera acción: implementar identidad PIN y terminal usando el contrato U04.2.
+
+## Control 2 · 15/12/2026 17:59 Madrid · Terminal e identidad en integración
+
+Contrato publicado en 40a52d7. El terminal usa vistas independientes, controles táctiles, captura exacta de código, recuperación y renovación U04.2. El subagente único de identidad entregó 1df553a con SQLite 5/122. Hilo 1 incorpora ese commit y conserva el aislamiento del acceso web. Siguiente acción: migración MySQL 33326, validar acciones HTTP del terminal, revisar el navegador a 390 px y ejecutar regresiones. Avance formal 22/91.

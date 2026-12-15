@@ -100,17 +100,56 @@ final class TaskOrigin
                 return ['type' => 'inventory_check', 'id' => $location->id, 'actor_id' => $location->checked_by, 'at' => $location->checked_at->toJSON()];
             }
         } elseif ($step->kind === 'physical') {
-            $expected = $origin instanceof GoodsDispatch ? InventoryMovement::DISPATCH : InventoryMovement::RECEIPT;
-            $stockApplied = $origin->hasStockApplied();
-            $movement = $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
-                ->where('source_line_id', $step->source_ref)->where('movement_type', $expected)
-                ->where('units_delta', $origin instanceof GoodsDispatch ? '<' : '>', 0)->find($evidenceId);
-            if ($stockApplied && $movement) {
+            $movement = $origin->hasStockApplied() ? $this->physicalMovements($origin, $task, $step)->find($evidenceId) : null;
+            if ($movement) {
                 return ['type' => 'inventory_movement', 'id' => $movement->id, 'actor_id' => $movement->user_id, 'at' => $movement->effective_at?->toJSON()];
             }
         }
 
         $this->invalid('Se requiere un comprobante vigente del origen para este paso.');
+    }
+
+    public function terminalEvidence(Model $origin, OperationalTask $task, OperationalTaskStep $step): array
+    {
+        $this->validateStep($origin, $task, $step);
+        if ($step->kind === 'check') {
+            return [];
+        }
+
+        if ($step->kind === 'physical' && ! $origin instanceof StockInventorySession) {
+            if (! $origin->hasStockApplied()) {
+                return [];
+            }
+
+            return $this->physicalMovements($origin, $task, $step)->orderBy('id')->get()->map(fn (InventoryMovement $movement) => [
+                'id' => $movement->id,
+                'label' => implode(' · ', array_filter([$movement->lot, abs($movement->units_delta).' uds.'])),
+            ])->all();
+        }
+
+        $ids = $origin instanceof StockInventorySession
+            ? [$step->source_ref]
+            : StockReservationEvent::query()->where('goods_dispatch_id', $origin->id)->where('event', 'consumed')->pluck('id');
+        $options = [];
+        foreach ($ids as $id) {
+            try {
+                $proof = $this->evidence($origin, $task, $step, (int) $id);
+                $options[] = ['id' => $proof['id'], 'label' => ($origin instanceof StockInventorySession ? 'Comprobación #' : 'Reserva consumida #').$proof['id']];
+            } catch (ValidationException) {
+                continue;
+            }
+        }
+
+        return $options;
+    }
+
+    private function physicalMovements(Model $origin, OperationalTask $task, OperationalTaskStep $step): Builder
+    {
+        $dispatch = $origin instanceof GoodsDispatch;
+
+        return $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
+            ->where('source_line_id', $step->source_ref)->where('movement_type', $dispatch ? InventoryMovement::DISPATCH : InventoryMovement::RECEIPT)
+            ->where('units_delta', $dispatch ? '<' : '>', 0);
     }
 
     public function requireNoPhysicalResult(Model $origin, OperationalTask $task, OperationalTaskStep $step): void
