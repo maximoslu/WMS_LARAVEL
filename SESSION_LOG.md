@@ -7394,3 +7394,27 @@ Main 336a5b8 y Forge 85849208 verificados. Las 107 referencias P operan por unid
 
 Validación de pedidos por unidades finalizada en el worktree ciauto-pedidos. SQLite general 1.128 pruebas y 8.197 aserciones. MySQL 8.4 aislado 170 pruebas y 1.364 aserciones. El caso heredado cuya descripción excede la columna MySQL se ejecutó en SQLite. Vite compiló 69 módulos. En el portal local, PMBE0004ABF73 con dos partidas mostró una opción, admitió 1.800 unidades en una línea, guardó una edición a 1.750 y reabrió el borrador corregido a 1.800. La prueba automatizada cubrió Administración, portal, permisos y preparación parcial de 1.100 unidades de dos lotes. Se guardaron dos capturas del entorno ficticio.
 Primera acción pendiente: integrar en main si sigue en 336a5b8, cotejar el despliegue Forge y verificar buscador y validación en producción en solo lectura.
+
+## Control 17 · 15/12/2026 16:12 Madrid · Administración / TRABAJO
+
+Entrega de pedidos por unidades desplegada y verificada. GitHub [8366d3d](https://github.com/maximoslu/WMS_LARAVEL/commit/8366d3d5948435f08fcb3232efc9544983de26a1) en main. Forge [85861059](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85861059) figura Desplegado, con 69 módulos de Vite y sin migraciones pendientes. /up y /login HTTP 200 después de activar la release.
+
+La [comprobación productiva 15501003](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15501003) ejecutó una transacción MySQL de solo lectura y verificó PMBE0004ABF73: una opción, modalidad por unidades, excepción de TIAUTO activa y una línea válida de 1.800 unidades sin partida, lote ni errores. Los pedidos ficticios y la preparación parcial se probaron en bases locales aisladas. Sin pedidos ficticios en producción ni cambios en existencias o históricos.
+
+Suite SQLite 1.128 / 8.197, focalizada final 80 / 652, MySQL 8.4 aislado 170 / 1.364 y Vite 69 módulos. La prueba heredada con una descripción demasiado larga se ejecutó en SQLite. El navegador confirmó la legibilidad del desplegable y el guardado y reapertura de una sola línea en el portal. Capturas locales ciauto-buscador.jpg y ciauto-pedido.jpg en el directorio de visualizaciones de esta conversación.
+
+DEC-001. Cotejar equipo, carpeta, cambios pendientes, rama, HEAD, main y Forge. TRABAJO principal sigue en 39d4212 con sus cambios previos. U04.1 permanece en acdda6e.
+DEC-002. Continuidad publicada en codex/ciauto-pedidos, informe CiAuto, SESSION_LOG.md, memoria y resumen compartido. Primera acción para CASA o TRABAJO: consultar esta evidencia antes del primer pedido real por unidades que tramiten Administración o el cliente, y mantener el seguimiento del inventario físico y del permiso de déficit. La corrección técnica está cerrada.
+
+## Control 18 · 15/12/2026 16:24 Madrid · Administración / TRABAJO
+
+Ajuste final de ergonomía en main c7d2319. El diff de producción contiene el JavaScript, CSS y Blade del formulario compartido. Se comprobó creación y edición desde el portal y Administración, selección por ratón y Enter, valor inicial seleccionado, escritura directa de 1800, adición con Enter sin enviar el pedido y retorno del foco. El mensaje de búsqueda no queda visible tras una selección válida. Capturas locales de escritorio y edición a 390 px con datos ficticios. Suite general SQLite 1.128 / 8.197, focalizada 80 / 652 y Vite 69 módulos.
+
+Forge 85862990 inició el despliegue. Primera acción exacta: verificar activación, comprobar /up y /login y cotejar el JavaScript servido frente al generado por Forge. TRABAJO principal 39d4212 con sus pendientes preservados. U04.1 permanece en acdda6e.
+
+## Control 19 · 15/12/2026 16:26 Madrid · Cierre de ergonomía de pedidos
+
+GitHub [c7d2319](https://github.com/maximoslu/WMS_LARAVEL/commit/c7d2319e7be8da724a2106899c25ce451399df67) activo en main. Forge [85862990](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85862990) Desplegado, 69 módulos y ninguna migración pendiente. /up HTTP 200. /login carga app-C3uSKK5i.js, cuyo SHA-256 coincide con el build local. El JS y CSS de la release devuelven HTTP 200. El flujo interactivo se verificó en el entorno local con datos ficticios. Capturas ciauto-final-escritorio.jpg y ciauto-final-movil.jpg en las visualizaciones de esta conversación.
+
+DEC-001. Antes de trabajar, identificar el equipo y cotejar carpeta, rama, HEAD, main y Forge. Preservar el directorio principal de TRABAJO en 39d4212 con sus pendientes.
+DEC-002. Continuidad publicada en codex/ciauto-ergonomia, informe, memoria, registro y resumen compartido. Primera acción para CASA o TRABAJO: cotejar esta release cuando se revise el próximo pedido real. La corrección está cerrada y U04.1 permanece en acdda6e.

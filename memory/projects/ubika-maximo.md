@@ -196,3 +196,11 @@ resources/css/u01.css fija flex: 0 0 auto solo para métricas bajo 640px. Evita 
 ## 15/12/2026 · CiAuto · Conversión final y déficit temporal
 
 Main 336a5b8 y Forge 85849208 verificados. Las 107 referencias P operan por unidades. Conversión final conciliada y permiso exclusivo para TIAUTO. [Informe técnico](../../docs/research/CIAUTO_UNIDADES_2026-12-15.md).
+
+## 15/12/2026 · CiAuto · Pedidos por unidades
+
+Main 8366d3d, Forge 85861059, evidencia productiva 15501003. PMBE0004ABF73 devuelve una opción y acepta 1.800 unidades en una línea. La preparación distribuye la demanda entre lotes y registra parciales. Se conserva el permiso exclusivo de TIAUTO. [Informe técnico y relevo](../../docs/research/CIAUTO_UNIDADES_2026-12-15.md). U04.1 sigue en acdda6e.
+
+## 15/12/2026 · CiAuto · Ergonomía de pedidos
+
+Main c7d2319 y Forge 85862990 verificados. El formulario compartido permite seleccionar la cantidad inicial y añadir con Enter. [Cierre técnico](../../docs/research/CIAUTO_UNIDADES_2026-12-15.md). U04.1 permanece en acdda6e.
