@@ -195,7 +195,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
 
         /** @var StockLinePayloadResolver $resolver */
         $resolver = app(StockLinePayloadResolver::class);
-        $resolved = $resolver->resolve($this->effectiveClientId(), $this->input('lines', []), true, true);
+        $resolved = $resolver->resolve($this->effectiveClientId(), $this->input('lines', []), true, true, forOrder: true);
 
         $submittedLines = collect($this->input('lines', []))->values();
         $this->resolvedLines = collect($resolved['lines'])

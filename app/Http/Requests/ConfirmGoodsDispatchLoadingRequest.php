@@ -605,7 +605,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                 return null;
             }
 
-            $expectedLot = LotNormalizer::normalize($line->lot);
+            $expectedLot = LotNormalizer::normalize($line->sourceRequestLine ? $line->sourceRequestLine->lot : $line->lot);
             if ($stockPallet && $line->lineType() === WmsLineType::UNIT
                 && $expectedLot !== LotNormalizer::NO_LOT && $stockPallet->lot !== $expectedLot) {
                 $errors["lines.$rowKey.allocations.$allocationIndex.stock_pallet_id"] = 'La partida no coincide con el lote solicitado.';

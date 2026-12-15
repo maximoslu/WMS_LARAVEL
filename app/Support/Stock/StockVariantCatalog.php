@@ -18,7 +18,7 @@ class StockVariantCatalog
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function search(string $query, ?int $clientId = null, int $limit = 10, bool $activeOnly = true, bool $requireAvailableStock = false): array
+    public function search(string $query, ?int $clientId = null, int $limit = 10, bool $activeOnly = true, bool $requireAvailableStock = false, bool $forOrder = false): array
     {
         $normalizedQuery = trim($query);
         $lotQuery = LotNormalizer::isNoLotAlias($normalizedQuery)
@@ -75,7 +75,7 @@ class StockVariantCatalog
             ->each(fn (StockPallet $batch) => $batch->setRelation('item', $item)));
         $balances = $this->availability->forBatches($batches);
         $variants = $items
-            ->flatMap(fn (Item $item) => $this->variantsForItem($item, $balances, $requireAvailableStock))
+            ->flatMap(fn (Item $item) => $this->variantsForItem($item, $balances, $requireAvailableStock, $forOrder))
             ->values()
             ->all();
 
@@ -86,7 +86,7 @@ class StockVariantCatalog
      * @param  iterable<mixed, mixed>  $submittedLines
      * @return array<int, array<string, mixed>>
      */
-    public function hydrateSelections(iterable $submittedLines, ?int $clientId = null): array
+    public function hydrateSelections(iterable $submittedLines, ?int $clientId = null, bool $forOrder = false): array
     {
         $rows = collect($submittedLines)
             ->map(fn ($payload, $key) => is_array($payload)
@@ -142,7 +142,7 @@ class StockVariantCatalog
         $balances = $this->availability->forBatches($stockPallets);
 
         return $rows
-            ->map(function (array $payload) use ($items, $stockPallets, $balances): ?array {
+            ->map(function (array $payload) use ($items, $stockPallets, $balances, $forOrder): ?array {
                 $itemId = (int) ($payload['item_id'] ?? 0);
                 $item = $items->get($itemId);
 
@@ -168,7 +168,7 @@ class StockVariantCatalog
                 $balance = $balances->get($stockPalletId);
 
                 $variant = match (true) {
-                    $lineType === WmsLineType::UNIT => $this->buildUnitVariant($item, $stockPallet, $balance),
+                    $lineType === WmsLineType::UNIT => $this->buildUnitVariant($item, $stockPallet, $balance, $forOrder && $stockPalletId === null && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units),
                     $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0)), $balance),
                     $lineType === WmsLineType::PALLET && $stockPallet instanceof StockPallet => $this->buildPalletVariant($item, $stockPallet, $balance),
                     default => $this->buildFallbackVariant($item),
@@ -197,11 +197,19 @@ class StockVariantCatalog
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function variantsForItem(Item $item, Collection $balances, bool $requireAvailableStock): array
+    private function variantsForItem(Item $item, Collection $balances, bool $requireAvailableStock, bool $forOrder): array
     {
         $variants = collect();
         $mode = $item->effectiveMerchandiseManagementMode();
         $allowDeficit = $mode !== MerchandiseManagementMode::Pallets && $item->client->allowsUnitStockDeficit();
+        if ($forOrder && $mode === MerchandiseManagementMode::Units) {
+            $available = $item->stockPallets->sum(fn (StockPallet $batch) => $balances[$batch->id]['available']);
+
+            return $requireAvailableStock && ! $allowDeficit && $available <= 0
+                ? []
+                : [$this->buildUnitVariant($item, balance: ['available' => $available], orderDemand: true)];
+        }
+
         $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => ($this->batchHasAvailableVariants($stockPallet)
             || ($mode !== MerchandiseManagementMode::Pallets && (int) $stockPallet->quantity_units > 0))
             && (! $requireAvailableStock || $balances[$stockPallet->id]['available'] > 0));
@@ -388,7 +396,7 @@ class StockVariantCatalog
         ];
     }
 
-    private function buildUnitVariant(Item $item, ?StockPallet $batch = null, ?array $balance = null): array
+    private function buildUnitVariant(Item $item, ?StockPallet $batch = null, ?array $balance = null, bool $orderDemand = false): array
     {
         $key = implode(':', [WmsLineType::UNIT, $item->id, $batch?->id ?? 'catalog']);
         $available = $balance['available'] ?? null;
@@ -400,16 +408,17 @@ class StockVariantCatalog
             'variant_key' => $key,
             'id' => $key,
             'line_type' => WmsLineType::UNIT,
+            'order_demand' => $orderDemand,
             'line_type_label' => WmsLineType::label(WmsLineType::UNIT),
             'stock_pallet_id' => $batch?->id,
-            'lot' => $lot,
+            'lot' => $orderDemand ? null : $lot,
             'location_text' => $location,
             'serial_tracked' => (bool) $batch?->serial_tracked,
             'units_per_pallet' => 0,
             'available_units' => $available,
             'reserved_units' => $balance['reserved'] ?? null,
             'quantity_max' => $allowDeficit ? null : $available,
-            'summary' => 'Unidades · lote '.$lot,
+            'summary' => $orderDemand ? 'Unidades por referencia' : 'Unidades · lote '.$lot,
             'allows_stock_deficit' => $allowDeficit,
             'meta' => $this->metaString([
                 $available === null ? null : number_format($available, 0, ',', '.').' uds disponibles',

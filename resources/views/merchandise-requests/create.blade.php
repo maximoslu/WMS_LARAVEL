@@ -198,10 +198,11 @@
                         <span><strong data-request-summary-lines>0</strong> líneas</span>
                         <span><strong data-request-summary-pallets>0</strong> pallets</span>
                         <span><strong data-request-summary-peaks>0</strong> picos</span>
+                        <span hidden><strong data-request-summary-units>0</strong> unidades</span>
                     </div>
                 </div>
 
-                <div @class(['merchandise-request-line-table-head', 'merchandise-request-line-table-head--required' => $allowRequiredUnits]) aria-hidden="true">
+                <div @class(['merchandise-request-line-table-head', 'merchandise-request-line-table-head--required' => $allowRequiredUnits]) aria-hidden="true" data-request-line-head>
                     <span>Línea</span>
                     <span>Referencia</span>
                     <span>Pallets</span>

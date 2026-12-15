@@ -95,3 +95,7 @@ Primera acción para CASA o TRABAJO: cotejar el SHA activo y conservar la excepc
 ## Control 14 · Pedidos por unidades · Administración / TRABAJO
 
 Main 336a5b8 y Forge 85849208 cotejados. Rama aislada codex/ciauto-pedidos. Primera acción: separar demanda de pedido y asignación de preparación, conservando el flujo de palés.
+
+## Control 15 · Pedidos por unidades · TRABAJO
+
+PMBE0004ABF73 se guarda en una línea de 1.800 unidades desde el portal y se edita en Administración. Preparación ficticia de dos lotes y expedición parcial verificadas. Primera acción: ejecutar regresiones, build y revisión visual, y desplegar solo si pasan.

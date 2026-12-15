@@ -174,7 +174,7 @@ class MerchandiseRequestController extends Controller
                 ->where('active', true)
                 ->exists(),
             'selectedItems' => $selectedClient instanceof Client
-                ? $variantCatalog->hydrateSelections(old('lines', old('quantities', [])), (int) $selectedClient->id)
+                ? $variantCatalog->hydrateSelections(old('lines', old('quantities', [])), (int) $selectedClient->id, forOrder: true)
                 : [],
             'client' => $selectedClient,
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
@@ -220,7 +220,7 @@ class MerchandiseRequestController extends Controller
         }
 
         return response()->json([
-            'data' => $variantCatalog->search($search, $clientId, 15, true, true),
+            'data' => $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
@@ -325,7 +325,8 @@ class MerchandiseRequestController extends Controller
                 ->exists(),
             'selectedItems' => $variantCatalog->hydrateSelections(
                 old('lines', $this->linePayloadForBuilder($merchandiseRequest)),
-                (int) $merchandiseRequest->client_id
+                (int) $merchandiseRequest->client_id,
+                forOrder: true,
             ),
             'client' => $client,
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
@@ -501,7 +502,7 @@ class MerchandiseRequestController extends Controller
             'batchAvailability' => app(StockAvailability::class)->forBatches($batches),
             'canEditDraft' => $canEditDraft,
             'selectedItems' => $canAddInternalLine
-                ? app(StockVariantCatalog::class)->hydrateSelections(old('lines', []), (int) $merchandiseRequest->client_id)
+                ? app(StockVariantCatalog::class)->hydrateSelections(old('lines', []), (int) $merchandiseRequest->client_id, forOrder: true)
                 : [],
             'searchEndpoint' => route('merchandise-requests.items.search'),
             'navigationSections' => WmsNavigation::sectionsForUser($user),

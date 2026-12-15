@@ -338,7 +338,7 @@
                     }
                 @endphp
 
-                <article class="warehouse-prep-line wms-load-line" data-prep-line data-requested-units="{{ $requestedUnits }}" data-required-units="{{ $requiredUnits ?? '' }}" data-served-units="{{ $servedUnits }}" data-requested-pallets="{{ $requestedPallets }}" data-served-pallets="{{ $servedPallets }}" data-requested-peaks="{{ $requestedPeaks }}" data-served-peaks="{{ $servedPeaks }}" data-served-picking-locations='@js($servedPickingLocationLabels->all())'>
+                <article class="warehouse-prep-line wms-load-line" data-prep-line data-line-type="{{ $dispatchLine?->lineType() ?? $line->lineType() }}" data-requested-units="{{ $requestedUnits }}" data-required-units="{{ $requiredUnits ?? '' }}" data-served-units="{{ $servedUnits }}" data-requested-pallets="{{ $requestedPallets }}" data-served-pallets="{{ $servedPallets }}" data-requested-peaks="{{ $requestedPeaks }}" data-served-peaks="{{ $servedPeaks }}" data-served-picking-locations='@js($servedPickingLocationLabels->all())'>
                     <header class="warehouse-prep-line-head">
                         <div>
                             <strong>{{ $line->item?->sku ?? 'Artículo eliminado' }}</strong>

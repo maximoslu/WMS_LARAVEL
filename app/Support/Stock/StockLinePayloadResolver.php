@@ -31,7 +31,7 @@ class StockLinePayloadResolver
      *     errors: array<string, string>
      * }
      */
-    public function resolve(int $clientId, iterable $submittedLines, bool $activeOnly = true, bool $requireAvailableStock = false): array
+    public function resolve(int $clientId, iterable $submittedLines, bool $activeOnly = true, bool $requireAvailableStock = false, bool $forOrder = false): array
     {
         $rows = collect($submittedLines)
             ->map(fn ($payload, $key) => [
@@ -102,6 +102,7 @@ class StockLinePayloadResolver
             ->whereIn('item_id', $itemIds)
             ->orderByDesc('received_at')
             ->get()
+            ->each(fn (StockPallet $batch) => $batch->setRelation('item', $items->get($batch->item_id)))
             ->groupBy('item_id');
 
         $resolvedLines = [];
@@ -110,8 +111,11 @@ class StockLinePayloadResolver
         $requestedPeaksByStock = [];
         $requestedUnitsByStock = [];
         $unitBalances = app(StockAvailability::class)->forBatches(
-            $stockPallets->filter(fn (StockPallet $batch) => $items->get($batch->item_id)?->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets),
+            $forOrder ? $availablePalletsByItem->flatten(1) : $stockPallets->filter(
+                fn (StockPallet $batch) => $items->get($batch->item_id)?->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets,
+            ),
         );
+        $requestedByArticle = [];
 
         foreach ($positiveRows as $row) {
             $payload = $row['payload'];
@@ -147,6 +151,8 @@ class StockLinePayloadResolver
 
             $allowDeficit = $lineType === WmsLineType::UNIT && $item->client->allowsUnitStockDeficit();
             $stockPallet = $stockPalletId !== null ? $stockPallets->get($stockPalletId) : null;
+            $unitDemand = $forOrder && $lineType === WmsLineType::UNIT
+                && $mode === MerchandiseManagementMode::Units && $stockPalletId === null;
 
             if ($requireAvailableStock && $stockPalletId === null && $lineType === WmsLineType::PALLET) {
                 $stockPallet = $availablePalletsByItem
@@ -157,7 +163,7 @@ class StockLinePayloadResolver
                 $stockPalletId = $stockPallet?->id;
             }
 
-            if ($requireAvailableStock && ! $allowDeficit && ! $stockPallet instanceof StockPallet) {
+            if ($requireAvailableStock && ! $allowDeficit && ! $unitDemand && ! $stockPallet instanceof StockPallet) {
                 $errors["lines.$rowKey.stock_pallet_id"] = 'La referencia seleccionada no tiene stock disponible para este cliente.';
 
                 continue;
@@ -177,13 +183,30 @@ class StockLinePayloadResolver
 
             if ($lineType === WmsLineType::UNIT) {
                 $totalRequested = ($requestedUnitsByStock[$stockPalletId] ?? 0) + $quantity;
-                if ($requireAvailableStock && ! $allowDeficit && $totalRequested > ($unitBalances->get($stockPalletId)['available'] ?? 0)) {
+                $available = $unitDemand
+                    ? $availablePalletsByItem->get($item->id, collect())->sum(fn (StockPallet $batch) => $unitBalances[$batch->id]['available'])
+                    : ($unitBalances->get($stockPalletId)['available'] ?? 0);
+                if ($unitDemand && $quantity > 4294967295) {
+                    $errors["lines.$rowKey.quantity"] = 'La cantidad supera el máximo de unidades por línea.';
+
+                    continue;
+                }
+                if ($unitDemand && isset($requestedByArticle[$item->id])) {
+                    $errors["lines.$rowKey.quantity"] = 'Agrupa las unidades de la referencia en una sola línea.';
+
+                    continue;
+                }
+                if ($requireAvailableStock && ! $allowDeficit && ($unitDemand ? $quantity : $totalRequested) > $available) {
                     $errors["lines.$rowKey.quantity"] = 'Las unidades solicitadas superan la disponibilidad de esta partida.';
 
                     continue;
                 }
 
-                $requestedUnitsByStock[$stockPalletId] = $totalRequested;
+                if ($unitDemand) {
+                    $requestedByArticle[$item->id] = true;
+                } else {
+                    $requestedUnitsByStock[$stockPalletId] = $totalRequested;
+                }
                 $resolvedLines[] = [
                     'item_id' => $item->id,
                     'sku' => $item->sku,

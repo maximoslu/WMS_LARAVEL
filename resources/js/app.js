@@ -221,7 +221,7 @@ const renderVariantPreview = (item, quantity = null) => {
     const quantityMarkup = Number.isFinite(quantity) && quantity > 0
         ? `<span>${escapeHtml(formatRequestedQuantity(item, quantity))}</span>`
         : '';
-    const lotMarkup = item.lot ? `<span>Lote ${escapeHtml(item.lot)}</span>` : '<span>NO LOTE</span>';
+    const lotMarkup = item.order_demand ? '' : item.lot ? `<span>Lote ${escapeHtml(item.lot)}</span>` : '<span>NO LOTE</span>';
     const locationMarkup = item.location_text ? `<span>Ubicación ${escapeHtml(item.location_text)}</span>` : '';
     const availability = item.line_type === 'peak'
         ? `Pico ${escapeHtml(item.stock_peak_index ?? '')} · ${escapeHtml(formatVariantUnits(item))}`
@@ -258,7 +258,7 @@ const renderVariantAutocompleteOption = (item) => {
             : item.line_type === 'unit'
                 ? (item.available_units == null ? 'Cantidad por unidades' : `${formatNumber.format(item.available_units)} unidades disponibles`)
                 : 'Pallet genérico';
-    const secondary = [
+    const secondary = item.order_demand ? '' : [
         item.lot ? `Lote ${item.lot}` : 'NO LOTE',
         formatVariantUnits(item),
         item.available_peaks ? `${formatNumber.format(item.available_peaks)} picos` : null,
@@ -273,7 +273,7 @@ const renderVariantAutocompleteOption = (item) => {
             </div>
             <p>${escapeHtml(item.description ?? '')}</p>
             <small>${escapeHtml(availability)}</small>
-            <small>${escapeHtml(secondary)}</small>
+            ${secondary.length ? `<small>${escapeHtml(secondary)}</small>` : ''}
         </div>
     `;
 };
@@ -786,6 +786,8 @@ const setupMerchandiseRequestBuilder = () => {
     const summaryLines = form.querySelector('[data-request-summary-lines]');
     const summaryPallets = form.querySelector('[data-request-summary-pallets]');
     const summaryPeaks = form.querySelector('[data-request-summary-peaks]');
+    const summaryUnits = form.querySelector('[data-request-summary-units]');
+    const lineHead = form.querySelector('[data-request-line-head]');
     const hiddenInputs = form.querySelector('[data-request-hidden-inputs]');
     const feedback = form.querySelector('[data-request-search-feedback]');
     const quantityInput = form.querySelector('[data-request-picker-quantity]');
@@ -828,7 +830,9 @@ const setupMerchandiseRequestBuilder = () => {
     };
 
     const updatePickerForItem = (item) => {
-        quantityLabelNode.textContent = quantityFieldLabel(item?.line_type ?? 'pallet');
+        quantityLabelNode.textContent = item?.line_type === 'unit' ? 'Cantidad solicitada (unidades)' : quantityFieldLabel(item?.line_type ?? 'pallet');
+        quantityInput.type = item?.line_type === 'unit' ? 'text' : 'number';
+        quantityInput.inputMode = 'numeric';
 
         if (!item) {
             quantityInput.value = '1';
@@ -854,6 +858,17 @@ const setupMerchandiseRequestBuilder = () => {
         summaryLines.textContent = formatNumber.format(selected.length);
         summaryPallets.textContent = formatNumber.format(totalPallets);
         summaryPeaks.textContent = formatNumber.format(totalPeaks);
+        const unitLines = selected.filter((line) => line.line_type === 'unit');
+        const unitsOnly = selected.length > 0 && unitLines.length === selected.length;
+        summaryPallets.parentElement.hidden = unitsOnly;
+        summaryPeaks.parentElement.hidden = unitsOnly;
+        if (summaryUnits) {
+            summaryUnits.textContent = formatNumber.format(unitLines.reduce((total, line) => total + line.selected_quantity, 0));
+            summaryUnits.parentElement.hidden = unitLines.length === 0;
+        }
+        if (lineHead) {
+            lineHead.classList.toggle('has-unit-lines', unitLines.length > 0);
+        }
         summaryEmpty.hidden = selected.length > 0;
         submitButton.disabled = selected.length === 0;
         syncHiddenInputs();
@@ -879,12 +894,12 @@ const setupMerchandiseRequestBuilder = () => {
             ` : '';
 
             return `
-            <article class="merchandise-request-line-row${allowRequiredUnits ? ' merchandise-request-line-row--required' : ''}">
+            <article class="merchandise-request-line-row${allowRequiredUnits ? ' merchandise-request-line-row--required' : ''}${usesUnits ? ' merchandise-request-line-row--units' : ''}">
                 <span class="merchandise-request-line-number">Línea ${index + 1}</span>
                 <div class="merchandise-request-line-ref">
                     <strong>${escapeHtml(line.sku)}</strong>
                     <span>${escapeHtml(line.description)}</span>
-                    <small>${escapeHtml(formatVariantUnits(line))} · ${escapeHtml(line.lot ? `Lote ${line.lot}` : 'NO LOTE')}${escapeHtml(location)}</small>
+                    <small>${escapeHtml(formatVariantUnits(line))}${line.order_demand ? '' : ` · ${escapeHtml(line.lot ? `Lote ${line.lot}` : 'NO LOTE')}${escapeHtml(location)}`}</small>
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
                     <span>${usesUnits ? 'Unidades' : 'Pallets'}</span>
@@ -941,8 +956,10 @@ const setupMerchandiseRequestBuilder = () => {
     });
 
     addButton.addEventListener('click', () => {
-        const quantity = parsePositiveInteger(quantityInput.value);
         const item = cache.get(selectedItemKey);
+        const quantity = quantityInput.type === 'text'
+            ? parsePositiveInteger(quantityInput.value.trim().replace(/^(\d{1,3}(?:\.\d{3})+)$/, (_, grouped) => grouped.replaceAll('.', '')))
+            : parsePositiveInteger(quantityInput.value);
 
         if (!item || !Number.isFinite(quantity) || quantity <= 0) {
             setFeedback('Selecciona una referencia y una cantidad mayor que cero.', 'error');
@@ -2391,9 +2408,17 @@ const setupWarehouseRequestAllocations = () => {
         const requestedUnits = Number.parseInt(totalUnitsField?.value ?? '', 10);
 
         if (!totalUnitsField || !loadedPalletsField || !manualPartialUnitsField
-            || !Number.isFinite(requestedUnits) || requestedUnits < 0 || unitsPerPallet <= 0) {
+            || !Number.isFinite(requestedUnits) || requestedUnits < 0) {
             return;
         }
+
+        if (assignment.closest('[data-prep-line]')?.dataset.lineType === 'unit') {
+            loadedPalletsField.value = '0';
+            manualPartialUnitsField.value = String(Math.max(0, requestedUnits - selectedPeakUnitsForAssignment(assignment)));
+            return;
+        }
+
+        if (unitsPerPallet <= 0) return;
 
         let selectedPeakUnits = selectedPeakUnitsForAssignment(assignment);
 
