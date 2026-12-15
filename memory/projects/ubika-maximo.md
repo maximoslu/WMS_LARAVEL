@@ -265,3 +265,7 @@ SQLite general OK (1142 tests, 8492 assertions). MySQL 8.4.13 OK (408 tests, 334
 | AC-U042-14 | TI-AUTOMOTIVE de laboratorio: 1.800 solicitadas, 1.100 expedidas de dos lotes, 700 pendientes, reconexión al siguiente paso, relevo y cierre con dos movimientos y sin duplicados. |
 
 Primera acción pendiente: supervisar la release automática, confirmar SHA y migración, comprobar rutas y roles, worker, cola, scheduler, salud y acceso. Verificar en solo lectura el pedido unitario y la ausencia de pilotos.
+
+## Incidencia prioritaria Hilo 4 · 15/12/2026
+
+Carga por unidades de TI-AUTOMOTIVE sobre 2fc3a60 / Forge 85871771. Consultar [registro y relevo](../../docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md) y el expediente de coordinación antes de promover U04.3.
