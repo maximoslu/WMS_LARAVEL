@@ -384,14 +384,19 @@
         <div class="wms-section-head">
             <div>
                 <strong>Carga real</strong>
-                <p class="merchandise-request-summary-copy">{{ $canCorrectSentDispatch ? 'Correccion de albaran: ajusta la cantidad real que salio. El pedido original no se modifica.' : 'Aquí puedes ajustar cantidades, eliminar líneas extra, añadir sustituciones y registrar si algo sale como pallet o como pico.' }}</p>
+                <p class="merchandise-request-summary-copy">{{ $canCorrectSentDispatch ? 'Correccion de albaran: ajusta la cantidad real que salio. El pedido original no se modifica.' : 'Aquí puedes ajustar cantidades, eliminar líneas extra, añadir sustituciones y registrar la carga por unidades, palés o picos.' }}</p>
             </div>
             <span class="ops-status">{{ $dispatch->hasConfirmedLoading() ? 'Confirmada' : 'Pendiente' }}</span>
         </div>
 
         <div class="dispatch-inline-help">
-            Solicitado: {{ number_format($requestedPallets, 0, ',', '.') }} pallets y {{ number_format($requestedPeaks, 0, ',', '.') }} picos.
-            Cargado: {{ number_format($loadedPallets, 0, ',', '.') }} pallets y {{ number_format($loadedPeaks, 0, ',', '.') }} picos.
+            @if ($dispatch->lines->contains('line_type', \App\Support\WmsLineType::UNIT))
+                Solicitado: {{ number_format($requestedUnits, 0, ',', '.') }} unidades.
+                Cargado: {{ number_format($loadedUnits, 0, ',', '.') }} unidades.
+            @else
+                Solicitado: {{ number_format($requestedPallets, 0, ',', '.') }} pallets y {{ number_format($requestedPeaks, 0, ',', '.') }} picos.
+                Cargado: {{ number_format($loadedPallets, 0, ',', '.') }} pallets y {{ number_format($loadedPeaks, 0, ',', '.') }} picos.
+            @endif
             {{ $dispatch->hasLoadingDifferences() ? 'Hay diferencias entre lo pedido y la carga real.' : 'No hay diferencias registradas por ahora.' }}
         </div>
 
@@ -569,18 +574,6 @@
                         </article>
 
                         <div class="wms-loading-row-fields">
-                            @if ($line->lineType() === \App\Support\WmsLineType::UNIT)
-                                <label class="auth-field">
-                                    <span>Partida de recogida</span>
-                                    <select name="lines[line_{{ $line->id }}][stock_pallet_id]" class="auth-input">
-                                        <option value="">Selecciona lote y ubicación</option>
-                                        @foreach ($unitStockOptionsByItem[$line->item_id] ?? [] as $batch)
-                                            @continue($batch->quantity_units <= 0 || ($line->lot && $line->lot !== \App\Support\Stock\LotNormalizer::NO_LOT && $line->lot !== $batch->lot))
-                                            <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>
-                                        @endforeach
-                                    </select>
-                                </label>
-                            @endif
                             <label class="auth-field">
                                 <span data-dispatch-extra-quantity-label>{{ ($payload['line_type'] ?? 'pallet') === 'peak' ? 'Picos cargados' : 'Pallets cargados' }}</span>
                                 <input
