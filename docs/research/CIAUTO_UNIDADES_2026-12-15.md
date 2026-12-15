@@ -77,3 +77,7 @@ Segunda intervención autorizada. Main y Forge cotejados en 45ff3c1. Rama codex/
 ## Control 11 · TRABAJO
 
 Excepción temporal y conversión aditiva terminadas en desarrollo. SQLite focalizado 3 / 36. Primera acción: ejecutar suite general, MySQL, concurrencia y Vite, y cotejar la simulación antes de convertir. Producción sin cambios.
+
+## Control 12 · 15/12/2026 14:30 Madrid · Administración / TRABAJO
+
+Rama de desarrollo e9532dd. MySQL 8.4 aislado pasó 106 pruebas y 865 aserciones. Se excluyó el caso heredado cuya descripción excede la columna MySQL y que sí ejecuta SQLite. Dos procesos de salida concurrentes y un reintento sobre el mismo stock ficticio dejaron saldo -3 con delta -8. Vite compiló 69 módulos. Suite general SQLite en curso tras preparar el manifiesto. Main y Forge siguen en 45ff3c1 / 85846818. Primera acción exacta: verificar el resultado SQLite, publicar y cotejar el despliegue. Simular con --include-deficits y ejecutar con la huella en mantenimiento breve. Mantener todos los negativos y conciliar ocupación y exclusiones.
