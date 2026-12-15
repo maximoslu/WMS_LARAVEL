@@ -43,3 +43,9 @@ Copia predespliegue verificada en Forge mediante 15495671 y 15495706. El gzip re
 ## Control 7 · 15/12/2026 14:08 12a15ri15 · Administración / TRABAJO
 
 Revisión de los importadores específicos de TI Auto. El Excel de entradas conserva las capacidades y cantidades físicas informadas por el documento. El Word de salidas ahora crea líneas por unidades en las referencias configuradas y habilita la elección de partida por lote y ubicación. Los albaranes y PDF de preparación muestran las unidades sin etiquetarlas como pico. Se comprobó el recorrido focalizado en SQLite. El resto de referencias conserva el comportamiento histórico. Primera acción exacta: ejecutar las pruebas de la nueva revisión y cotejar la rama y Forge antes de integrar la intervención.
+
+## Control 8 · 15/12/2026 14:14 12a15ri15 · Administración / TRABAJO
+
+Main y SHA activo 45ff3c1b85bcbfd51014aaf2c9ad1d75954ea7db. Forge 85846818 terminó y activó el mismo SHA. Las dos migraciones aparecen ejecutadas en el lote 60. /up y /login HTTP 200. Suite general SQLite 1.124 / 8.121, MySQL 306 / 2.344, regresión visual posterior 89 / 765 y Vite 69 módulos.
+
+La simulación de solo lectura 15496168 acredita las partidas compatibles y detecta composición contradictoria en parte del alcance. Aplicar solo al subconjunto conciliado. Se aíslan los artículos con alguna partida contradictoria para conservar una sola modalidad por referencia. La copia privada previa está verificada y la conversión conserva una copia del plan exacto. Primera acción exacta: cotejar el desglose productivo, activar mantenimiento solo durante la operación, ejecutar con huella de simulación y verificar salud, saldos y exclusiones tras salir del mantenimiento. No repetir el despliegue. U04.1 permanece en acdda6e.
