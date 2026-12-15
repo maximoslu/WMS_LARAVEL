@@ -49,3 +49,23 @@ Revisión de los importadores específicos de TI Auto. El Excel de entradas cons
 Main y SHA activo 45ff3c1b85bcbfd51014aaf2c9ad1d75954ea7db. Forge 85846818 terminó y activó el mismo SHA. Las dos migraciones aparecen ejecutadas en el lote 60. /up y /login HTTP 200. Suite general SQLite 1.124 / 8.121, MySQL 306 / 2.344, regresión visual posterior 89 / 765 y Vite 69 módulos.
 
 La simulación de solo lectura 15496168 acredita las partidas compatibles y detecta composición contradictoria en parte del alcance. Aplicar solo al subconjunto conciliado. Se aíslan los artículos con alguna partida contradictoria para conservar una sola modalidad por referencia. La copia privada previa está verificada y la conversión conserva una copia del plan exacto. Primera acción exacta: cotejar el desglose productivo, activar mantenimiento solo durante la operación, ejecutar con huella de simulación y verificar salud, saldos y exclusiones tras salir del mantenimiento. No repetir el despliegue. U04.1 permanece en acdda6e.
+
+## Control 9 · 15/12/2026 14:19 12a15ri15 · Administración / TRABAJO
+
+Cierre técnico de la parte conciliada. Main y Forge en 45ff3c1b85bcbfd51014aaf2c9ad1d75954ea7db. Forge [85846818](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85846818), migraciones lote 60 y salud y acceso HTTP 200 al salir de mantenimiento. U04.1 permanece publicada en acdda6e. Sin cambios en la carpeta principal de TRABAJO.
+
+La [simulación 15496168](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15496168) y la [conversión 15496314](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15496314) documentan el alcance, el saldo, la ocupación, las operaciones abiertas, las partidas excluidas, la huella de la copia y la coincidencia del catálogo y stock fuera del alcance. La conversión terminó con variación física cero. Quedaron en operativa histórica las referencias que contienen al menos una partida con saldo negativo. La copia previa se verificó en 15495706. La huella de la copia transaccional se cotejó en 15496487. La verificación productiva posterior confirmó una variante disponible por unidad y resolvió una solicitud de una unidad con cero errores, en solo lectura.
+
+Validación técnica de Administración: ficha, permisos, auditoría y excepciones. Validación técnica de Almacén: entrada, búsqueda, preparación, expedición parcial y reubicación con datos ficticios. La comprobación de catálogo real se ejecutó en solo lectura. Queda la aceptación funcional con una operación real por los responsables.
+
+## Registro de incidencias y mejoras
+
+**CIAUTO-UNIDADES** · Prioritaria · Administración y Almacén. Mejora implantada en producción para el alcance conciliado. Incidencia pendiente: partidas con saldo negativo en referencias P. Se conservó su operativa histórica por referencia completa. Almacén y Administración deben conciliar dichas partidas contra su documentación y saldo lógico antes de una nueva simulación. Evidencia y detalle restringidos a Forge. Sin cambios en el cómputo de las 91 tareas Ubika.
+
+## Prompt de continuidad
+
+DEC-001. Identifica CASA o TRABAJO y el origen del worktree. Lee AGENTS.md, memoria y relevo. Comprueba carpeta, estado, rama, HEAD, remoto y SHA activo en Forge. Mantén los cambios previos de TRABAJO y U04.1 en su rama.
+
+DEC-002. Publica el punto de control en la rama de desarrollo y actualiza informe, registro, memoria y resumen compartido. Prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 % cuando el saldo esté visible. Conserva cualquier cambio ajeno y las pruebas ya acreditadas.
+
+Primera acción exacta. Consultar el control 9 y el comando 15496314. Conciliar las referencias P excluidas con Almacén y dejar constancia de la primera operación real por unidades. No repetir la conversión ya aplicada ni activar automáticamente U04.1. Si existe un nuevo encargo de Dirección, partir del main desplegado y repasar el relevo de acdda6e.
