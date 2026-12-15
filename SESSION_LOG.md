@@ -7468,3 +7468,5 @@ Primera acción pendiente: supervisar la release automática, confirmar SHA y mi
 # U04.6 · Preparación del panel de turno — Hilo 3
 
 Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 85871771. TRABAJO / Administración. Avance 22/91. Véase [informe de preparación](docs/research/UBIKA_U04_6_PANEL_TURNO.md).
+
+15/12/2026 17:56 Madrid. Panel U04.6: consultas aisladas y laboratorio SQLite/MySQL operativo. Pendientes integración de vista y pruebas focalizadas. Véase control 2 del informe de preparación.
