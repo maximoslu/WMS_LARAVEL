@@ -50,11 +50,15 @@ final class TaskAccess
             && $this->allows($actor, (int) $task->client_id, (int) $task->warehouse_id, $lock), 404);
     }
 
-    public function visible(User $actor): Builder
+    public function visible(User $actor, bool $available = false): Builder
     {
         return OperationalTask::query()
             ->when($actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
-            ->when(! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id))
+            ->when($available, fn (Builder $query) => $query->where('status', '<>', OperationalTask::CLOSED)
+                ->where(fn (Builder $owner) => $owner->where('assignee_id', $actor->id)
+                    ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
+                ->where(fn (Builder $lease) => $lease->whereNull('assignment_expires_at')->orWhere('assignment_expires_at', '<=', now())))
+            ->when(! $available && ! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id))
             ->when(! $actor->isSuperAdmin(), fn (Builder $query) => $query->whereExists(fn ($scopes) => $scopes
                 ->selectRaw('1')->from('operational_task_scopes')->where('user_id', $actor->id)->where('enabled', true)
                 ->whereColumn('client_id', 'operational_tasks.client_id')->whereColumn('warehouse_id', 'operational_tasks.warehouse_id')))

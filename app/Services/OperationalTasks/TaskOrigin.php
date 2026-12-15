@@ -113,6 +113,17 @@ final class TaskOrigin
         $this->invalid('Se requiere un comprobante vigente del origen para este paso.');
     }
 
+    public function requireNoPhysicalResult(Model $origin, OperationalTask $task, OperationalTaskStep $step): void
+    {
+        $this->validateStep($origin, $task, $step);
+        $evidence = $origin instanceof StockInventorySession
+            ? $this->inventoryLocations($origin, $task)->whereKey($step->source_ref)->whereNotNull('checked_at')->lockForUpdate()->first(['id'])
+            : $this->movements($origin, $task)->where('source_line_id', $step->source_ref)->lockForUpdate()->first(['id']);
+        if ($evidence !== null) {
+            $this->invalid('El origen ya registra trabajo físico. Comprueba su evidencia antes de autorizar una repetición.');
+        }
+    }
+
     private function inventoryLocations(StockInventorySession $origin, OperationalTask $task): HasMany
     {
         return $origin->locations()->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id);

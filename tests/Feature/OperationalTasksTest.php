@@ -54,7 +54,7 @@ class OperationalTasksTest extends TestCase
         $this->withoutVite();
         $this->seed(RoleSeeder::class);
         $this->client = Client::factory()->create();
-        $this->warehouse = Warehouse::factory()->for($this->client)->create();
+        $this->warehouse = Warehouse::factory()->for($this->client)->create(['code' => 'TAREA-MAIN']);
         $this->admin = $this->user(Role::ADMINISTRACION);
         $this->operator = $this->user(Role::ALMACEN);
         $this->replacement = $this->user(Role::ALMACEN);
@@ -85,7 +85,7 @@ class OperationalTasksTest extends TestCase
         $task = $this->newTask($dispatch);
         $foreign = Client::factory()->create();
         $shared = Warehouse::factory()->create(['client_id' => null]);
-        $otherNave = Warehouse::factory()->for($this->client)->create();
+        $otherNave = Warehouse::factory()->for($this->client)->create(['code' => 'TAREA-OTHER']);
         $foreignNave = Warehouse::factory()->for($foreign)->create();
         $super = $this->user(Role::SUPERADMIN);
         $foreignAdmin = $this->user(Role::ADMINISTRACION, $foreign);
@@ -166,8 +166,10 @@ class OperationalTasksTest extends TestCase
         $proof = $first->fresh()->getRawOriginal();
         $this->command($this->operator, $task, 'pause', ['reason' => 'Fin de turno'])->assertOk();
         $this->command($this->admin, $task, 'reassign', ['reason' => 'Relevo', 'assignee_id' => $this->replacement->id])->assertOk();
+        $this->acquire($this->replacement, $task);
         $this->command($this->replacement, $task, 'release', ['reason' => 'Pausa de recursos'])->assertOk();
         $this->command($this->admin, $task, 'assign', ['assignee_id' => $this->replacement->id])->assertOk();
+        $this->acquire($this->replacement, $task);
         $this->command($this->replacement, $task, 'start')->assertOk()->assertJsonPath('next_step_id', $second->id);
         $this->command($this->operator, $task, 'confirm_step', ['step_id' => $second->id])->assertNotFound();
         $this->command($this->replacement, $task, 'confirm_step', ['step_id' => $first->id, 'evidence_id' => $movement->id])->assertConflict();
@@ -179,6 +181,26 @@ class OperationalTasksTest extends TestCase
         $loose = $mode === MerchandiseManagementMode::UnitsAndPallets ? 25 : 0;
         $this->assertSame(100 + $loose, $stock->fresh()->quantity_units);
         $this->assertSame($loose, $stock->fresh()->peak_1);
+    }
+
+    public function test_ac09_administration_must_use_existing_proof_to_reconcile_an_expired_physical_step(): void
+    {
+        [$dispatch, $line, $stock] = $this->physicalDispatch();
+        $task = $this->newTask($dispatch, [$this->step('physical', $line->id)]);
+        $step = $task->steps()->sole();
+        $this->assignAndStart($task);
+        $this->command($this->operator, $task, 'start_step', ['step_id' => $step->id])->assertOk();
+        $movement = $this->send($dispatch);
+        $this->travel(5)->minutes();
+        $this->command($this->admin, $task, 'reconcile_step', [
+            'step_id' => $step->id, 'resolution' => 'not_executed', 'reason' => 'Intento de repetir un movimiento existente',
+        ])->assertUnprocessable();
+        $this->command($this->admin, $task, 'reconcile_step', [
+            'step_id' => $step->id, 'resolution' => 'confirmed', 'evidence_id' => $movement->id, 'reason' => 'Comprobado contra expedición',
+        ])->assertOk()->assertJsonPath('evidence.id', $movement->id)->assertJsonPath('evidence.actor_id', $this->operator->id);
+        $this->assertSame($this->admin->id, $step->fresh()->confirmed_by);
+        $this->assertSame(100, $stock->fresh()->quantity_units);
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 
     public static function palletBearingModes(): array
@@ -197,6 +219,7 @@ class OperationalTasksTest extends TestCase
         $another = $this->user(Role::ADMINISTRACION);
         $this->allow($another);
         $this->sendCommand($another, $task, $assign)->assertConflict();
+        $this->acquire($this->operator, $task);
         $this->command($this->operator, $task, 'start')->assertOk();
         $confirm = $this->commandData($task, 'confirm_step', ['step_id' => $task->steps()->sole()->id]);
         $receipt = $this->sendCommand($this->operator, $task, $confirm)->assertOk()->json();
@@ -205,20 +228,21 @@ class OperationalTasksTest extends TestCase
         $close = $this->commandData($task, 'close');
         $closed = $this->sendCommand($this->operator, $task, $close)->assertOk()->json();
         $this->sendCommand($this->operator, $task, $close)->assertExactJson($closed);
-        $this->assertDatabaseCount('operational_task_events', 5);
-        $this->assertSame(5, AuditLog::query()->where('module', 'operational_tasks')->count());
+        $this->assertDatabaseCount('operational_task_events', 6);
+        $this->assertSame(6, AuditLog::query()->where('module', 'operational_tasks')->count());
     }
 
     public function test_t06_stale_writers_cannot_add_a_second_transition(): void
     {
         $task = $this->newTask($this->dispatch());
         $this->command($this->admin, $task, 'assign', ['assignee_id' => $this->operator->id])->assertOk();
+        $this->acquire($this->operator, $task);
         $start = $this->commandData($task, 'start');
         $competingStart = array_replace($start, ['operation_key' => $this->key()]);
         $this->sendCommand($this->operator, $task, $start)->assertOk();
         $this->sendCommand($this->operator, $task, $competingStart)->assertConflict();
         $this->assertSame(1, $task->events()->where('action', 'start')->count());
-        $this->assertSame(3, $task->fresh()->version);
+        $this->assertSame(4, $task->fresh()->version);
     }
 
     public function test_t07_task_commands_preserve_stock_and_rollback_when_audit_fails(): void
@@ -237,6 +261,7 @@ class OperationalTasksTest extends TestCase
         $this->assignAndStart($task);
         $this->command($this->operator, $task, 'pause', ['reason' => 'Preparación'])->assertOk();
         $this->command($this->admin, $task, 'reassign', ['assignee_id' => $this->replacement->id, 'reason' => 'Relevo'])->assertOk();
+        $this->acquire($this->replacement, $task);
         $this->command($this->replacement, $task, 'resume')->assertOk();
         $this->assertSame($initial, $stock->fresh()->getRawOriginal());
         $this->assertDatabaseCount('inventory_movements', 0);
@@ -249,7 +274,7 @@ class OperationalTasksTest extends TestCase
         $audit = Mockery::mock(AuditLogService::class);
         $audit->shouldReceive('record')->once()->andThrow(new RuntimeException('forced-audit-error'));
         try {
-            (new TaskCommands(app(TaskAccess::class), app(TaskOrigin::class), $audit))->execute($this->replacement, $task->id, $data);
+            (new TaskCommands(app(TaskAccess::class), app(TaskOrigin::class), $audit))->execute($this->replacement, $task->id, $data, hash('sha256', $this->app['session.store']->getId()));
             $this->fail('Se esperaba el fallo de la auditoría.');
         } catch (RuntimeException $exception) {
             $this->assertSame('forced-audit-error', $exception->getMessage());
@@ -354,7 +379,16 @@ class OperationalTasksTest extends TestCase
     private function assignAndStart(OperationalTask $task): void
     {
         $this->command($this->admin, $task, 'assign', ['assignee_id' => $this->operator->id])->assertOk();
+        $this->acquire($this->operator, $task);
         $this->command($this->operator, $task, 'start')->assertOk();
+    }
+
+    private function acquire(User $actor, OperationalTask $task): void
+    {
+        $this->actingAs($actor)->postJson(route('operational-tasks.acquire', $task), [
+            'operation_key' => $this->key(), 'version' => $task->fresh()->version,
+        ])->assertOk()->assertJsonPath('assignment.status', 'current');
+        $this->withCredentials()->withCookie(config('session.cookie'), $this->app['session.store']->getId());
     }
 
     private function command(User $actor, OperationalTask $task, string $action, array $fields = []): TestResponse
@@ -364,7 +398,9 @@ class OperationalTasksTest extends TestCase
 
     private function commandData(OperationalTask $task, string $action, array $fields = []): array
     {
-        return $fields + ['operation_key' => $this->key(), 'action' => $action, 'version' => $task->fresh()->version];
+        $current = $task->fresh();
+
+        return $fields + ['operation_key' => $this->key(), 'action' => $action, 'version' => $current->version, 'assignment_id' => $current->assignment_id];
     }
 
     private function sendCommand(User $actor, OperationalTask $task, array $data): TestResponse

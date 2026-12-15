@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 final class TaskCommands
 {
     public const ACTIONS = [
-        'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'start_step', 'confirm_step', 'close',
+        'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'start_step', 'confirm_step', 'close', 'reconcile_step',
     ];
 
     public function __construct(
@@ -78,7 +78,79 @@ final class TaskCommands
         }
     }
 
-    public function execute(User $user, int $taskId, array $data): array
+    public function acquire(User $user, int $taskId, array $data, string $sessionHash): array
+    {
+        return DB::transaction(function () use ($user, $taskId, $data, $sessionHash): array {
+            $actor = $this->access->actor($user);
+            abort_unless($actor->hasRole(Role::ALMACEN) && $sessionHash !== '', 403);
+            $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
+            abort_unless($this->access->allows($actor, $task->client_id, $task->warehouse_id, lock: true), 404);
+            abort_if($task->status === OperationalTask::CLOSED, 409, 'La tarea está cerrada.');
+            abort_if($task->assignee_id !== null && (int) $task->assignee_id !== (int) $actor->id, 409, 'La tarea tiene otro responsable.');
+            abort_if($task->assignee_id === null && $task->status !== OperationalTask::PENDING, 409, 'La tarea requiere una revisión administrativa.');
+
+            $key = strtolower($data['operation_key']);
+            $version = (int) $data['version'];
+            $fingerprint = $this->fingerprint(['acquire', (int) $actor->id, $version, $sessionHash]);
+            $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
+            if ($event) {
+                $receipt = $this->replay($event, $fingerprint);
+                $this->requireAssignment($task, $sessionHash, $key);
+
+                return $receipt + ['assignment' => $this->assignment($task, $actor, $sessionHash)];
+            }
+
+            abort_if($task->hasActiveAssignment(), 409, 'La tarea tiene una asignación vigente.');
+            abort_if($task->version !== $version, 409, 'La versión de la tarea ha cambiado.');
+            $this->origins->resolve($task);
+            $before = ['status' => $task->status, 'assignee_id' => $task->assignee_id, 'version' => $task->version];
+            $task->fill([
+                'assignee_id' => $actor->id, 'assignment_id' => $key, 'assignment_session_hash' => $sessionHash,
+                'assignment_expires_at' => now()->addSeconds($this->assignmentTtl()), 'version' => $version + 1,
+            ])->save();
+
+            return $this->record($task->load('steps'), $actor, $key, $fingerprint, 'acquire', $before)
+                + ['assignment' => $this->assignment($task, $actor, $sessionHash)];
+        }, 3);
+    }
+
+    public function renew(User $user, int $taskId, string $assignmentId, string $sessionHash): array
+    {
+        return DB::transaction(function () use ($user, $taskId, $assignmentId, $sessionHash): array {
+            $actor = $this->access->actor($user);
+            $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
+            $this->access->view($actor, $task, lock: true);
+            abort_unless($actor->hasRole(Role::ALMACEN) && (int) $actor->id === (int) $task->assignee_id, 403);
+            $this->requireAssignment($task, $sessionHash, strtolower($assignmentId));
+            $this->refreshExpiry($task);
+            if ($task->isDirty('assignment_expires_at')) {
+                $task->save();
+            }
+
+            return $this->assignment($task, $actor, $sessionHash);
+        }, 3);
+    }
+
+    public function assignment(OperationalTask $task, User $actor, string $sessionHash): array
+    {
+        $active = $task->hasActiveAssignment();
+        $owned = $active && (int) $task->assignee_id === (int) $actor->id && $task->assignment_session_hash === $sessionHash;
+
+        return [
+            'id' => $owned ? $task->assignment_id : null,
+            'status' => match (true) {
+                $task->status === OperationalTask::CLOSED => 'closed',
+                $owned => 'current',
+                $active => 'busy',
+                $task->assignment_id !== null => 'expired',
+                default => 'unclaimed',
+            },
+            'expires_at' => $task->assignment_expires_at?->toJSON(),
+            'heartbeat_seconds' => $this->heartbeatSeconds(),
+        ];
+    }
+
+    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null): array
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
@@ -88,27 +160,46 @@ final class TaskCommands
         $assigneeId = isset($data['assignee_id']) ? (int) $data['assignee_id'] : null;
         $stepId = isset($data['step_id']) ? (int) $data['step_id'] : null;
         $evidenceId = isset($data['evidence_id']) ? (int) $data['evidence_id'] : null;
+        $assignmentId = isset($data['assignment_id']) ? strtolower($data['assignment_id']) : null;
+        $resolution = $data['resolution'] ?? null;
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
                 $this->authorizeAction($actor, $task, $action);
-                $fingerprint = $this->fingerprint([$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason]);
+                $managed = $actor->canAccessRole(Role::ADMINISTRACION)
+                    && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step'], true);
+                $input = [$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason];
+                if ($action === 'reconcile_step') {
+                    $input[] = $resolution;
+                }
+                $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
                 $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
                 if ($event) {
+                    if (! $managed && ! ($action === 'close' && $task->status === OperationalTask::CLOSED)) {
+                        abort_unless($assignmentId !== null && $sessionHash !== null && $task->assignment_id === $assignmentId
+                            && $task->assignment_session_hash === $sessionHash, 409, 'El recibo pertenece a otra asignación. Recupera la tarea.');
+                    }
+
                     return $this->replay($event, $fingerprint);
                 }
                 abort_if($task->version !== $version, 409, 'La versión de la tarea ha cambiado.');
                 abort_if($task->status === OperationalTask::CLOSED, 409, 'La tarea está cerrada.');
+                if (! $managed) {
+                    $this->requireAssignment($task, $sessionHash, $assignmentId);
+                    $this->refreshExpiry($task);
+                }
 
                 $before = ['status' => $task->status, 'assignee_id' => $task->assignee_id, 'version' => $task->version];
                 $steps = $task->steps()->lockForUpdate()->get();
                 $task->setRelation('steps', $steps);
                 $step = null;
-                if (in_array($action, ['start_step', 'confirm_step'], true)) {
+                if ($action === 'reconcile_step') {
+                    $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution);
+                } elseif (in_array($action, ['start_step', 'confirm_step'], true)) {
                     $step = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId);
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
@@ -125,7 +216,7 @@ final class TaskCommands
 
     private function authorizeAction(User $actor, OperationalTask $task, string $action): void
     {
-        $administrative = in_array($action, ['assign', 'resolve', 'reassign'], true);
+        $administrative = in_array($action, ['assign', 'resolve', 'reassign', 'reconcile_step'], true);
         $manager = $actor->canAccessRole(Role::ADMINISTRACION);
         $owner = (int) $task->assignee_id === (int) $actor->id;
         abort_unless($administrative ? $manager : ($owner || ($manager && in_array($action, ['incident', 'release'], true))), 403);
@@ -139,7 +230,7 @@ final class TaskCommands
         $incident = OperationalTask::INCIDENT;
         $allowed = match ($action) {
             'assign', 'start' => [$pending],
-            'reassign' => [$pending, $paused],
+            'reassign' => $task->assignment_id !== null && ! $task->hasActiveAssignment() ? [$pending, $paused, $running] : [$pending, $paused],
             'resume' => [$paused],
             'pause', 'close' => [$running],
             'incident' => [$running, $paused],
@@ -160,6 +251,10 @@ final class TaskCommands
                 abort_if($action === 'assign' ? $task->assignee_id !== null
                     : ($task->assignee_id === null || (int) $task->assignee_id === $assigneeId), 409, 'La asignación no corresponde al estado vigente.');
                 $task->assignee_id = $this->access->assignee($assigneeId, $task)->id;
+                $task->forgetAssignment();
+                if ($task->status === $running) {
+                    $task->status = $paused;
+                }
                 break;
             case 'start':
             case 'resume':
@@ -177,6 +272,7 @@ final class TaskCommands
             case 'release':
                 abort_if($task->assignee_id === null, 409, 'La tarea ya está libre.');
                 $task->assignee_id = null;
+                $task->forgetAssignment();
                 $task->status = $pending;
                 break;
             case 'close':
@@ -184,6 +280,7 @@ final class TaskCommands
                     && $step->status !== OperationalTaskStep::CONFIRMED), 409, 'Quedan pasos obligatorios pendientes.');
                 $this->origins->resolve($task);
                 $task->status = OperationalTask::CLOSED;
+                $task->forgetAssignment();
                 $task->closed_by = $actor->id;
                 $task->closed_at = now();
                 break;
@@ -206,21 +303,75 @@ final class TaskCommands
             $this->origins->validateStep($origin, $task, $step);
             $step->status = OperationalTask::IN_PROGRESS;
         } else {
-            $evidence = $this->origins->evidence($origin, $task, $step, $evidenceId);
-            $step->fill([
-                'status' => OperationalTaskStep::CONFIRMED, 'confirmed_at' => now(), 'confirmed_by' => $actor->id,
-                'evidence_type' => $evidence['type'] ?? null, 'evidence_id' => $evidence['id'] ?? null, 'evidence' => $evidence,
-            ]);
+            $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         }
         $step->save();
 
         return $step;
     }
 
+    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution): OperationalTaskStep
+    {
+        abort_if(blank($reason), 422, 'Documenta la comprobación física.');
+        abort_unless(($resolution === 'confirmed' && $evidenceId !== null) || ($resolution === 'not_executed' && $evidenceId === null),
+            422, 'Indica el resultado comprobado y, si se ejecutó el paso, su comprobante.');
+        abort_if($task->hasActiveAssignment(), 409, 'La sesión operativa todavía está vigente.');
+        abort_unless(in_array($task->status, [OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT], true), 409);
+        $step = $steps->firstWhere('id', $stepId);
+        abort_unless($step instanceof OperationalTaskStep, 404);
+        abort_unless($step->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS, 409, 'El paso no tiene resultado pendiente de comprobación.');
+        $origin = $this->origins->resolve($task);
+        if ($resolution === 'confirmed') {
+            $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
+        } else {
+            $this->origins->requireNoPhysicalResult($origin, $task, $step);
+            $step->fill(['status' => OperationalTask::PENDING, 'started_at' => null]);
+        }
+        $step->save();
+        $task->forgetAssignment();
+        if ($task->status === OperationalTask::IN_PROGRESS) {
+            $task->status = OperationalTask::PAUSED;
+        }
+
+        return $step;
+    }
+
+    private function confirmStep(OperationalTaskStep $step, User $actor, ?array $evidence): void
+    {
+        $step->fill([
+            'status' => OperationalTaskStep::CONFIRMED, 'confirmed_at' => now(), 'confirmed_by' => $actor->id,
+            'evidence_type' => $evidence['type'] ?? null, 'evidence_id' => $evidence['id'] ?? null, 'evidence' => $evidence,
+        ]);
+    }
+
+    private function requireAssignment(OperationalTask $task, ?string $sessionHash, ?string $assignmentId): void
+    {
+        abort_unless($sessionHash !== null && $sessionHash !== '' && $assignmentId !== null
+            && $task->hasActiveAssignment() && $task->assignment_id === $assignmentId
+            && $task->assignment_session_hash === $sessionHash, 409, 'La asignación no está vigente en esta sesión. Recupera la tarea.');
+    }
+
+    private function assignmentTtl(): int
+    {
+        return max(30, (int) config('operational_tasks.assignment_ttl_seconds'));
+    }
+
+    private function heartbeatSeconds(): int
+    {
+        return min(max(5, (int) config('operational_tasks.heartbeat_seconds')), intdiv($this->assignmentTtl(), 2));
+    }
+
+    private function refreshExpiry(OperationalTask $task): void
+    {
+        $now = now();
+        if ($task->assignment_expires_at->lessThanOrEqualTo($now->copy()->addSeconds($this->assignmentTtl() - $this->heartbeatSeconds()))) {
+            $task->assignment_expires_at = $now->addSeconds($this->assignmentTtl());
+        }
+    }
+
     private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null): array
     {
-        $next = $task->steps->first(fn (OperationalTaskStep $step) => $step->status !== OperationalTaskStep::CONFIRMED
-            && ($step->required || $step->status === OperationalTask::IN_PROGRESS));
+        $next = $task->nextStep();
         $result = [
             'task_id' => $task->id, 'status' => $task->status, 'assignee_id' => $task->assignee_id,
             'version' => $task->version, 'next_step_id' => $next?->id, 'step_id' => $step?->id,

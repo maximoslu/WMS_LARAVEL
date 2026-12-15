@@ -21,7 +21,7 @@ class OperationalTask extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['creation_key'];
+    protected $hidden = ['creation_key', 'assignment_id', 'assignment_session_hash'];
 
     protected function casts(): array
     {
@@ -30,7 +30,24 @@ class OperationalTask extends Model
             'version' => 'integer',
             'started_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            'assignment_expires_at' => 'immutable_datetime',
         ];
+    }
+
+    public function hasActiveAssignment(): bool
+    {
+        return $this->assignment_id !== null && $this->assignment_expires_at?->isFuture() === true;
+    }
+
+    public function forgetAssignment(): void
+    {
+        $this->fill(['assignment_id' => null, 'assignment_session_hash' => null, 'assignment_expires_at' => null]);
+    }
+
+    public function nextStep(): ?OperationalTaskStep
+    {
+        return $this->steps->first(fn (OperationalTaskStep $step) => $step->status !== OperationalTaskStep::CONFIRMED
+            && ($step->required || $step->status === self::IN_PROGRESS));
     }
 
     public function steps(): HasMany

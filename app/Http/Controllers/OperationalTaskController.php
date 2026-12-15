@@ -19,11 +19,14 @@ class OperationalTaskController extends Controller
     {
         $actor = $this->access->actor($request->user());
         $filters = $request->validate([
+            'available' => ['sometimes', 'boolean'],
             'client_id' => ['nullable', 'integer', 'min:1'],
             'warehouse_id' => ['nullable', 'integer', 'min:1'],
             'status' => ['nullable', Rule::in([OperationalTask::PENDING, OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT, OperationalTask::CLOSED])],
         ]);
-        $tasks = $this->access->visible($actor)->where(array_filter($filters, fn ($value) => $value !== null))
+        $available = $request->boolean('available');
+        unset($filters['available']);
+        $tasks = $this->access->visible($actor, $available)->where(array_filter($filters, fn ($value) => $value !== null))
             ->orderBy('priority')->orderBy('created_at')->orderBy('id')->paginate(30)->withQueryString();
 
         return response()->json($tasks)->header('Cache-Control', 'private, no-store');
@@ -32,10 +35,12 @@ class OperationalTaskController extends Controller
     public function show(Request $request, int $task): JsonResponse
     {
         $actor = $this->access->actor($request->user());
-        $record = $this->access->visible($actor)->findOrFail($task);
+        $record = $this->access->visible($actor)->with('steps')->findOrFail($task);
 
         return response()->json([
-            'task' => $record->load('steps'),
+            'task' => $record,
+            'assignment' => $this->commands->assignment($record, $actor, $this->sessionHash($request)),
+            'next_step_id' => $record->nextStep()?->id,
             'events' => $record->events()->orderBy('id')->paginate(30),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -62,19 +67,46 @@ class OperationalTaskController extends Controller
         return response()->json($this->commands->create($request->user(), $data), 201);
     }
 
+    public function acquire(Request $request, int $task): JsonResponse
+    {
+        $data = $request->validate([
+            'operation_key' => ['required', 'uuid'],
+            'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
+        ]);
+
+        return response()->json($this->commands->acquire($request->user(), $task, $data, $this->sessionHash($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function renew(Request $request, int $task): JsonResponse
+    {
+        $data = $request->validate(['assignment_id' => ['required', 'uuid']]);
+
+        return response()->json(['assignment' => $this->commands->renew($request->user(), $task, $data['assignment_id'], $this->sessionHash($request))])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function execute(Request $request, int $task): JsonResponse
     {
         $data = $request->validate([
             'operation_key' => ['required', 'uuid'],
             'action' => ['required', Rule::in(TaskCommands::ACTIONS)],
             'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
-            'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,pause,incident,resolve,release,reassign'],
+            'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,pause,incident,resolve,release,reassign,reconcile_step'],
             'assignee_id' => ['nullable', 'integer', 'min:1', 'required_if:action,assign,reassign'],
-            'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step'],
+            'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step,reconcile_step'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],
+            'assignment_id' => ['nullable', 'uuid'],
+            'resolution' => ['required_if:action,reconcile_step', Rule::in(['confirmed', 'not_executed'])],
         ]);
 
-        return response()->json($this->commands->execute($request->user(), $task, $data));
+        return response()->json($this->commands->execute($request->user(), $task, $data, $this->sessionHash($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function sessionHash(Request $request): string
+    {
+        return hash('sha256', $request->session()->getId());
     }
 
     public function scope(Request $request, int $user): JsonResponse

@@ -106,6 +106,10 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('minimum.role:'.Role::ADMINISTRACION)->name('store');
         Route::get('/{task}', [OperationalTaskController::class, 'show'])
             ->whereNumber('task')->middleware('minimum.role:'.Role::ALMACEN)->name('show');
+        Route::post('/{task}/asignacion', [OperationalTaskController::class, 'acquire'])
+            ->whereNumber('task')->middleware('minimum.role:'.Role::ALMACEN)->name('acquire');
+        Route::put('/{task}/asignacion', [OperationalTaskController::class, 'renew'])
+            ->whereNumber('task')->middleware('minimum.role:'.Role::ALMACEN)->name('renew');
         Route::post('/{task}/comandos', [OperationalTaskController::class, 'execute'])
             ->whereNumber('task')->middleware('minimum.role:'.Role::ALMACEN)->name('execute');
         Route::put('/habilitaciones/{user}', [OperationalTaskController::class, 'scope'])

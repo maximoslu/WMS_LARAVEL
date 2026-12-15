@@ -97,10 +97,16 @@ class MerchandiseUnitOrderTest extends TestCase
         ]);
         $task = OperationalTask::query()->findOrFail($created['task_id']);
         [$firstStep, $secondStep] = $task->steps;
+        $session = static fn (User $user) => hash('sha256', 'lab-'.$user->id);
+        $take = fn (User $actor) => $commands->acquire($actor, $task->id, [
+            'operation_key' => (string) Str::uuid(), 'version' => $task->fresh()->version,
+        ], $session($actor));
         $run = fn (User $actor, string $action, array $fields = []) => $commands->execute($actor, $task->id, $fields + [
             'action' => $action, 'operation_key' => (string) Str::uuid(), 'version' => $task->fresh()->version,
-        ]);
+            'assignment_id' => $task->fresh()->assignment_id,
+        ], $session($actor));
         $run($admin, 'assign', ['assignee_id' => $operator->id]);
+        $take($operator);
         $run($operator, 'start');
         $run($operator, 'start_step', ['step_id' => $firstStep->id]);
         $this->assertDatabaseCount('inventory_movements', 0);
@@ -133,17 +139,22 @@ class MerchandiseUnitOrderTest extends TestCase
         $firstProof = $movements->get($first->id);
         $confirmation = [
             'action' => 'confirm_step', 'operation_key' => (string) Str::uuid(), 'version' => $task->fresh()->version,
-            'step_id' => $firstStep->id, 'evidence_id' => $firstProof->id,
+            'step_id' => $firstStep->id, 'evidence_id' => $firstProof->id, 'assignment_id' => $task->fresh()->assignment_id,
         ];
-        $receipt = $commands->execute($operator, $task->id, $confirmation);
+        $receipt = $commands->execute($operator, $task->id, $confirmation, $session($operator));
         $this->assertSame($secondStep->id, $receipt['next_step_id']);
         $this->assertJsonStringEqualsJsonString(
             json_encode($receipt, JSON_THROW_ON_ERROR),
-            json_encode($commands->execute($operator, $task->id, $confirmation), JSON_THROW_ON_ERROR),
+            json_encode($commands->execute($operator, $task->id, $confirmation, $session($operator)), JSON_THROW_ON_ERROR),
         );
         $original = $firstStep->fresh()->getRawOriginal();
+        $this->travel(6)->minutes();
+        $recovered = $take($operator);
+        $this->assertSame($secondStep->id, $recovered['next_step_id']);
+        $this->assertNotSame($confirmation['assignment_id'], $recovered['assignment']['id']);
         $run($operator, 'pause', ['reason' => 'Fin de turno']);
         $run($admin, 'reassign', ['reason' => 'Relevo', 'assignee_id' => $replacement->id]);
+        $this->assertSame($secondStep->id, $take($replacement)['next_step_id']);
         $this->assertSame($secondStep->id, $run($replacement, 'resume')['next_step_id']);
         $run($replacement, 'confirm_step', ['step_id' => $secondStep->id, 'evidence_id' => $movements->get($second->id)->id]);
         $this->assertSame(OperationalTask::CLOSED, $run($replacement, 'close')['status']);
