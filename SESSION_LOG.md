@@ -1,5 +1,10 @@
 # Registro de sesiones — WMS_LARAVEL
 
+
+## 15/12/2026 · CIAUTO-UNIDADES · Administración / TRABAJO
+
+Intervención prioritaria abierta en codex/ciauto-unidades sobre d8c1c62, cotejado con Forge 85767625. U04.1 permanece en su rama. [Registro y relevo](docs/research/CIAUTO_UNIDADES_2026-12-15.md).
+
 ## Control vigente 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 
 Inspección exclusivamente, sin cambios funcionales, suite general ni despliegue. CASA actualizó por fast-forward el worktree C:/Users/jorge/.codex/worktrees/u01-casa/WMS_LARAVEL desde dec5a49 hasta f2ecd8e375e23de137d0b8d92578dc16cc40e338, último commit de Administración. Carpeta principal D:/dev/WMS_LARAVEL limpia en 59c25eb y preservada. Main remoto continúa en 125f857. Siete commits nuevos recuperados; INC-001 resuelta y ambas historias conservadas. Comparación estática: 26/26 destinos con rutas, patrones y límites de rol idénticos; configuración no visual idéntica; app, routes y database sin diferencias frente a main. Esto no sustituye validación visual ni ensayo multicliente nuevo.
