@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 07:17 Madrid · Cierre productivo U04.5 · HILO 1
+
+Administración / TRABAJO. U04.5 desplegada y verificada en GitHub main 31cec50 y Forge 85923047, sobre U04.4 6a2eb6b. SQLite 1.157/8.838, MySQL 308/2.630, carrera 1/14, Node 32/32, Vite 77, Chrome PDA 390 px y diff acreditados. PMBE0004ABF73: 1.800 unidades en dos partidas y un comprobante. HTTP público 200, rutas protegidas 401, JS/CSS cotejados con el build. HILO 1 libera la ventana. Pilotos sin activar. Avance 25/91. TRABAJO principal 39d4212 y pendientes ajenos preservados. CASA sin verificación local. Primera acción para HILO 3: fetch, cotejo 31cec50/85923047 y lectura del contrato final. [Informe](docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
+
 ## 16/12/2026 07:01 Madrid · Control 5 · Confirmación U04.5
 
 Corrección consolidada en HILO 1. Respuestas HTML, JSON incompleto y tiempo de espera mantienen el UUID. El recibo debe coincidir con tarea, paso, versión, estado y, cuando existe, UUID. Se normalizan cantidades GS1 con ceros iniciales y se conservan los ceros de los identificadores. Node 6/6, contrato 4554e37 5/5, SQLite focalizado 3/134 y concurrencia MySQL 1/14. Chrome 390 px recuperó un comprobante tras sustituir por HTML la respuesta posterior al commit, y reutilizó el UUID tras interrumpir el envío antes de llegar al servidor. Suite general y regresiones MySQL en curso.

@@ -58,3 +58,31 @@ Cierre U04.4 acreditado en main 6a2eb6b y Forge 85922078, con ventana HILO 2 lib
 - U04.5 conserva el submit explícito, confirmationInput y el decodificador publicado decodeBarcode. El formulario envía el código literal o las observaciones correspondientes a artículo, ubicación, lote, cantidad y matrícula. La cantidad GS1 llega como un entero positivo y los identificadores preservan sus ceros. El límite del literal de la API es 120; la lectura GS1 se conserva hasta que el adaptador extrae las observaciones.
 - Compatibilizar la vista manteniendo los controles de cámara y el área de estado de U04.4 junto con las etiquetas condicionales, el comprobante automático y el aviso de acción física de U04.5. Retirar al integrar los manejadores de captura local de U04.5 y el descubrimiento opcional del decodificador, porque la base definitiva ya trae los módulos de lectura.
 - Validar en el SHA conjunto captura por teclado y cámara, foco, Enter, GS1 con separador ASCII 29, confirmación explícita, reenvío del mismo UUID, pérdida de respuesta y aislamiento por cliente. El cotejo de árboles identificó conflictos en resources/js/pda-terminal.js y resources/views/pda/terminal.blade.php. El CSS se combina automáticamente y requiere comprobación visual.
+
+## Control 7 · 16/12/2026 07:17 Madrid · U04.5 verificada en producción
+
+Administración / TRABAJO. HILO 1, GPT-6.2 Sol con razonamiento extra alto acreditado en Codex Desktop. La candidata independiente ea5347d se conserva en codex/ubika-u04-5-hilo1. El SHA conjunto 31cec50f29c08eaf2039333f8ea52b9f9592d1cf parte de U04.4 6a2eb6b. Se publicó en codex/ubika-u04-5-integracion y por avance rápido en main. Forge 85923047 figura Deployed. [SHA en GitHub](https://github.com/maximoslu/WMS_LARAVEL/commit/31cec50f29c08eaf2039333f8ea52b9f9592d1cf) · [Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85923047).
+
+### Contrato final para el panel de turno
+
+- U04.4 posee el lector, la cámara y el manejador Enter. El evento pda:scan entrega detail.raw con los ceros y el separador ASCII 29. El envío del paso se realiza mediante confirmación explícita. U04.5 comparte el decodificador y transforma GS1 en observaciones cotejables.
+- POST /terminal-pda/api/tareas/{task}/comandos admite confirm_step con operation_key, assignment_id, version, step_id y, cuando procede, evidence_id. Acepta code literal u observations con article, location, lot, quantity_units y logistic_unit. El servidor comprueba tarea, sesión, asignación, cliente, nave y evidencia. El SHA de producción reutiliza los circuitos de inventario y reserva de origen.
+- GET /terminal-pda/api/tareas/{task}/comprobantes/{operation} recupera el registro bajo la identidad PDA autorizada. El UUID debe mantenerse junto al mismo contenido si la respuesta se pierde. Una respuesta inesperada conserva la operación pendiente. Consultar el comprobante antes de continuar. Si el resultado físico es incierto, el circuito U04.2 exige evidencia o conciliación administrativa.
+
+### Evidencia del SHA desplegado
+
+- SQLite general 1.157 pruebas y 8.838 aserciones. Focalizadas PDA 3 y 134. El primer pase falló en el conjunto Superadmin de GlobalSearch. La focalizada de búsqueda y la repetición completa pasaron sin cambios de código.
+- MySQL 8.4.13 308 pruebas y 2.630 aserciones. Carrera independiente 1 y 14, tras un timeout inicial al arrancar un proceso de prueba. Dos terminales y reintento, un comprobante y un movimiento físico de origen. Se acreditó rollback después de insertar el evento y se rechazaron operaciones y recibos del otro cliente aun con el mismo operario y nave compartida.
+- Node 32/32, Vite 77 módulos, Pint y diff comprobados. Chrome verificó GS1, ceros, ASCII 29, Enter y confirmación explícita a 390 px. Se probó interrupción antes del envío y sustitución de la respuesta por HTML después del commit con recuperación del mismo UUID. Sin desbordamiento a 320, 390 y 768 px. Capturas en conversaciones/evidencias_u045_hilo1 con prefijo integracion. Lector, PDA y cámara físicos quedan para aceptación operativa.
+- PMBE0004ABF73 conservó la carga de 1.800 unidades de dos partidas y un solo comprobante, con regresiones de FIFO/FEFO y de la excepción de déficit de TI-AUTOMOTIVE superadas. Pruebas exclusivamente ficticias.
+- Producción en lectura. /up, /login y /terminal-pda HTTP 200. Sesión PDA, cola de tareas, comprobantes y Administración HTTP 401 sin sesión. JavaScript y CSS PDA servidos coinciden por SHA-256 con el build del laboratorio. Pilotos sin activar.
+
+### Relevo y ventana
+
+Ventana HILO 1 liberada tras la comprobación productiva. Progreso acreditado 25/91 (27,47 %), U04 5/6. Se reconoce en ambos planes el cierre previo U04.4 acreditado por HILO 2 en a1e1eb1 y se registra U04.5. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. Worktree aislado C:/Users/jorge/.codex/worktrees/ubika-u04-5-hilo1/WMS_LARAVEL, rama codex/ubika-u04-5-integracion. Laboratorio propio 127.0.0.1:33327 y visual 127.0.0.5:8957 detenidos. CASA D:/dev/WMS_LARAVEL no fue accesible. Los servicios y ramas ajenos se preservaron. Saldo no visible.
+
+> DEC-001. En CASA o TRABAJO, identifica el checkout y el área, haz fetch preservando los pendientes y coteja GitHub main 31cec50 con Forge 85923047. Lee los cierres de U04.4 y U04.5.
+>
+> DEC-002. HILO 3 recibe el SHA del cierre, el contrato de pda:scan y comprobantes y la liberación de HILO 1. Con su propio encargo y ventana, prepara su candidata independiente sobre el main acreditado y ejecuta u04-integral con --fail-on-skipped. Actualiza el expediente tras la validación y registra el relevo.
+>
+> DEC-003. Mantén los pilotos desactivados y conserva la aceptación en hardware como evidencia operativa separada. El encargo de HILO 1 termina en U04.5.

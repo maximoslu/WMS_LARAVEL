@@ -213,8 +213,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 - [x] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
 - [x] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
 - [ ] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
-- [ ] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
-- [ ] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
+- [x] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
+- [x] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
 - [ ] **U04.6.** Crear panel de turno con tareas pendientes, activas, bloqueadas y terminadas; asignación por capacidad/rol y prioridad. Incorporar proximidad cuando haya geometría fiable.
 
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
