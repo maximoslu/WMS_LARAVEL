@@ -80,15 +80,16 @@ export function attachPdaReading(root, canCapture) {
     });
 
     // A reader may type while the confirmation button has keyboard focus.
-    root.addEventListener('keydown', event => {
-        if (!event.target.matches('[data-pda-scan-handoff]') || !canCapture()
-            || event.isComposing || event.key.length !== 1 || event.key === ' '
-            || event.ctrlKey || event.altKey || event.metaKey) return;
+    for (const button of root.querySelectorAll('[data-pda-scan-handoff]')) {
+        button.addEventListener('keydown', event => {
+            if (!canCapture() || event.isComposing || event.key.length !== 1 || event.key === ' '
+                || event.ctrlKey || event.altKey || event.metaKey) return;
 
-        event.preventDefault();
-        input.value = event.key;
-        input.focus();
-    });
+            event.preventDefault();
+            input.value = event.key;
+            input.focus();
+        });
+    }
 
     start.addEventListener('click', () => { if (canCapture()) camera.start(); });
     stop.addEventListener('click', () => { camera.stop(); start.focus(); });

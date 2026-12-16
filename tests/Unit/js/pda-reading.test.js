@@ -25,10 +25,12 @@ test('la captura del terminal conserva foco, repite el código en otro paso e ig
         }
     }
 
-    const names = ['scan', 'scan-status', 'confirm', 'camera-start', 'camera-stop', 'camera-preview', 'camera-status'];
+    const names = ['scan', 'scan-status', 'confirm', 'receipt-confirm', 'receipt-save',
+        'camera-start', 'camera-stop', 'camera-preview', 'camera-status'];
     const elements = Object.fromEntries(names.map(name => [name, new Element()]));
     const root = new EventTarget();
     root.querySelector = selector => elements[selector.slice(10, -1)];
+    root.querySelectorAll = () => [elements.confirm, elements['receipt-confirm'], elements['receipt-save']];
     const originalWindow = globalThis.window;
     globalThis.window = new EventTarget();
 
@@ -52,9 +54,11 @@ test('la captura del terminal conserva foco, repite el código en otro paso e ig
         assert.equal(scans, 1);
         assert.equal(input.value, '00042');
 
-        confirm.focus();
-        assert.equal(confirm.key('0').defaultPrevented, true);
-        assert.equal(document.activeElement, input);
+        for (const button of [confirm, elements['receipt-confirm'], elements['receipt-save']]) {
+            button.focus();
+            assert.equal(button.key('0').defaultPrevented, true);
+            assert.equal(document.activeElement, input);
+        }
         input.value = '00043';
         input.key('Enter');
         assert.equal(scans, 2);
