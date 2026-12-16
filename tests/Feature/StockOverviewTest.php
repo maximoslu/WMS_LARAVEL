@@ -645,8 +645,8 @@ class StockOverviewTest extends TestCase
         [$friesland, $edelvives] = $this->seedBaseData();
 
         $edelvives->update(['show_storage_occupancy_to_client' => true]);
-        $locationA = Location::factory()->create(['code' => 'HUECO-ED-01']);
-        $locationB = Location::factory()->create(['code' => 'HUECO-ED-02']);
+        $locationA = Location::factory()->create(['code' => 'HUECO-ED-01', 'name' => null]);
+        $locationB = Location::factory()->create(['code' => 'HUECO-ED-02', 'name' => null]);
         $item = Item::factory()->create(['client_id' => $edelvives->id, 'sku' => 'ED-HUECOS']);
 
         foreach ([$locationA, $locationB] as $location) {

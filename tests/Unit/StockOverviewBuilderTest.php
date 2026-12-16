@@ -269,7 +269,8 @@ class StockOverviewBuilderTest extends TestCase
 
         $this->assertNotNull($row);
         $this->assertSame('A1-REAL', $row['location_code']);
-        $this->assertSame('Nave de prueba - A1-REAL', $row['location_label']);
+        $this->assertSame('A1-REAL', $row['location_label']);
+        $this->assertSame('Nave de prueba - A1-REAL', $row['full_location_label']);
     }
 
     public function test_builder_forces_client_scope_for_cliente_user(): void

@@ -507,6 +507,7 @@ class StockOverviewBuilder
     {
         $item = $pallet->item;
         $defaultLocation = $item?->defaultLocation;
+        $fullLocationLabel = $pallet->fullLocationLabel() ?? 'Sin ubicacion';
         $warehouse = $pallet->location?->warehouse;
         $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
             ->sum(fn (int $number): int => (int) $pallet->{'peak_'.$number});
@@ -536,8 +537,9 @@ class StockOverviewBuilder
             'warehouse_name' => $warehouse?->name ?? '',
             'location_id' => $pallet->location_id,
             'location_code' => $pallet->location?->code,
-            'location_label' => $pallet->fullLocationLabel() ?? 'Sin ubicacion',
-            'default_location_label' => $this->defaultLocationLabel($defaultLocation),
+            'location_label' => $this->locationLabel($pallet) ?: 'Sin ubicacion',
+            'full_location_label' => $fullLocationLabel,
+            'default_location_label' => $defaultLocation?->fullDisplayLabel() ?: 'Sin ubicacion por defecto',
             'quantity_units' => (int) $pallet->quantity_units,
             'reserved_units' => $balance['reserved'],
             'available_units' => $balance['available'],
@@ -572,7 +574,7 @@ class StockOverviewBuilder
                 ->map(fn (int $number): array => [
                     'label' => 'Pico '.$number,
                     'units' => (int) $pallet->{'peak_'.$number},
-                    'location' => $pallet->fullLocationLabel() ?? 'Sin ubicacion',
+                    'location' => $fullLocationLabel,
                 ])
                 ->where('units', '>', 0)
                 ->values()
@@ -618,8 +620,9 @@ class StockOverviewBuilder
             'warehouse_name' => $warehouse?->name ?? '',
             'location_id' => $item->default_location_id,
             'location_code' => $item->defaultLocation?->code,
-            'location_label' => $item->defaultLocation?->fullDisplayLabel() ?: 'Sin ubicacion',
-            'default_location_label' => $this->defaultLocationLabel($item->defaultLocation),
+            'location_label' => $item->defaultLocation?->code ?? 'Sin ubicacion',
+            'full_location_label' => $item->defaultLocation?->fullDisplayLabel() ?: 'Sin ubicacion',
+            'default_location_label' => $item->defaultLocation?->fullDisplayLabel() ?: 'Sin ubicacion por defecto',
             'quantity_units' => 0,
             'has_deficit' => false,
             'units_per_pallet' => (int) $item->units_per_pallet,
@@ -649,9 +652,15 @@ class StockOverviewBuilder
         ];
     }
 
-    private function defaultLocationLabel(?Location $location): string
+    private function locationLabel(StockPallet $pallet): string
     {
-        return $location?->fullDisplayLabel() ?: 'Sin ubicacion por defecto';
+        $locationCode = $pallet->location?->code;
+
+        if (filled($locationCode)) {
+            return trim((string) $locationCode);
+        }
+
+        return trim((string) ($pallet->location_text ?? ''));
     }
 
     private function unitsPerPalletLabel(int $unitsPerPallet): string
@@ -957,6 +966,7 @@ class StockOverviewBuilder
                 ? $this->unitsPerPalletLabel((int) $unitsPerPallet->first())
                 : 'Varios',
             'location_label' => $locations->join(', '),
+            'full_location_label' => $rows->pluck('full_location_label')->filter()->unique()->implode(', '),
             'blocked_reason' => $blockedReasons->join(' / '),
             'notes' => $notes->all(),
             'peak_details' => $rows->flatMap(fn (array $row): array => $row['peak_details'])->values()->all(),
@@ -1062,7 +1072,7 @@ class StockOverviewBuilder
                 }
 
                 foreach ([
-                    LocationCode::compareNaturally($left['location_code'] ?? $left['location_label'], $right['location_code'] ?? $right['location_label']),
+                    LocationCode::compareNaturally($left['location_label'], $right['location_label']),
                     strnatcasecmp((string) $left['sku'], (string) $right['sku']),
                     strnatcasecmp((string) $left['lot_label'], (string) $right['lot_label']),
                     ((int) ($left['id'] ?? PHP_INT_MAX)) <=> ((int) ($right['id'] ?? PHP_INT_MAX)),
