@@ -7703,3 +7703,5 @@ Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El
 Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El terminal delega la evidencia de daño por línea segregada a ReceiptQuarantine y la contabilización al servicio existente. SQLite focal y MySQL 21/643, carrera MySQL 1/9, Node 44. Repetición entre líneas con el mismo código corregida. Primera acción exacta: verificar el caso después de autorizar, cerrar suite general y cotejar ventana antes de publicar a main. Avance 28/91. [Registro U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
 
 - 16/12/2026 14:18 Madrid, HILO 3: U05.4 sobre 5f85a0a / Forge 85939083 cotejados. Control previo a validación con prueba de ocupación en cuarentena y matriz de Almacén. Avance formal 29/91.
+
+- 16/12/2026 14:24 Madrid, HILO 3: foco integrado 43/438 SQLite y MySQL; carrera de última plaza, migración limpia/aditiva, Chrome administrativo, Vite 80, Pint y diff acreditados. SQLite general en curso. Laboratorios MySQL y web detenidos.
