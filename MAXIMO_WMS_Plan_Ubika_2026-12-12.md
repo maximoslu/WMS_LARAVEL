@@ -224,7 +224,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Resultado:** desde el aviso de llegada hasta la mercancía admitida en su hueco.
 
 - [ ] **U05.1.** Añadir aviso previo de entrada, vinculable a booking y albarán; recibido contra esperado por línea, con parciales y excesos.
-- [ ] **U05.2.** Llevar la recepción a PDA: código, cantidad, lote, caducidad/serie exigida, fecha y responsable. Reutilizar importadores y revisión de propuestas de IA.
+- [x] **U05.2.** Llevar la recepción a PDA: código, cantidad, lote, caducidad/serie exigida, fecha y responsable. Reutilizar importadores y revisión de propuestas de IA.
 - [ ] **U05.3.** Registrar daño, evidencia y cuarentena; separar cantidades admitidas y retenidas. El circuito básico de cuarentena existe antes de activar recepciones guiadas.
 - [ ] **U05.4.** Ampliar ubicaciones con tipo, capacidad, límites físicos y compatibilidad de familias. Proponer destino con reglas por cliente y motivo visible.
 - [ ] **U05.5.** Crear tarea de ubicación y validar producto/unidad logística y destino. Permitir desvío autorizado o liberación de tarea cuando no se pueda colocar.

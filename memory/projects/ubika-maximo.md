@@ -477,3 +477,7 @@ Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El
 ## 16/12/2026 · U05.2 cruce con cuarentena · HILO 2
 
 Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de casos de retención reutilizan UUID y servicios U04/U05.3. Candidata `cff24e9`, SQLite y MySQL focales 21/643, carrera 1/9, Node 44. Primera acción: verificar saldo tras autorización y completar los controles de ventana y candidata final. Avance 28/91. [Registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+
+## 16/12/2026 · U05.2 cerrada técnicamente · HILO 2
+
+Main `5f85a0a` / Forge `85939083` verificado en solo lectura. Recepción en PDA integrada con U05.1, evidencia y retención U05.3, etiqueta completa de nave y ubicación y un único servicio de stock. SQLite general 1.180/9.622, focos SQLite y MySQL 21/643, carrera 1/9, Node 44, Chrome y Vite 80. U05 3/5, avance 29/91. Pilotos y recepción guiada inactivos. Ventana liberada. Primera acción CASA: cotejar el release y verificar hardware cuando se autorice. [Registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).

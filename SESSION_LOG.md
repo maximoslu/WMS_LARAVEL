@@ -7687,3 +7687,7 @@ Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El
 ## 16/12/2026 · U05.2 cruce con cuarentena productiva · HILO 2
 
 Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El terminal delega la evidencia de daño por línea segregada a ReceiptQuarantine y la contabilización al servicio existente. SQLite focal y MySQL 21/643, carrera MySQL 1/9, Node 44. Repetición entre líneas con el mismo código corregida. Primera acción exacta: verificar el caso después de autorizar, cerrar suite general y cotejar ventana antes de publicar a main. Avance 28/91. [Registro U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+
+## 16/12/2026 · U05.2 desplegada · HILO 2
+
+Administración / TRABAJO. GitHub main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50`, Forge `85939083` desplegado. Comprobación productiva en solo lectura `15539791`: SHA activo, ruta de daños y recepción guiada inactiva. Salud, login y terminal 200, API PDA sin sesión 401, JS igual a Vite. SQLite 1.180/9.622, MySQL y SQLite focales 21/643, carrera MySQL 1/9, Node 44 y Chrome conformes. Caso conjunto 105 recibidas, 100 admitidas y 5 retenidas fuera de disponible. Ventana liberada. 29/91. Pendientes ensayos físicos y cualquier activación, con autorización aparte. [Informe U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
