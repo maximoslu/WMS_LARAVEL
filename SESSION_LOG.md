@@ -7626,3 +7626,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 - 16/12/2026 09:10 Madrid, Administración/TRABAJO, HILO 3: iniciado control de preparación U05.4 en `codex/ubika-u05-4-hilo3` desde main `7414d1d` y Forge `85923777`. Continuidad en `docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md`. Avance global acreditado 26/91.
 
 - 16/12/2026 09:16 Madrid, HILO 3: preparado el contrato consultivo U05.4 y banco focalizado. Pendientes de este control: validación SQLite, MySQL y carrera sobre capacidad residual. Sin integración ni actualización del tablero.
+
+- 16/12/2026 09:18 Madrid, Administración/TRABAJO, HILO 3: candidata técnica U05.4 en `3fac33d`, SQLite y MySQL 20/70 cada uno, carrera MySQL con espera de fila observada y un único cupo ocupado, Pint y diff conformes. Laboratorio propio detenido. Sin promoción, U05.4 pendiente. Siguiente acción: acreditar la matriz física con Almacén y coordinar contrato de escritura con U05.3/U05.5.

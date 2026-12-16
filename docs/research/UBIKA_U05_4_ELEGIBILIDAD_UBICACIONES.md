@@ -42,3 +42,30 @@ La función lectora aporta tipo y estado de uso, permiso por cliente, política 
 ## Validación pendiente de ejecutar
 
 Este control incorpora el contrato, el evaluador, las consultas y el banco de pruebas. SQLite en memoria y MySQL 8.4 en `127.0.0.1:33454`, base `wms_u054_synthetic`. El ensayo MySQL usa dos sesiones e inspecciona el bloqueo sobre la fila de la ubicación. Los datos y las escrituras serán sintéticos. Pendientes: ejecutar y publicar resultados, contrastar y acreditar matriz física, acordar persistencia e integración con U05.3/U05.5.
+
+## Validación de la preparación · 16/12/2026 09:18 Madrid
+
+- GPT-6.2 Sol, razonamiento alto, verificados en Codex. Administración / TRABAJO. Candidata técnica `3fac33dc51c726a6d88195ec1b40a85e8151107a`. Los cambios afectan al módulo de elegibilidad, sus pruebas y la documentación de continuidad.
+- SQLite en memoria, 20 pruebas y 70 aserciones. MySQL 8.4.13 con base sintética, 20 pruebas y 70 aserciones. Pint focalizado y revisión de diff correctos. La suite general queda para la integración autorizada. El laboratorio propio se detuvo y los demás contenedores siguieron activos.
+- La carrera MySQL ejecutó dos sesiones con `REPEATABLE READ`. Ambas propuestas resultaron elegibles. La primera transacción revalidó y ocupó el único cupo en datos ficticios. `performance_schema.data_lock_waits` acreditó la espera sobre la fila de `locations`. Tras el commit, la segunda transacción releyó la ocupación, aun con su instantánea anterior, y devolvió `insufficient_capacity`. Se comprobó una sola fila de stock y una unidad contabilizada.
+- GitHub `main` en `7414d1d65e6204fd0f047ea504fe94ecaa75583c`. Forge `85923777` coincide con esa referencia de partida, cotejada directamente en el historial de Forge. Esta preparación se publica solo en `codex/ubika-u05-4-hilo3`. Avance formal 26/91. U05.4 queda pendiente de acreditación y cierre.
+- El principal de TRABAJO continúa en `39d4212`, con seis cambios versionados y archivos sin seguimiento ajenos. El worktree de U05.4 procede de `C:\DEV\WMS_LARAVEL_PORTATIL\.git`. CASA carece de verificación local desde este equipo. Quedan sin acreditar límites, dimensiones, familias, restricciones y ocupación física en ubicaciones comerciales. Pendientes compartidos con U05.3/U05.5: origen de datos, migración compatible, esquema de transacciones y permisos, y pruebas integradas.
+
+### Reproducción focalizada en laboratorio
+
+Con PHP 8.4 y dependencias de `composer.lock`, usar un worktree sin archivos de entorno ni configuración cacheada. Establecer `APP_ENV=testing`. SQLite requiere `DB_CONNECTION=sqlite` y `DB_DATABASE=:memory:`. MySQL requiere un contenedor desechable local de 8.4, host `127.0.0.1`, puerto `33454`, esquema `wms_u054_synthetic` y usuario sintético `root` sin contraseña. El bootstrap comprueba el destino y aplica únicamente migraciones pendientes.
+
+```text
+php vendor/phpunit/phpunit/phpunit --bootstrap tests/Support/bootstrap-u054-synthetic.php tests/Feature/LocationEligibilityTest.php
+php tests/Support/run-location-capacity-concurrency-mysql.php
+```
+
+Ejecutar la segunda orden después del foco MySQL. La carrera necesita `performance_schema` y `REPEATABLE READ`. Las escrituras de prueba se limitan al laboratorio.
+
+### Relevo para CASA o TRABAJO
+
+DEC-001. Antes de editar, comprueba carpeta CASA o TRABAJO, origen del worktree, repositorio, cambios pendientes, rama, HEAD y remoto. Haz fetch, coteja GitHub y Forge, revisa el expediente y preserva trabajo ajeno. Confirma la seguridad del entorno de pruebas.
+
+DEC-002. Lee el plan maestro, memoria, expediente y este informe. Conserva evidencias, publica controles en la rama propia, actualiza el log y prepara el relevo. DEC-003. Reserva recursos para cerrar, publicar e informar según los límites visibles. El saldo no está expuesto.
+
+Perfil GPT-6.2 Sol alto si está disponible. HILO 3, Administración, equipo que certifique el protocolo. Primera acción: recuperar `origin/codex/ubika-u05-4-hilo3` y contrastar la matriz con Almacén para cliente y nave propuestos. Coordina con U05.3/U05.5 la fuente acreditada de perfil y ocupación y el orden común de bloqueos. Retoma desarrollo integrado solo con autorización. Criterios de cierre: decisiones físicas respaldadas, migración compatible, permisos y pruebas integradas de traslado bajo concurrencia y auditoría. Mantén una única candidata a partir de esta rama. Avance acreditado 26/91 hasta un cierre autorizado.
