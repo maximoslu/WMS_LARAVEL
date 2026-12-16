@@ -137,3 +137,13 @@ Candidata publicada en codex/ubika-u04-6-hilo3. Cotejo de partida main ac1b7dc y
 > DEC-003. Principal GPT-6.2 Sol alto. Coordina cambios, vista y pruebas en carriles aislados. Responsable único de integración y Forge. Primera acción exacta en CASA o TRABAJO: verificar en el resumen compartido los cierres de U04.4 y U04.5 y la ventana exclusiva. Consultar el contrato y pruebas publicados en codex/ubika-u04-6-hilo3. Actualizar la candidata con main vigente a través de un worktree limpio. Validar el recorrido conjunto con dos terminales, código incorrecto, reconexión y recepción de incidencia en oficina. Ejecutar suite general, MySQL, build y revisión del diff antes de promover. Conservar los pilotos desactivados y verificar Forge y el estado productivo. Actualizar el plan solo tras acreditar el cierre de U04.6.
 
 Madrid: 16/12/2026 06:22. Administración / TRABAJO.
+
+## Control 7 · Aceptación integral autorizada · Administración / TRABAJO
+
+DEC-001. Candidata 117f2076e1c693a49984f20df5073a878ea96cef recuperada limpia en su worktree de TRABAJO. Referencias actualizadas. GitHub main ac1b7dc y Forge 85874659 cotejados directamente. U04.4 4554e37 y U04.5 f546991 publicadas en desarrollo. Sus relevos las mantienen abiertas. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes preservados. Estado local de CASA no verificable desde TRABAJO.
+
+DEC-002. Se autoriza la prueba de aceptación en laboratorio de U04.6. Primera acción: preparar una prueba con dos terminales, código inválido, pérdida simulada de respuesta, recibo, saldo, incidencia y resolución en oficina. Ejecutar contra las capacidades disponibles y aislar la comprobación que requiere el comprobante consultable de U04.5. Usar solo datos ficticios. El despliegue depende de los dos cierres productivos y la ventana exclusiva. Avance acreditado 23/91. Saldo no visible.
+
+DEC-003. Perfil de trabajo GPT-6.2 Sol alto si está disponible. Hilo 3 conserva candidato, pruebas y documentación de aceptación. U04.4 y U04.5 mantienen sus ramas y sus responsables. El relevo DEC-001/002/003 del control 6 sigue vigente para la futura integración. Este control fija el punto de reanudación exacto en 117f207 sobre ac1b7dc.
+
+Madrid: 16/12/2026 06:54.
