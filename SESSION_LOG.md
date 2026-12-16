@@ -7639,3 +7639,8 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 
 Administración / TRABAJO. Principal 39d4212 con seis cambios registrados y otros pendientes preservados. CASA sin acceso. GitHub main 79c56da y Forge 85932531 Deployed cotejados directamente. Worktree codex/ubicaciones-completas-hilo1 sobre 79c56da. U05.1 cerrada, avance 27/91. Laboratorio propio MySQL 33329 y entorno visual 8959. El selector de pedidos y el detalle de Stock leen texto o código corto. Primera acción: reproducir el resultado con dos naves y consolidar su presentación.
 
+
+## 16/12/2026 09:54 Madrid · Ubicaciones completas · HILO 1 · Contrato
+
+Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Location::fullDisplayLabel() y StockPallet::fullLocationLabel(), con relación nave/ubicación precargada. Selector JSON usa location_label. Primera acción: pruebas y pantallas comparadas con 79c56da. Main y Forge mantienen la base acreditada. Avance 27/91.
+

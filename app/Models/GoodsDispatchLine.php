@@ -402,7 +402,7 @@ class GoodsDispatchLine extends Model
     /**
      * @return Collection<int, array{location: string, lot: string|null, quantity: string|null, units: int}>
      */
-    public function pickingLocationSummaries(): Collection
+    public function pickingLocationSummaries(bool $fullLocation = false): Collection
     {
         if ($this->automatic_unit_allocation) {
             return collect();
@@ -416,7 +416,7 @@ class GoodsDispatchLine extends Model
 
         if ($this->allocations->isNotEmpty()) {
             return $this->allocations->map(fn (GoodsDispatchLineAllocation $allocation): array => [
-                'location' => $allocation->pickingLocationLabel() ?? 'Sin ubicación registrada',
+                'location' => $allocation->pickingLocationLabel($fullLocation) ?? 'Sin ubicación registrada',
                 'lot' => $allocation->lot,
                 'quantity' => $allocation->pickingQuantityLabel($this->lineType() === WmsLineType::UNIT),
                 'units' => $allocation->loadedUnits(),
@@ -434,7 +434,7 @@ class GoodsDispatchLine extends Model
             || $this->loaded_partial_units !== null;
 
         return collect([[
-            'location' => $this->stockPallet?->pickingLocationLabel() ?? 'Sin ubicación registrada',
+            'location' => ($fullLocation ? $this->stockPallet?->fullLocationLabel() : $this->stockPallet?->pickingLocationLabel()) ?? 'Sin ubicación registrada',
             'lot' => $this->lot,
             'quantity' => $hasRecordedLoading ? $this->loadedQuantityLabel() : null,
             'units' => $hasRecordedLoading ? $this->loadedUnitsTotal() : 0,

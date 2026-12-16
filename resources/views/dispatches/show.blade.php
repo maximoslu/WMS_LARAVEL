@@ -372,8 +372,8 @@
                         @if (filled($requestedLine->notes))
                             <span>{{ $requestedLine->notes }}</span>
                         @endif
-                        @if ($requestedLine->stockPallet?->location_text ?? false)
-                            <span>Ubicación {{ $requestedLine->stockPallet->location_text }}</span>
+                        @if ($locationLabel = $requestedLine->stockPallet?->fullLocationLabel())
+                            <span>{{ $locationLabel }}</span>
                         @endif
                         @if ($dispatchLine)
                             <span>Cargado {{ $dispatchLine->loadedQuantityLabel() }}</span>
@@ -491,7 +491,7 @@
                                         <option value="">{{ $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona lote y ubicación' }}</option>
                                         @foreach ($unitStockOptionsByItem[$line->item_id] ?? [] as $batch)
                                             @continue($batch->quantity_units <= 0 || ($line->lot && $line->lot !== \App\Support\Stock\LotNormalizer::NO_LOT && $line->lot !== $batch->lot))
-                                            <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>
+                                            <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->fullLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>
                                         @endforeach
                                     </select>
                                 </label>

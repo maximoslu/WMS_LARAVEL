@@ -83,7 +83,7 @@ class MerchandiseRequestFulfillmentService
                 'pending_units_after_current' => $pendingAfterCurrent,
                 'is_fully_served' => $pendingAfterCurrent === 0,
                 'served_picking_locations' => $servedLines
-                    ->flatMap(fn (GoodsDispatchLine $dispatchLine): Collection => $dispatchLine->pickingLocationSummaries())
+                    ->flatMap(fn (GoodsDispatchLine $dispatchLine): Collection => $dispatchLine->pickingLocationSummaries(fullLocation: true))
                     ->values(),
             ];
         });

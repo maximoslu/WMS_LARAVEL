@@ -111,10 +111,10 @@
                                 && (string) $candidate->line_type === (string) $line->line_type
                                 && (int) ($candidate->stock_peak_index ?? 0) === (int) ($line->stock_peak_index ?? 0)
                         );
-                        $pickingLocationSummaries = $dispatchLine?->pickingLocationSummaries() ?? collect();
+                        $pickingLocationSummaries = $dispatchLine?->pickingLocationSummaries(fullLocation: true) ?? collect();
                         if ($pickingLocationSummaries->isEmpty() && $line->stockPallet !== null) {
                             $pickingLocationSummaries = collect([[
-                                'location' => $line->stockPallet->pickingLocationLabel() ?? 'Sin ubicación registrada',
+                                'location' => $line->stockPallet->fullLocationLabel() ?? 'Sin ubicación registrada',
                                 'quantity' => null,
                             ]]);
                         }

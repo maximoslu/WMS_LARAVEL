@@ -536,7 +536,7 @@ class StockOverviewBuilder
             'warehouse_name' => $warehouse?->name ?? '',
             'location_id' => $pallet->location_id,
             'location_code' => $pallet->location?->code,
-            'location_label' => $this->locationLabel($pallet) ?: 'Sin ubicacion',
+            'location_label' => $pallet->fullLocationLabel() ?? 'Sin ubicacion',
             'default_location_label' => $this->defaultLocationLabel($defaultLocation),
             'quantity_units' => (int) $pallet->quantity_units,
             'reserved_units' => $balance['reserved'],
@@ -572,7 +572,7 @@ class StockOverviewBuilder
                 ->map(fn (int $number): array => [
                     'label' => 'Pico '.$number,
                     'units' => (int) $pallet->{'peak_'.$number},
-                    'location' => $this->locationLabel($pallet) ?: 'Sin ubicacion',
+                    'location' => $pallet->fullLocationLabel() ?? 'Sin ubicacion',
                 ])
                 ->where('units', '>', 0)
                 ->values()
@@ -618,7 +618,7 @@ class StockOverviewBuilder
             'warehouse_name' => $warehouse?->name ?? '',
             'location_id' => $item->default_location_id,
             'location_code' => $item->defaultLocation?->code,
-            'location_label' => $item->defaultLocation?->code ?? 'Sin ubicacion',
+            'location_label' => $item->defaultLocation?->fullDisplayLabel() ?: 'Sin ubicacion',
             'default_location_label' => $this->defaultLocationLabel($item->defaultLocation),
             'quantity_units' => 0,
             'has_deficit' => false,
@@ -649,26 +649,9 @@ class StockOverviewBuilder
         ];
     }
 
-    private function locationLabel(StockPallet $pallet): string
+    private function defaultLocationLabel(?Location $location): string
     {
-        $locationCode = $pallet->location?->code;
-
-        if (filled($locationCode)) {
-            return trim((string) $locationCode);
-        }
-
-        return trim((string) ($pallet->location_text ?? ''));
-    }
-
-    private function defaultLocationLabel(mixed $location): string
-    {
-        if ($location === null) {
-            return 'Sin ubicacion por defecto';
-        }
-
-        $warehouseCode = $location->warehouse?->code;
-
-        return trim($location->code.($warehouseCode ? ' / '.$warehouseCode : ''));
+        return $location?->fullDisplayLabel() ?: 'Sin ubicacion por defecto';
     }
 
     private function unitsPerPalletLabel(int $unitsPerPallet): string
@@ -1079,7 +1062,7 @@ class StockOverviewBuilder
                 }
 
                 foreach ([
-                    LocationCode::compareNaturally($left['location_label'], $right['location_label']),
+                    LocationCode::compareNaturally($left['location_code'] ?? $left['location_label'], $right['location_code'] ?? $right['location_label']),
                     strnatcasecmp((string) $left['sku'], (string) $right['sku']),
                     strnatcasecmp((string) $left['lot_label'], (string) $right['lot_label']),
                     ((int) ($left['id'] ?? PHP_INT_MAX)) <=> ((int) ($right['id'] ?? PHP_INT_MAX)),

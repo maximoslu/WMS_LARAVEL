@@ -106,11 +106,11 @@
                     </div>
                     <div>
                         <span>Ubicacion actual</span>
-                        <strong>{{ $summaryStockPallet?->pickingLocationLabel() ?? 'Selecciona una partida para ver su ubicacion actual.' }}</strong>
+                        <strong>{{ $summaryStockPallet?->fullLocationLabel() ?? 'Selecciona una partida para ver su ubicacion actual.' }}</strong>
                     </div>
                     <div>
                         <span>Destino</span>
-                        <strong>{{ $relocationMode === \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE ? ($selectedDestination?->displayLabel() ?? 'Pendiente de seleccionar') : 'Reparto entre varias ubicaciones' }}</strong>
+                        <strong>{{ $relocationMode === \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE ? ($selectedDestination?->fullDisplayLabel() ?? 'Pendiente de seleccionar') : 'Reparto entre varias ubicaciones' }}</strong>
                     </div>
                 </section>
 
@@ -138,11 +138,11 @@
                             </div>
                             <div class="wms-relocation-selected-current">
                                 <dt>Ubicacion actual</dt>
-                                <dd>{{ $summaryStockPallet->pickingLocationLabel() ?? 'Sin ubicacion registrada' }}</dd>
+                                <dd>{{ $summaryStockPallet->fullLocationLabel() ?? 'Sin ubicacion registrada' }}</dd>
                             </div>
                             <div>
                                 <dt>Destino</dt>
-                                <dd>{{ $relocationMode === \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE ? ($selectedDestination?->displayLabel() ?? 'Pendiente de seleccionar') : 'Configura los palets por ubicacion debajo' }}</dd>
+                                <dd>{{ $relocationMode === \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE ? ($selectedDestination?->fullDisplayLabel() ?? 'Pendiente de seleccionar') : 'Configura los palets por ubicacion debajo' }}</dd>
                             </div>
                             <div>
                                 <dt>Cantidad</dt>
@@ -189,7 +189,7 @@
                         <label class="wms-relocation-batch" for="{{ $radioId }}">
                             <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-loose-units="{{ $stockPallet->canSplitLooseUnits() ? (int) $stockPallet->quantity_units : 0 }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
                             <span class="wms-relocation-batch-main">
-                                <strong>{{ $stockPallet->item?->sku }} / Ubicacion actual: {{ $stockPallet->pickingLocationLabel() ?? 'Sin ubicacion registrada' }}</strong>
+                                <strong>{{ $stockPallet->item?->sku }} / Ubicacion actual: {{ $stockPallet->fullLocationLabel() ?? 'Sin ubicacion registrada' }}</strong>
                                 <small>{{ $stockPallet->item?->description }}</small>
                             </span>
                             <span class="wms-relocation-batch-meta">
@@ -250,7 +250,7 @@
                                             <option value="">Selecciona ubicacion destino</option>
                                             @foreach ($locations as $location)
                                                 <option value="{{ $location->id }}" @selected((string) ($allocation['location_id'] ?? '') === (string) $location->id)>
-                                                    {{ $location->displayLabel() }}
+                                                    {{ $location->fullDisplayLabel() }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -287,7 +287,7 @@
                                     <select class="auth-input" data-allocation-location data-name-template="allocations[__INDEX__][location_id]">
                                         <option value="">Selecciona ubicacion destino</option>
                                         @foreach ($locations as $location)
-                                            <option value="{{ $location->id }}">{{ $location->displayLabel() }}</option>
+                                            <option value="{{ $location->id }}">{{ $location->fullDisplayLabel() }}</option>
                                         @endforeach
                                     </select>
                                 </label>
@@ -315,7 +315,7 @@
                                 <option value="">Selecciona ubicacion destino</option>
                                 @foreach ($locations as $location)
                                     <option value="{{ $location->id }}" @selected((string) old('destination_location_id', $filters['destination_location_id']) === (string) $location->id)>
-                                        {{ $location->displayLabel() }}
+                                        {{ $location->fullDisplayLabel() }}
                                     </option>
                                 @endforeach
                             </select>
