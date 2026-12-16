@@ -53,8 +53,9 @@ function setupTerminal(root) {
         return data;
     }
 
-    function notice(message, retry = false) {
+    function notice(message, retry = false, confirmed = false) {
         text('message', message);
+        node('notice').toggleAttribute('data-pda-confirmed', confirmed);
         show('notice', Boolean(message));
         show('retry', retry);
         show('recover', retry);
@@ -331,13 +332,10 @@ function setupTerminal(root) {
                 remember(null);
                 if (error.status === 409 || error.status === 404) {
                     await refreshAfterConflict(record.task, error.message).catch(errorMessage);
+                } else if (error.status === 422 && !node('scan').hidden) {
+                    scanError(error.message);
                 } else {
                     errorMessage(error);
-                    if (error.status === 422 && !node('scan').hidden) {
-                        text('scan-status', error.message);
-                        node('scan').focus({preventScroll: true});
-                        node('scan').select();
-                    }
                 }
             }
         } finally {
@@ -364,6 +362,14 @@ function setupTerminal(root) {
         return send(task.id, 'comandos', {version: task.version, assignment_id: assignment.id, action, ...fields});
     }
 
+    function scanError(message) {
+        const scan = node('scan');
+        notice('');
+        text('scan-status', message);
+        scan.focus({preventScroll: true});
+        scan.select();
+    }
+
     function hasReceipt(record) {
         return ['start_step', 'confirm_step'].includes(record.body.action);
     }
@@ -374,7 +380,7 @@ function setupTerminal(root) {
         if (receipt) {
             remember(null);
             scheduleHeartbeat();
-            notice(record.body.action === 'confirm_step' ? 'Confirmación registrada. Comprobante recuperado.' : 'Inicio del paso registrado. Comprueba el resultado en el origen.');
+            notice(record.body.action === 'confirm_step' ? 'Confirmación registrada. Comprobante recuperado.' : 'Inicio del paso registrado. Comprueba el resultado en el origen.', false, true);
             return;
         }
 
@@ -468,10 +474,7 @@ function setupTerminal(root) {
         try {
             input = confirmationInput(code, decodeBarcode);
         } catch (error) {
-            notice(error.message);
-            text('scan-status', error.message);
-            scan.focus({preventScroll: true});
-            scan.select();
+            scanError(error.message);
             return;
         }
         const evidence = event.currentTarget.elements.evidence.value;

@@ -48,6 +48,7 @@
 .pda-button:disabled { opacity: .58; cursor: default; }
 .pda-shell :focus-visible { outline: 3px solid #b46c00; outline-offset: 3px; }
 .pda-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff3dc; color: #49320b; border: 1px solid #b78a3e; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.pda-notice[data-pda-confirmed] { background: #e8f4f3; color: var(--pda-ink); border-color: var(--pda-accent); }
 .pda-notice .pda-button { background: #fff9ee; }
 .pda-notice-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .pda-notice-actions:empty { display: none; }
