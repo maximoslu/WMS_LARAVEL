@@ -455,3 +455,7 @@ Recepción PDA aislada sobre 7414d1d / Forge 85923777. Node 43/43 y Chrome 320, 
 ## 16/12/2026 · U05.2 candidata funcional · HILO 2
 
 Continuidad de recepción guiada en `codex/ubika-u05-2-hilo2`, base `79c56da` / Forge `85932531`. Única confirmación en GoodsReceiptConfirmationService. El exceso queda para autorización de U05.1 y los daños requieren el circuito U05.3 de HILO 4. Primera acción: validar la candidata en SQLite, MySQL y Chrome usando el [registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md). Avance acreditado 27/91.
+
+## 16/12/2026 · U05.2 candidata validada y publicada · HILO 2
+
+Código probado en `631a2f0`, rama `codex/ubika-u05-2-hilo2`, GitHub main `79c56da` / Forge `85932531`. SQLite general 1.175/9.454, MySQL 18/504 y carrera 1/9, Node 44, Chrome 320/390/768, Vite 80, Pint y diff. El terminal PDA usa U05.1 para confirmar una vez y derivar excesos. Primera acción: tras relevo HILO 1 y acreditación U05.3, validar retención, admisión y disponibilidad conjuntamente en laboratorio. U05.2 abierta, 27/91 [Informe U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).

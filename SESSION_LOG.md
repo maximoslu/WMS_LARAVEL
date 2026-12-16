@@ -7653,3 +7653,7 @@ Recepción PDA aislada sobre 7414d1d / Forge 85923777. Node 43/43 y Chrome 320, 
 ## 16/12/2026 · U05.2 integración de candidata · HILO 2
 
 Administración / TRABAJO. Base GitHub/Forge 79c56da / 85932531. Rama codex/ubika-u05-2-hilo2. La captura del terminal se conecta a aviso, albarán y confirmación de stock existente. Los excesos pueden quedar documentados para Administración, sin movimiento. Se conserva el bloqueo de cuarentena y el avance 27/91. Primera acción: ejecutar las pruebas sintéticas registradas en [el informe U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+
+## 16/12/2026 · U05.2 candidata validada · HILO 2
+
+Administración / TRABAJO. Código `631a2f0` en `codex/ubika-u05-2-hilo2`, base main `79c56da` / Forge `85932531`. SQLite general 1.175/9.454, MySQL focal 18/504, carrera MySQL 1/9, Node 44, Chrome, Vite 80, Pint y diff conformes. Caso PDA 105 recibidas, 60 admitidas y 5 en exceso sin contabilizar. U05.2 permanece abierta, avance 27/91. Primera acción: verificar el relevo de HILO 1 y la acreditación U05.3, conectar el circuito de retención y ejecutar la prueba conjunta con el SHA final. [Informe U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).

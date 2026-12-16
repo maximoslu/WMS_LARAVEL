@@ -89,3 +89,19 @@ Chrome en el terminal Laravel real con datos ficticios. A 320, 390 y 768 px no h
 Caso 100 → 60 → 45 en Chrome. El segundo albarán quedó pendiente sin desdoblar la contabilización: 105 recibidas, 60 admitidas, 0 pendientes frente al aviso y 5 de exceso. La base del navegador confirmó un único movimiento y 60 unidades de stock. En las pruebas de integración, la autorización aparte de un exceso conforme completa una sola contabilización por cada albarán. La retención de 5 por daño queda pendiente de la validación conjunta con U05.3.
 
 La primera suite general detectó una regresión en la conciliación administrativa U04. Se restauró ese comportamiento y MySQL focalizado lo confirmó. Suite general SQLite repetida sobre el corte corregido. Resultados y primer paso se registrarán en el cierre de este informe. No se asignó ventana a HILO 2. Forge sigue en `85932531` para main `79c56da` en la última comprobación directa.
+
+## 16/12/2026 · Relevo de candidata validada · HILO 2
+
+Candidata de U05.2 recuperable y validada sobre `631a2f077a515c7b72798dfb4f763f3acce033dc`. SQLite general final en verde, 1.175 pruebas y 9.454 aserciones. La reconciliación administrativa U04 pasa después de corregir la regresión del primer recorrido. El foco MySQL, la carrera con procesos competidores, el build y Chrome quedan acreditados en el control anterior. Los ensayos con lector, cámara y terminal físicos quedan pendientes. Los puertos propios 18552 y 33452 quedaron cerrados. Los registros sintéticos permanecen en `storage/logs/u052-*.log` del worktree.
+
+Main GitHub `79c56da571aa2b5fd5e75ee3613cfa5ac21a2808` coincide con [Forge 85932531](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85932531). La rama de desarrollo queda sincronizada y limpia. TRABAJO principal `39d4212` conserva seis cambios versionados y demás pendientes ajenos. El contenido exclusivamente local de CASA queda sin verificar.
+
+HILO 1 seguirá acreditando su cambio de ubicaciones sobre la rama `eca67c2` antes de usar su primera ventana. HILO 4 ha publicado [evidencia de laboratorio en a47c06b](https://github.com/maximoslu/WMS_LARAVEL/blob/a47c06b/docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md) para el circuito U05.3, cuya acreditación compartida y despliegue siguen pendientes. Falta integrar ese adaptador y acreditar conjuntamente exceso, retención y disponibilidad. HILO 2 no adquirió ventana. La recepción guiada y los pilotos permanecen desactivados en producción. U05.2 continúa abierta. Avance acreditado 27/91 (29,67 %).
+
+### Prompt de continuación
+
+DEC-001. Identifica CASA o TRABAJO y el origen del worktree. Lee el expediente y los informes de HILO 1 y HILO 4. Actualiza referencias, compara GitHub con Forge y preserva los trabajos ajenos. Recupera `codex/ubika-u05-2-hilo2` desde el último commit de relevo.
+
+DEC-002. Lee el contrato y las pruebas de este informe. Publica el punto de reanudación, los avances significativos y sus pruebas en esta rama, SESSION_LOG.md, memoria y expediente. Conserva los resultados acreditados. Si se interrumpe el trabajo, deja la candidata recuperable y registra los pendientes exactos.
+
+DEC-003. HILO 2, GPT-6.2 Sol extra alto si está disponible. Primera acción exacta cuando U05.3 y el relevo de HILO 1 estén acreditados: consumir el adaptador de cuarentena sobre la base común, dividir la segunda recepción en líneas reales de 40 y 5 unidades, registrar la evidencia de la línea segregada y validar el caso 100 → 60 → 45 con exceso y pérdida de respuesta. Tras autorización debe haber 105 recibidas, 100 admitidas y 5 retenidas fuera de disponibilidad. Validar de nuevo el SHA integrado y respetar la ventana exclusiva. Mantener pilotos inactivos y no iniciar otra entrega.
