@@ -420,3 +420,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 16/12/2026 06:59 Madrid. Control 7 U04.6: SQLite y MySQL 8.4.13 con 22 pruebas / 559 aserciones cada uno y una variante de comprobante diferida. Dos carreras aprobadas. Prueba integral y guion publicados en la rama. Avance acreditado 23/91. Primera acción: verificar cierres U04.4/U04.5 y liberación de ventana por HILO 1.
 
 16/12/2026 07:18 Madrid. Cierres U04.4 y U04.5 cotejados. Ventana U04.6 adquirida. Candidata conjunta sobre 31cec50. Véase control 8.
+
+16/12/2026 07:23 Madrid. Control 9 U04.6: API estricta 1/67, MySQL 321/3.064, navegador con pérdida después de commit y recuperación exacta, Node 32/32 y Vite 77. Capturas publicadas. Suite general SQLite en curso.

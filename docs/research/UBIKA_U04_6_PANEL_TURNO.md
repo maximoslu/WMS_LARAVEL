@@ -197,3 +197,15 @@ Administración / TRABAJO. HILO 1 liberó la ventana con U04.5 verificada. Se co
 Primera acción: ejecutar el grupo u04-integral sin omisiones, focalizadas, SQLite general, regresión MySQL, Node, Vite, navegador y diff. PHP y MySQL aislados con migración aditiva. El criterio de promoción y comprobaciones de solo lectura consta en el relevo DEC-001/002/003 anterior. Saldo no visible.
 
 Madrid: 16/12/2026 07:18.
+
+## Control 9 · Evidencia conjunta antes de promover
+
+Árbol de aplicación c2d72b0 sobre el cierre acreditado 31cec50. API u04-integral sin omisiones, 1 prueba y 67 aserciones. MySQL 8.4.13 321 pruebas y 3.064 aserciones, incluido el caso de aceptación. Dos carreras de oficina superadas. Node 32/32 y Vite 77 módulos. Pint y revisión del diff frente a 31cec50 correctos. SQLite general en ejecución. Avance acreditado 25/91 y ventana reservada a HILO 3.
+
+Chrome con dos contextos de PDA a 390 px y un tercero de oficina a 1440 px, datos ficticios. A tomó la tarea. B recibió 404 y el código incorrecto 422. Enter capturó GS1 sin confirmar. En la retirada, el POST llegó al servidor y la prueba cortó la respuesta después del commit. La pantalla mostró estado pendiente. Consultar estado recuperó por GET el UUID original y la misma respuesta. Se acreditó un movimiento y 100 unidades restantes antes y después del relevo. La incidencia llegó al filtro Bloqueadas. Oficina denegó el cambio hasta resolverla y vencer la toma, y aplicó la reasignación autorizada. El vencimiento se simuló en la base ficticia.
+
+[Recuperación en PDA](evidencias/u046-panel/06-recuperacion-pda.png) · [Incidencia recibida en oficina](evidencias/u046-panel/07-incidencia-integrada.png).
+
+Primera acción: recoger la suite general y resolver cualquier fallo antes de confirmar la publicación. Cotejar aún la base 31cec50 / 85923047 y la ventana. Después del despliegue, comprobar SHA, salud, autorizaciones, cola, scheduler y ausencia de pilotos mediante lecturas.
+
+Madrid: 16/12/2026 07:23.
