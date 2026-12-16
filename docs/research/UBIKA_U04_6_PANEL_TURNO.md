@@ -217,3 +217,27 @@ SQLite general 1.170 pruebas y 9.274 aserciones, sin fallos ni omisiones. La pri
 Primera acción tras la promoción: verificar despliegue completado y SHA activo en Forge, comprobaciones públicas y autorización en lectura, cola, scheduler y recuentos de habilitaciones. Al acreditar U04.6, actualizar ambos planes y el expediente a 26/91 y liberar la ventana. Hardware, capacidades y geometrías quedan pendientes de aceptación.
 
 Madrid: 16/12/2026 07:29.
+
+## Control 11 · Cierre técnico y productivo de U04 · HILO 3
+
+Administración / TRABAJO. U04.6 desplegada y verificada por avance rápido desde 31cec50 hasta 7414d1d65e6204fd0f047ea504fe94ecaa75583c. [GitHub main](https://github.com/maximoslu/WMS_LARAVEL/commit/7414d1d65e6204fd0f047ea504fe94ecaa75583c) · [Forge 85923777, Desplegado](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85923777). Forge ejecutó la activación del sitio y no encontró migraciones pendientes. U04.4 quedó acreditada previamente en 6a2eb6b / 85922078 y U04.5 en 31cec50 / 85923047.
+
+El [diagnóstico de solo lectura 15533438](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15533438) comprobó el SHA en el directorio current, tres rutas con autenticación y rol mínimo Administración, seis programas Laravel, conexión de cola database y cero trabajos pendientes o fallidos. También devolvió cero tareas, pasos, eventos, ámbitos habilitados, PDA activas y sesiones PDA activas. Se comprobaron el [worker en ejecución](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/processes/background-processes) y el [scheduler instalado cada minuto](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/processes/scheduler). /up, /login y /terminal-pda devolvieron 200. Las dos consultas del panel sin sesión devolvieron 401. Se mantuvieron desactivados los pilotos y la verificación productiva se hizo en lectura.
+
+SQLite general 1.170 pruebas y 9.274 aserciones. El primer pase encontró el manifiesto sin terminar y la repetición completa con el build instalado pasó. MySQL 8.4.13 321 pruebas y 3.064 aserciones, grupo integral SQLite 1/67 sin omisiones, dos carreras MySQL, Node 32/32, Vite 77 módulos, Pint y diff comprobados. Chrome verificó el envío confirmado con pérdida de respuesta posterior al commit, la recuperación del mismo UUID, la incidencia en oficina y la reasignación tras revisión y vencimiento, con saldo 100 y un solo movimiento. Las pruebas usaron datos ficticios. El laboratorio propio está detenido.
+
+Avance acreditado **26/91 (28,57 %), U04 6/6**. Las pruebas de PDA, lector y cámara físicos quedan pendientes de aceptación de Almacén y Administración. Cupos y distancias quedan pendientes de acreditar. El panel mantiene la asignación manual autorizada. U05 conserva su encargo separado. HILO 3 libera la ventana exclusiva tras verificar la release.
+
+DEC-001. TRABAJO principal C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. Worktree U04.6 independiente. CASA sin verificación propia. Los datos ficticios, preparación del navegador y dependencias de laboratorio quedan locales en el worktree de TRABAJO, bajo storage/framework/cache y en su contenedor MySQL. GitHub conserva código, prueba reproducible, capturas e informe.
+DEC-002. Se actualizan el plan maestro, plan de ejecución, memoria, registro y expediente compartido en el cierre documental. Saldo no visible.
+DEC-003. Primera acción para CASA o TRABAJO: hacer fetch preservando su copia, cotejar 7414d1d / Forge 85923777 y leer control 11 de codex/ubika-u04-6-hilo3. La siguiente intervención de aceptación usa el circuito acordado con ambos equipos y los datos ficticios. La eventual habilitación de un piloto requiere su circuito operativo.
+
+### Relevo para aceptación física
+
+> DEC-001. Antes de modificar archivos, identifica el equipo por la carpeta y el repositorio. CASA usa D:/dev/WMS_LARAVEL y TRABAJO usa C:/DEV/WMS_LARAVEL_PORTATIL. Si estás en una carpeta aislada, identifica su origen. Revisa el último informe de relevo, el área y la tarea en curso para evitar duplicidades. Comprueba los cambios pendientes, el remoto, la rama y el commit local. Actualiza las referencias remotas, comprueba el último commit compartido y compara la base local, GitHub y el despliegue de Forge. Indica qué está sincronizado, qué solo existe en cada equipo y qué no se ha podido verificar. Conserva los cambios ajenos, aísla la tarea sobre la base correcta y comprueba el entorno local de pruebas. Al terminar, devuelve equipo, rama, commit publicado, estado de Forge, pendientes locales y siguiente acción para el otro equipo.
+>
+> DEC-002. Lee AGENTS.md y el control 11. Actualiza el informe, la sesión, la memoria y el expediente con archivos, pruebas, resultados y primera acción. Publica el progreso revisado en la rama y conserva el relevo autónomo. Con saldo visible o comunicado prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 %.
+>
+> DEC-003. Verifica primero GitHub main 7414d1d y Forge 85923777. Reutiliza el recorrido conjunto y su evidencia. Cuando Dirección encargue la aceptación física, coordina Administración y Almacén para probar PDA, lector y cámara en su circuito autorizado y registrar equipo, fechas y resultados. Conserva pendientes los cupos y geometrías hasta su acreditación. Termina en la aceptación de U04.
+
+Madrid: 16/12/2026 07:33.
