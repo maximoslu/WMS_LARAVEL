@@ -7644,3 +7644,6 @@ Administración / TRABAJO. Principal 39d4212 con seis cambios registrados y otro
 
 Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Location::fullDisplayLabel() y StockPallet::fullLocationLabel(), con relación nave/ubicación precargada. Selector JSON usa location_label. Primera acción: pruebas y pantallas comparadas con 79c56da. Main y Forge mantienen la base acreditada. Avance 27/91.
 
+## 16/12/2026 10:01 Madrid · Ubicaciones completas · HILO 1 · Validación visual
+
+Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.
