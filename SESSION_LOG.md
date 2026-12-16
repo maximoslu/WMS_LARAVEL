@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 · Protección de cuarentena segregada · HILO 4
+
+Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).
+
 ## 16/12/2026 10:18 Madrid · U05.3 · Candidata verificada · HILO 4
 
 SQLite general 1.176/9.465 sobre el código funcional; foco final de SQLite y MySQL 6/200 por motor en `a47c06b`, evidencia privada PDF y PNG. Concurrencia, actualización MySQL, Vite 78, Pint y diff acreditados. Main 79c56da y Forge 85932531 en el último cotejo. Pendiente relevo de Hilo 1. [Informe](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).

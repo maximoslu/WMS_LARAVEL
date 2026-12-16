@@ -12,6 +12,9 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Locations\Eligibility\LocationAccreditation;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
+use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Support\Stock\StockBatchIdentity;
@@ -32,6 +35,8 @@ final class ReceiptQuarantine
         private readonly AuditLogService $audit,
         private readonly InventoryMovementService $movements,
         private readonly StockBatchIdentityService $identities,
+        private readonly LocationCapacityLock $locationLock,
+        private readonly LocationAccreditation $locationAccreditation,
     ) {}
 
     public function record(
@@ -154,6 +159,8 @@ final class ReceiptQuarantine
 
             abort_unless($case->status === ReceiptQuarantineCase::HELD && $receipt->isConfirmed() && $receipt->hasStockApplied(), 409);
             $target = StockPallet::query()->where('client_id', $receipt->client_id)->findOrFail($case->stock_pallet_id);
+            $location = $target->location_id === null ? null
+                : $this->locationLock->acquire([(int) $target->location_id], (int) $case->warehouse_id)->first();
             $blockedIdentity = StockBatchIdentity::fromStockPallet($target);
             $attributes = ['status' => StockPallet::STATUS_AVAILABLE, 'stock_category' => StockPallet::CATEGORY_IN_USE, 'blocked_reason' => null];
             $availableIdentity = StockBatchIdentity::fromStockPallet((clone $target)->forceFill($attributes));
@@ -164,11 +171,14 @@ final class ReceiptQuarantine
             abort_unless($batch->active && $batch->status === StockPallet::STATUS_BLOCKED
                 && $batch->blocked_reason === $case->batchMarker() && (int) $batch->quantity_units === $case->quantity_units
                 && (int) $batch->goods_receipt_id === $receipt->id
-                && ($batch->location_id === null || (int) $batch->location?->warehouse_id === (int) $case->warehouse_id)
+                && ($batch->location_id === null || ($location !== null && (int) $batch->location_id === $location->id))
                 && StockBatchIdentity::fromStockPallet($batch)->hash() === $blockedIdentity->hash(),
                 409, 'La partida requiere conciliación antes de liberar la cuarentena.');
             abort_unless($batch->item?->isOperational() && (int) $batch->item->client_id === (int) $receipt->client_id
                 && $batch->item->stock_category === Item::CATEGORY_IN_USE, 409, 'El artículo sigue bloqueado o fuera de uso.');
+            if ($location !== null && $this->locationAccreditation->operationalUse($location, currentRead: true) === LocationUse::Quarantine) {
+                $this->invalid('reason', 'La partida sigue en una zona acreditada de cuarentena. Mantén la retención y coordina un traslado autorizado antes de liberarla.');
+            }
 
             $before = $this->movements->snapshot($batch);
             // Change availability only. Keep the exact composition and avoid the generic write guard.

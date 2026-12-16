@@ -62,6 +62,11 @@ final class LocationAccreditation
             ->when($currentRead, fn ($query) => $query->sharedLock())->first();
     }
 
+    public function operationalUse(Location $location, bool $currentRead = false): ?LocationUse
+    {
+        return $this->useFromFacts($this->settings($location, $currentRead)?->facts ?? []);
+    }
+
     /**
      * Preserve the original accreditor for unchanged facts. The caller validates and serializes writes.
      *
@@ -118,16 +123,10 @@ final class LocationAccreditation
 
         $dimensions = $this->value($facts, 'dimensions');
         $family = $this->value($facts, 'families');
-        $use = match ($this->value($facts, 'use')) {
-            'available' => LocationUse::Available,
-            'blocked' => LocationUse::Blocked,
-            'quarantine' => LocationUse::Quarantine,
-            default => null,
-        };
 
         return new LocationProfile(
             $this->value($facts, 'type'),
-            $use,
+            $this->useFromFacts($facts),
             new LocationMeasures($limits, $dimensions['length_mm'] ?? null, $dimensions['width_mm'] ?? null, $dimensions['height_mm'] ?? null),
             $occupied,
             clientIds: $this->value($facts, 'clients'),
@@ -136,6 +135,16 @@ final class LocationAccreditation
             requiresDimensions: ($facts['dimensions']['status'] ?? null) !== 'not_applicable',
             orientation: $dimensions['orientation'] ?? null,
         );
+    }
+
+    private function useFromFacts(array $facts): ?LocationUse
+    {
+        return match ($this->value($facts, 'use')) {
+            'available' => LocationUse::Available,
+            'blocked' => LocationUse::Blocked,
+            'quarantine' => LocationUse::Quarantine,
+            default => null,
+        };
     }
 
     private function value(array $facts, string $key): mixed
