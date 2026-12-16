@@ -6,7 +6,7 @@ $root = dirname(__DIR__, 2);
 $driver = getenv('DB_CONNECTION');
 $database = getenv('DB_DATABASE');
 $safeDatabase = ($driver === 'sqlite' && $database === ':memory:')
-    || ($driver === 'mysql' && in_array($database, ['wms_u054_synthetic', 'wms_u054_upgrade_legacy'], true)
+    || ($driver === 'mysql' && in_array($database, ['wms_u054_synthetic', 'wms_u054_consolidated', 'wms_u054_upgrade_legacy'], true)
         && getenv('DB_HOST') === '127.0.0.1' && getenv('DB_PORT') === '33454'
         && getenv('DB_USERNAME') === 'root' && ! getenv('DB_PASSWORD'));
 

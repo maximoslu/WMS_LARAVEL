@@ -442,3 +442,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 - Preparación U05.4: perfil acreditado por ubicación, sugerencias de solo lectura y revalidación dentro de la transacción de U05.5. Datos físicos y resultados del laboratorio se siguen en el [informe de preparación](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md).
 
 - U05.4, preparación validada 16/12/2026: `codex/ubika-u05-4-hilo3`, núcleo técnico `3fac33d`. SQLite y MySQL 20/70, carrera MySQL con bloqueo acreditado. Matriz y contrato en el [informe de preparación](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). Pendientes acreditación física, migración y circuito integrado autorizado. Avance formal 26/91.
+
+- 16/12/2026 09:58 Madrid, HILO 3: consolidación U05.4 sobre main 79c56da y Forge 85932531 acreditados. Migración aditiva, ficha de acreditaciones con auditoría y bloqueo común documentados en el [informe vivo](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). Validación MySQL 34/162, carrera de última plaza y migraciones limpia/actualización acreditadas. SQLite general en curso. Avance formal 27/91.
