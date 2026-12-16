@@ -7711,3 +7711,13 @@ Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El termin
 - 16/12/2026 15:55 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 en codex/ubika-u05-4-release-hilo3. Foco 37/203 por motor, migración limpia/aditiva, Chrome, Vite 80, Pint y diff conformes. SQLite general en curso.
 
 - 16/12/2026 16:03 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 validada sobre árbol 6b4e2b9. SQLite general 1.217/9.825, foco 37/203 en cada motor, migraciones, Chrome, build, Pint y diff. Candidata original intacta. Pendiente ventana administrativa de Dirección y validación física de Almacén.
+
+## 16/12/2026 16:00 Madrid · Protección del perímetro piloto · Hilo 1
+
+Foco con migración final conforme en SQLite y MySQL 8.4.13, 28 pruebas y 130 aserciones por motor. Carrera de última plaza con operarios distintos observó espera sobre locations. El segundo escritor conservó una instantánea anterior y fue rechazado tras confirmarse el primero. Un solo movimiento. Vite 80. Suite general SQLite en cinco bloques aislados. El contrato de Hilo 2 exige transacción exterior y un intento por paso con partida, origen, destino y cantidad fijados en servidor. Main 5f85a0a y Forge 85939083 cotejados directamente. Avance 29/91.
+
+## 16/12/2026 16:04 Madrid · Protección del perímetro piloto · Hilo 1 · Validación
+
+Candidata de laboratorio funcional en 8d7c9924835943222c137b084f3d510cd563adfd, sobre U05.4 827731c y main 5f85a0a. Suite general SQLite 1.223/9.850 en cinco bloques sin solapamiento, 99 clases de prueba. Foco 28/130 por motor, carrera MySQL de dos operarios para la última plaza con un movimiento y rechazo del segundo, Vite 80, Pint y diff conformes. MySQL 8.4.13 propio detenido. El perímetro nace vacío y la rama queda fuera de main y Forge. Despliegue acreditado 85939083. Avance Ubika 29/91.
+
+TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA sin verificación directa. Primera acción CASA o Hilo 2: hacer fetch preservando el checkout, comparar main y Forge y leer el contrato del traslado guiado. Validar junto a Hilo 3 el acoplamiento a la candidata U05.4. La activación depende de acreditación física, autorización, adaptador PDA, conciliación de acciones inciertas y control de SQL privilegiado. No se usaron ubicaciones ni clientes de producción.

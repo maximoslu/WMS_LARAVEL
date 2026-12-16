@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\EnsureMinimumRole;
 use App\Http\Middleware\TrackUserActivity;
+use App\Services\Locations\Pilot\PilotWriteConflict;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,6 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->routeIs('global-search.index') || $request->expectsJson()
         );
+
+        $exceptions->render(function (QueryException $exception, Request $request) {
+            if (PilotWriteConflict::matches($exception)) {
+                return $request->expectsJson()
+                    ? response()->json(['message' => PilotWriteConflict::MESSAGE], 409)
+                    : response(PilotWriteConflict::MESSAGE, 409);
+            }
+        });
 
         $exceptions->render(function (PostTooLargeException $exception, Request $request) {
             if ($request->is('stock/importar/previsualizar')) {
