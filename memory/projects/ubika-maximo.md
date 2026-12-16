@@ -358,3 +358,16 @@ Administración / TRABAJO, HILO 2. U04.4 integración de lectores, GS1 y cámara
 > DEC-003. GPT-6.2 Sol, alto. Recoge primero los resultados de SQLite y MySQL de la candidata. Reutiliza Node 26/26, Vite y comprobaciones visuales si el árbol es el mismo. Tras validar criterios técnicos, publica en main, verifica Forge en solo lectura y comunica el SHA a HILO 1. Registra los ensayos físicos pendientes y conserva los pilotos deshabilitados. Termina en U04.4.
 
 FIN INFORME DE RELEVO MAXIMO WMS
+
+
+## 16/12/2026 · 06:53 Madrid · Reanudación y recuperación de suites · HILO 2
+
+Administración / TRABAJO. Checkout principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. Worktree de integración limpio en 4554e375afbe810f41df5ee9e466d5da6b4689dd y sincronizado. Repositorio maximoslu/WMS_LARAVEL, base remota ac1b7dc7e753474de31002ec9c715cec17a6495d y Forge 85874659 cotejados directamente. CASA sin acceso. Candidatas HILO 1 y HILO 3 en sus ramas. Ventana todavía liberada.
+
+SQLite recuperado de la sesión 73865: 1.155 pruebas, 8.758 aserciones. MySQL 8.4.13 recuperado de la sesión 1005: 271 pruebas, 2.516 aserciones y un fallo en DailyOperationsTest:1060, comparación estricta entre texto e entero de SUM con valor numérico idéntico. La aserción, lógica PHP y esquema son idénticos entre la base ac1b7dc y la candidata. Node 26/26, Vite 76 módulos y recorrido Chrome acreditados sobre el árbol funcional 30636e4, idéntico al de 4554e37. Límite ordinario consumido, créditos adicionales habilitados y saldo numérico no disponible. Se reanuda por instrucción expresa de Dirección.
+
+> DEC-001. Identifica equipo y área, coteja GitHub/Forge y preserva los trabajos ajenos. Worktree TRABAJO en codex/ubika-u04-4-integracion. Reutiliza evidencia publicada.
+>
+> DEC-002. Publica el siguiente punto de control tras verificar SQLite/MySQL y antes de promover. Actualiza registro, memoria y resumen compartido. Adquiere y libera ventana exclusiva. Si Dirección comunica 20 %, prepara relevo, al 10 % detén desarrollo, al 5 % entrega el informe.
+>
+> DEC-003. GPT-6.2 Sol/alto. Primera acción: corregir únicamente el tipo de la aserción SUM y volver a comprobar el caso y la suite MySQL afectada, sin tocar lógica de negocio. Acreditar pruebas focales, Pint y diff y continuar solo U04.4.
