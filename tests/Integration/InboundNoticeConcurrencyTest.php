@@ -141,7 +141,12 @@ class InboundNoticeConcurrencyTest extends TestCase
         $worker->wait();
         $this->assertTrue($worker->isSuccessful(), $worker->getErrorOutput());
 
-        return json_decode(substr($worker->getOutput(), strlen("ready\n")), true, flags: JSON_THROW_ON_ERROR);
+        $output = $worker->getOutput();
+        $lines = explode("\n", $output, 2);
+        $this->assertSame('ready', trim($lines[0]), $output);
+        $this->assertStringStartsWith('{', $lines[1] ?? '', $output);
+
+        return json_decode($lines[1], true, flags: JSON_THROW_ON_ERROR);
     }
 
     private function cleanWorker(Process $worker): void

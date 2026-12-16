@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -71,15 +72,21 @@ final class InboundNotices
             if (filled($source)) {
                 $fingerprint = $this->hash([array_diff_key($attributes, ['created_by' => true]), $lines]);
                 $identity = ['client_id' => $clientId, 'external_key' => $this->hash([$source, $identifier])];
-                $existing = InboundNotice::query()->where($identity)->first();
+                $existing = InboundNotice::query()->where($identity)->lockForUpdate()->first();
                 if ($existing) {
                     return $this->replay($actor, $existing, $fingerprint);
                 }
 
                 $this->validateDetails($attributes, $lines, $clientId, $warehouseId);
-                $notice = InboundNotice::query()->firstOrCreate($identity, $attributes + ['external_fingerprint' => $fingerprint]);
-                if (! $notice->wasRecentlyCreated) {
-                    return $this->replay($actor, $notice, $fingerprint);
+                try {
+                    $notice = InboundNotice::query()->create($identity + $attributes + ['external_fingerprint' => $fingerprint]);
+                } catch (UniqueConstraintViolationException $exception) {
+                    $existing = InboundNotice::query()->where($identity)->lockForUpdate()->first();
+                    if ($existing === null) {
+                        throw $exception;
+                    }
+
+                    return $this->replay($actor, $existing, $fingerprint);
                 }
             } else {
                 $this->validateDetails($attributes, $lines, $clientId, $warehouseId);

@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 16/12/2026 09:28 Madrid · U05.1 · Control 3 · HILO 1
+
+U05.1: actualización MySQL desde el esquema previo con albarán histórico de 15 unidades, enlace nulo y saldo conservados. Chrome verificó 100 previstas, 105 recibidas, 0 pendientes, 5 de exceso y 60 admitidas antes de la autorización, junto a albaranes, tamaño 390 px y edición de filas. La prueba MySQL de booking esperaba BK-000001 en un esquema reutilizado que ya había avanzado la secuencia. Se repite en esquema aislado. El reintento externo recupera el aviso aunque cambie la cita. La lectura actual bajo bloqueo conserva unicidad concurrente, con 2 pruebas/19 aserciones. Se volverán a contrastar las suites en el SHA actualizado.
+
 ## 16/12/2026 09:23 Madrid · U05.1 · Control 2 · HILO 1
 
 U05.1 implementada en la rama propia. Vincular un borrador registra la llegada y lo deja pendiente de revisión. Stock se aplica por el circuito existente y el exceso requiere autorización de Administración con motivo. SQLite focalizado 3/84, dos carreras MySQL 2/15, build Vite 78. El caso 100/60/45 y control de cliente y nave funcionan con datos ficticios. El laboratorio propio usa 33328. Suite general, regresiones MySQL, actualización sobre históricos, revisión del diff y cotejo final de Forge en curso.
