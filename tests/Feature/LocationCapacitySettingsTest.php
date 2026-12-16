@@ -99,6 +99,19 @@ class LocationCapacitySettingsTest extends TestCase
         $this->assertDatabaseHas('location_capacity_settings', ['location_id' => $this->location->id]);
     }
 
+    public function test_family_codes_with_leading_zeroes_are_distinct_values(): void
+    {
+        $facts = $this->facts();
+        $this->actingAs($this->admin);
+        $this->store(array_replace($facts, ['families' => $this->fact('01')]))->assertSessionHasNoErrors();
+        $this->store(array_replace($facts, ['families' => $this->fact('1')]), 1)->assertSessionHasNoErrors();
+
+        $setting = LocationCapacitySetting::query()->findOrFail($this->location->id);
+        self::assertSame(['1'], $setting->facts['families']['value']);
+        self::assertSame(2, $setting->version);
+        self::assertSame(2, AuditLog::query()->where('event', 'location_capacity_updated')->count());
+    }
+
     public function test_accreditation_requires_evidence_and_all_dimension_axes(): void
     {
         $facts = $this->facts();

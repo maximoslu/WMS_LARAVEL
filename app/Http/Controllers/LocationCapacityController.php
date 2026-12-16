@@ -16,6 +16,7 @@ use App\Services\Locations\LocationCatalogService;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -103,7 +104,7 @@ final class LocationCapacityController extends Controller
 
             $old = $setting?->facts ?? [];
             $new = $this->accreditation->attribute($facts, $old, $actor);
-            if ($new == $old) {
+            if (Arr::sortRecursive($new) === Arr::sortRecursive($old)) {
                 return;
             }
 

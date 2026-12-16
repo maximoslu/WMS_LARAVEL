@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskAccess;
 use Closure;
+use Illuminate\Support\Arr;
 
 final class LocationAccreditation
 {
@@ -78,7 +79,7 @@ final class LocationAccreditation
             }
 
             $previousFact = $previous[$key] ?? [];
-            if (array_intersect_key($previousFact, $fact) == $fact) {
+            if (Arr::sortRecursive(array_intersect_key($previousFact, $fact)) === Arr::sortRecursive($fact)) {
                 $fact = $previousFact;
 
                 continue;
