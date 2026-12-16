@@ -8,6 +8,7 @@ use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +151,7 @@ final class TaskCommands
         ];
     }
 
-    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null): array
+    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null): array
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
@@ -162,9 +163,10 @@ final class TaskCommands
         $evidenceId = isset($data['evidence_id']) ? (int) $data['evidence_id'] : null;
         $assignmentId = isset($data['assignment_id']) ? strtolower($data['assignment_id']) : null;
         $resolution = $data['resolution'] ?? null;
+        $observations = $data['observations'] ?? [];
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $validateConfirmation): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -175,10 +177,16 @@ final class TaskCommands
                 if ($action === 'reconcile_step') {
                     $input[] = $resolution;
                 }
+                if ($observations !== []) {
+                    $input[] = $observations;
+                }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
                 $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
                 if ($event) {
+                    if ($validateConfirmation !== null) {
+                        $this->requireAssignment($task, $sessionHash, $assignmentId);
+                    }
                     if (! $managed && ! ($action === 'close' && $task->status === OperationalTask::CLOSED)) {
                         abort_unless($assignmentId !== null && $sessionHash !== null && $task->assignment_id === $assignmentId
                             && $task->assignment_session_hash === $sessionHash, 409, 'El recibo pertenece a otra asignación. Recupera la tarea.');
@@ -197,17 +205,18 @@ final class TaskCommands
                 $steps = $task->steps()->lockForUpdate()->get();
                 $task->setRelation('steps', $steps);
                 $step = null;
+                $confirmation = null;
                 if ($action === 'reconcile_step') {
                     $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution);
                 } elseif (in_array($action, ['start_step', 'confirm_step'], true)) {
-                    $step = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation);
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
                 }
                 $task->version++;
                 $task->save();
 
-                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step);
+                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El comprobante ya está asociado a un paso confirmado.');
@@ -287,7 +296,7 @@ final class TaskCommands
         }
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId): OperationalTaskStep
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation): array
     {
         abort_unless($task->status === OperationalTask::IN_PROGRESS, 409, 'La tarea debe estar en curso.');
         $step = $steps->firstWhere('id', $stepId);
@@ -298,16 +307,20 @@ final class TaskCommands
             && $other->status === OperationalTask::IN_PROGRESS), 409, 'Comprueba el resultado del paso físico iniciado antes de continuar.');
         $origin = $this->origins->resolve($task);
         $step->started_at ??= now();
+        $confirmation = null;
         if ($action === 'start_step') {
             abort_unless($step->status === OperationalTask::PENDING, 409, 'El paso ya está iniciado.');
             $this->origins->validateStep($origin, $task, $step);
             $step->status = OperationalTask::IN_PROGRESS;
         } else {
+            if ($validateConfirmation !== null) {
+                [$evidenceId, $confirmation] = $validateConfirmation($origin, $task, $step, $evidenceId);
+            }
             $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         }
         $step->save();
 
-        return $step;
+        return [$step, $confirmation];
     }
 
     private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution): OperationalTaskStep
@@ -369,7 +382,7 @@ final class TaskCommands
         }
     }
 
-    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null): array
+    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null): array
     {
         $next = $task->nextStep();
         $result = [
@@ -377,6 +390,9 @@ final class TaskCommands
             'version' => $task->version, 'next_step_id' => $next?->id, 'step_id' => $step?->id,
             'step_status' => $step?->status, 'evidence' => $step?->evidence,
         ];
+        if ($confirmation !== null) {
+            $result['confirmation'] = ['operation_key' => $key, 'confirmed_at' => $step->confirmed_at->toJSON(), ...$confirmation];
+        }
         $event = $task->events()->create([
             'operational_task_step_id' => $step?->id, 'operation_key' => $key, 'fingerprint' => $fingerprint,
             'action' => $action, 'actor_id' => $actor->id, 'reason' => $reason, 'correlation_id' => $key,

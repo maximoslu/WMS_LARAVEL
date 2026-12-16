@@ -11,6 +11,7 @@ use App\Models\Location;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\PdaDevice;
+use App\Models\PdaSession;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -18,6 +19,8 @@ use App\Models\Warehouse;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Pda\PdaIdentity;
+use App\Services\Stock\LogisticUnits;
+use App\Support\WmsLineType;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -29,28 +32,7 @@ class PdaTerminalTest extends TestCase
 
     public function test_terminal_reconnects_confirms_and_reports_incidents_without_duplicating_stock(): void
     {
-        $this->withoutVite();
-        $this->seed(RoleSeeder::class);
-        $client = Client::factory()->create();
-        $warehouse = Warehouse::factory()->for($client)->create(['code' => 'NAVE-PDA']);
-        $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
-        $admin = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ADMINISTRACION)->valueOrFail('id')]);
-        $operator = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ALMACEN)->valueOrFail('id')]);
-        foreach ([$admin, $operator] as $user) {
-            OperationalTaskScope::query()->create($scope + ['user_id' => $user->id, 'enabled' => true]);
-        }
-
-        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
-        $device = $this->actingAs($admin)->postJson(route('pda.devices.store'), $scope + ['label' => 'PDA Almacén'])
-            ->assertOk()->getCookie(PdaIdentity::DEVICE_COOKIE)->getValue();
-        $this->postJson(route('pda.pins.store'), $scope + ['user_id' => $operator->id, 'pin' => '029513', 'pin_confirmation' => '029513'])->assertOk();
-        $login = function () use ($operator, $device): void {
-            $this->app['auth']->forgetGuards();
-            $session = $this->withCookie(PdaIdentity::DEVICE_COOKIE, $device)
-                ->postJson(route('pda.login'), ['email' => $operator->email, 'pin' => '029513'])
-                ->assertOk()->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
-            $this->withCookie(PdaIdentity::SESSION_COOKIE, $session);
-        };
+        [$client, $warehouse, $scope, $admin, $operator, $login] = $this->terminalFixture();
 
         $dispatch = GoodsDispatch::factory()->for($client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
         $item = Item::factory()->for($client)->create(['sku' => 'PMBE0004ABF73', 'units_per_pallet' => 100]);
@@ -63,6 +45,11 @@ class PdaTerminalTest extends TestCase
             'item_id' => $item->id, 'stock_pallet_id' => $stock->id, 'sku' => $item->sku, 'lot' => 'LOTE-PDA',
             'pallets' => 1, 'requested_pallets' => 1, 'requested_units' => 100, 'units_per_pallet' => 100, 'loaded_pallets' => 1,
             'confirmed_at' => now(), 'confirmed_by' => $operator->id,
+        ]);
+        $unit = app(LogisticUnits::class)->issue($stock, 0, [], (string) Str::uuid(), $operator);
+        $line->allocations()->create([
+            'stock_pallet_id' => $stock->id, 'lot' => $stock->lot, 'units_per_pallet' => 100,
+            'loaded_pallets' => 1, 'logistic_unit_codes' => [$unit->code],
         ]);
         $taskId = app(TaskCommands::class)->create($admin, $scope + [
             'operation_key' => (string) Str::uuid(), 'source_type' => 'dispatch', 'source_id' => $dispatch->id,
@@ -92,12 +79,31 @@ class PdaTerminalTest extends TestCase
             ->assertJsonPath('step.codes.1', '0012398765431')->assertJsonPath('step.codes.2', 'A-01');
         $confirm = $payload(['action' => 'confirm_step', 'assignment_id' => $assignment, 'step_id' => $check->id, 'code' => '0012398765431']);
         $this->postJson($command, array_replace($confirm, ['code' => '12398765431']))->assertUnprocessable()->assertJsonValidationErrors('code');
-        $ack = $this->postJson($command, $confirm)->assertOk()->assertJsonPath('next_step_id', $physical->id)->json();
+        $foreignItem = Item::factory()->for(Client::factory())->create();
+        $foreignItem->codes()->create(['client_id' => $foreignItem->client_id, 'value' => '0999999999999', 'kind' => 'barcode']);
+        foreach (['article' => '0999999999999', 'location' => 'A-02', 'lot' => 'OTRO-LOTE', 'logistic_unit' => 'WMS-00000000000000000001', 'quantity_units' => 101] as $field => $value) {
+            $this->postJson($command, $confirm + ['observations' => [$field => $value]])->assertUnprocessable()
+                ->assertJsonValidationErrors('observations.'.$field);
+        }
+        $this->postJson($command, array_replace($confirm, ['code' => null]))->assertUnprocessable()->assertJsonValidationErrors('code');
+        $this->assertSame($confirm['version'], $task->fresh()->version);
+        $receiptUrl = route('pda.tasks.receipt', [$task, $confirm['operation_key']]);
+        $this->getJson($receiptUrl)->assertOk()->assertExactJson(['receipt' => null]);
+        $this->getJson(route('pda.tasks.receipt', [$foreign, $confirm['operation_key']]))->assertNotFound();
+        $confirm['observations'] = ['article' => '0012398765431', 'lot' => 'LOTE-PDA', 'quantity_units' => '100', 'location' => 'A-01'];
+        $ack = $this->postJson($command, $confirm)->assertOk()->assertJsonPath('next_step_id', $physical->id)
+            ->assertJsonPath('confirmation.operation_key', $confirm['operation_key'])->assertJsonPath('confirmation.observations.quantity_units', 100)->json();
+        $this->getJson($receiptUrl)->assertOk()->assertExactJson(['receipt' => $ack]);
+        $this->postJson($command, array_replace($confirm, ['observations' => ['location' => 'A-02']]))->assertConflict();
         $this->postJson($command, $confirm)->assertOk()->assertExactJson($ack);
         $original = $check->fresh()->getRawOriginal();
         $this->travel(61)->seconds();
         $this->putJson(route('pda.tasks.renew', $task), ['assignment_id' => $assignment])->assertOk();
+        PdaSession::query()->update(['expires_at' => now()->subSecond()]);
+        $this->getJson($receiptUrl)->assertUnauthorized();
+        $this->postJson($command, $confirm)->assertUnauthorized();
         $login();
+        $this->getJson($receiptUrl)->assertOk()->assertExactJson(['receipt' => $ack]);
         $this->postJson($command, $payload(['action' => 'start_step', 'step_id' => $physical->id, 'assignment_id' => $assignment]))->assertConflict();
         $this->travel(5)->minutes();
         $new = $this->postJson(route('pda.tasks.acquire', $task), $payload())
@@ -105,12 +111,17 @@ class PdaTerminalTest extends TestCase
         $this->assertNotSame($assignment, $new);
         $this->postJson($command, $payload(['action' => 'start_step', 'step_id' => $physical->id, 'assignment_id' => $new]))->assertOk();
         $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('physical_uncertain', true)->assertJsonCount(0, 'step.evidence');
+        $this->postJson($command, $payload(['action' => 'confirm_step', 'step_id' => $physical->id, 'assignment_id' => $new]))->assertUnprocessable();
+        $this->postJson($command, $payload(['action' => 'start_step', 'step_id' => $physical->id, 'assignment_id' => $new]))->assertConflict();
         $dispatch->update(['status' => GoodsDispatch::STATUS_SENT]);
         $this->assertTrue(app(GoodsDispatchWorkflowService::class)->applyMissingStock($dispatch));
         $movement = InventoryMovement::query()->sole();
         $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.evidence.0.id', $movement->id);
         $confirm = $payload(['action' => 'confirm_step', 'step_id' => $physical->id, 'assignment_id' => $new, 'evidence_id' => $movement->id]);
-        $ack = $this->postJson($command, $confirm)->assertOk()->json();
+        $this->postJson($command, $confirm + ['observations' => ['logistic_unit' => 'WMS-00000000000000000001']])
+            ->assertUnprocessable()->assertJsonValidationErrors('observations.logistic_unit');
+        $confirm['observations'] = ['logistic_unit' => $unit->code, 'quantity_units' => 100];
+        $ack = $this->postJson($command, $confirm)->assertOk()->assertJsonPath('confirmation.observations.logistic_unit', $unit->code)->json();
         $this->postJson($command, $confirm)->assertOk()->assertExactJson($ack);
         $this->postJson($command, $payload(['action' => 'incident', 'assignment_id' => $new, 'reason' => 'Etiqueta ilegible']))
             ->assertOk()->assertJsonPath('status', 'incident');
@@ -123,5 +134,84 @@ class PdaTerminalTest extends TestCase
         $this->assertSame($original, $check->fresh()->getRawOriginal());
         $this->assertSame(100, $stock->fresh()->quantity_units);
         $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_automatic_unit_line_uses_one_receipt_across_two_batches_without_manual_selection(): void
+    {
+        [$client, $warehouse, $scope, $admin, , $login] = $this->terminalFixture();
+        $item = Item::factory()->for($client)->create(['sku' => 'PMBE0004ABF73', 'units_per_pallet' => 0]);
+        $dispatch = GoodsDispatch::factory()->for($client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
+        $line = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->create([
+            'sku' => $item->sku, 'item_id' => $item->id, 'line_type' => WmsLineType::UNIT, 'requested_units' => 1800,
+            'lot' => null, 'units_per_pallet' => 0, 'pallets' => 0, 'requested_pallets' => 0,
+        ]);
+        foreach (['A' => 1000, 'B' => 800] as $lot => $quantity) {
+            $location = Location::factory()->for($warehouse)->create(['code' => 'HUECO-'.$lot]);
+            StockPallet::factory()->for($item)->for($client)->for($location)->create([
+                'lot' => 'LOTE-'.$lot, 'units_per_pallet' => 0, 'full_pallets' => 0, 'quantity_units' => $quantity, 'peak_1' => 0,
+            ]);
+        }
+        app(GoodsDispatchWorkflowService::class)->confirmLoading($dispatch, ['line_'.$line->id => [
+            'line_id' => $line->id, 'line_type' => WmsLineType::UNIT, 'automatic_unit_allocation' => true, 'loaded_pallets' => 0, 'loaded_partial_units' => 1800,
+        ]], $admin);
+        $this->assertSame(2, $line->allocations()->count());
+        $taskId = app(TaskCommands::class)->create($admin, $scope + [
+            'operation_key' => (string) Str::uuid(), 'source_type' => 'dispatch', 'source_id' => $dispatch->id,
+            'kind' => 'preparacion', 'occurrence' => 'unidades', 'priority' => 'normal', 'steps' => [
+                ['instruction' => 'Comprueba la carga automática', 'kind' => 'physical', 'required' => true, 'source_ref' => $line->id],
+            ],
+        ])['task_id'];
+        $task = OperationalTask::query()->findOrFail($taskId);
+        $step = $task->steps()->sole();
+        $payload = fn (array $fields = []) => $fields + ['operation_key' => (string) Str::uuid(), 'version' => $task->fresh()->version];
+        $command = route('pda.tasks.command', $task);
+
+        $login();
+        $assignment = $this->postJson(route('pda.tasks.acquire', $task), $payload())->assertOk()->json('assignment.id');
+        $this->postJson($command, $payload(['action' => 'start', 'assignment_id' => $assignment]))->assertOk();
+        $this->postJson($command, $payload(['action' => 'start_step', 'assignment_id' => $assignment, 'step_id' => $step->id]))->assertOk();
+        $dispatch->update(['status' => GoodsDispatch::STATUS_SENT]);
+        $this->assertTrue(app(GoodsDispatchWorkflowService::class)->applyMissingStock($dispatch));
+        $ids = InventoryMovement::query()->orderBy('id')->pluck('id')->all();
+        $this->assertCount(2, $ids);
+        $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.automatic_evidence', true)
+            ->assertJsonCount(1, 'step.evidence');
+        $confirm = $payload(['action' => 'confirm_step', 'assignment_id' => $assignment, 'step_id' => $step->id]);
+        $this->postJson($command, $confirm + ['observations' => ['location' => 'HUECO-A', 'lot' => 'LOTE-B']])
+            ->assertUnprocessable()->assertJsonValidationErrors('observations.lot');
+        $this->postJson($command, $confirm + ['observations' => ['location' => 'HUECO-A', 'quantity_units' => 1800]])
+            ->assertUnprocessable()->assertJsonValidationErrors('observations.quantity_units');
+        $receipt = $this->postJson($command, $confirm + ['observations' => ['article' => $item->sku, 'quantity_units' => 1800]])
+            ->assertOk()->assertJsonPath('confirmation.quantity_units', 1800)->assertJsonPath('confirmation.movement_ids', $ids)->json();
+        $this->getJson(route('pda.tasks.receipt', [$task, $confirm['operation_key']]))->assertOk()->assertExactJson(['receipt' => $receipt]);
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    private function terminalFixture(): array
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $warehouse = Warehouse::factory()->for($client)->create(['code' => 'NAVE-PDA']);
+        $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
+        $admin = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ADMINISTRACION)->valueOrFail('id')]);
+        $operator = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ALMACEN)->valueOrFail('id')]);
+        foreach ([$admin, $operator] as $user) {
+            OperationalTaskScope::query()->create($scope + ['user_id' => $user->id, 'enabled' => true]);
+        }
+
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
+        $device = $this->actingAs($admin)->postJson(route('pda.devices.store'), $scope + ['label' => 'PDA Almacén'])
+            ->assertOk()->getCookie(PdaIdentity::DEVICE_COOKIE)->getValue();
+        $this->postJson(route('pda.pins.store'), $scope + ['user_id' => $operator->id, 'pin' => '029513', 'pin_confirmation' => '029513'])->assertOk();
+        $login = function () use ($operator, $device): void {
+            $this->app['auth']->forgetGuards();
+            $session = $this->withCookie(PdaIdentity::DEVICE_COOKIE, $device)
+                ->postJson(route('pda.login'), ['email' => $operator->email, 'pin' => '029513'])
+                ->assertOk()->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
+            $this->withCookie(PdaIdentity::SESSION_COOKIE, $session);
+        };
+
+        return [$client, $warehouse, $scope, $admin, $operator, $login];
     }
 }
