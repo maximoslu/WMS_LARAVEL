@@ -1,8 +1,8 @@
 # Plan de ejecución: MAXIMO con Ubika como referencia
 
-## Avance vigente · U04.2 · 15/12/2026
+## Avance vigente · U04.4 · 16/12/2026
 
-22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
+24/91 tareas cerradas (26,37 %), U04 4/6. U04.4 desplegada y verificada en main 6a2eb6b y Forge 85922078. Los pilotos siguen desactivados. Pendientes ensayos físicos de escaneo y la aceptación operativa de U02.5. [Informe vivo y contrato](UBIKA_U04_4_COMPONENTES_ESCANEO.md).
 
 Fecha inicial 09/12/2026 · Revisión histórica 9 del 13/12/2026 · En esa fecha se habían cerrado 5 de 91 tareas y U01 estaba en validación.
 
@@ -126,8 +126,8 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 - [x] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
 - [x] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
-- [ ] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
-- [ ] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
+- [x] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
+- [x] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
 - [ ] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
 - [ ] **U04.6.** Crear panel de turno con tareas pendientes, activas, bloqueadas y terminadas; asignación por capacidad/rol y prioridad. Incorporar proximidad cuando haya geometría fiable.
 

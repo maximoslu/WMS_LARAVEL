@@ -7578,3 +7578,8 @@ Administración / TRABAJO. Candidata 0deb388e66c454bbd452272f41f53d2542db8c14, �
 El recorrido simulado del terminal real acredita foco y Enter, Code 39, ceros, GS1 con ASCII 29 y FNC1, lecturas consecutivas sin confirmación y un único confirm_step por clic, con cero movimientos en el laboratorio. El perfil de permisos de cámara se simuló y la alternativa manual se verificó en Chrome de escritorio y a 390 px. Las pruebas PDA y MySQL cubren ámbitos, exclusividad y recuperación. Lector, PDA y cámara físicos quedan pendientes para la aceptación operativa. Contrato detail.raw comunicado a HILO 1.
 
 Se adquiere la ventana exclusiva por el orden registrado y autorización directa de Dirección. Avance formal 23/91 hasta producción verificada. Primera acción exacta: cotejar ahora el último Forge y main; promover solo U04.4 por avance rápido y verificar el SHA, salud, rutas, permisos y pilotos antes de liberar la ventana.
+
+
+## Cierre técnico de U04.4
+
+16/12/2026 · 07:02 Madrid · HILO 2 · U04.4 cerrada técnicamente en 6a2eb6bad365d0a8368ddd22c1646732e6017174, Forge 85922078. Diagnóstico 15532464: SHA activo, 14 rutas, permisos administrativos y cero pilotos. SQLite 1.155/8.758 y foco 19/308, MySQL 271/2.519, Node 26/26, Vite 76 módulos, Pint y diff correctos. HTTP 200 para rutas públicas, 401 sin sesión para las protegidas y assets cotejados. Ventana liberada. Ensayos físicos pendientes. Avance 24/91 (26,37 %).
