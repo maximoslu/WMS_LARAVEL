@@ -517,3 +517,8 @@ Primera acción tras autorización de Dirección. Desde CASA, aplicar DEC-001, c
 Administración / TRABAJO. Rama única de revisión `codex/ubika-u05-integracion-hilo2`, de base `827731c`. La PDA usa el escritor autorizado del perímetro y conserva la plaza ante incertidumbre física. Validación técnica concluida para revisión de rama. Main `5f85a0a`, Forge `85939083`, avance 29/91. [Contrato y evidencias](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
 
 Desde CASA, aplicar DEC-001, cotejar el relevo, remoto y Forge, preservar sus pendientes y recuperar únicamente la candidata conjunta. Administración coordina el cruce con los Hilos 1, 3 y 4. Almacén acredita ubicaciones, capacidad y procedimiento ante incidencias. Mantener el piloto inactivo y los ensayos físicos pendientes de autorización.
+
+
+## 16/12/2026 16:52 Madrid · U05.4 · Validación administrativa del SHA conjunto
+
+HILO 3 / TRABAJO. `5d4d95ae227f8bdb8b5c1d61ded541c6cf55e59c` acreditado en laboratorio para gestión de perfiles, impresión, simulación y revisión manual. Chrome confirmó el traslado ficticio al destino instruido. El perímetro impide configurar la ficha de una calle protegida y debe acreditarse antes de protegerla. La rama `codex/ubika-u05-evidencia-hilo3` reúne evidencia visual y condiciones de release inactiva. Siguiente acción de CASA y Almacén tras DEC-001: confirmar matriz física con catálogo autorizado y probar dispositivos. HILO 2 conserva la integración. [Evidencias](../../docs/research/UBIKA_U05_EVIDENCIA_ADMINISTRATIVA_HILO3.md).

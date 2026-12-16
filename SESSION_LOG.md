@@ -7733,3 +7733,8 @@ Administración / TRABAJO. Base `827731c` de HILO 3. Main `5f85a0a` y Forge `859
 ## 16/12/2026 · Integración U05 · HILO 2
 
 Administración / TRABAJO. Única candidata conjunta de revisión `codex/ubika-u05-integracion-hilo2`. Cuatro ramas integradas sobre `827731c`. Código `d31af01`: PDA protegida, recibo atómico por UUID, plaza exclusiva y segregación de cuarentena. SQLite general 1.229/9.978. Foco en SQLite y MySQL 66/899 por motor, carrera MySQL 1/8, Node 44, Chrome móvil simulado, Vite 80, Pint y diff conformes. Migraciones 93 limpias y aditivas, 23 triggers MySQL y perímetro vacío. Main `5f85a0a`, Forge `85939083`, avance 29/91. Pendientes revisión de los Hilos 1, 3 y 4 y autorización física. [Informe](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+
+## 16/12/2026 16:52 Madrid · U05 · Validación administrativa conjunta · HILO 3
+
+Administración / TRABAJO. SHA conjunto `5d4d95a` verificado en Chrome y SQLite focalizado 42/308, Vite 80. Seis capturas sintéticas. MySQL aislado confirmó un TRANSFER de delta cero, cuatro unidades y cero reservas. Suite general y carrera reutilizadas del árbol funcional de HILO 2. Main `5f85a0a` y Forge `85939083` cotejados directamente. Piloto inactivo fuera del laboratorio. Avance 29/91. Pendientes acreditaciones físicas, CASA y autorización de Dirección. [Hoja ejecutiva y capturas](docs/research/UBIKA_U05_EVIDENCIA_ADMINISTRATIVA_HILO3.md).
