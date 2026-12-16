@@ -1,3 +1,5 @@
+import { attachPdaReading, codeForPdaConfirmation } from './scan/pda-reading.js';
+
 for (const scope of document.querySelectorAll('select[data-pda-scope]')) {
     const sync = () => {
         const option = scope.selectedOptions[0];
@@ -31,6 +33,8 @@ function setupTerminal(root) {
     let primaryAction;
     let working = false;
     let pending;
+    const reading = attachPdaReading(root, () => Boolean(session && activeTask && !working && !pending
+        && !node('step-form').hidden && !node('scan').hidden));
     try {
         pending = JSON.parse(sessionStorage.getItem(pendingKey));
     } catch {
@@ -80,6 +84,7 @@ function setupTerminal(root) {
 
     function signedOut(message = '') {
         session = null;
+        reading.reset();
         clearTimeout(heartbeat);
         show('login-panel', true);
         show('work-panel', false);
@@ -127,6 +132,7 @@ function setupTerminal(root) {
     async function loadQueue(page = currentPage, focus = false) {
         clearTimeout(heartbeat);
         activeTask = null;
+        reading.reset();
         show('detail', false);
         show('queue', true);
         const queue = await request(api + '/tareas?page=' + page);
@@ -232,11 +238,11 @@ function setupTerminal(root) {
         text('evidence-help', 'Cuando exista un comprobante en el origen, actualiza el paso para continuar.');
         const needsCode = Boolean(ready && step.codes.length);
         const scan = node('scan');
-        scan.value = '';
+        reading.reset();
         scan.hidden = !needsCode;
         scan.labels[0].hidden = !needsCode;
         show('scan-status', needsCode);
-        text('scan-status', 'Escanea o escribe el código del paso.');
+        show('camera-controls', needsCode);
         node('confirm').disabled = !ready || (needsProof && proof.options.length === 1);
         proof.required = needsProof && proof.options.length > 1;
         if (focus) {
@@ -284,6 +290,7 @@ function setupTerminal(root) {
     async function mutate(record) {
         if (working) return;
         working = true;
+        reading.stopCamera();
         root.setAttribute('aria-busy', 'true');
         notice('Enviando la acción…');
         remember(record);
@@ -361,6 +368,7 @@ function setupTerminal(root) {
     });
     node('signout').addEventListener('click', async () => {
         if (working) return;
+        reading.stopCamera();
         try {
             await request(root.dataset.logout, 'POST');
             remember(null);
@@ -385,27 +393,19 @@ function setupTerminal(root) {
     });
     node('step-form').addEventListener('submit', (event) => {
         event.preventDefault();
-        const code = node('scan').value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+        if (!activeTask?.step || node('step-form').hidden || node('confirm').disabled) return;
+        const code = codeForPdaConfirmation(node('scan').value);
+        if (code.length > 120) {
+            text('scan-status', 'El código supera los 120 caracteres que admite la confirmación.');
+            node('scan').focus();
+            return;
+        }
         const evidence = event.currentTarget.elements.evidence.value;
         command('confirm_step', {step_id: activeTask.step.id, code: code || null, evidence_id: evidence ? Number(evidence) : null});
     });
     node('incident-form').addEventListener('submit', (event) => {
         event.preventDefault();
         command('incident', {reason: event.currentTarget.elements.reason.value.trim()});
-    });
-    node('scan').addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            text('scan-status', node('scan').value ? 'Código capturado. Confirma el paso cuando esté listo.' : 'Introduce un código.');
-            if (!node('confirm').disabled) node('confirm').focus();
-        }
-    });
-    root.addEventListener('pda:scan', (event) => {
-        const code = event.detail?.raw;
-        if (typeof code !== 'string' || code.length > 120 || node('step-form').hidden || node('scan').hidden) return;
-        node('scan').value = code;
-        text('scan-status', 'Código capturado. Confirma el paso cuando esté listo.');
-        if (!node('confirm').disabled) node('confirm').focus();
     });
     node('back').addEventListener('click', () => { if (!working) loadQueue(1, true).catch(errorMessage); });
     node('refresh').addEventListener('click', updateFromServer);

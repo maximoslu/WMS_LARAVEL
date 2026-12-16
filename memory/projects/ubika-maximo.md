@@ -316,3 +316,9 @@ DEC-001. Checkout principal TRABAJO en 39d4212 con seis cambios versionados y de
 > DEC-002. Actualiza informe, sesión, memoria y resumen compartido antes de las suites y tras cada avance. Documenta el relevo y publica parciales solo en desarrollo. Prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 % si estos valores son visibles. Conserva la ventana exclusiva hasta completar la verificación o registrar un bloqueo.
 >
 > DEC-003. GPT-6.2 Sol/alto. Primera acción: recuperar los módulos publicados desde 1051406 y conectar la captura con el contrato PDA existente.
+
+## 16/12/2026 · 06:16 Madrid · Integración PDA preparada · HILO 2
+
+Recuperados módulos, demo y pruebas de 1051406. El terminal usa un único manejador Enter en el campo. La cámara y el teclado pasan por el adaptador y el evento pda:scan entrega detail.raw al terminal. Mantiene el foco de lectura, impide que una ráfaga de lector active el botón de confirmación y reinicia deduplicación entre pasos. La cámara se detiene al salir, cambiar de tarea o enviar una acción. Se conserva el comando explícito de U04.3 y su autorización. La confirmación elimina envolturas de transporte Code 39/AIM de códigos simples, conserva GS1 crudo y mantiene el máximo de 120 caracteres de la API. Compatibilidad semántica y validación de lote, ubicación y stock pertenecen a U04.5.
+
+Node 26/26, Vite 76 módulos. Primera acción exacta. Ejecutar regresiones y suite completa en SQLite y MySQL aislados, comprobar el terminal real en escritorio y móvil. Puerto visual propio 18144 para distinguirlo del laboratorio de HILO 4. Ventana exclusiva HILO 2, avance acreditado 23/91.

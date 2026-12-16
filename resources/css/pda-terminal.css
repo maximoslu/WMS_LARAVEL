@@ -72,6 +72,9 @@
 .pda-quantity { color: var(--pda-accent); font-size: 1.32rem; font-weight: 800; }
 .pda-actions { display: grid; gap: 10px; margin-top: 12px; }
 .pda-step-form .pda-help, .pda-form .pda-help { margin-top: 0; }
+.pda-camera { display: grid; justify-items: start; gap: 8px; }
+.pda-camera video { width: 100%; max-height: 240px; border-radius: 8px; background: #132d3b; }
+.pda-camera p:empty { display: none; }
 .pda-exception summary { min-height: 36px; font-weight: 750; cursor: pointer; }
 .pda-exception[open] summary { margin-bottom: 10px; }
 @media (min-width: 660px) {

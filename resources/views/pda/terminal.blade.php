@@ -76,8 +76,14 @@
 
                     <form class="pda-card pda-form" data-pda-step-form hidden>
                         <label for="pda-code">Código <span class="pda-muted">(opcional)</span></label>
-                        <input id="pda-code" name="code" type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-scan aria-describedby="pda-scan-status">
+                        <input id="pda-code" name="code" type="text" maxlength="513" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-scan aria-describedby="pda-scan-status">
                         <p id="pda-scan-status" class="pda-help" data-pda-scan-status role="status">Escanea o escribe el código del paso.</p>
+                        <div class="pda-camera" data-pda-camera-controls hidden>
+                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-start>Abrir cámara</button>
+                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-stop hidden>Cerrar cámara</button>
+                            <video data-pda-camera-preview aria-label="Vista de la cámara" playsinline muted hidden></video>
+                            <p class="pda-help" data-pda-camera-status role="status"></p>
+                        </div>
                         <div data-pda-evidence-panel hidden>
                             <label for="pda-evidence">Comprobante de origen</label>
                             <select id="pda-evidence" name="evidence"></select>
