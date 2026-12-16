@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 09:09 Madrid · U05.1 · Control 1 · HILO 1
+
+Administración / TRABAJO. DEC-001 cotejado. Base GitHub 7414d1d y Forge comunicado 85923777, acreditado por HILO 3. La consulta directa redirigió a inicio de sesión. Cierre U04 26/91 y ventana liberada. Principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin acceso. Worktree nuevo codex/ubika-u05-1-hilo1. Revisados Booking, GoodsReceipt, GoodsReceiptLine, servicios de inventario y f03efab. [Contrato](docs/research/UBIKA_U05_1_AVISOS_ENTRADA.md).
+
 ## 16/12/2026 07:01 Madrid · Control 5 · Confirmación U04.5
 
 Corrección consolidada en HILO 1. Respuestas HTML, JSON incompleto y tiempo de espera mantienen el UUID. El recibo debe coincidir con tarea, paso, versión, estado y, cuando existe, UUID. Se normalizan cantidades GS1 con ceros iniciales y se conservan los ceros de los identificadores. Node 6/6, contrato 4554e37 5/5, SQLite focalizado 3/134 y concurrencia MySQL 1/14. Chrome 390 px recuperó un comprobante tras sustituir por HTML la respuesta posterior al commit, y reutilizó el UUID tras interrumpir el envío antes de llegar al servidor. Suite general y regresiones MySQL en curso.
