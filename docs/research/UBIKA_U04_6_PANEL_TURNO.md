@@ -109,3 +109,31 @@ La capacidad admite límites por cliente, nave y operario acompañados de una re
 SQLite y MySQL 8.4.13 pasaron la focalizada ShiftBoardTest y OperationalTasksTest, 21 pruebas y 496 aserciones cada uno. Próxima acción: verificar el recorrido del navegador, capturas y carrera multiproceso en MySQL. Publicación de candidata en la rama de Hilo 3. Avance formal 23/91.
 
 Madrid: 16/12/2026 06:18.
+
+## Control 6 · Candidata verificada para la ventana de integración
+
+La candidata reutiliza el panel de 89cf7ea y añade las tres rutas de Administración bajo /gestion/panel-turno, accesibles desde Nave. Las consultas y agregaciones comparten los filtros. Los contadores cubren todas las páginas y el listado conserva prioridad, antigüedad e ID como orden estable. La incidencia y el paso físico pendiente se consultan en la propia página de tareas. Las opciones de asignación y sus cargas se obtienen mediante una única consulta agrupada por operario dentro del par habilitado.
+
+El formulario obliga a seleccionar a un operario de Almacén habilitado. El cambio de responsable exige motivo. El motor revalida el rol y ámbito del destino, registra el evento y conserva el recibo del UUID. El panel verifica versión, toma vigente y acción física iniciada bajo bloqueo de la fila. Una tarea bloqueada requiere resolver su incidencia. El panel no contiene acciones de confirmación de inventario ni de resolución física.
+
+config/shift_board.php admite por cliente, nave y operario un máximo de tareas abiertas y una referencia acreditada. El dato es consultivo. Si todas las capacidades elegibles están acreditadas, la recomendación favorece menor ocupación relativa, luego menos tareas abiertas e ID. Un cupo cero o lleno queda fuera de la recomendación. Falta acreditar capacidades reales en este proyecto y el parámetro queda vacío. La interfaz mantiene la vía manual autorizada. Las ubicaciones existentes no acreditan distancias entre puntos de trabajo y la interfaz señala esa limitación. El tiempo del panel sigue siendo tiempo transcurrido desde el inicio registrado.
+
+### Pruebas y capturas de la candidata
+
+- SQLite y MySQL 8.4.13, 21 pruebas y 496 aserciones cada uno entre ShiftBoardTest y OperationalTasksTest. El laboratorio MySQL quedó con 88 migraciones aplicadas mediante migrate. Las pruebas incluyen 1.041 tareas, paginación con 61 responsables, ámbitos cruzados, CSRF, versiones, reintentos, incertidumbre física y capacidad con y sin parámetros.
+- Dos carreras en MySQL 8.4.13 con procesos independientes. Dos gestores y UUID distintos produjeron una asignación y un 409. Dos envíos con el mismo UUID devolvieron el mismo recibo y un solo evento. Para reproducir, con las variables del MySQL dedicado de esta guía, ejecutar php tests/Support/run-shift-board-concurrency-mysql.php.
+- Chrome con 44 tareas ficticias a 1440 × 980. Filtro de bloqueadas, bloqueo de formulario ante incidencia, POST sin token rechazado, asignación, reasignación con motivo y aviso de operación guardada. Pint y revisión del diff correctos.
+- [Panel](evidencias/u046-panel/03-candidata-panel.png) · [Asignación manual](evidencias/u046-panel/04-asignacion-manual.png) · [Tarea con incidencia bloqueante](evidencias/u046-panel/05-bloqueo.png).
+- La demostración se inicia con los comandos anteriores (puerto 18446). La URL de la candidata es http://127.0.0.1:18446/gestion/panel-turno. Gestionar una tarea ficticia pendiente y comprobar la reasignación desde su detalle. El SQLite dedicado, la clave local de sesión de la demostración y las dependencias del laboratorio quedan bajo storage/framework/cache en TRABAJO. El contenedor MySQL dedicado usa el puerto 33446.
+
+### Relevo de integración
+
+Candidata publicada en codex/ubika-u04-6-hilo3. Cotejo de partida main ac1b7dc y Forge 85874659. U04.3 cerrada. U04.4 queda en Hilo 2 y U04.5 en Hilo 1. Faltan sus cierres acreditados y una ventana exclusiva antes de integrar U04.6. Avance acreditado 23/91 (25,27 %), U04 3/6. CASA sigue sin contraste local. TRABAJO conserva los seis cambios versionados y demás pendientes de su copia principal 39d4212.
+
+> DEC-001. Antes de modificar archivos, identifica el equipo por la carpeta y el repositorio. CASA usa D:/dev/WMS_LARAVEL y TRABAJO usa C:/DEV/WMS_LARAVEL_PORTATIL. Si estás en una carpeta aislada, identifica su origen. Revisa el último informe de relevo, el área y la tarea en curso para evitar duplicidades. Comprueba los cambios pendientes, el remoto, la rama y el commit local. Actualiza las referencias remotas, comprueba el último commit compartido y compara la base local, GitHub y el despliegue de Forge. Indica qué está sincronizado, qué solo existe en cada equipo y qué no se ha podido verificar. Conserva los cambios ajenos y aísla la tarea sobre la base correcta. Comprueba el entorno local de pruebas antes de usarlo. Al terminar, devuelve equipo, rama, commit publicado, estado de Forge, pendientes locales y siguiente acción para el otro equipo.
+>
+> DEC-002. Lee AGENTS.md y el control 6. Publica el punto inicial y los avances significativos con fecha Madrid, rama, archivo, pruebas, resultados y siguiente acción. Actualiza informe vivo, sesión, memoria y resumen compartido. Aplica 20 % preparar, 10 % detener y 5 % informar cuando el saldo sea visible o el usuario lo comunique. Si hay interrupción, deja los cambios revisados y el relevo autónomo en desarrollo.
+>
+> DEC-003. Principal GPT-6.2 Sol alto. Coordina cambios, vista y pruebas en carriles aislados. Responsable único de integración y Forge. Primera acción exacta en CASA o TRABAJO: verificar en el resumen compartido los cierres de U04.4 y U04.5 y la ventana exclusiva. Consultar el contrato y pruebas publicados en codex/ubika-u04-6-hilo3. Actualizar la candidata con main vigente a través de un worktree limpio. Validar el recorrido conjunto con dos terminales, código incorrecto, reconexión y recepción de incidencia en oficina. Ejecutar suite general, MySQL, build y revisión del diff antes de promover. Conservar los pilotos desactivados y verificar Forge y el estado productivo. Actualizar el plan solo tras acreditar el cierre de U04.6.
+
+Madrid: 16/12/2026 06:22. Administración / TRABAJO.

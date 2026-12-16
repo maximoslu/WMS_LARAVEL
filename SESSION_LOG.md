@@ -7514,3 +7514,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 16/12/2026 06:11 Madrid. U04.6 retoma 89cf7ea sobre ac1b7dc. Véase control 4 del informe vivo.
 
 16/12/2026 06:18 Madrid. U04.6 integra rutas, permisos, asignación manual y recomendación condicionada. SQLite y MySQL 21/496. Véase control 5 para el alcance y las comprobaciones pendientes.
+
+16/12/2026 06:22 Madrid. U04.6 candidata verificada: SQLite y MySQL 21/496 cada uno, dos carreras MySQL, recorrido Chrome y tres capturas. Publicación exclusiva en codex/ubika-u04-6-hilo3. Avance 23/91. Primera acción: acreditar cierres de U04.4 y U04.5 y ventana exclusiva. Consultar control 6.

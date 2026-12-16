@@ -148,9 +148,9 @@
         <div class="layout">
             <section class="panel" aria-labelledby="equipo-titulo">
                 <h2 id="equipo-titulo">Personal elegible</h2>
-                @unless ($capacityComplete)
+                @if ($operators !== [] && ! $capacityComplete)
                     <p class="warning">La capacidad de parte del equipo está pendiente de acreditar.</p>
-                @endunless
+                @endif
                 <p class="note">No hay distancias verificadas para calcular la proximidad.</p>
 
                 @if (count($operators) > 0)
@@ -179,7 +179,7 @@
                             </tbody>
                         </table>
                     </div>
-                @else
+                @elseif ($blockedReason === null)
                     <p class="note">No hay personal elegible para esta tarea.</p>
                 @endif
             </section>
