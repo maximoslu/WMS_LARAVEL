@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabaseState;
 $driver = getenv('DB_CONNECTION');
 $database = getenv('DB_DATABASE');
 $safeDatabase = ($driver === 'sqlite' && $database === ':memory:')
-    || ($driver === 'mysql' && $database === 'wms_u046_synthetic'
+    || ($driver === 'mysql' && in_array($database, ['wms_u046_synthetic', 'wms_u046_acceptance'], true)
         && getenv('DB_HOST') === '127.0.0.1' && getenv('DB_PORT') === '33446'
         && getenv('DB_USERNAME') === 'root' && ! getenv('DB_PASSWORD'));
 

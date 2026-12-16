@@ -147,3 +147,45 @@ DEC-002. Se autoriza la prueba de aceptación en laboratorio de U04.6. Primera a
 DEC-003. Perfil de trabajo GPT-6.2 Sol alto si está disponible. Hilo 3 conserva candidato, pruebas y documentación de aceptación. U04.4 y U04.5 mantienen sus ramas y sus responsables. El relevo DEC-001/002/003 del control 6 sigue vigente para la futura integración. Este control fija el punto de reanudación exacto en 117f207 sobre ac1b7dc.
 
 Madrid: 16/12/2026 06:54.
+
+### Guion ejecutable de aceptación
+
+La prueba U04ShiftAcceptanceTest usa dos operarios, dos dispositivos y dos sesiones de navegador distintas autenticadas con PIN. También ejerce Administración con ámbito y otra cuenta sin habilitación. El escenario normal se ejecuta en SQLite y MySQL. La variante del grupo u04-integral requiere el adaptador de escaneo y la ruta de comprobantes. Si falta uno de esos componentes, PHPUnit la omite y la opción --fail-on-skipped impide dar por superada la puerta de cierre.
+
+| Paso | Comprobación esperada |
+| --- | --- |
+| 1–2. Toma A y competidor B | Una sola toma y un solo evento. B recibe 404 en el terminal después de que la tarea quede asignada a A y no puede consultar su comprobante |
+| 3. Código ajeno | 422, misma versión, sin evento de confirmación ni movimiento. Tras el rechazo, el EAN original conserva sus dos ceros iniciales |
+| 4–5. Retirada y pérdida de respuesta | Ejecutar una salida ficticia con 200 unidades iniciales, un palé de 100 y un único apunte de inventario. Entregar la solicitud de confirmación al servidor y descartar la respuesta en la prueba |
+| 6–7. Recuperación | Consultar el comprobante por el UUID original en la variante integral y comparar con el resultado del evento inmutable. Repetir el envío con el mismo UUID y comprobar que el recibo coincide, el saldo queda en 100 y solo existe un movimiento |
+| 8. Incidencia en oficina | Filtrar Bloqueadas y comprobar el motivo. El operario recibe 403 en el panel y Administración sin el par habilitado recibe 404 |
+| 9. Resolución y relevo | Denegar reasignación mientras la incidencia siga abierta. Administración documenta la revisión con el comando operativo de resolución. Denegar mientras la toma sea vigente, comprobar que aparece en Vencidas al cumplir la caducidad y reasignar con motivo. B toma la tarea pausada y conserva autor, confirmación y movimiento de A |
+
+Para reproducir el recorrido en la base disponible, seleccionar el esquema de aceptación en lugar del de las carreras. Crear primero wms_u046_acceptance en el contenedor dedicado wms-u046-hilo3-mysql (loopback 33446). Usar el bootstrap aditivo documentado, con APP_ENV testing. Con SQLite, usar memoria. Los ensayos de carreras crean filas ficticias que se conservan en su propio esquema wms_u046_synthetic.
+
+~~~powershell
+php vendor/bin/phpunit --bootstrap tests/Support/bootstrap-u046-synthetic.php --filter '(U04ShiftAcceptanceTest|ShiftBoardTest|OperationalTasksTest)'
+~~~
+
+En la candidata conjunta, la puerta de cierre por API es este comando. Debe pasar con cero omisiones después de acreditar U04.4 y U04.5.
+
+~~~powershell
+php vendor/bin/phpunit --bootstrap tests/Support/bootstrap-u046-synthetic.php --group u04-integral --fail-on-skipped
+~~~
+
+El recorrido de navegador conjunto se hace en laboratorio con dos contextos independientes y la oficina en un tercero. Usar lector simulado por teclado para enviar el código erróneo, el EAN con ceros y un GS1 ficticio del conjunto de U04.4. Cotejar que la lectura no confirma por sí sola. En la primera confirmación física, el interceptor del navegador debe enviar el POST una vez al laboratorio y cortar la entrega de su respuesta al cliente después del commit. Al reconectar, el terminal debe consultar el comprobante con el mismo UUID y mostrar el resultado original. Cotejar el aviso de estado pendiente, el motivo recibido en oficina y el apunte único en el libro. El código de prueba PHP descarta la respuesta después del POST y verifica el contrato HTTP. La interrupción del transporte y su representación en pantalla quedan para este recorrido de navegador. La aceptación con PDA, lector y cámara reales se registra aparte.
+
+### Resultado del control 7 y relevo
+
+- SQLite y MySQL 8.4.13 finalizaron cada uno con 22 pruebas superadas y 559 aserciones. La variante integral con lectura dedicada del comprobante quedó omitida en ambos motores por las dependencias abiertas. La prueba base confirmó un solo movimiento, saldo final de 100 unidades, un recibo recuperado por reenvío del UUID y el relevo de A a B tras resolución y vencimiento.
+- Las dos carreras MySQL se repitieron correctamente. Dos gestores produjeron una asignación y un conflicto 409. Dos envíos con el mismo UUID devolvieron el mismo recibo y un solo evento. La primera pasada MySQL de la focalizada encontró cinco registros ficticios previos de concurrencia en el esquema de carreras. Se repitió sobre wms_u046_acceptance con migraciones aditivas y las 22 pruebas pasaron.
+- La focalizada incluye los estados, prioridades, carga, filtros, ámbitos, auditoría, vencimientos y contadores de ShiftBoardTest. La cola de 1.041 tareas y los 61 responsables mantienen orden, paginación independiente y cantidad acotada de consultas. Pint y revisión del diff superados. El MySQL exclusivo quedó detenido.
+- En la comprobación de dependencias, U04.4 y U04.5 seguían publicadas en desarrollo y abiertas. Producción seguía en ac1b7dc y Forge 85874659. U04.6 se publica como candidata de Hilo 3, con avance acreditado 23/91 (25,27 %), U04 3/6. La promoción, suite general, build final y controles productivos corresponden a la ventana tras los cierres de Hilo 2 y Hilo 1.
+
+> DEC-001. Antes de modificar archivos, identifica el equipo por la carpeta y el repositorio. CASA usa D:/dev/WMS_LARAVEL y TRABAJO usa C:/DEV/WMS_LARAVEL_PORTATIL. Si estás en una carpeta aislada, identifica su origen. Revisa el último informe de relevo, el área y la tarea en curso para evitar duplicidades. Comprueba los cambios pendientes, el remoto, la rama y el commit local. Actualiza las referencias remotas, comprueba el último commit compartido y compara la base local, GitHub y el despliegue de Forge. Indica qué está sincronizado, qué solo existe en cada equipo y qué no se ha podido verificar. Conserva los cambios ajenos, aísla la tarea sobre la base correcta y comprueba el entorno local de pruebas. Al terminar, devuelve equipo, rama, commit publicado, estado de Forge, pendientes locales y siguiente acción para el otro equipo.
+>
+> DEC-002. Lee AGENTS.md y el control 7. Conserva las evidencias del panel y las 22 pruebas por motor de la base ac1b7dc. Registra el punto inicial y cada avance significativo en el informe vivo, sesión, memoria y resumen compartido. Publica el progreso revisado en la rama. Con saldo visible o comunicado, prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 %. Si hay interrupción, deja el relevo autónomo y preserva los trabajos ajenos.
+>
+> DEC-003. Principal GPT-6.2 Sol alto si está disponible. Hilo 3 es titular de U04.6. Primera acción exacta en CASA o TRABAJO: verificar en los relevos y Forge los cierres productivos de U04.4 y U04.5, y confirmar la liberación de la ventana por HILO 1. Actualizar codex/ubika-u04-6-hilo3 sobre el main acreditado. Ejecutar U04ShiftAcceptanceTest con el grupo u04-integral y --fail-on-skipped, además del recorrido de navegador, focalizadas, suite general, MySQL aislado, build, Pint y diff. Con la ventana exclusiva y todos los controles conformes, publicar a través de GitHub y Forge. Verificar SHA activo, salud, autorizaciones, cola y scheduler solo mediante lecturas. Mantener pilotos desactivados, PDA, lector y cámara físicos pendientes, y capacidad y geometría sin valores no acreditados. Actualizar a 26/91 solo al verificar U04.4, U04.5 y U04.6. U05 conserva su encargo separado.
+
+Madrid: 16/12/2026 06:59. Administración / TRABAJO.
