@@ -7729,3 +7729,7 @@ TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajeno
 ## 16/12/2026 · U05.5 · HILO 2 · Preparación técnica en laboratorio
 
 Administración / TRABAJO. Base `827731c` de HILO 3. Main `5f85a0a` y Forge `85939083` cotejados directamente. Rama `codex/ubika-u05-5-hilo2`, worktree aislado. Se conserva el checkout principal `39d4212` con sus cambios previos. Exclusión física anterior a la orden, conciliación administrativa, traslado íntegro e idempotencia por UUID. Siguiente relevista debe leer el [registro técnico U05.5](docs/research/UBIKA_U05_5_UBICACION_HILO2.md) y el contrato de HILO 1 antes de preparar el cruce. Avance formal 29/91.
+
+## 16/12/2026 · Integración U05 · HILO 2
+
+Administración / TRABAJO. Única candidata conjunta de revisión `codex/ubika-u05-integracion-hilo2`. Cuatro ramas integradas sobre `827731c`. Código `d31af01`: PDA protegida, recibo atómico por UUID, plaza exclusiva y segregación de cuarentena. SQLite general 1.229/9.978. Foco en SQLite y MySQL 66/899 por motor, carrera MySQL 1/8, Node 44, Chrome móvil simulado, Vite 80, Pint y diff conformes. Migraciones 93 limpias y aditivas, 23 triggers MySQL y perímetro vacío. Main `5f85a0a`, Forge `85939083`, avance 29/91. Pendientes revisión de los Hilos 1, 3 y 4 y autorización física. [Informe](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
