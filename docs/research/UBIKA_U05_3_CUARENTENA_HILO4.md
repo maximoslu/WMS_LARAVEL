@@ -1,0 +1,24 @@
+# U05.3 · Daños, evidencias y cuarentena
+
+## Contrato de integración para Hilo 2
+
+Corte inicial desplegado U05.1 en 79c56da. U05.3 reutiliza GoodsReceipt, GoodsReceiptLine, GoodsReceiptConfirmationService y GoodsReceiptStockApplicationService. El terminal PDA sigue en la rama del Hilo 2.
+
+- La cantidad recibida conserva todas las unidades físicas en las líneas del albarán. Para un daño parcial, registrar antes de confirmar dos líneas con la composición, lotes y series reales: una conforme y otra con las unidades segregadas. La retención cubre una línea de daño completa. Así no se prorratean palés ni se asignan series por suposición.
+- El adaptador de servidor usará ReceiptQuarantine::record(User, GoodsReceipt, GoodsReceiptLine, int quantity, string reason, UploadedFile evidence, string operationKey). La cantidad debe coincidir con la línea segregada y ser positiva. UUID por acción, acotado a la línea y actor. Reintento idéntico recupera el registro, conflicto si cambia la intención. Evidencia privada JPEG, PNG o PDF. El lector PDA y su recibo de confirmación conservan el contrato de U04.
+- Antes de aplicar stock, el caso es pending; después, held. GoodsReceiptConfirmationService sigue siendo el único punto de confirmación. Este toma el bloqueo del albarán. La entrada dañada se contabiliza una vez, en una partida propia bloqueada. EligibleUnits, reservas, catálogo y previsión conservan la exclusión de las partidas bloqueadas. Sin ajuste ni salida para representar daños.
+- InboundNotices::summary conserva received_units, pending_units y excess_units sobre demanda y llegadas de U05.1. admitted_units representa unidades aplicadas y admitidas, retained_units las contabilizadas todavía retenidas y pending_retention_units las segregadas aún sin contabilizar. La autorización del exceso sigue en U05.1 y se exige sobre cantidades físicas del albarán. No altera el caso de daño.
+- Administración autorizada para cliente/nave revisa motivo, evidencia y stock. ReceiptQuarantine::release(User, GoodsReceipt, ReceiptQuarantineCase, string reason, string operationKey) registra el cambio a released, el auditor y un movimiento UNBLOCK de delta cero. La evidencia solo se descarga bajo los permisos del caso; nunca se incorpora al documento público de cliente.
+- Referencia sintética 100/60/45 con 5 daños. Antes de autorizar exceso, 105 recibidas, 60 admitidas y 5 pendientes de retención. Después de autorizar y confirmar, 105 recibidas, 100 admitidas y 5 retenidas. La liberación auditada completa 105 admitidas, con el saldo físico intacto.
+
+## Control inicial · 16/12/2026 Madrid · Administración / TRABAJO
+
+DEC-001. Main GitHub 79c56da, Forge 85932531 acreditado en el cierre de Hilo 1 de las 09:43, 27/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA no accesible. Worktree aislado codex/ubika-u05-3-hilo4 desde main, con laboratorio propio en 127.0.0.1:33553. Hilo 1 tiene prioridad para ubicaciones completas; U05.2 conserva su ramo y espera el circuito básico, U05.4 pertenece a Hilo 3.
+
+DEC-002/003. Contrato publicado antes de implementación y pruebas. Primera acción exacta: integrar el registro por línea segregada, el bloqueo en la aplicación única de stock, el resumen y la liberación auditada. Preparar pruebas sintéticas. Actualizar este informe, el expediente, SESSION_LOG.md y memoria antes de pruebas largas. Conservar la ventana de Hilo 1 y el avance 27/91 hasta comprobar producción.
+
+### Prompt de continuación
+
+DEC-001. Identifica CASA o TRABAJO, origen de worktree, remoto y HEAD, verifica pendientes, lee relevos de Administración y Almacén y coteja GitHub/Forge. Conserva cambios ajenos.
+
+DEC-002. Lee este informe y el expediente, conserva la evidencia, publica controles en la rama y entrega relevo autónomo si se interrumpe. DEC-003. Hilo 4 U05.3, perfil recomendado GPT-6.2 Sol extra alto. Ejecutar su circuito básico en la rama aislada sobre el último avance. Mantener PDA y pilotos desactivados y coordinar ventana antes de cualquier integración.
