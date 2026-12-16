@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 16/12/2026 09:43 Madrid · Cierre productivo U05.1 · HILO 1
+
+Administración / TRABAJO. U05.1 desplegada y verificada en main 79c56da y Forge 85932531. Migración de avisos DONE. Salud HTTP 200, rutas protegidas 401, JS coincidente con Vite. Criterio ficticio 100→60→45: 105 recibidas, 5 de exceso, 60 admitidas antes de autorización y 105 después, con dos movimientos y sin duplicados al reintentar. SQLite 1.173/9.363, MySQL 311/2.339 y foco final 6/288 en ambos motores, dos carreras 2/19, Chrome, Vite 78, Pint y diff. HILO 1 libera la ventana. Pilotos y recepción guiada desactivados. Avance 27/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin verificación local. Primera acción CASA o HILO 2: fetch preservando su checkout, cotejar 79c56da/85932531 y leer el contrato U05.1 antes de cualquier nuevo tramo autorizado. [Informe](../../docs/research/UBIKA_U05_1_AVISOS_ENTRADA.md).
+
 ## 16/12/2026 09:28 Madrid · U05.1 · Control 3 · HILO 1
 
 U05.1: actualización MySQL desde el esquema previo con albarán histórico de 15 unidades, enlace nulo y saldo conservados. Chrome verificó 100 previstas, 105 recibidas, 0 pendientes, 5 de exceso y 60 admitidas antes de la autorización, junto a albaranes, tamaño 390 px y edición de filas. La prueba MySQL de booking esperaba BK-000001 en un esquema reutilizado que ya había avanzado la secuencia. Se repite en esquema aislado. El reintento externo recupera el aviso aunque cambie la cita. La lectura actual bajo bloqueo conserva unicidad concurrente, con 2 pruebas/19 aserciones. Se volverán a contrastar las suites en el SHA actualizado.

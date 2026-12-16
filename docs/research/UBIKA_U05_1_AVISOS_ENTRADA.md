@@ -19,3 +19,25 @@ U05.1 implementada en la rama propia. Vincular un borrador registra la llegada y
 ## 16/12/2026 09:28 Madrid · Control 3 · Reintentos y actualización
 
 U05.1: actualización MySQL desde el esquema previo con albarán histórico de 15 unidades, enlace nulo y saldo conservados. Chrome verificó 100 previstas, 105 recibidas, 0 pendientes, 5 de exceso y 60 admitidas antes de la autorización, junto a albaranes, tamaño 390 px y edición de filas. La prueba MySQL de booking esperaba BK-000001 en un esquema reutilizado que ya había avanzado la secuencia. Se repite en esquema aislado. El reintento externo recupera el aviso aunque cambie la cita. La lectura actual bajo bloqueo conserva unicidad concurrente, con 2 pruebas/19 aserciones. Se volverán a contrastar las suites en el SHA actualizado.
+
+## Control 4 · 16/12/2026 09:43 Madrid · Cierre productivo U05.1
+
+Administración / TRABAJO. Candidata 79c56da571aa2b5fd5e75ee3613cfa5ac21a2808 integrada en main desde 7414d1d y desplegada como 85932531. U04 mantiene 6/6 y el avance acreditado pasa a 27/91 (29,67 %). Ventana HILO 1 liberada tras la comprobación productiva. [GitHub](https://github.com/maximoslu/WMS_LARAVEL/commit/79c56da571aa2b5fd5e75ee3613cfa5ac21a2808) · [Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85932531).
+
+### Resultado y evidencias
+
+- Avisos por cliente y nave, con proveedor y booking opcionales y varios albaranes por aviso. Líneas esperadas por artículo, consulta de parciales, pendientes, exceso y admitido. Las referencias externas fiables se cotejan por cliente y origen con unicidad en MySQL. Un reintento recupera el aviso aunque cambie la cita. Las altas, cambios, vínculos y autorizaciones quedan auditados.
+- Caso ficticio de 100 unidades con albaranes de 60 y 45. La pantalla mostró 105 recibidas, 0 pendientes y 5 de exceso. Hubo 60 admitidas antes de que Administración autorizase el exceso con motivo. Tras autorizar, 105 admitidas y dos movimientos, uno por albarán. Repetir el envío conservó las cifras. Las entradas históricas conservaron su relación opcional y sus saldos.
+- Producción en lectura. Forge registró 2026_12_16_090000_create_inbound_notices como DONE. /up, /login y /terminal-pda devolvieron 200. Las rutas de avisos y la sesión PDA devolvieron 401 sin sesión. El JavaScript de aplicación servido coincide por SHA-256 con el build. Pilotos y recepción guiada siguen desactivados. La prueba de recepción se ejecutó en laboratorio.
+- SQLite general 1.173 pruebas y 9.363 aserciones y focalizadas 6 pruebas y 288 aserciones. MySQL 311 pruebas y 2.339 aserciones y casos de navegación y avisos del commit productivo 6 pruebas y 288 aserciones. Dos carreras independientes, 19 aserciones. Se comprobó tanto la competencia por la cantidad pendiente como la identidad externa concurrente. La primera regresión de MySQL en un esquema reutilizado encontró un booking cuyo contador ya había avanzado. La repetición en el laboratorio aislado pasó.
+- Vite 78 módulos, Pint y diff comprobados. Chrome verificó la navegación en Entradas, albaranes, filas editables y 390 px. La migración aditiva en MySQL conservó una entrada previa de 15 unidades, la clave de aviso nula y el saldo. Captura en conversaciones/evidencias_u051_hilo1/estado-parcial-exceso.png.
+
+### Relevo
+
+TRABAJO principal C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212, seis cambios versionados y demás pendientes ajenos preservados. Worktree aislado C:/Users/jorge/.codex/worktrees/ubika-u05-1-hilo1/WMS_LARAVEL. Candidata y registro publicados en codex/ubika-u05-1-hilo1. Laboratorio propio 127.0.0.1:33328 y servidor visual 127.0.0.6:8958 detenidos. CASA D:/dev/WMS_LARAVEL sin acceso desde TRABAJO. Contrato publicado antes de programar en 24db86b y actualizado con el registro del borrador como llegada pendiente de revisión.
+
+> DEC-001. En CASA o TRABAJO, identifica el checkout y el área, haz fetch preservando los pendientes y coteja main 79c56da con Forge 85932531. Lee el expediente y el contrato U05.1.
+>
+> DEC-002. HILO 2 puede consumir el contrato publicado dentro de su encargo y comprobar su candidata en un laboratorio aislado. Registra controles y el relevo. El aviso y la confirmación existente conservan la separación entre llegada y admisión de stock.
+>
+> DEC-003. La intervención HILO 1 concluye en U05.1. Mantén la recepción guiada y los pilotos desactivados.
