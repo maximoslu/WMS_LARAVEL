@@ -9,6 +9,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\OperationalTask;
+use App\Models\OperationalTaskEvent;
 use App\Models\OperationalTaskScope;
 use App\Models\PdaDevice;
 use App\Models\PdaSession;
@@ -23,6 +24,7 @@ use App\Services\Stock\LogisticUnits;
 use App\Support\WmsLineType;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -181,10 +183,68 @@ class PdaTerminalTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('observations.lot');
         $this->postJson($command, $confirm + ['observations' => ['location' => 'HUECO-A', 'quantity_units' => 1800]])
             ->assertUnprocessable()->assertJsonValidationErrors('observations.quantity_units');
-        $receipt = $this->postJson($command, $confirm + ['observations' => ['article' => $item->sku, 'quantity_units' => 1800]])
-            ->assertOk()->assertJsonPath('confirmation.quantity_units', 1800)->assertJsonPath('confirmation.movement_ids', $ids)->json();
-        $this->getJson(route('pda.tasks.receipt', [$task, $confirm['operation_key']]))->assertOk()->assertExactJson(['receipt' => $receipt]);
+        $submit = $confirm + ['observations' => ['article' => $item->sku, 'quantity_units' => 1800]];
+        $receiptUrl = route('pda.tasks.receipt', [$task, $confirm['operation_key']]);
+        $this->getJson($receiptUrl)->assertOk()->assertExactJson(['receipt' => null]);
+
+        // Fail after inserting the event: the step, task version and receipt must roll back together.
+        $interrupt = true;
+        Event::listen('eloquent.created: '.OperationalTaskEvent::class, function (OperationalTaskEvent $event) use (&$interrupt, $confirm): void {
+            abort_if($interrupt && $event->operation_key === $confirm['operation_key'], 503, 'Interrupción ficticia al confirmar.');
+        });
+        $this->postJson($command, $submit)->assertServiceUnavailable();
+        $this->assertSame($confirm['version'], $task->fresh()->version);
+        $this->assertNull($step->fresh()->confirmed_at);
+        $this->assertDatabaseMissing('operational_task_events', ['operation_key' => $confirm['operation_key']]);
+        $this->getJson($receiptUrl)->assertOk()->assertExactJson(['receipt' => null]);
+
+        $interrupt = false;
+        $receipt = $this->postJson($command, $submit)->assertOk()
+            ->assertJsonPath('confirmation.quantity_units', 1800)->assertJsonPath('confirmation.movement_ids', $ids)->json();
+        $this->getJson($receiptUrl)->assertOk()->assertExactJson(['receipt' => $receipt]);
+        $this->postJson($command, $submit)->assertOk()->assertExactJson($receipt);
+        $this->assertSame(1, $task->events()->where('action', 'confirm_step')->count());
         $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    public function test_receipt_requires_the_device_client_even_for_the_same_operator_in_a_shared_warehouse(): void
+    {
+        [, $warehouse, , $admin, $operator, $login] = $this->terminalFixture();
+        $warehouse->update(['client_id' => null]);
+        $otherClient = Client::factory()->create();
+        $otherScope = ['client_id' => $otherClient->id, 'warehouse_id' => $warehouse->id];
+        foreach ([$admin, $operator] as $user) {
+            OperationalTaskScope::query()->create($otherScope + ['user_id' => $user->id, 'enabled' => true]);
+        }
+
+        $dispatch = GoodsDispatch::factory()->for($otherClient)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
+        $commands = app(TaskCommands::class);
+        $key = fn () => (string) Str::uuid();
+        $id = $commands->create($admin, $otherScope + [
+            'operation_key' => $key(), 'source_type' => 'dispatch', 'source_id' => $dispatch->id,
+            'kind' => 'preparacion', 'occurrence' => 'otro-cliente', 'priority' => 'normal', 'steps' => [
+                ['instruction' => 'Comprueba la documentación', 'kind' => 'check', 'required' => true],
+            ],
+        ])['task_id'];
+        $task = OperationalTask::query()->findOrFail($id);
+        $step = $task->steps()->sole();
+        $session = hash('sha256', Str::random(40));
+        $assignment = $commands->acquire($operator, $task->id, ['version' => $task->version, 'operation_key' => $key()], $session);
+        $start = $commands->execute($operator, $task->id, [
+            'action' => 'start', 'assignment_id' => $assignment['assignment']['id'], 'operation_key' => $key(), 'version' => $assignment['version'],
+        ], $session);
+        $confirm = [
+            'action' => 'confirm_step', 'assignment_id' => $assignment['assignment']['id'], 'operation_key' => $key(),
+            'version' => $start['version'], 'step_id' => $step->id,
+        ];
+        $commands->execute($operator, $task->id, $confirm, $session);
+
+        $login();
+        $this->getJson(route('pda.tasks.receipt', [$task, $confirm['operation_key']]))->assertNotFound();
+        $this->getJson(route('pda.tasks.show', $task))->assertNotFound();
+        $this->postJson(route('pda.tasks.command', $task), $confirm)->assertNotFound();
+        $this->assertSame(1, $task->events()->where('action', 'confirm_step')->count());
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     private function terminalFixture(): array

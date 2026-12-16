@@ -1,3 +1,5 @@
+import {confirmationInput, matchesStepReceipt, mayHaveCommitted, readPdaResponse} from './pda-confirmation.js';
+
 for (const scope of document.querySelectorAll('select[data-pda-scope]')) {
     const sync = () => {
         const option = scope.selectedOptions[0];
@@ -42,15 +44,7 @@ function setupTerminal(root) {
             headers['Content-Type'] = 'application/json';
             options.body = JSON.stringify(body);
         }
-        const response = await fetch(url, options);
-        const type = response.headers.get('content-type') ?? '';
-        const data = type.includes('application/json') ? await response.json() : {};
-        if (!response.ok || !type.includes('application/json')) {
-            const error = new Error(Object.values(data.errors ?? {}).flat()[0] ?? data.message ?? 'El terminal no pudo completar la petición.');
-            error.status = response.status;
-            throw error;
-        }
-        return data;
+        return readPdaResponse(await fetch(url, options));
     }
 
     function notice(message, retry = false, confirmed = false) {
@@ -313,13 +307,16 @@ function setupTerminal(root) {
                 notice('Envío pendiente. Comprueba el estado al recuperar la conexión.', true);
                 return;
             }
-            await request(record.url, 'POST', record.body);
+            const result = await request(record.url, 'POST', record.body);
+            if (hasReceipt(record) && !matchesStepReceipt(result, record)) {
+                throw new Error('La respuesta no acredita el resultado del paso.');
+            }
             remember(null);
             notice('');
             if (record.body.action === 'release') await loadQueue(1, true);
             else await loadTask(record.task, true);
         } catch (error) {
-            if (!error.status || error.status >= 500) {
+            if (mayHaveCommitted(error)) {
                 if (pending) notice('Respuesta pendiente. Consulta el comprobante o reintenta el mismo envío.', true);
                 else notice('El cambio se guardó. Actualiza la tarea para ver el estado.');
             } else if ([401, 403, 419].includes(error.status)) {
@@ -376,6 +373,9 @@ function setupTerminal(root) {
 
     async function recover(record) {
         const {receipt} = await request(api + '/tareas/' + record.task + '/comprobantes/' + record.body.operation_key);
+        if (receipt !== null && !matchesStepReceipt(receipt, record)) {
+            throw new Error('La respuesta no corresponde al comprobante pendiente.');
+        }
         await loadTask(record.task, true);
         if (receipt) {
             remember(null);
@@ -416,7 +416,7 @@ function setupTerminal(root) {
     }
 
     function recoveryError(error) {
-        if (pending && (!error.status || error.status >= 500)) {
+        if (pending && mayHaveCommitted(error)) {
             notice('No se pudo consultar el comprobante. La acción sigue pendiente.', true);
         } else if (pending && error.status === 404) {
             remember(null);
@@ -518,25 +518,4 @@ function setupTerminal(root) {
     });
 
     establish().catch(errorMessage);
-}
-
-export function confirmationInput(code, decode) {
-    if (!code || !decode) return {code: code || null};
-    const result = decode(code);
-    if (result.status !== 'accepted') throw new Error('Código no válido. Revisa la etiqueta o escribe el código del paso.');
-    const {reading} = result;
-    if (reading.kind === 'logistic-unit') return {observations: {logistic_unit: reading.value}};
-    if (reading.kind !== 'gs1') return {code: reading.value};
-
-    const fields = {'00': 'logistic_unit', '01': 'article', '02': 'article', '10': 'lot', '30': 'quantity_units', '37': 'quantity_units', '414': 'location'};
-    const observations = {};
-    for (const {ai, value} of reading.elements) {
-        const field = fields[ai];
-        if (!field) continue;
-        const previous = observations[field];
-        if (previous !== undefined && previous !== value) throw new Error('La etiqueta indica dos valores distintos para el mismo dato.');
-        observations[field] = value;
-    }
-    if (Object.keys(observations).length === 0) throw new Error('La etiqueta carece de datos que permitan identificar el paso.');
-    return {observations};
 }
