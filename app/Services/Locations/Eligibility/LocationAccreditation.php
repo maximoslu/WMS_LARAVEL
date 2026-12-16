@@ -36,7 +36,7 @@ final class LocationAccreditation
 
     public function __construct(private readonly TaskAccess $access) {}
 
-    public function canConfigure(User $actor, Warehouse $warehouse): bool
+    public function canConfigure(User $actor, Warehouse $warehouse, bool $lock = false): bool
     {
         if (! $actor->active) {
             return false;
@@ -47,7 +47,7 @@ final class LocationAccreditation
 
         return $actor->canAccessRole(Role::ADMINISTRACION)
             && $warehouse->client_id !== null
-            && $this->access->allows($actor, (int) $warehouse->client_id, $warehouse->id);
+            && $this->access->allows($actor, (int) $warehouse->client_id, $warehouse->id, $lock);
     }
 
     public static function allowsNotApplicable(string $field): bool

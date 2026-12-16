@@ -7,7 +7,7 @@ use App\Models\Warehouse;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Schema;
 
-if (getenv('DB_CONNECTION') === 'mysql' && getenv('DB_DATABASE') !== 'wms_u054_upgrade') {
+if (getenv('DB_CONNECTION') === 'mysql' && getenv('DB_DATABASE') !== 'wms_u054_upgrade_legacy') {
     throw new RuntimeException('Este ensayo exige un esquema U05.4 de actualización vacío y desechable.');
 }
 
@@ -34,7 +34,7 @@ if ($kernel->call('migrate', ['--force' => true, '--realpath' => true, '--path' 
 $client = Client::factory()->create();
 $warehouse = Warehouse::factory()->for($client)->create();
 $old = Location::factory()->for($warehouse)->create(['code' => '7', 'name' => 'Ubicación heredada']);
-$before = $old->getAttributes();
+$before = $old->fresh()->getAttributes();
 
 if ($kernel->call('migrate', ['--force' => true, '--realpath' => true, '--path' => [$new]]) !== 0) {
     throw new RuntimeException($kernel->output());

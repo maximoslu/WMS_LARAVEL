@@ -6,6 +6,7 @@ use App\Http\Requests\UpdateLocationCapacityRequest;
 use App\Models\Client;
 use App\Models\Location;
 use App\Models\LocationCapacitySetting;
+use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
@@ -62,6 +63,9 @@ final class LocationCapacityController extends Controller
 
         return view('locations.capacity', [
             'location' => $location,
+            'locationLabel' => method_exists($location, 'fullDisplayLabel')
+                ? $location->fullDisplayLabel()
+                : $location->displayLabel(),
             'setting' => $setting,
             'types' => $catalog->typeOptions(),
             'preview' => $preview,
@@ -77,8 +81,11 @@ final class LocationCapacityController extends Controller
         $actor = $request->user();
 
         $location->getConnection()->transaction(function () use ($location, $lock, $audit, $facts, $version, $actor): void {
-            $current = $lock->acquire([$location->id], $location->warehouse_id)->first();
-            abort_unless($current && $this->accreditation->canConfigure($actor, $current->warehouse), 404);
+            $warehouse = Warehouse::query()->whereKey($location->warehouse_id)->sharedLock()->first();
+            abort_unless($warehouse && $this->accreditation->canConfigure($actor, $warehouse, lock: true), 404);
+
+            $current = $lock->acquire([$location->id], $warehouse->id)->first();
+            abort_unless($current, 404);
 
             $setting = $this->accreditation->settings($current, true);
             if (($setting?->version ?? 0) !== $version) {
@@ -87,7 +94,7 @@ final class LocationCapacityController extends Controller
 
             $clients = $facts['clients']['value'] ?? null;
             if ($clients !== null) {
-                $warehouseClient = $current->warehouse->client_id;
+                $warehouseClient = $warehouse->client_id;
                 if (($warehouseClient !== null && $clients !== [(int) $warehouseClient])
                     || Client::query()->whereKey($clients)->where('active', true)->count() !== count($clients)) {
                     throw ValidationException::withMessages(['facts.clients.value' => 'Seleccione clientes activos y compatibles con la nave.']);
@@ -104,7 +111,7 @@ final class LocationCapacityController extends Controller
             $setting->fill(['facts' => $new, 'version' => $version + 1])->save();
             $audit->record(
                 'location_capacity_updated', 'locations', 'Configuración de capacidad de ubicación actualizada.',
-                auditable: $current, user: $actor, clientId: $current->warehouse->client_id,
+                auditable: $current, user: $actor, clientId: $warehouse->client_id,
                 oldValues: $old, newValues: $new,
                 metadata: ['warehouse_id' => $current->warehouse_id, 'version' => $setting->version],
             );

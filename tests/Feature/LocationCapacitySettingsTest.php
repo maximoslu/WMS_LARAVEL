@@ -32,7 +32,7 @@ class LocationCapacitySettingsTest extends TestCase
 
         $this->seed(RoleSeeder::class);
         $this->warehouse = Warehouse::factory()->for(Client::factory())->create(['code' => 'N8', 'name' => 'Nicaragua 8']);
-        $this->location = Location::factory()->for($this->warehouse)->create(['code' => '7', 'name' => 'Histórica']);
+        $this->location = Location::factory()->for($this->warehouse)->create(['code' => '7', 'name' => 'Calle 7']);
         $this->admin = $this->user(Role::ADMINISTRACION);
         $this->allow($this->admin, $this->warehouse);
     }
@@ -40,7 +40,7 @@ class LocationCapacitySettingsTest extends TestCase
     public function test_history_and_equal_codes_remain_separate_by_id_and_warehouse(): void
     {
         $otherWarehouse = Warehouse::factory()->for($this->warehouse->client)->create(['code' => 'N9', 'name' => 'Nicaragua 9']);
-        $other = Location::factory()->for($otherWarehouse)->create(['code' => '7']);
+        $other = Location::factory()->for($otherWarehouse)->create(['code' => '7', 'name' => 'Calle 7']);
         $this->allow($this->admin, $otherWarehouse);
 
         $this->actingAs($this->admin)->get(route('locations.capacity.edit', $this->location))
@@ -51,7 +51,7 @@ class LocationCapacitySettingsTest extends TestCase
 
         $this->assertDatabaseHas('location_capacity_settings', ['location_id' => $this->location->id, 'version' => 1]);
         $this->assertDatabaseMissing('location_capacity_settings', ['location_id' => $other->id]);
-        self::assertSame('Histórica', $this->location->fresh()->name);
+        self::assertSame('Calle 7', $this->location->fresh()->name);
         self::assertSame('7', $other->fresh()->code);
     }
 

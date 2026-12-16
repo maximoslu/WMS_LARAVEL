@@ -14,7 +14,7 @@
     <div class="wms-list-page wms-stock-admin-page">
         <section class="surface-card compact-card">
             <div class="wms-list-title-row">
-                <h2 class="ops-page-title">{{ $location->displayLabel() }}</h2>
+                <h2 class="ops-page-title">{{ $locationLabel }}</h2>
                 <a class="button-secondary compact-button" href="{{ route('locations.edit', $location) }}">Volver a la ubicación</a>
             </div>
             <p>Código {{ $location->code }} · {{ $location->active && $location->warehouse->active ? 'Activa' : 'Inactiva' }}</p>
