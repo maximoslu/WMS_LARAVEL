@@ -13,6 +13,7 @@ class GoodsReceiptDeletionService
         private readonly GoodsReceiptStockApplicationService $stockApplicationService,
         private readonly GoodsReceiptDocumentStorage $documentStorage,
         private readonly AuditLogService $audit,
+        private readonly InboundNotices $inboundNotices,
     ) {}
 
     public function delete(GoodsReceipt $receipt, User $user): void
@@ -20,6 +21,8 @@ class GoodsReceiptDeletionService
         $documentPath = $receipt->document_path;
 
         DB::transaction(function () use ($receipt, $user): void {
+            $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $this->inboundNotices->authorizeReceipt($user, $receipt);
             $correlationId = $this->audit->correlationId();
             $receipt->loadMissing([
                 'client',
@@ -38,7 +41,7 @@ class GoodsReceiptDeletionService
                 auditable: $receipt,
                 user: $user,
                 clientId: $receipt->client_id,
-                oldValues: $receipt->only(['receipt_number', 'status', 'received_at', 'supplier_id']),
+                oldValues: $receipt->only(['receipt_number', 'status', 'received_at', 'supplier_id', 'inbound_notice_id']),
                 correlationId: $correlationId,
                 severity: 'warning',
             );
@@ -53,7 +56,7 @@ class GoodsReceiptDeletionService
 
             $receipt->lines()->delete();
             $receipt->delete();
-        });
+        }, 3);
 
         $this->documentStorage->delete($documentPath);
     }

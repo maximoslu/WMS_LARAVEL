@@ -26,14 +26,16 @@ class GoodsReceiptStockApplicationService
         private readonly GoodsReceiptItemResolver $itemResolver,
         private readonly InventoryMovementService $movements,
         private readonly StockBatchIdentityService $batchIdentities,
+        private readonly InboundNotices $inboundNotices,
     ) {}
 
     /**
      * Applies the stock impact of a confirmed receipt.
      * Must be called inside a DB transaction.
      */
-    public function apply(GoodsReceipt $receipt, User $user, string $correlationId, bool $newReceipt = true): void
+    public function apply(GoodsReceipt $receipt, User $user, string $correlationId, bool $newReceipt = true, ?string $excessReason = null): void
     {
+        $this->inboundNotices->authorizeAdmission($user, $receipt, $excessReason, $correlationId);
         $receipt->loadMissing([
             'lines.item',
             'lines.location',

@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\StockPallet;
+use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\Labels\MerchandiseLabelService;
 use App\Support\WmsNavigation;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -17,13 +18,14 @@ class LabelController extends Controller
 {
     public function __construct(
         private readonly MerchandiseLabelService $labels,
+        private readonly InboundNotices $inboundNotices,
     ) {}
 
     public function index(Request $request): View
     {
         return view('labels.index', [
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
-            'recentReceipts' => GoodsReceipt::query()
+            'recentReceipts' => $this->inboundNotices->visibleReceipts($request->user())
                 ->with(['client', 'supplier'])
                 ->latest('id')
                 ->limit(8)
@@ -38,8 +40,9 @@ class LabelController extends Controller
         ]);
     }
 
-    public function goodsReceipt(GoodsReceipt $goodsReceipt): Response
+    public function goodsReceipt(Request $request, GoodsReceipt $goodsReceipt): Response
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         $goodsReceipt->loadMissing('client');
 
         return $this->download(
@@ -49,8 +52,9 @@ class LabelController extends Controller
         );
     }
 
-    public function goodsReceiptLine(GoodsReceipt $goodsReceipt, GoodsReceiptLine $line): Response
+    public function goodsReceiptLine(Request $request, GoodsReceipt $goodsReceipt, GoodsReceiptLine $line): Response
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         abort_unless((int) $line->goods_receipt_id === (int) $goodsReceipt->id, 404);
 
         $goodsReceipt->loadMissing('client');

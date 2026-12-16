@@ -117,6 +117,9 @@
 
         <div class="ops-page-actions page-actions-compact action-buttons goods-receipt-header-actions wms-detail-actions">
             <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'goods-receipts.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
+            @if ($receipt->inboundNotice && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                <a href="{{ route('inbound-notices.show', $receipt->inboundNotice) }}" class="button-secondary compact-button btn-compact">{{ $receipt->inboundNotice->referenceCode() }}</a>
+            @endif
             @if ($hasDocument)
                 <a href="{{ route('goods-receipts.document', $receipt) }}" target="_blank" rel="noreferrer" class="button-secondary compact-button btn-compact">Ver documento</a>
             @endif
@@ -131,6 +134,13 @@
                 @unless ($receipt->isConfirmed())
                     <button type="submit" form="goods-receipt-update-form" name="confirm_after_save" value="1" class="button-primary compact-button btn-compact">Guardar y confirmar entrada</button>
                 @endunless
+            @endif
+
+            @if ($isEditable && $receipt->inbound_notice_id && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                <label for="inbound-excess-reason">
+                    Motivo si autoriza un exceso
+                    <input id="inbound-excess-reason" type="text" name="excess_reason" form="goods-receipt-update-form" maxlength="1000" value="{{ old('excess_reason') }}">
+                </label>
             @endif
 
             @if ($receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED)

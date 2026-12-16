@@ -26,6 +26,7 @@ use App\Services\GoodsReceipts\GoodsReceiptDocumentStorage;
 use App\Services\GoodsReceipts\GoodsReceiptItemResolver;
 use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
+use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockSerials;
 use App\Support\OperationalTable;
@@ -58,6 +59,7 @@ class GoodsReceiptController extends Controller
         private readonly GoodsReceiptDocumentNotificationService $documentNotificationService,
         private readonly LocationIntegrityService $locationIntegrityService,
         private readonly AuditLogService $audit,
+        private readonly InboundNotices $inboundNotices,
     ) {}
 
     public function index(Request $request): View|StreamedResponse
@@ -69,7 +71,7 @@ class GoodsReceiptController extends Controller
         $dateTo = trim((string) $request->string('date_to'));
         $incidents = $request->boolean('incidents');
 
-        $scope = GoodsReceipt::query()
+        $scope = $this->inboundNotices->visibleReceipts($request->user())
             ->with(['client', 'supplier', 'creator'])
             ->withCount(['lines', 'stockPallets'])
             ->when($incidents, TodayDashboard::receiptIncidents(...))
@@ -335,6 +337,7 @@ class GoodsReceiptController extends Controller
 
     public function show(Request $request, GoodsReceipt $goodsReceipt): View
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         $goodsReceipt->load([
             'client',
             'supplier',
@@ -383,6 +386,7 @@ class GoodsReceiptController extends Controller
         $this->authorizeEdit($goodsReceipt, $request);
 
         $validated = $request->validated();
+        $excessReason = $request->validate(['excess_reason' => ['nullable', 'string', 'max:1000']])['excess_reason'] ?? null;
         $documentReplaced = $request->hasFile('document');
         $previousDocumentPath = $goodsReceipt->document_path;
         $documentPayload = $documentReplaced
@@ -394,7 +398,11 @@ class GoodsReceiptController extends Controller
             || $goodsReceipt->stockPallets()->exists();
 
         try {
-            DB::transaction(function () use ($request, $validated, $goodsReceipt, $documentPayload, $wasConfirmed, $confirmAfterSave, $hadStockApplied): void {
+            DB::transaction(function () use ($request, $validated, $goodsReceipt, $documentPayload, $wasConfirmed, $confirmAfterSave, $hadStockApplied, $excessReason): void {
+                $locked = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
+                abort_if($locked->status !== $goodsReceipt->status || $locked->inbound_notice_id !== $goodsReceipt->inbound_notice_id, 409, 'La entrada ha cambiado. Vuelve a abrirla.');
+                $goodsReceipt = $locked;
+                $this->authorizeEdit($goodsReceipt, $request);
                 $correlationId = $this->audit->correlationId();
                 $oldValues = $goodsReceipt->only(['client_id', 'supplier_id', 'receipt_number', 'external_document_number', 'received_at', 'status', 'has_incident', 'incident_notes', 'camion_propio', 'vehicle_type']);
                 $mustReapplyStock = $wasConfirmed && $hadStockApplied;
@@ -427,6 +435,7 @@ class GoodsReceiptController extends Controller
                 $goodsReceipt->update($payload);
                 $this->saveTransport($goodsReceipt, $validated);
                 $this->syncLines($goodsReceipt, $validated['lines']);
+                $this->inboundNotices->validateLinkedReceipt($request->user(), $goodsReceipt);
 
                 if ($mustReapplyStock || $mustApplyConfirmedStock) {
                     $this->stockApplicationService->apply(
@@ -434,6 +443,7 @@ class GoodsReceiptController extends Controller
                         $request->user(),
                         $correlationId,
                         newReceipt: false,
+                        excessReason: $excessReason,
                     );
 
                     $goodsReceipt->forceFill([
@@ -459,9 +469,9 @@ class GoodsReceiptController extends Controller
                 );
 
                 if ($confirmAfterSave) {
-                    $this->confirmationService->confirm($goodsReceipt->fresh(), $request->user());
+                    $this->confirmationService->confirm($goodsReceipt->fresh(), $request->user(), $excessReason);
                 }
-            });
+            }, 3);
         } catch (ValidationException $exception) {
             $this->documentStorage->delete($documentPayload['document_path'] ?? null);
 
@@ -496,6 +506,7 @@ class GoodsReceiptController extends Controller
 
     private function authorizeEdit(GoodsReceipt $goodsReceipt, Request $request): void
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         abort_if($goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED, 403);
 
         if ($goodsReceipt->isConfirmed()) {
@@ -515,8 +526,10 @@ class GoodsReceiptController extends Controller
 
     public function confirm(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
+        $reason = $request->validate(['excess_reason' => ['nullable', 'string', 'max:1000']])['excess_reason'] ?? null;
         try {
-            $this->confirmationService->confirm($goodsReceipt, $request->user());
+            $this->confirmationService->confirm($goodsReceipt, $request->user(), $reason);
         } catch (ValidationException $exception) {
             return redirect()
                 ->route('goods-receipts.show', $goodsReceipt)
@@ -530,45 +543,53 @@ class GoodsReceiptController extends Controller
 
     public function cancel(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
     {
-        if ($goodsReceipt->status === GoodsReceipt::STATUS_CONFIRMED) {
+        return DB::transaction(function () use ($goodsReceipt, $request): RedirectResponse {
+            $goodsReceipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
+            $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
+
+            if ($goodsReceipt->status === GoodsReceipt::STATUS_CONFIRMED) {
+                return redirect()
+                    ->route('goods-receipts.show', $goodsReceipt)
+                    ->withErrors([
+                        'goods_receipt' => 'La cancelacion de entradas confirmadas con reversa de stock queda pendiente de una fase posterior.',
+                    ]);
+            }
+
+            if ($goodsReceipt->status !== GoodsReceipt::STATUS_CANCELLED) {
+                $previousStatus = $goodsReceipt->status;
+                $goodsReceipt->update([
+                    'status' => GoodsReceipt::STATUS_CANCELLED,
+                ]);
+
+                $this->audit->record(
+                    event: 'goods_receipt_cancelled',
+                    module: 'goods_receipts',
+                    description: 'Entrada cancelada antes de aplicar stock.',
+                    auditable: $goodsReceipt,
+                    user: $request->user(),
+                    clientId: $goodsReceipt->client_id,
+                    oldValues: ['status' => $previousStatus],
+                    newValues: ['status' => GoodsReceipt::STATUS_CANCELLED],
+                    severity: 'warning',
+                );
+            }
+
             return redirect()
                 ->route('goods-receipts.show', $goodsReceipt)
-                ->withErrors([
-                    'goods_receipt' => 'La cancelacion de entradas confirmadas con reversa de stock queda pendiente de una fase posterior.',
-                ]);
-        }
-
-        if ($goodsReceipt->status !== GoodsReceipt::STATUS_CANCELLED) {
-            $previousStatus = $goodsReceipt->status;
-            $goodsReceipt->update([
-                'status' => GoodsReceipt::STATUS_CANCELLED,
-            ]);
-
-            $this->audit->record(
-                event: 'goods_receipt_cancelled',
-                module: 'goods_receipts',
-                description: 'Entrada cancelada antes de aplicar stock.',
-                auditable: $goodsReceipt,
-                user: $request->user(),
-                clientId: $goodsReceipt->client_id,
-                oldValues: ['status' => $previousStatus],
-                newValues: ['status' => GoodsReceipt::STATUS_CANCELLED],
-                severity: 'warning',
-            );
-        }
-
-        return redirect()
-            ->route('goods-receipts.show', $goodsReceipt)
-            ->with('status', 'Entrada cancelada correctamente.');
+                ->with('status', 'Entrada cancelada correctamente.');
+        }, 3);
     }
 
     public function attachDocument(AttachGoodsReceiptDocumentRequest $request, GoodsReceipt $goodsReceipt): RedirectResponse
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         $previousDocumentPath = $goodsReceipt->document_path;
         $documentPayload = $this->documentStorage->store($request->file('document'), $goodsReceipt);
 
         try {
             DB::transaction(function () use ($goodsReceipt, $documentPayload, $request): void {
+                $goodsReceipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
+                $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
                 $goodsReceipt->update($documentPayload);
 
                 $this->audit->record(
@@ -613,6 +634,7 @@ class GoodsReceiptController extends Controller
 
     public function extractAi(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         if ($goodsReceipt->isConfirmed() || $goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED) {
             return redirect()
                 ->route('goods-receipts.show', $goodsReceipt)
@@ -650,6 +672,7 @@ class GoodsReceiptController extends Controller
 
     public function applyAi(ApplyGoodsReceiptAiProposalRequest $request, GoodsReceipt $goodsReceipt): RedirectResponse
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         if ($goodsReceipt->isConfirmed() || $goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED) {
             return redirect()
                 ->route('goods-receipts.show', $goodsReceipt)
@@ -669,6 +692,9 @@ class GoodsReceiptController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($goodsReceipt, $validated, $request): void {
+            $goodsReceipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
+            $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
+            abort_if($goodsReceipt->isConfirmed() || $goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED, 409);
             $this->syncLines($goodsReceipt, $validated['lines']);
 
             $currentAiData = is_array($goodsReceipt->ai_extracted_data) ? $goodsReceipt->ai_extracted_data : [];
@@ -692,6 +718,7 @@ class GoodsReceiptController extends Controller
                 ],
             ]);
 
+            $this->inboundNotices->validateLinkedReceipt($request->user(), $goodsReceipt);
             $this->audit->record(event: 'goods_receipt_ai_applied', module: 'goods_receipts', description: 'Propuesta IA revisada y aplicada a la entrada.', auditable: $goodsReceipt, user: $request->user(), clientId: $goodsReceipt->client_id, newValues: ['supplier_id' => $goodsReceipt->supplier_id, 'receipt_number' => $goodsReceipt->receipt_number, 'received_at' => $goodsReceipt->received_at, 'line_count' => count($validated['lines'])]);
         });
 
@@ -702,6 +729,7 @@ class GoodsReceiptController extends Controller
 
     public function downloadDocument(GoodsReceipt $goodsReceipt, Request $request): StreamedResponse
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         abort_if($goodsReceipt->document_path === null, 404);
 
         $disk = $this->documentStorage->resolveDisk($goodsReceipt->document_path);

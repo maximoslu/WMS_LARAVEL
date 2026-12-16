@@ -1,0 +1,275 @@
+<?php
+
+namespace App\Services\GoodsReceipts;
+
+use App\Models\Booking;
+use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptLine;
+use App\Models\InboundNotice;
+use App\Models\Item;
+use App\Models\Role;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Services\Audit\AuditLogService;
+use App\Services\OperationalTasks\TaskAccess;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class InboundNotices
+{
+    public function __construct(private readonly TaskAccess $access, private readonly AuditLogService $audit) {}
+
+    public function visible(User $actor): Builder
+    {
+        $actor = $this->access->actor($actor);
+
+        return InboundNotice::query()
+            ->when($actor->client_id !== null, fn (Builder $query) => $query->where('inbound_notices.client_id', $actor->client_id))
+            ->whereHas('client', fn (Builder $client) => $client->where('active', true))
+            ->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('active', true)
+                ->where(fn (Builder $client) => $client->whereNull('warehouses.client_id')
+                    ->orWhereColumn('warehouses.client_id', 'inbound_notices.client_id')))
+            ->when(! $actor->isSuperAdmin(), fn (Builder $query) => $query->whereExists(fn ($scopes) => $scopes
+                ->selectRaw('1')->from('operational_task_scopes')->where('user_id', $actor->id)->where('enabled', true)
+                ->whereColumn('client_id', 'inbound_notices.client_id')->whereColumn('warehouse_id', 'inbound_notices.warehouse_id')));
+    }
+
+    public function visibleReceipts(User $actor): Builder
+    {
+        $ids = $this->visible($actor)->select('inbound_notices.id');
+
+        return GoodsReceipt::query()->where(fn (Builder $query) => $query->whereNull('inbound_notice_id')->orWhereIn('inbound_notice_id', $ids));
+    }
+
+    public function findFor(User $actor, int $clientId, int $warehouseId, int $noticeId): InboundNotice
+    {
+        return $this->visible($actor)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)->findOrFail($noticeId);
+    }
+
+    public function create(User $actor, array $data): InboundNotice
+    {
+        return DB::transaction(function () use ($actor, $data): InboundNotice {
+            $actor = $this->administrator($actor);
+            $clientId = (int) $data['client_id'];
+            $warehouseId = (int) $data['warehouse_id'];
+            $this->authorizeScope($actor, $clientId, $warehouseId, lock: true);
+            [$attributes, $lines] = $this->details($data, $clientId, $warehouseId);
+
+            $source = isset($data['external_source']) ? strtolower(trim($data['external_source'])) : null;
+            $identifier = isset($data['external_id']) ? trim($data['external_id']) : null;
+            $attributes += [
+                'client_id' => $clientId, 'warehouse_id' => $warehouseId, 'created_by' => $actor->id,
+                'external_source' => $source, 'external_id' => $identifier,
+            ];
+
+            if ($source !== null && $identifier !== null) {
+                $fingerprint = $this->hash([array_diff_key($attributes, ['created_by' => true]), $lines]);
+                $notice = InboundNotice::query()->firstOrCreate(
+                    ['client_id' => $clientId, 'external_key' => $this->hash([$source, $identifier])],
+                    $attributes + ['external_fingerprint' => $fingerprint],
+                );
+                if (! $notice->wasRecentlyCreated) {
+                    $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
+                    abort_unless(hash_equals($notice->external_fingerprint, $fingerprint), 409, 'El identificador externo ya corresponde a otro contenido.');
+
+                    return $notice;
+                }
+            } else {
+                $notice = InboundNotice::query()->create($attributes);
+            }
+
+            $notice->lines()->createMany($lines);
+            $this->audit->record('inbound_notice_created', 'inbound_notices', 'Aviso previo de entrada creado.',
+                auditable: $notice, user: $actor, newValues: $attributes + ['lines' => $lines]);
+
+            return $notice;
+        }, 3);
+    }
+
+    public function update(User $actor, InboundNotice $notice, array $data): void
+    {
+        DB::transaction(function () use ($actor, $notice, $data): void {
+            $actor = $this->administrator($actor);
+            $notice = InboundNotice::query()->lockForUpdate()->findOrFail($notice->id);
+            $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
+            abort_if($notice->receipts()->lockForUpdate()->first(['id']) !== null, 409, 'El aviso ya tiene llegadas registradas. Consulta su historial.');
+            [$attributes, $lines] = $this->details($data, $notice->client_id, $notice->warehouse_id);
+            $before = $notice->only(array_keys($attributes)) + ['lines' => $notice->lines()->get(['item_id', 'expected_units'])->toArray()];
+            $notice->update($attributes);
+            $notice->lines()->delete();
+            $notice->lines()->createMany($lines);
+            $this->audit->record('inbound_notice_updated', 'inbound_notices', 'Aviso previo de entrada actualizado.',
+                auditable: $notice, user: $actor, oldValues: $before, newValues: $attributes + ['lines' => $lines]);
+        }, 3);
+    }
+
+    public function link(User $actor, InboundNotice $notice, GoodsReceipt $receipt): GoodsReceipt
+    {
+        return DB::transaction(function () use ($actor, $notice, $receipt): GoodsReceipt {
+            $actor = $this->access->actor($actor);
+            $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $notice = InboundNotice::query()->lockForUpdate()->findOrFail($notice->id);
+            $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
+            abort_unless((int) $receipt->client_id === (int) $notice->client_id, 404);
+            if ((int) $receipt->inbound_notice_id === (int) $notice->id) {
+                return $receipt;
+            }
+            abort_if($receipt->inbound_notice_id !== null, 409, 'El albarán ya está vinculado a otro aviso.');
+            abort_unless(in_array($receipt->status, [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW], true)
+                && ! $receipt->hasStockApplied(), 409, 'El albarán debe estar pendiente de aplicar stock.');
+            $this->validateReceipt($notice, $receipt);
+            $oldStatus = $receipt->status;
+            $receipt->forceFill(['inbound_notice_id' => $notice->id, 'status' => GoodsReceipt::STATUS_PENDING_REVIEW])->save();
+            $this->audit->record('inbound_notice_receipt_linked', 'inbound_notices', 'Llegada registrada y albarán vinculado.',
+                auditable: $notice, subject: $receipt, user: $actor,
+                oldValues: ['status' => $oldStatus], newValues: ['status' => $receipt->status, 'receipt_id' => $receipt->id]);
+
+            return $receipt;
+        }, 3);
+    }
+
+    public function summary(InboundNotice $notice): Collection
+    {
+        $expected = $notice->lines()->pluck('expected_units', 'item_id');
+        $totals = DB::table('goods_receipt_lines as line')->join('goods_receipts as receipt', 'receipt.id', '=', 'line.goods_receipt_id')
+            ->where('receipt.inbound_notice_id', $notice->id)->where('receipt.client_id', $notice->client_id)
+            ->whereIn('receipt.status', [GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED])
+            ->whereNotNull('line.item_id')
+            ->selectRaw('line.item_id, SUM(line.quantity_units) as received_units, SUM(CASE WHEN receipt.stock_applied_at IS NOT NULL AND receipt.status = ? THEN line.quantity_units ELSE 0 END) as admitted_units',
+                [GoodsReceipt::STATUS_CONFIRMED])
+            ->groupBy('line.item_id')->get()->keyBy('item_id');
+
+        return $expected->keys()->merge($totals->keys())->unique()->sort()->values()->map(function ($itemId) use ($expected, $totals): array {
+            $quantity = (int) $expected->get($itemId, 0);
+            $received = (int) ($totals->get($itemId)->received_units ?? 0);
+
+            return [
+                'item_id' => (int) $itemId,
+                'expected_units' => $quantity,
+                'received_units' => $received,
+                'pending_units' => max(0, $quantity - $received),
+                'excess_units' => max(0, $received - $quantity),
+                'admitted_units' => (int) ($totals->get($itemId)->admitted_units ?? 0),
+            ];
+        });
+    }
+
+    public function authorizeReceipt(User $actor, GoodsReceipt $receipt): void
+    {
+        if ($receipt->inbound_notice_id !== null) {
+            $notice = $receipt->inboundNotice;
+            abort_unless($notice && (int) $notice->client_id === (int) $receipt->client_id, 404);
+            $this->authorizeScope($this->access->actor($actor), $notice->client_id, $notice->warehouse_id);
+        }
+    }
+
+    public function validateLinkedReceipt(User $actor, GoodsReceipt $receipt): void
+    {
+        $this->authorizeReceipt($actor, $receipt);
+        if ($receipt->inbound_notice_id !== null) {
+            $this->validateReceipt($receipt->inboundNotice, $receipt);
+        }
+    }
+
+    /** Called inside the stock transaction after locking the receipt. */
+    public function authorizeAdmission(User $actor, GoodsReceipt $receipt, ?string $reason, string $correlationId): void
+    {
+        if ($receipt->inbound_notice_id === null) {
+            return;
+        }
+
+        $actor = $this->access->actor($actor);
+        $notice = InboundNotice::query()->lockForUpdate()->findOrFail($receipt->inbound_notice_id);
+        $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
+        $this->validateReceipt($notice, $receipt);
+
+        $expected = $notice->lines()->lockForUpdate()->get(['item_id', 'expected_units'])->pluck('expected_units', 'item_id');
+        // A locking read sees the winner of any previous admission, even under MySQL REPEATABLE READ.
+        $admitted = DB::table('goods_receipt_lines as line')->join('goods_receipts as receipt', 'receipt.id', '=', 'line.goods_receipt_id')
+            ->where('receipt.inbound_notice_id', $notice->id)->where('receipt.id', '<>', $receipt->id)
+            ->where('receipt.status', GoodsReceipt::STATUS_CONFIRMED)->whereNotNull('receipt.stock_applied_at')
+            ->lockForUpdate()->get(['line.item_id', 'line.quantity_units'])->groupBy('item_id')
+            ->map(fn (Collection $rows): int => (int) $rows->sum('quantity_units'));
+        $excess = $receipt->lines->groupBy('item_id')->map(function (Collection $rows, int $itemId) use ($expected, $admitted): int {
+            $remaining = max(0, (int) $expected->get($itemId, 0) - (int) $admitted->get($itemId, 0));
+
+            return max(0, (int) $rows->sum('quantity_units') - $remaining);
+        })->filter();
+
+        if ($excess->isEmpty()) {
+            return;
+        }
+
+        if (! $actor->canAccessRole(Role::ADMINISTRACION) || blank($reason)) {
+            throw ValidationException::withMessages(['excess_reason' => 'El exceso sigue pendiente. Administración debe autorizarlo e indicar el motivo.']);
+        }
+
+        $this->audit->record('inbound_notice_excess_authorized', 'inbound_notices', 'Administración autorizó la admisión del exceso.',
+            auditable: $notice, subject: $receipt, user: $actor, newValues: ['reason' => $reason, 'excess_units_by_item' => $excess->all()],
+            correlationId: $correlationId);
+    }
+
+    private function details(array $data, int $clientId, int $warehouseId): array
+    {
+        $supplierId = isset($data['supplier_id']) ? (int) $data['supplier_id'] : null;
+        $bookingId = isset($data['booking_id']) ? (int) $data['booking_id'] : null;
+        if ($supplierId !== null && ! Supplier::query()->where('active', true)
+            ->where(fn (Builder $supplier) => $supplier->whereNull('client_id')->orWhere('client_id', $clientId))->whereKey($supplierId)->exists()) {
+            $this->invalid('supplier_id', 'El proveedor no está disponible para este cliente.');
+        }
+        if ($bookingId !== null && ! Booking::query()->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
+            ->whereIn('type', [Booking::TYPE_ENTRY, Booking::TYPE_MIXED])->whereNotIn('status', [Booking::STATUS_CANCELLED, Booking::STATUS_REJECTED])
+            ->whereKey($bookingId)->exists()) {
+            $this->invalid('booking_id', 'El booking debe ser una cita de entrada vigente del mismo cliente y nave.');
+        }
+        $lines = collect($data['lines'])->map(fn (array $line): array => [
+            'item_id' => (int) $line['item_id'], 'expected_units' => (int) $line['expected_units'],
+        ])->sortBy('item_id')->values();
+        if (Item::query()->where('client_id', $clientId)->whereKey($lines->pluck('item_id')->all())->count() !== $lines->count()) {
+            $this->invalid('lines', 'Selecciona artículos distintos del catálogo del cliente.');
+        }
+
+        return [[
+            'supplier_id' => $supplierId, 'booking_id' => $bookingId,
+            'expected_on' => $data['expected_on'] ?? null, 'notes' => $data['notes'] ?? null,
+        ], $lines->all()];
+    }
+
+    private function validateReceipt(InboundNotice $notice, GoodsReceipt $receipt): void
+    {
+        abort_unless((int) $receipt->client_id === (int) $notice->client_id, 404);
+        if ($notice->supplier_id !== null && $receipt->supplier_id !== null && (int) $notice->supplier_id !== (int) $receipt->supplier_id) {
+            $this->invalid('goods_receipt', 'El proveedor del albarán no coincide con el aviso.');
+        }
+        $receipt->load(['lines.item', 'lines.location']);
+        if ($receipt->lines->isEmpty() || $receipt->lines->contains(fn (GoodsReceiptLine $line) => (int) $line->item?->client_id !== (int) $notice->client_id
+            || $line->quantity_units < 1 || ($line->location_id !== null && (int) $line->location?->warehouse_id !== (int) $notice->warehouse_id))) {
+            $this->invalid('goods_receipt', 'El albarán debe tener artículos del cliente, unidades positivas y ubicaciones de la nave del aviso.');
+        }
+    }
+
+    private function authorizeScope(User $actor, int $clientId, int $warehouseId, bool $lock = false): void
+    {
+        abort_unless($this->access->allows($actor, $clientId, $warehouseId, $lock), 404);
+    }
+
+    private function administrator(User $actor): User
+    {
+        $actor = $this->access->actor($actor);
+        abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
+
+        return $actor;
+    }
+
+    private function hash(array $data): string
+    {
+        return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
+    }
+
+    private function invalid(string $field, string $message): never
+    {
+        throw ValidationException::withMessages([$field => $message]);
+    }
+}

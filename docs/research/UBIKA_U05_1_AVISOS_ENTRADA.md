@@ -11,3 +11,7 @@
 ## 16/12/2026 09:09 Madrid · Control 1 · Contrato previo a código
 
 Administración / TRABAJO. DEC-001 cotejado. Base GitHub 7414d1d y Forge comunicado 85923777, acreditado por HILO 3. La consulta directa redirigió a inicio de sesión. Cierre U04 26/91 y ventana liberada. Principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin acceso. Worktree nuevo codex/ubika-u05-1-hilo1. Revisados Booking, GoodsReceipt, GoodsReceiptLine, servicios de inventario y f03efab.
+
+## 16/12/2026 09:23 Madrid · Control 2 · Candidata funcional
+
+U05.1 implementada en la rama propia. Vincular un borrador registra la llegada y lo deja pendiente de revisión. Stock se aplica por el circuito existente y el exceso requiere autorización de Administración con motivo. SQLite focalizado 3/84, dos carreras MySQL 2/15, build Vite 78. El caso 100/60/45 y control de cliente y nave funcionan con datos ficticios. El laboratorio propio usa 33328. Suite general, regresiones MySQL, actualización sobre históricos, revisión del diff y cotejo final de Forge en curso.

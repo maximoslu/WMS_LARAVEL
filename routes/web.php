@@ -19,6 +19,7 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GoogleCalendarOAuthController;
+use App\Http\Controllers\InboundNoticeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LocationController;
@@ -415,6 +416,16 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/solicitudes-mercancia/{merchandiseRequest}/preparacion-pdf', [MerchandiseRequestController::class, 'preparationPdf'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.preparation-pdf');
+
+    Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('avisos-entrada')->name('inbound-notices.')->group(function (): void {
+        Route::get('/', [InboundNoticeController::class, 'index'])->name('index');
+        Route::get('/crear', [InboundNoticeController::class, 'create'])->name('create');
+        Route::post('/', [InboundNoticeController::class, 'store'])->name('store');
+        Route::get('/{inboundNotice}', [InboundNoticeController::class, 'show'])->whereNumber('inboundNotice')->name('show');
+        Route::get('/{inboundNotice}/editar', [InboundNoticeController::class, 'edit'])->whereNumber('inboundNotice')->name('edit');
+        Route::put('/{inboundNotice}', [InboundNoticeController::class, 'update'])->whereNumber('inboundNotice')->name('update');
+        Route::post('/{inboundNotice}/entradas', [InboundNoticeController::class, 'link'])->whereNumber('inboundNotice')->name('link');
+    });
 
     Route::get('/entradas', [GoodsReceiptController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)
