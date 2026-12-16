@@ -517,3 +517,7 @@ Primera acción tras autorización de Dirección. Desde CASA, aplicar DEC-001, c
 Administración / TRABAJO. Rama única de revisión `codex/ubika-u05-integracion-hilo2`, de base `827731c`. La PDA usa el escritor autorizado del perímetro y conserva la plaza ante incertidumbre física. Validación técnica concluida para revisión de rama. Main `5f85a0a`, Forge `85939083`, avance 29/91. [Contrato y evidencias](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
 
 Desde CASA, aplicar DEC-001, cotejar el relevo, remoto y Forge, preservar sus pendientes y recuperar únicamente la candidata conjunta. Administración coordina el cruce con los Hilos 1, 3 y 4. Almacén acredita ubicaciones, capacidad y procedimiento ante incidencias. Mantener el piloto inactivo y los ensayos físicos pendientes de autorización.
+
+## 16/12/2026 · Cierre condicionado de U05 · HILO 2
+
+La corrección de cuarentena `97858ed` sustituye al código conjunto anterior. Desde CASA, preservar sus pendientes y obtener el SHA actualizado de `codex/ubika-u05-integracion-hilo2`. HILO 4 vuelve a verificar la cadena de edición y liberación, HILO 1 los escritores y HILO 3 la ficha y su alcance. Dirección puede estudiar por separado la entrega administrativa `83328ed`. El piloto queda inactivo. [Veredicto y checklist](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
