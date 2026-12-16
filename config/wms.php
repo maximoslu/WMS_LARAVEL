@@ -8,6 +8,8 @@ return [
 
     'google_booking_calendar_embed_url' => env('GOOGLE_BOOKING_CALENDAR_EMBED_URL'),
 
+    'pda_guided_receipts' => env('WMS_PDA_GUIDED_RECEIPTS', false),
+
     'stock_imports' => [
         // Limites tecnicos conservadores: el historico local llega a 574 filas / 146 KB.
         'max_file_kilobytes' => 2048,

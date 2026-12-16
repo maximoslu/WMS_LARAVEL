@@ -7,6 +7,7 @@ export async function readPdaResponse(response) {
     if (!response.ok) {
         const error = new Error(Object.values(data?.errors ?? {}).flat()[0] ?? data?.message ?? 'El terminal no pudo completar la petición.');
         error.status = response.status;
+        error.fields = data?.errors;
         throw error;
     }
     return data;

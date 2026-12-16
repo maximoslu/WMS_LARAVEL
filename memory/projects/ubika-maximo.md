@@ -451,3 +451,7 @@ Captura, revisión, comprobantes ficticios y vista táctil publicados en codex/u
 ## HILO 2 · Preparación U05.2 publicada · 16/12/2026
 
 Recepción PDA aislada sobre 7414d1d / Forge 85923777. Node 43/43 y Chrome 320, 390 y 768 px. Captura/revisión separadas de confirmar. Recuperación de parcial de 30 por UUID e identidad original, pruebas de exceso y propuesta sin revisar. Dependencias U05.1 acreditada y U05.3. El avance sigue en 26/91. Primera acción autorizada futura: cotejar y mapear el contrato real de avisos. Informe docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md.
+
+## 16/12/2026 · U05.2 candidata funcional · HILO 2
+
+Continuidad de recepción guiada en `codex/ubika-u05-2-hilo2`, base `79c56da` / Forge `85932531`. Única confirmación en GoodsReceiptConfirmationService. El exceso queda para autorización de U05.1 y los daños requieren el circuito U05.3 de HILO 4. Primera acción: validar la candidata en SQLite, MySQL y Chrome usando el [registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md). Avance acreditado 27/91.

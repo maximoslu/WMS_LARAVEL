@@ -5,15 +5,19 @@ namespace App\Http\Controllers\Pda;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\GoodsDispatchLine;
+use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
+
 use App\Models\StockInventoryLocation;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\OperationalTasks\TaskOrigin;
 use App\Services\Pda\PdaConfirmation;
 use App\Services\Pda\PdaIdentity;
+use App\Services\Pda\PdaReceipt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -29,6 +33,7 @@ class PdaTaskController extends Controller
         private readonly TaskCommands $commands,
         private readonly TaskOrigin $origins,
         private readonly PdaConfirmation $confirmations,
+        private readonly PdaReceipt $receipts,
     ) {}
 
     public function page(): View
@@ -46,6 +51,7 @@ class PdaTaskController extends Controller
             'client_id' => $context['client_id'],
             'warehouse_id' => $context['warehouse_id'],
             'operator' => $context['user']->name,
+
             'device' => $context['device']->label,
             'client' => Client::query()->whereKey($context['client_id'])->value('name'),
             'warehouse' => Warehouse::query()->whereKey($context['warehouse_id'])->value('name'),
@@ -75,7 +81,7 @@ class PdaTaskController extends Controller
         return $this->json([
             'task' => $record->only(['id', 'kind', 'status', 'version', 'source_type', 'source_id']),
             'assignment' => $identity,
-            'step' => $step === null ? null : $this->stepDetails($record, $step),
+            'step' => $step === null ? null : $this->stepDetails($record, $step, $context['user'], $identity['status'] === 'current'),
             'confirmed' => $record->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
             'total' => $record->steps->count(),
             'physical_uncertain' => $step?->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS,
@@ -115,9 +121,9 @@ class PdaTaskController extends Controller
             'operation_key' => ['required', 'uuid'],
             'assignment_id' => ['required', 'uuid'],
             'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
-            'action' => ['required', Rule::in(['start', 'resume', 'start_step', 'confirm_step', 'incident', 'pause', 'release', 'close'])],
+            'action' => ['required', Rule::in(['start', 'resume', 'start_step', 'confirm_step', 'review_receipt', 'incident', 'pause', 'release', 'close'])],
             'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,incident,pause,release'],
-            'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step'],
+            'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step,review_receipt'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],
             'code' => ['nullable', 'string', 'max:120', 'prohibited_unless:action,confirm_step'],
             'observations' => ['prohibited_unless:action,confirm_step', 'array:article,location,lot,quantity_units,logistic_unit'],
@@ -126,6 +132,17 @@ class PdaTaskController extends Controller
             'observations.lot' => ['sometimes', 'required', 'string', 'max:120'],
             'observations.quantity_units' => ['sometimes', 'required', 'integer', 'min:1', 'max:4294967294'],
             'observations.logistic_unit' => ['sometimes', 'required', 'string', 'max:120'],
+            'receipt_lines' => ['prohibited_unless:action,confirm_step,review_receipt', 'sometimes', 'required', 'array', 'list'],
+            'receipt_lines.*' => ['required', 'array:id,article,quantity,lot,expiry,best_before,serials,condition'],
+            'receipt_lines.*.id' => ['required', 'integer', 'min:1', 'distinct'],
+            'receipt_lines.*.article' => ['required', 'string', 'max:120'],
+            'receipt_lines.*.quantity' => ['required', 'integer', 'min:1', 'max:4294967294'],
+            'receipt_lines.*.lot' => ['nullable', 'string', 'max:120'],
+            'receipt_lines.*.expiry' => ['nullable', 'date_format:Y-m-d'],
+            'receipt_lines.*.best_before' => ['nullable', 'date_format:Y-m-d'],
+            'receipt_lines.*.serials' => ['sometimes', 'array', 'list'],
+            'receipt_lines.*.serials.*' => ['required', 'string', 'max:120'],
+            'receipt_lines.*.condition' => ['required', Rule::in(['intact', 'damaged'])],
         ]);
 
         $code = $data['code'] ?? null;
@@ -135,6 +152,15 @@ class PdaTaskController extends Controller
         }
         ksort($observations);
         $data['observations'] = $observations;
+        if (isset($data['receipt_lines'])) {
+            $data['receipt_lines'] = collect($data['receipt_lines'])->sortBy('id')->values()->map(function (array $line): array {
+                $line['id'] = (int) $line['id'];
+                $line['quantity'] = (int) $line['quantity'];
+                ksort($line);
+
+                return $line;
+            })->all();
+        }
         if ($code !== null) {
             $data['reason'] = 'Código cotejado: '.$code;
         }
@@ -142,9 +168,17 @@ class PdaTaskController extends Controller
         return $this->json(DB::transaction(function () use ($request, $task, $data, $code, $observations): array {
             $context = $this->identity->context($request, lock: true);
             $this->task($context, $task, lock: true);
-            $validate = $data['action'] === 'confirm_step'
-                ? fn (Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId) => $this->confirmations
-                    ->validate($origin, $task, $step, $evidenceId, $code, $observations)
+            $validate = in_array($data['action'], ['confirm_step', 'review_receipt'], true)
+                ? function (Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId) use ($context, $data, $code, $observations): array {
+                    if ($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step)) {
+                        abort_unless(isset($data['receipt_lines']) && $evidenceId === null && $code === null && $observations === [],
+                            422, 'Revisa la mercancía y confirma todas las líneas de la recepción.');
+                        return $this->receipts->record($context['user'], $origin, $task, $step, $data['receipt_lines'], $data['action'] === 'confirm_step');
+                    }
+                    abort_if(isset($data['receipt_lines']) || $data['action'] === 'review_receipt', 409, 'El albarán ya no está disponible para recepción guiada.');
+
+                    return $this->confirmations->validate($origin, $task, $step, $evidenceId, $code, $observations);
+                }
                 : null;
 
             return $this->commands->execute($context['user'], $task, $data, $context['session_hash'], $validate);
@@ -157,7 +191,7 @@ class PdaTaskController extends Controller
             $context = $this->identity->context($request, lock: true);
             $record = $this->task($context, $task, lock: true);
             $event = $record->events()->where('operation_key', strtolower($operation))->where('actor_id', $context['user']->id)
-                ->whereIn('action', ['confirm_step', 'start_step'])->lockForUpdate()->first();
+                ->whereIn('action', ['confirm_step', 'start_step', 'review_receipt'])->lockForUpdate()->first();
 
             return ['receipt' => $event?->result];
         }, 3));
@@ -172,7 +206,7 @@ class PdaTaskController extends Controller
             ->when($lock, fn (Builder $query) => $query->lockForUpdate())->findOrFail($id);
     }
 
-    private function stepDetails(OperationalTask $task, OperationalTaskStep $step): array
+    private function stepDetails(OperationalTask $task, OperationalTaskStep $step, User $actor, bool $current): array
     {
         $origin = $this->origins->resolve($task);
         $this->origins->validateStep($origin, $task, $step);
@@ -208,6 +242,9 @@ class PdaTaskController extends Controller
                 return $row;
             })->all();
         } elseif ($line instanceof GoodsReceiptLine) {
+            if ($current && $origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step)) {
+                $detail['receipt'] = $this->receipts->details($actor, $origin, $task);
+            }
             $detail['quantity'] = number_format($line->quantity_units, 0, ',', '.').' uds.';
             if ($line->location !== null) {
                 $detail['locations'] = [['location' => $this->locationLabel($line->location->code, $line->location->displayLabel()), 'lot' => $line->lot]];

@@ -90,6 +90,30 @@
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm>Confirmar paso</button>
+                        <fieldset class="pda-receipt" data-pda-receipt hidden>
+                            <legend>Recepción guiada</legend>
+                            <p class="pda-help" data-pda-receipt-reference></p>
+                            <label>Línea del albarán <select data-pda-receipt-line></select></label>
+                            <p class="pda-help" data-pda-receipt-location></p>
+                            <p class="pda-help" data-pda-receipt-summary></p>
+                            <div class="pda-receipt-fields" data-pda-receipt-fields>
+                                <label>Código del artículo <input type="text" data-field="articleCode" maxlength="120" autocomplete="off"></label>
+                                <label>Unidades recibidas <input type="text" data-field="quantity" inputmode="numeric" autocomplete="off"></label>
+                                <label>Lote <input type="text" data-field="lot" maxlength="120" autocomplete="off"></label>
+                                <label>Caducidad <input type="date" data-field="expiry"></label>
+                                <label>Consumo preferente <input type="date" data-field="bestBefore"></label>
+                                <label>Series, una por línea <textarea rows="2" data-field="serials" autocomplete="off"></textarea></label>
+                                <label>Estado físico
+                                    <select data-field="condition">
+                                        <option value="">Selecciona el estado</option><option value="intact">Mercancía conforme</option><option value="damaged">Mercancía dañada</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-save hidden>Guardar para Administración</button>
+                            <p class="pda-help" data-pda-receipt-status role="status"></p>
+                            <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-review>Revisar datos</button>
+                            <button class="pda-button pda-button--primary" type="button" data-pda-receipt-confirm disabled>Confirmar entrada y contabilizar</button>
+                        </fieldset>
                     </form>
 
                     <details class="pda-card pda-exception" data-pda-incident hidden>

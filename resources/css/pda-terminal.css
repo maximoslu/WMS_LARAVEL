@@ -88,3 +88,8 @@
     .pda-product { font-size: .8rem; }
     .pda-main { padding-inline: 10px; }
 }
+
+.pda-receipt { border: 0; min-width: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pda-receipt-fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.pda-receipt-fields label { min-width: 0; }
+.pda-receipt [aria-invalid="true"] { border-color: var(--pda-alert); }

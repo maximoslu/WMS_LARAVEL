@@ -155,7 +155,7 @@ final class TaskCommands
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
-        abort_unless(in_array($action, self::ACTIONS, true), 422);
+        abort_unless(in_array($action, self::ACTIONS, true) || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
         $version = (int) $data['version'];
         $reason = $data['reason'] ?? null;
         $assigneeId = isset($data['assignee_id']) ? (int) $data['assignee_id'] : null;
@@ -164,9 +164,10 @@ final class TaskCommands
         $assignmentId = isset($data['assignment_id']) ? strtolower($data['assignment_id']) : null;
         $resolution = $data['resolution'] ?? null;
         $observations = $data['observations'] ?? [];
+        $receiptLines = $data['receipt_lines'] ?? [];
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $validateConfirmation): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -179,6 +180,9 @@ final class TaskCommands
                 }
                 if ($observations !== []) {
                     $input[] = $observations;
+                }
+                if ($receiptLines !== []) {
+                    $input[] = ['receipt_lines' => $receiptLines];
                 }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
@@ -208,7 +212,7 @@ final class TaskCommands
                 $confirmation = null;
                 if ($action === 'reconcile_step') {
                     $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution);
-                } elseif (in_array($action, ['start_step', 'confirm_step'], true)) {
+                } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
                     [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation);
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
@@ -316,7 +320,9 @@ final class TaskCommands
             if ($validateConfirmation !== null) {
                 [$evidenceId, $confirmation] = $validateConfirmation($origin, $task, $step, $evidenceId);
             }
-            $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
+            if ($action !== 'review_receipt') {
+                $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
+            }
         }
         $step->save();
 
@@ -335,7 +341,9 @@ final class TaskCommands
         abort_unless($step->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS, 409, 'El paso no tiene resultado pendiente de comprobación.');
         $origin = $this->origins->resolve($task);
         if ($resolution === 'confirmed') {
-            $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
+            if ($action !== 'review_receipt') {
+                $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
+            }
         } else {
             $this->origins->requireNoPhysicalResult($origin, $task, $step);
             $step->fill(['status' => OperationalTask::PENDING, 'started_at' => null]);
@@ -391,7 +399,10 @@ final class TaskCommands
             'step_status' => $step?->status, 'evidence' => $step?->evidence,
         ];
         if ($confirmation !== null) {
-            $result['confirmation'] = ['operation_key' => $key, 'confirmed_at' => $step->confirmed_at->toJSON(), ...$confirmation];
+            $result['confirmation'] = ['operation_key' => $key, ...$confirmation];
+            if ($action !== 'review_receipt') {
+                $result['confirmation']['confirmed_at'] = $step->confirmed_at->toJSON();
+            }
         }
         $event = $task->events()->create([
             'operational_task_step_id' => $step?->id, 'operation_key' => $key, 'fingerprint' => $fingerprint,
