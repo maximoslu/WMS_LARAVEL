@@ -13,10 +13,10 @@
             <a class="button-primary compact-button" href="{{ route('inbound-notices.create', $clientId ? ['client_id' => $clientId] : []) }}">Nuevo aviso</a>
         </section>
 
-        <section class="surface-card compact-card">
+        <section class="surface-card compact-card p-4 sm:p-5">
             <form method="GET" class="flex flex-wrap items-end gap-3">
-                <label class="field">Cliente
-                    <select name="client_id">
+                <label class="auth-field"><span>Cliente</span>
+                    <select class="auth-input" name="client_id">
                         <option value="">Todos los autorizados</option>
                         @foreach ($clients as $client)
                             <option value="{{ $client->id }}" @selected($clientId === $client->id)>{{ $client->name }}</option>

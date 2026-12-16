@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsReceipts\InboundNotices;
+use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class InboundNoticeController extends Controller
             'notices' => $notices,
             'clients' => $this->clients($request->user())->get(['id', 'name']),
             'clientId' => $clientId,
+            'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
 
@@ -72,6 +74,7 @@ class InboundNoticeController extends Controller
             'items' => Item::query()->where('client_id', $notice->client_id)->whereKey($summary->pluck('item_id')->all())
                 ->get(['id', 'sku', 'description'])->keyBy('id'),
             'history' => $notice->history()->latest('id')->paginate(15, pageName: 'historial')->withQueryString(),
+            'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
 
@@ -131,6 +134,7 @@ class InboundNoticeController extends Controller
                     ->when($notice?->booking_id !== null, fn (Builder $current) => $current->orWhere('id', $notice->booking_id)))
                 ->with('warehouse:id,code')->latest('scheduled_date')->limit(150)->get(),
             'lines' => $notice?->lines()->get(['item_id', 'expected_units'])->toArray() ?? [],
+            'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ]);
     }
 

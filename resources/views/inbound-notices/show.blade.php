@@ -16,14 +16,14 @@
             @endif
         </section>
         @if (session('status'))
-            <p class="surface-card compact-card" role="status">{{ session('status') }}</p>
+            <p class="surface-card compact-card p-4 sm:p-5" role="status">{{ session('status') }}</p>
         @endif
         @if ($errors->any())
-            <ul class="surface-card compact-card" role="alert">
+            <ul class="surface-card compact-card p-4 sm:p-5" role="alert">
                 @foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach
             </ul>
         @endif
-        <section class="surface-card compact-card">
+        <section class="surface-card compact-card p-4 sm:p-5">
             <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div><dt>Fecha prevista</dt><dd>{{ $notice->expected_on?->format('d/m/Y') ?? 'Sin fecha' }}</dd></div>
                 <div><dt>Proveedor</dt><dd>{{ $notice->supplier?->name ?? 'Sin proveedor' }}</dd></div>
@@ -41,8 +41,8 @@
             @if ($notice->notes)<p class="mt-3">{{ $notice->notes }}</p>@endif
         </section>
 
-        <section class="surface-card compact-card">
-            <h3 class="ops-section-title">Recibido contra esperado</h3>
+        <section class="surface-card compact-card p-4 sm:p-5">
+            <h3 class="text-base font-semibold">Recibido contra esperado</h3>
             <p>Unidades recibidas en albaranes registrados. Admitido refleja el stock aplicado tras la confirmación.</p>
             <div class="overflow-x-auto mt-3">
                 <table class="data-table w-full">
@@ -62,8 +62,8 @@
             </div>
         </section>
 
-        <section class="surface-card compact-card">
-            <h3 class="ops-section-title">Albaranes vinculados</h3>
+        <section class="surface-card compact-card p-4 sm:p-5">
+            <h3 class="text-base font-semibold">Albaranes vinculados</h3>
             <div class="overflow-x-auto">
                 <table class="data-table w-full">
                     <thead><tr><th>Albarán</th><th>Referencia externa</th><th>Estado</th><th>Documento</th></tr></thead>
@@ -84,15 +84,15 @@
             {{ $receipts->links() }}
             <div class="mt-4 grid gap-3 lg:grid-cols-2">
                 <form method="GET" action="{{ route('inbound-notices.show', $notice) }}" class="flex flex-wrap items-end gap-3">
-                    <label class="field">Buscar albarán pendiente
-                        <input type="search" name="albaran" value="{{ $search }}" maxlength="100">
+                    <label class="auth-field"><span>Buscar albarán pendiente</span>
+                        <input class="auth-input" type="search" name="albaran" value="{{ $search }}" maxlength="100">
                     </label>
                     <button class="button-secondary compact-button" type="submit">Buscar</button>
                 </form>
                 <form method="POST" action="{{ route('inbound-notices.link', $notice) }}" class="flex flex-wrap items-end gap-3">
                     @csrf
-                    <label class="field">Albarán
-                        <select name="goods_receipt_id" required>
+                    <label class="auth-field"><span>Albarán</span>
+                        <select class="auth-input" name="goods_receipt_id" required>
                             <option value="">Selecciona un albarán</option>
                             @foreach ($candidates as $candidate)
                                 <option value="{{ $candidate->id }}">{{ $candidate->receipt_number ?: 'Entrada #'.$candidate->id }} · {{ $candidate->external_document_number }} · {{ $candidate->received_at?->format('d/m/Y') }}</option>
@@ -104,8 +104,8 @@
             </div>
         </section>
 
-        <section class="surface-card compact-card">
-            <h3 class="ops-section-title">Historial</h3>
+        <section class="surface-card compact-card p-4 sm:p-5">
+            <h3 class="text-base font-semibold">Historial</h3>
             <ul class="space-y-2">
                 @foreach ($history as $event)
                     <li>

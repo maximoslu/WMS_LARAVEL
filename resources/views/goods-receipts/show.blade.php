@@ -137,9 +137,9 @@
             @endif
 
             @if ($isEditable && $receipt->inbound_notice_id && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
-                <label for="inbound-excess-reason">
-                    Motivo si autoriza un exceso
-                    <input id="inbound-excess-reason" type="text" name="excess_reason" form="goods-receipt-update-form" maxlength="1000" value="{{ old('excess_reason') }}">
+                <label class="auth-field" for="inbound-excess-reason">
+                    <span>Motivo si autoriza un exceso</span>
+                    <input class="auth-input" id="inbound-excess-reason" type="text" name="excess_reason" form="goods-receipt-update-form" maxlength="1000" value="{{ old('excess_reason') }}">
                 </label>
             @endif
 
