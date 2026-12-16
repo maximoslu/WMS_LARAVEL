@@ -491,3 +491,5 @@ Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de
 - HILO 3, 16/12/2026 14:18 Madrid: U05.4 cruza U05.2 y U05.3 sobre 5f85a0a. Contrato separa saldo, disponibilidad y ocupación. [Matriz física para Almacén](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md).
 
 - U05.4 sobre U05.2/U05.3, 16/12/2026 14:31 Madrid. Candidata lista en rama, código `ac6330c`, base main `5f85a0a` / Forge `85939083`. SQLite general 1.216/9.803, foco 43/438 en SQLite y MySQL, carrera y Chrome. [Informe](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md) · [Matriz física](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md). Falta acreditación física, aceptación y ventana de Dirección. Avance 29/91.
+
+- HILO 4, protección de liberación de cuarentena segregada sobre U05.4 `827731c`. Candidata `codex/ubika-cuarentena-segregada-hilo4` validada. SQLite general 1.218/9.831, foco MySQL 43/396, dos carreras, Vite 80 y Pint conformes. Main `5f85a0a`, Forge `85939083`, avance formal 29/91. [Contrato y relevo](../../docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).

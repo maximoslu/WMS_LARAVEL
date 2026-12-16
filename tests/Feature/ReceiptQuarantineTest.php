@@ -13,6 +13,7 @@ use App\Models\InboundNotice;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\ReceiptQuarantineCase;
@@ -22,6 +23,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\GoodsReceipts\ReceiptQuarantine;
+use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Stock\StockAvailability;
 use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockRotation;
@@ -191,6 +193,63 @@ final class ReceiptQuarantineTest extends TestCase
         $this->assertSame(ReceiptQuarantineCase::CANCELLED, $photoCase->fresh()->status);
         $this->assertDatabaseHas('audit_logs', ['event' => 'receipt_quarantine_cancelled', 'auditable_id' => $photoCase->id]);
         $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_accredited_quarantine_rejects_release_until_the_location_admits_commercial_stock(): void
+    {
+        $profile = LocationCapacitySetting::query()->create([
+            'location_id' => $this->location->id,
+            'version' => 1,
+            'facts' => ['use' => ['status' => 'accredited', 'value' => 'quarantine']],
+        ]);
+        [$receipt, $line] = $this->receiptWithLines(5);
+        $case = $this->record($receipt, $line);
+        $this->actingAs($this->admin)->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasNoErrors();
+        $case->refresh();
+        $batch = StockPallet::query()->findOrFail($case->stock_pallet_id);
+        $detail = route('goods-receipts.show', $receipt);
+        $url = route('goods-receipts.quarantine.release', [$receipt, $case]);
+        $decision = ['reason' => 'Inspección conforme', 'operation_key' => (string) Str::uuid()];
+
+        $this->actingAs($this->operator)->patch($url, $decision)->assertForbidden();
+        $this->actingAs($this->admin)->from($detail)->patch($url, $decision)->assertRedirect($detail)->assertSessionHasErrors('reason');
+        $this->get($detail)->assertOk()->assertSee('zona acreditada de cuarentena');
+        $this->assertSame(ReceiptQuarantineCase::HELD, $case->fresh()->status);
+        $this->assertNull($case->fresh()->release_operation_key);
+        $this->assertSame($case->batchMarker(), $batch->fresh()->blocked_reason);
+        $this->assertSame(0, app(StockAvailability::class)->eligibleUnits($batch->fresh()));
+        $this->assertSame(5, app(RecordedLocationStock::class)->positiveProductUnits($this->location, false));
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'receipt_quarantine_released']);
+        Storage::disk('local')->assertExists($case->evidence_path);
+        $this->get(route('goods-receipts.quarantine.evidence', [$receipt, $case]))->assertDownload();
+
+        $profile->update(['version' => 2, 'facts' => ['use' => ['status' => 'accredited', 'value' => 'available']]]);
+        $this->patch($url, $decision)->assertSessionHasNoErrors();
+        $this->patch($url, $decision)->assertSessionHasNoErrors();
+        $this->assertSame(ReceiptQuarantineCase::RELEASED, $case->fresh()->status);
+        $this->assertSame(5, app(StockAvailability::class)->eligibleUnits($batch->fresh()));
+        $this->assertSame(5, app(RecordedLocationStock::class)->positiveProductUnits($this->location, false));
+        $this->assertSame(5, (int) InventoryMovement::query()->sum('units_delta'));
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'receipt_quarantine_released', 'user_id' => $this->admin->id]);
+    }
+
+    public function test_quarantine_label_and_pending_use_preserve_historical_release(): void
+    {
+        $this->location->update(['name' => 'Cuarentena histórica']);
+        LocationCapacitySetting::query()->create([
+            'location_id' => $this->location->id,
+            'version' => 1,
+            'facts' => ['use' => ['status' => 'pending']],
+        ]);
+        [$receipt, $line] = $this->receiptWithLines(5);
+        $case = $this->record($receipt, $line);
+        $this->actingAs($this->admin)->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasNoErrors();
+        $this->patch(route('goods-receipts.quarantine.release', [$receipt, $case]), [
+            'reason' => 'Inspección conforme', 'operation_key' => (string) Str::uuid(),
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(ReceiptQuarantineCase::RELEASED, $case->fresh()->status);
     }
 
     public function test_confirmation_and_release_roll_back_ledger_stock_and_decision_together(): void
