@@ -12,6 +12,7 @@ use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -523,7 +524,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
     /**
      * @return array<string, string>
      */
-    private function automaticUnitLines(\Illuminate\Database\Eloquent\Collection $group, int $quantity): array
+    private function automaticUnitLines(Collection $group, int $quantity): array
     {
         $group = $group->sortBy('id');
         $remaining = $quantity;
