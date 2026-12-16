@@ -1,5 +1,25 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 16/12/2026 07:01 Madrid · Control 5 · Confirmación U04.5
+
+Corrección consolidada en HILO 1. Respuestas HTML, JSON incompleto y tiempo de espera mantienen el UUID. El recibo debe coincidir con tarea, paso, versión, estado y, cuando existe, UUID. Se normalizan cantidades GS1 con ceros iniciales y se conservan los ceros de los identificadores. Node 6/6, contrato 4554e37 5/5, SQLite focalizado 3/134 y concurrencia MySQL 1/14. Chrome 390 px recuperó un comprobante tras sustituir por HTML la respuesta posterior al commit, y reutilizó el UUID tras interrumpir el envío antes de llegar al servidor. Suite general y regresiones MySQL en curso.
+
+## 16/12/2026 06:55 Madrid · Control 4 · Consolidación U04.5
+
+Administración / TRABAJO. DEC-001 cotejado. Worktree U04.5 limpio y sincronizado en f546991; principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin acceso. GitHub main ac1b7dc y Forge 85874659 cotejados directamente. U04.4 en 4554e37. El cotejo de árboles prevé conflictos en terminal JS y Blade. Se amplían pruebas de atomicidad, recuperación con respuesta inesperada, permisos por cliente y contrato GS1 en la candidata propia. Al concluir se consulta el expediente una vez para activar o cerrar el paso de integración.
+
+## 16/12/2026 06:35 Madrid · Control 3 · U04.5 · TRABAJO
+
+Administración / TRABAJO. Candidata U04.5 verificada y publicada en codex/ubika-u04-5-hilo1, código y pantalla en 350d2ac. Cotejo de artículo, lote, ubicación, unidades y matrícula, comprobante transaccional y recuperación por UUID. SQLite 1.156/8.819, focalizadas 2/115, MySQL 307/2.611, carrera MySQL 1/14, Vite 71 módulos y Chrome 320/390/768. PMBE0004ABF73: 1.800 unidades acreditadas en dos partidas y un solo comprobante. Main ac1b7dc y Forge 85874659 cotejados. U04.4 sigue abierta en 4554e37. Avance formal 23/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes preservados. Estado local de CASA sin acceso. Primera acción CASA o TRABAJO: cotejar el cierre de U04.4 y la próxima ventana de integración antes de crear la base aislada conjunta. [Informe](../../docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
+
+## 16/12/2026 06:23 Madrid · Control 2 · U04.5 · TRABAJO
+
+Cotejo y recuperación implementados en candidata de HILO 1. MySQL propio 33327. Primer build correcto. Validación final en curso y ventana asignada a U04.4.
+
+## 16/12/2026 06:14 Madrid · U04.5 · HILO 1 · TRABAJO
+
+Candidata aislada en codex/ubika-u04-5-hilo1 sobre ac1b7dc (Forge 85874659 cotejado). HILO 2 conserva la ventana exclusiva para U04.4. Pendientes del checkout principal preservados. [Informe](../../docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
+
 
 ## 15/12/2026 · CIAUTO-UNIDADES · Administración / TRABAJO
 

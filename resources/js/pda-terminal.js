@@ -1,4 +1,6 @@
-import { attachPdaReading, codeForPdaConfirmation } from './scan/pda-reading.js';
+import {confirmationInput, matchesStepReceipt, mayHaveCommitted, readPdaResponse} from './pda-confirmation.js';
+import {attachPdaReading} from './scan/pda-reading.js';
+import {decodeBarcode} from './scan/scanner.js';
 
 for (const scope of document.querySelectorAll('select[data-pda-scope]')) {
     const sync = () => {
@@ -32,35 +34,23 @@ function setupTerminal(root) {
     let heartbeat;
     let primaryAction;
     let working = false;
-    let pending;
+    let pending = null;
     const reading = attachPdaReading(root, () => Boolean(session && activeTask && !working && !pending
         && !node('step-form').hidden && !node('scan').hidden));
-    try {
-        pending = JSON.parse(sessionStorage.getItem(pendingKey));
-    } catch {
-        pending = null;
-    }
 
     async function request(url, method = 'GET', body = null) {
         const headers = {Accept: 'application/json', 'X-CSRF-TOKEN': csrf};
-        const options = {method, headers, credentials: 'same-origin'};
+        const options = {method, headers, credentials: 'same-origin', signal: AbortSignal.timeout(15000)};
         if (body !== null) {
             headers['Content-Type'] = 'application/json';
             options.body = JSON.stringify(body);
         }
-        const response = await fetch(url, options);
-        const type = response.headers.get('content-type') ?? '';
-        const data = type.includes('application/json') ? await response.json() : {};
-        if (!response.ok || !type.includes('application/json')) {
-            const error = new Error(Object.values(data.errors ?? {}).flat()[0] ?? data.message ?? 'El terminal no pudo completar la petición.');
-            error.status = response.status;
-            throw error;
-        }
-        return data;
+        return readPdaResponse(await fetch(url, options));
     }
 
-    function notice(message, retry = false) {
+    function notice(message, retry = false, confirmed = false) {
         text('message', message);
+        node('notice').toggleAttribute('data-pda-confirmed', confirmed);
         show('notice', Boolean(message));
         show('retry', retry);
         show('recover', retry);
@@ -73,13 +63,33 @@ function setupTerminal(root) {
     }
 
     function remember(value) {
+        const scope = value?.scope ?? pending?.scope;
         pending = value;
+        if (!scope) return;
         try {
-            if (value) sessionStorage.setItem(pendingKey, JSON.stringify(value));
-            else sessionStorage.removeItem(pendingKey);
+            const key = pendingKey + ':' + scope;
+            if (value) sessionStorage.setItem(key, JSON.stringify(value));
+            else sessionStorage.removeItem(key);
         } catch {
             // The current page can still retry while browser storage is unavailable.
         }
+    }
+
+    function restorePending() {
+        const scope = scopeKey();
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(pendingKey + ':' + scope));
+            if (saved?.scope === scope) return saved;
+            const legacy = JSON.parse(sessionStorage.getItem(pendingKey));
+            if (legacy?.scope === scope) {
+                remember(legacy);
+                sessionStorage.removeItem(pendingKey);
+                return legacy;
+            }
+        } catch {
+            return null;
+        }
+        return null;
     }
 
     function signedOut(message = '') {
@@ -94,7 +104,6 @@ function setupTerminal(root) {
 
     function errorMessage(error) {
         if (error.status === 401 || error.status === 403 || error.status === 419) {
-            remember(null);
             if (error.status === 419) {
                 location.reload();
                 return;
@@ -117,11 +126,11 @@ function setupTerminal(root) {
         text('scope', [session.client, session.warehouse, session.device].filter(Boolean).join(' · '));
         show('login-panel', false);
         show('work-panel', true);
-        if (pending && pending.scope === scopeKey()) {
-            notice('Hay una acción pendiente de respuesta. Reintenta el mismo envío o actualiza el estado desde el servidor.', true);
+        pending = pending?.scope === scopeKey() ? pending : restorePending();
+        if (pending) {
+            await updateFromServer();
             return;
         }
-        remember(null);
         await loadQueue();
     }
 
@@ -233,9 +242,10 @@ function setupTerminal(root) {
         for (const evidence of step?.evidence ?? []) proof.add(new Option(evidence.label, evidence.id));
         if (proof.options.length === 2) proof.selectedIndex = 1;
         const needsProof = Boolean(ready && step.kind !== 'check');
-        show('evidence-panel', needsProof);
+        const chooseProof = needsProof && !step.automatic_evidence;
+        show('evidence-panel', chooseProof);
         show('evidence-help', needsProof && proof.options.length === 1);
-        text('evidence-help', 'Cuando exista un comprobante en el origen, actualiza el paso para continuar.');
+        text('evidence-help', 'Si la acción física ya se ejecutó, actualiza y comprueba su registro antes de continuar.');
         const needsCode = Boolean(ready && step.codes.length);
         const scan = node('scan');
         reading.reset();
@@ -244,9 +254,11 @@ function setupTerminal(root) {
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
         node('confirm').disabled = !ready || (needsProof && proof.options.length === 1);
-        proof.required = needsProof && proof.options.length > 1;
+        scan.required = needsCode && step.kind === 'check';
+        show('scan-optional', !scan.required);
+        proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
-            if (needsCode && !matchMedia('(pointer: coarse)').matches) scan.focus();
+            if (needsCode) scan.focus({preventScroll: true});
             else node('task-heading').focus();
         }
     }
@@ -295,22 +307,36 @@ function setupTerminal(root) {
         notice('Enviando la acción…');
         remember(record);
         try {
-            await request(record.url, 'POST', record.body);
+            if (!navigator.onLine) {
+                notice('Envío pendiente. Comprueba el estado al recuperar la conexión.', true);
+                return;
+            }
+            const result = await request(record.url, 'POST', record.body);
+            if (hasReceipt(record) && !matchesStepReceipt(result, record)) {
+                throw new Error('La respuesta no acredita el resultado del paso.');
+            }
             remember(null);
             notice('');
             if (record.body.action === 'release') await loadQueue(1, true);
             else await loadTask(record.task, true);
         } catch (error) {
-            if (!error.status || error.status >= 500) {
-                if (pending) notice('No se pudo confirmar la respuesta. Reintenta el mismo envío antes de continuar.', true);
+            if (mayHaveCommitted(error)) {
+                if (pending) notice('Respuesta pendiente. Consulta el comprobante o reintenta el mismo envío.', true);
                 else notice('El cambio se guardó. Actualiza la tarea para ver el estado.');
+            } else if ([401, 403, 419].includes(error.status)) {
+                errorMessage(error);
             } else {
+                if (error.status === 409 && hasReceipt(record)) {
+                    await recover(record).catch(recoveryError);
+                    return;
+                }
                 remember(null);
                 if (error.status === 409 || error.status === 404) {
                     await refreshAfterConflict(record.task, error.message).catch(errorMessage);
+                } else if (error.status === 422 && !node('scan').hidden) {
+                    scanError(error.message);
                 } else {
                     errorMessage(error);
-                    if (error.status === 422) node('scan').focus();
                 }
             }
         } finally {
@@ -337,15 +363,69 @@ function setupTerminal(root) {
         return send(task.id, 'comandos', {version: task.version, assignment_id: assignment.id, action, ...fields});
     }
 
+    function scanError(message) {
+        const scan = node('scan');
+        notice('');
+        text('scan-status', message);
+        scan.focus({preventScroll: true});
+        scan.select();
+    }
+
+    function hasReceipt(record) {
+        return ['start_step', 'confirm_step'].includes(record.body.action);
+    }
+
+    async function recover(record) {
+        const {receipt} = await request(api + '/tareas/' + record.task + '/comprobantes/' + record.body.operation_key);
+        if (receipt !== null && !matchesStepReceipt(receipt, record)) {
+            throw new Error('La respuesta no corresponde al comprobante pendiente.');
+        }
+        await loadTask(record.task, true);
+        if (receipt) {
+            remember(null);
+            scheduleHeartbeat();
+            notice(record.body.action === 'confirm_step' ? 'Confirmación registrada. Comprobante recuperado.' : 'Inicio del paso registrado. Comprueba el resultado en el origen.', false, true);
+            return;
+        }
+
+        const {task, assignment, physical_uncertain: uncertain} = activeTask;
+        if (assignment.id === record.body.assignment_id && task.version === record.body.version) {
+            notice('Sin comprobante. Puedes reintentar el mismo envío.', true);
+            return;
+        }
+        remember(null);
+        scheduleHeartbeat();
+        notice(uncertain ? 'Hay una acción física pendiente de comprobación. Revisa su resultado en el origen.'
+            : 'No consta un comprobante de este envío. Revisa la versión actual del paso para continuar.');
+    }
+
     async function updateFromServer() {
         if (working) return;
-        const taskId = pending?.task ?? activeTask?.task.id;
+        working = true;
         try {
+            if (pending && hasReceipt(pending)) {
+                await recover(pending);
+                return;
+            }
+            const taskId = pending?.task ?? activeTask?.task.id;
             if (taskId) await refreshAfterConflict(taskId, '');
             else await loadQueue();
             remember(null);
             notice('');
         } catch (error) {
+            recoveryError(error);
+        } finally {
+            working = false;
+        }
+    }
+
+    function recoveryError(error) {
+        if (pending && mayHaveCommitted(error)) {
+            notice('No se pudo consultar el comprobante. La acción sigue pendiente.', true);
+        } else if (pending && error.status === 404) {
+            remember(null);
+            loadQueue(1, true).then(() => notice('La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.')).catch(errorMessage);
+        } else {
             errorMessage(error);
         }
     }
@@ -371,7 +451,6 @@ function setupTerminal(root) {
         reading.stopCamera();
         try {
             await request(root.dataset.logout, 'POST');
-            remember(null);
             location.reload();
         } catch (error) {
             errorMessage(error);
@@ -393,15 +472,21 @@ function setupTerminal(root) {
     });
     node('step-form').addEventListener('submit', (event) => {
         event.preventDefault();
-        if (!activeTask?.step || node('step-form').hidden || node('confirm').disabled) return;
-        const code = codeForPdaConfirmation(node('scan').value);
-        if (code.length > 120) {
-            text('scan-status', 'El código supera los 120 caracteres que admite la confirmación.');
-            node('scan').focus();
+        if (working || pending || !activeTask?.step || node('step-form').hidden || node('confirm').disabled) return;
+        const scan = node('scan');
+        const code = scan.value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+        let input;
+        try {
+            input = confirmationInput(code, decodeBarcode);
+        } catch (error) {
+            scanError(error.message);
             return;
         }
         const evidence = event.currentTarget.elements.evidence.value;
-        command('confirm_step', {step_id: activeTask.step.id, code: code || null, evidence_id: evidence ? Number(evidence) : null});
+        command('confirm_step', {
+            step_id: activeTask.step.id, ...input,
+            evidence_id: !activeTask.step.automatic_evidence && evidence ? Number(evidence) : null,
+        });
     });
     node('incident-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -417,7 +502,7 @@ function setupTerminal(root) {
     window.addEventListener('offline', () => { connection(); notice('Sin conexión. El servidor conserva los pasos registrados.', Boolean(pending)); });
     window.addEventListener('online', () => {
         connection();
-        if (pending) notice('Conexión recuperada. Reintenta el envío pendiente o consulta la tarea.', true);
+        if (pending) notice('Conexión recuperada. Consulta el comprobante del envío pendiente.', true);
         else if (session) updateFromServer();
         else establish().catch(errorMessage);
     });

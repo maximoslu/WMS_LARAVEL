@@ -101,6 +101,10 @@ final class TaskOrigin
             }
         } elseif ($step->kind === 'physical') {
             $movement = $origin->hasStockApplied() ? $this->physicalMovements($origin, $task, $step)->find($evidenceId) : null;
+            if ($movement && $origin instanceof GoodsDispatch && $this->automaticLine($origin, $step)) {
+                $primary = $this->physicalMovements($origin, $task, $step)->orderBy('id')->value('id');
+                abort_unless((int) $primary === $movement->id, 422, 'Utiliza el comprobante de la línea asignada automáticamente.');
+            }
             if ($movement) {
                 return ['type' => 'inventory_movement', 'id' => $movement->id, 'actor_id' => $movement->user_id, 'at' => $movement->effective_at?->toJSON()];
             }
@@ -121,11 +125,15 @@ final class TaskOrigin
                 return [];
             }
 
-            return $this->physicalMovements($origin, $task, $step)
-                ->whereNotIn('id', $this->consumedProofs('inventory_movement'))->orderBy('id')->get()->map(fn (InventoryMovement $movement) => [
-                    'id' => $movement->id,
-                    'label' => implode(' · ', array_filter([$movement->lot, abs($movement->units_delta).' uds.'])),
-                ])->all();
+            $movements = $this->physicalMovements($origin, $task, $step);
+            if ($origin instanceof GoodsDispatch && $this->automaticLine($origin, $step)) {
+                $movements->whereKey((clone $movements)->orderBy('id')->value('id'));
+            }
+
+            return $movements->whereNotIn('id', $this->consumedProofs('inventory_movement'))->orderBy('id')->get()->map(fn (InventoryMovement $movement) => [
+                'id' => $movement->id,
+                'label' => implode(' · ', array_filter([$movement->lot, abs($movement->units_delta).' uds.'])),
+            ])->all();
         }
 
         $ids = $origin instanceof StockInventorySession
@@ -145,12 +153,17 @@ final class TaskOrigin
         return $options;
     }
 
+    private function automaticLine(GoodsDispatch $origin, OperationalTaskStep $step): bool
+    {
+        return (bool) $origin->lines()->whereKey($step->source_ref)->value('automatic_unit_allocation');
+    }
+
     private function consumedProofs(string $type): Builder
     {
         return OperationalTaskStep::query()->where('evidence_type', $type)->whereNotNull('evidence_id')->select('evidence_id');
     }
 
-    private function physicalMovements(Model $origin, OperationalTask $task, OperationalTaskStep $step): Builder
+    public function physicalMovements(Model $origin, OperationalTask $task, OperationalTaskStep $step): Builder
     {
         $dispatch = $origin instanceof GoodsDispatch;
 
