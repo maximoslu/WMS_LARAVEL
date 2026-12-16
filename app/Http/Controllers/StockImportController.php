@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\StockImport;
 use App\Services\Audit\AuditLogService;
+use App\Services\Locations\Pilot\PilotWriteConflict;
 use App\Services\Stock\StockExcelImportService;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
@@ -111,7 +112,7 @@ class StockImportController extends Controller
             return redirect()
                 ->route('stock.import')
                 ->withErrors([
-                    'file' => $exception->getMessage(),
+                    'file' => PilotWriteConflict::matches($exception) ? PilotWriteConflict::MESSAGE : $exception->getMessage(),
                 ]);
         }
 

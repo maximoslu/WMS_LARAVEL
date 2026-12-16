@@ -491,3 +491,7 @@ Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de
 - HILO 3, 16/12/2026 14:18 Madrid: U05.4 cruza U05.2 y U05.3 sobre 5f85a0a. Contrato separa saldo, disponibilidad y ocupación. [Matriz física para Almacén](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md).
 
 - U05.4 sobre U05.2/U05.3, 16/12/2026 14:31 Madrid. Candidata lista en rama, código `ac6330c`, base main `5f85a0a` / Forge `85939083`. SQLite general 1.216/9.803, foco 43/438 en SQLite y MySQL, carrera y Chrome. [Informe](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md) · [Matriz física](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md). Falta acreditación física, aceptación y ventana de Dirección. Avance 29/91.
+
+## 16/12/2026 16:00 Madrid · Protección del perímetro piloto · Hilo 1
+
+Foco con migración final conforme en SQLite y MySQL 8.4.13, 28 pruebas y 130 aserciones por motor. Carrera de última plaza con operarios distintos observó espera sobre locations. El segundo escritor conservó una instantánea anterior y fue rechazado tras confirmarse el primero. Un solo movimiento. Vite 80. Suite general SQLite en cinco bloques aislados. El contrato de Hilo 2 exige transacción exterior y un intento por paso con partida, origen, destino y cantidad fijados en servidor. Main 5f85a0a y Forge 85939083 cotejados directamente. Avance 29/91.
