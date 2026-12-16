@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 06:14 Madrid · U04.5 · HILO 1 · TRABAJO
+
+Candidata aislada en codex/ubika-u04-5-hilo1 sobre ac1b7dc (Forge 85874659 cotejado). HILO 2 conserva la ventana exclusiva para U04.4. Pendientes del checkout principal preservados. [Informe](docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
+
 
 ## 15/12/2026 · CIAUTO-UNIDADES · Administración / TRABAJO
 
