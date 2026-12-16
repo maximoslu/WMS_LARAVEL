@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Client;
 use App\Models\AuditLog;
+use App\Models\Client;
 use App\Models\DailyOperationDay;
 use App\Models\DailyOperationLine;
 use App\Models\GoodsDispatch;
@@ -1057,10 +1057,11 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(50, $day->moved_pallets_today);
         $this->assertSame(1010, $day->expected_pallets_tomorrow);
 
-        $this->assertSame(30, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
-        $this->assertSame(20, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
-        $this->assertSame(2, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->assertSame(0, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+        // MySQL exposes SUM over integer columns as a numeric string.
+        $this->assertSame('30', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
+        $this->assertSame('20', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
+        $this->assertSame('2', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('0', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
     }
 
     public function test_edelvives_daily_operations_reconcile_closed_july_29_case(): void

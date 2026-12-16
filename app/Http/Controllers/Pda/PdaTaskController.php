@@ -12,13 +12,14 @@ use App\Models\StockInventoryLocation;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\OperationalTasks\TaskOrigin;
+use App\Services\Pda\PdaConfirmation;
 use App\Services\Pda\PdaIdentity;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PdaTaskController extends Controller
@@ -27,6 +28,7 @@ class PdaTaskController extends Controller
         private readonly PdaIdentity $identity,
         private readonly TaskCommands $commands,
         private readonly TaskOrigin $origins,
+        private readonly PdaConfirmation $confirmations,
     ) {}
 
     public function page(): View
@@ -118,24 +120,46 @@ class PdaTaskController extends Controller
             'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],
             'code' => ['nullable', 'string', 'max:120', 'prohibited_unless:action,confirm_step'],
+            'observations' => ['prohibited_unless:action,confirm_step', 'array:article,location,lot,quantity_units,logistic_unit'],
+            'observations.article' => ['sometimes', 'required', 'string', 'max:120'],
+            'observations.location' => ['sometimes', 'required', 'string', 'max:120'],
+            'observations.lot' => ['sometimes', 'required', 'string', 'max:120'],
+            'observations.quantity_units' => ['sometimes', 'required', 'integer', 'min:1', 'max:4294967294'],
+            'observations.logistic_unit' => ['sometimes', 'required', 'string', 'max:120'],
         ]);
 
-        return $this->json(DB::transaction(function () use ($request, $task, $data): array {
+        $code = $data['code'] ?? null;
+        $observations = $data['observations'] ?? [];
+        if (isset($observations['quantity_units'])) {
+            $observations['quantity_units'] = (int) $observations['quantity_units'];
+        }
+        ksort($observations);
+        $data['observations'] = $observations;
+        if ($code !== null) {
+            $data['reason'] = 'Código cotejado: '.$code;
+        }
+
+        return $this->json(DB::transaction(function () use ($request, $task, $data, $code, $observations): array {
+            $context = $this->identity->context($request, lock: true);
+            $this->task($context, $task, lock: true);
+            $validate = $data['action'] === 'confirm_step'
+                ? fn (Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId) => $this->confirmations
+                    ->validate($origin, $task, $step, $evidenceId, $code, $observations)
+                : null;
+
+            return $this->commands->execute($context['user'], $task, $data, $context['session_hash'], $validate);
+        }, 3));
+    }
+
+    public function receipt(Request $request, int $task, string $operation): JsonResponse
+    {
+        return $this->json(DB::transaction(function () use ($request, $task, $operation): array {
             $context = $this->identity->context($request, lock: true);
             $record = $this->task($context, $task, lock: true);
-            if (isset($data['code'])) {
-                $code = trim($data['code'], " \t\r\n");
-                $step = $record->steps()->findOrFail($data['step_id']);
-                if (! $record->events()->where('operation_key', strtolower($data['operation_key']))->lockForUpdate()->first(['id'])) {
-                    $details = $this->stepDetails($record, $step);
-                    if (! in_array($code, $details['codes'], true)) {
-                        throw ValidationException::withMessages(['code' => 'El código no coincide con la referencia o ubicación de este paso.']);
-                    }
-                }
-                $data['reason'] = 'Código cotejado: '.$code;
-            }
+            $event = $record->events()->where('operation_key', strtolower($operation))->where('actor_id', $context['user']->id)
+                ->whereIn('action', ['confirm_step', 'start_step'])->lockForUpdate()->first();
 
-            return $this->commands->execute($context['user'], $task, $data, $context['session_hash']);
+            return ['receipt' => $event?->result];
         }, 3));
     }
 
@@ -155,7 +179,7 @@ class PdaTaskController extends Controller
         $detail = [
             'id' => $step->id, 'instruction' => $step->instruction, 'kind' => $step->kind, 'status' => $step->status,
             'sku' => null, 'description' => null, 'quantity' => null, 'locations' => [], 'codes' => [],
-            'evidence' => $this->origins->terminalEvidence($origin, $task, $step),
+            'evidence' => $this->origins->terminalEvidence($origin, $task, $step), 'automatic_evidence' => false,
         ];
         if ($step->source_ref === null) {
             return $detail;
@@ -172,6 +196,7 @@ class PdaTaskController extends Controller
         $detail['sku'] = $line->sku ?? $line->item?->sku;
         $detail['description'] = $line->description ?? $line->item?->description;
         if ($line instanceof GoodsDispatchLine) {
+            $detail['automatic_evidence'] = $step->kind === 'physical' && $line->automatic_unit_allocation;
             $line->loadMissing(['stockPallet.location', 'allocations.stockPallet.location']);
             $detail['quantity'] = $line->requestedQuantityLabel();
             $locations = $line->allocations->isEmpty()

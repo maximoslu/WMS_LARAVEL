@@ -110,6 +110,8 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::post('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'acquire'])->whereNumber('task')->name('tasks.acquire');
     Route::put('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'renew'])->whereNumber('task')->name('tasks.renew');
     Route::post('/api/tareas/{task}/comandos', [PdaTaskController::class, 'command'])->whereNumber('task')->name('tasks.command');
+    Route::get('/api/tareas/{task}/comprobantes/{operation}', [PdaTaskController::class, 'receipt'])
+        ->whereNumber('task')->whereUuid('operation')->name('tasks.receipt');
 });
 
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->prefix('gestion/terminal-pda')->name('pda.')->group(function (): void {

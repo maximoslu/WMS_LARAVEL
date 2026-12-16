@@ -189,3 +189,11 @@ El recorrido de navegador conjunto se hace en laboratorio con dos contextos inde
 > DEC-003. Principal GPT-6.2 Sol alto si está disponible. Hilo 3 es titular de U04.6. Primera acción exacta en CASA o TRABAJO: verificar en los relevos y Forge los cierres productivos de U04.4 y U04.5, y confirmar la liberación de la ventana por HILO 1. Actualizar codex/ubika-u04-6-hilo3 sobre el main acreditado. Ejecutar U04ShiftAcceptanceTest con el grupo u04-integral y --fail-on-skipped, además del recorrido de navegador, focalizadas, suite general, MySQL aislado, build, Pint y diff. Con la ventana exclusiva y todos los controles conformes, publicar a través de GitHub y Forge. Verificar SHA activo, salud, autorizaciones, cola y scheduler solo mediante lecturas. Mantener pilotos desactivados, PDA, lector y cámara físicos pendientes, y capacidad y geometría sin valores no acreditados. Actualizar a 26/91 solo al verificar U04.4, U04.5 y U04.6. U05 conserva su encargo separado.
 
 Madrid: 16/12/2026 06:59. Administración / TRABAJO.
+
+## Control 8 · Ventana exclusiva y candidata conjunta
+
+Administración / TRABAJO. HILO 1 liberó la ventana con U04.5 verificada. Se cotejaron 31cec50 / Forge 85923047 y el cierre de U04.4 en 6a2eb6b / Forge 85922078. HILO 3 registra la toma de ventana en el expediente. Avance acreditado 25/91. El trabajo de U04.6 se integra en su rama sobre 31cec50. Se conservaron ambas caras de los conflictos documentales. Los módulos de escaneo y confirmación quedan según la base ya desplegada. La carpeta principal 39d4212 conserva sus pendientes y CASA queda sin acceso.
+
+Primera acción: ejecutar el grupo u04-integral sin omisiones, focalizadas, SQLite general, regresión MySQL, Node, Vite, navegador y diff. PHP y MySQL aislados con migración aditiva. El criterio de promoción y comprobaciones de solo lectura consta en el relevo DEC-001/002/003 anterior. Saldo no visible.
+
+Madrid: 16/12/2026 07:18.
