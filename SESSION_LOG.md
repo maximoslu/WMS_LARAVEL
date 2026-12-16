@@ -7624,3 +7624,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 16/12/2026 07:29 Madrid. Control 10 U04.6: SQLite general 1.170/9.274 y resto de controles conformes. Se promueve en ventana exclusiva y queda verificar Forge en lectura.
 
 - 16/12/2026 09:10 Madrid, Administración/TRABAJO, HILO 3: iniciado control de preparación U05.4 en `codex/ubika-u05-4-hilo3` desde main `7414d1d` y Forge `85923777`. Continuidad en `docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md`. Avance global acreditado 26/91.
+
+- 16/12/2026 09:16 Madrid, HILO 3: preparado el contrato consultivo U05.4 y banco focalizado. Pendientes de este control: validación SQLite, MySQL y carrera sobre capacidad residual. Sin integración ni actualización del tablero.

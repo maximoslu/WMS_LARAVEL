@@ -426,3 +426,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 16/12/2026 07:29 Madrid. Control 10 U04.6: SQLite general 1.170/9.274 y resto de controles conformes. Se promueve en ventana exclusiva y queda verificar Forge en lectura.
 
 - 16/12/2026, HILO 3, Administración/TRABAJO: preparación independiente U05.4 sobre `7414d1d` y Forge `85923777`, rama `codex/ubika-u05-4-hilo3`. Consulta el [informe vivo](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). U04 acreditada en 26/91. U05.4 pendiente de acreditación física e integración.
+
+- Preparación U05.4: perfil acreditado por ubicación, sugerencias de solo lectura y revalidación dentro de la transacción de U05.5. Datos físicos y resultados del laboratorio se siguen en el [informe de preparación](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md).
