@@ -487,3 +487,5 @@ Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El
 ## 16/12/2026 · U05.2 cruce con cuarentena · HILO 2
 
 Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de casos de retención reutilizan UUID y servicios U04/U05.3. Candidata `cff24e9`, SQLite y MySQL focales 21/643, carrera 1/9, Node 44. Primera acción: verificar saldo tras autorización y completar los controles de ventana y candidata final. Avance 28/91. [Registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+
+- HILO 3, 16/12/2026 14:18 Madrid: U05.4 cruza U05.2 y U05.3 sobre 5f85a0a. Contrato separa saldo, disponibilidad y ocupación. [Matriz física para Almacén](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md).
