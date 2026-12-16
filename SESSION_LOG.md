@@ -1,5 +1,13 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 06:35 Madrid · Control 3 · U04.5 · TRABAJO
+
+Administración / TRABAJO. Candidata U04.5 verificada y publicada en codex/ubika-u04-5-hilo1, código y pantalla en 350d2ac. Cotejo de artículo, lote, ubicación, unidades y matrícula, comprobante transaccional y recuperación por UUID. SQLite 1.156/8.819, focalizadas 2/115, MySQL 307/2.611, carrera MySQL 1/14, Vite 71 módulos y Chrome 320/390/768. PMBE0004ABF73: 1.800 unidades acreditadas en dos partidas y un solo comprobante. Main ac1b7dc y Forge 85874659 cotejados. U04.4 sigue abierta en 4554e37. Avance formal 23/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes preservados. Estado local de CASA sin acceso. Primera acción CASA o TRABAJO: cotejar el cierre de U04.4 y la próxima ventana de integración antes de crear la base aislada conjunta. [Informe](docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
+
+## 16/12/2026 06:23 Madrid · Control 2 · U04.5 · TRABAJO
+
+Cotejo y recuperación implementados en candidata de HILO 1. MySQL propio 33327. Primer build correcto. Validación final en curso y ventana asignada a U04.4.
+
 ## 16/12/2026 06:14 Madrid · U04.5 · HILO 1 · TRABAJO
 
 Candidata aislada en codex/ubika-u04-5-hilo1 sobre ac1b7dc (Forge 85874659 cotejado). HILO 2 conserva la ventana exclusiva para U04.4. Pendientes del checkout principal preservados. [Informe](docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
