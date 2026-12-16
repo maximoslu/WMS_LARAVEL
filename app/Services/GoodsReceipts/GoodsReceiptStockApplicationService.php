@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
@@ -27,6 +28,7 @@ class GoodsReceiptStockApplicationService
         private readonly InventoryMovementService $movements,
         private readonly StockBatchIdentityService $batchIdentities,
         private readonly InboundNotices $inboundNotices,
+        private readonly ReceiptQuarantine $quarantine,
     ) {}
 
     /**
@@ -41,7 +43,8 @@ class GoodsReceiptStockApplicationService
             'lines.location',
         ]);
 
-        $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt, $newReceipt): StockBatchIdentity {
+        $holds = $this->quarantine->pendingForApply($receipt, $user);
+        $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt, $newReceipt, $holds): StockBatchIdentity {
             $item = $this->resolveItem($receipt, $line);
             if ($newReceipt) {
                 ShelfLife::validate($item->catalog['shelf_life'] ?? [], $line->shelf_life, $receipt->received_at?->toDateString() ?? today()->toDateString());
@@ -57,12 +60,12 @@ class GoodsReceiptStockApplicationService
             }
             $unitsPerPallet = $this->receiptCapacity($item, $line);
 
-            return $this->identityForLine($receipt, $item, $line, $unitsPerPallet);
+            return $this->identityForLine($receipt, $item, $line, $unitsPerPallet, $holds->get($line->id));
         });
         $this->batchIdentities->lockIdentities($identities);
 
         foreach ($receipt->lines as $line) {
-            $this->applyLine($receipt, $line, $user, $correlationId);
+            $this->applyLine($receipt, $line, $user, $correlationId, $holds->get($line->id));
         }
     }
 
@@ -73,6 +76,8 @@ class GoodsReceiptStockApplicationService
      */
     public function revert(GoodsReceipt $receipt, User $user, string $correlationId): void
     {
+        abort_if($receipt->hasQuarantineHistory(lock: true), 409, 'El albarán tiene historial de cuarentena y requiere un circuito de rectificación.');
+
         if ($receipt->status !== GoodsReceipt::STATUS_CONFIRMED) {
             throw ValidationException::withMessages([
                 'goods_receipt' => 'La entrada tiene trazas de stock aplicado, pero no esta confirmada. Revisa el estado antes de continuar.',
@@ -261,7 +266,7 @@ class GoodsReceiptStockApplicationService
         $this->recordReversal($receipt, $line, $target, $before, $user, $correlationId);
     }
 
-    private function applyLine(GoodsReceipt $receipt, GoodsReceiptLine $line, User $user, string $correlationId): void
+    private function applyLine(GoodsReceipt $receipt, GoodsReceiptLine $line, User $user, string $correlationId, ?ReceiptQuarantineCase $hold): void
     {
         $item = $this->resolveItem($receipt, $line);
         $unitsPerPallet = $this->receiptCapacity($item, $line);
@@ -290,7 +295,7 @@ class GoodsReceiptStockApplicationService
             ]);
         }
 
-        $stockPallet = $this->resolveTargetBatch($receipt, $item, $line, $unitsPerPallet);
+        $stockPallet = $this->resolveTargetBatch($receipt, $item, $line, $unitsPerPallet, $hold);
         $before = $this->movements->snapshot($stockPallet);
         $nextQuantityUnits = (int) ($stockPallet->quantity_units ?? 0) + $quantityUnits;
         $existingWarehousePallets = $stockPallet->exists
@@ -312,7 +317,8 @@ class GoodsReceiptStockApplicationService
             'serial_tracked' => ! empty($line->serial_numbers),
             'units_per_pallet' => $unitsPerPallet,
             'received_at' => $receipt->received_at,
-            'status' => StockPallet::STATUS_AVAILABLE,
+            'status' => $hold ? StockPallet::STATUS_BLOCKED : StockPallet::STATUS_AVAILABLE,
+            ...($hold ? ['stock_category' => StockPallet::CATEGORY_BLOCKED, 'blocked_reason' => $hold->batchMarker()] : []),
             'active' => true,
             'warehouse_pallets' => $nextWarehousePallets,
             'notes' => $line->notes,
@@ -333,8 +339,16 @@ class GoodsReceiptStockApplicationService
             sourceLine: $line,
             user: $user,
             effectiveAt: $receipt->received_at?->copy()->startOfDay(),
-            metadata: ['receipt_number' => $receipt->receipt_number, ...($line->serial_numbers ? ['serial_numbers' => $line->serial_numbers] : [])],
+            metadata: [
+                'receipt_number' => $receipt->receipt_number,
+                ...($line->serial_numbers ? ['serial_numbers' => $line->serial_numbers] : []),
+                ...($hold ? ['quarantine_case_id' => $hold->id] : []),
+            ],
         );
+
+        if ($hold) {
+            $this->quarantine->markHeld($hold, $stockPallet, $receipt, $user, $correlationId);
+        }
 
         $line->forceFill([
             'item_id' => $item->id,
@@ -391,9 +405,12 @@ class GoodsReceiptStockApplicationService
         );
     }
 
-    private function resolveTargetBatch(GoodsReceipt $receipt, Item $item, GoodsReceiptLine $line, int $unitsPerPallet): StockPallet
+    private function resolveTargetBatch(GoodsReceipt $receipt, Item $item, GoodsReceiptLine $line, int $unitsPerPallet, ?ReceiptQuarantineCase $hold): StockPallet
     {
-        $existing = $this->batchIdentities->getAfterLock($this->identityForLine($receipt, $item, $line, $unitsPerPallet));
+        $existing = $this->batchIdentities->getAfterLock($this->identityForLine($receipt, $item, $line, $unitsPerPallet, $hold));
+        if ($hold && $existing->isNotEmpty()) {
+            throw ValidationException::withMessages(['goods_receipt' => 'La línea de cuarentena ya tiene una partida asociada.']);
+        }
 
         if ($existing->count() > 1) {
             if ($line->serial_numbers) {
@@ -443,7 +460,7 @@ class GoodsReceiptStockApplicationService
         return (int) ($capacity ?? $item->units_per_pallet);
     }
 
-    private function identityForLine(GoodsReceipt $receipt, Item $item, GoodsReceiptLine $line, int $unitsPerPallet): StockBatchIdentity
+    private function identityForLine(GoodsReceipt $receipt, Item $item, GoodsReceiptLine $line, int $unitsPerPallet, ?ReceiptQuarantineCase $hold): StockBatchIdentity
     {
         return new StockBatchIdentity(
             clientId: (int) $receipt->client_id,
@@ -452,9 +469,9 @@ class GoodsReceiptStockApplicationService
             locationId: $line->location_id !== null ? (int) $line->location_id : null,
             locationText: $line->location?->code,
             unitsPerPallet: $unitsPerPallet,
-            status: StockPallet::STATUS_AVAILABLE,
-            stockCategory: $item->stock_category ?? StockPallet::CATEGORY_IN_USE,
-            blockedReason: null,
+            status: $hold ? StockPallet::STATUS_BLOCKED : StockPallet::STATUS_AVAILABLE,
+            stockCategory: $hold ? StockPallet::CATEGORY_BLOCKED : ($item->stock_category ?? StockPallet::CATEGORY_IN_USE),
+            blockedReason: $hold?->batchMarker(),
             shelfLifeKey: ShelfLife::key($line->shelf_life),
             serialTracked: ! empty($line->serial_numbers),
         );

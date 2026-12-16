@@ -13,8 +13,10 @@
         ];
         $hasAiProposal = is_array($receipt->ai_extracted_data) && $receipt->ai_extracted_data !== [];
         $canSuperEdit = auth()->user()?->canAccessRole(\App\Models\Role::SUPERADMIN) ?? false;
-        $isEditingConfirmed = $receipt->isConfirmed() && $canSuperEdit;
-        $isEditable = ($isEditingConfirmed || ! $receipt->isConfirmed()) && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED;
+        $hasQuarantine = $quarantineCases->isNotEmpty();
+        $isEditingConfirmed = $receipt->isConfirmed() && $canSuperEdit && ! $hasQuarantine;
+        $isEditable = ! $hasQuarantine && ($isEditingConfirmed || ! $receipt->isConfirmed())
+            && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED;
         $hasDocument = filled($receipt->document_path);
         $canTriggerAi = $hasDocument && $aiEnabled && $isEditable;
         $canCreateSuppliers = auth()->user()?->canAccessRole(\App\Models\Role::ALMACEN) ?? false;
@@ -171,6 +173,8 @@
             </div>
         </section>
     @endif
+
+    @include('goods-receipts.partials.quarantine')
 
     @if (session('status'))
         <div class="alert alert-success">{{ session('status') }}</div>

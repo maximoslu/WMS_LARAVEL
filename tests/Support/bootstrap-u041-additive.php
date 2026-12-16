@@ -9,7 +9,7 @@ $root = dirname(__DIR__, 2);
 require_once $root.'/vendor/autoload.php';
 $driver = getenv('DB_CONNECTION');
 $database = getenv('DB_DATABASE');
-if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || ! (
+if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || getenv('DB_SOCKET') || ! (
     ($driver === 'sqlite' && $database === ':memory:')
     || ($driver === 'mysql' && getenv('DB_HOST') === '127.0.0.1' && (
         (getenv('DB_PORT') === '33324' && in_array($database, ['wms_u041_test', 'wms_u041_clean'], true))
@@ -17,12 +17,16 @@ if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || ! (
         || (getenv('DB_PORT') === '33326' && in_array($database, ['wms_u043_h1', 'wms_u043_h1_clean'], true))
         || (getenv('DB_PORT') === '33327' && $database === 'wms_u045_h1')
         || (getenv('DB_PORT') === '33328' && in_array($database, ['wms_u051_h1', 'wms_u051_h1_regression'], true))
+        || (getenv('DB_PORT') === '33553' && $database === 'wms_u053_h4')
     ))
 )) {
     throw new RuntimeException('Este bootstrap exige una base desechable de U04 y sin DB_URL.');
 }
 
 $app = require $root.'/bootstrap/app.php';
+if ($app->configurationIsCached() || file_exists($root.'/.env')) {
+    throw new RuntimeException('Este bootstrap exige un checkout de pruebas sin .env ni configuración compilada.');
+}
 $kernel = $app->make(Kernel::class);
 try {
     if ($kernel->call('migrate', ['--force' => true]) !== 0) {

@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 10:00 Madrid · U05.3 · Implementación y preparación de pruebas · HILO 4
+
+Registro, evidencia privada, retención por línea, movimiento de entrada y liberación auditada implementados en la candidata. El disponible comercial y la previsión excluyen la retención. Vite 78 módulos. Pruebas en curso o pendientes con laboratorio MySQL 33553 y SQLite en memoria. HILO 1 conserva la primera ventana. Main 79c56da, Forge 85932531 acreditado y avance formal 27/91. [Estado y reanudación](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
 ## 16/12/2026 09:28 Madrid · U05.1 · Control 3 · HILO 1
 
 U05.1: actualización MySQL desde el esquema previo con albarán histórico de 15 unidades, enlace nulo y saldo conservados. Chrome verificó 100 previstas, 105 recibidas, 0 pendientes, 5 de exceso y 60 admitidas antes de la autorización, junto a albaranes, tamaño 390 px y edición de filas. La prueba MySQL de booking esperaba BK-000001 en un esquema reutilizado que ya había avanzado la secuencia. Se repite en esquema aislado. El reintento externo recupera el aviso aunque cambie la cita. La lectura actual bajo bloqueo conserva unicidad concurrente, con 2 pruebas/19 aserciones. Se volverán a contrastar las suites en el SHA actualizado.

@@ -43,16 +43,16 @@
 
         <section class="surface-card compact-card p-4 sm:p-5">
             <h3 class="text-base font-semibold">Recibido contra esperado</h3>
-            <p>Unidades recibidas en albaranes registrados. Admitido refleja el stock aplicado tras la confirmación.</p>
+            <p>Recibido incluye todas las unidades del albarán. Admitido descuenta las unidades todavía retenidas.</p>
             <div class="overflow-x-auto mt-3">
                 <table class="data-table w-full">
-                    <thead><tr><th>Artículo</th><th>Esperado</th><th>Recibido</th><th>Pendiente</th><th>Exceso</th><th>Admitido</th></tr></thead>
+                    <thead><tr><th>Artículo</th><th>Esperado</th><th>Recibido</th><th>Pendiente</th><th>Exceso</th><th>Admitido</th><th>Retenido</th><th>Daño por contabilizar</th></tr></thead>
                     <tbody>
                         @foreach ($summary as $line)
                             @php($item = $items->get($line['item_id']))
                             <tr>
                                 <th scope="row">{{ $item?->sku ?? '#'.$line['item_id'] }} · {{ $item?->description }}</th>
-                                @foreach (['expected_units', 'received_units', 'pending_units', 'excess_units', 'admitted_units'] as $quantity)
+                                @foreach (['expected_units', 'received_units', 'pending_units', 'excess_units', 'admitted_units', 'retained_units', 'pending_retention_units'] as $quantity)
                                     <td class="{{ $quantity === 'excess_units' && $line[$quantity] > 0 ? 'font-bold text-amber-900' : '' }}">{{ number_format($line[$quantity], 0, ',', '.') }}</td>
                                 @endforeach
                             </tr>

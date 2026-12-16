@@ -103,6 +103,9 @@ class StockPallet extends Model
     protected static function booted(): void
     {
         static::saving(function (self $stockPallet): void {
+            if ($stockPallet->exists && $stockPallet->isDirty()) {
+                $stockPallet->assertOutsideReceiptQuarantine();
+            }
             if ($stockPallet->isDirty('shelf_life')) {
                 $stockPallet->shelf_life_key = ShelfLife::key($stockPallet->shelf_life);
             }
@@ -202,11 +205,21 @@ class StockPallet extends Model
         });
 
         static::deleting(function (self $batch): void {
+            $batch->assertOutsideReceiptQuarantine();
             app(StockReservations::class)->assertDeletable([$batch->id]);
             if ($batch->logisticUnits()->inStock()->lockForUpdate()->first(['id']) !== null) {
                 throw ValidationException::withMessages(['logistic_units' => 'La partida tiene matrículas en almacén.']);
             }
         });
+    }
+
+    public function assertOutsideReceiptQuarantine(): void
+    {
+        if (str_starts_with((string) $this->getRawOriginal('blocked_reason'), ReceiptQuarantineCase::BATCH_MARKER)) {
+            throw ValidationException::withMessages([
+                'stock' => 'La partida está en cuarentena de entrada. Administración debe resolverla desde el albarán.',
+            ]);
+        }
     }
 
     public function getLotAttribute(mixed $value): string

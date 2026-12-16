@@ -11,6 +11,12 @@ Corte inicial desplegado U05.1 en 79c56da. U05.3 reutiliza GoodsReceipt, GoodsRe
 - Administración autorizada para cliente/nave revisa motivo, evidencia y stock. ReceiptQuarantine::release(User, GoodsReceipt, ReceiptQuarantineCase, string reason, string operationKey) registra el cambio a released, el auditor y un movimiento UNBLOCK de delta cero. La evidencia solo se descarga bajo los permisos del caso; nunca se incorpora al documento público de cliente.
 - Referencia sintética 100/60/45 con 5 daños. Antes de autorizar exceso, 105 recibidas, 60 admitidas y 5 pendientes de retención. Después de autorizar y confirmar, 105 recibidas, 100 admitidas y 5 retenidas. La liberación auditada completa 105 admitidas, con el saldo físico intacto.
 
+## Control de implementación · 16/12/2026 10:00 Madrid
+
+Circuito básico en la rama propia, en validación. El alta registra una línea segregada y guarda su evidencia en el disco privado. La confirmación reutiliza la transacción de entrada y el bloqueo de identidad de lote. El caso, el movimiento de entrada y el estado del albarán cambian dentro de la misma transacción. La liberación registra UNBLOCK con saldo intacto. Previsión excluye la cuarentena incluso con la opción diagnóstica de incluir bloqueados. Vite compila 78 módulos. Pruebas focalizadas, SQLite general y MySQL aislado 8.4.13 en curso o pendientes. Main continúa en 79c56da. Forge 85932531 acreditado por Hilo 1. Hilo 1 conserva la primera ventana.
+
+El adaptador del Hilo 2 debe guardar el caso y su evidencia en una operación confirmada antes de intentar la confirmación de stock. La autorización del exceso puede fallar después y el caso conserva su estado pendiente. Si hay que corregir un albarán con daño ya registrado y aún sin aplicar, se cancela conservando su historial y se prepara otro. Tras contabilizarlo se requiere el circuito autorizado de rectificación.
+
 ## Control inicial · 16/12/2026 Madrid · Administración / TRABAJO
 
 DEC-001. Main GitHub 79c56da, Forge 85932531 acreditado en el cierre de Hilo 1 de las 09:43, 27/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA no accesible. Worktree aislado codex/ubika-u05-3-hilo4 desde main, con laboratorio propio en 127.0.0.1:33553. Hilo 1 tiene prioridad para ubicaciones completas; U05.2 conserva su ramo y espera el circuito básico, U05.4 pertenece a Hilo 3.
