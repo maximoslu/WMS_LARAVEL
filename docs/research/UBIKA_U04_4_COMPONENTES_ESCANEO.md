@@ -135,3 +135,12 @@ SQLite recuperado de la sesión 73865: 1.155 pruebas, 8.758 aserciones. MySQL 8.
 > DEC-002. Publica el siguiente punto de control tras verificar SQLite/MySQL y antes de promover. Actualiza registro, memoria y resumen compartido. Adquiere y libera ventana exclusiva. Si Dirección comunica 20 %, prepara relevo, al 10 % detén desarrollo, al 5 % entrega el informe.
 >
 > DEC-003. GPT-6.2 Sol/alto. Primera acción: corregir únicamente el tipo de la aserción SUM y volver a comprobar el caso y la suite MySQL afectada, sin tocar lógica de negocio. Acreditar pruebas focales, Pint y diff y continuar solo U04.4.
+
+
+## 16/12/2026 · 06:58 Madrid · Candidata verificada y ventana exclusiva · HILO 2
+
+Administración / TRABAJO. Candidata 0deb388e66c454bbd452272f41f53d2542db8c14, árbol de aplicación y frontend de 30636e4. SQLite general recuperada 1.155/8.758 y foco final 19/308. MySQL 8.4.13 propio 271/2.519 tras comparar estrictamente los totales SUM como cadenas decimales en la prueba existente. Pint del archivo PHP modificado y diff correctos. Node 26/26, Vite 76 módulos. La base conserva íntegros PHP de aplicación, ruta, esquema y flujo de carga TI-AUTOMOTIVE.
+
+El recorrido simulado del terminal real acredita foco y Enter, Code 39, ceros, GS1 con ASCII 29 y FNC1, lecturas consecutivas sin confirmación y un único confirm_step por clic, con cero movimientos en el laboratorio. El perfil de permisos de cámara se simuló y la alternativa manual se verificó en Chrome de escritorio y a 390 px. Las pruebas PDA y MySQL cubren ámbitos, exclusividad y recuperación. Lector, PDA y cámara físicos quedan pendientes para la aceptación operativa. Contrato detail.raw comunicado a HILO 1.
+
+Se adquiere la ventana exclusiva por el orden registrado y autorización directa de Dirección. Avance formal 23/91 hasta producción verificada. Primera acción exacta: cotejar ahora el último Forge y main; promover solo U04.4 por avance rápido y verificar el SHA, salud, rutas, permisos y pilotos antes de liberar la ventana.
