@@ -57,7 +57,7 @@ final class ReceiptQuarantineTest extends TestCase
         $this->seed(RoleSeeder::class);
         Storage::fake('local');
         $this->client = Client::factory()->create(['stock_reservations_enabled_at' => now()]);
-        $this->warehouse = Warehouse::factory()->for($this->client)->create();
+        $this->warehouse = Warehouse::factory()->for($this->client)->create(['code' => 'NAVE-CUARENTENA']);
         $this->location = Location::factory()->for($this->warehouse)->create();
         $this->item = Item::factory()->for($this->client)->create(['units_per_pallet' => 100]);
         $this->admin = $this->actor(Role::ADMINISTRACION, $this->client, $this->warehouse);
@@ -141,7 +141,7 @@ final class ReceiptQuarantineTest extends TestCase
     public function test_evidence_and_operations_are_private_scoped_and_idempotent(): void
     {
         [$receipt, $line] = $this->receiptWithLines(5);
-        [$differentReceipt] = $this->receiptWithLines(3);
+        [$differentReceipt, $differentLine] = $this->receiptWithLines(3);
         $url = route('goods-receipts.quarantine.store', [$receipt, $line]);
         $payload = $this->damagePayload(5);
         $this->actingAs($this->operator)->post($url, array_replace($payload, ['quantity' => 0]))->assertSessionHasErrors('quantity');
@@ -164,7 +164,7 @@ final class ReceiptQuarantineTest extends TestCase
         $this->get(route('goods-receipts.quarantine.evidence', [$differentReceipt, $case]))->assertNotFound();
         $this->get('/storage/'.$case->evidence_path)->assertForbidden();
 
-        $otherWarehouse = Warehouse::factory()->for($this->client)->create();
+        $otherWarehouse = Warehouse::factory()->for($this->client)->create(['code' => 'NAVE-SIN-ACCESO']);
         $otherClient = Client::factory()->create();
         $foreignWarehouse = Warehouse::factory()->for($otherClient)->create();
         foreach ([$this->actor(Role::ADMINISTRACION, $this->client, $otherWarehouse),
@@ -176,6 +176,20 @@ final class ReceiptQuarantineTest extends TestCase
         $portal = User::factory()->for($this->client)->create(['role_id' => Role::query()->where('slug', Role::CLIENTE)->valueOrFail('id')]);
         $this->actingAs($portal)->get($evidence)->assertForbidden();
         $this->actingAs($this->admin)->get(route('goods-receipts.edit', $receipt))->assertConflict();
+
+        $photo = UploadedFile::fake()->createWithContent('foto.png', base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL2sAAAAASUVORK5CYII=',
+            strict: true,
+        ));
+        $this->actingAs($this->operator)->post(route('goods-receipts.quarantine.store', [$differentReceipt, $differentLine]),
+            array_replace($this->damagePayload(3), ['evidence' => $photo]))->assertRedirect()->assertSessionHasNoErrors();
+        $photoCase = $differentReceipt->quarantineCases()->sole();
+        $photoUrl = route('goods-receipts.quarantine.evidence', [$differentReceipt, $photoCase]);
+        $this->actingAs($portal)->get($photoUrl)->assertForbidden();
+        $this->actingAs($this->admin)->patch(route('goods-receipts.cancel', $differentReceipt))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($photoUrl)->assertOk()->assertDownload()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame(ReceiptQuarantineCase::CANCELLED, $photoCase->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'receipt_quarantine_cancelled', 'auditable_id' => $photoCase->id]);
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 

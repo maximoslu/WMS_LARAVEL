@@ -17,6 +17,12 @@ Circuito básico en la rama propia, en validación. El alta registra una línea 
 
 El adaptador del Hilo 2 debe guardar el caso y su evidencia en una operación confirmada antes de intentar la confirmación de stock. La autorización del exceso puede fallar después y el caso conserva su estado pendiente. Si hay que corregir un albarán con daño ya registrado y aún sin aplicar, se cancela conservando su historial y se prepara otro. Tras contabilizarlo se requiere el circuito autorizado de rectificación.
 
+## Evidencia de laboratorio · 16/12/2026 10:10 Madrid
+
+En `da48b05`, SQLite acreditó el caso integral (1 prueba / 50 aserciones). MySQL 8.4.13 pasó las seis pruebas focalizadas (189 aserciones). Antes de liberar, dos intentos de reserva fueron rechazados. Durante la liberación, tres conexiones quedaron esperando los bloqueos del albarán y de la partida. El reintento recuperó la misma decisión y solo uno de los pedidos reservó las cinco unidades. Quedaron una entrada y un desbloqueo de delta cero. La instalación aditiva conservó una entrada ya aplicada y su partida histórica de 15 unidades. Vite compiló 78 módulos y Pint pasó en PHP modificado.
+
+El Hilo 2 recibió el contrato implementado. GitHub `79c56da` y Forge `85932531` desplegado se cotejaron directamente. `/up` y `/login` respondieron HTTP 200. U05.3 espera la suite general y el relevo de la ventana del Hilo 1. Avance formal 27/91.
+
 ## Control inicial · 16/12/2026 Madrid · Administración / TRABAJO
 
 DEC-001. Main GitHub 79c56da, Forge 85932531 acreditado en el cierre de Hilo 1 de las 09:43, 27/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA no accesible. Worktree aislado codex/ubika-u05-3-hilo4 desde main, con laboratorio propio en 127.0.0.1:33553. Hilo 1 tiene prioridad para ubicaciones completas; U05.2 conserva su ramo y espera el circuito básico, U05.4 pertenece a Hilo 3.

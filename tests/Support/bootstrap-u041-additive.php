@@ -17,7 +17,7 @@ if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || getenv('DB_SOCKET') |
         || (getenv('DB_PORT') === '33326' && in_array($database, ['wms_u043_h1', 'wms_u043_h1_clean'], true))
         || (getenv('DB_PORT') === '33327' && $database === 'wms_u045_h1')
         || (getenv('DB_PORT') === '33328' && in_array($database, ['wms_u051_h1', 'wms_u051_h1_regression'], true))
-        || (getenv('DB_PORT') === '33553' && $database === 'wms_u053_h4')
+        || (getenv('DB_PORT') === '33553' && in_array($database, ['wms_u053_h4', 'wms_u053_h4_final'], true))
     ))
 )) {
     throw new RuntimeException('Este bootstrap exige una base desechable de U04 y sin DB_URL.');

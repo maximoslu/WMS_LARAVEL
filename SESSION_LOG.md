@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 10:10 Madrid · U05.3 · MySQL, concurrencia y actualización · HILO 4
+
+Candidata publicada en `da48b05`. MySQL aislado 6/189, tres conexiones en espera y una sola reserva tras una liberación auditada. Instalación aditiva conservó entrada aplicada y 15 unidades históricas. Vite 78, Pint y diff conformes. GitHub main 79c56da y Forge 85932531 cotejados directamente. Hilo 2 recibió contrato definitivo y espera despliegue. Hilo 1 conserva la primera ventana. [Estado y resultados](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
 ## 16/12/2026 10:00 Madrid · U05.3 · Implementación y preparación de pruebas · HILO 4
 
 Registro, evidencia privada, retención por línea, movimiento de entrada y liberación auditada implementados en la candidata. El disponible comercial y la previsión excluyen la retención. Vite 78 módulos. Pruebas en curso o pendientes con laboratorio MySQL 33553 y SQLite en memoria. HILO 1 conserva la primera ventana. Main 79c56da, Forge 85932531 acreditado y avance formal 27/91. [Estado y reanudación](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
