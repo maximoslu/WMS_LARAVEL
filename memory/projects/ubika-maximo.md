@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 16/12/2026 06:55 Madrid · Control 4 · Consolidación U04.5
+
+Administración / TRABAJO. DEC-001 cotejado. Worktree U04.5 limpio y sincronizado en f546991; principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin acceso. GitHub main ac1b7dc y Forge 85874659 cotejados directamente. U04.4 en 4554e37. El cotejo de árboles prevé conflictos en terminal JS y Blade. Se amplían pruebas de atomicidad, recuperación con respuesta inesperada, permisos por cliente y contrato GS1 en la candidata propia. Al concluir se consulta el expediente una vez para activar o cerrar el paso de integración.
+
 ## 16/12/2026 06:35 Madrid · Control 3 · U04.5 · TRABAJO
 
 Administración / TRABAJO. Candidata U04.5 verificada y publicada en codex/ubika-u04-5-hilo1, código y pantalla en 350d2ac. Cotejo de artículo, lote, ubicación, unidades y matrícula, comprobante transaccional y recuperación por UUID. SQLite 1.156/8.819, focalizadas 2/115, MySQL 307/2.611, carrera MySQL 1/14, Vite 71 módulos y Chrome 320/390/768. PMBE0004ABF73: 1.800 unidades acreditadas en dos partidas y un solo comprobante. Main ac1b7dc y Forge 85874659 cotejados. U04.4 sigue abierta en 4554e37. Avance formal 23/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes preservados. Estado local de CASA sin acceso. Primera acción CASA o TRABAJO: cotejar el cierre de U04.4 y la próxima ventana de integración antes de crear la base aislada conjunta. [Informe](../../docs/research/UBIKA_U04_5_CONFIRMACIONES_HILO1.md).
