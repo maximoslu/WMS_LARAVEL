@@ -209,3 +209,43 @@ Las primeras ejecuciones quedaron en espera mientras Composer generaba el autolo
 Suite general Laravel en SQLite sobre `6b4e2b9`: 1.217 pruebas y 9.825 aserciones conformes, sin omisiones. Foco 37/203 en SQLite y MySQL. Ambas migraciones, build de 80 módulos, Chrome en laboratorio, Pint y diff comprobados. Se conservó la candidata original `827731c32c25d0698e35cdf4ced453332d244575`. GitHub main `5f85a0a` y Forge `85939083` se cotejaron directamente. Decisión de recuperación: restaurar el release anterior preservando la tabla nueva y los registros administrativos. Dirección puede autorizar en la misma ventana el despliegue y el uso administrativo. La activación operativa requiere un encargo separado. Avance formal 29/91.
 
 DEC-001. Desde CASA o TRABAJO, identificar el equipo y origen del worktree, revisar pendientes y cotejar GitHub/Forge tras fetch. DEC-002. Preservar candidata, pruebas y registros, compartir las verificaciones y dejar el relevo. DEC-003. Reservar recursos para documentar y cerrar. HILO 3, Administración, GPT-6.2 Sol medio. Primera acción para CASA: recuperar `origin/codex/ubika-u05-4-release-hilo3`, verificar la hoja de campo y llevar a Almacén la lista de ubicaciones autorizadas. Preparar respaldo, controles y recuperación para la ventana que autorice Dirección. Mantener el avance 29/91 y la activación operativa inactiva.
+
+## Protocolo firmable de aceptación administrativa · 16/12/2026 16:25 Madrid
+
+Administración · TRABAJO · HILO 3 · GPT-6.2 Sol medio. Worktree de `codex/ubika-u05-4-release-hilo3`, procedente de `C:\DEV\WMS_LARAVEL_PORTATIL\.git`. SHA funcional revisado `83328ed4231c58823f475225624b1816aeaa1ec9`, con SQLite focal de aceptación **36 pruebas y 190 aserciones** sobre el mismo SHA. La evidencia de release anterior incluye SQLite general 1.217/9.825, MySQL focal 37/203, Chrome, Vite 80 y migraciones limpia/aditiva. El árbol funcional sigue igual. Avance formal 29/91. GitHub main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y Forge `85939083` cotejados directamente.
+
+La rama `codex/ubika-u05-integracion-hilo2` sigue sin aparecer en GitHub en el cotejo. `47d65cd13674986a8b08f89f17fb3920163f3749` en la rama propia de U05.5 es un insumo de la integración, no el SHA conjunto. HILO 2 es el integrador único. Los otros insumos comunicados son el perímetro y los escritores de HILO 1 `2574a854` y cuarentena segregada de HILO 4 `7f2707e`. La revisión cruzada queda pendiente hasta que HILO 2 publique y declare el SHA integrado.
+
+**Datos de la sesión de aceptación**
+SHA a aprobar: ____________________ · Fecha y hora: ____________________
+Nave e IDs de ubicaciones autorizadas: ____________________ · Evidencias adjuntas: ____________________
+Realizar la pasada con datos ficticios en un laboratorio aislado. En la columna final dejar ✓, incidencia o pendiente y el identificador de evidencia. Las firmas operativas requieren la acreditación física y una autorización posterior.
+
+| Nº | Comprobación y resultado exigido | Responsable | Evidencia / resultado |
+| --- | --- | --- | --- |
+| 1 | Desde Ubicaciones, abrir Capacidad de una ubicación de ensayo sin perfil. Debe verse pendiente. Guardar un criterio ficticio y recargar. Deben conservarse el ID, la nave y el valor, con su versión. | Administración | |
+| 2 | Abrir la ficha imprimible y revisar papel o PDF. Debe mostrar nave, código, ID, evidencia registrada y espacio para medidas y observaciones. Debe ser de lectura y conservar la misma autorización que la ficha. | Ambos | |
+| 3 | Comparar una medida desconocida y un cero explícito. La medida desconocida debe quedar en blanco y el cero acreditado debe verse como 0. Un criterio necesario desconocido exige revisión manual. | Ambos | |
+| 4 | Guardar una acreditación con fuente, fecha y responsable. Comprobar el asiento de auditoría, la versión y el rechazo de una edición con versión obsoleta. | Administración | |
+| 5 | Verificar acceso autorizado y denegación para sesión ausente, rol insuficiente y usuario sin cliente/nave. En nave compartida, verificar la restricción de configuración y las denegaciones desde acceso directo a la ficha y a la impresión. | Administración | |
+| 6 | Simular carga para una ubicación comercial ficticia, de ámbito conocido y con capacidad sin acreditar. La decisión debe pedir revisión manual y explicar la falta de datos. | Ambos | |
+| 7 | Usar un hueco compartido y dos clientes ficticios. El control de ocupación debe contar el material presente, incluido el retenido, y la respuesta solo debe mostrar la decisión y motivo, sin cantidades ni desglose del otro cliente. Una simulación con entradas manuales debe indicarlo y no consultar existencias reales. | Ambos | |
+| 8 | La ficha debe mostrar «Activación operativa inactiva» incluso con un perfil acreditado. Si el SHA conjunto incluye un perímetro piloto, verificar además que el perímetro está vacío por defecto y que intentar operar fuera de él conserva el comportamiento previsto. | Administración | |
+| 9 | Comparar antes y después de abrir la impresión y simular aceptación, hueco lleno y dato pendiente. Deben conservarse movimientos, reservas y stock. Un guardado de perfil solo registra acreditación y auditoría. | Administración | |
+| 10 | Aplicar la migración en una base de ensayo limpia y desde el esquema anterior. Debe crear únicamente la tabla de perfiles, conservar las ubicaciones y dejar cero acreditaciones automáticas. Ensayar la recuperación del release previo conservando la tabla y los perfiles que se hubieran autorizado. | Dirección / Administración | |
+
+El punto 7 ya está probado en el servicio de elegibilidad con stock retenido de otro cliente. La interfaz administrativa simula ocupación introducida por el usuario y la salida impresa no muestra ocupación comercial. La recuperación de aplicación con la tabla y registros conservados es un ejercicio de la ventana autorizada; la evidencia vigente cubre las migraciones limpia y aditiva.
+
+**Firmas tras la aceptación**
+Administración ____________________ · Fecha ____________________
+Almacén ____________________ · Fecha ____________________
+Dirección · autorización de la ventana y perímetro ____________________ · Fecha ____________________
+
+### Procedimiento para Dirección
+
+1. **Fijar el candidato.** Para el tramo administrativo aislado, el SHA de referencia es `83328ed4231c58823f475225624b1816aeaa1ec9`. Si se incluye en el tramo conjunto, usar el SHA exacto publicado por HILO 2 y repetir el cotejo de diferencias. Cualquier cambio material en rutas, permisos, perfiles, vistas, esquema o acoplamiento necesita foco SQLite/MySQL, Chrome, suite Laravel y build sobre ese árbol.
+2. **Preparar la ventana.** Dirección autoriza el SHA y el alcance. Registrar SHA y release anterior de Forge, respaldo comprobable y responsable de recuperación. Confirmar dependencias del lock, build, credenciales gestionadas por el entorno, permisos y estado inactivo del circuito operativo. HILO 2 coordina las dependencias y migraciones adicionales de un eventual release conjunto.
+3. **Aplicar esquema y verificar.** La release administrativa usa la migración `2026_12_16_100000_create_location_capacity_settings`. Verificar esquema aplicado y sin altas automáticas, salud, SHA activo, autenticación, permisos y ficha de lectura en un ámbito autorizado. Verificar el indicador de activación inactiva y, si el release conjunto incorpora el perímetro de HILO 1, confirmar que su estado efectivo coincide. Usar pruebas de escritura y simulaciones con datos ficticios en laboratorio. Recoger evidencias, firma administrativa y conformidad física según el perímetro autorizado.
+4. **Abortar y recuperar.** Detener la ventana ante SHA o esquema imprevistos, salud degradada, acceso fuera de ámbito, acreditaciones automáticas, perímetro no autorizado o cambios de stock, reservas o movimientos causados por consultas. Restaurar el release anterior por el mecanismo autorizado de Forge y comprobar SHA, salud, rutas y permisos. Conservar respaldo, tabla aditiva y datos autorizados. No ejecutar el rollback que elimina la tabla al recuperar solo la aplicación.
+
+**Relevo.** DEC-001. Identificar CASA/TRABAJO, origen del worktree, Git, GitHub y Forge y preservar cambios ajenos. DEC-002. Cotejar el SHA publicado por HILO 2 y anotar las evidencias de la lista firmable. DEC-003. Reservar recursos para el relevo. GPT-6.2 Sol medio, HILO 3, revisión individual administrativa. Primera acción para CASA: cotejar el SHA vigente y coordinar con Almacén la matriz física. Primera acción de revisión conjunta: obtener el SHA que HILO 2 declare integrado, comparar el diff y validar los controles afectados en un checkout aislado. La ventana y la activación requieren autorización de Dirección.
