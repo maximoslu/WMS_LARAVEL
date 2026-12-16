@@ -17,7 +17,7 @@ class GoodsReceiptConfirmationService
         private readonly AuditLogService $audit,
     ) {}
 
-    public function confirm(GoodsReceipt $receipt, User $user): GoodsReceipt
+    public function confirm(GoodsReceipt $receipt, User $user, ?string $excessReason = null): GoodsReceipt
     {
         if ($receipt->status === GoodsReceipt::STATUS_CONFIRMED) {
             throw ValidationException::withMessages([
@@ -31,7 +31,7 @@ class GoodsReceiptConfirmationService
             ]);
         }
 
-        return DB::transaction(function () use ($receipt, $user): GoodsReceipt {
+        return DB::transaction(function () use ($receipt, $user, $excessReason): GoodsReceipt {
             $receipt = GoodsReceipt::query()
                 ->whereKey($receipt->id)
                 ->lockForUpdate()
@@ -66,7 +66,7 @@ class GoodsReceiptConfirmationService
             }
 
             if (! $receipt->hasStockApplied()) {
-                $this->stockApplicationService->apply($receipt, $user, $correlationId);
+                $this->stockApplicationService->apply($receipt, $user, $correlationId, excessReason: $excessReason);
             }
 
             $receipt->forceFill([

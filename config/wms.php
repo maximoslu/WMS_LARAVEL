@@ -130,6 +130,18 @@ return [
                     ],
                 ],
                 [
+                    'key' => 'avisos-entrada',
+                    'route' => 'inbound-notices.index',
+                    'path' => '/avisos-entrada',
+                    'title' => 'Avisos de entrada',
+                    'icon' => 'receipts',
+                    'summary' => 'Avisos previos, albaranes y recepción contra lo esperado.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Administración',
+                    'status' => 'ready',
+                    'active_patterns' => ['inbound-notices.*'],
+                ],
+                [
                     'key' => 'proveedores',
                     'route' => 'suppliers.index',
                     'path' => '/proveedores',

@@ -1,5 +1,17 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 09:28 Madrid · U05.1 · Control 3 · HILO 1
+
+U05.1: actualización MySQL desde el esquema previo con albarán histórico de 15 unidades, enlace nulo y saldo conservados. Chrome verificó 100 previstas, 105 recibidas, 0 pendientes, 5 de exceso y 60 admitidas antes de la autorización, junto a albaranes, tamaño 390 px y edición de filas. La prueba MySQL de booking esperaba BK-000001 en un esquema reutilizado que ya había avanzado la secuencia. Se repite en esquema aislado. El reintento externo recupera el aviso aunque cambie la cita. La lectura actual bajo bloqueo conserva unicidad concurrente, con 2 pruebas/19 aserciones. Se volverán a contrastar las suites en el SHA actualizado.
+
+## 16/12/2026 09:23 Madrid · U05.1 · Control 2 · HILO 1
+
+U05.1 implementada en la rama propia. Vincular un borrador registra la llegada y lo deja pendiente de revisión. Stock se aplica por el circuito existente y el exceso requiere autorización de Administración con motivo. SQLite focalizado 3/84, dos carreras MySQL 2/15, build Vite 78. El caso 100/60/45 y control de cliente y nave funcionan con datos ficticios. El laboratorio propio usa 33328. Suite general, regresiones MySQL, actualización sobre históricos, revisión del diff y cotejo final de Forge en curso.
+
+## 16/12/2026 09:09 Madrid · U05.1 · Control 1 · HILO 1
+
+Administración / TRABAJO. DEC-001 cotejado. Base GitHub 7414d1d y Forge comunicado 85923777, acreditado por HILO 3. La consulta directa redirigió a inicio de sesión. Cierre U04 26/91 y ventana liberada. Principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin acceso. Worktree nuevo codex/ubika-u05-1-hilo1. Revisados Booking, GoodsReceipt, GoodsReceiptLine, servicios de inventario y f03efab. [Contrato](docs/research/UBIKA_U05_1_AVISOS_ENTRADA.md).
+
 ## 16/12/2026 07:01 Madrid · Control 5 · Confirmación U04.5
 
 Corrección consolidada en HILO 1. Respuestas HTML, JSON incompleto y tiempo de espera mantienen el UUID. El recibo debe coincidir con tarea, paso, versión, estado y, cuando existe, UUID. Se normalizan cantidades GS1 con ceros iniciales y se conservan los ceros de los identificadores. Node 6/6, contrato 4554e37 5/5, SQLite focalizado 3/134 y concurrencia MySQL 1/14. Chrome 390 px recuperó un comprobante tras sustituir por HTML la respuesta posterior al commit, y reutilizó el UUID tras interrumpir el envío antes de llegar al servidor. Suite general y regresiones MySQL en curso.
@@ -7628,3 +7640,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 - 16/12/2026 09:16 Madrid, HILO 3: preparado el contrato consultivo U05.4 y banco focalizado. Pendientes de este control: validación SQLite, MySQL y carrera sobre capacidad residual. Sin integración ni actualización del tablero.
 
 - 16/12/2026 09:18 Madrid, Administración/TRABAJO, HILO 3: candidata técnica U05.4 en `3fac33d`, SQLite y MySQL 20/70 cada uno, carrera MySQL con espera de fila observada y un único cupo ocupado, Pint y diff conformes. Laboratorio propio detenido. Sin promoción, U05.4 pendiente. Siguiente acción: acreditar la matriz física con Almacén y coordinar contrato de escritura con U05.3/U05.5.
+
+- 16/12/2026 09:47 Madrid, HILO 3, Administración/TRABAJO: control de consolidación U05.4 desde candidata a345880, main 79c56da y Forge 85932531 cotejado. Avance 27/91. Rama existente; persistencia, configuración y validaciones pendientes.
