@@ -7622,3 +7622,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 16/12/2026 07:23 Madrid. Control 9 U04.6: API estricta 1/67, MySQL 321/3.064, navegador con pérdida después de commit y recuperación exacta, Node 32/32 y Vite 77. Capturas publicadas. Suite general SQLite en curso.
 
 16/12/2026 07:29 Madrid. Control 10 U04.6: SQLite general 1.170/9.274 y resto de controles conformes. Se promueve en ventana exclusiva y queda verificar Forge en lectura.
+
+- 16/12/2026 09:10 Madrid, Administración/TRABAJO, HILO 3: iniciado control de preparación U05.4 en `codex/ubika-u05-4-hilo3` desde main `7414d1d` y Forge `85923777`. Continuidad en `docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md`. Avance global acreditado 26/91.
