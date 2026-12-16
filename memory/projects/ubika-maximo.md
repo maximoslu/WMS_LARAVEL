@@ -505,3 +505,9 @@ Candidata de laboratorio funcional en 8d7c9924835943222c137b084f3d510cd563adfd, 
 TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA sin verificación directa. Primera acción CASA o Hilo 2: hacer fetch preservando el checkout, comparar main y Forge y leer el contrato del traslado guiado. Validar junto a Hilo 3 el acoplamiento a la candidata U05.4. La activación depende de acreditación física, autorización, adaptador PDA, conciliación de acciones inciertas y control de SQL privilegiado. No se usaron ubicaciones ni clientes de producción.
 
 - HILO 4, protección de liberación de cuarentena segregada sobre U05.4 `827731c`. Candidata `codex/ubika-cuarentena-segregada-hilo4` validada. SQLite general 1.218/9.831, foco MySQL 43/396, dos carreras, Vite 80 y Pint conformes. Main `5f85a0a`, Forge `85939083`, avance formal 29/91. [Contrato y relevo](../../docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).
+
+## 16/12/2026 · U05.5 candidata de laboratorio · HILO 2
+
+Administración / TRABAJO. Rama `codex/ubika-u05-5-hilo2` aislada sobre `827731c` de U05.4. Main `5f85a0a`, Forge `85939083` y avance 29/91. Ubicación íntegra desde una matrícula de una pieza, partida y RECEIPT admitido. Se asigna un destino de manera exclusiva antes de emitir la instrucción y se conserva la asignación ante incertidumbre física. El comprobante TRANSFER de delta cero y el recibo de tarea se confirman juntos. El expediente conserva el punto de acoplamiento con la barrera de HILO 1 y las obligaciones con HILO 3 y HILO 4. [Registro U05.5](../../docs/research/UBIKA_U05_5_UBICACION_HILO2.md).
+
+Primera acción tras autorización de Dirección. Desde CASA, aplicar DEC-001, cotejar la rama y Forge y consultar el contrato de HILO 1 en `2574a854`. Preparar una candidata conjunta con un solo traslado de stock para acreditar el perímetro y los ensayos físicos. Mantener el bloqueo de activación. Fraccionamiento pendiente.

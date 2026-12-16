@@ -24,7 +24,7 @@ function setupTerminal(root) {
         pending: 'Pendiente', in_progress: 'En curso', paused: 'Pausada',
         incident: 'Con incidencia', closed: 'Cerrada',
     };
-    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario'};
+    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación'};
     const priorities = {1: 'Urgente', 2: 'Alta', 3: 'Normal', 4: 'Baja'};
     const csrf = document.querySelector('meta[name=csrf-token]').content;
     const pendingKey = 'maximo-pda-pending';
@@ -196,6 +196,25 @@ function setupTerminal(root) {
         scheduleHeartbeat();
     }
 
+    function renderPutaway(putaway) {
+        show('putaway', Boolean(putaway));
+        for (const field of ['unit', 'serials', 'location', 'reason']) node('putaway-' + field).value = '';
+        if (!putaway) return;
+        const {held, proposals = []} = putaway;
+        text('putaway-origin', putaway.origin ? 'Origen · ' + putaway.origin : '');
+        const winner = proposals.find(row => row.status === 'eligible' && row.authorized);
+        text('putaway-decision', held ? 'Instrucción vigente · ' + held.label
+            : putaway.message || (!winner ? proposals.map(row => row.label + ' · ' + row.message).join(' / ') || 'No hay destinos habilitados.' : winner.message));
+        const select = node('putaway-destination');
+        select.replaceChildren();
+        if (winner) select.add(new Option(winner.label, winner.id));
+        show('putaway-destination-panel', !held);
+        show('putaway-location-panel', Boolean(held));
+        show('putaway-release', !held);
+        node('putaway-commit').disabled = !held && !winner;
+        text('putaway-commit', held ? 'Confirmar traslado' : 'Obtener instrucción de traslado');
+    }
+
     function renderTask(focus) {
         const {task, step, assignment, confirmed, total, physical_uncertain: uncertain} = activeTask;
         show('queue', false);
@@ -238,12 +257,13 @@ function setupTerminal(root) {
             primaryAction = ['resume', 'Reanudar'];
         } else if (current && running && !step) {
             primaryAction = ['close', 'Cerrar tarea'];
-        } else if (current && running && step.kind === 'physical' && step.status === 'pending') {
+        } else if (current && running && step.kind === 'physical' && step.status === 'pending' && !step.putaway) {
             primaryAction = ['start_step', 'Iniciar paso'];
         }
         show('primary', Boolean(primaryAction));
         text('primary', primaryAction?.[1]);
-        show('step-form', Boolean(ready));
+        const putaway = current && running ? step?.putaway : null;
+        show('step-form', Boolean(ready || putaway));
         show('incident', current && ['in_progress', 'paused'].includes(task.status));
         node('incident').open = false;
         const proof = node('step-form').elements.evidence;
@@ -251,20 +271,21 @@ function setupTerminal(root) {
         for (const evidence of step?.evidence ?? []) proof.add(new Option(evidence.label, evidence.id));
         if (proof.options.length === 2) proof.selectedIndex = 1;
         const isReceipt = Boolean(ready && step.receipt);
-        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt);
+        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt && !putaway);
         const chooseProof = needsProof && !step.automatic_evidence;
         show('evidence-panel', chooseProof);
         show('evidence-help', needsProof && proof.options.length === 1);
         text('evidence-help', 'Si la acción física ya se ejecutó, actualiza y comprueba su registro antes de continuar.');
-        const needsCode = Boolean(ready && (isReceipt ? !step.receipt.block : step.codes.length));
+        const needsCode = Boolean(putaway || (ready && (isReceipt ? !step.receipt.block : step.codes.length)));
         const scan = node('scan');
         reading.reset();
         scan.hidden = !needsCode;
         scan.labels[0].hidden = !needsCode;
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
-        show('confirm', !isReceipt);
-        node('confirm').disabled = !ready || isReceipt || (needsProof && proof.options.length === 1);
+        renderPutaway(putaway);
+        show('confirm', !isReceipt && !putaway);
+        node('confirm').disabled = !ready || isReceipt || Boolean(putaway) || (needsProof && proof.options.length === 1);
         guidedReceipt.set(isReceipt ? step.receipt : null, session);
         scan.required = needsCode && step.kind === 'check';
         show('scan-optional', !isReceipt && !scan.required);
@@ -346,6 +367,9 @@ function setupTerminal(root) {
                 remember(null);
                 if (error.status === 409 || error.status === 404) {
                     await refreshAfterConflict(record.task, error.message).catch(errorMessage);
+                } else if (error.status === 422 && record.body.putaway) {
+                    notice(error.message);
+                    text('putaway-decision', error.message);
                 } else if (error.status === 422 && record.body.receipt_lines) {
                     notice(error.message);
                     text('receipt-status', error.message);
@@ -517,6 +541,40 @@ function setupTerminal(root) {
         if (action === 'acquire') send(task.id, 'asignacion', {version: task.version});
         else command(action, action === 'start_step' ? {step_id: step.id} : {});
     });
+    root.addEventListener('pda:scan', event => {
+        if (node('putaway').hidden) return;
+        try {
+            const scan = confirmationInput(event.detail.raw, decodeBarcode);
+            const unit = scan.observations?.logistic_unit;
+            if (unit) node('putaway-unit').value = unit;
+            else if (activeTask.step.putaway.held) node('putaway-location').value = scan.observations?.location ?? scan.code ?? '';
+        } catch (error) {
+            text('putaway-decision', error.message);
+        }
+    });
+    node('putaway-commit').addEventListener('click', () => {
+        if (working || pending || node('putaway').hidden) return;
+        const held = activeTask.step.putaway.held;
+        const unit = node('putaway-unit').value.trim();
+        const location = node('putaway-location').value.trim();
+        if (!unit || (held && !location)) {
+            text('putaway-decision', 'Lee la matrícula y, al confirmar, la ubicación física.');
+            return;
+        }
+        const putaway = {
+            unit, destination_id: held?.id ?? Number(node('putaway-destination').value),
+            serials: node('putaway-serials').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean),
+            ...(held ? {location} : {}),
+        };
+        command(held ? 'confirm_step' : 'start_step', {step_id: activeTask.step.id, putaway});
+    });
+    for (const action of ['pause', 'release']) {
+        node('putaway-' + action).addEventListener('click', () => {
+            const reason = node('putaway-reason').value.trim();
+            if (reason) command(action, {reason});
+            else node('putaway-reason').focus();
+        });
+    }
     node('step-form').addEventListener('submit', (event) => {
         event.preventDefault();
         if (working || pending || !activeTask?.step || node('step-form').hidden || node('confirm').disabled) return;

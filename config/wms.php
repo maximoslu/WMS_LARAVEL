@@ -8,6 +8,9 @@ return [
 
     'google_booking_calendar_embed_url' => env('GOOGLE_BOOKING_CALENDAR_EMBED_URL'),
 
+    'putaway_laboratory' => env('WMS_PUTAWAY_LABORATORY', false),
+    'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
+
     'pda_guided_receipts' => env('WMS_PDA_GUIDED_RECEIPTS', false),
 
     'stock_imports' => [
