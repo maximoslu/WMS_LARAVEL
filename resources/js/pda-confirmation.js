@@ -19,11 +19,12 @@ export function mayHaveCommitted(error) {
 
 export function matchesStepReceipt(receipt, {task, body}) {
     const status = body.action === 'confirm_step' ? 'confirmed' : 'in_progress';
+    const operation = receipt?.confirmation?.operation_key ?? (body.action === 'review_receipt' ? null : body.operation_key);
     return receipt?.task_id === task
         && receipt.step_id === body.step_id
         && receipt.version === body.version + 1
         && receipt.step_status === status
-        && (receipt.confirmation?.operation_key ?? body.operation_key) === body.operation_key;
+        && operation === body.operation_key;
 }
 
 export function confirmationInput(code, decode) {

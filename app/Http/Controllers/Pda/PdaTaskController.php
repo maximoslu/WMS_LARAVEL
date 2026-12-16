@@ -9,7 +9,6 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
-
 use App\Models\StockInventoryLocation;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -173,13 +172,14 @@ class PdaTaskController extends Controller
                     if ($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step)) {
                         abort_unless(isset($data['receipt_lines']) && $evidenceId === null && $code === null && $observations === [],
                             422, 'Revisa la mercancía y confirma todas las líneas de la recepción.');
+
                         return $this->receipts->record($context['user'], $origin, $task, $step, $data['receipt_lines'], $data['action'] === 'confirm_step');
                     }
                     abort_if(isset($data['receipt_lines']) || $data['action'] === 'review_receipt', 409, 'El albarán ya no está disponible para recepción guiada.');
 
                     return $this->confirmations->validate($origin, $task, $step, $evidenceId, $code, $observations);
                 }
-                : null;
+            : null;
 
             return $this->commands->execute($context['user'], $task, $data, $context['session_hash'], $validate);
         }, 3));

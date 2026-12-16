@@ -341,9 +341,7 @@ final class TaskCommands
         abort_unless($step->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS, 409, 'El paso no tiene resultado pendiente de comprobación.');
         $origin = $this->origins->resolve($task);
         if ($resolution === 'confirmed') {
-            if ($action !== 'review_receipt') {
-                $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
-            }
+            $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         } else {
             $this->origins->requireNoPhysicalResult($origin, $task, $step);
             $step->fill(['status' => OperationalTask::PENDING, 'started_at' => null]);

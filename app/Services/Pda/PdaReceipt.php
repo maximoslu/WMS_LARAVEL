@@ -42,12 +42,14 @@ final class PdaReceipt
             'block' => $this->block($receipt),
             'lines' => $lines->map(function (GoodsReceiptLine $line) use ($summary, $task): array {
                 $policy = $line->item?->catalog['shelf_life'] ?? [];
+                $location = $line->location;
 
                 return [
                     'id' => $line->id,
                     'sku' => $line->item?->sku ?? $line->sku,
                     'description' => $line->item?->description ?? $line->description,
-                    'location' => $line->location?->displayLabel(),
+                    'location' => $location && method_exists($location, 'fullDisplayLabel')
+                        ? $location->fullDisplayLabel() : $location?->displayLabel(),
                     'articleCodes' => $this->codes($line, $task),
                     'quantity' => $line->quantity_units,
                     'lot' => LotNormalizer::isNoLotAlias($line->lot) ? null : $line->lot,
@@ -112,6 +114,7 @@ final class PdaReceipt
         if (! $admit) {
             $this->notices->validateLinkedReceipt($actor, $receipt);
             $receipt->update(['status' => GoodsReceipt::STATUS_PENDING_REVIEW]);
+
             return [null, ['mode' => 'receipt_review', ...$result]];
         }
 
@@ -159,4 +162,3 @@ final class PdaReceipt
         throw ValidationException::withMessages([$field => $message]);
     }
 }
-

@@ -199,7 +199,7 @@ class GuidedPdaReceiptTest extends TestCase
     private function receiptTask(InboundNotice $notice, Item $item, User $admin, int $quantity): array
     {
         $scope = $notice->only(['client_id', 'warehouse_id']);
-        $location = Location::factory()->create(['warehouse_id' => $notice->warehouse_id, 'code' => '7', 'name' => 'Calle 7']);
+        $location = Location::query()->firstOrCreate(['warehouse_id' => $notice->warehouse_id, 'code' => '7'], ['name' => 'Calle 7']);
         $receipt = GoodsReceipt::factory()->create(['client_id' => $notice->client_id, 'supplier_id' => null, 'received_at' => '2026-12-16']);
         $line = GoodsReceiptLine::factory()->for($receipt)->for($item)->for($location)->create([
             'sku' => $item->sku, 'quantity_units' => $quantity, 'lot' => '00LOTE',
@@ -238,4 +238,3 @@ class GuidedPdaReceiptTest extends TestCase
         return ['id' => $line->id, 'article' => self::GTIN, 'quantity' => $quantity, 'lot' => $lot, 'condition' => 'intact'];
     }
 }
-
