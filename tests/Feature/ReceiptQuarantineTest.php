@@ -237,6 +237,46 @@ final class ReceiptQuarantineTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'receipt_quarantine_released', 'user_id' => $this->admin->id]);
     }
 
+    public function test_manual_location_edits_cannot_bypass_an_accredited_quarantine(): void
+    {
+        LocationCapacitySetting::query()->create([
+            'location_id' => $this->location->id,
+            'version' => 1,
+            'facts' => ['use' => ['status' => 'accredited', 'value' => 'quarantine']],
+        ]);
+        [$receipt, $line] = $this->receiptWithLines(5);
+        $case = $this->record($receipt, $line);
+        $this->actingAs($this->admin)->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasNoErrors();
+        $batch = StockPallet::query()->findOrFail($case->fresh()->stock_pallet_id);
+        $release = route('goods-receipts.quarantine.release', [$receipt, $case]);
+        $decision = ['reason' => 'Inspección conforme', 'operation_key' => (string) Str::uuid()];
+        $destination = Location::factory()->for($this->warehouse)->create();
+
+        $this->assertDatabaseCount('pilot_protected_locations', 0);
+        $this->patch($release, $decision)->assertSessionHasErrors('reason');
+        $this->actingAs($this->operator)->putJson(route('stock.batches.update', $batch), ['location_id' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors('location_id');
+        $this->postJson(route('stock.relocations.store'), [
+            'client_id' => $this->client->id,
+            'item_id' => $this->item->id,
+            'stock_pallet_id' => $batch->id,
+            'destination_location_id' => $destination->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('destination_location_id');
+        $this->actingAs($this->admin)->patch($release, $decision)->assertSessionHasErrors('reason');
+
+        $batch->refresh();
+        $this->assertSame($this->location->id, $batch->location_id);
+        $this->assertSame($case->batchMarker(), $batch->blocked_reason);
+        $this->assertSame(0, app(StockAvailability::class)->eligibleUnits($batch));
+        $this->assertSame(5, app(RecordedLocationStock::class)->positiveProductUnits($this->location, false));
+        $this->assertSame(ReceiptQuarantineCase::HELD, $case->fresh()->status);
+        $this->assertNull($case->fresh()->release_operation_key);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'stock_batch_location_updated']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'stock_batch_relocated']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'receipt_quarantine_released']);
+    }
+
     public function test_quarantine_label_and_pending_use_preserve_historical_release(): void
     {
         $this->location->update(['name' => 'Cuarentena histórica']);
