@@ -209,3 +209,11 @@ Chrome con dos contextos de PDA a 390 px y un tercero de oficina a 1440 px, dato
 Primera acción: recoger la suite general y resolver cualquier fallo antes de confirmar la publicación. Cotejar aún la base 31cec50 / 85923047 y la ventana. Después del despliegue, comprobar SHA, salud, autorizaciones, cola, scheduler y ausencia de pilotos mediante lecturas.
 
 Madrid: 16/12/2026 07:23.
+
+## Control 10 · Comprobaciones aprobadas y promoción U04.6
+
+SQLite general 1.170 pruebas y 9.274 aserciones, sin fallos ni omisiones. La primera pasada arrancó en paralelo a Vite y obtuvo un fallo de manifiesto en Accesos. La repetición completa con el manifiesto disponible aprobó las 1.170 pruebas sobre el mismo árbol funcional. API estricta 1/67 sin omisiones, MySQL 321/3.064, dos carreras, navegador, Node 32/32, Vite 77, Pint y diff acreditados. MySQL y servidor de navegador detenidos. Se verifican ventana de HILO 3 y base 31cec50 / Forge 85923047. Se promueve por avance rápido desde la candidata de desarrollo. Avance formal 25/91 hasta la comprobación en producción.
+
+Primera acción tras la promoción: verificar despliegue completado y SHA activo en Forge, comprobaciones públicas y autorización en lectura, cola, scheduler y recuentos de habilitaciones. Al acreditar U04.6, actualizar ambos planes y el expediente a 26/91 y liberar la ventana. Hardware, capacidades y geometrías quedan pendientes de aceptación.
+
+Madrid: 16/12/2026 07:29.
