@@ -308,3 +308,5 @@ Hilo 4 · U04.3 publicada desde Hilo 1 durante la prueba del hotfix. Cotejados m
 Hilo 4 · 15/12/2026 18:16 Madrid. Carga por unidades desplegada en ac1b7dc / Forge 85874659, verificada con seis referencias en el pedido de TI-AUTOMOTIVE. La corrección conserva producción U04.3. Próxima acción en CASA: fetch preservando el checkout y cotejo de ambas referencias. [Informe](../../docs/research/TIAUTO_CARGA_UNIDADES_HILO4.md).
 
 Hilo 4 · 16/12/2026 06:20 Madrid. Auditoría de carga unitaria terminada en solo lectura. Base ac1b7dc / Forge 85874659. Ajuste Pint aislado en codex/tiauto-auditoria-hilo4. Conciliación física pendiente con Administración y Almacén. [Informe](../../docs/research/TIAUTO_AUDITORIA_HILO4_2026-12-16.md).
+
+Hilo 4 · 16/12/2026 06:57 Madrid. Matriz integrada U04 y propuesta documental U05 en codex/ubika-calidad-u04-u05-hilo4. U05 conserva 0/5. Los hilos propietarios mantienen ventanas, pruebas y prioridades. Próxima acción en CASA: fetch preservando pendientes, cotejo main/Forge y revisión de la matriz antes de aceptación conjunta. [Informe](../../docs/research/UBIKA_CALIDAD_U04_PREPARACION_U05_HILO4.md).
