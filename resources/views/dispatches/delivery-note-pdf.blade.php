@@ -163,14 +163,16 @@
                             @endif
                         </td>
                         <td class="col-lot">
-                            @if ($line->allocations->isNotEmpty())
+                            @if ($line->automatic_unit_allocation)
+                                —
+                            @elseif ($line->allocations->isNotEmpty())
                                 {{ $line->allocations->pluck('lot')->filter()->unique()->implode(', ') ?: 'NO LOTE' }}
                             @else
                                 {{ $line->lot ?: 'NO LOTE' }}
                             @endif
                         </td>
                         <td class="col-delivered">
-                            @if ($line->allocations->isNotEmpty())
+                            @if (! $line->automatic_unit_allocation && $line->allocations->isNotEmpty())
                                 @foreach ($line->allocations as $allocation)
                                     <div>{{ $allocation->pickingQuantityLabel($line->lineType() === \App\Support\WmsLineType::UNIT) }}</div>
                                 @endforeach

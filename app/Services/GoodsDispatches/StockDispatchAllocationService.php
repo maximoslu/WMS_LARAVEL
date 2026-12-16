@@ -36,9 +36,21 @@ class StockDispatchAllocationService
     {
         $correlationId ??= (string) Str::uuid();
         app(StockRotation::class)->assertCanApply($dispatch);
-        $lines = $dispatch->lines()->with('allocations')->get();
+        $lines = $dispatch->lines()->with('allocations')->get()
+            ->sortBy(fn (GoodsDispatchLine $line) => [(bool) $line->automatic_unit_allocation, $line->id]);
 
         foreach ($lines as $line) {
+            if ($line->automatic_unit_allocation) {
+                foreach ($line->allocations as $allocation) {
+                    $this->applyAllocation($dispatch, $line, $allocation, $user, $correlationId);
+                }
+
+                $missingUnits = $line->loadedUnitsTotal() - $line->allocations->sum->loadedUnits();
+                $this->recordStockDeficit($dispatch, $line, $missingUnits, 0, null, $user, $correlationId, 'automatic:deficit');
+
+                continue;
+            }
+
             if ($line->allocations->isNotEmpty()) {
                 foreach ($line->allocations as $allocation) {
                     $this->applyAllocation($dispatch, $line, $allocation, $user, $correlationId);
@@ -112,7 +124,8 @@ class StockDispatchAllocationService
             : 0;
 
         $codes = $allocation->logistic_unit_codes ?? [];
-        if (($stockPallet->serial_tracked || $codes !== []) && ($missingPallets > 0 || $missingPartialUnits > 0)) {
+        if (($line->automatic_unit_allocation || $stockPallet->serial_tracked || $codes !== [])
+            && ($missingPallets > 0 || $missingPartialUnits > 0)) {
             throw $this->insufficientStockError($line);
         }
         $this->reservations->consume(
@@ -140,7 +153,9 @@ class StockDispatchAllocationService
             $user,
             $correlationId,
             "allocation:{$allocation->id}",
-            ['allocation_id' => $allocation->id, ...($serials ? ['stock_serials' => $serials] : []),
+            ['allocation_id' => $allocation->id,
+                ...($line->automatic_unit_allocation ? ['automatic_unit_allocation' => true] : []),
+                ...($serials ? ['stock_serials' => $serials] : []),
                 ...($codes ? ['logistic_unit_codes' => $codes] : [])],
         );
 

@@ -27,6 +27,8 @@ use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
+use App\Http\Controllers\Pda\PdaIdentityController;
+use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -95,6 +97,26 @@ Route::prefix('deca-choferes')->name('driver.')->group(function (): void {
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(function (): void {
     Route::get('/deca/acceso-choferes', [DecaDriverController::class, 'settings'])->name('deca.driver.settings');
     Route::post('/deca/acceso-choferes', [DecaDriverController::class, 'saveSettings'])->middleware('throttle:5,1')->name('deca.driver.save');
+});
+
+Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
+    Route::get('/', [PdaTaskController::class, 'page'])->name('terminal');
+    Route::post('/entrar', [PdaIdentityController::class, 'login'])->name('login');
+    Route::post('/salir', [PdaIdentityController::class, 'logout'])->name('logout');
+    Route::get('/api/sesion', [PdaTaskController::class, 'session'])->name('session');
+    Route::get('/api/tareas', [PdaTaskController::class, 'index'])->name('tasks.index');
+    Route::get('/api/tareas/{task}', [PdaTaskController::class, 'show'])->whereNumber('task')->name('tasks.show');
+    Route::post('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'acquire'])->whereNumber('task')->name('tasks.acquire');
+    Route::put('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'renew'])->whereNumber('task')->name('tasks.renew');
+    Route::post('/api/tareas/{task}/comandos', [PdaTaskController::class, 'command'])->whereNumber('task')->name('tasks.command');
+});
+
+Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->prefix('gestion/terminal-pda')->name('pda.')->group(function (): void {
+    Route::get('/', [PdaIdentityController::class, 'admin'])->name('admin');
+    Route::post('/dispositivos', [PdaIdentityController::class, 'provision'])->name('devices.store');
+    Route::delete('/dispositivos/{device}', [PdaIdentityController::class, 'revokeDevice'])->whereNumber('device')->name('devices.destroy');
+    Route::post('/pines', [PdaIdentityController::class, 'savePin'])->name('pins.store');
+    Route::delete('/pines/{user}', [PdaIdentityController::class, 'revokePin'])->whereNumber('user')->name('pins.destroy');
 });
 
 Route::middleware('auth')->group(function (): void {

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Terminal PDA · MAXIMO WMS</title>
+    @vite(['resources/css/pda-terminal.css', 'resources/js/pda-terminal.js'])
+</head>
+<body class="pda-body">
+<div class="pda-shell" data-pda-terminal data-api="{{ url('/terminal-pda/api') }}" data-login="{{ route('pda.login') }}" data-logout="{{ route('pda.logout') }}">
+    <header class="pda-topbar">
+        <img src="{{ asset('brand/maximo-logo-horizontal.png') }}" width="108" height="46" alt="Máximo Servicios Logísticos">
+        <span class="pda-product">Terminal PDA</span>
+        <span class="pda-connection" data-pda-connection>Conectando</span>
+    </header>
+
+    <main class="pda-main">
+        <div class="pda-notice" data-pda-notice role="status" aria-live="polite" hidden>
+            <span data-pda-message></span>
+            <div class="pda-notice-actions"><button type="button" class="pda-button pda-button--small" data-pda-retry hidden>Reintentar</button><button type="button" class="pda-button pda-button--small" data-pda-recover hidden>Consultar estado</button></div>
+        </div>
+
+        <section class="pda-card pda-login" data-pda-login-panel hidden>
+            <div class="pda-heading"><span class="pda-eyebrow">Acceso al almacén</span><h1>Identifícate</h1></div>
+            <p class="pda-muted">Usa tu correo de operario y el PIN de esta nave.</p>
+            <form data-pda-login-form>
+                <label for="pda-email">Correo de operario</label>
+                <input id="pda-email" type="email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+                <label for="pda-pin">PIN personal</label>
+                <input id="pda-pin" type="password" name="pin" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="current-password" required>
+                <button class="pda-button pda-button--primary" type="submit">Entrar</button>
+            </form>
+            <p class="pda-help">Si este terminal aún no está registrado, avisa a Administración.</p>
+        </section>
+
+        <section data-pda-work-panel hidden>
+            <aside class="pda-identity" aria-label="Sesión operativa">
+                <div><strong data-pda-operator></strong><span data-pda-scope></span></div>
+                <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-signout>Salir</button>
+            </aside>
+
+            <section data-pda-queue>
+                <div class="pda-heading pda-section-heading">
+                    <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
+                </div>
+                <div class="pda-list" data-pda-tasks></div>
+                <nav aria-label="Páginas de tareas" class="pda-pagination" data-pda-pager hidden>
+                    <button type="button" class="pda-button pda-button--secondary" data-pda-prev>Anterior</button>
+                    <span data-pda-page-label></span>
+                    <button type="button" class="pda-button pda-button--secondary" data-pda-next>Siguiente</button>
+                </nav>
+            </section>
+
+            <section class="pda-task" data-pda-detail hidden>
+                <div class="pda-task-nav">
+                    <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-back>Volver a tareas</button>
+                    <span class="pda-tag" data-pda-task-state></span>
+                    <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-refresh-task>Actualizar</button>
+                </div>
+                <div class="pda-card">
+                    <div class="pda-heading"><span class="pda-eyebrow" data-pda-reference></span><h1 tabindex="-1" data-pda-task-heading>Siguiente instrucción</h1></div>
+                    <p class="pda-help" data-pda-progress></p>
+                    <p class="pda-instruction" data-pda-instruction></p>
+                    <dl class="pda-facts" data-pda-facts hidden>
+                        <div data-pda-article-block hidden><dt>Artículo</dt><dd><strong data-pda-article></strong><span data-pda-description></span></dd></div>
+                        <div data-pda-quantity-block hidden><dt>Cantidad solicitada</dt><dd class="pda-quantity" data-pda-quantity></dd></div>
+                        <div data-pda-location-block hidden><dt>Ubicación y lote</dt><dd data-pda-locations></dd></div>
+                    </dl>
+                    <p class="pda-help" data-pda-assignment></p>
+                </div>
+
+                <div class="pda-actions" data-pda-actions>
+                    <button type="button" class="pda-button pda-button--primary" data-pda-primary hidden></button>
+
+                    <form class="pda-card pda-form" data-pda-step-form hidden>
+                        <label for="pda-code">Código <span class="pda-muted">(opcional)</span></label>
+                        <input id="pda-code" name="code" type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-scan aria-describedby="pda-scan-status">
+                        <p id="pda-scan-status" class="pda-help" data-pda-scan-status role="status">Escanea o escribe el código del paso.</p>
+                        <div data-pda-evidence-panel hidden>
+                            <label for="pda-evidence">Comprobante de origen</label>
+                            <select id="pda-evidence" name="evidence"></select>
+                            <p class="pda-help" data-pda-evidence-help></p>
+                        </div>
+                        <button class="pda-button pda-button--primary" type="submit" data-pda-confirm>Confirmar paso</button>
+                    </form>
+
+                    <details class="pda-card pda-exception" data-pda-incident hidden>
+                        <summary>Comunicar incidencia</summary>
+                        <form class="pda-form" data-pda-incident-form>
+                            <label for="pda-reason">Motivo</label>
+                            <textarea id="pda-reason" name="reason" maxlength="1000" rows="3" required></textarea>
+                            <button class="pda-button pda-button--alert" type="submit">Registrar incidencia</button>
+                        </form>
+                    </details>
+                </div>
+            </section>
+        </section>
+        <noscript>Activa JavaScript para usar el terminal.</noscript>
+    </main>
+</div>
+</body>
+</html>

@@ -89,3 +89,13 @@ Pendientes para el encargo de integración: U04.3–U04.5 verificadas, navegaci�
 > DEC-003. Principal GPT-6.2 Sol alto. Distribuye consultas, permisos y reglas al carril técnico, vista al carril de interfaz y volumen, permisos y concurrencia al de pruebas, en worktrees separados y con un único responsable de integrar y desplegar. Alcance exclusivo U04.6. Primera acción: verificar que U04.3, U04.4 y U04.5 estén cerradas, cotejar su main con Forge, leer este informe de la rama codex/ubika-u04-6-hilo3 y comparar el contrato de lectura publicado contra la base vigente. Reutiliza el panel y sus pruebas. Cierra la asignación y el recorrido con dos terminales solo con encargo autorizado y con evidencias. No adelantes U05.
 
 Madrid: 15/12/2026 18:00. Administración / TRABAJO.
+
+## Control 4 · Candidata de integración · Administración / TRABAJO
+
+DEC-001. Recuperado 89cf7ea limpio en el worktree de Hilo 3. GitHub main ac1b7dc y Forge 85874659 cotejados directamente. U04.3 cerrada. U04.4 consta como preparación publicada; U04.5 queda en Hilo 1. Avance acreditado 23/91. Conservar también los registros de main. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin verificación propia.
+
+DEC-002. Publicar candidata funcional en la rama existente y registrar resultados. Reserva de puertos 18446 y 33446 para el laboratorio de U04.6. Primera acción: integrar navegación y comandos de Administración reutilizando las barreras del motor, y contrastar las fuentes de capacidad y distancia. Promoción condicionada a los cierres de U04.4 y U04.5 y a una ventana exclusiva. Saldo no visible.
+
+DEC-003. Principal GPT-6.2 Sol alto. Consultas, comandos y unión en el worktree de Hilo 3. Vista y pruebas en carriles aislados. El relevo DEC-001/002/003 anterior conserva el protocolo para continuar desde CASA o TRABAJO. Este control fija el punto de partida sobre ac1b7dc, sin incorporar código de las entregas pendientes.
+
+Madrid: 16/12/2026 06:11.

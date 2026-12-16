@@ -1,8 +1,8 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-## Avance vigente · U04.1 · 15/12/2026
+## Avance vigente · U04.2 · 15/12/2026
 
-21/91 tareas cerradas (23,08 %), U04 1/6. Motor de tareas desplegado y verificado en main 8ab542f, Forge 85864844. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.2 requiere un encargo explícito. [Informe vivo y evidencias](docs/research/UBIKA_U04_1_TAREAS_OPERATIVAS.md).
+22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
 
 ## Control histórico 9 · 13/12/2026 08:54 Madrid · Almacén / CASA
 
@@ -84,7 +84,7 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## Estado y evidencias de cierre de U00
 
-**Avance de las tareas principales** · 21 de 91 completadas (23,08 %) y 70 pendientes. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
+**Avance de las tareas principales** · 22 de 91 completadas (24,18 %) y 69 pendientes. El mantenimiento se controla aparte. Las tareas tienen tamaños diferentes y este recuento no mide el porcentaje de esfuerzo consumido.
 
 | Código | Estado registrado | Evidencia y límite |
 |---|---|---|
@@ -211,7 +211,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Resultado:** el operario recibe una instrucción concreta y el sistema controla su ejecución.
 
 - [x] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
-- [ ] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
+- [x] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
 - [ ] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
 - [ ] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
 - [ ] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
