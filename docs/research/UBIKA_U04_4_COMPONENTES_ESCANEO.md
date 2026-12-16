@@ -86,3 +86,14 @@ DEC-001. Checkout principal TRABAJO en 39d4212 con seis cambios versionados y de
 Recuperados módulos, demo y pruebas de 1051406. El terminal usa un único manejador Enter en el campo. La cámara y el teclado pasan por el adaptador y el evento pda:scan entrega detail.raw al terminal. Mantiene el foco de lectura, impide que una ráfaga de lector active el botón de confirmación y reinicia deduplicación entre pasos. La cámara se detiene al salir, cambiar de tarea o enviar una acción. Se conserva el comando explícito de U04.3 y su autorización. La confirmación elimina envolturas de transporte Code 39/AIM de códigos simples, conserva GS1 crudo y mantiene el máximo de 120 caracteres de la API. Compatibilidad semántica y validación de lote, ubicación y stock pertenecen a U04.5.
 
 Node 26/26, Vite 76 módulos. Primera acción exacta. Ejecutar regresiones y suite completa en SQLite y MySQL aislados, comprobar el terminal real en escritorio y móvil. Puerto visual propio 18144 para distinguirlo del laboratorio de HILO 4. Ventana exclusiva HILO 2, avance acreditado 23/91.
+
+
+## 16/12/2026 · Relevo preventivo DEC-002 · HILO 2
+
+Candidata 30636e4 publicada y contrato comunicado directamente a HILO 1. GitHub main ac1b7dc y Forge 85874659. Node 26/26, Vite 76 módulos. SQLite general y prueba visual en laboratorio. MySQL 8.4.13 propio en 127.0.0.1:33448, esquema wms_u044_h2. Primer bootstrap MySQL coincidió con la generación del caché local de servicios y se reintenta con caché exclusivo. Puerto 33327 corresponde a HILO 1. Worktree U04.4 sin .env. Destino visual 127.0.0.4:18144, aislado también por origen de cookies. Dependencias de Composer del lock idéntico reutilizadas en lectura. Cifra de créditos no expuesta, ventana de cinco horas con 12 % disponible en la consulta preventiva. Avance acreditado 23/91.
+
+> DEC-001. Identifica ADMIN/ALMACÉN y CASA/TRABAJO, busca el relevo más reciente, coteja GitHub y Forge, preserva el trabajo local ajeno y utiliza el worktree de la rama codex/ubika-u04-4-integracion.
+>
+> DEC-002. Guarda y publica avances parciales solo en desarrollo. Actualiza informe, registro, memoria y expediente compartido antes de las pruebas, después de cada bloque y antes de promover. Con límite visible prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 %. Consulta resultados ya producidos antes de repetir operaciones. Registra adquisición y liberación de la ventana.
+>
+> DEC-003. GPT-6.2 Sol/alto. Primera acción exacta: recuperar el resultado de SQLite, MySQL y el recorrido visual de esta candidata. Sigue los criterios del maestro y promueve U04.4 únicamente con la evidencia técnica requerida. Comunica de inmediato el nuevo SHA a HILO 1. Mantén pendientes los ensayos físicos y U04.5 fuera de este encargo.
