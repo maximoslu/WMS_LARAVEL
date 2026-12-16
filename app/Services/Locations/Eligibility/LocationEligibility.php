@@ -69,7 +69,7 @@ final class LocationEligibility
         }
 
         $warehouse = $this->warehouse($clientId, $warehouseId, true);
-        $location = $warehouse?->locations()->whereKey($locationId)->lockForUpdate()->first();
+        $location = $warehouse === null ? null : (new LocationCapacityLock)->acquire([$locationId], $warehouse->id)->first();
 
         return $location === null
             ? $this->outsideScope()
@@ -174,6 +174,14 @@ final class LocationEligibility
 
         $limits = $profile->limits->dimensions();
         if ($profile->requiresDimensions || array_filter($limits) !== []) {
+            if ($profile->orientation !== null && $load->orientation === null) {
+                return $this->decision('review', 'orientation_missing', 'Falta acreditar la orientación de carga.');
+            }
+
+            if ($profile->orientation !== null && $profile->orientation !== $load->orientation) {
+                return $this->decision('rejected', 'orientation_mismatch', 'La orientación de la carga es incompatible con el hueco.');
+            }
+
             foreach ($load->dimensions() as $axis => $size) {
                 if ($limits[$axis] === null || $size === null) {
                     return $this->decision('review', 'dimension_missing', 'Faltan dimensiones completas de hueco y carga en la orientación acreditada.', $axis);

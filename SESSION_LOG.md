@@ -7642,3 +7642,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 - 16/12/2026 09:18 Madrid, Administración/TRABAJO, HILO 3: candidata técnica U05.4 en `3fac33d`, SQLite y MySQL 20/70 cada uno, carrera MySQL con espera de fila observada y un único cupo ocupado, Pint y diff conformes. Laboratorio propio detenido. Sin promoción, U05.4 pendiente. Siguiente acción: acreditar la matriz física con Almacén y coordinar contrato de escritura con U05.3/U05.5.
 
 - 16/12/2026 09:47 Madrid, HILO 3, Administración/TRABAJO: control de consolidación U05.4 desde candidata a345880, main 79c56da y Forge 85932531 cotejado. Avance 27/91. Rama existente; persistencia, configuración y validaciones pendientes.
+
+- 16/12/2026 09:53 Madrid, TRABAJO, HILO 3: consolidación candidata U05.4 con migración opcional, acreditación y simulación administrativa, bloqueo común y catálogo de escritores. Validación sintética y suite general pendientes.

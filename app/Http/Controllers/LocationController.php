@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateLocationRequest;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\LocationCatalogService;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Locations\LocationPurgeService;
@@ -88,9 +89,10 @@ class LocationController extends Controller
             ->with('status', 'Ubicacion creada correctamente.');
     }
 
-    public function edit(Request $request, Location $location): View
+    public function edit(Request $request, Location $location, LocationAccreditation $accreditation): View
     {
         return view('locations.edit', [
+            'canConfigureCapacity' => $accreditation->canConfigure($request->user(), $location->warehouse),
             'location' => $location,
             'warehouses' => $this->warehouseOptions(),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),

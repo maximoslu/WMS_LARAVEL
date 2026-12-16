@@ -3,12 +3,12 @@
 use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\StockPallet;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationEligibility;
 use App\Services\Locations\Eligibility\LocationMeasures;
-use App\Services\Locations\Eligibility\LocationProfile;
-use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
@@ -26,11 +26,9 @@ set_exception_handler(static function (Throwable $exception): never {
 $service = new LocationEligibility;
 $stock = new RecordedLocationStock;
 $load = new LocationMeasures(['product_units' => 1]);
-$profile = static fn (Location $location, bool $currentRead): LocationProfile => new LocationProfile(
-    'rack', LocationUse::Available, $load,
-    new LocationMeasures(['product_units' => $stock->positiveProductUnits($location, $currentRead)]),
-    familyCodes: ['F1'],
-);
+$profile = app(LocationAccreditation::class)->reader(static fn (Location $location, bool $currentRead): LocationMeasures => new LocationMeasures(
+    ['product_units' => $stock->positiveProductUnits($location, $currentRead)],
+));
 
 if (($argv[1] ?? null) === 'contender') {
     [, , $clientId, $warehouseId, $locationId] = $argv;
@@ -53,6 +51,17 @@ $client = Client::factory()->create();
 $warehouse = Warehouse::factory()->for($client)->create();
 $location = Location::factory()->for($warehouse)->create();
 $item = Item::factory()->for($client)->create();
+$verified = static fn (mixed $value): array => ['status' => 'accredited', 'value' => $value];
+LocationCapacitySetting::query()->create([
+    'location_id' => $location->id,
+    'version' => 1,
+    'facts' => [
+        'type' => $verified('rack'), 'use' => $verified('available'), 'families' => $verified(['F1']),
+        'product_units' => $verified(1), 'logistic_units' => ['status' => 'not_applicable'],
+        'weight_g' => ['status' => 'not_applicable'], 'volume_cm3' => ['status' => 'not_applicable'],
+        'dimensions' => ['status' => 'not_applicable'],
+    ],
+]);
 
 $worker = new Process([
     PHP_BINARY, __FILE__, 'contender', (string) $client->id, (string) $warehouse->id, (string) $location->id,

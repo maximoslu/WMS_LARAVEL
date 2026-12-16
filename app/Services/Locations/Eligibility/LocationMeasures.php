@@ -14,6 +14,7 @@ final readonly class LocationMeasures
         public ?int $lengthMm = null,
         public ?int $widthMm = null,
         public ?int $heightMm = null,
+        public ?string $orientation = null,
     ) {
         foreach ($amounts as $unit => $amount) {
             if (! in_array($unit, ['product_units', 'logistic_units', 'weight_g', 'volume_cm3'], true)

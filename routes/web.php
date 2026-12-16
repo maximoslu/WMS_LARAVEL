@@ -22,6 +22,7 @@ use App\Http\Controllers\GoogleCalendarOAuthController;
 use App\Http\Controllers\InboundNoticeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
+use App\Http\Controllers\LocationCapacityController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
@@ -357,6 +358,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/ubicaciones/{location}/editar', [LocationController::class, 'edit'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('locations.edit');
+    Route::get('/ubicaciones/{location}/capacidad', [LocationCapacityController::class, 'edit'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('locations.capacity.edit');
+    Route::put('/ubicaciones/{location}/capacidad', [LocationCapacityController::class, 'update'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('locations.capacity.update');
     Route::put('/ubicaciones/{location}', [LocationController::class, 'update'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('locations.update');

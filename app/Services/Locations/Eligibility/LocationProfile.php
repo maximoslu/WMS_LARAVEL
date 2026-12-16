@@ -19,5 +19,6 @@ final readonly class LocationProfile
         public ?array $familyCodes = null,
         public bool $anyFamily = false,
         public bool $requiresDimensions = false,
+        public ?string $orientation = null,
     ) {}
 }
