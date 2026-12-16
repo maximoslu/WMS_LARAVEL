@@ -489,3 +489,5 @@ Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El
 Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de casos de retención reutilizan UUID y servicios U04/U05.3. Candidata `cff24e9`, SQLite y MySQL focales 21/643, carrera 1/9, Node 44. Primera acción: verificar saldo tras autorización y completar los controles de ventana y candidata final. Avance 28/91. [Registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
 
 - HILO 3, 16/12/2026 14:18 Madrid: U05.4 cruza U05.2 y U05.3 sobre 5f85a0a. Contrato separa saldo, disponibilidad y ocupación. [Matriz física para Almacén](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md).
+
+- U05.4 sobre U05.2/U05.3, 16/12/2026 14:31 Madrid. Candidata lista en rama, código `ac6330c`, base main `5f85a0a` / Forge `85939083`. SQLite general 1.216/9.803, foco 43/438 en SQLite y MySQL, carrera y Chrome. [Informe](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md) · [Matriz física](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md). Falta acreditación física, aceptación y ventana de Dirección. Avance 29/91.
