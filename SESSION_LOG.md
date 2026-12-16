@@ -7707,3 +7707,7 @@ Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El termin
 - 16/12/2026 14:24 Madrid, HILO 3: foco integrado 43/438 SQLite y MySQL; carrera de última plaza, migración limpia/aditiva, Chrome administrativo, Vite 80, Pint y diff acreditados. SQLite general en curso. Laboratorios MySQL y web detenidos.
 
 - 16/12/2026 14:31 Madrid, HILO 3, Administración/TRABAJO: U05.4 apta técnicamente en rama sobre 5f85a0a y Forge 85939083. Laravel SQLite general 1.216/9.803 en el árbol ac6330c, foco integrado 43/438 por motor, migraciones, carrera y ficha visual comprobadas. Pendientes las mediciones de Almacén, la conformidad de Administración sobre datos reales y ventana autorizada. Avance 29/91.
+
+- 16/12/2026 15:55 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 en codex/ubika-u05-4-release-hilo3. Foco 37/203 por motor, migración limpia/aditiva, Chrome, Vite 80, Pint y diff conformes. SQLite general en curso.
+
+- 16/12/2026 16:03 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 validada sobre árbol 6b4e2b9. SQLite general 1.217/9.825, foco 37/203 en cada motor, migraciones, Chrome, build, Pint y diff. Candidata original intacta. Pendiente ventana administrativa de Dirección y validación física de Almacén.

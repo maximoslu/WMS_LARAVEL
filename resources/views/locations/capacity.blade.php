@@ -15,9 +15,13 @@
         <section class="surface-card compact-card">
             <div class="wms-list-title-row">
                 <h2 class="ops-page-title">{{ $locationLabel }}</h2>
-                <a class="button-secondary compact-button" href="{{ route('locations.edit', $location) }}">Volver a la ubicación</a>
+                <div>
+                    <a class="button-secondary compact-button" href="{{ route('locations.capacity.edit', [$location, 'ficha' => 'almacen']) }}">Ficha imprimible para Almacén</a>
+                    <a class="button-secondary compact-button" href="{{ route('locations.edit', $location) }}">Volver a la ubicación</a>
+                </div>
             </div>
             <p>Código {{ $location->code }} · {{ $location->active && $location->warehouse->active ? 'Activa' : 'Inactiva' }}</p>
+            <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong> · Activación operativa inactiva</p>
             @if (session('status'))
                 <p class="alert alert-success" role="status">{{ session('status') }}</p>
             @endif

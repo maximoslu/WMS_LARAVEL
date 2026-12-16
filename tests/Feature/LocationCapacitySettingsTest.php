@@ -113,6 +113,32 @@ class LocationCapacitySettingsTest extends TestCase
         self::assertSame(2, AuditLog::query()->where('event', 'location_capacity_updated')->count());
     }
 
+    public function test_printable_warehouse_sheet_reuses_scope_and_leaves_unknown_values_blank(): void
+    {
+        $url = route('locations.capacity.edit', [$this->location, 'ficha' => 'almacen']);
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($this->user(Role::ALMACEN))->get($url)->assertForbidden();
+        $this->actingAs($this->user(Role::ADMINISTRACION))->get($url)->assertNotFound();
+
+        $this->actingAs($this->admin)->get($url)
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Nicaragua 8 - Calle 7')->assertSee('Perfil pendiente')
+            ->assertSee('<td data-field="weight_g"></td>', false)
+            ->assertDontSee('Guardar acreditaciones');
+        $this->assertDatabaseCount('location_capacity_settings', 0);
+
+        $facts = array_replace($this->facts(), ['weight_g' => $this->fact(0)]);
+        $this->store($facts)->assertSessionHasNoErrors();
+        $this->get($url)->assertOk()->assertSee('Perfil acreditado')
+            ->assertSee('Activación operativa inactiva')
+            ->assertSee('<td data-field="weight_g">0</td>', false)
+            ->assertSee('Ficha de ensayo');
+        $this->assertDatabaseHas('location_capacity_settings', ['location_id' => $this->location->id, 'version' => 1]);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_accreditation_requires_evidence_and_all_dimension_axes(): void
     {
         $facts = $this->facts();

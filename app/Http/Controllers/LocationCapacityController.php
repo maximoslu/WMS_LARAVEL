@@ -16,6 +16,7 @@ use App\Services\Locations\LocationCatalogService;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -25,12 +26,32 @@ final class LocationCapacityController extends Controller
 {
     public function __construct(private readonly LocationAccreditation $accreditation) {}
 
-    public function edit(Request $request, Location $location, LocationCatalogService $catalog, LocationEligibility $eligibility): View
+    public function edit(Request $request, Location $location, LocationCatalogService $catalog, LocationEligibility $eligibility): View|Response
     {
         $location->loadMissing('warehouse');
         abort_unless($this->accreditation->canConfigure($request->user(), $location->warehouse), 404);
 
         $setting = $this->accreditation->settings($location);
+        $facts = $setting?->facts ?? [];
+        $profileAccredited = collect(LocationAccreditation::FIELDS)->keys()->every(
+            fn (string $field): bool => in_array($facts[$field]['status'] ?? null, ['accredited', 'not_applicable'], true),
+        ) && collect(LocationAccreditation::MEASURES)->keys()->contains(
+            fn (string $field): bool => ($facts[$field]['status'] ?? null) === 'accredited',
+        );
+
+        $data = [
+            'location' => $location,
+            'locationLabel' => $location->fullDisplayLabel(),
+            'setting' => $setting,
+            'types' => $catalog->typeOptions(),
+            'profileAccredited' => $profileAccredited,
+        ];
+
+        if ($request->query('ficha') === 'almacen') {
+            return response()->view('locations.capacity-sheet', $data)
+                ->header('Cache-Control', 'private, no-store');
+        }
+
         $preview = null;
         $input = [];
         if ($request->has('preview')) {
@@ -63,11 +84,7 @@ final class LocationCapacityController extends Controller
             )[$location->id];
         }
 
-        return view('locations.capacity', [
-            'location' => $location,
-            'locationLabel' => $location->fullDisplayLabel(),
-            'setting' => $setting,
-            'types' => $catalog->typeOptions(),
+        return view('locations.capacity', $data + [
             'preview' => $preview,
             'previewInput' => $input,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
