@@ -17,7 +17,7 @@
                 <ol>
                     @forelse ($candidates as $candidate)
                         <li>
-                            {{ $candidate['batch']->lot }} · {{ $candidate['batch']->pickingLocationLabel() ?? 'Sin ubicación' }}
+                            {{ $candidate['batch']->lot }} · {{ $candidate['batch']->fullLocationLabel() ?? 'Sin ubicación' }}
                             · {{ $candidate['capacity']['units'] }} uds disponibles
                             · {{ $candidate['capacity']['pallets'] }} palés de {{ $candidate['batch']->units_per_pallet }} uds y {{ count($candidate['capacity']['peaks']) }} picos
                             <x-shelf-life :dates="$candidate['batch']->shelf_life" />

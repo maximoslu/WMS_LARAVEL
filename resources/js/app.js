@@ -223,7 +223,7 @@ const renderVariantPreview = (item, quantity = null) => {
         ? `<span>${escapeHtml(formatRequestedQuantity(item, quantity))}</span>`
         : '';
     const lotMarkup = item.order_demand ? '' : item.lot ? `<span>Lote ${escapeHtml(item.lot)}</span>` : '<span>NO LOTE</span>';
-    const locationMarkup = item.location_text ? `<span>Ubicación ${escapeHtml(item.location_text)}</span>` : '';
+    const locationMarkup = item.location_label ? `<span>${escapeHtml(item.location_label)}</span>` : '';
     const availability = item.line_type === 'peak'
         ? `Pico ${escapeHtml(item.stock_peak_index ?? '')} · ${escapeHtml(formatVariantUnits(item))}`
         : item.available_pallets
@@ -263,7 +263,7 @@ const renderVariantAutocompleteOption = (item) => {
         item.lot ? `Lote ${item.lot}` : 'NO LOTE',
         formatVariantUnits(item),
         item.available_peaks ? `${formatNumber.format(item.available_peaks)} picos` : null,
-        item.location_text ? `Ubicación ${item.location_text}` : null,
+        item.location_label,
     ].filter(Boolean).join(' · ');
 
     return `
@@ -907,7 +907,7 @@ const setupMerchandiseRequestBuilder = () => {
             const palletValue = line.line_type === 'pallet' || usesUnits ? line.selected_quantity : 0;
             const editableMainQuantity = line.line_type === 'pallet' || usesUnits;
             const peakValue = line.line_type === 'peak' ? line.selected_quantity : 0;
-            const location = line.location_text ? ` · Ubicación ${line.location_text}` : '';
+            const location = line.location_label ? ` · ${line.location_label}` : '';
             const destinationLocation = line.destination_location ?? '';
             const requiredUnits = line.required_units ?? '';
             const requiredUnitsMarkup = allowRequiredUnits ? `
@@ -1236,7 +1236,7 @@ const setupGoodsDispatchBuilder = () => {
                 <div class="wms-line-card-meta">
                     <span>${escapeHtml(formatVariantUnits(line))}</span>
                     <span>${escapeHtml(line.lot ? `Lote ${line.lot}` : 'NO LOTE')}</span>
-                    ${line.location_text ? `<span>Ubicación ${escapeHtml(line.location_text)}</span>` : ''}
+                    ${line.location_label ? `<span>${escapeHtml(line.location_label)}</span>` : ''}
                 </div>
                 <div class="wms-line-editor-actions">
                     <label class="auth-field">

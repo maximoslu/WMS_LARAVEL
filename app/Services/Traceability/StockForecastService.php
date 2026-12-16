@@ -6,6 +6,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
+use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Services\Stock\StockAvailability;
@@ -26,7 +27,9 @@ class StockForecastService
         $availableQuery = StockPallet::query()
             ->where('client_id', $item->client_id)
             ->where('item_id', $item->id)
-            ->where('active', true);
+            ->where('active', true)
+            ->where(fn ($query) => $query->whereNull('blocked_reason')
+                ->orWhere('blocked_reason', 'not like', ReceiptQuarantineCase::BATCH_MARKER.'%'));
 
         if (! $includeBlocked) {
             $availableQuery->where('status', '!=', StockPallet::STATUS_BLOCKED)

@@ -342,11 +342,11 @@
                     }
 
                     $servedPickingLocationSummaries = collect($lineFulfillment['served_picking_locations'] ?? []);
-                    $currentPickingLocationSummaries = $dispatchLine?->pickingLocationSummaries() ?? collect();
+                    $currentPickingLocationSummaries = $dispatchLine?->pickingLocationSummaries(fullLocation: true) ?? collect();
                     $pickingLocationSummaries = $servedPickingLocationSummaries->concat($currentPickingLocationSummaries)->values();
                     if ($pickingLocationSummaries->isEmpty() && $line->stockPallet !== null) {
                         $pickingLocationSummaries = collect([[
-                            'location' => $line->stockPallet->pickingLocationLabel() ?? 'Sin ubicación registrada',
+                            'location' => $line->stockPallet->fullLocationLabel() ?? 'Sin ubicación registrada',
                             'quantity' => null,
                         ]]);
                     }
@@ -462,7 +462,7 @@
                                         $selectedPeakUnitsTotal = collect($allocation->selected_peaks ?? [])->sum(fn ($peak) => (int) ($peak['units'] ?? 0));
                                         $manualPartialUnits = max(0, (int) ($allocation->loaded_partial_units ?? 0) - $selectedPeakUnitsTotal);
                                         $allocationLocationText = trim((string) ($allocation->location_text ?? ''));
-                                        $pickingLocationLabel = $selectedStockPallet?->pickingLocationLabel()
+                                        $pickingLocationLabel = $selectedStockPallet?->fullLocationLabel()
                                             ?? ($allocationLocationText !== '' ? $allocationLocationText : null);
                                         $allocationUnitsPerPallet = max(0, (int) ($allocation->units_per_pallet ?? $selectedStockPallet?->units_per_pallet ?? 0));
                                         $allocationLoadedPallets = max(0, (int) old('lines.'.$lineKey.'.allocations.'.$allocationIndex.'.loaded_pallets', $allocation->loaded_pallets ?? 0));
@@ -498,8 +498,8 @@
                                                             ->filter(fn ($peakUnits) => $peakUnits > 0)
                                                             ->values();
                                                     @endphp
-                                                    <option value="{{ $stockOption->id }}" data-serial-tracked="{{ (int) $stockOption->serial_tracked }}" data-picking-location="{{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}" @selected((int) $selectedStockPalletId === (int) $stockOption->id)>
-                                                        Lote: {{ $stockOption->lot ?: 'NO LOTE' }} · Ubicación: {{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }} · Uds/pallet reales: {{ number_format((int) $stockOption->units_per_pallet, 0, ',', '.') }} · Stock: {{ number_format((int) $stockOption->full_pallets, 0, ',', '.') }} pallets · Picos: {{ $stockPeaks->isNotEmpty() ? $stockPeaks->implode(', ') : '0' }} · {{ number_format((int) $stockOption->quantity_units, 0, ',', '.') }} uds
+                                                    <option value="{{ $stockOption->id }}" data-serial-tracked="{{ (int) $stockOption->serial_tracked }}" data-picking-location="{{ $stockOption->fullLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}" @selected((int) $selectedStockPalletId === (int) $stockOption->id)>
+                                                        Lote: {{ $stockOption->lot ?: 'NO LOTE' }} · Ubicación: {{ $stockOption->fullLocationLabel() ?? 'Sin ubicación registrada' }} · Uds/pallet reales: {{ number_format((int) $stockOption->units_per_pallet, 0, ',', '.') }} · Stock: {{ number_format((int) $stockOption->full_pallets, 0, ',', '.') }} pallets · Picos: {{ $stockPeaks->isNotEmpty() ? $stockPeaks->implode(', ') : '0' }} · {{ number_format((int) $stockOption->quantity_units, 0, ',', '.') }} uds
                                                         @foreach (\App\Support\Stock\ShelfLife::labels($stockOption->shelf_life) as $label => $date) · {{ $label }} {{ $date }} @endforeach
                                                     </option>
                                                 @endforeach
@@ -580,8 +580,8 @@
                                                             ->filter(fn ($peakUnits) => $peakUnits > 0)
                                                             ->values();
                                                     @endphp
-                                                    <option value="{{ $stockOption->id }}" data-serial-tracked="{{ (int) $stockOption->serial_tracked }}" data-picking-location="{{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}">
-                                                        Lote: {{ $stockOption->lot ?: 'NO LOTE' }} · Ubicación: {{ $stockOption->pickingLocationLabel() ?? 'Sin ubicación registrada' }} · Uds/pallet reales: {{ number_format((int) $stockOption->units_per_pallet, 0, ',', '.') }} · Stock: {{ number_format((int) $stockOption->full_pallets, 0, ',', '.') }} pallets · Picos: {{ $stockPeaks->isNotEmpty() ? $stockPeaks->implode(', ') : '0' }} · {{ number_format((int) $stockOption->quantity_units, 0, ',', '.') }} uds
+                                                    <option value="{{ $stockOption->id }}" data-serial-tracked="{{ (int) $stockOption->serial_tracked }}" data-picking-location="{{ $stockOption->fullLocationLabel() ?? 'Sin ubicación registrada' }}" data-units-per-pallet="{{ max(0, (int) $stockOption->units_per_pallet) }}">
+                                                        Lote: {{ $stockOption->lot ?: 'NO LOTE' }} · Ubicación: {{ $stockOption->fullLocationLabel() ?? 'Sin ubicación registrada' }} · Uds/pallet reales: {{ number_format((int) $stockOption->units_per_pallet, 0, ',', '.') }} · Stock: {{ number_format((int) $stockOption->full_pallets, 0, ',', '.') }} pallets · Picos: {{ $stockPeaks->isNotEmpty() ? $stockPeaks->implode(', ') : '0' }} · {{ number_format((int) $stockOption->quantity_units, 0, ',', '.') }} uds
                                                         @foreach (\App\Support\Stock\ShelfLife::labels($stockOption->shelf_life) as $label => $date) · {{ $label }} {{ $date }} @endforeach
                                                     </option>
                                                 @endforeach

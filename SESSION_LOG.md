@@ -1,5 +1,17 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 10:18 Madrid · U05.3 · Candidata verificada · HILO 4
+
+SQLite general 1.176/9.465 sobre el código funcional; foco final de SQLite y MySQL 6/200 por motor en `a47c06b`, evidencia privada PDF y PNG. Concurrencia, actualización MySQL, Vite 78, Pint y diff acreditados. Main 79c56da y Forge 85932531 en el último cotejo. Pendiente relevo de Hilo 1. [Informe](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
+## 16/12/2026 10:10 Madrid · U05.3 · MySQL, concurrencia y actualización · HILO 4
+
+Candidata publicada en `da48b05`. MySQL aislado 6/189, tres conexiones en espera y una sola reserva tras una liberación auditada. Instalación aditiva conservó entrada aplicada y 15 unidades históricas. Vite 78, Pint y diff conformes. GitHub main 79c56da y Forge 85932531 cotejados directamente. Hilo 2 recibió contrato definitivo y espera despliegue. Hilo 1 conserva la primera ventana. [Estado y resultados](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
+## 16/12/2026 10:00 Madrid · U05.3 · Implementación y preparación de pruebas · HILO 4
+
+Registro, evidencia privada, retención por línea, movimiento de entrada y liberación auditada implementados en la candidata. El disponible comercial y la previsión excluyen la retención. Vite 78 módulos. Pruebas en curso o pendientes con laboratorio MySQL 33553 y SQLite en memoria. HILO 1 conserva la primera ventana. Main 79c56da, Forge 85932531 acreditado y avance formal 27/91. [Estado y reanudación](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
 ## 16/12/2026 09:28 Madrid · U05.1 · Control 3 · HILO 1
 
 U05.1: actualización MySQL desde el esquema previo con albarán histórico de 15 unidades, enlace nulo y saldo conservados. Chrome verificó 100 previstas, 105 recibidas, 0 pendientes, 5 de exceso y 60 admitidas antes de la autorización, junto a albaranes, tamaño 390 px y edición de filas. La prueba MySQL de booking esperaba BK-000001 en un esquema reutilizado que ya había avanzado la secuencia. Se repite en esquema aislado. El reintento externo recupera el aviso aunque cambie la cita. La lectura actual bajo bloqueo conserva unicidad concurrente, con 2 pruebas/19 aserciones. Se volverán a contrastar las suites en el SHA actualizado.
@@ -7657,3 +7669,17 @@ Administración / TRABAJO. Base GitHub/Forge 79c56da / 85932531. Rama codex/ubik
 ## 16/12/2026 · U05.2 candidata validada · HILO 2
 
 Administración / TRABAJO. Código `631a2f0` en `codex/ubika-u05-2-hilo2`, base main `79c56da` / Forge `85932531`. SQLite general 1.175/9.454, MySQL focal 18/504, carrera MySQL 1/9, Node 44, Chrome, Vite 80, Pint y diff conformes. Caso PDA 105 recibidas, 60 admitidas y 5 en exceso sin contabilizar. U05.2 permanece abierta, avance 27/91. Primera acción: verificar el relevo de HILO 1 y la acreditación U05.3, conectar el circuito de retención y ejecutar la prueba conjunta con el SHA final. [Informe U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+16/12/2026 · Hilo 4 · U05.3. Contrato previo publicado sobre 79c56da y Forge 85932531 acreditado. [Registro](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
+## 16/12/2026 09:49 Madrid · Ubicaciones completas · HILO 1 · Inicio
+
+Administración / TRABAJO. Principal 39d4212 con seis cambios registrados y otros pendientes preservados. CASA sin acceso. GitHub main 79c56da y Forge 85932531 Deployed cotejados directamente. Worktree codex/ubicaciones-completas-hilo1 sobre 79c56da. U05.1 cerrada, avance 27/91. Laboratorio propio MySQL 33329 y entorno visual 8959. El selector de pedidos y el detalle de Stock leen texto o código corto. Primera acción: reproducir el resultado con dos naves y consolidar su presentación.
+
+
+## 16/12/2026 09:54 Madrid · Ubicaciones completas · HILO 1 · Contrato
+
+Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Location::fullDisplayLabel() y StockPallet::fullLocationLabel(), con relación nave/ubicación precargada. Selector JSON usa location_label. Primera acción: pruebas y pantallas comparadas con 79c56da. Main y Forge mantienen la base acreditada. Avance 27/91.
+
+## 16/12/2026 10:01 Madrid · Ubicaciones completas · HILO 1 · Validación visual
+
+Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.
