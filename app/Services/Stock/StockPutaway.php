@@ -61,7 +61,9 @@ final class StockPutaway
             'logistic_unit_id' => $unitId,
             'origin_location_id' => $movement->location_id,
         ];
-        $this->loadUnit($task, $row);
+        abort_unless($this->capacity->acquire([(int) $row->origin_location_id], $task->warehouse_id)->isNotEmpty(), 422,
+            'El movimiento debe identificar una ubicación de origen.');
+        $this->loadUnit($task, $row, currentRead: true);
         $step = $task->steps->sole();
         abort_unless($step->kind === 'physical' && $step->required && (int) $step->source_ref === (int) $movement->source_line_id, 422);
         DB::table('stock_putaways')->insert(['operational_task_id' => $task->id, ...((array) $row)]);
@@ -95,7 +97,7 @@ final class StockPutaway
         $this->verifyUnit($batch, $unit, $intent);
         $destinationId = $intent['destination_id'];
         $destination = $this->lockLocations($task, $row, $destinationId);
-        [$batch, $unit] = $this->loadUnit($task, $row);
+        [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->verifyUnit($batch, $unit, $intent);
         abort_if($row->held_location_id !== null, 409);
         $occupied = DB::table('stock_putaways')->where('held_location_id', $destinationId)->lockForUpdate()->first();
@@ -116,7 +118,6 @@ final class StockPutaway
     public function confirm(OperationalTask $task, User $actor, array $intent, string $key): int
     {
         $row = $this->row($task);
-        [$batch, $unit] = $this->loadUnit($task, $row);
         $destinationId = $intent['destination_id'];
         if ((int) $row->held_location_id !== $destinationId) {
             $this->invalid('Confirma el destino asignado a la instrucción física.');
@@ -125,10 +126,10 @@ final class StockPutaway
         if (($intent['location'] ?? null) !== $destination->code) {
             $this->invalid('El código leído no corresponde a la ubicación asignada.');
         }
-        [$batch, $unit] = $this->loadUnit($task, $row);
+        [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->checkCapacity($task, $unit, $destinationId);
         $batch = $this->relocation->lockForRelocation($batch->id, $destination);
-        [, $unit] = $this->loadUnit($task, $row);
+        [, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->verifyUnit($batch, $unit, $intent);
         $before = $this->movements->snapshot($batch);
         StockPallet::query()->whereKey($batch->id)->update([
@@ -154,7 +155,7 @@ final class StockPutaway
         $row = $this->row($task);
         abort_unless($row->held_location_id !== null && $row->transfer_id === null, 409);
         $this->lockLocations($task, $row, (int) $row->held_location_id);
-        [$batch, $unit] = $this->loadUnit($task, $row);
+        [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->verifyUnit($batch, $unit, $intent);
         if (($intent['location'] ?? null) !== $batch->location->code) {
             $this->invalid('Administración debe cotejar físicamente la mercancía en el origen.');
@@ -166,8 +167,8 @@ final class StockPutaway
     {
         $row = $this->row($task);
         abort_if($row->held_location_id !== null || $row->transfer_id !== null, 409, 'Primero concilia la instrucción física.');
-        [, $unit] = $this->loadUnit($task, $row);
         $this->lockLocations($task, $row, $destinationId);
+        [, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->checkCapacity($task, $unit, $destinationId);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['preferred_location_id' => $destinationId]);
         $this->audit->record('putaway_redirected', 'stock', 'Desvío de ubicación autorizado.', auditable: $task,
@@ -181,7 +182,7 @@ final class StockPutaway
         return DB::table('stock_putaways')->where('operational_task_id', $task->id)->firstOrFail();
     }
 
-    private function loadUnit(OperationalTask $task, object $row): array
+    private function loadUnit(OperationalTask $task, object $row, bool $currentRead = false): array
     {
         $receipt = GoodsReceipt::query()->where('client_id', $task->client_id)->findOrFail($task->source_id);
         $movement = InventoryMovement::query()->whereKey($row->receipt_movement_id)->where('client_id', $task->client_id)
@@ -201,6 +202,11 @@ final class StockPutaway
                 ->where('movement_type', InventoryMovement::RECEIPT)->exists()
             || LogisticUnit::query()->inStock()->where('stock_pallet_id', $batch->id)->count() !== 1) {
             $this->invalid('La partida debe corresponder a una unidad logística íntegra, admitida y todavía en el origen.');
+        }
+
+        $use = $this->accreditation->settings($batch->location, $currentRead)?->facts['use'] ?? [];
+        if (($use['status'] ?? null) === 'accredited' && ($use['value'] ?? null) === 'quarantine') {
+            $this->invalid('El origen pertenece al circuito de cuarentena.');
         }
 
         return [$batch, $unit];

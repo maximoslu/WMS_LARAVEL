@@ -491,3 +491,9 @@ Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de
 - HILO 3, 16/12/2026 14:18 Madrid: U05.4 cruza U05.2 y U05.3 sobre 5f85a0a. Contrato separa saldo, disponibilidad y ocupación. [Matriz física para Almacén](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md).
 
 - U05.4 sobre U05.2/U05.3, 16/12/2026 14:31 Madrid. Candidata lista en rama, código `ac6330c`, base main `5f85a0a` / Forge `85939083`. SQLite general 1.216/9.803, foco 43/438 en SQLite y MySQL, carrera y Chrome. [Informe](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md) · [Matriz física](../../docs/research/UBIKA_U05_4_MATRIZ_ALMACEN.md). Falta acreditación física, aceptación y ventana de Dirección. Avance 29/91.
+
+## 16/12/2026 · U05.5 candidata de laboratorio · HILO 2
+
+Administración / TRABAJO. Rama `codex/ubika-u05-5-hilo2` aislada sobre `827731c` de U05.4. Main `5f85a0a`, Forge `85939083` y avance 29/91. Ubicación íntegra desde una matrícula de una pieza, partida y RECEIPT admitido. Se asigna un destino de manera exclusiva antes de emitir la instrucción y se conserva la asignación ante incertidumbre física. El comprobante TRANSFER de delta cero y el recibo de tarea se confirman juntos. El expediente conserva el punto de acoplamiento con la barrera de HILO 1 y las obligaciones con HILO 3 y HILO 4. [Registro U05.5](../../docs/research/UBIKA_U05_5_UBICACION_HILO2.md).
+
+Primera acción tras autorización de Dirección. Desde CASA, aplicar DEC-001, cotejar la rama y Forge y consultar el contrato de HILO 1 en `2574a854`. Preparar una candidata conjunta con un solo traslado de stock para acreditar el perímetro y los ensayos físicos. Mantener el bloqueo de activación. Fraccionamiento pendiente.

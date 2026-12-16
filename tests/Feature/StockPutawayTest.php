@@ -6,6 +6,7 @@ use App\Models\InventoryMovement;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
+use App\Models\OperationalTaskStep;
 use App\Models\StockPallet;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskCommands;
@@ -37,6 +38,8 @@ class StockPutawayTest extends TestCase
         $reservation = app(StockReservations::class)->revise($order, $line->id, $a['batch']->id, 2, (string) Str::uuid(),
             $admin, logisticUnitId: $a['unit']->id, serials: ['01001', '01002']);
         $foreign = Location::factory()->for(Warehouse::factory())->create();
+        $quarantine = Location::factory()->for($origin->warehouse)->create(['code' => 'Q-1']);
+        PutawayFixture::capacity($quarantine, 2, 'quarantine');
 
         $scope = $a['task']->only(['client_id', 'warehouse_id']);
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
@@ -59,8 +62,10 @@ class StockPutawayTest extends TestCase
         $this->postJson($route, array_replace($aIntent, ['putaway' => $wrong]))->assertUnprocessable();
         $outOfScope = array_replace($a['intent'], ['destination_id' => $foreign->id]);
         $this->postJson($route, array_replace($aIntent, ['putaway' => $outOfScope]))->assertNotFound();
-        $this->getJson(route('pda.tasks.show', $aTask))->assertOk()->assertJsonPath('step.putaway.proposals.0.status', 'eligible')
-            ->assertJsonPath('step.putaway.proposals.1.status', 'review');
+        $proposals = $this->getJson(route('pda.tasks.show', $aTask))->assertOk()->json('step.putaway.proposals');
+        $this->assertSame('eligible', collect($proposals)->firstWhere('id', $destination->id)['status']);
+        $this->assertSame('review', collect($proposals)->firstWhere('id', $unknown->id)['status']);
+        $this->assertSame('quarantine', collect($proposals)->firstWhere('id', $quarantine->id)['reason']);
         $this->getJson(route('pda.tasks.show', $bTask))->assertOk()->assertJsonPath('step.putaway.proposals.0.status', 'eligible');
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->postJson($route, $aIntent)->assertOk();
@@ -71,6 +76,23 @@ class StockPutawayTest extends TestCase
         $confirm = $this->payload($aTask, 'confirm_step', $aAssign, $a['intent'] + ['location' => $destination->code]);
         $this->getJson(route('pda.tasks.receipt', [$aTask, $confirm['operation_key']]))->assertOk()->assertJsonPath('receipt', null);
         $this->postJson($route, array_replace($confirm, ['putaway' => $a['intent'] + ['location' => $unknown->code]]))->assertUnprocessable();
+        PutawayFixture::capacity($origin, 2, 'quarantine');
+        $this->postJson($route, $confirm)->assertUnprocessable();
+        $this->assertDatabaseHas('stock_putaways', ['operational_task_id' => $aTask->id, 'held_location_id' => $destination->id]);
+        PutawayFixture::capacity($origin, 2);
+
+        DB::beginTransaction();
+        try {
+            $this->postJson($route, $confirm)->assertOk();
+            $this->assertSame($destination->id, $a['batch']->fresh()->location_id);
+        } finally {
+            DB::rollBack();
+        }
+        $this->getJson(route('pda.tasks.receipt', [$aTask, $confirm['operation_key']]))->assertOk()->assertJsonPath('receipt', null);
+        $this->assertSame($origin->id, $a['batch']->fresh()->location_id);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('stock_putaways', ['operational_task_id' => $aTask->id, 'held_location_id' => $destination->id]);
+
         $this->postJson($route, $confirm)->assertOk();
         $proof = $this->getJson(route('pda.tasks.receipt', [$aTask, $confirm['operation_key']]))->assertOk()->json('receipt');
         $this->postJson($route, $confirm)->assertOk()->assertExactJson($proof);
@@ -126,8 +148,8 @@ class StockPutawayTest extends TestCase
         $reconciliation = $this->payload($task, 'reconcile_step', $assign, $b['intent'] + ['location' => $destination->code])
             + ['resolution' => 'confirmed', 'reason' => 'Unidad encontrada y cotejada en el destino.'];
         $result = $commands->execute($admin, $task->id, $reconciliation);
-        $this->assertSame($result, $commands->execute($admin, $task->id, $reconciliation));
-        $this->assertSame(OperationalTask::CONFIRMED, $result['step_status']);
+        $this->assertEquals($result, $commands->execute($admin, $task->id, $reconciliation));
+        $this->assertSame(OperationalTaskStep::CONFIRMED, $result['step_status']);
         $this->assertSame($destination->id, $b['batch']->fresh()->location_id);
         $this->assertDatabaseCount('inventory_movements', 3);
         $this->assertNull(DB::table('stock_putaways')->where('operational_task_id', $task->id)->value('held_location_id'));

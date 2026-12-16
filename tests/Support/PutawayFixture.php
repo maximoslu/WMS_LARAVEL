@@ -73,9 +73,9 @@ final class PutawayFixture
         return [$admin, $operator, $origin, $destination, $unknown, ...$scenarios];
     }
 
-    public static function capacity(Location $location, int $units): void
+    public static function capacity(Location $location, int $units, string $use = 'available'): void
     {
-        $facts = ['type' => 'estanteria', 'use' => 'available', 'product_units' => $units, 'families' => ['*']];
+        $facts = ['type' => 'estanteria', 'use' => $use, 'product_units' => $units, 'families' => ['*']];
         $facts = array_map(fn ($value) => ['status' => 'accredited', 'value' => $value], $facts);
         foreach (['dimensions', 'logistic_units', 'volume_cm3', 'weight_g'] as $axis) {
             $facts[$axis] = ['status' => 'not_applicable'];
