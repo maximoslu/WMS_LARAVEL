@@ -21,7 +21,7 @@
                 </div>
             </div>
             <p>Código {{ $location->code }} · {{ $location->active && $location->warehouse->active ? 'Activa' : 'Inactiva' }}</p>
-            <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong> · Activación operativa fuera de esta ficha</p>
+            <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong> · Activación operativa inactiva</p>
             @if (session('status'))
                 <p class="alert alert-success" role="status">{{ session('status') }}</p>
             @endif

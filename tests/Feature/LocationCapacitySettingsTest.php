@@ -130,7 +130,7 @@ class LocationCapacitySettingsTest extends TestCase
         $facts = array_replace($this->facts(), ['weight_g' => $this->fact(0)]);
         $this->store($facts)->assertSessionHasNoErrors();
         $this->get($url)->assertOk()->assertSee('Perfil acreditado')
-            ->assertSee('Activación operativa fuera de esta ficha')
+            ->assertSee('Activación operativa inactiva')
             ->assertSee('<td data-field="weight_g">0</td>', false)
             ->assertSee('Ficha de ensayo');
         $this->assertDatabaseHas('location_capacity_settings', ['location_id' => $this->location->id, 'version' => 1]);
