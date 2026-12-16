@@ -929,7 +929,7 @@ class StockOverviewTest extends TestCase
         $warehouse = Warehouse::factory()->create();
         $location = Location::factory()->create([
             'warehouse_id' => $warehouse->id,
-            'code' => 'A1-REAL',
+            'code' => 'A1-REAL', 'name' => null,
         ]);
 
         $item = Item::factory()->create([
@@ -1626,8 +1626,8 @@ class StockOverviewTest extends TestCase
             'description' => 'Articulo en dos ubicaciones',
             'units_per_pallet' => 100,
         ]);
-        $locationA = Location::factory()->create(['code' => 'A-01']);
-        $locationB = Location::factory()->create(['code' => 'B-02']);
+        $locationA = Location::factory()->create(['code' => 'A-01', 'name' => null]);
+        $locationB = Location::factory()->create(['code' => 'B-02', 'name' => null]);
 
         foreach ([[$locationA, 200], [$locationB, 35]] as [$location, $quantity]) {
             StockPallet::factory()->create([

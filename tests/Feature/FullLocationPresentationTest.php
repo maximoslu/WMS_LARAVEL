@@ -58,6 +58,7 @@ class FullLocationPresentationTest extends TestCase
         $this->actingAs($admin)->get(route('stock.index', ['client_id' => $client->id, 'item_id' => $item->id]))
             ->assertOk()->assertSeeText('Nave Norte - Calle 7')->assertSeeText('Nave Sur — Calle 7')
             ->assertDontSeeText('Nave ajena');
+        $client->update(['show_storage_occupancy_to_client' => false]);
         $this->actingAs($customer)->get(route('stock.index'))
             ->assertOk()->assertDontSeeText('Nave Norte - Calle 7')->assertDontSeeText('Nave Sur — Calle 7');
 
@@ -95,7 +96,7 @@ class FullLocationPresentationTest extends TestCase
 
         return StockPallet::factory()->for($item)->for($location)->create([
             'client_id' => $item->client_id, 'lot' => $lot, 'location_text' => '7',
-            'quantity_units' => 200, 'units_per_pallet' => 100, 'full_pallets' => 2,
+            'quantity_units' => 200, 'units_per_pallet' => 100, 'full_pallets' => 2, 'peak_1' => 0, 'peaks_count' => 0,
         ]);
     }
 

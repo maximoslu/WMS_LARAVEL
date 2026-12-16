@@ -73,7 +73,7 @@
 
                 <label class="auth-field">
                     <span>Ubicacion actual</span>
-                    <input type="text" class="auth-input" value="{{ $stockPallet->fullLocationLabel() ?? 'Sin ubicacion registrada' }}" disabled>
+                    <input type="text" class="auth-input" value="{{ $stockPallet->pickingLocationLabel() ?? 'Sin ubicacion registrada' }}" disabled>
                 </label>
 
                 <label class="auth-field item-form-field--full">
@@ -82,7 +82,7 @@
                         <option value="">Sin ubicacion</option>
                         @foreach ($locations as $location)
                             <option value="{{ $location->id }}" @selected((string) old('location_id', $stockPallet->location_id) === (string) $location->id)>
-                                {{ $location->fullDisplayLabel() }}
+                                {{ $location->displayLabel() }}
                             </option>
                         @endforeach
                     </select>
