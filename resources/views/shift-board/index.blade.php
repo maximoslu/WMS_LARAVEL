@@ -19,6 +19,8 @@
         'assignment' => ['Asignación', 'Cualquier asignación'],
     ];
 
+    $statusMessage = request()->hasSession() ? request()->session()->get('shift_board_status') : null;
+
     $generatedMadrid = $generatedAt->copy()->setTimezone('Europe/Madrid');
 @endphp
 <!DOCTYPE html>
@@ -277,7 +279,11 @@
         <div class="shell">
             <div class="brand">
                 <img src="{{ asset('brand/maximo-logo-horizontal.png') }}" alt="MAXIMO">
-                <span>WMS</span>
+                @if ($demo)
+                    <span>WMS</span>
+                @else
+                    <span><a href="{{ route('dashboard') }}">WMS</a></span>
+                @endif
             </div>
             <nav class="topnav" aria-label="Secciones del tablero">
                 <a href="#resumen">Resumen</a>
@@ -301,6 +307,10 @@
 
         @if ($demo)
             <p class="demo"><strong>Modo demostración.</strong> El tablero muestra datos ficticios.</p>
+        @endif
+
+        @if ($statusMessage)
+            <p class="demo" role="status">{{ $statusMessage }}</p>
         @endif
 
         <section id="resumen" aria-labelledby="resumen-titulo">
@@ -366,6 +376,9 @@
                                 <th scope="col">Asignación</th>
                                 <th scope="col" class="number" title="Desde el inicio hasta el cierre o la hora de consulta">Desde inicio (min)</th>
                                 <th scope="col">Incidencia</th>
+                                @unless ($demo)
+                                    <th scope="col">Gestión</th>
+                                @endunless
                             </tr>
                         </thead>
                         <tbody>
@@ -394,6 +407,14 @@
                                             <span aria-label="Sin incidencia">—</span>
                                         @endif
                                     </td>
+                                    @unless ($demo)
+                                        <td>
+                                            <a href="{{ route('shift-board.assignment', ['task' => $task['id']]) }}"
+                                                aria-label="{{ ($task['can_assign'] ?? false) ? 'Gestionar la asignación' : 'Consultar la asignación' }} de la tarea {{ $task['id'] }}">
+                                                {{ ($task['can_assign'] ?? false) ? 'Gestionar' : 'Consultar' }}
+                                            </a>
+                                        </td>
+                                    @endunless
                                 </tr>
                             @endforeach
                         </tbody>
