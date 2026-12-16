@@ -243,7 +243,7 @@ class StockOverviewBuilderTest extends TestCase
         [$client] = $this->seedClients();
         $user = $this->makeUserWithRole(Role::ALMACEN);
 
-        $warehouse = Warehouse::factory()->create(['name' => 'Nave de prueba']);
+        $warehouse = Warehouse::factory()->create(['client_id' => $client->id, 'name' => 'Nave de prueba']);
         $location = Location::factory()->create([
             'warehouse_id' => $warehouse->id,
             'code' => 'A1-REAL',
