@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Locations\Pilot;
 
 use App\Models\Client;
+use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\Location;
 use App\Models\OperationalTask;
@@ -17,10 +18,12 @@ use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationEligibility;
 use App\Services\Locations\Eligibility\LocationMeasures;
+use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchRelocationService;
+use App\Services\Stock\StockPutaway;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -48,9 +51,10 @@ final class GuidedPilotTransfer
         User $user,
         int $taskId,
         int $stepId,
-        string $assignmentId,
-        string $sessionHash,
+        ?string $assignmentId,
+        ?string $sessionHash,
         string $operationKey,
+        bool $reconcile = false,
     ): InventoryMovement {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('El traslado guiado exige la transacción del paso físico.');
@@ -59,20 +63,44 @@ final class GuidedPilotTransfer
         abort_unless(Str::isUuid($operationKey), 422, 'El traslado requiere un UUID de operación.');
         $operationKey = strtolower($operationKey);
 
-        return DB::transaction(function () use ($user, $taskId, $stepId, $assignmentId, $sessionHash, $operationKey): InventoryMovement {
+        return DB::transaction(function () use ($user, $taskId, $stepId, $assignmentId, $sessionHash, $operationKey, $reconcile): InventoryMovement {
             $actor = $this->access->actor($user);
             $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
-            abort_unless($task->source_type === self::SOURCE_TYPE && $actor->hasRole(Role::ALMACEN)
-                && (int) $task->assignee_id === (int) $actor->id, 404);
+            $integrated = $task->source_type === StockPutaway::SOURCE;
+            abort_unless($integrated || $task->source_type === self::SOURCE_TYPE, 404);
             $this->access->view($actor, $task, lock: true);
-            abort_unless($task->hasActiveAssignment() && $task->assignment_id === $assignmentId
-                && hash_equals((string) $task->assignment_session_hash, $sessionHash), 409, 'La asignación del traslado no está vigente.');
+            if ($reconcile) {
+                abort_unless($integrated && $actor->canAccessRole(Role::ADMINISTRACION), 403);
+                abort_unless(filled($task->assignment_id) && ! $task->hasActiveAssignment(), 409, 'La asignación todavía está vigente.');
+                $assignmentId = $task->assignment_id;
+            } else {
+                abort_unless($actor->hasRole(Role::ALMACEN) && (int) $task->assignee_id === (int) $actor->id, 404);
+                abort_unless($sessionHash !== null && $assignmentId !== null && $task->hasActiveAssignment()
+                    && $task->assignment_id === $assignmentId && hash_equals((string) $task->assignment_session_hash, $sessionHash),
+                    409, 'La asignación del traslado no está vigente.');
+            }
 
             $step = $task->steps()->lockForUpdate()->findOrFail($stepId);
             $moves = DB::table('pilot_guided_moves');
             $intent = (clone $moves)->where('operational_task_step_id', $step->id)->lockForUpdate()->first();
-            abort_unless($step->kind === 'physical' && $intent && (int) $task->source_id === (int) $intent->stock_pallet_id
-                && (int) $step->source_ref === (int) $intent->stock_pallet_id, 409, 'El paso carece de una orden de traslado autorizada.');
+            abort_unless($step->kind === 'physical' && $intent, 409, 'El paso carece de una orden de traslado autorizada.');
+            $metadata = ['operation_key' => $operationKey];
+            if ($integrated) {
+                $putaway = DB::table('stock_putaways')->where('operational_task_id', $task->id)->lockForUpdate()->first();
+                abort_unless($putaway && (int) $putaway->origin_location_id === (int) $intent->origin_location_id
+                    && (int) ($putaway->held_location_id ?? $intent->destination_location_id) === (int) $intent->destination_location_id
+                    && ($putaway->held_location_id !== null || $putaway->transfer_id !== null),
+                    409, 'La orden física ya no corresponde al paso.');
+                $receipt = InventoryMovement::query()->whereKey($putaway->receipt_movement_id)
+                    ->where('movement_type', InventoryMovement::RECEIPT)->where('stock_pallet_id', $intent->stock_pallet_id)
+                    ->where('source_type', (new GoodsReceipt)->getMorphClass())->where('source_id', $task->source_id)
+                    ->where('source_line_id', $step->source_ref)->where('client_id', $task->client_id)
+                    ->where('warehouse_id', $task->warehouse_id)->firstOrFail();
+                $metadata['receipt_movement_id'] = $receipt->id;
+            } else {
+                abort_unless((int) $task->source_id === (int) $intent->stock_pallet_id
+                    && (int) $step->source_ref === (int) $intent->stock_pallet_id, 409);
+            }
 
             if ($intent->inventory_movement_id !== null) {
                 abort_unless($intent->operation_key === $operationKey, 409, 'El paso ya está confirmado con otro UUID.');
@@ -83,7 +111,10 @@ final class GuidedPilotTransfer
                 return $movement;
             }
 
-            abort_unless($task->status === OperationalTask::IN_PROGRESS && $step->status === OperationalTask::IN_PROGRESS
+            $validStates = $reconcile
+                ? [OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT]
+                : [OperationalTask::IN_PROGRESS];
+            abort_unless(in_array($task->status, $validStates, true) && $step->status === OperationalTask::IN_PROGRESS
                 && $intent->writer_connection === null && $intent->operation_key === null, 409, 'El paso físico no está disponible.');
 
             $clientId = (int) $task->client_id;
@@ -105,6 +136,8 @@ final class GuidedPilotTransfer
             $destination = $locations->get($destinationId);
             abort_unless($this->integrity->isCanonicalActiveLocation($origin)
                 && $this->integrity->isCanonicalActiveLocation($destination), 409, 'El origen o el destino requiere conciliación.');
+            abort_if($this->accreditation->operationalUse($origin, currentRead: true) === LocationUse::Quarantine,
+                409, 'El origen pertenece al circuito de cuarentena.');
 
             $batch = $this->relocation->lockForRelocation((int) $intent->stock_pallet_id, $destination);
             abort_unless((int) $batch->client_id === $clientId && (int) $batch->location_id === $originId
@@ -125,6 +158,9 @@ final class GuidedPilotTransfer
             );
             abort_unless($decision['status'] === 'eligible', 409, $decision['message']);
 
+            if ($integrated) {
+                $metadata['logistic_unit_codes'] = [$batch->logisticUnits()->inStock()->whereKey($putaway->logistic_unit_id)->valueOrFail('code')];
+            }
             $before = $this->movements->snapshot($batch);
             $connection = DB::getDriverName() === 'mysql' ? DB::scalar('SELECT CONNECTION_ID()') : 0;
             (clone $moves)->where('id', $intent->id)->update([
@@ -148,7 +184,7 @@ final class GuidedPilotTransfer
                 source: $task,
                 sourceLine: $step,
                 user: $actor,
-                metadata: ['operation_key' => $operationKey],
+                metadata: $metadata,
                 sourceLabel: 'pilot_putaway',
             );
             $moves->where('id', $intent->id)->update([

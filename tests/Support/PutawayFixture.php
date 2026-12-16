@@ -19,6 +19,7 @@ use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Stock\LogisticUnits;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class PutawayFixture
@@ -41,8 +42,10 @@ final class PutawayFixture
         $unknown = Location::factory()->for($warehouse)->create(['code' => '8']);
         self::capacity($destination, 2);
         $scenarios = [];
+        $sources = [];
         foreach (['01', '02'] as $lot) {
             $source = $lot === '01' ? $origin : Location::factory()->for($warehouse)->create(['code' => 'ORIGEN-B']);
+            $sources[] = $source;
             $serials = [$lot.'001', $lot.'002'];
             $item = Item::factory()->for($client)->create([
                 'units_per_pallet' => 2, 'catalog' => ['shelf_life' => ['serial' => 'required']],
@@ -70,7 +73,21 @@ final class PutawayFixture
             ];
         }
 
+        self::protect($destination, ...$sources);
+
         return [$admin, $operator, $origin, $destination, $unknown, ...$scenarios];
+    }
+
+    public static function protect(Location ...$locations): void
+    {
+        foreach ($locations as $location) {
+            DB::table('pilot_protected_locations')->insert([
+                'location_id' => $location->id,
+                'warehouse_id' => $location->warehouse_id,
+                'client_id' => $location->warehouse->client_id,
+                'product_units_reconciled' => true,
+            ]);
+        }
     }
 
     public static function capacity(Location $location, int $units, string $use = 'available'): void

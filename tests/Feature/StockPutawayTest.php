@@ -76,10 +76,11 @@ class StockPutawayTest extends TestCase
         $confirm = $this->payload($aTask, 'confirm_step', $aAssign, $a['intent'] + ['location' => $destination->code]);
         $this->getJson(route('pda.tasks.receipt', [$aTask, $confirm['operation_key']]))->assertOk()->assertJsonPath('receipt', null);
         $this->postJson($route, array_replace($confirm, ['putaway' => $a['intent'] + ['location' => $unknown->code]]))->assertUnprocessable();
-        PutawayFixture::capacity($origin, 2, 'quarantine');
-        $this->postJson($route, $confirm)->assertUnprocessable();
-        $this->assertDatabaseHas('stock_putaways', ['operational_task_id' => $aTask->id, 'held_location_id' => $destination->id]);
-        PutawayFixture::capacity($origin, 2);
+        $this->assertDatabaseHas('pilot_guided_moves', [
+            'operational_task_step_id' => $confirm['step_id'], 'stock_pallet_id' => $a['batch']->id,
+            'origin_location_id' => $origin->id, 'destination_location_id' => $destination->id,
+            'expected_units' => 2, 'writer_connection' => null, 'inventory_movement_id' => null,
+        ]);
 
         DB::beginTransaction();
         try {
@@ -96,12 +97,18 @@ class StockPutawayTest extends TestCase
         $this->postJson($route, $confirm)->assertOk();
         $proof = $this->getJson(route('pda.tasks.receipt', [$aTask, $confirm['operation_key']]))->assertOk()->json('receipt');
         $this->postJson($route, $confirm)->assertOk()->assertExactJson($proof);
+        $this->postJson($route, array_replace($confirm, ['putaway' => $a['intent'] + ['location' => $unknown->code]]))->assertConflict();
         $this->postJson(route('pda.tasks.command', $bTask), $bIntent)->assertUnprocessable();
         $movement = InventoryMovement::query()->where('movement_type', InventoryMovement::TRANSFER)->sole();
         $this->assertSame(0, $movement->units_delta);
         $this->assertSame($destination->id, $movement->to_location_id);
         $this->assertSame($origin->id, $movement->from_location_id);
         $this->assertSame($movement->id, $proof['confirmation']['movement_id']);
+        $this->assertSame($confirm['operation_key'], $movement->correlation_id);
+        $this->assertSame($a['creation']['putaway']['movement_id'], $movement->metadata['receipt_movement_id']);
+        $this->assertDatabaseHas('pilot_guided_moves', [
+            'operational_task_step_id' => $confirm['step_id'], 'inventory_movement_id' => $movement->id, 'writer_connection' => null,
+        ]);
         $this->assertSame(4, (int) StockPallet::query()->sum('quantity_units'));
         $this->assertSame(['01001', '01002'], $a['batch']->fresh()->serialNumbers());
         $this->assertSame($a['batch']->id, $a['unit']->fresh()->stock_pallet_id);
@@ -119,6 +126,7 @@ class StockPutawayTest extends TestCase
         config(['wms.putaway_laboratory' => true]);
         [$admin, $operator, $origin, $destination, $alternate, $a, $b] = PutawayFixture::make();
         PutawayFixture::capacity($alternate, 2);
+        PutawayFixture::protect($alternate);
         $commands = app(TaskCommands::class);
         $task = $a['task'];
         $assign = $commands->acquire($operator, $task->id, ['version' => $task->version, 'operation_key' => (string) Str::uuid()], 'a')['assignment']['id'];
@@ -131,6 +139,7 @@ class StockPutawayTest extends TestCase
             'unit' => $a['unit']->code, 'serials' => $a['intent']['serials'], 'location' => $origin->code,
         ]) + ['resolution' => 'not_executed', 'reason' => 'Unidad encontrada y cotejada en el origen.']);
         $this->assertNull(DB::table('stock_putaways')->where('operational_task_id', $task->id)->value('held_location_id'));
+        $this->assertDatabaseMissing('pilot_guided_moves', ['operational_task_step_id' => $task->steps()->sole()->id]);
         $commands->execute($admin, $task->id, $this->payload($task, 'redirect_putaway', $assign, [
             'destination_id' => $alternate->id,
         ]) + ['reason' => 'Desvío verificado']);

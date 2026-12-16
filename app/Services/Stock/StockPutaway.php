@@ -12,12 +12,15 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
-use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationEligibility;
 use App\Services\Locations\Eligibility\LocationMeasures;
+use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
+use App\Services\Locations\LocationIntegrityService;
+use App\Services\Locations\Pilot\GuidedPilotTransfer;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -29,10 +32,11 @@ final class StockPutaway
         private readonly LocationEligibility $eligibility,
         private readonly LocationAccreditation $accreditation,
         private readonly LocationCapacityLock $capacity,
+        private readonly LocationIntegrityService $integrity,
         private readonly RecordedLocationStock $occupation,
         private readonly StockBatchRelocationService $relocation,
         private readonly StockAvailability $availability,
-        private readonly InventoryMovementService $movements,
+        private readonly GuidedPilotTransfer $transfer,
         private readonly AuditLogService $audit,
     ) {}
 
@@ -110,12 +114,20 @@ final class StockPutaway
         if ($destinationId !== $suggested) {
             $this->invalid('Actualiza la propuesta o solicita un desvío autorizado.');
         }
-        $this->checkCapacity($task, $unit, $destinationId);
+        $type = $this->checkCapacity($task, $row, $unit, $destination);
         $this->relocation->lockForRelocation($batch->id, $destination);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['held_location_id' => $destinationId]);
+        DB::table('pilot_guided_moves')->insert([
+            'operational_task_step_id' => $task->steps->sole()->id,
+            'stock_pallet_id' => $batch->id,
+            'origin_location_id' => $row->origin_location_id,
+            'destination_location_id' => $destinationId,
+            'expected_units' => $batch->quantity_units,
+            'destination_type' => $type,
+        ]);
     }
 
-    public function confirm(OperationalTask $task, User $actor, array $intent, string $key): int
+    public function confirm(OperationalTask $task, User $actor, array $intent, string $key, ?string $sessionHash = null, bool $reconcile = false): int
     {
         $row = $this->row($task);
         $destinationId = $intent['destination_id'];
@@ -127,22 +139,9 @@ final class StockPutaway
             $this->invalid('El código leído no corresponde a la ubicación asignada.');
         }
         [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
-        $this->checkCapacity($task, $unit, $destinationId);
-        $batch = $this->relocation->lockForRelocation($batch->id, $destination);
-        [, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->verifyUnit($batch, $unit, $intent);
-        $before = $this->movements->snapshot($batch);
-        StockPallet::query()->whereKey($batch->id)->update([
-            'location_id' => $destination->id, 'location_text' => $destination->code, 'updated_at' => now(),
-        ]);
-        $after = $this->movements->snapshot($batch->fresh(['client', 'item', 'location.warehouse']));
-        $receipt = GoodsReceipt::query()->findOrFail($task->source_id);
-        $line = $receipt->lines()->findOrFail($task->steps->sole()->source_ref);
-        $movement = $this->movements->record(
-            before: $before, after: $after, movementType: InventoryMovement::TRANSFER,
-            idempotencyKey: "putaway:{$task->id}:{$key}", correlationId: $key, source: $receipt, sourceLine: $line, user: $actor,
-            metadata: ['putaway_task_id' => $task->id, 'receipt_movement_id' => $row->receipt_movement_id, 'logistic_unit_codes' => [$unit->code]],
-        );
+        $movement = $this->transfer->confirm($actor, $task->id, $task->steps->sole()->id,
+            $task->assignment_id, $sessionHash, $key, reconcile: $reconcile);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update([
             'transfer_id' => $movement->id, 'held_location_id' => null,
         ]);
@@ -160,6 +159,9 @@ final class StockPutaway
         if (($intent['location'] ?? null) !== $batch->location->code) {
             $this->invalid('Administración debe cotejar físicamente la mercancía en el origen.');
         }
+        $removed = DB::table('pilot_guided_moves')->where('operational_task_step_id', $task->steps->sole()->id)
+            ->whereNull('inventory_movement_id')->whereNull('operation_key')->whereNull('writer_connection')->delete();
+        abort_unless($removed === 1, 409, 'El intento de traslado requiere conciliación.');
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['held_location_id' => null]);
     }
 
@@ -167,9 +169,9 @@ final class StockPutaway
     {
         $row = $this->row($task);
         abort_if($row->held_location_id !== null || $row->transfer_id !== null, 409, 'Primero concilia la instrucción física.');
-        $this->lockLocations($task, $row, $destinationId);
+        $destination = $this->lockLocations($task, $row, $destinationId);
         [, $unit] = $this->loadUnit($task, $row, currentRead: true);
-        $this->checkCapacity($task, $unit, $destinationId);
+        $this->checkCapacity($task, $row, $unit, $destination);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['preferred_location_id' => $destinationId]);
         $this->audit->record('putaway_redirected', 'stock', 'Desvío de ubicación autorizado.', auditable: $task,
             user: $actor, clientId: $task->client_id, newValues: ['location_id' => $destinationId, 'reason' => $reason]);
@@ -194,6 +196,7 @@ final class StockPutaway
         $unit = LogisticUnit::query()->inStock()->where('client_id', $task->client_id)->where('stock_pallet_id', $batch->id)->findOrFail($row->logistic_unit_id);
         $batch->assertOutsideReceiptQuarantine();
         if (! $receipt->isConfirmed() || ! $receipt->hasStockApplied() || $this->availability->eligibleUnits($batch) === 0
+            || $batch->stock_category !== StockPallet::CATEGORY_IN_USE
             || (int) $batch->location?->warehouse_id !== (int) $task->warehouse_id
             || ! $batch->location?->active || (int) $batch->location_id !== (int) $row->origin_location_id
             || (int) $movement->units_delta !== $batch->quantity_units || $unit->quantity() !== $batch->quantity_units
@@ -204,8 +207,7 @@ final class StockPutaway
             $this->invalid('La partida debe corresponder a una unidad logística íntegra, admitida y todavía en el origen.');
         }
 
-        $use = $this->accreditation->settings($batch->location, $currentRead)?->facts['use'] ?? [];
-        if (($use['status'] ?? null) === 'accredited' && ($use['value'] ?? null) === 'quarantine') {
+        if ($this->accreditation->operationalUse($batch->location, $currentRead) === LocationUse::Quarantine) {
             $this->invalid('El origen pertenece al circuito de cuarentena.');
         }
 
@@ -244,27 +246,51 @@ final class StockPutaway
         $decisions = $this->eligibility->proposals($task->client_id, $task->warehouse_id, $locations->modelKeys(),
             config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader());
 
-        return $locations->map(fn (Location $location): array => [
-            'id' => $location->id, 'label' => $location->fullDisplayLabel(),
-            ...((in_array($location->id, $blocked, true))
-                ? ['status' => 'rejected', 'message' => 'Hay una instrucción física vigente.'] : $decisions[$location->id]),
-            'authorized' => $row->preferred_location_id === null || (int) $row->preferred_location_id === $location->id,
-        ])->all();
+        $protected = $this->protectedLocations($task)->pluck('location_id')->map(fn ($id) => (int) $id)->all();
+
+        return $locations->map(function (Location $location) use ($row, $blocked, $decisions, $protected): array {
+            $decision = $decisions[$location->id];
+            if (in_array($location->id, $blocked, true)) {
+                $decision = ['status' => 'rejected', 'reason' => 'held', 'message' => 'Hay una instrucción física vigente.'];
+            } elseif ($decision['status'] === 'eligible' && (! in_array($location->id, $protected, true)
+                || ! in_array((int) $row->origin_location_id, $protected, true))) {
+                $decision = ['status' => 'review', 'reason' => 'outside_pilot', 'message' => 'El origen y el destino requieren un perímetro acreditado.'];
+            }
+
+            return [
+                'id' => $location->id, 'label' => $location->fullDisplayLabel(),
+                ...$decision, 'authorized' => $row->preferred_location_id === null || (int) $row->preferred_location_id === $location->id,
+            ];
+        })->all();
     }
 
-    private function checkCapacity(OperationalTask $task, LogisticUnit $unit, int $destinationId): void
+    private function checkCapacity(OperationalTask $task, object $row, LogisticUnit $unit, Location $destination): string
     {
-        $result = $this->eligibility->revalidate($task->client_id, $task->warehouse_id, $destinationId,
+        $protected = $this->protectedLocations($task)->whereIn('location_id', [(int) $row->origin_location_id, $destination->id])->sharedLock()->get();
+        if ($protected->count() !== 2) {
+            $this->invalid('El origen y el destino requieren un perímetro acreditado.');
+        }
+        $origin = Location::findOrFail($row->origin_location_id);
+        if (! $this->integrity->isCanonicalActiveLocation($origin) || ! $this->integrity->isCanonicalActiveLocation($destination)) {
+            $this->invalid('El origen o el destino requiere conciliación.');
+        }
+        $result = $this->eligibility->revalidate($task->client_id, $task->warehouse_id, $destination->id,
             config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader());
         if ($result['status'] !== 'eligible') {
             $this->invalid($result['message']);
         }
+
+        return $this->accreditation->settings($destination, currentRead: true)->facts['type']['value'];
+    }
+
+    private function protectedLocations(OperationalTask $task): Builder
+    {
+        return DB::table('pilot_protected_locations')->where('client_id', $task->client_id)
+            ->where('warehouse_id', $task->warehouse_id)->where('product_units_reconciled', true);
     }
 
     private function reader(): \Closure
     {
-        // This synthetic reader is available only in the laboratory. Replace it with Hilo 1's
-        // certified current occupation reader and writer protocol before any commercial enablement.
         return $this->accreditation->reader(fn (Location $location, bool $current) => new LocationMeasures([
             'product_units' => $this->occupation->positiveProductUnits($location, $current),
         ]));

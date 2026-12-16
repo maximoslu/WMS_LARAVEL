@@ -16,8 +16,8 @@ class PutawayCapacityConcurrencyTest extends TestCase
 {
     public function test_two_operators_cannot_receive_instructions_for_the_last_place(): void
     {
-        if (DB::getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'wms_u055_h2_race'
-            || config('database.connections.mysql.host') !== '127.0.0.1' || (int) config('database.connections.mysql.port') !== 33455
+        if (DB::getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'wms_u05i_h2_race'
+            || config('database.connections.mysql.host') !== '127.0.0.1' || (int) config('database.connections.mysql.port') !== 33655
             || config('database.connections.mysql.url')) {
             $this->markTestSkipped('Ejecutar sobre el MySQL aislado de HILO 2.');
         }

@@ -248,7 +248,7 @@ final class TaskCommands
                     abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
-                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash);
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
                 }
@@ -335,7 +335,7 @@ final class TaskCommands
         }
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key): array
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash): array
     {
         $isPutaway = $task->source_type === StockPutaway::SOURCE;
         if ($isPutaway) {
@@ -361,7 +361,7 @@ final class TaskCommands
         } else {
             if ($isPutaway) {
                 abort_unless($step->status === OperationalTask::IN_PROGRESS, 409, 'Obtén primero la instrucción física.');
-                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key);
+                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key, $sessionHash);
                 $confirmation = ['mode' => 'putaway', 'movement_id' => $evidenceId];
             } elseif ($validateConfirmation !== null) {
                 [$evidenceId, $confirmation] = $validateConfirmation($origin, $task, $step, $evidenceId);
@@ -390,7 +390,7 @@ final class TaskCommands
         $origin = $this->origins->resolve($task);
         if ($resolution === 'confirmed') {
             if ($confirmPutaway) {
-                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key);
+                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key, reconcile: true);
             }
             $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         } else {

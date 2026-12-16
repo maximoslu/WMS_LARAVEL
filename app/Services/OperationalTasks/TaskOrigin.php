@@ -14,6 +14,7 @@ use App\Models\StockReservationEvent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class TaskOrigin
@@ -168,9 +169,10 @@ final class TaskOrigin
     {
         if ($task->source_type === 'putaway') {
             return InventoryMovement::query()->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id)
-                ->where('source_type', $origin->getMorphClass())->where('source_id', $origin->id)
-                ->where('source_line_id', $step->source_ref)->where('movement_type', InventoryMovement::TRANSFER)
-                ->where('metadata->putaway_task_id', $task->id)->where('units_delta', 0)
+                ->where('source_type', $task->getMorphClass())->where('source_id', $task->id)
+                ->where('source_line_id', $step->id)->where('movement_type', InventoryMovement::TRANSFER)->where('units_delta', 0)
+                ->whereIn('id', DB::table('stock_putaways')->where('operational_task_id', $task->id)->select('transfer_id'))
+                ->whereIn('id', DB::table('pilot_guided_moves')->where('operational_task_step_id', $step->id)->select('inventory_movement_id'))
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_movements as r')->whereColumn('r.reversal_of_id', 'inventory_movements.id'));
         }
         $dispatch = $origin instanceof GoodsDispatch;
