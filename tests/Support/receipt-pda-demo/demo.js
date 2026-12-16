@@ -72,6 +72,7 @@ root.querySelector('.receipt-fixtures').addEventListener('click', event => {
     if (scenario === 'session') scope = { ...identity, active: false };
     if (scenario === 'device') scope = { ...identity, device: 'pda-02' };
     if (scenario === 'restore') scope = identity;
+    line.authorized = scope.device === identity.device;
     if (scenario === 'proposal') line.reviewed = !line.reviewed;
 
     const messages = {

@@ -434,3 +434,8 @@ Administración / TRABAJO. GPT-6.2 Sol, alto, perfil del hilo. DEC-001 cotejado.
 ## U05.2 preparación funcional HILO 2
 
 Captura, revisión, comprobantes ficticios y vista táctil publicados en codex/ubika-u05-2-hilo2. Contrato previo U05.1 24db86b cotejado. Primera acción: Node y recorrido visual del laboratorio. Avance acreditado 26/91.
+
+
+## HILO 2 · Preparación U05.2 publicada · 16/12/2026
+
+Recepción PDA aislada sobre 7414d1d / Forge 85923777. Node 43/43 y Chrome 320, 390 y 768 px. Captura/revisión separadas de confirmar. Recuperación de parcial de 30 por UUID e identidad original, pruebas de exceso y propuesta sin revisar. Dependencias U05.1 acreditada y U05.3. El avance sigue en 26/91. Primera acción autorizada futura: cotejar y mapear el contrato real de avisos. Informe docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md.

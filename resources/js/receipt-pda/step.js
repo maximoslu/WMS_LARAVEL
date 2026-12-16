@@ -22,10 +22,13 @@ export function mountReceiptStep(root, { line, context, flow, onReceipt }) {
     const recover = one('[data-recover]');
     const retry = one('[data-retry]');
     const hints = one('[data-label-dates]');
+    const details = one('[data-receipt-details]');
+    const receiptStamp = one('[data-receipt-stamp]');
     const scanner = createPdaScanAdapter(root);
     let checked = false;
     let sending = false;
     let mayRetry = false;
+    let activeKey = null;
 
     const draft = () => Object.fromEntries(new FormData(form));
     const pending = () => flow.pendingState(line());
@@ -42,16 +45,31 @@ export function mountReceiptStep(root, { line, context, flow, onReceipt }) {
 
     function refresh() {
         const current = line();
-        const active = context().active && current?.authorized && current.ownsAssignment;
+        const scope = context();
         const scopePending = pending();
-        const locked = !active || scopePending !== 'none' || sending;
+        const visible = Boolean(scope.active && current?.authorized && scopePending !== 'blocked');
+        const locked = !visible || !current?.ownsAssignment || scopePending !== 'none' || sending;
+        const key = visible ? JSON.stringify([scope.client, scope.warehouse, scope.operator, scope.device, current.id]) : null;
+        if (key !== activeKey || (!visible && !form.hidden)) {
+            form.reset();
+            scanner.reset();
+            hints.textContent = '';
+            showErrors({});
+            checked = false;
+            mayRetry = false;
+            activeKey = key;
+        }
+        form.hidden = !visible;
+        confirm.hidden = !visible;
+        if (details) details.hidden = !visible;
+        if (receiptStamp) receiptStamp.hidden = !visible;
         for (const input of form.querySelectorAll('input,textarea')) input.disabled = locked;
         review.disabled = locked;
         readButton.disabled = locked;
         confirm.disabled = locked || !checked || !current.reviewed;
-        recover.hidden = scopePending !== 'visible';
+        recover.hidden = !visible || scopePending !== 'visible';
         recover.disabled = sending;
-        retry.hidden = scopePending !== 'visible' || !mayRetry;
+        retry.hidden = !visible || scopePending !== 'visible' || !mayRetry;
         retry.disabled = sending;
         for (const key of ['lot', 'expiry', 'bestBefore', 'serials']) {
             const required = key === 'serials' ? current?.requirements?.serial === 'required' : current?.requirements?.[key];
@@ -141,10 +159,12 @@ export function mountReceiptStep(root, { line, context, flow, onReceipt }) {
 
     async function run(action) {
         const values = draft();
+        const target = line();
         sending = true;
         refresh();
         try {
-            const result = await flow[action](line(), values);
+            const result = await flow[action](target, values);
+            if (line()?.id !== target?.id) return;
             mayRetry = result.state === 'missing';
             if (result.state === 'confirmed') {
                 checked = false;

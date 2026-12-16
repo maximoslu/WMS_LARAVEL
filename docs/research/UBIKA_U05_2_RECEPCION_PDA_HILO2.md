@@ -29,3 +29,35 @@ HILO 1 publicó el contrato previo de U05.1 en 24db86b. Este documento orienta e
 | Activación | U05.1 requiere cierre acreditado e integración de su vista, permisos y datos esperados. U05.3 debe acordar el tratamiento de daños, evidencia y la separación de admitidos y retenidos. La activación real queda condicionada a ambas dependencias. |
 
 Primera acción exacta. Pasar Node focalizado y recorrer la demostración en Chrome a 320, 390 y 768 px. Verificar Enter, foco, pérdida de respuesta, ámbito y cantidades. Guardar capturas reproducibles. Avance acreditado 26/91.
+
+
+## 16/12/2026 · Cierre de la preparación independiente · HILO 2
+
+Administración / TRABAJO. Preparación funcional publicada. El avance acreditado permanece en 26/91 (28,57 %) y U05 conserva 0/5. La base cotejada es GitHub main 7414d1d65e6204fd0f047ea504fe94ecaa75583c y [Forge 85923777](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85923777), Desplegado. Worktree C:/Users/jorge/.codex/worktrees/ubika-u05-2-hilo2/WMS_LARAVEL. Principal TRABAJO 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA sin verificación local.
+
+**Node 43/43.** Once pruebas propias y 32 del contrato PDA existente. Cobertura de Code 39, GS1 con ceros y ASCII 29, lote, fechas requeridas, series por unidad, duplicados, exceso, propuesta sin revisar, toma, confirmación explícita, UUID ante pérdida antes y después del registro ficticio y aislamiento por cliente, nave, operario y dispositivo. Solo Node y navegador en esta fase. Suite general, MySQL y build corresponden a la candidata futura integrada.
+
+**Chrome.** 320, 390 y 768 px sin desbordamiento horizontal. A 320 px la revisión con campos vacíos enfocó el código de artículo y mostró cuatro errores. A 390 px Enter en lectura GS1 conservó GTIN 00012345600012, lote 00LOTE y cantidad 30, el foco siguió en el lector, la repetición rápida se omitió y el resumen mantuvo 40 recibidas hasta la acción explícita. El fallo posterior al registro dejó respuesta pendiente y UUID recuperable. Tras cambiar de dispositivo o caducar la sesión, la vista ocultó datos y acciones, y limpió el borrador visible. A 768 px, tras recargar y consultar el comprobante desde el dispositivo original, hubo 70 recibidas, 30 pendientes y 55 admitidas en el simulador, sin repetir la parcial. Exceso sin autorización y propuesta sin revisar dejaron la confirmación deshabilitada.
+
+| Evidencia | Captura |
+| --- | --- |
+| Validación y foco a 320 px | [01-revision-320.jpg](evidencias/u052-pda/01-revision-320.jpg) |
+| Respuesta pendiente a 390 px | [02-respuesta-pendiente-390.jpg](evidencias/u052-pda/02-respuesta-pendiente-390.jpg) |
+| Parcial recuperada a 768 px | [03-parcial-recuperado-768.jpg](evidencias/u052-pda/03-parcial-recuperado-768.jpg) |
+
+Reproducción desde el worktree de HILO 2.
+
+```powershell
+node --test tests/Unit/js/*.test.js
+node tests/Support/receipt-pda-demo/server.mjs 18552
+```
+
+Abrir http://127.0.0.1:18552/. Una etiqueta reproducible es `(01)00012345600012(10)00LOTE(30)30(17)271231`. Introducir caducidad 2027-12-31, pulsar «Revisar datos», simular pérdida de la próxima respuesta, confirmar y consultar el comprobante. Los recursos fuera de la lista permitida devuelven 404. El laboratorio se detuvo. Lectores, teclado y respuestas usados en la validación fueron simulados.
+
+**Dependencias.** Contrato previo [U05.1 en 24db86b](https://github.com/maximoslu/WMS_LARAVEL/blob/24db86b9b74191c1b697fbb41c30f717a9da4b33/docs/research/UBIKA_U05_1_AVISOS_ENTRADA.md) cotejado. HILO 1 conserva la implementación y su acreditación. La confirmación real, las decisiones de daño, la evidencia y la separación de admitidos y retenidos quedan condicionadas al circuito U05.3. La rama publica preparación aislada y capturas. U05.2 permanece abierta.
+
+> DEC-001. Identifica equipo y área, comprueba los trabajos ajenos, haz fetch y coteja main con Forge. Lee U05.1, U05.3, el contrato de U04 y este registro en codex/ubika-u05-2-hilo2. Conserva la preparación publicada.
+>
+> DEC-002. Publica el punto inicial y tras avances significativos, preferiblemente cada diez minutos de trabajo efectivo y antes de suites o integración. Actualiza informe, sesión, memoria y expediente compartido. Registra pruebas, pendientes y primera acción.
+>
+> DEC-003. Perfil HILO 2 GPT-6.2 Sol, alto. Primera acción exacta cuando exista autorización: cotejar el contrato acreditado de U05.1 con la interfaz y mapear su resumen en un adaptador aislado. Confirmación real tras acordar U05.3, permisos, pruebas y aceptación de laboratorio integrado.
