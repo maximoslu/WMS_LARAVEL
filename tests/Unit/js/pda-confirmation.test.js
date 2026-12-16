@@ -35,6 +35,14 @@ test('receipts from the terminal before U04.5 are still recoverable', () => {
     assert.equal(matchesStepReceipt({task_id: 12, step_id: 24, version: 6, step_status: 'in_progress'}, record), true);
 });
 
+test('a saved receipt review acknowledges its UUID without confirming a physical step', () => {
+    const record = {task: 12, body: {action: 'review_receipt', step_id: 24, version: 5, operation_key: 'issued'}};
+    const step = {task_id: 12, step_id: 24, version: 6, step_status: 'in_progress'};
+    assert.equal(matchesStepReceipt(step, record), false);
+    assert.equal(matchesStepReceipt({...step, confirmation: {operation_key: 'issued'}}, record), true);
+    assert.equal(matchesStepReceipt({...step, step_status: 'confirmed', confirmation: {operation_key: 'issued'}}, record), false);
+});
+
 test('normalizes GS1 counts but preserves zeros in article, location and lot identifiers', () => {
     const elements = [{ai: '01', value: '08412345678905'}, {ai: '10', value: '0003'},
         {ai: '414', value: '0001234567895'}, {ai: '30', value: '001800'}, {ai: '37', value: '1800'}];

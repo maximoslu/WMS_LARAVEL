@@ -27,6 +27,7 @@ use App\Services\GoodsReceipts\GoodsReceiptItemResolver;
 use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\GoodsReceipts\InboundNotices;
+use App\Services\GoodsReceipts\ReceiptQuarantine;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockSerials;
 use App\Support\OperationalTable;
@@ -335,7 +336,7 @@ class GoodsReceiptController extends Controller
             ->with('status', 'La entrada ya se habia creado. Se ha recuperado la existente sin duplicarla.');
     }
 
-    public function show(Request $request, GoodsReceipt $goodsReceipt): View
+    public function show(Request $request, GoodsReceipt $goodsReceipt, ReceiptQuarantine $quarantine): View
     {
         $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         $goodsReceipt->load([
@@ -347,13 +348,26 @@ class GoodsReceiptController extends Controller
             'lines.location',
             'stockPallets.item',
             'stockPallets.location',
+            'inboundNotice',
+            'quarantineCases.recorder',
+            'quarantineCases.releaser',
         ]);
+        foreach ($goodsReceipt->quarantineCases as $case) {
+            $quarantine->authorizeCase($request->user(), $goodsReceipt, $case);
+        }
+        $cases = $goodsReceipt->quarantineCases->keyBy('goods_receipt_line_id');
+        $recordable = $quarantine->isPending($goodsReceipt)
+            ? $goodsReceipt->lines->reject(fn ($line) => $cases->has($line->id))
+                ->filter(fn ($line) => $quarantine->canRecord($request->user(), $goodsReceipt, $line))
+            : collect();
 
         $locations = $this->locationOptions((int) $goodsReceipt->client_id);
         $clients = Client::query()->where('active', true)->orderBy('name')->get();
 
         return view('goods-receipts.show', [
             'receipt' => $goodsReceipt,
+            'quarantineCases' => $cases,
+            'quarantineRecordableLines' => $recordable,
             'locations' => $locations,
             'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
             'suppliers' => Supplier::query()
@@ -508,6 +522,7 @@ class GoodsReceiptController extends Controller
     {
         $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         abort_if($goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED, 403);
+        abort_if($goodsReceipt->hasQuarantineHistory(lock: DB::transactionLevel() > 0), 409, 'El albarán tiene historial de cuarentena. Revisa sus líneas desde el detalle.');
 
         if ($goodsReceipt->isConfirmed()) {
             abort_unless($request->user()?->canAccessRole(Role::SUPERADMIN), 403);
@@ -541,9 +556,9 @@ class GoodsReceiptController extends Controller
             ->with('status', 'Entrada confirmada y stock actualizado correctamente.');
     }
 
-    public function cancel(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
+    public function cancel(GoodsReceipt $goodsReceipt, Request $request, ReceiptQuarantine $quarantine): RedirectResponse
     {
-        return DB::transaction(function () use ($goodsReceipt, $request): RedirectResponse {
+        return DB::transaction(function () use ($goodsReceipt, $request, $quarantine): RedirectResponse {
             $goodsReceipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
             $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
 
@@ -557,6 +572,7 @@ class GoodsReceiptController extends Controller
 
             if ($goodsReceipt->status !== GoodsReceipt::STATUS_CANCELLED) {
                 $previousStatus = $goodsReceipt->status;
+                $quarantine->cancelPending($request->user(), $goodsReceipt);
                 $goodsReceipt->update([
                     'status' => GoodsReceipt::STATUS_CANCELLED,
                 ]);
@@ -855,6 +871,7 @@ class GoodsReceiptController extends Controller
      */
     private function syncLines(GoodsReceipt $receipt, array $lines): void
     {
+        abort_if($receipt->hasQuarantineHistory(lock: true), 409, 'El albarán tiene historial de cuarentena.');
         $receipt->lines()->delete();
 
         foreach ($lines as $line) {

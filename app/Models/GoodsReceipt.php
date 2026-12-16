@@ -114,6 +114,16 @@ class GoodsReceipt extends Model
         return $this->hasMany(GoodsReceiptLine::class);
     }
 
+    public function quarantineCases(): HasMany
+    {
+        return $this->hasMany(ReceiptQuarantineCase::class);
+    }
+
+    public function hasQuarantineHistory(bool $lock = false): bool
+    {
+        return $this->quarantineCases()->when($lock, fn ($query) => $query->lockForUpdate())->first(['id']) !== null;
+    }
+
     public function stockPallets(): HasMany
     {
         return $this->hasMany(StockPallet::class);

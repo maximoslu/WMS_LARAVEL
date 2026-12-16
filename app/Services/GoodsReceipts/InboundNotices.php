@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InboundNotice;
 use App\Models\Item;
+use App\Models\ReceiptQuarantineCase;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
@@ -148,16 +149,21 @@ final class InboundNotices
     {
         $expected = $notice->lines()->pluck('expected_units', 'item_id');
         $totals = DB::table('goods_receipt_lines as line')->join('goods_receipts as receipt', 'receipt.id', '=', 'line.goods_receipt_id')
+            ->leftJoin('receipt_quarantine_cases as quarantine', 'quarantine.goods_receipt_line_id', '=', 'line.id')
             ->where('receipt.inbound_notice_id', $notice->id)->where('receipt.client_id', $notice->client_id)
             ->whereIn('receipt.status', [GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED])
             ->whereNotNull('line.item_id')
-            ->selectRaw('line.item_id, SUM(line.quantity_units) as received_units, SUM(CASE WHEN receipt.stock_applied_at IS NOT NULL AND receipt.status = ? THEN line.quantity_units ELSE 0 END) as admitted_units',
-                [GoodsReceipt::STATUS_CONFIRMED])
+            ->selectRaw('line.item_id, SUM(line.quantity_units) as received_units,
+                SUM(CASE WHEN receipt.stock_applied_at IS NOT NULL AND receipt.status = ? THEN line.quantity_units ELSE 0 END) as applied_units,
+                SUM(CASE WHEN quarantine.status = ? THEN quarantine.quantity_units ELSE 0 END) as retained_units,
+                SUM(CASE WHEN quarantine.status = ? THEN quarantine.quantity_units ELSE 0 END) as pending_retention_units',
+                [GoodsReceipt::STATUS_CONFIRMED, ReceiptQuarantineCase::HELD, ReceiptQuarantineCase::PENDING])
             ->groupBy('line.item_id')->get()->keyBy('item_id');
 
         return $expected->keys()->merge($totals->keys())->unique()->sort()->values()->map(function ($itemId) use ($expected, $totals): array {
             $quantity = (int) $expected->get($itemId, 0);
             $received = (int) ($totals->get($itemId)->received_units ?? 0);
+            $retained = (int) ($totals->get($itemId)->retained_units ?? 0);
 
             return [
                 'item_id' => (int) $itemId,
@@ -165,7 +171,9 @@ final class InboundNotices
                 'received_units' => $received,
                 'pending_units' => max(0, $quantity - $received),
                 'excess_units' => max(0, $received - $quantity),
-                'admitted_units' => (int) ($totals->get($itemId)->admitted_units ?? 0),
+                'admitted_units' => (int) ($totals->get($itemId)->applied_units ?? 0) - $retained,
+                'retained_units' => $retained,
+                'pending_retention_units' => (int) ($totals->get($itemId)->pending_retention_units ?? 0),
             ];
         });
     }

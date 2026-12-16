@@ -446,6 +446,30 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 - 16/12/2026 09:58 Madrid, HILO 3: consolidación U05.4 sobre main 79c56da y Forge 85932531 acreditados. Migración aditiva, ficha de acreditaciones con auditoría y bloqueo común documentados en el [informe vivo](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). Validación MySQL 34/162, carrera de última plaza y migraciones limpia/actualización acreditadas. SQLite general en curso. Avance formal 27/91.
 
 - Consolidación U05.4, 16/12/2026: `codex/ubika-u05-4-hilo3`, núcleo técnico `f699f50` desde main `79c56da`. Configuración con evidencia, auditoría y simulación. SQLite general 1.207/9.525; foco final 35/167 en SQLite y MySQL; carrera con perfil persistido; migraciones limpia/aditiva. Quedan acreditación de Almacén y participación de escritores bajo bloqueo común en la integración que se autorice. [Informe vivo y contrato](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). U05.4 abierta, avance 27/91.
+
+## 16/12/2026 · 09:08 Madrid · Inicio de preparación U05.2 · HILO 2
+
+Administración / TRABAJO. GPT-6.2 Sol, alto, perfil del hilo. DEC-001 cotejado. Repositorio maximoslu/WMS_LARAVEL, principal C:/DEV/WMS_LARAVEL_PORTATIL en 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA sin acceso. Candidata aislada codex/ubika-u05-2-hilo2 desde 7414d1d65e6204fd0f047ea504fe94ecaa75583c. GitHub main y Forge 85923777 Desplegado cotejados directamente. Avance acreditado 26/91, U04 6/6. Node 22.20.0. Laboratorio previsto en loopback 18552, con datos ficticios. U05.1 pertenece a HILO 1 y su contrato aún no consta publicado.
+
+
+## U05.2 preparación funcional HILO 2
+
+Captura, revisión, comprobantes ficticios y vista táctil publicados en codex/ubika-u05-2-hilo2. Contrato previo U05.1 24db86b cotejado. Primera acción: Node y recorrido visual del laboratorio. Avance acreditado 26/91.
+
+
+## HILO 2 · Preparación U05.2 publicada · 16/12/2026
+
+Recepción PDA aislada sobre 7414d1d / Forge 85923777. Node 43/43 y Chrome 320, 390 y 768 px. Captura/revisión separadas de confirmar. Recuperación de parcial de 30 por UUID e identidad original, pruebas de exceso y propuesta sin revisar. Dependencias U05.1 acreditada y U05.3. El avance sigue en 26/91. Primera acción autorizada futura: cotejar y mapear el contrato real de avisos. Informe docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md.
+
+## 16/12/2026 · U05.2 candidata funcional · HILO 2
+
+Continuidad de recepción guiada en `codex/ubika-u05-2-hilo2`, base `79c56da` / Forge `85932531`. Única confirmación en GoodsReceiptConfirmationService. El exceso queda para autorización de U05.1 y los daños requieren el circuito U05.3 de HILO 4. Primera acción: validar la candidata en SQLite, MySQL y Chrome usando el [registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md). Avance acreditado 27/91.
+
+## 16/12/2026 · U05.2 candidata validada y publicada · HILO 2
+
+Código probado en `631a2f0`, rama `codex/ubika-u05-2-hilo2`, GitHub main `79c56da` / Forge `85932531`. SQLite general 1.175/9.454, MySQL 18/504 y carrera 1/9, Node 44, Chrome 320/390/768, Vite 80, Pint y diff. El terminal PDA usa U05.1 para confirmar una vez y derivar excesos. Primera acción: tras relevo HILO 1 y acreditación U05.3, validar retención, admisión y disponibilidad conjuntamente en laboratorio. U05.2 abierta, 27/91 [Informe U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+U05.3 · Hilo 4 · Daños y cuarentena. Foco final `a47c06b` 6/200 en SQLite y MySQL, SQLite general 1.176/9.465 del código funcional, tres conexiones concurrentes y migración aditiva acreditada. Vite 78, Pint y diff conformes. Hilo 1 conserva la primera ventana. Main 79c56da, Forge 85932531 acreditado, 27/91. [Contrato y relevo](../../docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
 ## 16/12/2026 09:49 Madrid · Ubicaciones completas · HILO 1 · Inicio
 
 Administración / TRABAJO. Principal 39d4212 con seis cambios registrados y otros pendientes preservados. CASA sin acceso. GitHub main 79c56da y Forge 85932531 Deployed cotejados directamente. Worktree codex/ubicaciones-completas-hilo1 sobre 79c56da. U05.1 cerrada, avance 27/91. Laboratorio propio MySQL 33329 y entorno visual 8959. El selector de pedidos y el detalle de Stock leen texto o código corto. Primera acción: reproducir el resultado con dos naves y consolidar su presentación.
@@ -460,3 +484,6 @@ Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Locat
 Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.
 
 - U05.4, 16/12/2026 10:27 Madrid: candidata actualizada sobre 124aebe. Usa el contrato de presentación publicado por HILO 1 y acreditado en Forge 85936326. Foco combinado 37/195, Vite 78, Pint y diff. Persisten los pendientes físicos y de integración.
+## 16/12/2026 · U05.2 cruce con cuarentena · HILO 2
+
+Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de casos de retención reutilizan UUID y servicios U04/U05.3. Candidata `cff24e9`, SQLite y MySQL focales 21/643, carrera 1/9, Node 44. Primera acción: verificar saldo tras autorización y completar los controles de ventana y candidata final. Avance 28/91. [Registro U05.2](../../docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).

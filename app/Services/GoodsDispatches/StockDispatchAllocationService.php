@@ -664,6 +664,8 @@ class StockDispatchAllocationService
 
     private function guardSameClient(GoodsDispatch $dispatch, StockPallet $stockPallet): void
     {
+        $stockPallet->assertOutsideReceiptQuarantine();
+
         if ((int) $stockPallet->client_id !== (int) $dispatch->client_id) {
             throw ValidationException::withMessages([
                 'status' => 'No se puede enviar la salida: una linea hace referencia a stock de otro cliente.',

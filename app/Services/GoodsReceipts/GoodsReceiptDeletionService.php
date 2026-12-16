@@ -23,6 +23,7 @@ class GoodsReceiptDeletionService
         DB::transaction(function () use ($receipt, $user): void {
             $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
             $this->inboundNotices->authorizeReceipt($user, $receipt);
+            abort_if($receipt->hasQuarantineHistory(lock: true), 409, 'El albarán tiene historial de cuarentena.');
             $correlationId = $this->audit->correlationId();
             $receipt->loadMissing([
                 'client',

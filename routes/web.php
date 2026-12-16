@@ -32,6 +32,7 @@ use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReceiptQuarantineController;
 use App\Http\Controllers\ShiftBoardController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -112,6 +113,7 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::post('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'acquire'])->whereNumber('task')->name('tasks.acquire');
     Route::put('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'renew'])->whereNumber('task')->name('tasks.renew');
     Route::post('/api/tareas/{task}/comandos', [PdaTaskController::class, 'command'])->whereNumber('task')->name('tasks.command');
+    Route::post('/api/tareas/{task}/danos', [PdaTaskController::class, 'damage'])->whereNumber('task')->name('tasks.damage');
     Route::get('/api/tareas/{task}/comprobantes/{operation}', [PdaTaskController::class, 'receipt'])
         ->whereNumber('task')->whereUuid('operation')->name('tasks.receipt');
 });
@@ -464,6 +466,15 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/entradas/{goodsReceipt}', [GoodsReceiptController::class, 'update'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('goods-receipts.update');
+    Route::post('/entradas/{goodsReceipt}/lineas/{line}/cuarentena', [ReceiptQuarantineController::class, 'store'])
+        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->name('goods-receipts.quarantine.store');
+    Route::get('/entradas/{goodsReceipt}/cuarentena/{quarantine}/evidencia', [ReceiptQuarantineController::class, 'evidence'])
+        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->name('goods-receipts.quarantine.evidence');
+    Route::patch('/entradas/{goodsReceipt}/cuarentena/{quarantine}/liberar', [ReceiptQuarantineController::class, 'release'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('goods-receipts.quarantine.release');
     Route::patch('/entradas/{goodsReceipt}/confirmar', [GoodsReceiptController::class, 'confirm'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('goods-receipts.confirm');

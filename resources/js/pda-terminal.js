@@ -1,6 +1,7 @@
 import {confirmationInput, matchesStepReceipt, mayHaveCommitted, readPdaResponse} from './pda-confirmation.js';
 import {attachPdaReading} from './scan/pda-reading.js';
 import {decodeBarcode} from './scan/scanner.js';
+import {attachGuidedReceipt} from './receipt-pda/terminal.js';
 
 for (const scope of document.querySelectorAll('select[data-pda-scope]')) {
     const sync = () => {
@@ -37,11 +38,16 @@ function setupTerminal(root) {
     let pending = null;
     const reading = attachPdaReading(root, () => Boolean(session && activeTask && !working && !pending
         && !node('step-form').hidden && !node('scan').hidden));
+    const guidedReceipt = attachGuidedReceipt(root, (action, lines) => command(action, {
+        step_id: activeTask.step.id, receipt_lines: lines,
+    }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden), reading.reset);
 
     async function request(url, method = 'GET', body = null) {
         const headers = {Accept: 'application/json', 'X-CSRF-TOKEN': csrf};
         const options = {method, headers, credentials: 'same-origin', signal: AbortSignal.timeout(15000)};
-        if (body !== null) {
+        if (body instanceof FormData) {
+            options.body = body;
+        } else if (body !== null) {
             headers['Content-Type'] = 'application/json';
             options.body = JSON.stringify(body);
         }
@@ -94,6 +100,8 @@ function setupTerminal(root) {
 
     function signedOut(message = '') {
         session = null;
+        activeTask = null;
+        guidedReceipt.set(null);
         reading.reset();
         clearTimeout(heartbeat);
         show('login-panel', true);
@@ -141,6 +149,7 @@ function setupTerminal(root) {
     async function loadQueue(page = currentPage, focus = false) {
         clearTimeout(heartbeat);
         activeTask = null;
+        guidedReceipt.set(null);
         reading.reset();
         show('detail', false);
         show('queue', true);
@@ -217,7 +226,7 @@ function setupTerminal(root) {
             unclaimed: 'Toma la tarea para iniciar el trabajo.',
             closed: 'La tarea quedó cerrada.',
         }[assignment.status] ?? '';
-        if (uncertain) assignmentCopy = 'Hay un paso físico iniciado. Comprueba el resultado en el origen antes de continuar.';
+        if (uncertain && !step?.receipt) assignmentCopy = 'Hay un paso físico iniciado. Comprueba el resultado en el origen antes de continuar.';
         if (task.status === 'incident') assignmentCopy = 'La incidencia quedó registrada. Administración debe resolverla.';
         text('assignment', assignmentCopy);
         primaryAction = null;
@@ -241,21 +250,24 @@ function setupTerminal(root) {
         proof.replaceChildren(new Option('Selecciona el comprobante', ''));
         for (const evidence of step?.evidence ?? []) proof.add(new Option(evidence.label, evidence.id));
         if (proof.options.length === 2) proof.selectedIndex = 1;
-        const needsProof = Boolean(ready && step.kind !== 'check');
+        const isReceipt = Boolean(ready && step.receipt);
+        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt);
         const chooseProof = needsProof && !step.automatic_evidence;
         show('evidence-panel', chooseProof);
         show('evidence-help', needsProof && proof.options.length === 1);
         text('evidence-help', 'Si la acción física ya se ejecutó, actualiza y comprueba su registro antes de continuar.');
-        const needsCode = Boolean(ready && step.codes.length);
+        const needsCode = Boolean(ready && (isReceipt ? !step.receipt.block : step.codes.length));
         const scan = node('scan');
         reading.reset();
         scan.hidden = !needsCode;
         scan.labels[0].hidden = !needsCode;
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
-        node('confirm').disabled = !ready || (needsProof && proof.options.length === 1);
+        show('confirm', !isReceipt);
+        node('confirm').disabled = !ready || isReceipt || (needsProof && proof.options.length === 1);
+        guidedReceipt.set(isReceipt ? step.receipt : null, session);
         scan.required = needsCode && step.kind === 'check';
-        show('scan-optional', !scan.required);
+        show('scan-optional', !isReceipt && !scan.required);
         proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
             if (needsCode) scan.focus({preventScroll: true});
@@ -319,6 +331,7 @@ function setupTerminal(root) {
             notice('');
             if (record.body.action === 'release') await loadQueue(1, true);
             else await loadTask(record.task, true);
+            if (record.body.action === 'review_receipt') notice('Recepción registrada y pendiente de autorización en Entradas.', false, true);
         } catch (error) {
             if (mayHaveCommitted(error)) {
                 if (pending) notice('Respuesta pendiente. Consulta el comprobante o reintenta el mismo envío.', true);
@@ -333,11 +346,41 @@ function setupTerminal(root) {
                 remember(null);
                 if (error.status === 409 || error.status === 404) {
                     await refreshAfterConflict(record.task, error.message).catch(errorMessage);
+                } else if (error.status === 422 && record.body.receipt_lines) {
+                    notice(error.message);
+                    text('receipt-status', error.message);
+                    if (error.fields?.excess_reason) guidedReceipt.requireAuthorization();
+                    else node('receipt-review').focus();
                 } else if (error.status === 422 && !node('scan').hidden) {
                     scanError(error.message);
                 } else {
                     errorMessage(error);
                 }
+            }
+        } finally {
+            working = false;
+            root.removeAttribute('aria-busy');
+        }
+    }
+
+    async function registerDamage(body) {
+        const {task, assignment} = activeTask;
+        working = true;
+        reading.stopCamera();
+        root.setAttribute('aria-busy', 'true');
+        body.set('assignment_id', assignment.id);
+        body.set('version', task.version);
+        try {
+            await request(api + '/tareas/' + task.id + '/danos', 'POST', body);
+            await loadTask(task.id, true);
+            notice('Daño registrado. Las unidades se contabilizarán en cuarentena.');
+        } catch (error) {
+            if (mayHaveCommitted(error)) {
+                notice('Respuesta pendiente. Actualiza la tarea para comprobar la evidencia o reenvía el mismo registro.');
+            } else if (error.status === 422) {
+                text('receipt-status', error.message);
+            } else {
+                errorMessage(error);
             }
         } finally {
             working = false;
@@ -372,7 +415,7 @@ function setupTerminal(root) {
     }
 
     function hasReceipt(record) {
-        return ['start_step', 'confirm_step'].includes(record.body.action);
+        return ['start_step', 'confirm_step', 'review_receipt'].includes(record.body.action);
     }
 
     async function recover(record) {
@@ -384,7 +427,11 @@ function setupTerminal(root) {
         if (receipt) {
             remember(null);
             scheduleHeartbeat();
-            notice(record.body.action === 'confirm_step' ? 'Confirmación registrada. Comprobante recuperado.' : 'Inicio del paso registrado. Comprueba el resultado en el origen.', false, true);
+            notice({
+                confirm_step: 'Confirmación registrada. Comprobante recuperado.',
+                review_receipt: 'Recepción registrada y pendiente de autorización en Entradas.',
+                start_step: 'Inicio del paso registrado. Comprueba el resultado en el origen.',
+            }[record.body.action], false, true);
             return;
         }
 
