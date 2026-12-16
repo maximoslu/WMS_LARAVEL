@@ -243,10 +243,11 @@ class StockOverviewBuilderTest extends TestCase
         [$client] = $this->seedClients();
         $user = $this->makeUserWithRole(Role::ALMACEN);
 
-        $warehouse = Warehouse::factory()->create();
+        $warehouse = Warehouse::factory()->create(['name' => 'Nave de prueba']);
         $location = Location::factory()->create([
             'warehouse_id' => $warehouse->id,
             'code' => 'A1-REAL',
+            'name' => null,
         ]);
 
         $item = Item::factory()->create([
@@ -267,7 +268,8 @@ class StockOverviewBuilderTest extends TestCase
         ])['rows']->firstWhere('sku', 'SKU-LOC');
 
         $this->assertNotNull($row);
-        $this->assertSame('A1-REAL', $row['location_label']);
+        $this->assertSame('A1-REAL', $row['location_code']);
+        $this->assertSame('Nave de prueba - A1-REAL', $row['location_label']);
     }
 
     public function test_builder_forces_client_scope_for_cliente_user(): void
