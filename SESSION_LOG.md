@@ -7634,3 +7634,8 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 16/12/2026 07:23 Madrid. Control 9 U04.6: API estricta 1/67, MySQL 321/3.064, navegador con pérdida después de commit y recuperación exacta, Node 32/32 y Vite 77. Capturas publicadas. Suite general SQLite en curso.
 
 16/12/2026 07:29 Madrid. Control 10 U04.6: SQLite general 1.170/9.274 y resto de controles conformes. Se promueve en ventana exclusiva y queda verificar Forge en lectura.
+
+## 16/12/2026 09:49 Madrid · Ubicaciones completas · HILO 1 · Inicio
+
+Administración / TRABAJO. Principal 39d4212 con seis cambios registrados y otros pendientes preservados. CASA sin acceso. GitHub main 79c56da y Forge 85932531 Deployed cotejados directamente. Worktree codex/ubicaciones-completas-hilo1 sobre 79c56da. U05.1 cerrada, avance 27/91. Laboratorio propio MySQL 33329 y entorno visual 8959. El selector de pedidos y el detalle de Stock leen texto o código corto. Primera acción: reproducir el resultado con dos naves y consolidar su presentación.
+
