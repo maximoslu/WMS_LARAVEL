@@ -8,6 +8,7 @@ use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Stock\StockPutaway;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -23,6 +24,7 @@ final class TaskCommands
         private readonly TaskAccess $access,
         private readonly TaskOrigin $origins,
         private readonly AuditLogService $audit,
+        private readonly StockPutaway $putaway,
     ) {}
 
     public function create(User $user, array $data): array
@@ -47,10 +49,18 @@ final class TaskCommands
             'source_ref' => isset($step['source_ref']) ? (int) $step['source_ref'] : null,
             'status' => OperationalTask::PENDING,
         ])->all();
-        $fingerprint = $this->fingerprint(['create', (int) $actor->id, $attributes, $steps]);
+        $putaway = $attributes['source_type'] === StockPutaway::SOURCE ? ($data['putaway'] ?? null) : null;
+        if ($attributes['source_type'] === StockPutaway::SOURCE) {
+            abort_unless($this->putaway->enabled() && $putaway !== null, 404);
+        }
+        $input = ['create', (int) $actor->id, $attributes, $steps];
+        if ($putaway !== null) {
+            $input[] = $putaway;
+        }
+        $fingerprint = $this->fingerprint($input);
 
         try {
-            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint): array {
+            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint, $putaway): array {
                 abort_unless($this->access->allows($actor, $attributes['client_id'], $attributes['warehouse_id'], lock: true), 403);
                 $existing = OperationalTask::query()->where('creation_key', $key)->first();
                 if ($existing) {
@@ -66,6 +76,9 @@ final class TaskCommands
                 }
                 $task->save();
                 $task->setRelation('steps', $task->steps()->createMany($steps));
+                if ($putaway !== null) {
+                    $this->putaway->register($task, $putaway['movement_id'], $putaway['unit_id']);
+                }
 
                 return $this->record($task, $actor, $key, $fingerprint, 'create');
             }, 3);
@@ -155,7 +168,7 @@ final class TaskCommands
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
-        abort_unless(in_array($action, self::ACTIONS, true) || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
+        abort_unless(in_array($action, self::ACTIONS, true) || $action === 'redirect_putaway' || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
         $version = (int) $data['version'];
         $reason = $data['reason'] ?? null;
         $assigneeId = isset($data['assignee_id']) ? (int) $data['assignee_id'] : null;
@@ -165,15 +178,27 @@ final class TaskCommands
         $resolution = $data['resolution'] ?? null;
         $observations = $data['observations'] ?? [];
         $receiptLines = $data['receipt_lines'] ?? [];
+        $putaway = $data['putaway'] ?? [];
+        if (isset($putaway['destination_id'])) {
+            $putaway['destination_id'] = (int) $putaway['destination_id'];
+        }
+        if (isset($putaway['serials'])) {
+            sort($putaway['serials'], SORT_STRING);
+        }
+        ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
                 $this->authorizeAction($actor, $task, $action);
+                $isPutaway = $task->source_type === StockPutaway::SOURCE;
+                abort_if($isPutaway && ! $this->putaway->enabled(), 404);
+                abort_if(! $isPutaway && ($putaway !== [] || $action === 'redirect_putaway'), 422);
+                abort_if($isPutaway && $action === 'review_receipt', 422);
                 $managed = $actor->canAccessRole(Role::ADMINISTRACION)
-                    && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step'], true);
+                    && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step', 'redirect_putaway'], true);
                 $input = [$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason];
                 if ($action === 'reconcile_step') {
                     $input[] = $resolution;
@@ -183,6 +208,9 @@ final class TaskCommands
                 }
                 if ($receiptLines !== []) {
                     $input[] = ['receipt_lines' => $receiptLines];
+                }
+                if ($putaway !== []) {
+                    $input[] = ['putaway' => $putaway];
                 }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
@@ -211,9 +239,12 @@ final class TaskCommands
                 $step = null;
                 $confirmation = null;
                 if ($action === 'reconcile_step') {
-                    $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution);
+                    $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution, $putaway);
+                } elseif ($action === 'redirect_putaway') {
+                    abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
+                    $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
-                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key);
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
                 }
@@ -229,7 +260,7 @@ final class TaskCommands
 
     private function authorizeAction(User $actor, OperationalTask $task, string $action): void
     {
-        $administrative = in_array($action, ['assign', 'resolve', 'reassign', 'reconcile_step'], true);
+        $administrative = in_array($action, ['assign', 'resolve', 'reassign', 'reconcile_step', 'redirect_putaway'], true);
         $manager = $actor->canAccessRole(Role::ADMINISTRACION);
         $owner = (int) $task->assignee_id === (int) $actor->id;
         abort_unless($administrative ? $manager : ($owner || ($manager && in_array($action, ['incident', 'release'], true))), 403);
@@ -300,8 +331,12 @@ final class TaskCommands
         }
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation): array
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key): array
     {
+        $isPutaway = $task->source_type === StockPutaway::SOURCE;
+        if ($isPutaway) {
+            abort_unless(isset($putaway['destination_id'], $putaway['unit']) && $evidenceId === null, 422, 'Coteja la matrícula y el destino.');
+        }
         abort_unless($task->status === OperationalTask::IN_PROGRESS, 409, 'La tarea debe estar en curso.');
         $step = $steps->firstWhere('id', $stepId);
         abort_unless($step instanceof OperationalTaskStep, 404);
@@ -315,9 +350,16 @@ final class TaskCommands
         if ($action === 'start_step') {
             abort_unless($step->status === OperationalTask::PENDING, 409, 'El paso ya está iniciado.');
             $this->origins->validateStep($origin, $task, $step);
+            if ($isPutaway) {
+                $this->putaway->issue($task, $putaway);
+            }
             $step->status = OperationalTask::IN_PROGRESS;
         } else {
-            if ($validateConfirmation !== null) {
+            if ($isPutaway) {
+                abort_unless($step->status === OperationalTask::IN_PROGRESS, 409, 'Obtén primero la instrucción física.');
+                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key);
+                $confirmation = ['mode' => 'putaway', 'movement_id' => $evidenceId];
+            } elseif ($validateConfirmation !== null) {
                 [$evidenceId, $confirmation] = $validateConfirmation($origin, $task, $step, $evidenceId);
             }
             if ($action !== 'review_receipt') {
@@ -329,7 +371,7 @@ final class TaskCommands
         return [$step, $confirmation];
     }
 
-    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution): OperationalTaskStep
+    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution, array $putaway): OperationalTaskStep
     {
         abort_if(blank($reason), 422, 'Documenta la comprobación física.');
         abort_unless(($resolution === 'confirmed' && $evidenceId !== null) || ($resolution === 'not_executed' && $evidenceId === null),
@@ -344,6 +386,9 @@ final class TaskCommands
             $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         } else {
             $this->origins->requireNoPhysicalResult($origin, $task, $step);
+            if ($task->source_type === StockPutaway::SOURCE) {
+                $this->putaway->reconcileAtOrigin($task, $putaway);
+            }
             $step->fill(['status' => OperationalTask::PENDING, 'started_at' => null]);
         }
         $step->save();

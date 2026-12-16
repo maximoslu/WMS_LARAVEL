@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InventoryMovement;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\OperationalTasks\TaskOrigin;
+use App\Services\Stock\StockPutaway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -52,7 +54,7 @@ class OperationalTaskController extends Controller
             'client_id' => ['required', 'integer', 'min:1'],
             'warehouse_id' => ['required', 'integer', 'min:1'],
             'kind' => ['required', 'alpha_dash:ascii', 'max:40'],
-            'source_type' => ['required', Rule::in(array_keys(TaskOrigin::SOURCES))],
+            'source_type' => ['required', Rule::in(array_diff(array_keys(TaskOrigin::SOURCES), [StockPutaway::SOURCE]))],
             'source_id' => ['required', 'integer', 'min:1'],
             'occurrence' => ['required', 'alpha_dash:ascii', 'max:80'],
             'priority' => ['required', Rule::in(array_keys(OperationalTask::PRIORITIES))],
@@ -65,6 +67,29 @@ class OperationalTaskController extends Controller
         ]);
 
         return response()->json($this->commands->create($request->user(), $data), 201);
+    }
+
+    public function createPutaway(Request $request, StockPutaway $putaway): JsonResponse
+    {
+        abort_unless($putaway->enabled(), 404);
+        $data = $request->validate([
+            'operation_key' => ['required', 'uuid'],
+            'movement_id' => ['required', 'integer', 'min:1'],
+            'unit_id' => ['required', 'integer', 'min:1'],
+        ]);
+        $actor = $this->access->actor($request->user());
+        $move = InventoryMovement::query()->where('movement_type', InventoryMovement::RECEIPT)->findOrFail($data['movement_id']);
+        abort_unless($move->warehouse_id && $this->access->allows($actor, $move->client_id, $move->warehouse_id), 404);
+
+        return response()->json($this->commands->create($actor, [
+            'operation_key' => $data['operation_key'],
+            'client_id' => $move->client_id, 'warehouse_id' => $move->warehouse_id,
+            'kind' => 'ubicacion', 'source_type' => StockPutaway::SOURCE, 'source_id' => $move->source_id,
+            'occurrence' => 'recepcion-'.$move->id, 'priority' => 'normal',
+            'steps' => [['kind' => 'physical', 'instruction' => 'Coteja la unidad y ubícala en el destino asignado.',
+                'required' => true, 'source_ref' => $move->source_line_id]],
+            'putaway' => ['movement_id' => (int) $data['movement_id'], 'unit_id' => (int) $data['unit_id']],
+        ]), 201);
     }
 
     public function acquire(Request $request, int $task): JsonResponse
@@ -90,7 +115,7 @@ class OperationalTaskController extends Controller
     {
         $data = $request->validate([
             'operation_key' => ['required', 'uuid'],
-            'action' => ['required', Rule::in(TaskCommands::ACTIONS)],
+            'action' => ['required', Rule::in([...TaskCommands::ACTIONS, 'redirect_putaway'])],
             'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
             'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,pause,incident,resolve,release,reassign,reconcile_step'],
             'assignee_id' => ['nullable', 'integer', 'min:1', 'required_if:action,assign,reassign'],
@@ -98,6 +123,7 @@ class OperationalTaskController extends Controller
             'evidence_id' => ['nullable', 'integer', 'min:1'],
             'assignment_id' => ['nullable', 'uuid'],
             'resolution' => ['required_if:action,reconcile_step', Rule::in(['confirmed', 'not_executed'])],
+            ...StockPutaway::intentRules('redirect_putaway,reconcile_step'),
         ]);
 
         return response()->json($this->commands->execute($request->user(), $task, $data, $this->sessionHash($request)))

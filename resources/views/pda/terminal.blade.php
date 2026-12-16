@@ -90,6 +90,19 @@
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
+                        <fieldset class="pda-receipt" data-pda-putaway hidden>
+                            <legend>Ubicación guiada</legend>
+                            <p data-pda-putaway-origin></p>
+                            <p data-pda-putaway-decision role="status"></p>
+                            <label>Matrícula leída <input data-pda-putaway-unit maxlength="24" autocomplete="off"></label>
+                            <label>Series leídas, una por línea <textarea data-pda-putaway-serials rows="2"></textarea></label>
+                            <label data-pda-putaway-destination-panel>Destino propuesto <select data-pda-putaway-destination></select></label>
+                            <label data-pda-putaway-location-panel hidden>Código de ubicación leído <input data-pda-putaway-location maxlength="120" autocomplete="off"></label>
+                            <button type="button" class="pda-button pda-button--primary" data-pda-putaway-commit data-pda-scan-handoff></button>
+                            <label>Motivo de pausa o liberación <input data-pda-putaway-reason maxlength="1000"></label>
+                            <button type="button" class="pda-button pda-button--secondary" data-pda-putaway-pause>Pausar</button>
+                            <button type="button" class="pda-button pda-button--secondary" data-pda-putaway-release>Liberar asignación</button>
+                        </fieldset>
                         <fieldset class="pda-receipt" data-pda-receipt hidden>
                             <legend>Recepción guiada</legend>
                             <p class="pda-help" data-pda-receipt-reference></p>

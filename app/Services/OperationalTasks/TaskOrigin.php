@@ -21,6 +21,7 @@ final class TaskOrigin
     public const SOURCES = [
         'dispatch' => GoodsDispatch::class,
         'receipt' => GoodsReceipt::class,
+        'putaway' => GoodsReceipt::class,
         'inventory' => StockInventorySession::class,
     ];
 
@@ -165,6 +166,13 @@ final class TaskOrigin
 
     public function physicalMovements(Model $origin, OperationalTask $task, OperationalTaskStep $step): Builder
     {
+        if ($task->source_type === 'putaway') {
+            return InventoryMovement::query()->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id)
+                ->where('source_type', $origin->getMorphClass())->where('source_id', $origin->id)
+                ->where('source_line_id', $step->source_ref)->where('movement_type', InventoryMovement::TRANSFER)
+                ->where('metadata->putaway_task_id', $task->id)->where('units_delta', 0)
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_movements as r')->whereColumn('r.reversal_of_id', 'inventory_movements.id'));
+        }
         $dispatch = $origin instanceof GoodsDispatch;
 
         return $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
@@ -177,7 +185,8 @@ final class TaskOrigin
         $this->validateStep($origin, $task, $step);
         $evidence = $origin instanceof StockInventorySession
             ? $this->inventoryLocations($origin, $task)->whereKey($step->source_ref)->whereNotNull('checked_at')->lockForUpdate()->first(['id'])
-            : $this->movements($origin, $task)->where('source_line_id', $step->source_ref)->lockForUpdate()->first(['id']);
+            : ($task->source_type === 'putaway' ? $this->physicalMovements($origin, $task, $step)
+                : $this->movements($origin, $task)->where('source_line_id', $step->source_ref))->lockForUpdate()->first(['id']);
         if ($evidence !== null) {
             $this->invalid('El origen ya registra trabajo físico. Comprueba su evidencia antes de autorizar una repetición.');
         }
