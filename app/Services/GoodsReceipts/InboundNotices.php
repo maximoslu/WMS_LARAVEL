@@ -55,7 +55,7 @@ final class InboundNotices
             $clientId = (int) $data['client_id'];
             $warehouseId = (int) $data['warehouse_id'];
             $this->authorizeScope($actor, $clientId, $warehouseId, lock: true);
-            [$attributes, $lines] = $this->details($data, $clientId, $warehouseId);
+            [$attributes, $lines] = $this->details($data);
 
             $source = isset($data['external_source']) ? strtolower(trim($data['external_source'])) : null;
             $identifier = isset($data['external_id']) ? trim($data['external_id']) : null;
@@ -64,19 +64,25 @@ final class InboundNotices
                 'external_source' => $source, 'external_id' => $identifier,
             ];
 
-            if ($source !== null && $identifier !== null) {
-                $fingerprint = $this->hash([array_diff_key($attributes, ['created_by' => true]), $lines]);
-                $notice = InboundNotice::query()->firstOrCreate(
-                    ['client_id' => $clientId, 'external_key' => $this->hash([$source, $identifier])],
-                    $attributes + ['external_fingerprint' => $fingerprint],
-                );
-                if (! $notice->wasRecentlyCreated) {
-                    $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
-                    abort_unless(hash_equals($notice->external_fingerprint, $fingerprint), 409, 'El identificador externo ya corresponde a otro contenido.');
+            if (filled($source) !== filled($identifier)) {
+                $this->invalid('external_id', 'La identidad externa requiere origen e identificador.');
+            }
 
-                    return $notice;
+            if (filled($source)) {
+                $fingerprint = $this->hash([array_diff_key($attributes, ['created_by' => true]), $lines]);
+                $identity = ['client_id' => $clientId, 'external_key' => $this->hash([$source, $identifier])];
+                $existing = InboundNotice::query()->where($identity)->first();
+                if ($existing) {
+                    return $this->replay($actor, $existing, $fingerprint);
+                }
+
+                $this->validateDetails($attributes, $lines, $clientId, $warehouseId);
+                $notice = InboundNotice::query()->firstOrCreate($identity, $attributes + ['external_fingerprint' => $fingerprint]);
+                if (! $notice->wasRecentlyCreated) {
+                    return $this->replay($actor, $notice, $fingerprint);
                 }
             } else {
+                $this->validateDetails($attributes, $lines, $clientId, $warehouseId);
                 $notice = InboundNotice::query()->create($attributes);
             }
 
@@ -95,7 +101,8 @@ final class InboundNotices
             $notice = InboundNotice::query()->lockForUpdate()->findOrFail($notice->id);
             $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
             abort_if($notice->receipts()->lockForUpdate()->first(['id']) !== null, 409, 'El aviso ya tiene llegadas registradas. Consulta su historial.');
-            [$attributes, $lines] = $this->details($data, $notice->client_id, $notice->warehouse_id);
+            [$attributes, $lines] = $this->details($data);
+            $this->validateDetails($attributes, $lines, $notice->client_id, $notice->warehouse_id);
             $before = $notice->only(array_keys($attributes)) + ['lines' => $notice->lines()->get(['item_id', 'expected_units'])->toArray()];
             $notice->update($attributes);
             $notice->lines()->delete();
@@ -202,7 +209,7 @@ final class InboundNotices
             return;
         }
 
-        if (! $actor->canAccessRole(Role::ADMINISTRACION) || blank($reason)) {
+        if (! $actor->canAccessRole(Role::ADMINISTRACION) || blank($reason) || mb_strlen($reason) > 1000) {
             throw ValidationException::withMessages(['excess_reason' => 'El exceso sigue pendiente. Administración debe autorizarlo e indicar el motivo.']);
         }
 
@@ -211,10 +218,22 @@ final class InboundNotices
             correlationId: $correlationId);
     }
 
-    private function details(array $data, int $clientId, int $warehouseId): array
+    private function details(array $data): array
     {
-        $supplierId = isset($data['supplier_id']) ? (int) $data['supplier_id'] : null;
-        $bookingId = isset($data['booking_id']) ? (int) $data['booking_id'] : null;
+        $lines = collect($data['lines'])->map(fn (array $line): array => [
+            'item_id' => (int) $line['item_id'], 'expected_units' => (int) $line['expected_units'],
+        ])->sortBy('item_id')->values()->all();
+
+        return [[
+            'supplier_id' => isset($data['supplier_id']) ? (int) $data['supplier_id'] : null,
+            'booking_id' => isset($data['booking_id']) ? (int) $data['booking_id'] : null,
+            'expected_on' => $data['expected_on'] ?? null, 'notes' => $data['notes'] ?? null,
+        ], $lines];
+    }
+
+    private function validateDetails(array $attributes, array $lines, int $clientId, int $warehouseId): void
+    {
+        ['supplier_id' => $supplierId, 'booking_id' => $bookingId] = $attributes;
         if ($supplierId !== null && ! Supplier::query()->where('active', true)
             ->where(fn (Builder $supplier) => $supplier->whereNull('client_id')->orWhere('client_id', $clientId))->whereKey($supplierId)->exists()) {
             $this->invalid('supplier_id', 'El proveedor no está disponible para este cliente.');
@@ -224,17 +243,10 @@ final class InboundNotices
             ->whereKey($bookingId)->exists()) {
             $this->invalid('booking_id', 'El booking debe ser una cita de entrada vigente del mismo cliente y nave.');
         }
-        $lines = collect($data['lines'])->map(fn (array $line): array => [
-            'item_id' => (int) $line['item_id'], 'expected_units' => (int) $line['expected_units'],
-        ])->sortBy('item_id')->values();
-        if (Item::query()->where('client_id', $clientId)->whereKey($lines->pluck('item_id')->all())->count() !== $lines->count()) {
+        $itemIds = array_column($lines, 'item_id');
+        if (Item::query()->where('client_id', $clientId)->whereKey($itemIds)->count() !== count($itemIds)) {
             $this->invalid('lines', 'Selecciona artículos distintos del catálogo del cliente.');
         }
-
-        return [[
-            'supplier_id' => $supplierId, 'booking_id' => $bookingId,
-            'expected_on' => $data['expected_on'] ?? null, 'notes' => $data['notes'] ?? null,
-        ], $lines->all()];
     }
 
     private function validateReceipt(InboundNotice $notice, GoodsReceipt $receipt): void
@@ -261,6 +273,14 @@ final class InboundNotices
         abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
 
         return $actor;
+    }
+
+    private function replay(User $actor, InboundNotice $notice, string $fingerprint): InboundNotice
+    {
+        $this->authorizeScope($actor, $notice->client_id, $notice->warehouse_id, lock: true);
+        abort_unless(hash_equals($notice->external_fingerprint, $fingerprint), 409, 'El identificador externo ya corresponde a otro contenido.');
+
+        return $notice;
     }
 
     private function hash(array $data): string

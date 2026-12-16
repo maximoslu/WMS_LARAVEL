@@ -76,6 +76,10 @@ class InboundNoticesTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertSame(2, $notice->history()->where('event', 'inbound_notice_receipt_linked')->count());
         $this->assertSame(1, $notice->history()->where('event', 'inbound_notice_excess_authorized')->count());
+
+        $booking->update(['status' => Booking::STATUS_CANCELLED]);
+        $this->post(route('inbound-notices.store'), $payload)->assertRedirect(route('inbound-notices.show', $notice));
+        $this->assertDatabaseCount('inbound_notices', 1);
     }
 
     public function test_notice_and_receipt_permissions_keep_clients_and_warehouses_separate(): void
