@@ -97,3 +97,28 @@ Candidata 30636e4 publicada y contrato comunicado directamente a HILO 1. GitHub 
 > DEC-002. Guarda y publica avances parciales solo en desarrollo. Actualiza informe, registro, memoria y expediente compartido antes de las pruebas, después de cada bloque y antes de promover. Con límite visible prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 %. Consulta resultados ya producidos antes de repetir operaciones. Registra adquisición y liberación de la ventana.
 >
 > DEC-003. GPT-6.2 Sol/alto. Primera acción exacta: recuperar el resultado de SQLite, MySQL y el recorrido visual de esta candidata. Sigue los criterios del maestro y promueve U04.4 únicamente con la evidencia técnica requerida. Comunica de inmediato el nuevo SHA a HILO 1. Mantén pendientes los ensayos físicos y U04.5 fuera de este encargo.
+
+
+## 16/12/2026 · 06:23 Madrid · Relevo por límite de uso y liberación de ventana
+
+INICIO INFORME DE RELEVO MAXIMO WMS
+
+Administración / TRABAJO, HILO 2. U04.4 integración de lectores, GS1 y cámara. GPT-6.2 Sol, alto. La ventana de cinco horas alcanzó 100 % de uso y DEC-002 detiene la promoción. Saldo numérico de créditos no expuesto. U04.4 sigue abierta. Avance acreditado 23/91 (25,27 %).
+
+**Estado general.** Integración PDA completa en código y publicada en desarrollo. Ensayos propios y revisión visual acreditados. La suite general y las regresiones MySQL están lanzadas, con resultado final por recoger. Promoción, verificación productiva y aceptación física pendientes.
+
+**Estado técnico.** Repo maximoslu/WMS_LARAVEL, base y main `ac1b7dc7e753474de31002ec9c715cec17a6495d`, Forge `85874659` Deployed cotejado. Rama `codex/ubika-u04-4-integracion`, código publicado `30636e4`, relevo previo `c897808`. Worktree `C:/Users/jorge/.codex/worktrees/ubika-u04-4-integracion/WMS_LARAVEL`. Cambios en módulos `resources/js/scan/`, JS, Blade y CSS de PDA, demo y pruebas, informe, memoria y registro. El trabajo funcional está publicado. Dependencias de laboratorio, esqueleto, SQLite ficticia y configuración temporal quedan en el worktree de TRABAJO, en `storage/logs/u044-*` y dependencias ignoradas. MySQL propio `maximo-u044-h2-mysql`, localhost 33448. Checkout principal TRABAJO en 39d4212 con seis archivos versionados y demás pendientes ajenos preservados. CASA sin acceso. Ventana liberada con main y Forge en la base acreditada.
+
+**Pruebas y validaciones.** Node 26/26, Vite 76 módulos y diff correctos. Chrome de escritorio y viewport de 390 px sin desbordamiento, control principal de 52 px, teclado con foco, ceros, Code 39, GS/FNC1 y error de checksum. La lectura mantuvo 0/2 pasos, el clic explícito pasó a 1/2 y el laboratorio confirmó un solo evento confirm_step y cero movimientos. Cámara y permiso simulados en Node, alternativa manual verificada en Chrome. Lector, PDA y cámara compatibles físicos pendientes. SQLite general sesión 73865, progreso observado 244/1155. MySQL sesión 1005. Tras errores de arranque de caché del laboratorio, este último intento emplea caché relativo y exclusivo. Recuperar la salida ya generada antes de repetir. Revisión visual disponible en este hilo.
+
+**Continuidad.** HILO 1 recibió el contrato y el SHA de la candidata por mensaje directo. El evento `pda:scan` entrega `detail.raw` crudo. Confirmación explícita de U04.3, códigos simples sin envoltura AIM, GS1 crudo y máximo API 120. Validación semántica y de negocio en U04.5. Primera acción exacta del siguiente usuario: recuperar el resultado de SQLite/MySQL de esta candidata, cotejar el main de ese momento, asumir la ventana si procede y completar publicación y comprobación productiva. Conservar evidencia Node, Vite y navegador del mismo árbol de código. Este relevo libera la ventana, no cierra U04.4.
+
+**Prompt de continuación**
+
+> DEC-001. Identifica Administración/Almacén y CASA/TRABAJO, revisa el último expediente y el worktree, cambios, rama, HEAD, remoto y fetch, coteja GitHub y Forge y preserva los trabajos ajenos. Candidata U04.4 en codex/ubika-u04-4-integracion, código 30636e4. Base documentada ac1b7dc y Forge 85874659. Lee el último control antes de actuar.
+>
+> DEC-002. Publica el punto inicial y cada avance en desarrollo, actualiza informe, sesión, memoria y resumen compartido. Documenta fecha Madrid, área/equipo, rama/SHA, archivos, pruebas, pendientes y primera acción. Reserva capacidad para el relevo. Con límite visible prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 %. Acredita ventana exclusiva antes de integrar, y registra su liberación.
+>
+> DEC-003. GPT-6.2 Sol, alto. Recoge primero los resultados de SQLite y MySQL de la candidata. Reutiliza Node 26/26, Vite y comprobaciones visuales si el árbol es el mismo. Tras validar criterios técnicos, publica en main, verifica Forge en solo lectura y comunica el SHA a HILO 1. Registra los ensayos físicos pendientes y conserva los pilotos deshabilitados. Termina en U04.4.
+
+FIN INFORME DE RELEVO MAXIMO WMS
