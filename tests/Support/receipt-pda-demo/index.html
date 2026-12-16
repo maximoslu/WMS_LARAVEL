@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Recepción PDA · MAXIMO WMS</title>
+    <link rel="stylesheet" href="/resources/css/pda-terminal.css">
+    <link rel="stylesheet" href="/demo.css">
+    <script type="module" src="/demo.js"></script>
+</head>
+<body class="pda-body">
+<header class="pda-topbar receipt-top">
+    <strong>MAXIMO WMS</strong>
+    <span>Terminal PDA</span>
+    <span class="pda-connection">Laboratorio</span>
+</header>
+<main class="pda-main receipt-main" data-pda-terminal>
+    <section class="pda-card receipt-card" aria-labelledby="receipt-title">
+        <p class="pda-eyebrow">Nave 02 · Tarea R-018</p>
+        <h1 id="receipt-title">Recepción guiada</h1>
+        <p class="receipt-meta">16 dic 2026 · Lucía Martín · Cliente de prueba</p>
+        <dl class="receipt-article">
+            <div><dt>Artículo</dt><dd><strong>REF-00123</strong> · Bebida de avena 1 L</dd></div>
+        </dl>
+        <dl class="receipt-totals" aria-label="Cantidades de la recepción">
+            <div><dt>Esperado</dt><dd data-total="expected">100</dd></div>
+            <div><dt>Recibido</dt><dd data-total="received">40</dd></div>
+            <div><dt>Pendiente</dt><dd data-total="remaining">60</dd></div>
+        </dl>
+        <p class="pda-help">Admitido en stock simulado · <strong data-total="admitted">25</strong> unidades</p>
+        <p class="pda-help" data-receipt-origin>Entrada revisada para esta tarea.</p>
+    </section>
+
+    <section class="pda-card receipt-card" aria-labelledby="draft-title">
+        <h2 id="draft-title">Lectura y revisión</h2>
+        <form class="pda-form" novalidate>
+            <label for="scan">Código de etiqueta</label>
+            <div class="receipt-read">
+                <input id="scan" data-receipt-scan type="text" maxlength="512" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <button class="pda-button pda-button--secondary" type="button" data-read>Leer</button>
+            </div>
+            <div class="receipt-grid">
+                <div>
+                    <label for="articleCode">Código del artículo</label>
+                    <input id="articleCode" name="articleCode" type="text" aria-describedby="error-articleCode" autocomplete="off">
+                    <p class="receipt-error" id="error-articleCode" data-error="articleCode"></p>
+                </div>
+                <div>
+                    <label for="quantity">Cantidad recibida</label>
+                    <input id="quantity" name="quantity" type="text" inputmode="numeric" aria-describedby="error-quantity" autocomplete="off">
+                    <p class="receipt-error" id="error-quantity" data-error="quantity"></p>
+                </div>
+            </div>
+            <label for="lot">Lote <span data-required="lot">· obligatorio</span></label>
+            <input id="lot" name="lot" type="text" aria-describedby="error-lot" autocomplete="off">
+            <p class="receipt-error" id="error-lot" data-error="lot"></p>
+            <p class="pda-help receipt-hint" data-label-dates></p>
+            <div class="receipt-grid">
+                <div>
+                    <label for="expiry">Caducidad <span data-required="expiry">· obligatoria</span></label>
+                    <input id="expiry" name="expiry" type="date" aria-describedby="error-expiry">
+                    <p class="receipt-error" id="error-expiry" data-error="expiry"></p>
+                </div>
+                <div>
+                    <label for="bestBefore">Consumo preferente <span data-required="bestBefore">· obligatorio</span></label>
+                    <input id="bestBefore" name="bestBefore" type="date" aria-describedby="error-bestBefore">
+                    <p class="receipt-error" id="error-bestBefore" data-error="bestBefore"></p>
+                </div>
+            </div>
+            <label for="serials">Series <span data-required="serials">· obligatorias</span></label>
+            <textarea id="serials" name="serials" rows="2" placeholder="Una por línea" aria-describedby="error-serials"></textarea>
+            <p class="receipt-error" id="error-serials" data-error="serials"></p>
+            <button type="submit" class="pda-button pda-button--secondary" data-review>Revisar datos</button>
+        </form>
+        <p class="receipt-status" role="status" data-receipt-status>Escanea o escribe el código para empezar.</p>
+        <button type="button" class="pda-button pda-button--primary receipt-confirm" data-confirm>Confirmar recepción</button>
+        <div class="receipt-recovery">
+            <button type="button" class="pda-button pda-button--secondary" data-recover hidden>Consultar comprobante</button>
+            <button type="button" class="pda-button pda-button--secondary" data-retry hidden>Reenviar operación</button>
+        </div>
+        <p class="pda-help receipt-hint" data-receipt-stamp></p>
+    </section>
+
+    <details class="pda-card pda-exception receipt-fixtures">
+        <summary>Simular incidencias de laboratorio</summary>
+        <div class="receipt-recovery">
+            <button type="button" class="pda-button pda-button--secondary" data-scenario="loss">Perder próxima respuesta</button>
+            <button type="button" class="pda-button pda-button--secondary" data-scenario="session">Caducar sesión</button>
+            <button type="button" class="pda-button pda-button--secondary" data-scenario="device">Cambiar dispositivo</button>
+            <button type="button" class="pda-button pda-button--secondary" data-scenario="restore">Restaurar sesión original</button>
+            <button type="button" class="pda-button pda-button--secondary" data-scenario="proposal">Mostrar propuesta pendiente</button>
+        </div>
+    </details>
+</main>
+</body>
+</html>
