@@ -458,3 +458,5 @@ Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Locat
 ## 16/12/2026 10:01 Madrid · Ubicaciones completas · HILO 1 · Validación visual
 
 Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.
+
+- U05.4, 16/12/2026 10:27 Madrid: candidata actualizada sobre 124aebe. Usa el contrato de presentación publicado por HILO 1 y acreditado en Forge 85936326. Foco combinado 37/195, Vite 78, Pint y diff. Persisten los pendientes físicos y de integración.

@@ -27,6 +27,7 @@ final class LocationCapacityController extends Controller
 
     public function edit(Request $request, Location $location, LocationCatalogService $catalog, LocationEligibility $eligibility): View
     {
+        $location->loadMissing('warehouse');
         abort_unless($this->accreditation->canConfigure($request->user(), $location->warehouse), 404);
 
         $setting = $this->accreditation->settings($location);
@@ -64,9 +65,7 @@ final class LocationCapacityController extends Controller
 
         return view('locations.capacity', [
             'location' => $location,
-            'locationLabel' => method_exists($location, 'fullDisplayLabel')
-                ? $location->fullDisplayLabel()
-                : $location->displayLabel(),
+            'locationLabel' => $location->fullDisplayLabel(),
             'setting' => $setting,
             'types' => $catalog->typeOptions(),
             'preview' => $preview,

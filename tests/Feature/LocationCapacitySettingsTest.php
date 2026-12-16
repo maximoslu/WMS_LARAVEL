@@ -40,12 +40,13 @@ class LocationCapacitySettingsTest extends TestCase
     public function test_history_and_equal_codes_remain_separate_by_id_and_warehouse(): void
     {
         $otherWarehouse = Warehouse::factory()->for($this->warehouse->client)->create(['code' => 'N9', 'name' => 'Nicaragua 9']);
-        $other = Location::factory()->for($otherWarehouse)->create(['code' => '7', 'name' => 'Calle 7']);
+        $other = Location::factory()->for($otherWarehouse)->create(['code' => '7', 'name' => 'Nicaragua 9 - Calle 7 auxiliar']);
         $this->allow($this->admin, $otherWarehouse);
 
         $this->actingAs($this->admin)->get(route('locations.capacity.edit', $this->location))
             ->assertOk()->assertSee('Nicaragua 8 - Calle 7')->assertSee('Dato pendiente')->assertDontSee('Nicaragua 9 - Calle 7');
-        $this->get(route('locations.capacity.edit', $other))->assertOk()->assertSee('Nicaragua 9 - Calle 7');
+        $this->get(route('locations.capacity.edit', $other))
+            ->assertOk()->assertSee('Nicaragua 9 - Calle 7 auxiliar')->assertDontSee('Nicaragua 9 - Nicaragua 9');
         $this->assertDatabaseCount('location_capacity_settings', 0);
         $this->store($this->facts())->assertSessionHasNoErrors();
 
