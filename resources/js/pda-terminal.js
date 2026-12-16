@@ -40,7 +40,7 @@ function setupTerminal(root) {
         && !node('step-form').hidden && !node('scan').hidden));
     const guidedReceipt = attachGuidedReceipt(root, (action, lines) => command(action, {
         step_id: activeTask.step.id, receipt_lines: lines,
-    }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden));
+    }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden), reading.reset);
 
     async function request(url, method = 'GET', body = null) {
         const headers = {Accept: 'application/json', 'X-CSRF-TOKEN': csrf};

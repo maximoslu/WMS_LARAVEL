@@ -1,6 +1,6 @@
 import {receiptScan, validateReceiptDraft} from './draft.js';
 
-export function attachGuidedReceipt(root, send, saveDamage, canEdit) {
+export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReading) {
     const node = name => root.querySelector('[data-pda-' + name + ']');
     const panel = node('receipt');
     const select = node('receipt-line');
@@ -91,6 +91,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit) {
         node('damage-evidence').value = '';
         damageAttempt = null;
         showLine();
+        resetReading();
         node('scan').focus();
     });
     panel.addEventListener('input', event => {
