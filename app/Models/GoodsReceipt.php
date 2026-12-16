@@ -104,6 +104,11 @@ class GoodsReceipt extends Model
         return $this->belongsTo(User::class, 'stock_applied_by');
     }
 
+    public function inboundNotice(): BelongsTo
+    {
+        return $this->belongsTo(InboundNotice::class);
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(GoodsReceiptLine::class);
