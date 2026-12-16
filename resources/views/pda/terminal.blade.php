@@ -110,6 +110,12 @@
                                 </label>
                             </div>
                             <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-save data-pda-scan-handoff hidden>Guardar para Administración</button>
+                            <p class="pda-help" data-pda-damage-note hidden></p>
+                            <div class="pda-receipt" data-pda-damage-form hidden>
+                                <label>Motivo del daño <textarea data-pda-damage-reason maxlength="1000" rows="2"></textarea></label>
+                                <label>Evidencia privada de la línea <input type="file" data-pda-damage-evidence accept="image/jpeg,image/png,application/pdf"></label>
+                                <button class="pda-button pda-button--secondary" type="button" data-pda-damage-save data-pda-scan-handoff>Registrar daño y evidencia</button>
+                            </div>
                             <p class="pda-help" data-pda-receipt-status role="status"></p>
                             <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-review>Revisar datos</button>
                             <button class="pda-button pda-button--primary" type="button" data-pda-receipt-confirm data-pda-scan-handoff disabled>Confirmar entrada y contabilizar</button>

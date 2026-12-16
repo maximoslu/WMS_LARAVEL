@@ -12,6 +12,7 @@ use App\Models\Location;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\PdaSession;
+use App\Models\ReceiptQuarantineCase;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -22,6 +23,8 @@ use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Pda\PdaIdentity;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -35,7 +38,10 @@ class GuidedPdaReceiptTest extends TestCase
     {
         [$client, $warehouse, $item, $admin, $operator, $notice, $login] = $this->fixture();
         [$first, $firstLine, $firstTask] = $this->receiptTask($notice, $item, $admin, 100);
-        [$second, $secondLine, $secondTask] = $this->receiptTask($notice, $item, $admin, 40);
+        [$second, $secondLine, $secondTask] = $this->receiptTask($notice, $item, $admin, 35);
+        $damaged = $secondLine->replicate();
+        $damaged->fill(['lot' => '00DANO', 'quantity_units' => 5])->save();
+        Storage::fake('local');
         $login();
         $assignment = $this->start($firstTask);
         $snapshot = $this->getJson(route('pda.tasks.show', $firstTask))->assertOk();
@@ -67,14 +73,37 @@ class GuidedPdaReceiptTest extends TestCase
         $assignment = $this->start($secondTask);
         $secondInput = $this->payload($secondTask, [
             'assignment_id' => $assignment, 'action' => 'confirm_step', 'step_id' => $secondTask->steps()->sole()->id,
-            'receipt_lines' => [$this->lineInput($secondLine, 45)],
+            'receipt_lines' => [
+                $this->lineInput($secondLine, 40),
+                array_replace($this->lineInput($damaged, 5, '00DANO'), ['condition' => 'damaged']),
+            ],
         ]);
         $command = route('pda.tasks.command', $secondTask);
-        $this->postJson($command, array_replace_recursive($secondInput, ['receipt_lines' => [['condition' => 'damaged']]]))
+        $damageRoute = route('pda.tasks.damage', $secondTask);
+        $this->postJson($command, $secondInput)->assertUnprocessable()->assertJsonValidationErrors('receipt_lines');
+
+        $damageInput = [
+            'assignment_id' => $assignment, 'version' => $secondInput['version'],
+            'operation_key' => (string) Str::uuid(), 'line_id' => $damaged->id,
+            'quantity' => 5, 'reason' => 'Embalaje mojado en la línea segregada.',
+        ];
+        $upload = fn (array $input) => $this->post($damageRoute,
+            $input + ['evidence' => UploadedFile::fake()->createWithContent('dano.pdf', "%PDF-1.4\n% Evidencia sintética\n")],
+            ['Accept' => 'application/json']);
+        $upload(array_replace($damageInput, ['line_id' => $firstLine->id]))->assertNotFound();
+        $upload(array_replace($damageInput, ['quantity' => 4]))->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $ackDamage = $upload($damageInput)->assertOk()->assertJsonPath('quantity_units', 5)->assertJsonPath('status', 'pending')->json();
+        $upload($damageInput)->assertOk()->assertExactJson($ackDamage);
+        $upload(array_replace($damageInput, ['reason' => 'Cambio de intención']))->assertConflict();
+        $this->assertDatabaseCount('receipt_quarantine_cases', 1);
+        Storage::disk('local')->assertExists(ReceiptQuarantineCase::query()->sole()->evidence_path);
+        $this->getJson(route('pda.tasks.show', $secondTask))->assertOk()->assertJsonPath('step.receipt.lines.1.pending_retention', 5);
+
+        $this->postJson($command, array_replace_recursive($secondInput, ['receipt_lines' => [1 => ['condition' => 'intact']]]))
             ->assertUnprocessable()->assertJsonValidationErrors('receipt_lines');
         $this->postJson($command, $secondInput + ['reason' => 'Un operario no puede autorizarse el exceso.'])
             ->assertUnprocessable()->assertJsonValidationErrors('excess_reason');
-        $this->assertSame(40, $secondLine->fresh()->quantity_units);
+        $this->assertSame(35, $secondLine->fresh()->quantity_units);
 
         $review = array_replace($secondInput, ['action' => 'review_receipt', 'operation_key' => (string) Str::uuid()]);
         $ack = $this->postJson($command, $review)->assertOk()->assertJsonPath('step_status', 'in_progress')
@@ -87,19 +116,29 @@ class GuidedPdaReceiptTest extends TestCase
             ->assertJsonPath('step.receipt.lines.0.summary.received_units', 105)
             ->assertJsonPath('step.receipt.lines.0.summary.pending_units', 0)
             ->assertJsonPath('step.receipt.lines.0.summary.excess_units', 5)
-            ->assertJsonPath('step.receipt.lines.0.summary.admitted_units', 60);
+            ->assertJsonPath('step.receipt.lines.0.summary.admitted_units', 60)
+            ->assertJsonPath('step.receipt.lines.0.summary.pending_retention_units', 5)
+            ->assertJsonPath('step.receipt.lines.0.summary.retained_units', 0);
         $this->assertSame(GoodsReceipt::STATUS_PENDING_REVIEW, $second->fresh()->status);
         $this->assertSame(60, (int) StockPallet::query()->sum('quantity_units'));
         $this->assertDatabaseCount('inventory_movements', 1);
 
-        app(GoodsReceiptConfirmationService::class)->confirm($second->fresh(), $admin, 'Exceso íntegro y conforme tras revisión');
-        $proof = InventoryMovement::query()->where('source_id', $second->id)->sole();
+        app(GoodsReceiptConfirmationService::class)->confirm($second->fresh(), $admin, 'Exceso autorizado con cinco unidades segregadas.');
+        $proof = InventoryMovement::query()->where('source_id', $second->id)->where('source_line_id', $secondLine->id)->sole();
+        $summary = app(InboundNotices::class)->summary($notice)->sole();
+        $this->assertSame(105, $summary['received_units']);
+        $this->assertSame(100, $summary['admitted_units']);
+        $this->assertSame(5, $summary['retained_units']);
+        $this->assertSame(0, $summary['pending_retention_units']);
+        $this->assertSame(5, (int) StockPallet::query()->where('status', StockPallet::STATUS_BLOCKED)->sum('quantity_units'));
+        $this->assertSame(100, (int) StockPallet::query()->where('status', StockPallet::STATUS_AVAILABLE)->sum('quantity_units'));
+        $this->assertSame(ReceiptQuarantineCase::HELD, ReceiptQuarantineCase::query()->sole()->status);
         $this->postJson($command, $this->payload($secondTask, [
             'assignment_id' => $assignment, 'action' => 'confirm_step', 'step_id' => $secondTask->steps()->sole()->id,
             'evidence_id' => $proof->id,
         ]))->assertOk();
         $this->assertSame(105, (int) StockPallet::query()->sum('quantity_units'));
-        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('inventory_movements', 3);
     }
 
     public function test_guided_receipt_validates_all_lines_scopes_session_and_reviewed_imports(): void

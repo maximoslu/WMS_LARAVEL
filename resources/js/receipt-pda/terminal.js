@@ -1,6 +1,6 @@
 import {receiptScan, validateReceiptDraft} from './draft.js';
 
-export function attachGuidedReceipt(root, send, canEdit) {
+export function attachGuidedReceipt(root, send, saveDamage, canEdit) {
     const node = name => root.querySelector('[data-pda-' + name + ']');
     const panel = node('receipt');
     const select = node('receipt-line');
@@ -10,6 +10,17 @@ export function attachGuidedReceipt(root, send, canEdit) {
     let receipt;
     let drafts = new Map();
     let reviewed;
+    let damageAttempt;
+
+    function showDamage(line) {
+        const pending = line?.pending_retention;
+        const documenting = pending == null && drafts.get(line?.id)?.condition === 'damaged';
+        node('damage-form').hidden = !documenting;
+        node('damage-note').hidden = pending == null && !documenting;
+        node('damage-note').textContent = pending != null
+            ? pending + ' unidades segregadas con evidencia. Quedarán retenidas al contabilizar.'
+            : 'Registra la línea segregada completa. Si la composición difiere del albarán, corrígela en Entradas antes de registrar el daño.';
+    }
 
     function resetReview() {
         reviewed = null;
@@ -33,7 +44,10 @@ export function attachGuidedReceipt(root, send, canEdit) {
         for (const [key, field] of Object.entries(fields)) {
             field.value = draft[key];
             field.removeAttribute('aria-invalid');
+            field.readOnly = key !== 'articleCode' && line.pending_retention != null;
         }
+        fields.condition.disabled = line.pending_retention != null;
+        showDamage(line);
         status.textContent = '';
         node('scan').value = '';
     }
@@ -44,6 +58,9 @@ export function attachGuidedReceipt(root, send, canEdit) {
         drafts = new Map();
         select.replaceChildren();
         for (const field of Object.values(fields)) field.value = '';
+        node('damage-reason').value = '';
+        node('damage-evidence').value = '';
+        damageAttempt = null;
 
         node('receipt-reference').textContent = '';
         node('receipt-summary').textContent = '';
@@ -62,7 +79,7 @@ export function attachGuidedReceipt(root, send, canEdit) {
                 articleCode: '', quantity: String(line.quantity), lot: line.lot ?? '',
                 expiry: line.shelf_life?.expiry === 'unknown' ? '' : line.shelf_life?.expiry ?? '',
                 bestBefore: line.shelf_life?.best_before === 'unknown' ? '' : line.shelf_life?.best_before ?? '',
-                serials: line.serials.join('\n'), condition: '',
+                serials: line.serials.join('\n'), condition: line.pending_retention != null ? 'damaged' : '',
             });
         }
         showLine();
@@ -70,12 +87,16 @@ export function attachGuidedReceipt(root, send, canEdit) {
     }
 
     select.addEventListener('change', () => {
+        node('damage-reason').value = '';
+        node('damage-evidence').value = '';
+        damageAttempt = null;
         showLine();
         node('scan').focus();
     });
     panel.addEventListener('input', event => {
         const key = event.target.dataset.field;
         if (key) drafts.get(Number(select.value))[key] = event.target.value;
+        if (key === 'condition') showDamage(receipt.lines.find(row => row.id === Number(select.value)));
         resetReview();
     });
 
@@ -92,13 +113,14 @@ export function attachGuidedReceipt(root, send, canEdit) {
             return;
         }
         const {articleCode, quantity, lot, serial, expiryLabel, bestBeforeLabel} = result.fields;
-        if (lot && draft.lot && lot !== draft.lot) {
+        if (line.pending_retention == null && lot && draft.lot && lot !== draft.lot) {
             for (const field of ['expiry', 'bestBefore', 'serials', 'condition']) fields[field].value = draft[field] = '';
+            showDamage(line);
         }
         for (const [key, value] of Object.entries({articleCode, quantity, lot})) {
-            if (value !== undefined) fields[key].value = draft[key] = String(value);
+            if (value !== undefined && !fields[key].readOnly) fields[key].value = draft[key] = String(value);
         }
-        if (serial) {
+        if (serial && !fields.serials.readOnly) {
             const values = draft.serials.split(/\r?\n/).filter(Boolean);
             fields.serials.value = draft.serials = [...new Set([...values, serial])].join('\n');
         }
@@ -115,10 +137,10 @@ export function attachGuidedReceipt(root, send, canEdit) {
         for (const line of receipt.lines) {
             const draft = drafts.get(line.id);
             const {data, errors} = validateReceiptDraft(draft, line);
-            if (draft.condition !== 'intact') {
-                errors.condition = draft.condition === 'damaged'
-                    ? 'Segrega las unidades dañadas y tramita su cuarentena antes de confirmar.'
-                    : 'Indica el estado físico de la mercancía.';
+            if (draft.condition === 'damaged' && line.pending_retention == null) {
+                errors.condition = 'Registra la evidencia de la línea dañada antes de confirmar.';
+            } else if (!draft.condition) {
+                errors.condition = 'Indica el estado físico de la mercancía.';
             }
             const field = Object.keys(errors)[0];
             if (field) {
@@ -139,6 +161,34 @@ export function attachGuidedReceipt(root, send, canEdit) {
         status.textContent = 'Revisión lista. Confirma la entrada de ' + lines.reduce((total, line) => total + line.quantity, 0) + ' unidades.';
         node('receipt-confirm').disabled = false;
         node('receipt-confirm').focus();
+    });
+
+    node('damage-save').addEventListener('click', () => {
+        if (!canEdit()) return;
+        const line = receipt.lines.find(row => row.id === Number(select.value));
+        const draft = drafts.get(line.id);
+        const reason = node('damage-reason').value.trim();
+        const evidence = node('damage-evidence').files[0];
+        if (draft.condition !== 'damaged' || line.pending_retention != null) return;
+        if (draft.quantity !== String(line.quantity)) {
+            status.textContent = 'Separa el daño en una línea cuya cantidad coincida con las unidades segregadas.';
+            return;
+        }
+        if (!reason || !evidence) {
+            status.textContent = 'Indica el motivo y adjunta la evidencia de la línea.';
+            (reason ? node('damage-evidence') : node('damage-reason')).focus();
+            return;
+        }
+        if (damageAttempt?.reason !== reason || damageAttempt?.evidence !== evidence) {
+            damageAttempt = {reason, evidence, operation_key: crypto.randomUUID()};
+        }
+        const body = new FormData();
+        body.set('line_id', line.id);
+        body.set('quantity', line.quantity);
+        body.set('reason', reason);
+        body.set('evidence', evidence);
+        body.set('operation_key', damageAttempt.operation_key);
+        saveDamage(body);
     });
 
     node('receipt-confirm').addEventListener('click', () => {

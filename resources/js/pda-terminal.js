@@ -40,12 +40,14 @@ function setupTerminal(root) {
         && !node('step-form').hidden && !node('scan').hidden));
     const guidedReceipt = attachGuidedReceipt(root, (action, lines) => command(action, {
         step_id: activeTask.step.id, receipt_lines: lines,
-    }), () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden));
+    }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden));
 
     async function request(url, method = 'GET', body = null) {
         const headers = {Accept: 'application/json', 'X-CSRF-TOKEN': csrf};
         const options = {method, headers, credentials: 'same-origin', signal: AbortSignal.timeout(15000)};
-        if (body !== null) {
+        if (body instanceof FormData) {
+            options.body = body;
+        } else if (body !== null) {
             headers['Content-Type'] = 'application/json';
             options.body = JSON.stringify(body);
         }
@@ -354,6 +356,31 @@ function setupTerminal(root) {
                 } else {
                     errorMessage(error);
                 }
+            }
+        } finally {
+            working = false;
+            root.removeAttribute('aria-busy');
+        }
+    }
+
+    async function registerDamage(body) {
+        const {task, assignment} = activeTask;
+        working = true;
+        reading.stopCamera();
+        root.setAttribute('aria-busy', 'true');
+        body.set('assignment_id', assignment.id);
+        body.set('version', task.version);
+        try {
+            await request(api + '/tareas/' + task.id + '/danos', 'POST', body);
+            await loadTask(task.id, true);
+            notice('Daño registrado. Las unidades se contabilizarán en cuarentena.');
+        } catch (error) {
+            if (mayHaveCommitted(error)) {
+                notice('Respuesta pendiente. Actualiza la tarea para comprobar la evidencia o reenvía el mismo registro.');
+            } else if (error.status === 422) {
+                text('receipt-status', error.message);
+            } else {
+                errorMessage(error);
             }
         } finally {
             working = false;

@@ -185,6 +185,35 @@ class PdaTaskController extends Controller
         }, 3));
     }
 
+    public function damage(Request $request, int $task): JsonResponse
+    {
+        $data = $request->validate([
+            'operation_key' => ['required', 'uuid'],
+            'assignment_id' => ['required', 'uuid'],
+            'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
+            'line_id' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:4294967294'],
+            'reason' => ['required', 'string', 'max:1000'],
+            'evidence' => ['required', 'file', 'mimes:jpeg,png,pdf', 'max:10240'],
+        ]);
+
+        return $this->json(DB::transaction(function () use ($request, $task, $data): array {
+            $context = $this->identity->context($request, lock: true);
+            $record = $this->task($context, $task, lock: true)->load('steps');
+            $assignment = $this->commands->assignment($record, $context['user'], $context['session_hash']);
+            $step = $record->nextStep();
+            abort_unless($assignment['id'] === strtolower($data['assignment_id'])
+                && $record->version === (int) $data['version'] && $record->status === OperationalTask::IN_PROGRESS
+                && $step?->status === OperationalTask::IN_PROGRESS, 409, 'Recupera la asignación y el paso físico vigente.');
+            $origin = $this->origins->resolve($record);
+            abort_unless($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step), 409);
+
+            $case = $this->receipts->recordDamage($context['user'], $origin, $record, $data, $request->file('evidence'));
+
+            return ['line_id' => $case->goods_receipt_line_id, 'quantity_units' => $case->quantity_units, 'status' => $case->status];
+        }));
+    }
+
     public function receipt(Request $request, int $task, string $operation): JsonResponse
     {
         return $this->json(DB::transaction(function () use ($request, $task, $operation): array {
