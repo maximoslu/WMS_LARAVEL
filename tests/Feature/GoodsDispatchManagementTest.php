@@ -1347,8 +1347,8 @@ class GoodsDispatchManagementTest extends TestCase
             'code' => '38',
             'name' => 'NAVE 38',
         ]);
-        $location15 = Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '15']);
-        $location18 = Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '18']);
+        $location15 = Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '15', 'name' => 'Calle 15']);
+        $location18 = Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '18', 'name' => 'Calle 18']);
         $stock15 = StockPallet::factory()->create([
             'client_id' => $client->id,
             'item_id' => $item->id,

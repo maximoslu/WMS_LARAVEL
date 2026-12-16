@@ -12,7 +12,7 @@
             <select name="batch_id" class="auth-input" required>
                 <option value="">Selecciona la partida</option>
                 @foreach ($choices as $batch)
-                    <option value="{{ $batch->id }}">{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ $batchAvailability[$batch->id]['available'] }} uds disponibles</option>
+                    <option value="{{ $batch->id }}">{{ $batch->lot }} · {{ $batch->fullLocationLabel() ?? 'Sin ubicación' }} · {{ $batchAvailability[$batch->id]['available'] }} uds disponibles</option>
                 @endforeach
             </select>
         </label>
@@ -21,7 +21,7 @@
                 <select name="logistic_unit_id" class="auth-input">
                     <option value="">Mercancía sin matrícula</option>
                     @foreach ($choices as $batch)
-                        <optgroup label="{{ $batch->lot }} · {{ $batch->pickingLocationLabel() ?? 'Sin ubicación' }}">
+                        <optgroup label="{{ $batch->lot }} · {{ $batch->fullLocationLabel() ?? 'Sin ubicación' }}">
                             @foreach ($batch->logisticUnits as $unit)
                                 <option value="{{ $unit->id }}">{{ $unit->code }} · {{ $unit->quantity() }} uds</option>
                             @endforeach

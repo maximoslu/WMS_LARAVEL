@@ -19,7 +19,7 @@
             @unless ($isClient)
                 @foreach ($entries as $entry)
                     <details>
-                        <summary>{{ $entry->batch?->lot ?? 'Partida histórica' }} · {{ $entry->batch?->pickingLocationLabel() ?? 'Sin ubicación' }} · {{ $entry->remaining_units }} uds pendientes</summary>
+                        <summary>{{ $entry->batch?->lot ?? 'Partida histórica' }} · {{ $entry->batch?->fullLocationLabel() ?? 'Sin ubicación' }} · {{ $entry->remaining_units }} uds pendientes</summary>
                         @if ($canReserve && $entry->remaining_units > 0 && $entry->batch)
                             @include('merchandise-requests.reservation-form', ['entry' => $entry])
                         @endif

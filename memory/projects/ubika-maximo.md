@@ -446,3 +446,15 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 - 16/12/2026 09:58 Madrid, HILO 3: consolidación U05.4 sobre main 79c56da y Forge 85932531 acreditados. Migración aditiva, ficha de acreditaciones con auditoría y bloqueo común documentados en el [informe vivo](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). Validación MySQL 34/162, carrera de última plaza y migraciones limpia/actualización acreditadas. SQLite general en curso. Avance formal 27/91.
 
 - Consolidación U05.4, 16/12/2026: `codex/ubika-u05-4-hilo3`, núcleo técnico `f699f50` desde main `79c56da`. Configuración con evidencia, auditoría y simulación. SQLite general 1.207/9.525; foco final 35/167 en SQLite y MySQL; carrera con perfil persistido; migraciones limpia/aditiva. Quedan acreditación de Almacén y participación de escritores bajo bloqueo común en la integración que se autorice. [Informe vivo y contrato](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md). U05.4 abierta, avance 27/91.
+## 16/12/2026 09:49 Madrid · Ubicaciones completas · HILO 1 · Inicio
+
+Administración / TRABAJO. Principal 39d4212 con seis cambios registrados y otros pendientes preservados. CASA sin acceso. GitHub main 79c56da y Forge 85932531 Deployed cotejados directamente. Worktree codex/ubicaciones-completas-hilo1 sobre 79c56da. U05.1 cerrada, avance 27/91. Laboratorio propio MySQL 33329 y entorno visual 8959. El selector de pedidos y el detalle de Stock leen texto o código corto. Primera acción: reproducir el resultado con dos naves y consolidar su presentación.
+
+
+## 16/12/2026 09:54 Madrid · Ubicaciones completas · HILO 1 · Contrato
+
+Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Location::fullDisplayLabel() y StockPallet::fullLocationLabel(), con relación nave/ubicación precargada. Selector JSON usa location_label. Primera acción: pruebas y pantallas comparadas con 79c56da. Main y Forge mantienen la base acreditada. Avance 27/91.
+
+## 16/12/2026 10:01 Madrid · Ubicaciones completas · HILO 1 · Validación visual
+
+Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.

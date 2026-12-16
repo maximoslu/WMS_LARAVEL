@@ -463,7 +463,7 @@
                                                         <div><dt>Picos total</dt><dd>{{ number_format($row['peaks_count'], 0, ',', '.') }}</dd></div>
                                                     @endif
                                                     @if ($canSeeStorageOccupancy)
-                                                        <div><dt>Ubicacion</dt><dd>{{ $row['location_label'] }}</dd></div>
+                                                        <div><dt>Ubicacion</dt><dd>{{ $row['full_location_label'] }}</dd></div>
                                                         <div><dt>Ubicacion por defecto</dt><dd>{{ $row['default_location_label'] }}</dd></div>
                                                     @endif
                                                 </dl>
@@ -596,7 +596,7 @@
                         @if ($canSeeStorageOccupancy)
                             <div>
                                 <span>Ubicacion</span>
-                                <strong>{{ $row['location_label'] }}</strong>
+                                <strong>{{ $row['full_location_label'] }}</strong>
                             </div>
                         @endif
                         @if ($isClient)

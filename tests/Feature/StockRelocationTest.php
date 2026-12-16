@@ -517,9 +517,9 @@ class StockRelocationTest extends TestCase
             ->assertSee('Partida concreta')
             ->assertSee('#'.$stockPallet->id)
             ->assertSee('Ubicacion actual')
-            ->assertSee($source->displayLabel())
+            ->assertSee($source->loadMissing('warehouse')->fullDisplayLabel())
             ->assertSee('Ubicacion destino')
-            ->assertSee($destination->displayLabel())
+            ->assertSee($destination->loadMissing('warehouse')->fullDisplayLabel())
             ->assertSee('1 pallets')
             ->assertSee('1 picos')
             ->assertSee('250 uds pico')
@@ -550,6 +550,7 @@ class StockRelocationTest extends TestCase
         $canonicalDestination = Location::factory()->create([
             'warehouse_id' => $warehouse->id,
             'code' => '11',
+            'name' => 'Calle 11',
             'active' => true,
         ]);
         $duplicateDestinationId = DB::table('locations')->insertGetId([
@@ -567,8 +568,8 @@ class StockRelocationTest extends TestCase
                 'item_id' => $item->id,
             ]))
             ->assertOk()
-            ->assertSee('Ubicacion actual: '.$source->displayLabel())
-            ->assertSee('Ubicacion actual: '.$secondLocation->displayLabel())
+            ->assertSee('Ubicacion actual: '.$source->loadMissing('warehouse')->fullDisplayLabel())
+            ->assertSee('Ubicacion actual: '.$secondLocation->loadMissing('warehouse')->fullDisplayLabel())
             ->assertSee('Partida #')
             ->assertSee('value="'.$canonicalDestination->id.'"', false)
             ->assertDontSee('value="'.$duplicateDestinationId.'"', false);
@@ -627,11 +628,13 @@ class StockRelocationTest extends TestCase
         $canonicalDestination = Location::factory()->create([
             'warehouse_id' => $canonicalWarehouse->id,
             'code' => '15',
+            'name' => 'Calle 15',
             'active' => true,
         ]);
         $duplicateDestination = Location::factory()->create([
             'warehouse_id' => $duplicateWarehouse->id,
             'code' => '15',
+            'name' => 'Calle 15',
             'active' => true,
         ]);
 
