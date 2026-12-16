@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\ShiftBoardController;
 use App\Models\Client;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
@@ -27,36 +26,49 @@ if (! $seeding && ! $serving) {
 }
 
 $path = $serving ? parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : null;
-if ($serving && $_SERVER['REQUEST_METHOD'] !== 'GET') {
+$assignPath = $serving && preg_match('~^/gestion/panel-turno/[1-9][0-9]*/asignacion$~D', (string) $path);
+if ($serving && $_SERVER['REQUEST_METHOD'] !== 'GET' && ! ($assignPath && $_SERVER['REQUEST_METHOD'] === 'POST')) {
     http_response_code(405);
     exit;
 }
 if (in_array($path, ['/brand/maximo-logo-horizontal.png', '/brand/maximo-icon.png', '/favicon.ico'], true)) {
     return false;
 }
-if ($serving && ! in_array($path, ['/', '/panel-turno'], true)) {
+if ($serving && ! $assignPath && ! in_array($path, ['/', '/panel-turno', '/gestion/panel-turno'], true)) {
     http_response_code(404);
     exit;
 }
-if (file_exists($root.'/.env') || file_exists($root.'/.env.u046-isolated') || file_exists($root.'/.env.u046-isolated.testing') || file_exists($root.'/bootstrap/cache/config.php')) {
+if (file_exists($root.'/.env') || file_exists($root.'/.env.u046-isolated') || file_exists($root.'/.env.u046-isolated.u046-demo') || file_exists($root.'/bootstrap/cache/config.php')) {
     http_response_code(503);
     exit("Usa el worktree limpio de U04.6, sin ficheros de entorno ni configuración cacheada.\n");
 }
 
-$database = $root.'/storage/framework/cache/u046-shift-board.sqlite';
+$lab = $root.'/storage/framework/cache';
+$database = $lab.'/u046-shift-board-candidate.sqlite';
+$keyFile = $lab.'/u046-candidate-key';
+if ($seeding && ! is_file($keyFile)) {
+    file_put_contents($keyFile, 'base64:'.base64_encode(random_bytes(32)), LOCK_EX);
+}
+if (! is_file($keyFile) || ! is_file($database) && ! $seeding) {
+    http_response_code(503);
+    exit("Crea primero el laboratorio con php tests/Support/u046-board-demo.php --seed.\n");
+}
 if (! is_file($database) && (! $seeding || ! touch($database))) {
     http_response_code(503);
     exit("Crea primero los datos ficticios con php tests/Support/u046-board-demo.php --seed.\n");
 }
 
 foreach ([
-    'APP_ENV' => 'testing',
+    'APP_ENV' => 'u046-demo',
     'APP_CONFIG_CACHE' => $root.'/bootstrap/cache/u046-demo-config.php',
     'APP_ROUTES_CACHE' => $root.'/bootstrap/cache/u046-demo-routes.php',
     'DB_CONNECTION' => 'sqlite',
     'DB_URL' => '',
     'DB_DATABASE' => $database,
-    'SESSION_DRIVER' => 'array',
+    'APP_KEY' => file_get_contents($keyFile),
+    'SESSION_DRIVER' => 'file',
+    'SESSION_COOKIE' => 'wms_u046_demo',
+    'SESSION_SECURE_COOKIE' => 'false',
     'CACHE_STORE' => 'array',
 ] as $key => $value) {
     putenv("$key=$value");
@@ -125,7 +137,8 @@ if ($seeding) {
             $operator = $operators[($i + intdiv($i, 5)) % count($operators)];
             $started = in_array($state, ['pending', 'assigned'], true) ? null : $at->subMinutes(6 + $i);
             $expires = match ($state) {
-                'active', 'assigned' => $at->addHours(2)->addMinutes($i),
+                'active' => $at->addHours(2)->addMinutes($i),
+                'assigned' => $i === 3 ? null : $at->addHours(2)->addMinutes($i),
                 'paused' => $at->subMinutes(1 + $i),
                 'blocked' => $i % 3 === 0 ? $at->subMinutes(2 + $i) : $at->addHour(),
                 default => null,
@@ -173,8 +186,8 @@ $app->instance('request', $request);
 $kernel->bootstrap();
 Auth::setUser(User::query()->where('email', 'mesa@u046.example.test')->firstOrFail());
 $request->attributes->set('shift_board_demo', true);
-Route::get('/', fn () => redirect('/panel-turno'));
-Route::get('/panel-turno', ShiftBoardController::class)->middleware('auth');
+Route::get('/', fn () => redirect()->route('shift-board.index'));
+Route::get('/panel-turno', fn () => redirect()->route('shift-board.index'));
 $response = $kernel->handle($request);
 $response->send();
 $kernel->terminate($request, $response);

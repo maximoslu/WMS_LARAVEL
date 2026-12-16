@@ -7512,3 +7512,5 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 15/12/2026 18:00 Madrid. U04.6 preparación funcional verificada y registrada para publicar solo en codex/ubika-u04-6-hilo3. SQLite y MySQL 8.4.13 pasaron 6 pruebas y 202 aserciones cada uno, incluida la cola de 1.041 tareas. Chrome validó la demostración ficticia con 44 tareas y dejó dos capturas. U04.6 abierta. Avance formal 22/91. Primera acción cuando se autorice la integración: comprobar U04.3–U04.5 y cotejar el contrato de lectura con main vigente.
 
 16/12/2026 06:11 Madrid. U04.6 retoma 89cf7ea sobre ac1b7dc. Véase control 4 del informe vivo.
+
+16/12/2026 06:18 Madrid. U04.6 integra rutas, permisos, asignación manual y recomendación condicionada. SQLite y MySQL 21/496. Véase control 5 para el alcance y las comprobaciones pendientes.

@@ -377,6 +377,18 @@ return [
             'minimum_role' => 'cliente',
             'children' => [
                 [
+                    'key' => 'panel-turno',
+                    'route' => 'shift-board.index',
+                    'path' => '/gestion/panel-turno',
+                    'title' => 'Panel de turno',
+                    'icon' => 'operations',
+                    'summary' => 'Tareas, asignaciones e incidencias de la operativa.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Operación',
+                    'status' => 'ready',
+                    'active_patterns' => ['shift-board.*'],
+                ],
+                [
                     'key' => 'locations',
                     'route' => 'locations.index',
                     'path' => '/ubicaciones',

@@ -376,9 +376,7 @@
                                 <th scope="col">Asignación</th>
                                 <th scope="col" class="number" title="Desde el inicio hasta el cierre o la hora de consulta">Desde inicio (min)</th>
                                 <th scope="col">Incidencia</th>
-                                @unless ($demo)
-                                    <th scope="col">Gestión</th>
-                                @endunless
+                                <th scope="col">Gestión</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -407,14 +405,12 @@
                                             <span aria-label="Sin incidencia">—</span>
                                         @endif
                                     </td>
-                                    @unless ($demo)
-                                        <td>
-                                            <a href="{{ route('shift-board.assignment', ['task' => $task['id']]) }}"
-                                                aria-label="{{ ($task['can_assign'] ?? false) ? 'Gestionar la asignación' : 'Consultar la asignación' }} de la tarea {{ $task['id'] }}">
-                                                {{ ($task['can_assign'] ?? false) ? 'Gestionar' : 'Consultar' }}
-                                            </a>
-                                        </td>
-                                    @endunless
+                                    <td>
+                                        <a href="{{ route('shift-board.assignment', ['task' => $task['id']]) }}"
+                                            aria-label="{{ $task['can_assign'] ? 'Gestionar la asignación' : 'Consultar la asignación' }} de la tarea {{ $task['id'] }}">
+                                            {{ $task['can_assign'] ? 'Gestionar' : 'Consultar' }}
+                                        </a>
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

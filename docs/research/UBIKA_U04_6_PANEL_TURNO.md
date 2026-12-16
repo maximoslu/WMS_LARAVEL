@@ -99,3 +99,13 @@ DEC-002. Publicar candidata funcional en la rama existente y registrar resultado
 DEC-003. Principal GPT-6.2 Sol alto. Consultas, comandos y unión en el worktree de Hilo 3. Vista y pruebas en carriles aislados. El relevo DEC-001/002/003 anterior conserva el protocolo para continuar desde CASA o TRABAJO. Este control fija el punto de partida sobre ac1b7dc, sin incorporar código de las entregas pendientes.
 
 Madrid: 16/12/2026 06:11.
+
+## Control 5 · Panel administrativo y comandos integrados
+
+La navegación de Nave abre el panel con autenticación y rol mínimo de Administración. Los ámbitos del motor protegen listado, detalle y escrituras. La pantalla de gestión presenta carga abierta por operario habilitado para el par cliente y nave, y solicita motivo al reasignar. Los cambios se delegan a TaskCommands con la versión y UUID originales. El panel verifica vigencia y pasos físicos inciertos bajo el mismo bloqueo de tarea. Conserva los recibos existentes.
+
+La capacidad admite límites por cliente, nave y operario acompañados de una referencia acreditada. El parámetro queda vacío en la candidata. La recomendación exige límites acreditados para el conjunto elegible y plazas libres. La asignación manual sigue disponible en los estados autorizados. Las ubicaciones de la base no aportan distancias acreditadas. U04.4 y U04.5 conservan su circuito.
+
+SQLite y MySQL 8.4.13 pasaron la focalizada ShiftBoardTest y OperationalTasksTest, 21 pruebas y 496 aserciones cada uno. Próxima acción: verificar el recorrido del navegador, capturas y carrera multiproceso en MySQL. Publicación de candidata en la rama de Hilo 3. Avance formal 23/91.
+
+Madrid: 16/12/2026 06:18.

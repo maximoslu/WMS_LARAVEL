@@ -30,6 +30,7 @@ use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ShiftBoardController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockImportController;
@@ -118,6 +119,13 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->prefix('gesti
     Route::post('/pines', [PdaIdentityController::class, 'savePin'])->name('pins.store');
     Route::delete('/pines/{user}', [PdaIdentityController::class, 'revokePin'])->whereNumber('user')->name('pins.destroy');
 });
+
+Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
+    ->prefix('gestion/panel-turno')->name('shift-board.')->group(function (): void {
+        Route::get('/', ShiftBoardController::class)->name('index');
+        Route::get('/{task}/asignacion', [ShiftBoardController::class, 'assignment'])->whereNumber('task')->name('assignment');
+        Route::post('/{task}/asignacion', [ShiftBoardController::class, 'assign'])->whereNumber('task')->name('assign');
+    });
 
 Route::middleware('auth')->group(function (): void {
 

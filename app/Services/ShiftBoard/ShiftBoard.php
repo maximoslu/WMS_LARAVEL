@@ -91,7 +91,7 @@ final class ShiftBoard
                 ELSE 'expired'
             END as assignment",
             [OperationalTask::CLOSED, $at],
-        );
+        )->selectRaw('CASE WHEN assignment_id IS NOT NULL AND assignment_expires_at IS NULL THEN 1 ELSE 0 END as lease_incomplete');
 
         $query = DB::query()->fromSub($tasks->toBase(), 'board_tasks');
         foreach ($filters as $field => $value) {
@@ -112,6 +112,9 @@ final class ShiftBoard
         $incident = DB::table('operational_task_events')->select('reason')
             ->whereColumn('operational_task_id', 'board_tasks.id')
             ->where('board_tasks.state', 'blocked')->where('action', 'incident')->orderByDesc('id')->limit(1);
+        $uncertain = DB::table('operational_task_steps')->select('id')
+            ->whereColumn('operational_task_id', 'board_tasks.id')
+            ->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)->limit(1);
 
         return (clone $filtered)
             ->join('clients', 'clients.id', '=', 'board_tasks.client_id')
@@ -119,7 +122,7 @@ final class ShiftBoard
             ->leftJoin('users', 'users.id', '=', 'board_tasks.assignee_id')
             ->select([
                 'board_tasks.*', 'clients.name as client', 'warehouses.name as warehouse', 'users.name as assignee',
-            ])->selectSub($incident, 'incident')
+            ])->selectSub($incident, 'incident')->selectSub($uncertain, 'uncertain_step')
             ->orderBy('board_tasks.priority')->orderBy('board_tasks.created_at')->orderBy('board_tasks.id')
             ->paginate(self::PER_PAGE, total: $total)
             ->appends($filters + ['workload_page' => request()->integer('workload_page', 1)])
@@ -139,6 +142,9 @@ final class ShiftBoard
                     'expires_at' => $row->assignment === 'none' ? null : CarbonImmutable::parse($row->assignment_expires_at)->setTimezone('Europe/Madrid'),
                     'elapsed_minutes' => $started?->lte($end) ? (int) $started->diffInMinutes($end) : null,
                     'incident' => $row->incident,
+                    'can_assign' => $row->uncertain_step === null && ! $row->lease_incomplete && $row->assignment !== 'current'
+                        && (in_array($row->state, ['pending', 'assigned'], true) || ($row->assignee_id !== null
+                            && ($row->state === 'paused' || ($row->state === 'active' && $row->assignment === 'expired')))),
                 ];
             });
     }

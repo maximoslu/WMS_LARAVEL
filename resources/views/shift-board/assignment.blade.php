@@ -17,7 +17,7 @@
     ];
     $priorityLabels = [1 => 'Urgente', 2 => 'Alta', 3 => 'Normal', 4 => 'Baja'];
     $isReassignment = $action === 'reassign';
-    $formEnabled = $action !== null && $blockedReason === null && count($operators) > 0 && ! $demo;
+    $formEnabled = $action !== null && $blockedReason === null && count($operators) > 0;
     $selectedOperator = old('assignee_id');
     $previousReason = old('reason');
 @endphp
@@ -118,6 +118,9 @@
         <header class="hero">
             <p>Tarea #{{ $task->id }} · {{ $taskKinds[$task->kind] ?? \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Str::replace(['_', '-'], ' ', $task->kind)) }}</p>
             <h1>Gestionar asignación</h1>
+            @if ($demo)
+                <p>Modo demostración · datos ficticios</p>
+            @endif
         </header>
 
         <section class="panel" aria-labelledby="tarea-titulo">
@@ -210,8 +213,6 @@
                             <a href="{{ route('shift-board.index') }}">Cancelar</a>
                         </div>
                     </form>
-                @elseif ($demo)
-                    <p class="note">Modo demostración. La asignación manual requiere acceso al WMS.</p>
                 @elseif (count($operators) === 0)
                     <p class="note">La asignación requiere una persona elegible.</p>
                 @else
