@@ -156,4 +156,3 @@ export function attachGuidedReceipt(root, send, canEdit) {
         node('receipt-save').focus();
     }};
 }
-

@@ -89,7 +89,7 @@
                             <select id="pda-evidence" name="evidence"></select>
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
-                        <button class="pda-button pda-button--primary" type="submit" data-pda-confirm>Confirmar paso</button>
+                        <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
                         <fieldset class="pda-receipt" data-pda-receipt hidden>
                             <legend>Recepción guiada</legend>
                             <p class="pda-help" data-pda-receipt-reference></p>
@@ -109,10 +109,10 @@
                                     </select>
                                 </label>
                             </div>
-                            <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-save hidden>Guardar para Administración</button>
+                            <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-save data-pda-scan-handoff hidden>Guardar para Administración</button>
                             <p class="pda-help" data-pda-receipt-status role="status"></p>
                             <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-review>Revisar datos</button>
-                            <button class="pda-button pda-button--primary" type="button" data-pda-receipt-confirm disabled>Confirmar entrada y contabilizar</button>
+                            <button class="pda-button pda-button--primary" type="button" data-pda-receipt-confirm data-pda-scan-handoff disabled>Confirmar entrada y contabilizar</button>
                         </fieldset>
                     </form>
 

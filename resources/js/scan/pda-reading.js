@@ -80,8 +80,9 @@ export function attachPdaReading(root, canCapture) {
     });
 
     // A reader may type while the confirmation button has keyboard focus.
-    node('confirm').addEventListener('keydown', event => {
-        if (!canCapture() || event.isComposing || event.key.length !== 1 || event.key === ' '
+    root.addEventListener('keydown', event => {
+        if (!event.target.matches('[data-pda-scan-handoff]') || !canCapture()
+            || event.isComposing || event.key.length !== 1 || event.key === ' '
             || event.ctrlKey || event.altKey || event.metaKey) return;
 
         event.preventDefault();
