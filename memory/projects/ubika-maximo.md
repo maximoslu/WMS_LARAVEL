@@ -304,3 +304,15 @@ Carga por unidades de TI-AUTOMOTIVE sobre 2fc3a60 / Forge 85871771. Consultar [r
 Hilo 4 · Implementación publicada para validar en la rama independiente. U04.3 conserva su rama y laboratorio. Main y Forge requieren ventana exclusiva coordinada.
 
 Hilo 4 · U04.3 publicada desde Hilo 1 durante la prueba del hotfix. Cotejados main ac7c47f y Forge 85874218. Validar de nuevo la candidata independiente sobre esta base.
+
+## 16/12/2026 · 06:10 Madrid · Adquisición de ventana U04.4 · HILO 2
+
+Administración / TRABAJO. Dirección asigna a HILO 2 la ventana exclusiva de integración y publicación de U04.4. HILO 4 la dejó libre en el control anterior. GitHub main ac1b7dc y Forge 85874659 cotejados directamente. Rama codex/ubika-u04-4-integracion, base ac1b7dc. Se recupera la preparación publicada en e09bf08 y su código 1051406. HILO 1 conserva U04.5 y recibirá el contrato y el SHA en este expediente. Avance acreditado 23/91. Primera acción: integrar y probar en laboratorio independiente.
+
+DEC-001. Checkout principal TRABAJO en 39d4212 con seis cambios versionados y demás pendientes preservados. La preparación sincronizada se recupera del remoto. CASA no accesible. Laboratorio previsto 127.0.0.1:8104 y MySQL propio 33327. DEC-002. Punto inicial publicado antes de integrar. DEC-003. Perfil GPT-6.2 Sol, alto.
+
+> DEC-001. Identifica equipo y área, coteja rama, cambios, fetch, GitHub y Forge y preserva los trabajos ajenos. Continúa en codex/ubika-u04-4-integracion sobre ac1b7dc.
+>
+> DEC-002. Actualiza informe, sesión, memoria y resumen compartido antes de las suites y tras cada avance. Documenta el relevo y publica parciales solo en desarrollo. Prepara relevo al 20 %, detén desarrollo al 10 % y entrega el informe al 5 % si estos valores son visibles. Conserva la ventana exclusiva hasta completar la verificación o registrar un bloqueo.
+>
+> DEC-003. GPT-6.2 Sol/alto. Primera acción: recuperar los módulos publicados desde 1051406 y conectar la captura con el contrato PDA existente.
