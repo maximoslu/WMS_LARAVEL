@@ -717,7 +717,7 @@ class StockOverviewTest extends TestCase
         [$friesland] = $this->seedBaseData();
 
         $friesland->update(['show_storage_occupancy_to_client' => false]);
-        $location = Location::factory()->create(['code' => 'HUECO-INTERNO-01']);
+        $location = Location::factory()->create(['code' => 'HUECO-INTERNO-01', 'name' => null]);
         $item = Item::factory()->create(['client_id' => $friesland->id, 'sku' => 'FR-HUECO-INTERNO']);
         StockPallet::factory()->create([
             'client_id' => $friesland->id,
@@ -1305,7 +1305,7 @@ class StockOverviewTest extends TestCase
         $warehouse = Warehouse::factory()->create();
         $location = Location::factory()->create([
             'warehouse_id' => $warehouse->id,
-            'code' => 'A9-01',
+            'code' => 'A9-01', 'name' => null,
         ]);
 
         $matchingItem = Item::factory()->create([
