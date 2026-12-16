@@ -261,6 +261,23 @@ class StockPallet extends Model
             && $this->item?->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets;
     }
 
+    public function fullLocationLabel(): ?string
+    {
+        $location = $this->relationLoaded('location') ? $this->getRelation('location') : null;
+        $warehouse = $location?->relationLoaded('warehouse') ? $location->getRelation('warehouse') : null;
+        $label = $warehouse?->client_id === null || (int) $warehouse->client_id === (int) $this->client_id
+            ? $location?->fullDisplayLabel()
+            : null;
+
+        if ($label !== null && $label !== '') {
+            return $label;
+        }
+
+        $locationText = trim((string) $this->location_text);
+
+        return $locationText !== '' ? $locationText : null;
+    }
+
     public function pickingLocationLabel(): ?string
     {
         if ($this->location !== null) {

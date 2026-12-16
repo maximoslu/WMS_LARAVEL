@@ -65,6 +65,26 @@ class Location extends Model
         return $this->hasMany(StockInventoryLocation::class);
     }
 
+    public function fullDisplayLabel(): string
+    {
+        $warehouse = $this->relationLoaded('warehouse') ? $this->getRelation('warehouse') : null;
+        $warehouseName = trim((string) $warehouse?->name);
+        $warehouseName = $warehouseName !== '' ? $warehouseName : trim((string) $warehouse?->code);
+        $segment = trim((string) $this->name);
+        $segment = $segment !== '' ? $segment : trim((string) $this->code);
+
+        if ($warehouseName === '' || $segment === '') {
+            return $warehouseName === '' ? $segment : $warehouseName;
+        }
+
+        $prefix = preg_quote($warehouseName, '/');
+        if (preg_match('/^'.$prefix.'(?:$|[\s:\/\-–—])/iu', $segment) === 1) {
+            return $segment;
+        }
+
+        return $warehouseName.' - '.$segment;
+    }
+
     public function displayLabel(): string
     {
         $code = LocationCode::normalize($this->code);

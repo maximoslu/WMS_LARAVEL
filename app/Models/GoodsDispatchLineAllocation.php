@@ -46,9 +46,9 @@ class GoodsDispatchLineAllocation extends Model
         return $this->belongsTo(StockPallet::class);
     }
 
-    public function pickingLocationLabel(): ?string
+    public function pickingLocationLabel(bool $fullLocation = false): ?string
     {
-        $stockLocation = $this->stockPallet?->pickingLocationLabel();
+        $stockLocation = $fullLocation ? $this->stockPallet?->fullLocationLabel() : $this->stockPallet?->pickingLocationLabel();
 
         if ($stockLocation !== null) {
             return $stockLocation;

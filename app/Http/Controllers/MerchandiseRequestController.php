@@ -480,13 +480,13 @@ class MerchandiseRequestController extends Controller
             ], true);
         $reservations = StockReservation::query()->where('client_id', $merchandiseRequest->client_id)
             ->where('merchandise_request_id', $merchandiseRequest->id)
-            ->when($internal, fn (Builder $query) => $query->with(['batch.location', 'events' => fn ($events) => $events->latest('id')]))
+            ->when($internal, fn (Builder $query) => $query->with(['batch.location.warehouse', 'events' => fn ($events) => $events->latest('id')]))
             ->when(! $internal, fn (Builder $query) => $query->active())
             ->orderBy('id')->get()->groupBy('merchandise_request_line_id');
         $batches = $canReserve
             ? StockPallet::query()->where('client_id', $merchandiseRequest->client_id)
                 ->whereIn('item_id', $merchandiseRequest->lines->pluck('item_id'))
-                ->withPhysicalStock()->with(['item', 'location', 'logisticUnits' => fn ($query) => $query->inStock()])
+                ->withPhysicalStock()->with(['item', 'location.warehouse', 'logisticUnits' => fn ($query) => $query->inStock()])
                 ->orderBy('lot')->orderBy('id')->get()
             : collect();
 

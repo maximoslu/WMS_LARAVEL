@@ -29,7 +29,9 @@ SQLite general del código funcional `da48b05`: 1.176 pruebas, 9.465 aserciones.
 
 La aplicación registra las unidades físicas sin duplicados. Después de autorizar el exceso, se mantiene una partida bloqueada propia. La Administración autorizada para la nave y cliente puede liberarla con motivo, mediante una decisión de delta cero. La reversión de albaranes de cuarentena contabilizados requiere un procedimiento de rectificación independiente. La implantación del circuito no activa la recepción guiada ni los pilotos.
 
-La candidata está lista para el relevo de la ventana. Hilo 1 sigue validando su hotfix de etiquetas y exportación. Al recibir su cierre, cotejar el main efectivamente desplegado y Forge, incorporar el nuevo main si avanzó, repetir el foco del cruce, comprobar que no hay otra integración en curso y anotar la toma de la ventana antes de publicar mediante avance rápido.
+## Cruce con ubicaciones · 16/12/2026 10:25 Madrid
+
+Hilo 1 liberó la ventana tras desplegar `124aebe` en Forge `85936326`. Ambos se cotejaron directamente. El árbol de aplicación, migraciones, recursos y pruebas coincide con el ensayo local `30ecf07`, que suma ambos cambios. Pruebas del cruce SQLite y MySQL 30/330 por motor. Incluyen cuarentena, U05.1, reservas, presentación de ubicaciones y excepción de TI-AUTOMOTIVE. Vite 78, Pint y diff conformes. El paso a main requiere la toma de ventana exclusiva y el cierre exige verificar el despliegue. Avance formal 27/91.
 
 ## Control inicial · 16/12/2026 Madrid · Administración / TRABAJO
 

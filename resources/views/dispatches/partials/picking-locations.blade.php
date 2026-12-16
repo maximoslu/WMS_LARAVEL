@@ -1,4 +1,4 @@
-@php($pickingLocationSummaries = $line->pickingLocationSummaries())
+@php($pickingLocationSummaries = $line->pickingLocationSummaries(fullLocation: true))
 
 <div class="wms-picking-location-list">
     <strong>Ubicación de recogida</strong>

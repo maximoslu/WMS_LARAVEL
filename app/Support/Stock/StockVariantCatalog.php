@@ -32,6 +32,7 @@ class StockVariantCatalog
         $items = Item::query()
             ->with([
                 'client',
+                'stockPallets.location.warehouse',
                 'stockPallets' => fn ($query) => $query
                     ->where('active', true)
                     ->where('status', StockPallet::STATUS_AVAILABLE)
@@ -133,7 +134,7 @@ class StockVariantCatalog
             ->keyBy('id');
 
         $stockPallets = StockPallet::query()
-            ->with('item')
+            ->with(['item', 'location.warehouse'])
             ->when($clientId !== null, fn (Builder $builder) => $builder->where('client_id', $clientId))
             ->whereIn('id', $stockPalletIds)
             ->get()
@@ -280,6 +281,7 @@ class StockVariantCatalog
             'description' => $item->description,
             'lot' => LotNormalizer::NO_LOT,
             'location_text' => null,
+            'location_label' => null,
             'stock_pallet_id' => null,
             'stock_peak_index' => null,
             'units_per_pallet' => (int) $item->units_per_pallet,
@@ -304,6 +306,7 @@ class StockVariantCatalog
         $availablePeaks = $this->countAvailablePeaks($stockPallet);
         $unitsPerPallet = max(0, (int) $stockPallet->units_per_pallet);
         $location = filled($stockPallet->location_text) ? trim((string) $stockPallet->location_text) : null;
+        $locationLabel = $stockPallet->fullLocationLabel();
         $lot = LotNormalizer::normalize($stockPallet->lot);
 
         return [
@@ -318,6 +321,7 @@ class StockVariantCatalog
             'description' => $item->description,
             'lot' => $lot,
             'location_text' => $location,
+            'location_label' => $locationLabel,
             'stock_pallet_id' => $stockPallet->id,
             'serial_tracked' => (bool) $stockPallet->serial_tracked,
             'stock_peak_index' => null,
@@ -337,7 +341,7 @@ class StockVariantCatalog
                 $availablePallets > 0 ? number_format($availablePallets, 0, ',', '.').' palés físicos' : null,
                 $availablePeaks > 0 ? number_format($availablePeaks, 0, ',', '.').' picos' : null,
                 number_format($balance['available'], 0, ',', '.').' uds disponibles',
-                $location ? 'Ubicación '.$location : null,
+                $locationLabel,
             ]),
             'label' => $item->sku.' · '.$item->description,
             'search_value' => $item->sku,
@@ -357,6 +361,7 @@ class StockVariantCatalog
         $availablePallets = max(0, (int) $stockPallet->full_pallets);
         $availablePeaks = $this->countAvailablePeaks($stockPallet);
         $location = filled($stockPallet->location_text) ? trim((string) $stockPallet->location_text) : null;
+        $locationLabel = $stockPallet->fullLocationLabel();
         $lot = LotNormalizer::normalize($stockPallet->lot);
 
         return [
@@ -371,6 +376,7 @@ class StockVariantCatalog
             'description' => $item->description,
             'lot' => $lot,
             'location_text' => $location,
+            'location_label' => $locationLabel,
             'stock_pallet_id' => $stockPallet->id,
             'serial_tracked' => (bool) $stockPallet->serial_tracked,
             'stock_peak_index' => $peakIndex,
@@ -388,7 +394,7 @@ class StockVariantCatalog
                 $availablePallets > 0 ? number_format($availablePallets, 0, ',', '.').' palés físicos' : null,
                 $availablePeaks > 0 ? number_format($availablePeaks, 0, ',', '.').' picos' : null,
                 number_format($balance['available'], 0, ',', '.').' uds disponibles',
-                $location ? 'Ubicación '.$location : null,
+                $locationLabel,
             ]),
             'label' => $item->sku.' · '.$item->description,
             'search_value' => $item->sku,
@@ -403,6 +409,7 @@ class StockVariantCatalog
         $allowDeficit = $item->client->allowsUnitStockDeficit();
         $lot = $batch?->lot ?? LotNormalizer::NO_LOT;
         $location = $batch?->location_text;
+        $locationLabel = $batch?->fullLocationLabel();
 
         return array_replace($this->buildFallbackVariant($item), [
             'variant_key' => $key,
@@ -413,6 +420,7 @@ class StockVariantCatalog
             'stock_pallet_id' => $batch?->id,
             'lot' => $orderDemand ? null : $lot,
             'location_text' => $location,
+            'location_label' => $locationLabel,
             'serial_tracked' => (bool) $batch?->serial_tracked,
             'units_per_pallet' => 0,
             'available_units' => $available,
@@ -422,7 +430,7 @@ class StockVariantCatalog
             'allows_stock_deficit' => $allowDeficit,
             'meta' => $this->metaString([
                 $available === null ? null : number_format($available, 0, ',', '.').' uds disponibles',
-                $location ? 'Ubicación '.$location : null,
+                $locationLabel,
                 $allowDeficit ? 'Déficit permitido y pendiente de regularización' : null,
             ]),
         ]);
