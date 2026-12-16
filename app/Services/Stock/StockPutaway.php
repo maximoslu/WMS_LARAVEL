@@ -84,7 +84,7 @@ final class StockPutaway
         return [
             'origin' => $batch->fullLocationLabel(),
             'serial_count' => count($batch->serialNumbers()),
-            'proposals' => $this->proposals($task, $row, $batch, $unit),
+            'proposals' => $this->proposals($task, $row, $unit),
         ];
     }
 
@@ -94,7 +94,7 @@ final class StockPutaway
         [$batch, $unit] = $this->loadUnit($task, $row);
         $this->verifyUnit($batch, $unit, $intent);
         $destinationId = $intent['destination_id'];
-        $this->lockLocations($task, $row, $destinationId);
+        $destination = $this->lockLocations($task, $row, $destinationId);
         [$batch, $unit] = $this->loadUnit($task, $row);
         $this->verifyUnit($batch, $unit, $intent);
         abort_if($row->held_location_id !== null, 409);
@@ -103,12 +103,13 @@ final class StockPutaway
             $this->invalid('El destino ya tiene una instrucción física vigente.');
         }
         // Authorization of alternatives is separate from the operator's physical command.
-        $suggested = $row->preferred_location_id === null ? collect($this->proposals($task, $row, $batch, $unit))
+        $suggested = $row->preferred_location_id === null ? collect($this->proposals($task, $row, $unit))
             ->firstWhere('status', 'eligible')['id'] ?? null : (int) $row->preferred_location_id;
         if ($destinationId !== $suggested) {
             $this->invalid('Actualiza la propuesta o solicita un desvío autorizado.');
         }
-        $this->checkCapacity($task, $batch, $unit, $destinationId);
+        $this->checkCapacity($task, $unit, $destinationId);
+        $this->relocation->lockForRelocation($batch->id, $destination);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['held_location_id' => $destinationId]);
     }
 
@@ -125,7 +126,7 @@ final class StockPutaway
             $this->invalid('El código leído no corresponde a la ubicación asignada.');
         }
         [$batch, $unit] = $this->loadUnit($task, $row);
-        $this->checkCapacity($task, $batch, $unit, $destinationId);
+        $this->checkCapacity($task, $unit, $destinationId);
         $batch = $this->relocation->lockForRelocation($batch->id, $destination);
         [, $unit] = $this->loadUnit($task, $row);
         $this->verifyUnit($batch, $unit, $intent);
@@ -165,9 +166,9 @@ final class StockPutaway
     {
         $row = $this->row($task);
         abort_if($row->held_location_id !== null || $row->transfer_id !== null, 409, 'Primero concilia la instrucción física.');
-        [$batch, $unit] = $this->loadUnit($task, $row);
+        [, $unit] = $this->loadUnit($task, $row);
         $this->lockLocations($task, $row, $destinationId);
-        $this->checkCapacity($task, $batch, $unit, $destinationId);
+        $this->checkCapacity($task, $unit, $destinationId);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['preferred_location_id' => $destinationId]);
         $this->audit->record('putaway_redirected', 'stock', 'Desvío de ubicación autorizado.', auditable: $task,
             user: $actor, clientId: $task->client_id, newValues: ['location_id' => $destinationId, 'reason' => $reason]);
@@ -194,7 +195,10 @@ final class StockPutaway
         if (! $receipt->isConfirmed() || ! $receipt->hasStockApplied() || $this->availability->eligibleUnits($batch) === 0
             || (int) $batch->location?->warehouse_id !== (int) $task->warehouse_id
             || ! $batch->location?->active || (int) $batch->location_id !== (int) $row->origin_location_id
-            || $movement->units_delta !== $batch->quantity_units || $unit->quantity() !== $batch->quantity_units
+            || (int) $movement->units_delta !== $batch->quantity_units || $unit->quantity() !== $batch->quantity_units
+            || count($unit->contents['pieces']) !== 1
+            || InventoryMovement::query()->where('stock_pallet_id', $batch->id)->where('id', '<>', $movement->id)
+                ->where('movement_type', InventoryMovement::RECEIPT)->exists()
             || LogisticUnit::query()->inStock()->where('stock_pallet_id', $batch->id)->count() !== 1) {
             $this->invalid('La partida debe corresponder a una unidad logística íntegra, admitida y todavía en el origen.');
         }
@@ -226,7 +230,7 @@ final class StockPutaway
         return $locations->firstWhere('id', $destinationId);
     }
 
-    private function proposals(OperationalTask $task, object $row, StockPallet $batch, LogisticUnit $unit): array
+    private function proposals(OperationalTask $task, object $row, LogisticUnit $unit): array
     {
         $locations = Location::query()->with('warehouse')->where('warehouse_id', $task->warehouse_id)
             ->whereKeyNot($row->origin_location_id)->orderBy('code')->orderBy('id')->get();
@@ -242,7 +246,7 @@ final class StockPutaway
         ])->all();
     }
 
-    private function checkCapacity(OperationalTask $task, StockPallet $batch, LogisticUnit $unit, int $destinationId): void
+    private function checkCapacity(OperationalTask $task, LogisticUnit $unit, int $destinationId): void
     {
         $result = $this->eligibility->revalidate($task->client_id, $task->warehouse_id, $destinationId,
             config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader());

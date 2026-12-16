@@ -20,12 +20,16 @@ final class TaskCommands
         'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'start_step', 'confirm_step', 'close', 'reconcile_step',
     ];
 
+    private readonly StockPutaway $putaway;
+
     public function __construct(
         private readonly TaskAccess $access,
         private readonly TaskOrigin $origins,
         private readonly AuditLogService $audit,
-        private readonly StockPutaway $putaway,
-    ) {}
+        ?StockPutaway $putaway = null,
+    ) {
+        $this->putaway = $putaway ?? app(StockPutaway::class);
+    }
 
     public function create(User $user, array $data): array
     {
@@ -239,7 +243,7 @@ final class TaskCommands
                 $step = null;
                 $confirmation = null;
                 if ($action === 'reconcile_step') {
-                    $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution, $putaway);
+                    $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution, $putaway, $key);
                 } elseif ($action === 'redirect_putaway') {
                     abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
@@ -371,10 +375,12 @@ final class TaskCommands
         return [$step, $confirmation];
     }
 
-    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution, array $putaway): OperationalTaskStep
+    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution, array $putaway, string $key): OperationalTaskStep
     {
         abort_if(blank($reason), 422, 'Documenta la comprobación física.');
-        abort_unless(($resolution === 'confirmed' && $evidenceId !== null) || ($resolution === 'not_executed' && $evidenceId === null),
+        $confirmPutaway = $task->source_type === StockPutaway::SOURCE && $evidenceId === null
+            && isset($putaway['destination_id'], $putaway['unit'], $putaway['location']);
+        abort_unless(($resolution === 'confirmed' && ($evidenceId !== null || $confirmPutaway)) || ($resolution === 'not_executed' && $evidenceId === null),
             422, 'Indica el resultado comprobado y, si se ejecutó el paso, su comprobante.');
         abort_if($task->hasActiveAssignment(), 409, 'La sesión operativa todavía está vigente.');
         abort_unless(in_array($task->status, [OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT], true), 409);
@@ -383,6 +389,9 @@ final class TaskCommands
         abort_unless($step->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS, 409, 'El paso no tiene resultado pendiente de comprobación.');
         $origin = $this->origins->resolve($task);
         if ($resolution === 'confirmed') {
+            if ($confirmPutaway) {
+                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key);
+            }
             $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         } else {
             $this->origins->requireNoPhysicalResult($origin, $task, $step);

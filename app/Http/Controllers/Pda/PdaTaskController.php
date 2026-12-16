@@ -63,6 +63,7 @@ class PdaTaskController extends Controller
     {
         $context = $this->identity->context($request);
         $tasks = OperationalTask::query()->where('client_id', $context['client_id'])->where('warehouse_id', $context['warehouse_id'])
+            ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
             ->where('status', '<>', OperationalTask::CLOSED)
             ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
                 ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
@@ -232,6 +233,7 @@ class PdaTaskController extends Controller
     private function task(array $context, int $id, bool $allowUnassigned = false, bool $lock = false): OperationalTask
     {
         return OperationalTask::query()->where('client_id', $context['client_id'])->where('warehouse_id', $context['warehouse_id'])
+            ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
             ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
                 ->when($allowUnassigned, fn (Builder $owner) => $owner
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING))))

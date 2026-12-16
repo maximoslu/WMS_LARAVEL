@@ -140,6 +140,8 @@ final class ReceiptQuarantineTest extends TestCase
 
     public function test_evidence_and_operations_are_private_scoped_and_idempotent(): void
     {
+        Storage::fake('local');
+        Storage::fake('public');
         [$receipt, $line] = $this->receiptWithLines(5);
         [$differentReceipt, $differentLine] = $this->receiptWithLines(3);
         $url = route('goods-receipts.quarantine.store', [$receipt, $line]);
