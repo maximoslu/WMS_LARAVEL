@@ -437,7 +437,7 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 
 16/12/2026 07:29 Madrid. Control 10 U04.6: SQLite general 1.170/9.274 y resto de controles conformes. Se promueve en ventana exclusiva y queda verificar Forge en lectura.
 
-U05.3 · Hilo 4 · Daños y cuarentena. Foco final `a47c06b` 6/200 en SQLite y MySQL, SQLite general 1.176/9.465 del código funcional, tres conexiones concurrentes y migración aditiva acreditada. Vite 78, Pint y diff conformes. Hilo 1 conserva la primera ventana. Main 79c56da, Forge 85932531 acreditado, 27/91. [Contrato y relevo](../../docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+U05.3 · Hilo 4 · Daños y cuarentena. Cerrada en main `5162817`, Forge `85936771`, migración aplicada en el lote 67. SQLite general 1.176/9.465. Foco final 6/200 y cruce con ubicaciones 30/330 por motor. Vite 78, Pint y diff conformes. Hilo 4 libera ventana. Avance 28/91. El Hilo 2 debe acreditar el caso integrado antes de activar recepción guiada. [Contrato y relevo](../../docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
 
 ## 16/12/2026 09:49 Madrid · Ubicaciones completas · HILO 1 · Inicio
 

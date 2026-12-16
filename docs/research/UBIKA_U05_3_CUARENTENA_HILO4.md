@@ -33,6 +33,14 @@ La aplicación registra las unidades físicas sin duplicados. Después de autori
 
 Hilo 1 liberó la ventana tras desplegar `124aebe` en Forge `85936326`. Ambos se cotejaron directamente. El árbol de aplicación, migraciones, recursos y pruebas coincide con el ensayo local `30ecf07`, que suma ambos cambios. Pruebas del cruce SQLite y MySQL 30/330 por motor. Incluyen cuarentena, U05.1, reservas, presentación de ubicaciones y excepción de TI-AUTOMOTIVE. Vite 78, Pint y diff conformes. El paso a main requiere la toma de ventana exclusiva y el cierre exige verificar el despliegue. Avance formal 27/91.
 
+## Cierre productivo · 16/12/2026 10:31 Madrid · Administración / TRABAJO
+
+U05.3 desplegada y verificada. GitHub main y el release activo coinciden en `516281708ee074986234ebc8ee005353a220a303`. Forge `85936771` figura como desplegado. La consulta de solo lectura `migrate:status` confirmó `2026_12_16_095000_create_receipt_quarantine_cases` aplicada en el lote 67. Salud y login HTTP 200. La nueva ruta de evidencia y la de tareas PDA devuelven 401 sin sesión. Se abrieron Entradas, un albarán existente y Avisos con sesión, en solo lectura. El ámbito consultado no tenía avisos existentes para abrir un resumen sin crear datos. Vite sirvió los archivos publicados por Forge. [GitHub](https://github.com/maximoslu/WMS_LARAVEL/commit/516281708ee074986234ebc8ee005353a220a303) · [Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85936771) · [Consulta del esquema](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15539023).
+
+Hilo 4 libera la ventana. Avance formal 28/91. Recepción guiada y pilotos inactivos. El Hilo 2 puede consumir el contrato y preparar la prueba integrada de 5 unidades dañadas fuera del disponible antes de solicitar su propia ventana. El circuito de albaranes ordinarios se mantiene. La revisión de una entrada con daño se hace desde su detalle; un albarán contabilizado requiere un procedimiento de rectificación independiente.
+
+TRABAJO principal sigue en `39d4212` con sus seis cambios versionados y demás pendientes ajenos preservados. Estado local de CASA sin acceso directo. El cierre documental queda en la rama propia, con `main` en el código verificado y desplegado. Primera acción CASA o Hilo 2: hacer fetch preservando su checkout y cotejar `5162817` / `85936771` antes de conectar y verificar el adaptador en su laboratorio.
+
 ## Control inicial · 16/12/2026 Madrid · Administración / TRABAJO
 
 DEC-001. Main GitHub 79c56da, Forge 85932531 acreditado en el cierre de Hilo 1 de las 09:43, 27/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA no accesible. Worktree aislado codex/ubika-u05-3-hilo4 desde main, con laboratorio propio en 127.0.0.1:33553. Hilo 1 tiene prioridad para ubicaciones completas; U05.2 conserva su ramo y espera el circuito básico, U05.4 pertenece a Hilo 3.

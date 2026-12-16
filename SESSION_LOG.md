@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 10:31 Madrid · U05.3 · Cierre productivo · HILO 4
+
+U05.3 cerrada en GitHub main `5162817` y Forge `85936771`. Migración aditiva aplicada, lote 67. Salud y login 200, acceso anónimo a la evidencia y PDA 401. Entradas, albarán existente y Avisos abiertos en solo lectura. SQLite general 1.176/9.465, foco final 6/200 y cruce 30/330 por motor. Carrera real y migración histórica acreditadas. Recepción guiada y pilotos inactivos. Hilo 4 libera ventana. Avance 28/91. [Cierre y contrato](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
 ## 16/12/2026 10:18 Madrid · U05.3 · Candidata verificada · HILO 4
 
 SQLite general 1.176/9.465 sobre el código funcional; foco final de SQLite y MySQL 6/200 por motor en `a47c06b`, evidencia privada PDF y PNG. Concurrencia, actualización MySQL, Vite 78, Pint y diff acreditados. Main 79c56da y Forge 85932531 en el último cotejo. Pendiente relevo de Hilo 1. [Informe](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
