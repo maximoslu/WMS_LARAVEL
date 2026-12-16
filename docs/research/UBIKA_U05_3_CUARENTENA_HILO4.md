@@ -23,6 +23,14 @@ En `da48b05`, SQLite acreditó el caso integral (1 prueba / 50 aserciones). MySQ
 
 El Hilo 2 recibió el contrato implementado. GitHub `79c56da` y Forge `85932531` desplegado se cotejaron directamente. `/up` y `/login` respondieron HTTP 200. U05.3 espera la suite general y el relevo de la ventana del Hilo 1. Avance formal 27/91.
 
+## Candidata verificada · 16/12/2026 10:18 Madrid
+
+SQLite general del código funcional `da48b05`: 1.176 pruebas, 9.465 aserciones. Foco final `a47c06b`: SQLite y MySQL 6 pruebas / 200 aserciones cada uno, incluida la descarga privada de PDF y PNG, el rechazo a un usuario de portal y el historial de un albarán cancelado antes de aplicar stock. Las pruebas finales separaron las carpetas de almacenamiento para evitar que dos procesos limpiaran el mismo disco de prueba. Se usaron ubicaciones sintéticas de código fijo para evitar colisiones de fábrica.
+
+La aplicación registra las unidades físicas sin duplicados. Después de autorizar el exceso, se mantiene una partida bloqueada propia. La Administración autorizada para la nave y cliente puede liberarla con motivo, mediante una decisión de delta cero. La reversión de albaranes de cuarentena contabilizados requiere un procedimiento de rectificación independiente. La implantación del circuito no activa la recepción guiada ni los pilotos.
+
+La candidata está lista para el relevo de la ventana. Hilo 1 sigue validando su hotfix de etiquetas y exportación. Al recibir su cierre, cotejar el main efectivamente desplegado y Forge, incorporar el nuevo main si avanzó, repetir el foco del cruce, comprobar que no hay otra integración en curso y anotar la toma de la ventana antes de publicar mediante avance rápido.
+
 ## Control inicial · 16/12/2026 Madrid · Administración / TRABAJO
 
 DEC-001. Main GitHub 79c56da, Forge 85932531 acreditado en el cierre de Hilo 1 de las 09:43, 27/91. TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA no accesible. Worktree aislado codex/ubika-u05-3-hilo4 desde main, con laboratorio propio en 127.0.0.1:33553. Hilo 1 tiene prioridad para ubicaciones completas; U05.2 conserva su ramo y espera el circuito básico, U05.4 pertenece a Hilo 3.

@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 16/12/2026 10:18 Madrid · U05.3 · Candidata verificada · HILO 4
+
+SQLite general 1.176/9.465 sobre el código funcional; foco final de SQLite y MySQL 6/200 por motor en `a47c06b`, evidencia privada PDF y PNG. Concurrencia, actualización MySQL, Vite 78, Pint y diff acreditados. Main 79c56da y Forge 85932531 en el último cotejo. Pendiente relevo de Hilo 1. [Informe](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
+
 ## 16/12/2026 10:10 Madrid · U05.3 · MySQL, concurrencia y actualización · HILO 4
 
 Candidata publicada en `da48b05`. MySQL aislado 6/189, tres conexiones en espera y una sola reserva tras una liberación auditada. Instalación aditiva conservó entrada aplicada y 15 unidades históricas. Vite 78, Pint y diff conformes. GitHub main 79c56da y Forge 85932531 cotejados directamente. Hilo 2 recibió contrato definitivo y espera despliegue. Hilo 1 conserva la primera ventana. [Estado y resultados](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
