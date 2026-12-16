@@ -7683,3 +7683,7 @@ Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Locat
 ## 16/12/2026 10:01 Madrid · Ubicaciones completas · HILO 1 · Validación visual
 
 Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.
+
+## 16/12/2026 · U05.2 cruce con cuarentena productiva · HILO 2
+
+Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El terminal delega la evidencia de daño por línea segregada a ReceiptQuarantine y la contabilización al servicio existente. SQLite focal y MySQL 21/643, carrera MySQL 1/9, Node 44. Repetición entre líneas con el mismo código corregida. Primera acción exacta: verificar el caso después de autorizar, cerrar suite general y cotejar ventana antes de publicar a main. Avance 28/91. [Registro U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
