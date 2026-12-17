@@ -7,6 +7,13 @@
         <h1>{{ $case->subject }}</h1>
         <p>{{ \App\Models\PortalCase::CATEGORIES[$case->category] }} · {{ \App\Models\PortalCase::STATES[$case->status] }}@if($staff) · {{ $case->client->name }}@endif</p>
         <p>{{ $case->assignee ? 'Responsable: '.$case->assignee->name : 'Pendiente de asignación' }}</p>
+        @if ($case->return_public_id)
+            @if ($staff)
+                <p>Conversación vinculada al expediente de devolución {{ $case->return_public_id }}.</p>
+            @else
+                <a class="portal-row-action" href="{{ route('client-portal.returns.show', $case->return_public_id) }}">Ver devolución vinculada</a>
+            @endif
+        @endif
     </section>
     <section class="portal-panel">
         <header class="portal-panel-head"><h2>Conversación</h2></header>

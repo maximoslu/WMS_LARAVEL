@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PortalCase;
 use App\Models\Role;
 use App\Notifications\PortalUpdate;
+use App\Services\Returns\ClientReturns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,28 +19,39 @@ use Throwable;
 
 final class PortalCaseController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ClientReturns $returns): View
     {
+        $staff = $this->staff($request);
+        $data = $request->validate(['return_public_id' => ['nullable', 'uuid']]);
+        $returnId = $data['return_public_id'] ?? null;
+        $returnCase = ! $staff && $returnId ? $this->returnDetail($request, $returns, $returnId) : null;
+
         return view('client.portal.cases-index', [
-            'staff' => $this->staff($request),
+            'staff' => $staff,
+            'returnCase' => $returnCase,
             'cases' => $this->scope($request)->with(['client', 'assignee'])
-                ->latest('updated_at')->latest('id')->paginate(20),
+                ->when($returnCase, fn (Builder $query) => $query->where('return_public_id', $returnCase['public_id']))
+                ->latest('updated_at')->latest('id')->paginate(20)->withQueryString(),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, ClientReturns $returns): RedirectResponse
     {
         $data = $request->validate([
             'subject' => ['required', 'string', 'max:160'],
             'category' => ['required', Rule::in(array_keys(PortalCase::CATEGORIES))],
+            'return_public_id' => ['nullable', 'uuid'],
             ...$this->messageRules(),
         ]);
+        $returnId = $data['return_public_id'] ?? null;
+        $returnCase = $returnId ? $this->returnDetail($request, $returns, $returnId) : null;
 
-        $case = $this->withAttachment($request, function (array $attachment) use ($request, $data): PortalCase {
+        $case = $this->withAttachment($request, function (array $attachment) use ($request, $data, $returnCase): PortalCase {
             $actor = $request->user();
             $case = PortalCase::query()->create([
                 'public_id' => (string) Str::uuid(), 'client_id' => $actor->client_id, 'opened_by' => $actor->id,
                 'status' => 'open', 'subject' => $data['subject'], 'category' => $data['category'],
+                'return_public_id' => $returnCase['public_id'] ?? null,
             ]);
             $case->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => false, 'body' => $data['body']]);
 
@@ -78,7 +90,8 @@ final class PortalCaseController extends Controller
                 ]);
                 $recipient = $ticket->client->users()->whereKey($ticket->opened_by)->where('active', true)
                     ->where('portal_notices_enabled', true)->first();
-                if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null || in_array('cases', $recipient->portal_permissions, true))) {
+                if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null
+                    || ($ticket->return_public_id === null && in_array('cases', $recipient->portal_permissions, true)))) {
                     $recipient->notify(new PortalUpdate('Respuesta de Administración', $ticket->subject,
                         route('client-portal.cases.show', $ticket->public_id, false)));
                 }
@@ -106,8 +119,16 @@ final class PortalCaseController extends Controller
         $actor = $request->user();
         abort_unless($actor->active, 403);
 
-        return PortalCase::query()->when(! $this->staff($request) || $actor->client_id !== null,
-            fn (Builder $query) => $query->where('client_id', $actor->client_id));
+        return PortalCase::query()
+            ->when(! $this->staff($request) || $actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
+            ->when($actor->portal_permissions !== null, fn (Builder $query) => $query->whereNull('return_public_id'));
+    }
+
+    private function returnDetail(Request $request, ClientReturns $returns, string $publicId): array
+    {
+        abort_unless($request->user()->portal_permissions === null, 403);
+
+        return $returns->detail($request->user(), $publicId);
     }
 
     private function staff(Request $request): bool

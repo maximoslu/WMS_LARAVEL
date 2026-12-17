@@ -6,11 +6,17 @@
     <section class="portal-panel">
         <h1>{{ $staff ? 'Atención al cliente · Administración' : 'Atención y solicitudes' }}</h1>
         <p>{{ $staff ? 'Consulta el historial, responde y asigna los casos.' : 'Solicita un servicio o registra una incidencia y consulta las respuestas de MAXIMO.' }}</p>
+        @if ($returnCase)
+            <a class="portal-row-action" href="{{ route('client-portal.returns.show', $returnCase['public_id']) }}">← Devolución {{ $returnCase['reference'] }}</a>
+        @endif
     </section>
     @if (! $staff)
         <form class="portal-panel portal-form" method="POST" action="{{ route('client-portal.cases.store') }}" enctype="multipart/form-data">
             @csrf
-            <header class="portal-panel-head"><h2>Nuevo caso</h2></header>
+            @if ($returnCase)
+                <input type="hidden" name="return_public_id" value="{{ $returnCase['public_id'] }}">
+            @endif
+            <header class="portal-panel-head"><h2>{{ $returnCase ? 'Nueva conversación sobre esta devolución' : 'Nuevo caso' }}</h2></header>
             <label>Tipo
                 <select class="auth-input" name="category" required>
                     @foreach (\App\Models\PortalCase::CATEGORIES as $value => $label)

@@ -572,3 +572,5 @@ Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.2
 
 U08.3–U08.5 en laboratorio de TRABAJO. Consulta el [control de atención, informes, equipo y doble factor](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
 Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+**17/12/2026 · Portal U08 · Hilo 6.** TRABAJO añade el alta y la conformidad de devoluciones mediante 138cf5e y f42e340 de Hilo 5, conversaciones y evidencia explícitamente compartida, informes privados y periódicos, delegaciones con permisos limitados y 2FA por usuario. El comprador final espera contrato U10; facturas, estimador, tiendas y contratos se habilitan cuando exista una ruta instalada y autorizada. Siguiente acción desde CASA: recuperar la punta publicada y cotejar su alcance con Hilo 3 en un worktree limpio. [Validaciones, evidencias y relevo U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).

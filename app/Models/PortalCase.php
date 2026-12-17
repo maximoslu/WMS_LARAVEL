@@ -12,7 +12,7 @@ final class PortalCase extends Model
 
     public const CATEGORIES = ['incident' => 'Incidencia', 'service' => 'Solicitud de servicio', 'question' => 'Consulta'];
 
-    protected $fillable = ['public_id', 'client_id', 'opened_by', 'assigned_to', 'subject', 'category', 'status'];
+    protected $fillable = ['public_id', 'client_id', 'opened_by', 'assigned_to', 'subject', 'category', 'status', 'return_public_id'];
 
     public function client(): BelongsTo
     {

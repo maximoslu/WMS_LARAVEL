@@ -295,6 +295,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'create'])->name('return-request.create');
         Route::post('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'store'])->middleware('throttle:10,1')->name('return-request.store');
         Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
+        Route::post('/devoluciones/{publicId}/decision', [ClientPortalReturnsController::class, 'respond'])->whereUuid('publicId')->middleware('throttle:10,1')->name('return-request.respond');
         Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
         Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');
         Route::post('/avisos-entrada', [ClientPortalInboundController::class, 'store'])->name('inbound.store');

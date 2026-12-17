@@ -22,7 +22,20 @@ final class ClientPortalReturnsController extends Controller
     {
         return view('client.portal.return-detail', [
             'case' => $returns->detail($request->user(), $publicId),
+            'decisionKey' => (string) Str::uuid(),
         ]);
+    }
+
+    public function respond(Request $request, ClientReturns $returns, string $publicId): RedirectResponse
+    {
+        $data = $request->validate([
+            'outcome' => ['required', 'in:approved,declined'],
+            'reason' => ['required', 'string', 'max:1000'],
+            'operation_key' => ['required', 'uuid'],
+        ]);
+        $returns->respond($request->user(), $publicId, $data['outcome'], $data['reason'], $data['operation_key']);
+
+        return to_route('client-portal.returns.show', $publicId)->with('status', 'Decisión comunicada a Administración.');
     }
 
     public function create(Request $request, ClientReturns $returns): View

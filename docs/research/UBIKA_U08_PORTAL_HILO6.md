@@ -93,3 +93,30 @@ Hilo 5 confirma que publicará requestOptions y request con ámbito, cupo e idem
 ## 17/12/2026 16:13 Madrid · Atención, informes, equipo y 2FA
 
 Primer foco SQLite 4/90. Caso con adjunto privado, respuesta y asignación administrativa, informes Excel y programación al buzón privado, preferencias, alta y revocación de delegado y doble factor optativo con recuperación de un solo uso. Hilo 5 entrega contrato de alta 138cf5e verificado en su rama. Primera acción exacta: integrar solo en U08 y conectar selección de expedición, cantidades, reintento y seguimiento. Decisión del propietario desde portal queda sujeta al contrato de Hilo 5. Suite, MySQL integrado, Vite y navegador pendientes.
+
+## 17/12/2026 · Candidata de portal U08 · Hilo 6
+
+**Origen.** Administración, TRABAJO. Worktree C:/Users/jorge/.codex/worktrees/ubika-u08-portal-hilo6/WMS_LARAVEL, Git común en C:/DEV/WMS_LARAVEL_PORTATIL/.git. Rama codex/ubika-u08-portal-hilo6 sobre 4ca2e2216fb99ba111af27e571364e2115f44b59. Integrados en la candidata el alta 138cf5e y la conformidad f42e340 de Hilo 5. El circuito U07 sigue gestionando los estados, el cupo, la autorización, la inspección y el stock.
+
+| Tarea | Estado y evidencia de la candidata |
+| --- | --- |
+| U08.1 | Inicio por titular con stock conforme a la visibilidad vigente, pedidos, llegadas, devoluciones pendientes, incidencias y últimos movimientos. Conserva los flujos anteriores de cliente. |
+| U08.2 | Destinatarios, pedido manual, plantilla Excel con previsualización, errores por fila y deduplicación, confirmación transaccional, avisos con artículos y cantidades, seguimiento y documentos ya autorizados. Recorrido acreditado en el tramo previo. |
+| U08.3 | Solicitud de partidas expedidas, seguimiento, mensajes, evidencia compartida de forma explícita en una conversación vinculada y respuesta de conformidad en los expedientes configurados. La evidencia operativa interna permanece en U07. El comprador final espera un vínculo de identidad y autorización por operación de U10. |
+| U08.4 | Incidencias, consultas y solicitudes de servicios, estados, asignación e historial. Adjuntos privados. Excel de stock, movimientos y actividad. Frecuencia diaria, semanal o mensual, con entrega a la cuenta autenticada y aviso en su buzón según preferencias. |
+| U08.5 | Alta ficticia por invitación de uso único, permisos por acción y revocación. 2FA TOTP optativa por cuenta con recuperación de un solo uso y revocación. El acceso externo y las cuentas reales siguen sujetos a validación expresa. |
+| U08.6 | Las ampliaciones requieren módulo habilitado, ruta registrada y permiso. Facturas y estimador esperan U09. Tienda y contratos propios esperan U10. |
+
+**Recorrido visible.** Atlas abrió un caso privado. Administración se lo asignó, cambió el estado a En atención y respondió. Atlas recibió el aviso en su buzón y leyó la respuesta en la vista de 390 × 844. Programó el informe semanal y generó un Excel en el acto. Litoral obtuvo 404 al acceder al caso y al informe de Atlas. En el recorrido de Compras se solicitaron 2 unidades de RET-DEMO-01 de la expedición SAL-000001, apareció el estado Solicitada y se abrió una conversación vinculada. Administración compartió un PDF generado para el laboratorio, que apareció para el titular como descarga privada.
+
+[Cliente escritorio](evidencias/u08-portal-hilo6/u083-cliente-caso.jpg) · [Cliente móvil](evidencias/u08-portal-hilo6/u083-cliente-movil.jpg) · [Administración](evidencias/u08-portal-hilo6/u083-administracion-caso.jpg) · [Informes](evidencias/u08-portal-hilo6/u083-informes.jpg) · [Alta de devolución](evidencias/u08-portal-hilo6/u083-devolucion.jpg) · [Adjunto autorizado](evidencias/u08-portal-hilo6/u083-evidencia-devolucion.jpg).
+
+**GitHub y Forge.** GitHub main 5f85a0ad1ca80e5fb593cde2ab474a3879406e50 coincide con el despliegue Forge 85939083 Deployed que muestra la consola en modo lectura. /up HTTP 200. La rama candidata se mantiene aislada. El principal de TRABAJO conserva 39d4212, seis cambios versionados ajenos y archivos sin seguimiento. La carpeta de CASA no está accesible en TRABAJO. El estado pendiente de sus archivos no se puede cotejar desde aquí.
+
+**Relevo.** Revisar con Dirección y Almacén el alcance de los permisos, informes y operativa real. Hilo 3 debe contrastar el cruce con su rama de integración U05–U08 y comprobar que el ancestro funcional de Hilo 5 es f42e340 para evitar reintroducirlo por parche. Hilo 5 dejó solo documentación y evidencias adicionales en a2dbab9. Para U08.3 con comprador final, acordar primero el contrato de identidad y operación con U10. Candidata fuera de main y Forge.
+
+> DEC-001. Identifica CASA por D:/dev/WMS_LARAVEL o TRABAJO por C:/DEV/WMS_LARAVEL_PORTATIL. En un checkout aislado identifica su Git común, comprueba los pendientes, remoto, rama, SHA, GitHub y Forge en modo lectura. Recupera el resumen compartido, SESSION_LOG.md, la memoria y el plan. Conserva el trabajo ajeno y comprueba el laboratorio antes de usarlo.
+>
+> DEC-002. Preserva capacidad de relevo. Actualiza informe, sesión, memoria y resumen con fecha de Madrid, alcance, pruebas, archivos, decisiones, pendientes y primera acción. Publica puntos seguros en la rama autorizada y preserva los trabajos ajenos. Si se interrumpe, entrega el informe de relevo con los SHA y los archivos exclusivamente locales. Evita repetir pruebas acreditadas y no abras otra entrega automáticamente.
+>
+> Primera acción para CASA. Ejecuta git fetch origin codex/ubika-u08-portal-hilo6, compara la punta con Hilo 3 y abre un worktree limpio. Consulta el informe y repite únicamente las pruebas que cambie el cruce. Ensaya U08 con dos clientes ficticios. Mantén fuera de main y Forge el resultado hasta autorización y aceptación conjunta.

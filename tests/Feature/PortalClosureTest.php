@@ -13,6 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -118,9 +119,15 @@ final class PortalClosureTest extends TestCase
         $this->actingAs($member->fresh())->get(route('client-portal.reports.index'))->assertForbidden();
     }
 
-    public function test_opt_in_factor_enrollment_recovery_single_use_and_revocation(): void
+    public static function twoFactorRoles(): array
     {
-        $atlas = $this->actor();
+        return ['cliente' => [Role::CLIENTE], 'administración' => [Role::ADMINISTRACION]];
+    }
+
+    #[DataProvider('twoFactorRoles')]
+    public function test_opt_in_factor_enrollment_recovery_single_use_and_revocation(string $role): void
+    {
+        $atlas = $this->actor($role);
         $this->actingAs($atlas)->post(route('profile.security.start'), ['password' => 'password'])
             ->assertRedirect(route('profile.security.index'));
         $secret = $this->get(route('profile.security.index'))->assertOk()->viewData('secret');
