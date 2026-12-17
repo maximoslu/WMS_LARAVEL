@@ -155,6 +155,10 @@ class MerchandiseRequestController extends Controller
             abort(404);
         }
 
+        $recipient = $user->active && $user->hasRole(Role::CLIENTE) && $request->filled('recipient')
+            ? $selectedClient->deliveryRecipients()->findOrFail($request->integer('recipient'))
+            : null;
+
         $pendingRequests = MerchandiseRequest::query()
             ->with(['lines', 'dispatch', 'openDispatch'])
             ->when($selectedClient instanceof Client, fn (Builder $query) => $query->where('client_id', $selectedClient->id))
@@ -186,6 +190,7 @@ class MerchandiseRequestController extends Controller
             'contractualWindowWarning' => $scheduleService->preSubmissionWarning(),
             'pendingRequests' => $pendingRequests,
             'draft' => null,
+            'recipientAddress' => $recipient?->deliveryAddress(),
             'formAction' => route('merchandise-requests.store'),
             'formMethod' => 'POST',
             'pageTitle' => 'NUEVO PEDIDO',

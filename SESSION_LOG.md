@@ -7787,3 +7787,15 @@ Candidata conjunta, código `7f00aba`, contrato Hilo 1 `5bfa8e3`. Retirada y rea
 ## 17/12/2026 10:18 Madrid · U06.3 · Estación de packing · Hilo 2
 
 Candidata `codex/ubika-u06-packing-hilo2`, base `af365bb`, código `35ddae9`. Chrome confirmó y entregó ocho unidades en dos bultos. SQLite/MySQL 1/32 por motor, Laravel 1.237/10.432, Vite 80, Pint y diff. Main `5f85a0a` / Forge `85939083` cotejados directamente. Continuidad con Hilos 1 y 4 pendiente de integración. [Contrato y capturas](docs/research/UBIKA_U06_3_PACKING_HILO2.md).
+
+## 17/12/2026 11:02 Madrid · U08 portal · Administración / TRABAJO · Hilo 6
+
+Candidata de inicio dedicada al cliente y primer tramo U08.2 en codex/ubika-u08-portal-hilo6. Pruebas U08 SQLite 3/88 y Vite 80 módulos. Pendientes las capturas, suite, foco MySQL y controles de cierre. Ver [registro U08](docs/research/UBIKA_U08_PORTAL_HILO6.md). Primera acción para relevo: actualizar referencias y recuperar la rama y este registro en un worktree limpio. Checkout principal y Forge fuera de la entrega.
+
+## 17/12/2026 11:10 Madrid · U08 · Control de regresión
+
+Agenda semanal y avisos sin leer conservados. Regresión dirigida 5/14, MySQL 3/88 y controles Chrome a 1440/390 px. El maestro conserva U08 abierta y remite al registro del laboratorio. Suite final en curso. [Evidencias](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 11:28 Madrid · Cierre U08 · Administración / TRABAJO
+
+U08.1 validada en laboratorio. Primer tramo de U08.2 entregado con destinatarios, documentos, avisos y alta manual reutilizada. Código de Hilo 6 858c7a768871b54be3e028a003070dd060323532. Suite final 1.239/10.491, fase específica 3/91 por motor, Vite 80 módulos, Pint de U08 y diff conformes. Forge 85939083 coincide con GitHub main 5f85a0a. Excel, devoluciones y U08.5 quedan abiertos. [Informe, capturas y próxima acción](docs/research/UBIKA_U08_PORTAL_HILO6.md).

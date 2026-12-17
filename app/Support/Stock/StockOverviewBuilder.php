@@ -102,6 +102,16 @@ class StockOverviewBuilder
             ->values();
     }
 
+    public function clientPhysicalPalletTotal(User $user): float
+    {
+        if (! $user->hasRole('cliente') || ! $user->client?->show_stock_total_to_client) {
+            return 0;
+        }
+
+        return (float) $this->clientPhysicalStockQuery($this->normalizeFilters($user, []))
+            ->sum(DB::raw('COALESCE(warehouse_pallets, full_pallets + peaks_count)'));
+    }
+
     public function resolveExportClientId(User $user, mixed $requestedClientId): ?int
     {
         return $this->resolveClientId($user, $requestedClientId);

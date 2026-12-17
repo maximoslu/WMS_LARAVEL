@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Role;
 use App\Services\GoogleCalendarService;
 use App\Support\Bookings\GoogleCalendarEventDeduplicator;
+use App\Support\ClientPortalDashboard;
 use App\Support\Notifications\NotificationPresentation;
 use App\Support\TodayDashboard;
 use App\Support\WmsNavigation;
@@ -21,6 +22,7 @@ class DashboardController extends Controller
         GoogleCalendarService $googleCalendarService,
         GoogleCalendarEventDeduplicator $eventDeduplicator,
         TodayDashboard $todayDashboard,
+        ClientPortalDashboard $clientPortal,
     ): View {
         $user = $request->user();
         $pendingByModule = $user->unreadNotifications()
@@ -75,14 +77,19 @@ class DashboardController extends Controller
                 ];
             });
 
-        return view('dashboard.index', [
+        $isClient = $user->hasRole(Role::CLIENTE);
+        $data = [
             'navigationSections' => $navigationSections,
-            'isClient' => $user->hasRole(Role::CLIENTE),
+            'isClient' => $isClient,
             'todayIndicators' => $todayDashboard->forUser($user, $today),
             'bookingCalendarDays' => $calendarDays,
             'bookingCalendarStart' => $calendarStart,
             'bookingCalendarEnd' => $calendarEnd,
             'showGoogleCalendarLayer' => $showGoogleCalendarLayer,
-        ]);
+        ];
+
+        return $isClient
+            ? view('client.portal.index', $data + ['portal' => $clientPortal->forUser($user, $today)])
+            : view('dashboard.index', $data);
     }
 }
