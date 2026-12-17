@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · U07/U08 · Consulta de devoluciones cruzada
+
+GitHub U08 4ca2e22 incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados, comunicación visible y 404 entre clientes. Alta desde portal pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
 ## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
 
 Administración / TRABAJO. Candidata funcional 0bf0ad0 sobre a872fee en codex/ubika-u07-inventarios-hilo5. Inspección y evidencia privada, retorno avisado o imprevisto, autorización, recepción ligada a dispatch, destino por línea, cuarentena nativa y comunicaciones. Chrome 8 expedidas, 4 esperadas, 3 recibidas, 1 faltante y un único ingreso de 3. SQLite completo 1.248/10.663, MySQL 11/315 y dos carreras 2/12, Vite 80, Pint y diff. Hilo 1 verificó generación y acuse MySQL de faltantes. Contrato de consulta comunicado a Hilo 6 y stock a Hilo 3. Pendiente aceptación física e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).

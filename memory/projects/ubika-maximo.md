@@ -558,3 +558,5 @@ Candidata de laboratorio de Administración / TRABAJO en `codex/ubika-u07-invent
 ## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
 
 Primera versión operativa de laboratorio en codex/ubika-u07-inventarios-hilo5, código funcional 0bf0ad0 sobre a872fee. La recepción física no cambia saldo hasta inspección y autorización. Se conserva el albarán de entrada, la cuarentena y el libro de movimientos. Vinculación por expedición y partida con límite acumulado e idempotencia. Hilo 1 acreditó faltante con ubicación frente a falta de reserva sin ubicación, y acuse administrativo único. Hilo 6 dispone de ClientReturns para lectura de cliente. Hilo 3 recibió el contrato de stock. Quedan aceptación física e integración autorizada. [Registro U07 y capturas](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
