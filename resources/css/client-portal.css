@@ -123,3 +123,9 @@
     .portal-metric { grid-template-columns: 1fr; }
     .portal-links { grid-template-columns: 1fr; gap: .55rem; }
 }
+
+.portal-agenda-head { margin-top: .8rem; }
+.portal-week { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .55rem; }
+.portal-week > section { border: 1px solid var(--portal-border); border-radius: .6rem; padding: .6rem; }
+.portal-week h3 { font-weight: 800; text-transform: capitalize; }
+.portal-week h3 span { color: var(--portal-muted); font-weight: 600; }

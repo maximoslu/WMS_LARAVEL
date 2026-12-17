@@ -260,6 +260,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U08 · Portal del cliente y atención
 
+**Control del 17/12/2026 · Hilo 6.** U08.1 tiene una candidata verificada en laboratorio. U08.2 empezó con la agenda de destinatarios, el acceso a avisos y los recorridos existentes de stock, pedidos y documentos. La importación Excel queda pendiente. El cierre formal del plan sigue abierto hasta la revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
 **Resultado:** cada cliente puede seguir y gestionar sus operaciones con una interfaz específica.
 
 - [ ] **U08.1.** Crear inicio propio con stock, pedidos activos, llegadas, devoluciones pendientes e incidencias; conservar funcionalidades actuales del cliente.

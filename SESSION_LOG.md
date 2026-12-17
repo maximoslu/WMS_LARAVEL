@@ -7770,3 +7770,7 @@ Candidata conjunta, código `7f00aba`, contrato Hilo 1 `5bfa8e3`. Retirada y rea
 ## 17/12/2026 11:02 Madrid · U08 portal · Administración / TRABAJO · Hilo 6
 
 Candidata de inicio dedicada al cliente y primer tramo U08.2 en codex/ubika-u08-portal-hilo6. Pruebas U08 SQLite 3/88 y Vite 80 módulos. Pendientes las capturas, suite, foco MySQL y controles de cierre. Ver [registro U08](docs/research/UBIKA_U08_PORTAL_HILO6.md). Primera acción para relevo: actualizar referencias y recuperar la rama y este registro en un worktree limpio. Checkout principal y Forge fuera de la entrega.
+
+## 17/12/2026 11:10 Madrid · U08 · Control de regresión
+
+Agenda semanal y avisos sin leer conservados. Regresión dirigida 5/14, MySQL 3/88 y controles Chrome a 1440/390 px. El maestro conserva U08 abierta y remite al registro del laboratorio. Suite final en curso. [Evidencias](docs/research/UBIKA_U08_PORTAL_HILO6.md).

@@ -554,3 +554,5 @@ Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada.
 ## 17/12/2026 · U08 · Portal del cliente · Hilo 6
 
 Administración / TRABAJO. Candidata aislada desde af365bb. U08.1 se valida en laboratorio y U08.2 incorpora agenda de destinatarios y consulta de avisos; pedido, stock, albaranes y cita reutilizan los flujos existentes. La importación Excel queda abierta y 2FA/permisos delegados se revisarán en U08.5. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+La agenda de BOOKING y los avisos sin leer del inicio anterior están acreditados por la regresión 5/14. Foco MySQL 3/88. Las capturas de Atlas y Litoral se conservan en el registro U08.

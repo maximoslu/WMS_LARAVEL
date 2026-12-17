@@ -44,14 +44,6 @@ class DashboardController extends Controller
             })
             ->all();
         $today = CarbonImmutable::now(TodayDashboard::TIMEZONE)->startOfDay();
-        if ($user->hasRole(Role::CLIENTE)) {
-            return view('client.portal.index', [
-                'navigationSections' => $navigationSections,
-                'todayIndicators' => $todayDashboard->forUser($user, $today),
-                'portal' => $clientPortal->forUser($user, $today),
-            ]);
-        }
-
         $calendarStart = now(TodayDashboard::TIMEZONE)->startOfWeek(Carbon::MONDAY);
         $calendarEnd = $calendarStart->copy()->addDays(6);
         $calendarBookings = TodayDashboard::bookingsFor($user)
@@ -85,14 +77,19 @@ class DashboardController extends Controller
                 ];
             });
 
-        return view('dashboard.index', [
+        $isClient = $user->hasRole(Role::CLIENTE);
+        $data = [
             'navigationSections' => $navigationSections,
-            'isClient' => $user->hasRole(Role::CLIENTE),
+            'isClient' => $isClient,
             'todayIndicators' => $todayDashboard->forUser($user, $today),
             'bookingCalendarDays' => $calendarDays,
             'bookingCalendarStart' => $calendarStart,
             'bookingCalendarEnd' => $calendarEnd,
             'showGoogleCalendarLayer' => $showGoogleCalendarLayer,
-        ]);
+        ];
+
+        return $isClient
+            ? view('client.portal.index', $data + ['portal' => $clientPortal->forUser($user, $today)])
+            : view('dashboard.index', $data);
     }
 }

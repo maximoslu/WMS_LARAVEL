@@ -5,6 +5,12 @@
 
 @section('content')
     <div class="client-portal">
+        @if (session('status'))
+            <p class="alert alert-success" role="status">{{ session('status') }}</p>
+        @endif
+        @if (session('warning'))
+            <p class="alert alert-error" role="alert">{{ session('warning') }}</p>
+        @endif
         @if ($portal === [])
             <section class="portal-panel">
                 <h1>Portal del cliente</h1>
@@ -85,7 +91,7 @@
                 <section class="portal-panel" aria-labelledby="portal-arrivals">
                     <header class="portal-panel-head">
                         <h2 id="portal-arrivals">Próximas llegadas</h2>
-                        <a href="{{ route('bookings.calendar') }}">Ver agenda <span aria-hidden="true">→</span></a>
+                        <a href="{{ route('bookings.calendar') }}">Calendario <span aria-hidden="true">→</span></a>
                     </header>
                     <ul class="portal-list">
                         @forelse ($portal['arrivals'] as $arrival)
@@ -163,5 +169,51 @@
                 </div>
             </details>
         @endif
+
+        @php($pendingModules = collect($navigationSections)->pluck('children')->flatten(1)->where('pending_count', '>', 0))
+        @if ($pendingModules->isNotEmpty())
+            <section class="portal-panel" aria-labelledby="portal-unread">
+                <header class="portal-panel-head">
+                    <h2 id="portal-unread">Avisos sin leer</h2>
+                    <a href="{{ route('notifications.index') }}">Abrir notificaciones <span aria-hidden="true">→</span></a>
+                </header>
+                <div class="portal-links">
+                    @foreach ($pendingModules as $module)
+                        <a class="ops-index-link has-pending" href="{{ route($module['display_route']) }}">
+                            <span>{{ $module['display_title'] }}</span>
+                            <span>{{ $module['pending_count'] }} aviso{{ $module['pending_count'] === 1 ? '' : 's' }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        <details class="portal-panel portal-today">
+            <summary>Agenda de BOOKING</summary>
+            <header class="portal-panel-head portal-agenda-head">
+                <h2>{{ $bookingCalendarStart->format('d/m') }}–{{ $bookingCalendarEnd->format('d/m/Y') }}</h2>
+                <a href="{{ route('bookings.calendar') }}">Abrir agenda <span aria-hidden="true">→</span></a>
+            </header>
+            <div class="portal-week">
+                @foreach ($bookingCalendarDays as $day)
+                    <section>
+                        <h3>{{ $day['date']->locale('es')->dayName }} <span>{{ $day['date']->format('d/m') }}</span></h3>
+                        <ul class="portal-list">
+                            @forelse ($day['bookings'] as $booking)
+                                <li>
+                                    <a class="portal-list-title" href="{{ route('bookings.show', $booking) }}">
+                                        <strong>{{ $booking->referenceCode() }} · {{ $booking->typeLabel() }}</strong>
+                                        <small>{{ $booking->scheduledWindowLabel() }} · {{ $booking->pallets_expected ?? 0 }} palés</small>
+                                    </a>
+                                    <span class="portal-status portal-status--teal">{{ $booking->statusLabel() }}</span>
+                                </li>
+                            @empty
+                                <li class="portal-empty">Sin actividad</li>
+                            @endforelse
+                        </ul>
+                    </section>
+                @endforeach
+            </div>
+        </details>
     </div>
 @endsection

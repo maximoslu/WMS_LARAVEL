@@ -15,3 +15,9 @@ Revisados el maestro, memoria, registro de sesión y relevo U05.5. La base ya of
 Inicio de cliente en dashboard con el total físico solo si el cliente ya tenía permiso, pedidos pendientes/en preparación/parciales, citas de entrada o mixtas de los próximos siete días, incidencias con albarán y últimos movimientos de entrada/salida del libro. Se conservan el resumen de Hoy, Stock, pedidos, mensajería y las descargas existentes. Destinatarios de entrega con alta, edición, eliminación y traslado de la dirección al formulario existente. El portal muestra avisos administrativos propios y permite comunicar una llegada mediante Booking. U08.3, importación Excel y U08.5 continúan pendientes.
 
 Pruebas de portal SQLite: 3 pruebas, 88 aserciones. Dos clientes con documentos, stock, pedidos, agenda y movimientos distintos. Edición y eliminación de destinatarios y preselección de direcciones ajenas rechazadas. Vite: 80 módulos. Próximo control: suite completa, foco MySQL, Pint y evidencia Chrome. Se publican solo cambios de esta rama. Consulte SESSION_LOG.md para los comandos y el punto de reanudación.
+
+## 17/12/2026 11:10 Madrid · Regresión de agenda y captura
+
+Restaurados la agenda semanal propia y los avisos por módulo en el nuevo inicio. La agenda semanal conserva las reservas operativas de toda la semana, incluidas las salidas y las citas pasadas vigentes. El indicador de llegadas conserva su propio intervalo de siete días hacia delante. Regresión dirigida: 5 pruebas, 14 aserciones. MySQL 8.4.13 en Docker de uso exclusivo: 3 pruebas, 88 aserciones. Suite Laravel final en curso.
+
+Chrome autenticado con dos clientes ficticios. Escritorio 1440 px y móvil 390 px, agenda expandida y sin desbordamiento. Evidencias [Atlas](evidencias/u08-portal-hilo6/portal-escritorio-atlas.jpg) y [Litoral](evidencias/u08-portal-hilo6/portal-movil-litoral.jpg). Stock, seguimiento, alta manual, destinatarios, avisos y albaranes respondieron correctamente en ambas sesiones.
