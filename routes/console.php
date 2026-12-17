@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\IntegrationLabEnabled;
+use App\Services\Integrations\IntegrationQueue;
 use App\Services\Stock\InventoryCountScheduler;
 use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Inspiring;
@@ -41,3 +43,15 @@ Artisan::command('wms:inventory-counts:generate', function (InventoryCountSchedu
 })->purpose('Genera los recuentos de inventario programados');
 
 Schedule::command('wms:inventory-counts:generate')->dailyAt('06:15')->withoutOverlapping();
+
+Artisan::command('integrations:work {--limit=25}', function (IntegrationQueue $queue): int {
+    if (! IntegrationLabEnabled::enabled()) {
+        $this->error('El laboratorio de integraciones está desactivado.');
+
+        return 1;
+    }
+
+    $this->info($queue->work(max(1, min(100, (int) $this->option('limit')))).' operaciones procesadas.');
+
+    return 0;
+})->purpose('Procesa operaciones de integración de laboratorio con vencimiento cumplido');

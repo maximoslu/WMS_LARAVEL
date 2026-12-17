@@ -1,0 +1,249 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MAXIMO WMS · Integraciones de laboratorio",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:18760/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "integrationToken": []
+    }
+  ],
+  "paths": {
+    "/items": {"get":{"summary":"Consultar artículos","description":"Permiso: items.read","parameters":[{"name":"after_id","in":"query","required":false,"schema":{"type":"integer","minimum":0}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"array","items":{"type":"object","properties":{"id":{"type":"integer"},"sku":{"type":"string"},"description":{"type":"string"},"lot":{"type":["string","null"]},"status":{"type":"string"},"units_per_pallet":{"type":["integer","null"]}},"required":["id","sku","description","lot","status","units_per_pallet"]}},"next_after_id":{"type":["integer","null"]}},"required":["data","next_after_id"]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}},
+    "/stock/{item}": {"get":{"summary":"Consultar existencias del artículo","description":"Permiso: stock.read","parameters":[{"name":"item","in":"path","required":true,"schema":{"type":"integer"}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"type":"object","properties":{"item_id":{"type":"integer"},"units":{"type":"object","properties":{"registered":{"type":"integer"},"available":{"type":"integer"},"reserved":{"type":"integer"},"blocked":{"type":"integer"}},"required":["registered","available","reserved","blocked"]}},"required":["item_id","units"]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}},
+    "/orders": {"get":{"summary":"Consultar pedidos","description":"Permiso: orders.read","parameters":[{"name":"after_id","in":"query","required":false,"schema":{"type":"integer","minimum":0}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/Order"}},"next_after_id":{"type":["integer","null"]}},"required":["data","next_after_id"]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}},"post":{"summary":"Encolar pedido externo","description":"Permiso: orders.write; repetir los identificadores y datos devuelve la misma operación.","parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9._-]{1,100}$"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NewOrder"}}}},"responses":{"200":{"description":"Operación en estado final.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Operation"}}}},"202":{"description":"En cola.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Operation"}}},"headers":{"Location":{"schema":{"type":"string","format":"uri"}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"409":{"description":"Identificador o clave ya en uso con otros datos."},"422":{"description":"Validación fallida."}}}},
+    "/orders/by-external/{external}": {"get":{"summary":"Consultar pedido por identificador externo","description":"Permiso: orders.read","parameters":[{"name":"external","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9._-]{1,100}$"}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"allOf":[{"$ref":"#/components/schemas/Order"},{"type":"object","properties":{"external_id":{"type":"string","pattern":"^[A-Za-z0-9._-]{1,100}$"}},"required":["external_id"]}]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}},
+    "/shipments": {"get":{"summary":"Consultar expediciones","description":"Permiso: shipments.read","parameters":[{"name":"after_id","in":"query","required":false,"schema":{"type":"integer","minimum":0}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"order_id","in":"query","required":false,"schema":{"type":"integer"}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/Shipment"}},"next_after_id":{"type":["integer","null"]}},"required":["data","next_after_id"]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}},
+    "/shipments/{dispatch}/lab-label": {"post":{"summary":"Encolar etiqueta simulada","description":"Permiso: transport.write; repetir los identificadores y datos devuelve la misma operación.","parameters":[{"name":"dispatch","in":"path","required":true,"schema":{"type":"integer"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9._-]{1,100}$"}}],"responses":{"200":{"description":"Operación en estado final.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Operation"}}}},"202":{"description":"En cola.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Operation"}}},"headers":{"Location":{"schema":{"type":"string","format":"uri"}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"409":{"description":"Identificador o clave ya en uso con otros datos."},"422":{"description":"Validación fallida."}}}},
+    "/shipments/{dispatch}/lab-tracking": {"get":{"summary":"Consultar seguimiento simulado","description":"Permiso: transport.write","parameters":[{"name":"dispatch","in":"path","required":true,"schema":{"type":"integer"}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"allOf":[{"$ref":"#/components/schemas/Shipment"},{"type":"object","properties":{"provider":{"const":"maximo_lab"},"simulated":{"const":true},"tracking":{"type":"string"}},"required":["provider","simulated","tracking"]}]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}},
+    "/operations/{operation}": {"get":{"summary":"Consultar una operación propia","description":"Permiso: según el tipo de operación","parameters":[{"name":"operation","in":"path","required":true,"schema":{"type":"integer"}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Operation"}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}},
+    "/lab-events": {"get":{"summary":"Consultar el buzón local de eventos","description":"Permiso: webhooks.read","parameters":[{"name":"after_id","in":"query","required":false,"schema":{"type":"integer","minimum":0}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],"responses":{"200":{"description":"Consulta realizada.","content":{"application/json":{"schema":{"type":"object","properties":{"data":{"type":"array","items":{"$ref":"#/components/schemas/Operation"}},"next_after_id":{"type":["integer","null"]}},"required":["data","next_after_id"]}}}},"401":{"description":"Credencial inválida."},"403":{"description":"Permiso ausente."},"404":{"description":"No encontrado, fuera de ámbito o laboratorio desactivado."},"422":{"description":"Validación fallida."}}}}
+  },
+  "components": {
+    "securitySchemes": {
+      "integrationToken": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "status",
+          "updated_at"
+        ]
+      },
+      "Shipment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "delivered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "order_id",
+          "status",
+          "sent_at",
+          "delivered_at",
+          "updated_at"
+        ]
+      },
+      "NewOrder": {
+        "type": "object",
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._-]{1,100}$"
+          },
+          "service_level": {
+            "enum": [
+              "standard_24h",
+              "same_day"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "line_type": {
+                  "enum": [
+                    "unit",
+                    "pallet",
+                    "peak"
+                  ]
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "stock_pallet_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "stock_peak_index": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "item_id",
+                "line_type",
+                "quantity"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "external_id",
+          "service_level",
+          "lines"
+        ]
+      },
+      "Operation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "order",
+              "webhook",
+              "transport_label"
+            ]
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "next_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Pedido (order_id, reference, status), evento (body, headers, http_status) o etiqueta (provider, simulated, dispatch_id, tracking, label_text)."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "external_id",
+          "status",
+          "attempts",
+          "next_attempt_at",
+          "error",
+          "result"
+        ]
+      }
+    }
+  }
+}

@@ -11,6 +11,7 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Deca\DispatchDecaService;
+use App\Services\Integrations\IntegrationEvents;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
@@ -493,6 +494,8 @@ class GoodsDispatchWorkflowService
                     correlationId: $correlationId,
                     severity: in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true) ? 'important' : 'info',
                 );
+
+                app(IntegrationEvents::class)->recordShipmentChange($lockedDispatch);
 
                 $merchandiseRequest = $lockedDispatch->merchandiseRequest;
 
