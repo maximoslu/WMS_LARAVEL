@@ -79,7 +79,7 @@ La semilla exige exactamente el esquema sintético `wms_joint_demo_h3`, MySQL en
 
 ## Evidencia propia
 
-- Prueba integrada SQLite, 1 prueba y 105 aserciones. Escaneo erróneo rechazado, desconexión y recuperación, picking parcial, doble petición con el mismo bulto y albarán, rechazo de albarán ajeno, y expedición firmada repetida con cuatro apuntes y un único descuento de 126 unidades. Las 9 faltantes quedan pendientes.
+- Prueba integrada SQLite, 1 prueba y 105 aserciones. Escaneo erróneo rechazado, desconexión y recuperación, picking parcial, dos peticiones que recuperan el mismo trabajo de packing y albarán, rechazo de albarán ajeno, y expedición firmada repetida con cuatro apuntes y un único descuento de 126 unidades. Las 9 faltantes quedan pendientes.
 - Foco MySQL 8.4.13, 15 pruebas y 431 aserciones. Incluye el enlace de U06 y el inventario ciego con segundo recuento y ajuste aprobado, detección de instantánea obsoleta, packing, expedición y aislamiento del portal.
 - Instalación nueva en MySQL y SQLite. Actualización desde U05 en otro esquema MySQL, 95 → 101 migraciones, misma fila histórica y 137 unidades; ningún apunte de movimiento nuevo.
 - Vite 81 módulos. Pint de los PHP de integración y `git diff --check` conformes.
@@ -87,3 +87,17 @@ La semilla exige exactamente el esquema sintético `wms_joint_demo_h3`, MySQL en
 Los resultados anteriores se refieren al corte de las seis referencias de Dirección. Durante las comprobaciones aparecieron nuevas puntas en picking `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`, inventarios `6f024ebada58798c6aeba91e40392a6773ca3bbf` y portal `a6fde1d7820b7aed855d2f4d523d2b463d011efd`. Se conservaron las ramas propietarias. La continuación de picking de 126 + 9 en dos comprobantes y su cruce con el nuevo consumidor de inventario requieren un corte de validación posterior. La actual mantiene el caso trazable de 126 preparadas y 9 pendientes.
 
 SQLite focal de los cruces y de recepción, ubicación y cuarentena: 21 pruebas y 603 aserciones conformes.
+
+## Relevo CASA → laboratorio de Dirección
+
+Antes de modificar archivos, aplica DEC-001. Identifica el equipo por `D:\dev\WMS_LARAVEL` o `C:\DEV\WMS_LARAVEL_PORTATIL` y verifica el origen si estás en un worktree. Lee el relevo, comprueba los pendientes, remoto, rama y HEAD, actualiza referencias y coteja GitHub con Forge. Conserva los cambios ajenos y el trabajo que sólo esté en el otro equipo.
+
+Aplica DEC-002 durante el trabajo. Documenta cada avance recuperable en el registro, el resumen y la memoria, conserva las evidencias y publica sólo en la rama apropiada mediante push normal. Aplica DEC-003 a las ventanas de integración y producción. Recupera `codex/ubika-integracion-u05-u08-hilo3` de `maximoslu/WMS_LARAVEL` en un worktree limpio. Compara el SHA del informe y usa el laboratorio exclusivo para repetir el recorrido y las pruebas de cruces. La ventana de respaldo de las 20:30 fue cancelada. La copia recuperable y una nueva ventana acreditada siguen siendo requisitos previos a producción. Para ampliar el corte con los últimos tres hilos, validar el traspaso de los dos comprobantes y su reconciliación con inventario antes de promover.
+
+Para el cruce posterior con el Hilo 1, mantener accesible la entrega a packing de cada comprobante anterior aunque la pantalla muestre la tanda más reciente. Verificar los dos UUID y sus cantidades incrementales, la secuencia de albaranes y que inventario enlaza la incidencia con la partida correcta. El Hilo 1 comunicó una validación independiente de la fuente de faltantes con el consumidor del Hilo 5. Esa evidencia es de sus ramas y queda fuera de las pruebas propias de esta candidata.
+
+## General Laravel y cierre de la validación
+
+Suite completa SQLite: 1.251 pruebas ejecutadas y 10.806 aserciones. Hubo un único error en la preparación de `InboundNoticesTest`: la fábrica aleatoria intentó asignar el mismo código a dos naves del mismo cliente. El commit `22f3bed6b09f975d5c08b32a689deeab4309c167` fija un código distinto solamente en esa prueba. El caso corregido pasó en SQLite y MySQL, 1 prueba y 25 aserciones por motor. Las otras 1.250 pruebas habían pasado en la ejecución general; el código de aplicación se mantuvo idéntico durante la corrección.
+
+Pint cubrió los 94 PHP del diff conjunto antes del ajuste de la prueba, y el archivo ajustado pasó Pint por separado. Diff final conforme. Main y Forge se mantuvieron en `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y `85939083` respectivamente. Laboratorio activo en loopback para la demostración, con la ruta temporal de captura retirada.
