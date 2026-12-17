@@ -74,6 +74,9 @@ class BlindStockCount
                 ->where('quantity_units', '>', 0)->whereIn('location_id', $locations->keys())
                 ->when(filled($scope['abc'] ?? null), fn (Builder $query) => $query->whereHas('item', fn (Builder $item) => $item->where('inventory_abc', $scope['abc'])))
                 ->when($origin === 'shortage', fn (Builder $query) => $query->whereHas('item', fn (Builder $item) => $item->where('sku', $scope['sku'])))
+                ->when(isset($scope['shortage_location_id']), fn (Builder $query) => $query->where('location_id', $scope['shortage_location_id']))
+                ->when(isset($scope['shortage_item_id']), fn (Builder $query) => $query->where('item_id', $scope['shortage_item_id']))
+                ->when(isset($scope['shortage_stock_pallet_id']), fn (Builder $query) => $query->whereKey($scope['shortage_stock_pallet_id']))
                 ->with(['item.codes', 'location.warehouse'])->orderBy('id')->lockForUpdate()->get();
             if ($batches->isEmpty()) {
                 return null;

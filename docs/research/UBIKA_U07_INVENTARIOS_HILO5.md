@@ -58,3 +58,13 @@ Control inicial documental. El encargo cubre inspección, decisión autorizada, 
 > DEC-002. Preserva capacidad de guardar y relevar. Actualiza informe vivo, memoria, sesión y resumen compartido después de cada avance significativo y antes de pruebas prolongadas. Publica el punto de control en la rama del Hilo 5. Si se interrumpe, documenta las comprobaciones, la ruta de lo local y la primera acción exacta. Mantén fuera de main y de Forge la candidata.
 >
 > Primera acción de reanudación. Coteja la punta publicada y el último control de este informe. Implementa o continúa el recorrido sintético de devolución y valida que las decisiones sean idempotentes y que solo el servicio de entradas/cuarentena escriba stock.
+
+17/12/2026 13:09 Madrid
+
+### Control de implementación
+
+El recorrido de devolución registra solicitud, autorización, llegada, contenido, inspección, evidencia, destino y cierre. La contabilización pasa por el albarán existente. La cuarentena permite retener, reinspeccionar y liberar mediante un movimiento de disponibilidad o retirar una partida rechazada con su ajuste auditado. Se probaron en SQLite el retorno sin propietario, la cuarentena nativa serializada y el límite de lo expedido. Se corrigió la comprobación de aislamiento del contrato de portal para esperar la excepción del servicio. MySQL limpio completó la migración. El contrato de Hilo 1 generó un único recuento en SQLite y dejó pendiente la fila sin ubicación. La suite y el ensayo de Chrome están en curso. Pendientes carreras MySQL, evidencia visual y comunicación final de SHA al Hilo 3 y Hilo 6.
+
+> DEC-001. Retoma el checkout aislado del Hilo 5 tras cotejar su origen, cambios ajenos, base y punta remota, GitHub y Forge.
+>
+> DEC-002. Lee este punto y conserva los resultados de la suite y carreras. Publica el siguiente control y registra capturas y contratos sin integrar ni desplegar. Primera acción exacta. Revisar storage/logs/u07-returns-suite.log en TRABAJO o repetir los focos de ReturnWorkflowTest, PickingShortageCountsTest y ReturnConcurrencyTest en el laboratorio autorizado si ese log no está disponible.

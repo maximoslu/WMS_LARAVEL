@@ -36,6 +36,7 @@ use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PutawayPilotController;
 use App\Http\Controllers\ReceiptQuarantineController;
+use App\Http\Controllers\ReturnCaseController;
 use App\Http\Controllers\ShiftBoardController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -319,6 +320,18 @@ Route::middleware('auth')->group(function (): void {
         ->whereIn('format', ['xlsx', 'csv', 'pdf'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('stock.export');
+    Route::get('/calidad/inspecciones', [ReturnCaseController::class, 'index'])
+        ->middleware('minimum.role:'.Role::ALMACEN)->name('returns.quality');
+    Route::prefix('devoluciones')->name('returns.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [ReturnCaseController::class, 'index'])->name('index');
+        Route::get('/nueva', [ReturnCaseController::class, 'create'])->name('create');
+        Route::post('/', [ReturnCaseController::class, 'store'])->name('store');
+        Route::get('/{returnCase}', [ReturnCaseController::class, 'show'])->whereNumber('returnCase')->name('show');
+        Route::post('/{returnCase}/acciones/{action}', [ReturnCaseController::class, 'act'])->whereNumber('returnCase')->name('act');
+        Route::get('/{returnCase}/evidencias/{line}', [ReturnCaseController::class, 'evidence'])
+            ->whereNumber(['returnCase', 'line'])->name('evidence');
+    });
+
     Route::prefix('stock/recuentos')->name('stock.counts.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
         Route::get('/', [StockInventoryCountController::class, 'index'])->name('index');
         Route::middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {

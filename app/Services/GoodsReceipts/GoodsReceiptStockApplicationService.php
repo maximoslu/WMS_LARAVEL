@@ -76,6 +76,7 @@ class GoodsReceiptStockApplicationService
      */
     public function revert(GoodsReceipt $receipt, User $user, string $correlationId): void
     {
+        abort_if($receipt->returnLine()->lockForUpdate()->first(['id']) !== null, 409, 'El albarán pertenece a una devolución. Consulta su expediente.');
         abort_if($receipt->hasQuarantineHistory(lock: true), 409, 'El albarán tiene historial de cuarentena y requiere un circuito de rectificación.');
 
         if ($receipt->status !== GoodsReceipt::STATUS_CONFIRMED) {
