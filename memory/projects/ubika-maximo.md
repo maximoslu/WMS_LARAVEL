@@ -579,3 +579,7 @@ Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite
 ## 17/12/2026 · HILO 3 · WMS integrado U05–U08
 
 Candidata de laboratorio `codex/ubika-integracion-u05-u08-hilo3`. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Picking, packing, expedición, recuento y portal se suman a U05 conjunta. Recepción y ubicación son escenarios independientes del pedido de preparación. Recorrido de Chrome, reproducción, pruebas y límites en el [expediente](../../docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance formal 29/91. Main `5f85a0a`, Forge `85939083`. Desde CASA aplicar DEC-001/002/003, comprobar pendientes propios y recuperar la candidata exacta en worktree independiente. La ventana de respaldo quedó cancelada y su nueva fecha sigue pendiente.
+
+## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
+
+Administración / TRABAJO. Rama `codex/ubika-u09-facturacion-hilo2`, código `af77d85` sobre base Hilo 3 `70b793c`. Catálogo, tarifas versionadas, actividad conciliada por origen, extras documentados, revisión, cierre y CSV. Atlas 3PL ficticio, 34 operaciones, 30 días y 139,49 €. SQLite focal 2/68, MySQL 3/80, carrera 1/5, Laravel 1.253/10.901, Chrome, Vite 81, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Tramo U09.1–U09.4 y CSV de U09.5, con ajustes, tareas de extras y emisión fiscal pendientes. Publicación de laboratorio. Desde CASA, DEC-001/002/003 y recuperación en worktree limpio para el cotejo conjunto de Hilo 3.
