@@ -7687,3 +7687,8 @@ Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El
 ## 16/12/2026 · U05.2 cruce con cuarentena productiva · HILO 2
 
 Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El terminal delega la evidencia de daño por línea segregada a ReceiptQuarantine y la contabilización al servicio existente. SQLite focal y MySQL 21/643, carrera MySQL 1/9, Node 44. Repetición entre líneas con el mismo código corregida. Primera acción exacta: verificar el caso después de autorizar, cerrar suite general y cotejar ventana antes de publicar a main. Avance 28/91. [Registro U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+
+
+## 17/12/2026 · U00-I04 · Preflight de respaldo antes de U05.4 · HILO 3
+
+Administración / TRABAJO. Main `5f85a0a`, Forge `85939083`, /up y /login HTTP 200 y trabajador de cola en ejecución. Decisión C detenida en preflight: acceso operativo, destino de custodia, recinto autorizado y disponibilidad actual de clave pendientes de acreditar. Último respaldo integral acreditado del 11/12. Propuesta de periodicidad, retención y ensayos publicada en rama documental. Sin extracción, restauración ni despliegue. [Control y relevo](docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md).
