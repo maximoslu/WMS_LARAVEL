@@ -69,7 +69,7 @@ final class ShiftBoard
     private function filtered(Builder $visible, array $filters, CarbonImmutable $at): Query
     {
         $tasks = (clone $visible)->select([
-            'id', 'kind', 'client_id', 'warehouse_id', 'assignee_id',
+            'id', 'kind', 'source_type', 'client_id', 'warehouse_id', 'assignee_id',
             'priority', 'created_at', 'started_at', 'closed_at', 'assignment_expires_at',
         ])->whereIn('status', [
             OperationalTask::PENDING, OperationalTask::IN_PROGRESS, OperationalTask::PAUSED,
@@ -133,6 +133,7 @@ final class ShiftBoard
                 return [
                     'id' => (int) $row->id,
                     'kind' => $row->kind,
+                    'source_type' => $row->source_type,
                     'client' => $row->client,
                     'warehouse' => $row->warehouse,
                     'assignee' => $row->assignee,

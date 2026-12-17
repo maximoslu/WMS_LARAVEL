@@ -8,6 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\Location;
 use App\Models\LogisticUnit;
 use App\Models\OperationalTask;
+use App\Models\OperationalTaskStep;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -37,6 +38,7 @@ final class StockPutaway
         private readonly StockBatchRelocationService $relocation,
         private readonly StockAvailability $availability,
         private readonly GuidedPilotTransfer $transfer,
+        private readonly PutawayPilot $pilot,
         private readonly AuditLogService $audit,
     ) {}
 
@@ -54,7 +56,12 @@ final class StockPutaway
 
     public function enabled(): bool
     {
-        return app()->environment('local', 'testing') && config('wms.putaway_laboratory');
+        return $this->pilot->enabled();
+    }
+
+    public function assertPilotOpen(OperationalTask $task): void
+    {
+        $this->pilot->assertOpen($task->client_id, $task->warehouse_id);
     }
 
     public function register(OperationalTask $task, int $movementId, int $unitId): void
@@ -101,6 +108,7 @@ final class StockPutaway
         $this->verifyUnit($batch, $unit, $intent);
         $destinationId = $intent['destination_id'];
         $destination = $this->lockLocations($task, $row, $destinationId);
+        $this->assertPilotOpen($task);
         [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->verifyUnit($batch, $unit, $intent);
         abort_if($row->held_location_id !== null, 409);
@@ -163,6 +171,43 @@ final class StockPutaway
             ->whereNull('inventory_movement_id')->whereNull('operation_key')->whereNull('writer_connection')->delete();
         abort_unless($removed === 1, 409, 'El intento de traslado requiere conciliación.');
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['held_location_id' => null]);
+    }
+
+    public function instruction(OperationalTask $task): ?array
+    {
+        $row = $this->row($task);
+        if ($row->held_location_id === null) {
+            return null;
+        }
+        $locations = Location::with('warehouse')->whereKey([$row->origin_location_id, $row->held_location_id])->get()->keyBy('id');
+
+        return [
+            'origin_id' => (int) $row->origin_location_id,
+            'origin' => $locations[$row->origin_location_id]->fullDisplayLabel(),
+            'destination_id' => (int) $row->held_location_id,
+            'destination' => $locations[$row->held_location_id]->fullDisplayLabel(),
+            'logistic_unit_id' => (int) $row->logistic_unit_id,
+        ];
+    }
+
+    public function closureOutcome(OperationalTask $task, OperationalTaskStep $step): string
+    {
+        $row = $this->row($task);
+        abort_if($row->held_location_id !== null || $step->status === OperationalTask::IN_PROGRESS, 409,
+            'Concilia la instrucción física antes de cerrar.');
+        if ($step->status === OperationalTaskStep::CONFIRMED) {
+            abort_unless($row->transfer_id !== null && (int) $row->transfer_id === (int) $step->evidence_id, 409,
+                'Falta el comprobante del traslado.');
+
+            return 'destination';
+        }
+
+        $last = $task->events()->where('operational_task_step_id', $step->id)->whereIn('action', ['start_step', 'reconcile_step'])
+            ->latest('id')->first();
+        abort_unless($row->transfer_id === null && ($last === null || ($last->action === 'reconcile_step'
+            && ($last->result['step_status'] ?? null) === OperationalTask::PENDING)), 409, 'El resultado físico sigue pendiente.');
+
+        return $last === null ? 'not_started' : 'origin';
     }
 
     public function redirect(OperationalTask $task, User $actor, int $destinationId, string $reason): void

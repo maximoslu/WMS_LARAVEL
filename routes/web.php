@@ -32,6 +32,7 @@ use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PutawayPilotController;
 use App\Http\Controllers\ReceiptQuarantineController;
 use App\Http\Controllers\ShiftBoardController;
 use App\Http\Controllers\StockAdjustmentController;
@@ -131,6 +132,14 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
         Route::get('/', ShiftBoardController::class)->name('index');
         Route::get('/{task}/asignacion', [ShiftBoardController::class, 'assignment'])->whereNumber('task')->name('assignment');
         Route::post('/{task}/asignacion', [ShiftBoardController::class, 'assign'])->whereNumber('task')->name('assign');
+    });
+
+Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
+    ->prefix('gestion/ubicacion-guiada')->name('putaway-admin.')->group(function (): void {
+        Route::get('/tareas/{task}', [PutawayPilotController::class, 'task'])->whereNumber('task')->name('task');
+        Route::post('/tareas/{task}', [PutawayPilotController::class, 'update'])->whereNumber('task')->name('update');
+        Route::get('/piloto/{client}/{warehouse}', [PutawayPilotController::class, 'overview'])->whereNumber(['client', 'warehouse'])->name('pilot');
+        Route::post('/piloto/{client}/{warehouse}', [PutawayPilotController::class, 'close'])->whereNumber(['client', 'warehouse'])->name('close');
     });
 
 Route::middleware('auth')->group(function (): void {

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\ShiftBoard\ShiftBoard;
 use App\Services\ShiftBoard\ShiftBoardAssignments;
+use App\Services\Stock\PutawayPilot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ final class ShiftBoardController extends Controller
 {
     public function __construct(private readonly TaskAccess $access) {}
 
-    public function __invoke(Request $request, ShiftBoard $board): Response
+    public function __invoke(Request $request, ShiftBoard $board, PutawayPilot $putawayPilot): Response
     {
         $actor = $this->actor($request);
         $filters = $request->validate([
@@ -32,6 +33,7 @@ final class ShiftBoardController extends Controller
 
         return response()->view('shift-board.index', [
             ...$board->read($actor, array_filter($filters, fn ($value) => $value !== null && $value !== '')),
+            'putawayPilot' => $putawayPilot->enabled() && ! $request->attributes->getBoolean('shift_board_demo'),
             'demo' => $request->attributes->getBoolean('shift_board_demo'),
         ])->header('Cache-Control', 'private, no-store');
     }

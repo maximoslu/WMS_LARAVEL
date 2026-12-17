@@ -77,7 +77,8 @@ class PdaTaskController extends Controller
     {
         $context = $this->identity->context($request);
         $record = $this->task($context, $task)->load('steps');
-        $step = $record->nextStep();
+        $closedPutaway = $record->source_type === StockPutaway::SOURCE && $record->status === OperationalTask::CLOSED;
+        $step = $closedPutaway ? null : $record->nextStep();
         $identity = $this->commands->assignment($record, $context['user'], $context['session_hash']);
 
         return $this->json([
@@ -87,6 +88,7 @@ class PdaTaskController extends Controller
             'confirmed' => $record->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
             'total' => $record->steps->count(),
             'physical_uncertain' => $step?->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS,
+            'closure_outcome' => $closedPutaway ? $record->events()->where('action', 'close_putaway')->latest('id')->first()?->result['closure'] : null,
         ]);
     }
 

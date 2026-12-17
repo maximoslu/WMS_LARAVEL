@@ -119,6 +119,12 @@ class StockPutawayTest extends TestCase
         ]);
         $this->assertSame('01', $a['batch']->fresh()->lot);
         $this->assertNull(DB::table('stock_putaways')->where('operational_task_id', $aTask->id)->value('held_location_id'));
+
+        $close = $this->payload($aTask, 'close', $aAssign);
+        $this->postJson($route, $close)->assertOk()->assertJsonPath('status', OperationalTask::CLOSED);
+        $this->postJson($route, $close)->assertOk()->assertJsonPath('status', OperationalTask::CLOSED);
+        $this->getJson(route('pda.tasks.receipt', [$aTask, $confirm['operation_key']]))->assertOk()->assertJsonPath('receipt.confirmation.movement_id', $movement->id);
+        $this->assertSame(1, $aTask->events()->where('action', 'close')->count());
     }
 
     public function test_expired_instruction_requires_administrative_reconciliation_and_a_valid_redirect(): void

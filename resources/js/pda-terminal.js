@@ -216,13 +216,16 @@ function setupTerminal(root) {
     }
 
     function renderTask(focus) {
-        const {task, step, assignment, confirmed, total, physical_uncertain: uncertain} = activeTask;
+        const {task, step, assignment, confirmed, total, physical_uncertain: uncertain, closure_outcome: outcome} = activeTask;
         show('queue', false);
         show('detail', true);
         text('reference', (sources[task.source_type] ?? 'Tarea') + ' #' + task.source_id + ' · Tarea ' + task.id);
         text('task-state', statusLabels[task.status] ?? task.status);
-        text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea completada' : 'Instrucciones completadas');
-        text('progress', confirmed + ' de ' + total + ' pasos confirmados');
+        text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas');
+        text('progress', ({
+            origin: 'Mercancía confirmada en origen. Tarea cerrada sin traslado.',
+            not_started: 'Tarea cerrada sin emitir una instrucción.',
+        })[outcome] ?? (confirmed + ' de ' + total + ' pasos confirmados'));
         text('instruction', step?.instruction ?? '');
         text('article', step?.sku);
         text('description', step?.description);
@@ -246,10 +249,12 @@ function setupTerminal(root) {
             closed: 'La tarea quedó cerrada.',
         }[assignment.status] ?? '';
         if (uncertain && !step?.receipt) assignmentCopy = 'Hay un paso físico iniciado. Comprueba el resultado en el origen antes de continuar.';
+        const requiresReconciliation = task.source_type === 'putaway' && uncertain && !current;
         if (task.status === 'incident') assignmentCopy = 'La incidencia quedó registrada. Administración debe resolverla.';
+        if (requiresReconciliation) assignmentCopy = 'La plaza sigue reservada. Administración debe conciliar la situación física.';
         text('assignment', assignmentCopy);
         primaryAction = null;
-        if (!current && ['unclaimed', 'expired'].includes(assignment.status) && task.status !== 'incident') {
+        if (!current && !requiresReconciliation && ['unclaimed', 'expired'].includes(assignment.status) && task.status !== 'incident') {
             primaryAction = ['acquire', 'Tomar tarea'];
         } else if (current && task.status === 'pending') {
             primaryAction = ['start', 'Empezar tarea'];

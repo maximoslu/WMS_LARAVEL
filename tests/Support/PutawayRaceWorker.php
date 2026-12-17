@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Services\OperationalTasks\TaskCommands;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
@@ -17,8 +18,20 @@ config(['wms.putaway_laboratory' => true]);
 $input = json_decode(base64_decode($argv[1], true), true, flags: JSON_THROW_ON_ERROR);
 $actor = User::query()->findOrFail($input['user']);
 try {
-    app(TaskCommands::class)->execute($actor, $input['task'], $input['body'], $input['session']);
-    echo 'issued';
+    $commands = app(TaskCommands::class);
+    if (isset($input['creation'])) {
+        $commands->create($actor, $input['creation']);
+        echo 'created';
+    } else {
+        $commands->execute($actor, $input['task'], $input['body'], $input['session']);
+        echo 'issued';
+    }
 } catch (ValidationException $exception) {
     echo 'rejected';
+} catch (HttpException $exception) {
+    if ($exception->getStatusCode() === 409 && $exception->getMessage() === 'El piloto está cerrado para este cliente y nave.') {
+        echo 'closed';
+    } else {
+        throw $exception;
+    }
 }

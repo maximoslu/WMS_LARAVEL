@@ -410,6 +410,9 @@
                                             aria-label="{{ $task['can_assign'] ? 'Gestionar la asignación' : 'Consultar la asignación' }} de la tarea {{ $task['id'] }}">
                                             {{ $task['can_assign'] ? 'Gestionar' : 'Consultar' }}
                                         </a>
+                                        @if (($putawayPilot ?? false) && $task['source_type'] === 'putaway')
+                                            <a class="subtext" href="{{ route('putaway-admin.task', $task['id']) }}">Conciliación y cierre</a>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

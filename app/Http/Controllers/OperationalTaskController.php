@@ -117,12 +117,12 @@ class OperationalTaskController extends Controller
             'operation_key' => ['required', 'uuid'],
             'action' => ['required', Rule::in([...TaskCommands::ACTIONS, 'redirect_putaway'])],
             'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
-            'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,pause,incident,resolve,release,reassign,reconcile_step'],
+            'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,pause,incident,resolve,release,reassign,reconcile_step,close_putaway'],
             'assignee_id' => ['nullable', 'integer', 'min:1', 'required_if:action,assign,reassign'],
             'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step,reconcile_step'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],
             'assignment_id' => ['nullable', 'uuid'],
-            'resolution' => ['required_if:action,reconcile_step', Rule::in(['confirmed', 'not_executed'])],
+            'resolution' => ['required_if:action,reconcile_step', Rule::in(['confirmed', 'not_executed', 'unknown'])],
             ...StockPutaway::intentRules('redirect_putaway,reconcile_step'),
         ]);
 
