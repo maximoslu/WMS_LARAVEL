@@ -55,3 +55,9 @@ Administración / TRABAJO. Worktree de C:/DEV/WMS_LARAVEL_PORTATIL/.git, ee6ccdb
 > DEC-001. Comprueba equipo, remoto, base, Forge, trabajo ajeno y laboratorio. Recupera esta rama desde GitHub.
 >
 > DEC-002. Preserva el worktree, publica cada bloque validado, actualiza informe, sesión y memoria y reserva capacidad para el relevo. U08 sigue fuera de main y Forge.
+
+## 17/12/2026 13:25 Madrid · Autoservicio y contrato de devoluciones
+
+Excel agrupa por código de pedido de cliente y crea borradores tras previsualizar y confirmar. El navegador confirmó 3 filas de Atlas como 2 borradores. La regresión focal verificó las filas físicas, los duplicados por empresa, el stock ajeno y la revocación del token. Los avisos reutilizan el modelo y escritor de U05 y exigen cita propia, aprobada o planificada, con nave válida. Acreditado reintento sin entradas ni stock, y rechazo de artículo y cita ajenos. El centro agrupa incidencias comunicadas y notificaciones. Informes de stock reutilizados y exportación propia de movimientos físicos de 30 días.
+
+Hilo 5 comunicó y publicó ClientReturns list/detail, código 0bf0ad0 y evidencia 551c06b. Se incorpora su candidata como dependencia trazable de la rama U08 para ensayar listado y detalle, y se preserva el alta en WMS interno. Siguiente control: unión de ramas solo en U08, foco integrado, suite, Vite, capturas y SHA a Hilo 3.

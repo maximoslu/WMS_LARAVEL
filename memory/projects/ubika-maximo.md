@@ -558,3 +558,5 @@ Administración / TRABAJO. Candidata aislada desde af365bb. U08.1 se valida en l
 La agenda de BOOKING y los avisos sin leer del inicio anterior están acreditados por la regresión 5/14. Foco MySQL 3/88. Las capturas de Atlas y Litoral se conservan en el registro U08.
 
 Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite final 1.239/10.491, foco 3/91 por motor, Vite y Chrome. GitHub main y Forge 85939083 en 5f85a0a. Desde CASA, primera acción: actualizar la rama codex/ubika-u08-portal-hilo6 y revisar el informe en un worktree. El ciclo siguiente solo se abre por encargo expreso de Jorge.
+
+U08.2 completa el recorrido Excel hasta borrador y permite avisos vinculados a cita. Hilo 5 publica consulta privada de devoluciones en 551c06b; el alta desde portal permanece pendiente. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).

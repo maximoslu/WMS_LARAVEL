@@ -10,8 +10,12 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
+use App\Http\Controllers\ClientPortalActivityController;
+use App\Http\Controllers\ClientPortalCommunicationsController;
 use App\Http\Controllers\ClientPortalInboundController;
+use App\Http\Controllers\ClientPortalOrderImportController;
 use App\Http\Controllers\ClientPortalRecipientController;
+use App\Http\Controllers\ClientPortalReturnsController;
 use App\Http\Controllers\DailyOperationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecaController;
@@ -255,7 +259,18 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
-        Route::get('/avisos-entrada', ClientPortalInboundController::class)->name('inbound.index');
+        Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
+        Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
+        Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
+        Route::get('/devoluciones', [ClientPortalReturnsController::class, 'index'])->name('returns.index');
+        Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
+        Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
+        Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');
+        Route::post('/avisos-entrada', [ClientPortalInboundController::class, 'store'])->name('inbound.store');
+        Route::get('/pedidos/excel', [ClientPortalOrderImportController::class, 'index'])->name('orders.index');
+        Route::get('/pedidos/excel/plantilla', [ClientPortalOrderImportController::class, 'template'])->name('orders.template');
+        Route::post('/pedidos/excel/previsualizar', [ClientPortalOrderImportController::class, 'preview'])->middleware('throttle:10,1')->name('orders.preview');
+        Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])->name('orders.confirm');
         Route::resource('destinatarios', ClientPortalRecipientController::class)
             ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
     });

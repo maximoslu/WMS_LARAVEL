@@ -11,6 +11,7 @@ use App\Models\ReceiptQuarantineCase;
 use App\Models\Role;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,12 +95,65 @@ final class InboundNotices
                 $notice = InboundNotice::query()->create($attributes);
             }
 
-            $notice->lines()->createMany($lines);
-            $this->audit->record('inbound_notice_created', 'inbound_notices', 'Aviso previo de entrada creado.',
-                auditable: $notice, user: $actor, newValues: $attributes + ['lines' => $lines]);
+            $this->recordCreation($actor, $notice, $attributes, $lines);
 
             return $notice;
         }, 3);
+    }
+
+    public function portalBookings(User $actor): Builder
+    {
+        abort_unless($actor->active && $actor->hasRole(Role::CLIENTE) && $actor->client?->active, 403);
+
+        return Booking::query()->where('client_id', $actor->client_id)
+            ->whereIn('type', [Booking::TYPE_ENTRY, Booking::TYPE_MIXED])
+            ->whereIn('status', [Booking::STATUS_APPROVED, Booking::STATUS_PLANNED])
+            ->where('scheduled_date', '>=', now('Europe/Madrid')->toDateString())
+            ->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('active', true)
+                ->where(fn (Builder $scope) => $scope->whereNull('client_id')->orWhere('client_id', $actor->client_id)));
+    }
+
+    public function createFromPortal(User $actor, int $bookingId, array $lines): InboundNotice
+    {
+        return DB::transaction(function () use ($actor, $bookingId, $lines): InboundNotice {
+            $booking = $this->portalBookings($actor)->lockForUpdate()->findOrFail($bookingId);
+            Warehouse::query()->where('active', true)
+                ->where(fn (Builder $scope) => $scope->whereNull('client_id')->orWhere('client_id', $actor->client_id))
+                ->lockForUpdate()->findOrFail($booking->warehouse_id);
+
+            [$attributes, $lines] = $this->details([
+                'booking_id' => $booking->id, 'expected_on' => $booking->scheduled_date->toDateString(), 'lines' => $lines,
+            ]);
+            $source = 'client_portal';
+            $identifier = (string) $booking->id;
+            $identity = ['client_id' => $actor->client_id, 'external_key' => $this->hash([$source, $identifier])];
+            $fingerprint = $this->hash([$booking->warehouse_id, $attributes, $lines]);
+            $existing = InboundNotice::query()->where($identity)->lockForUpdate()->first();
+            if ($existing) {
+                abort_unless(hash_equals($existing->external_fingerprint, $fingerprint), 409, 'El aviso de esta cita ya se registró con otras líneas. Contacta con MAXIMO.');
+
+                return $existing;
+            }
+
+            abort_if(InboundNotice::query()->where('client_id', $actor->client_id)->where('booking_id', $booking->id)->exists(),
+                409, 'Ya hay un aviso registrado para esta cita. Consulta tus avisos de entrada.');
+            $this->validateDetails($attributes, $lines, $actor->client_id, $booking->warehouse_id, activeItemsOnly: true);
+            $attributes += $identity + [
+                'warehouse_id' => $booking->warehouse_id, 'created_by' => $actor->id,
+                'external_source' => $source, 'external_id' => $identifier, 'external_fingerprint' => $fingerprint,
+            ];
+            $notice = InboundNotice::query()->create($attributes);
+            $this->recordCreation($actor, $notice, $attributes, $lines);
+
+            return $notice;
+        }, 3);
+    }
+
+    private function recordCreation(User $actor, InboundNotice $notice, array $attributes, array $lines): void
+    {
+        $notice->lines()->createMany($lines);
+        $this->audit->record('inbound_notice_created', 'inbound_notices', 'Aviso previo de entrada creado.',
+            auditable: $notice, user: $actor, newValues: $attributes + ['lines' => $lines]);
     }
 
     public function update(User $actor, InboundNotice $notice, array $data): void
@@ -246,7 +300,7 @@ final class InboundNotices
         ], $lines];
     }
 
-    private function validateDetails(array $attributes, array $lines, int $clientId, int $warehouseId): void
+    private function validateDetails(array $attributes, array $lines, int $clientId, int $warehouseId, bool $activeItemsOnly = false): void
     {
         ['supplier_id' => $supplierId, 'booking_id' => $bookingId] = $attributes;
         if ($supplierId !== null && ! Supplier::query()->where('active', true)
@@ -259,7 +313,9 @@ final class InboundNotices
             $this->invalid('booking_id', 'El booking debe ser una cita de entrada vigente del mismo cliente y nave.');
         }
         $itemIds = array_column($lines, 'item_id');
-        if (Item::query()->where('client_id', $clientId)->whereKey($itemIds)->count() !== count($itemIds)) {
+        if (Item::query()->where('client_id', $clientId)
+            ->when($activeItemsOnly, fn (Builder $items) => $items->where('active', true))
+            ->whereKey($itemIds)->count() !== count($itemIds)) {
             $this->invalid('lines', 'Selecciona artículos distintos del catálogo del cliente.');
         }
     }
