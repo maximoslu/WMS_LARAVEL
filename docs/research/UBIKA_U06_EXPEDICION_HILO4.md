@@ -47,3 +47,7 @@ El ensayo cruzado incorporó solo el lector y el esquema publicados del Hilo 2 e
 ## Reanudación
 
 DEC-001. Desde CASA, identificar checkout y preservar pendientes antes de recuperar las candidatas con fetch. Cotejar main, Forge y el expediente. DEC-002. Fijar el SHA de picking, packing y expedición antes de reproducir el recorrido de extremo a extremo. Registrar reservas, movimientos, evidencias y bloqueos. DEC-003. Mantener el cruce en laboratorio y el piloto U05.5 inactivo. Sin integración en main, despliegue ni comunicación externa.
+
+## Continuación operativa
+
+Base 1fcd6f5 publicada y cotejada en TRABAJO. Main 5f85a0a y Forge 85939083 por último relevo. Hilo 3 conserva el cruce de picking y packing en su rama. Se inicia el tramo propio de conciliación y reasignación, entregas asignadas al transportista y control de cortes. Se reutiliza el foco previo de U05.5. DEC-001/002/003. Siguiente paso: verificar la reasignación de una lectura previa y el acuse tras incidencia en laboratorio.
