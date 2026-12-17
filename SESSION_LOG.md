@@ -7749,3 +7749,8 @@ Administración / TRABAJO. Candidata conjunta `e749307` cotejada con GitHub. Mai
 Administración / TRABAJO. Revisión funcional de `16a01240b6cf0c866d2c3b7cd381bbc9a7d2d025` y de las evidencias del árbol `445bd7d`. Procedimiento A4 con criterios de pausa, relevo y cierre, registro de incidencias, condiciones de retirada y matriz para dos turnos. El cierre funcional conserva el perímetro. Reposición WMS a cargo de Hilo 2 y retirada técnica pendiente. Main `5f85a0a` / Forge `85939083` cotejados directamente. Entrega documental, sin pruebas WMS ni cambios de aplicación. Avance 29/91. Primera acción para CASA: aplicar DEC-001, cotejar la rama documental y recorrer el guion con Almacén mediante tarjetas. Dirección autoriza el ensayo integrado cuando estén las dependencias.
 
 [Hoja imprimible](docs/research/UBIKA_U05_5_CIERRE_Y_RETIRADA_HILO1.html).
+
+
+## 17/12/2026 · U05.5 · Contrato de reposición y retirada · Hilo 1
+
+Administración / TRABAJO. Candidata conjunta `d085d5fb86ce52a3872b87329607ce3df6241b83` cotejada. Reposición unidireccional de unidad íntegra, plaza adquirida antes de emitir instrucción, vínculo durable RECEIPT–TRANSFER–tarea y retirada auditada con reapertura separada. Matrices con transiciones y criterios de aceptación. Escenario de 60 unidades, 50 ubicadas y 10 bajo custodia. Main `5f85a0a` / Forge `85939083` cotejados directamente. Entrega documental, sin cambios de aplicación ni pruebas de WMS. Avance 29/91. Primera acción para CASA e Hilo 2: cotejar el checkpoint, preservar pendientes y llevar el primer traslado ficticio completo a laboratorio. [Contrato funcional](docs/research/UBIKA_U05_5_CONTRATO_REPOSICION_Y_RETIRADA_HILO1.md).

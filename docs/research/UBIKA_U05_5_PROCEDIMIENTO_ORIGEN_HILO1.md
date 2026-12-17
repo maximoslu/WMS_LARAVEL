@@ -61,3 +61,8 @@ DEC-002 y DEC-003. Desde CASA, cotejar el estado local y recuperar este document
 ## Cierre de jornada y retirada · 17/12/2026
 
 El SHA conjunto publicado `16a01240b6cf0c866d2c3b7cd381bbc9a7d2d025` añade el cierre funcional por cliente y nave y la conciliación administrativa. El cierre no retira la protección. Para pausa, relevo, recuento final, unidades pendientes, retirada y aceptación, abre la [hoja operativa imprimible con matriz](UBIKA_U05_5_CIERRE_Y_RETIRADA_HILO1.html). Incluye el caso de seis matrículas, dos turnos, dos reposiciones y una desconexión. La reposición WMS sigue en Hilo 2 y la retirada operativa requiere desarrollo y ensayo propios.
+
+
+## Contrato de implementación · 17/12/2026
+
+El [contrato funcional de reposición y retirada](UBIKA_U05_5_CONTRATO_REPOSICION_Y_RETIRADA_HILO1.md) concreta el cruce dirigido desde espera ordinaria hasta origen protegido, la relación con la recepción y con la tarea posterior, y las condiciones de cierre y retorno a la operativa. El guion de 60 unidades y el parte de relevo sirven como entrada del ensayo. El contrato fija los criterios que debe validar Hilo 2 sobre la candidata conjunta `d085d5f`.
