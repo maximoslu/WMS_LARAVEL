@@ -559,3 +559,7 @@ Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada.
 ## 17/12/2026 · U06.3 · Packing candidato · Hilo 2
 
 Packing por cliente y nave, cantidades por línea, bultos y entrega, código `35ddae9` sobre `af365bb`. Ejemplo Chrome 8 unidades en dos bultos. Contratos con Hilos 1 y 4 y evidencias en el [informe](../../docs/research/UBIKA_U06_3_PACKING_HILO2.md). Desde CASA aplicar DEC-001/002/003 y cotejar el comprobante real de picking y el manifiesto por albarán antes de promover. Main `5f85a0a`, Forge `85939083`.
+
+- 17/12/2026, HILO 4. Primer tramo de U06 de expediciones en 2f135f0 sobre af365bb, con retirada U05.5 validada 2/216 por motor. Manifiesto, servicios, lectura, firma y salida histórica con integración de packing pendiente de ensayo. [Expediente U06](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+- 17/12/2026, HILO 4. Expedición U06 validada con carga completa y parcial, packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con 35ddae9 1/26 por motor, suite SQLite 1.240/10.510 y Chrome. Siguiente paso: cruce picking–packing–expedición en laboratorio y lector físico. [Expediente U06](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md).

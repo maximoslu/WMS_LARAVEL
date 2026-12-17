@@ -48,6 +48,7 @@
                     Crear salida manual
                 </a>
                 <a href="{{ route('dispatches.ti-auto-word.create') }}" class="button-secondary compact-button btn-compact">Salida desde Word · TI Auto</a>
+                <a href="{{ route('dispatch-manifests.index') }}" class="button-secondary compact-button btn-compact">Expediciones y transporte</a>
             </div>
         </section>
 

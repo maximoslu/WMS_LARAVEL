@@ -8,6 +8,7 @@
         <link rel="icon" type="image/png" href="{{ asset('brand/maximo-icon.png') }}">
         <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/u01.css'])
+        @stack('head')
     </head>
     <body
         class="brand-body app-shell-body u01-shell"

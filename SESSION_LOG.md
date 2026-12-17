@@ -4,6 +4,14 @@
 
 Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
 
+## 17/12/2026 · Cierre de laboratorio de expediciones U06 · HILO 4
+
+Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA por matrícula y bulto de packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con packing 1/26 por motor, Laravel 1.240/10.510, Vite 81, Pint y diff conformes. Chrome acreditó carga completa, rechazo cruzado y carga parcial. Pendientes el cruce con picking y el lector físico. Sin integración ni despliegue. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+## 17/12/2026 · Primer control de expediciones U06 · HILO 4
+
+Administración / TRABAJO. Retirada y reapertura U05.5 sobre `af365bb`, 2/216 por motor. Panel de pendientes, transporte, manifiesto, lectura PDA, firma y acuse implementados en la rama propia. Primer foco SQLite 3/92. Contrato de bultos cotejado con Hilo 2 en `35ddae9`. Validación conjunta en laboratorio y cierre pendientes. [Expediente U06](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
 ## 16/12/2026 · Protección de cuarentena segregada · HILO 4
 
 Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).

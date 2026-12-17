@@ -41,6 +41,7 @@
             </aside>
 
             <section data-pda-queue>
+                <p><a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.dispatch-loading.index') }}">Carga de vehículos</a></p>
                 <div class="pda-heading pda-section-heading">
                     <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
