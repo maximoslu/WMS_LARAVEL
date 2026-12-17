@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · Matriz independiente de reposición U05.5 · HILO 4
+
+Administración / TRABAJO. Escenario 60/50/10, dos tandas, conciliación y relevo preparados sobre el contrato `382004f` del Hilo 1. Hilo 2 `88455dc` documenta la preparación y conserva el resultado del diagnóstico de `d085d5f`. Ejecución pendiente de candidata estable. Main `5f85a0a` y Forge `85939083` cotejados en solo lectura. [Matriz de aceptación](docs/research/UBIKA_U05_5_ACEPTACION_REPOSICION_HILO4.md).
+
 ## 17/12/2026 · Aceptación integral de entrada U05 · HILO 4
 
 Administración / TRABAJO. Candidata conjunta `16a0124`, con testigo documental posterior `d085d5f`. Conciliación ficticia de 105 recibidas, 100 admitidas y 5 retenidas. Lote 0060 y matrícula conservados en el traslado de 60. Lote 005 retenido y ocupación cinco. Candidata administrativa `44ca944` comprobada por separado. [Matriz, resultados y capturas](docs/research/UBIKA_U05_ACEPTACION_ENTRADA_HILO4.md).
