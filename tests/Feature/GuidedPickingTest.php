@@ -247,6 +247,10 @@ class GuidedPickingTest extends TestCase
         $this->assertDatabaseHas('guided_picking_shortages', ['missing_units' => 3, 'released_units' => 0]);
 
         [$late, $early] = GuidedPickingFixture::alternatives($records['LOTE-NUEVO']['stock']);
+        DB::table('stock_pallets')->where('id', $early->id)->update(['peak_1' => 2]);
+        $this->get(route('picking.index', ['stage' => 'incident', 'proposal' => $run->id]))
+            ->assertOk()->assertSee('ALT-TARDIO')->assertDontSee('ALT-PREFERENTE');
+        DB::table('stock_pallets')->where('id', $early->id)->update(['peak_1' => 0]);
         $this->get(route('picking.index', ['stage' => 'incident', 'proposal' => $run->id]))
             ->assertOk()->assertSeeInOrder(['ALT-PREFERENTE', 'ALT-TARDIO']);
         $this->post(route('picking.manage', $run), $continue)->assertRedirect()->assertSessionHasNoErrors();

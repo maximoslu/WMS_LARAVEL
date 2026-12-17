@@ -232,6 +232,9 @@ final class GuidedPicking
                 $pickedSerials = $alreadyPicked->flatMap(fn ($row) => $row->observation['serials'] ?? [])->all();
                 $serials = array_values(array_diff($hold->serials ?? [], $pickedSerials));
                 $composition = StockPhysicalComposition::fromStockPallet($batch);
+                if (in_array($composition->state, ['historical', 'deficit', 'unreconciled'], true)) {
+                    continue;
+                }
                 $peakSlots = [];
                 if ($line->isPalletLine()) {
                     $quantity = min($quantity, $composition->fullPallets * $size);
@@ -361,7 +364,8 @@ final class GuidedPicking
         abort_if($hold->logistic_unit_id !== null && (! $unit || $unit->code !== $plan['logistic_unit']
             || $unit->quantity() !== $quantity), 409, 'La matrícula reservada cambió.');
         $physical = StockPhysicalComposition::fromStockPallet($batch);
-        abort_if(($plan['mode'] === WmsLineType::PALLET && ((int) $batch->units_per_pallet !== $plan['size']
+        abort_if(in_array($physical->state, ['historical', 'deficit', 'unreconciled'], true)
+            || ($plan['mode'] === WmsLineType::PALLET && ((int) $batch->units_per_pallet !== $plan['size']
             || $physical->fullPallets * $plan['size'] < $quantity))
             || ($plan['mode'] === WmsLineType::PEAK && collect($plan['peak_slots'])->take(intdiv($quantity, $plan['size']))
                 ->contains(fn ($slot) => ($physical->peaksBySlot[$slot] ?? null) !== $plan['size'])), 409, 'La composición física de la partida cambió.');

@@ -164,7 +164,9 @@ final class GuidedPickingReplan
 
     private function options(MerchandiseRequestLine $line, StockPallet $batch, Collection $holds, Collection $labels, int $limit, int $size, bool $lock): array
     {
-        if ($limit < $size || ($line->isPalletLine() && (int) $batch->units_per_pallet !== $size)) {
+        $physical = StockPhysicalComposition::fromStockPallet($batch);
+        if ($limit < $size || in_array($physical->state, ['historical', 'deficit', 'unreconciled'], true)
+            || ($line->isPalletLine() && (int) $batch->units_per_pallet !== $size)) {
             return [];
         }
 
@@ -192,7 +194,6 @@ final class GuidedPickingReplan
         }
         $loose = $this->availability->eligibleUnits($batch) - $labels->sum(fn (LogisticUnit $unit) => $unit->quantity())
             - $looseHolds->sum('remaining_units');
-        $physical = StockPhysicalComposition::fromStockPallet($batch);
         $limit = match ($line->lineType()) {
             WmsLineType::PALLET => min($limit, $physical->fullPallets * $size - $labels->sum(fn ($label) => collect($label->contents['pieces'])
                 ->where('slot', 0)->sum('quantity')) - $looseHolds->sum('remaining_units')),
