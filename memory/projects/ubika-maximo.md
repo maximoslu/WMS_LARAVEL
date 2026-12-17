@@ -521,3 +521,8 @@ Desde CASA, aplicar DEC-001, cotejar el relevo, remoto y Forge, preservar sus pe
 ## 16/12/2026 · Cierre condicionado de U05 · HILO 2
 
 La corrección de cuarentena `97858ed` sustituye al código conjunto anterior. Desde CASA, preservar sus pendientes y obtener el SHA actualizado de `codex/ubika-u05-integracion-hilo2`. HILO 4 vuelve a verificar la cadena de edición y liberación, HILO 1 los escritores y HILO 3 la ficha y su alcance. Dirección puede estudiar por separado la entrega administrativa `83328ed`. El piloto queda inactivo. [Veredicto y checklist](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+
+## 17/12/2026 · U05.5 · Relevo de preparación y reposición
+
+Administración / TRABAJO / HILO 1. Sobre `e749307`, la ubicación guiada usa un origen ya contabilizado y protegido. Para abastecerlo durante una jornada falta trasladar desde espera sin un nuevo RECEIPT, preservar matrícula y procedencia, conciliar el turno y ensayar el relevo. CASA debe cotejar su checkout y recorrer con Almacén dos reposiciones ficticias. HILO 2 conserva la integración y Dirección la autorización de piloto. Avance 29/91. [Procedimiento](../../docs/research/UBIKA_U05_5_PROCEDIMIENTO_ORIGEN_HILO1.md).

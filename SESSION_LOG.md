@@ -7737,3 +7737,8 @@ Administración / TRABAJO. Única candidata conjunta de revisión `codex/ubika-u
 ## 16/12/2026 · GO / NO GO U05 · Hilo 2
 
 Hilo 4 reprodujo una salida de cuarentena por edición ordinaria sobre el SHA conjunto anterior. Código corregido `97858ed`, con SQLite general 1.230/10.000, foco MySQL 91/852, carrera 1/8 y Vite 80. La nueva candidata queda condicionada a la reaceptación independiente. U05.4 administrativa se puede aislar en `83328ed`, previa autorización y aceptación. Cierre comercial pendiente de escritores, ensayos físicos, alta/reposición y mecanismo de retirada. [Registro](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+
+## 17/12/2026 · U05.5 · Preparación y reposición del origen · HILO 1
+
+Administración / TRABAJO. Candidata conjunta `e749307` cotejada con GitHub. Main `5f85a0a` y Forge `85939083` confirmados. Entrega documental de apertura, ciclos de reposición, conciliación y relevo. Falta el traslado autorizado de espera a origen protegido, la transición entre turnos y el ensayo físico. Sin pruebas de aplicación ni cambios operativos. [Procedimiento para Dirección, Almacén y HILO 2](docs/research/UBIKA_U05_5_PROCEDIMIENTO_ORIGEN_HILO1.md).
