@@ -7697,3 +7697,8 @@ Administración / TRABAJO. Main `5f85a0a`, Forge `85939083`, /up y /login HTTP 2
 ## 17/12/2026 · Respaldo U00-I04 · Intervención para desbloqueo · HILO 3
 
 Administración / TRABAJO. Política diaria cifrada y retención 14/8/6 aprobadas, restauración mensual. Queda una decisión en bloque de Jorge: ejecutor con acceso, custodio, recinto y destino corporativo, franja con Almacén. Precios públicos verificados y orden de trabajo preparada. Sin copia, restauración, compra o despliegue. U06–U08 quedan en estrategia documental sin ramas identificadas. [Orden de trabajo](docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md#orden-de-trabajo-para-desbloquear-la-copia--17122026).
+
+
+## 17/12/2026 · Respaldo U00-I04 · Franja autorizada y preparación · HILO 3
+
+20:30–20:40 Madrid, hasta cinco minutos de pausa, condicionada a Almacén. Carpeta corporativa `MAXIMO_WMS_BACKUPS` creada vacía, propietario único de Administración y cuota comprobada. TRABAJO comprobado con LUKS2, MySQL y PHP 8.4.3 sin red. age portátil probado con una muestra ficticia. Pendientes sesión temporal, custodia de Jorge y cese de actividad. Cotejados U06 packing `c1a1fc9` y expedición `e4f7b39` sobre `af365bb`. Sin copia real, cambios de aplicación ni despliegue.

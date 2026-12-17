@@ -487,3 +487,8 @@ Decisión C de Dirección. HILO 3 / TRABAJO. Forge `85939083` coincide con main 
 ## 17/12/2026 · Respaldo U00-I04 · Política y acceso
 
 HILO 3 / TRABAJO. Política diaria cifrada, retención 14/8/6 y ensayo mensual aprobados, infraestructura pendiente. Usar custodia corporativa existente si se acredita. Jorge confirma operador, custodio, destino, laboratorio y corte. Forge `85939083`, main `5f85a0a`, sin cambio productivo. [Orden de trabajo y tarifas](../../docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md#orden-de-trabajo-para-desbloquear-la-copia--17122026).
+
+
+## 17/12/2026 · U00-I04 · Carpeta y recinto preparados
+
+HILO 3 / TRABAJO. Ventana de copia 20:30–20:40 Madrid supeditada a Almacén y preparación de acceso/custodia. Drive corporativo restringido y cuota comprobados. LUKS2, MySQL, PHP 8.4.3 y age probados con datos ficticios. El despliegue U05.4 exige respaldo restaurado y autorización independiente.
