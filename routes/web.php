@@ -29,6 +29,7 @@ use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
+use App\Http\Controllers\PackingController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PilotRetirementController;
@@ -152,6 +153,17 @@ Route::middleware(['auth', 'minimum.role:'.Role::ALMACEN])->prefix('gestion/ubic
     });
 
 Route::middleware('auth')->group(function (): void {
+
+    Route::middleware('minimum.role:'.Role::ALMACEN)->prefix('gestion/packing')->name('packing.')->group(function (): void {
+        Route::get('/', [PackingController::class, 'index'])->name('index');
+        Route::post('/configuracion/{warehouse}', [PackingController::class, 'configure'])->whereNumber('warehouse')->name('configure');
+        Route::get('/{job}', [PackingController::class, 'show'])->whereNumber('job')->name('show');
+        Route::post('/{job}/bultos', [PackingController::class, 'add'])->whereNumber('job')->name('add');
+        Route::post('/{job}/estado', [PackingController::class, 'advance'])->whereNumber('job')->name('advance');
+        Route::post('/{job}/bultos/{parcel}/anular', [PackingController::class, 'void'])->whereNumber(['job', 'parcel'])->name('void');
+        Route::get('/{job}/bultos/{parcel}/etiqueta', [PackingController::class, 'label'])->whereNumber(['job', 'parcel'])->name('label');
+        Route::get('/{job}/bultos/{parcel}/evidencia', [PackingController::class, 'evidence'])->whereNumber(['job', 'parcel'])->name('evidence');
+    });
 
     Route::prefix('gestion/tareas-operativas')->name('operational-tasks.')->group(function (): void {
         Route::get('/', [OperationalTaskController::class, 'index'])
