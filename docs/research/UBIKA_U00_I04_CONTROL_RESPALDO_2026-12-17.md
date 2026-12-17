@@ -43,3 +43,52 @@ Fuentes [Forge, despliegue](https://forge.laravel.com/maximo-servicios-logistico
 Worktree documental aislado de `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, base `5f85a0a`. Principal TRABAJO `39d4212`, sin commits exclusivos frente a `origin/main` y 143 por detrás, con seis cambios versionados y archivos sin seguimiento ajenos preservados. La carpeta de CASA no está accesible. Los relevos visibles no acreditan una nueva copia integral de CASA y su trabajo local sigue sin verificar. Avance formal 29/91.
 
 **Continuación.** DEC-001. Desde CASA o TRABAJO, cotejar equipo, pendientes, GitHub y Forge, y localizar en custodia corporativa un respaldo posterior antes de repetir una extracción. DEC-002. Registrar solo evidencia agregada. DEC-003. Acotar la continuación a respaldo y restauración U00-I04. Primera acción exacta: designar al operador autorizado, confirmar recinto y custodia y acordar la ventana de copia con Almacén. Mantener U05.4 pendiente de decisión aparte.
+
+
+## Orden de trabajo para desbloquear la copia · 17/12/2026
+
+Dirección ha aprobado copia integral cifrada diaria, retención de 14 diarias, 8 semanales y 6 mensuales y restauración mensual de comprobación. La elección de infraestructura y el gasto siguen pendientes. A las 09:54 Madrid, Forge conservaba el despliegue `85939083` sobre `5f85a0a` y la pantalla SSH seguía sin claves añadidas. Después, Jorge designó a Administración como ejecutora y se confirmó como custodio. Propuso Google Drive corporativo y TRABAJO, sujetos al cotejo de acceso y aislamiento.
+
+### Intervención imprescindible de Jorge
+
+| Confirmación | Acción concreta | Evidencia sin secretos |
+| --- | --- | --- |
+| Operador | Designar a Jorge o a un administrador que ya pueda operar en el VPS. Esa persona habilita una sesión autorizada o ejecuta la extracción en su sesión y deja el paquete cifrado en custodia. Si nadie tiene acceso operativo, IT debe habilitar acceso temporal limitado al WMS, con caducidad y retirada en el cierre. La pantalla SSH de Forge sirve para comprobar el inventario. Añadir una clave general ampliaría el alcance al usuario del servidor y requiere autorización específica. | Nombre o rol del ejecutor, confirmación de acceso y franja de baja actividad acordada con Almacén. |
+| Custodio | Confirmar quién conserva la identidad de recuperación y quién puede sustituirlo. El custodio comprueba, por el canal privado de la organización, que dispone de la clave desde un dispositivo independiente y que coincide con el destinatario aprobado para el cifrado. | Nombre o rol y confirmación de que la comprobación se completó. |
+| Destino y laboratorio | Elegir un destino corporativo privado fuera del VPS, con ACL limitada, cuota disponible y custodia separada de la clave. Para el ensayo, confirmar si se reutilizará el recinto cifrado de U00 en TRABAJO como equipo corporativo expresamente autorizado o si IT habilitará otro recinto equivalente. | Alias del almacén privado y del laboratorio, acceso de los operadores y disponibilidad. |
+
+Modelo de respuesta sin datos de acceso. **Operador y acceso confirmado · custodio y comprobación privada completada · alias de destino y laboratorio autorizados · fecha y franja de corte Madrid.** Confirmar un proveedor o una tarifa permite presupuestarlo. Su contratación requiere aprobación separada. Las claves, contraseñas y enlaces con tokens permanecen en los canales privados de custodia.
+
+[Inventario SSH de Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/settings/ssh-keys) · [Procedimiento U00-I04](UBIKA_U00_I04_RECUPERACION_2026-12-10.md).
+
+### Opciones y coste de referencia
+
+| Opción | Coste | Decisión |
+| --- | --- | --- |
+| Almacenamiento corporativo existente y laboratorio corporativo U00 | Sin nueva suscripción si se confirma capacidad y permiso. Consume espacio y tiempo de operación. | Vía preferente para el primer respaldo. Verificar permisos y cifrado con una muestra ficticia antes de copiar datos reales. |
+| Almacenamiento de objetos Backblaze B2 en región UE | Tarifa publicada de **6,95 USD/TB por 30 días**. Como referencia, 100 GB a la tarifa unitaria equivalen a unos **0,70 USD por 30 días** antes de impuestos y cargos aplicables. El cargo real depende del volumen medio y la transferencia. | Alternativa de custodia de paquetes ya cifrados. Requiere aprobación de proveedor y cuenta corporativa. El laboratorio y el operador se confirman aparte. |
+| Forge Business para base de datos | Tarifa total publicada **39 USD/mes o 399 USD/año**, más el almacenamiento elegido. El diferencial depende del plan actual. | Opción complementaria de SQL. La cobertura de documentos, release, configuración y el ensayo aislado siguen a cargo de U00. |
+
+[Tarifa B2](https://www.backblaze.com/cloud-storage/pricing) · [Región UE](https://www.backblaze.com/docs/cloud-storage-data-regions) · [Tarifa Forge](https://marketing.forge.laravel.com/pricing) · [Alcance de copias Forge](https://laravel.com/forge/docs/resources/database-backups).
+
+### Secuencia lista para ejecución tras la confirmación
+
+1. Cotejar SHA activo, inexistencia de otra ventana, carga, espacio, cola, alcance de lectura, cuota y ACL. Verificar con una muestra ficticia que el operador puede escribir un paquete cifrado en el destino y que el custodio lo puede abrir dentro del recinto aislado. Confirmar que el recinto usa red sin salida, sin puertos expuestos y base de ensayo nueva.
+2. En la franja acordada, aplicar el corte coherente de U00 limitado al WMS. Cotejar integridad y SHA-256 del paquete en destino, reabrir el WMS con el procedimiento de salida y confirmar salud. Medir pausa, llegada a custodia verificada y duración del ensayo por separado.
+3. Restaurar el corte en el recinto autorizado, con MySQL nuevo y servicios externos, correo, integraciones y trabajadores deshabilitados. Comparar objetos, recuentos, claves foráneas, hashes de adjuntos y arranque con el manifiesto. Publicar solo resultados agregados. Reconfirmar con Dirección la ventana de U05.4 en otra actuación.
+
+### Preparación tras la decisión de Jorge
+
+- **Acceso.** Administración ejecutará bajo supervisión de Jorge. La sesión debe ser de un operador ya autorizado o de acceso temporal concedido por IT y limitado al WMS. Antes de usarla se verificará la identidad del servidor, el alcance y la retirada prevista. Sigue por confirmar qué sesión estará disponible. No se instaló una clave en Forge.
+- **Drive corporativo.** El conector confirmó acceso a unidades compartidas de la organización. Las carpetas homónimas de respaldo que se localizaron carecen de vinculación verificada a este expediente. La unidad de destino tendrá una carpeta dedicada, acceso general «Restringido» y personas autorizadas revisadas, incluidos permisos heredados y administradores capaces de leerla. Pendiente el enlace normal o alias de la carpeta que determine Jorge. No se subió ningún fichero. [Control de acceso de Drive](https://support.google.com/drive/answer/14254362?hl=es).
+- **TRABAJO.** Ensayo de preparación con volumen LUKS2 nuevo, MySQL sin red ni puertos, raíz de contenedor de solo lectura y planificador MySQL desactivado. Se insertó y leyó un registro ficticio. Docker Desktop conservó montajes auxiliares al retirar el contenedor. Se desmontaron exclusivamente los asociados al dispositivo del ensayo y se verificó el cierre del volumen. Ningún dato real ni copia existente se abrió. En la ejecución real se revalidarán el directorio, el aislamiento, el arranque de aplicación y el cierre.
+- **Custodia.** Jorge verificará desde un segundo dispositivo autorizado que su identidad de recuperación corresponde al destinatario público de U00 o podrá abrir una muestra ficticia cifrada para ese destinatario. Bastará con registrar el resultado. La verificación no requiere trasladar el respaldo anterior ni compartir la identidad.
+- **Franja propuesta.** 17/12 de 20:30 a 20:40 Madrid, con pausa máxima propuesta de cinco minutos. Pendiente confirmación expresa de Jorge y de cese de actividad por Almacén. Preparar e inventariar antes del corte y finalizar la transferencia cifrada tras reabrir el WMS. La infraestructura existente tiene prioridad. No se han contratado servicios ni autorizado cargos.
+
+### Preparación de integración U06–U08
+
+La referencia U06 de HILO 4 apareció durante la preparación. El SHA e4f7b39 abre su expediente documental y desciende del árbol conjunto U05.5 af365bb. Revisar la serie desde esa base evita arrastrar desde U06 las diferencias de U05.5. Las ramas U07 y U08 y posibles cambios exclusivos de CASA quedan por verificar. La estrategia se limita a ordenar dependencias a partir del plan Ubika.
+
+1. Fijar primero la base estable de U05 y pedir a cada responsable su rama, SHA, migraciones y estado de pruebas. Auditar ancestros y archivos compartidos antes de proponer una integración. Mantener una candidata por entrega con pruebas ficticias.
+2. **U06**, preparación y expedición, valida reserva, trazabilidad por lote/serie/matrícula, parciales y transiciones. **U07**, conteos, calidad y devoluciones, puede prepararse en paralelo y debe cotejar sus escrituras de inventario y los contratos de pedido/salida que consuma. **U08**, portal y atención, se conecta a estados y permisos estables de U06/U07. Puede prepararse en paralelo sobre contratos fijados.
+3. Concentrar las pruebas de cruce en concurrencia de saldo y reservas, idempotencia de movimientos, permisos por cliente y datos históricos. Revisar por separado migraciones y recuperación. Pendientes las ramas reales y autorización de integración. [Plan maestro](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md).

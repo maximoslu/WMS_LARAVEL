@@ -482,3 +482,8 @@ Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de
 ## 17/12/2026 · U00-I04 · Respaldo previo a la release administrativa
 
 Decisión C de Dirección. HILO 3 / TRABAJO. Forge `85939083` coincide con main `5f85a0a`. NO GO de U05.4 hasta obtener y acreditar una copia integral actual. Falta confirmar ejecutor con acceso, destino corporativo autorizado para custodia y restauración, clave con su custodio y ventana de corte. El ensayo del 11/12 sigue como último respaldo integral acreditado. [Criterios y propuesta de continuidad](../../docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md).
+
+
+## 17/12/2026 · Respaldo U00-I04 · Política y acceso
+
+HILO 3 / TRABAJO. Política diaria cifrada, retención 14/8/6 y ensayo mensual aprobados, infraestructura pendiente. Usar custodia corporativa existente si se acredita. Jorge confirma operador, custodio, destino, laboratorio y corte. Forge `85939083`, main `5f85a0a`, sin cambio productivo. [Orden de trabajo y tarifas](../../docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md#orden-de-trabajo-para-desbloquear-la-copia--17122026).

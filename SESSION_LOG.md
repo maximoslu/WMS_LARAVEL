@@ -7692,3 +7692,8 @@ Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El termin
 ## 17/12/2026 · U00-I04 · Preflight de respaldo antes de U05.4 · HILO 3
 
 Administración / TRABAJO. Main `5f85a0a`, Forge `85939083`, /up y /login HTTP 200 y trabajador de cola en ejecución. Decisión C detenida en preflight: acceso operativo, destino de custodia, recinto autorizado y disponibilidad actual de clave pendientes de acreditar. Último respaldo integral acreditado del 11/12. Propuesta de periodicidad, retención y ensayos publicada en rama documental. Sin extracción, restauración ni despliegue. [Control y relevo](docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md).
+
+
+## 17/12/2026 · Respaldo U00-I04 · Intervención para desbloqueo · HILO 3
+
+Administración / TRABAJO. Política diaria cifrada y retención 14/8/6 aprobadas, restauración mensual. Queda una decisión en bloque de Jorge: ejecutor con acceso, custodio, recinto y destino corporativo, franja con Almacén. Precios públicos verificados y orden de trabajo preparada. Sin copia, restauración, compra o despliegue. U06–U08 quedan en estrategia documental sin ramas identificadas. [Orden de trabajo](docs/research/UBIKA_U00_I04_CONTROL_RESPALDO_2026-12-17.md#orden-de-trabajo-para-desbloquear-la-copia--17122026).
