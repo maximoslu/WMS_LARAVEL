@@ -129,3 +129,9 @@
 .portal-week > section { border: 1px solid var(--portal-border); border-radius: .6rem; padding: .6rem; }
 .portal-week h3 { font-weight: 800; text-transform: capitalize; }
 .portal-week h3 span { color: var(--portal-muted); font-weight: 600; }
+
+.portal-table-scroll { overflow-x: auto; margin-block: .6rem; }
+.portal-table { width: 100%; border-collapse: collapse; text-align: left; }
+.portal-table th, .portal-table td { border-bottom: 1px solid var(--portal-border); padding: .6rem .5rem; overflow-wrap: anywhere; }
+.portal-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, .35fr); gap: .55rem; }
+@media (max-width: 430px) { .portal-line { grid-template-columns: 1fr; } }

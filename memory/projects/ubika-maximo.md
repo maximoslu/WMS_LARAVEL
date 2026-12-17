@@ -580,6 +580,11 @@ La agenda de BOOKING y los avisos sin leer del inicio anterior están acreditado
 
 Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite final 1.239/10.491, foco 3/91 por motor, Vite y Chrome. GitHub main y Forge 85939083 en 5f85a0a. Desde CASA, primera acción: actualizar la rama codex/ubika-u08-portal-hilo6 y revisar el informe en un worktree. El ciclo siguiente solo se abre por encargo expreso de Jorge.
 
+
+
+U08.2 completa el recorrido Excel hasta borrador y permite avisos vinculados a cita. Hilo 5 publica consulta privada de devoluciones en 551c06b; el alta desde portal permanece pendiente. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+## 17/12/2026 · U07.1–U07.2 · Recuentos · HILO 5
+
 ## 17/12/2026 · HILO 3 · WMS integrado U05–U08
 
 Candidata de laboratorio `codex/ubika-integracion-u05-u08-hilo3`. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Picking, packing, expedición, recuento y portal se suman a U05 conjunta. Recepción y ubicación son escenarios independientes del pedido de preparación. Recorrido de Chrome, reproducción, pruebas y límites en el [expediente](../../docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance formal 29/91. Main `5f85a0a`, Forge `85939083`. Desde CASA aplicar DEC-001/002/003, comprobar pendientes propios y recuperar la candidata exacta en worktree independiente. La ventana de respaldo quedó cancelada y su nueva fecha sigue pendiente.
@@ -595,3 +600,5 @@ Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en
 Primera versión operativa de laboratorio en codex/ubika-u07-inventarios-hilo5, código funcional 0bf0ad0 sobre a872fee. La recepción física no cambia saldo hasta inspección y autorización. Se conserva el albarán de entrada, la cuarentena y el libro de movimientos. Vinculación por expedición y partida con límite acumulado e idempotencia. Hilo 1 acreditó faltante con ubicación frente a falta de reserva sin ubicación, y acuse administrativo único. Hilo 6 dispone de ClientReturns para lectura de cliente. Hilo 3 recibió el contrato de stock. Quedan aceptación física e integración autorizada. [Registro U07 y capturas](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
 
 Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.256/10.838, MySQL 16/414. La rama U08 ya contiene el contrato de lectura 551c06b de Hilo 5. Alta pública de devoluciones, conversaciones con adjuntos, automatización, 2FA y permisos delegados pendientes. Desde CASA, recuperar la punta publicada y el [registro con capturas y relevo](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).

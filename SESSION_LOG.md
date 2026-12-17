@@ -7825,3 +7825,11 @@ Cierre de pruebas del Hilo 3. Suite SQLite 1.251/10.806 con un único error de d
 ## 17/12/2026 13:46 Madrid · U06.3 · Integración de picking y packing · Hilo 2
 
 Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en `codex/ubika-u06-packing-integracion-hilo2`, base Hilo 3 `70b793c`. Cola automática por comprobante PDA, 126 de 135 en dos bultos de 60+66, 9 pendientes, corrección auditada y entrega al albarán #1. Chrome escritorio y 390 px. SQLite y MySQL 6/288 por motor, Laravel 1.251/10.872, Vite 81, Pint y diff. Saldo y reservas intactos hasta expedir. Main 5f85a0a / Forge 85939083 cotejados. Sin integración ni despliegue. DEC-001/002/003. CASA debe recuperar la candidata en un checkout aislado. Pendientes cruce con continuación de picking 8e88ab9 y hardware real.
+
+## 17/12/2026 13:25 Madrid · U08.2 · Autoservicio de cliente
+
+Excel, aviso con líneas, informes y centro implementados en Hilo 6; control integrado con consulta de devoluciones publicado por Hilo 5 en preparación. [Relevo U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 13:34 Madrid · U08.2 · Cierre de autoservicio · Hilo 6
+
+Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con el contrato de consulta de Hilo 5 en 551c06b como ancestro. Laravel 1.256/10.838, MySQL 16/414, Vite 81, Pint y diff conformes. Chrome acreditó dos borradores, aviso de 144 unidades y rechazo de expediente ajeno. Main 5f85a0a / Forge 85939083. Alta de devoluciones por cliente, 2FA y permisos delegados pendientes. [Informe, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).

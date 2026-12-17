@@ -3,8 +3,6 @@
 namespace App\Support;
 
 use App\Models\Booking;
-use App\Models\GoodsReceipt;
-use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\User;
 use App\Support\Stock\StockOverviewBuilder;
@@ -30,12 +28,8 @@ final class ClientPortalDashboard
         $arrivals = TodayDashboard::upcoming(TodayDashboard::bookingsFor($user))
             ->whereIn('type', [Booking::TYPE_ENTRY, Booking::TYPE_MIXED])
             ->whereBetween('scheduled_date', [$today->toDateString(), $end->toDateString()]);
-        $incidents = TodayDashboard::receiptIncidents(GoodsReceipt::query()->where('client_id', $client->id))
-            ->whereNotNull('document_path')->where('document_path', '<>', '');
-        $movements = InventoryMovement::query()->where('client_id', $client->id)
-            ->whereIn('movement_type', [InventoryMovement::RECEIPT, InventoryMovement::DISPATCH])
-            ->where('source', 'live')
-            ->where('units_delta', '<>', 0)
+        $incidents = ClientPortalActivity::incidents($client->id);
+        $movements = ClientPortalActivity::movements($client->id)
             ->latest('effective_at')->latest('id')->limit(6)
             ->get(['id', 'movement_type', 'sku', 'lot', 'units_delta', 'effective_at']);
 
