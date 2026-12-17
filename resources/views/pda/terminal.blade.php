@@ -45,6 +45,11 @@
                     <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
+                <div class="pda-pagination" data-pda-queue-controls hidden>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false">Preparación</button>
+                </div>
+                <p class="pda-help" data-pda-queue-workload hidden></p>
                 <div class="pda-list" data-pda-tasks></div>
                 <nav aria-label="Páginas de tareas" class="pda-pagination" data-pda-pager hidden>
                     <button type="button" class="pda-button pda-button--secondary" data-pda-prev>Anterior</button>
@@ -93,6 +98,7 @@
                         <fieldset class="pda-receipt" data-pda-picking hidden disabled>
                             <legend>Preparación del pedido</legend>
                             <p data-pda-picking-matricula class="pda-help"></p>
+                            <p data-pda-picking-quick class="pda-help" hidden>Lee la ubicación y la matrícula. Confirma la cantidad cuando hayas comprobado la mercancía.</p>
                             <label data-pda-picking-location-row>Código de ubicación <input data-pda-picking-location data-picking-code="location" maxlength="512" autocomplete="off"></label>
                             <label data-pda-picking-article-row>Código de artículo <input data-pda-picking-article data-picking-code="article" maxlength="512" autocomplete="off"></label>
                             <label data-pda-picking-lot-row>Lote leído <input data-pda-picking-lot data-picking-code="lot" maxlength="512" autocomplete="off"></label>

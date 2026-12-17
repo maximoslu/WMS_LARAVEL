@@ -232,6 +232,9 @@ final class GuidedPicking
                 $pickedSerials = $alreadyPicked->flatMap(fn ($row) => $row->observation['serials'] ?? [])->all();
                 $serials = array_values(array_diff($hold->serials ?? [], $pickedSerials));
                 $composition = StockPhysicalComposition::fromStockPallet($batch);
+                if (in_array($composition->state, ['historical', 'deficit', 'unreconciled'], true)) {
+                    continue;
+                }
                 $peakSlots = [];
                 if ($line->isPalletLine()) {
                     $quantity = min($quantity, $composition->fullPallets * $size);
@@ -308,10 +311,14 @@ final class GuidedPicking
             $batch = $this->verifyReservation($task, $line, $quantity);
             $codes = $batch->item->codes()->where('client_id', $task->client_id)->pluck('value')
                 ->push($batch->item->sku)->all();
-            if (! in_array($observation['article'] ?? null, $codes, true)
+            $article = $observation['article'] ?? null;
+            $lot = $observation['lot'] ?? null;
+            $plate = $observation['logistic_unit'] ?? null;
+            $byLabel = $line->canConfirmByLabel() && ! $batch->serial_tracked && $plate === $plan['logistic_unit'];
+            if ((! ($byLabel && $article === null) && ! in_array($article, $codes, true))
                 || ($observation['location'] ?? null) !== $plan['location']
-                || ($plan['lot'] !== LotNormalizer::NO_LOT && ($observation['lot'] ?? null) !== $plan['lot'])
-                || ($observation['logistic_unit'] ?? null) !== $plan['logistic_unit']) {
+                || ($plan['lot'] !== LotNormalizer::NO_LOT && ! ($byLabel && $lot === null) && $lot !== $plan['lot'])
+                || $plate !== $plan['logistic_unit']) {
                 $this->invalid('La lectura de artículo, ubicación, lote o matrícula no coincide con la partida reservada.');
             }
             $serials = $observation['serials'] ?? [];
@@ -319,6 +326,9 @@ final class GuidedPicking
                 || count($serials) !== count(array_unique($serials))
                 || array_diff($serials, $plan['serials']) !== []) {
                 $this->invalid('Las series deben coincidir con la reserva y con la cantidad preparada.');
+            }
+            if ($byLabel) {
+                $observation += ['article' => $batch->item->sku, 'lot' => $batch->lot];
             }
         }
 
@@ -361,7 +371,8 @@ final class GuidedPicking
         abort_if($hold->logistic_unit_id !== null && (! $unit || $unit->code !== $plan['logistic_unit']
             || $unit->quantity() !== $quantity), 409, 'La matrícula reservada cambió.');
         $physical = StockPhysicalComposition::fromStockPallet($batch);
-        abort_if(($plan['mode'] === WmsLineType::PALLET && ((int) $batch->units_per_pallet !== $plan['size']
+        abort_if(in_array($physical->state, ['historical', 'deficit', 'unreconciled'], true)
+            || ($plan['mode'] === WmsLineType::PALLET && ((int) $batch->units_per_pallet !== $plan['size']
             || $physical->fullPallets * $plan['size'] < $quantity))
             || ($plan['mode'] === WmsLineType::PEAK && collect($plan['peak_slots'])->take(intdiv($quantity, $plan['size']))
                 ->contains(fn ($slot) => ($physical->peaksBySlot[$slot] ?? null) !== $plan['size'])), 409, 'La composición física de la partida cambió.');

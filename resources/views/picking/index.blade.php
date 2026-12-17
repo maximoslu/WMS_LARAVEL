@@ -22,6 +22,33 @@
     </section>
 
     @if ($client && $warehouse)
+        @if ($historyOrder === null)
+        <section class="surface-card ops-section-card grid gap-3" aria-labelledby="picking-workload">
+            <div class="ops-page-headline">
+                <h2 class="font-semibold" id="picking-workload">Carga de trabajo · {{ $warehouse->name }}</h2>
+                <a class="{{ $riskCount > 0 ? 'status-badge status-badge--warning' : 'status-badge' }}"
+                   href="{{ route('picking.index', ['scope' => $scope, 'stage' => 'risk']) }}">{{ $riskCount }} en riesgo</a>
+            </div>
+            <div class="flex flex-wrap gap-2" aria-label="Cola por operario">
+                @foreach ($operators as $worker)
+                    @php
+                        $load = $workload->get($worker->id, ['tasks' => 0, 'units' => 0, 'at_risk' => 0]);
+                    @endphp
+                    <a class="surface-card p-3" href="{{ route('picking.index', ['scope' => $scope, 'stage' => 'working', 'operator' => $worker->id]) }}"
+                       @if ($operatorFilter === $worker->id) aria-current="true" @endif>
+                        <strong>{{ $worker->name }}</strong>
+                        <span class="block">{{ $load['tasks'] }} {{ $load['tasks'] === 1 ? 'tarea' : 'tareas' }} · {{ $load['units'] }} uds. por comprobar</span>
+                        @if ($load['at_risk'])<span class="block">{{ $load['at_risk'] }} en riesgo</span>@endif
+                    </a>
+                @endforeach
+                @if (isset($workload[0]))
+                    <div class="surface-card p-3"><strong>Sin asignar</strong>
+                        <span class="block">{{ $workload[0]['tasks'] }} {{ $workload[0]['tasks'] === 1 ? 'tarea' : 'tareas' }} · {{ $workload[0]['units'] }} uds. por comprobar</span>
+                    </div>
+                @endif
+            </div>
+        </section>
+        @endif
         <nav class="inline-actions" aria-label="Estados de preparación">
             @foreach ($stages as $key => $stageLabel)
                 <a class="{{ $key === $stage ? 'button-primary' : 'button-secondary' }}"
@@ -30,7 +57,7 @@
             @endforeach
         </nav>
 
-        @if (in_array($stage, ['all', 'pending'], true))
+        @if ($historyOrder === null && $operatorFilter === null && in_array($stage, ['all', 'pending', 'risk'], true))
         <section class="surface-card ops-section-card grid gap-4">
             <h2 class="ops-page-title">Pedidos pendientes</h2>
             <div class="data-table-wrap">
@@ -40,7 +67,13 @@
                         @forelse ($orders as $order)
                             <tr>
                                 <td><strong>{{ $order->referenceCode() }}</strong></td>
-                                                                <td>{{ $order->requested_date?->format('d/m/Y') ?? 'Sin fecha' }}</td>
+                                <td>{{ $order->requested_date?->format('d/m/Y') ?? 'Sin fecha' }}
+                                    @if ($order->requested_date?->lt(today()))
+                                        <span class="status-badge status-badge--warning">Vencido</span>
+                                    @elseif ($order->requested_date?->isToday())
+                                        <span class="status-badge status-badge--warning">Vence hoy</span>
+                                    @endif
+                                </td>
                                 <td>{{ \App\Services\Stock\GuidedPicking::priority($order) === 'urgent' ? 'Urgente' : 'Normal' }}</td>
                                 <td>{{ $order->lines_count }}</td>
                                 <td>
@@ -73,24 +106,51 @@
 
         @if ($stage !== 'pending')
         <section class="surface-card ops-section-card grid gap-4">
-            <h2 class="ops-page-title">Preparaciones y entregas</h2>
+            <h2 class="ops-page-title">{{ $historyOrder === null ? 'Preparaciones y entregas' : 'Tandas del pedido' }}</h2>
+            @if ($operatorFilter !== null)
+                <p>Cola de {{ $operators->firstWhere('id', $operatorFilter)->name }} ·
+                    <a href="{{ route('picking.index', ['scope' => $scope, 'stage' => 'working']) }}">Ver todos los operarios</a>
+                </p>
+            @endif
+            @php
+                $lastGroup = null;
+            @endphp
             @forelse ($runs as $run)
                 @php
                     $planned = $run->lines->sum('planned_units');
                     $picked = $run->lines->sum('picked_units');
                     $missing = collect($run->handoff['pending'] ?? [])->sum();
+                    $group = [$run->task->priority, $run->picking_zone, $run->picking_location !== null];
                     $status = ['pending' => 'Asignada', 'in_progress' => 'En curso', 'paused' => 'Pausada',
                         'incident' => 'En incidencia', 'closed' => 'Cerrada'][$run->task->status] ?? $run->task->status;
                 @endphp
+                @if ($historyOrder === null && $lastGroup !== $group)
+                    <p class="font-semibold">
+                        {{ $warehouse->name }} · {{ $run->picking_zone ?: ($run->picking_location ? 'Sin zona' : 'Sin siguiente ubicación') }}
+                        @if ($run->task->priority === 1) · Urgente @endif
+                    </p>
+                    @php
+                        $lastGroup = $group;
+                    @endphp
+                @endif
                 <article class="surface-card compact-card grid gap-3 p-4">
                     <h3 class="font-semibold">{{ $run->order->referenceCode() }} · Tarea {{ $run->task->id }}</h3>
                     <p>{{ $run->task->assignedTo?->name }} · <span class="status-badge">{{ $status }}</span>
                         @if ($run->task->priority === 1) · Urgente @endif
                         @if ($run->order->requested_date) · {{ $run->order->requested_date->format('d/m/Y') }} @endif
                     </p>
+                    @if ($run->picking_location)
+                        <p>Siguiente ubicación · <strong>{{ $run->picking_location }}</strong></p>
+                    @endif
+                    @if (($run->handed_off_at === null || $missing > 0) && $run->order->requested_date?->lte(today()))
+                        <p><span class="status-badge status-badge--warning">{{ $run->order->requested_date->isToday() ? 'Vence hoy' : 'Vencido' }}</span></p>
+                    @endif
                     @if ($run->previous)
                         <p>Tanda anterior <code>{{ $run->previous->preparation_uuid }}</code>
                             · {{ array_sum($run->previous->handoff['quantities'] ?? []) }} unidades preparadas</p>
+                        @if ($historyOrder === null)
+                            <p><a class="button-secondary" href="{{ route('picking.index', ['scope' => $scope, 'order' => $run->order->id]) }}">Ver tandas del pedido</a></p>
+                        @endif
                     @endif
                     <label class="grid max-w-md gap-1">Unidades preparadas <progress class="w-full" style="accent-color: var(--brand-primary, #00646d)" value="{{ $picked }}" max="{{ max(1, $planned) }}">{{ $picked }} / {{ $planned }}</progress></label>
                     <p><strong>{{ $picked }} de {{ $planned }} unidades</strong>
@@ -108,7 +168,7 @@
                         </ul>
                         @if ($run->reviewed_at)<p>Revisión registrada · {{ $run->review_note }}</p>@endif
                     @endif
-                    @if ($missing > 0)
+                    @if ($missing > 0 && $historyOrder === null)
                         <div>
                             <a class="button-secondary" href="{{ route('picking.index', ['scope' => $scope, 'stage' => 'incident', 'proposal' => $run->id]) }}">
                                 Proponer partidas alternativas
@@ -138,7 +198,7 @@
                             </div>
                         @endif
                     @endif
-                    @if (! $run->physical_uncertain && $run->task->assignedTo && (in_array($run->task->status, ['pending', 'paused'], true)
+                    @if ($historyOrder === null && ! $run->physical_uncertain && $run->task->assignedTo && (in_array($run->task->status, ['pending', 'paused'], true)
                         || ($run->task->status === 'in_progress' && $run->task->assignment_id && ! $run->task->hasActiveAssignment())))
                         <form method="post" action="{{ route('picking.manage', $run) }}" class="inline-actions">
                             @csrf
@@ -167,7 +227,7 @@
                             default => null,
                         };
                     @endphp
-                    @if ($action)
+                    @if ($action && $historyOrder === null)
                         <form method="post" action="{{ route('picking.manage', $run) }}" class="inline-actions">
                             @csrf
                             <input type="hidden" name="action" value="{{ $action }}">

@@ -19,6 +19,11 @@ class GuidedPickingLine extends Model
         ];
     }
 
+    public function canConfirmByLabel(): bool
+    {
+        return filled($this->plan['logistic_unit'] ?? null) && empty($this->plan['serials']);
+    }
+
     public function step(): BelongsTo
     {
         return $this->belongsTo(OperationalTaskStep::class, 'operational_task_step_id');

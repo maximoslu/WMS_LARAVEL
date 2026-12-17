@@ -24,7 +24,7 @@ final class GuidedPickingFixture
             $location = Location::factory()->for($original->location->warehouse)->create(['code' => $code, 'name' => 'Calle '.$code, 'active' => true]);
             $batches[] = StockPallet::factory()->for($original->item)->for($location)->create([
                 'lot' => $lot, 'units_per_pallet' => 0, 'full_pallets' => 0, 'quantity_units' => $quantity,
-                'peaks_count' => 0, 'warehouse_pallets' => null, 'received_at' => today()->subDays(2),
+                'peaks_count' => 0, 'peak_1' => 0, 'warehouse_pallets' => null, 'received_at' => today()->subDays(2),
                 'shelf_life' => ['expiry' => today()->addDays($expiry)->toDateString()],
             ]);
         }

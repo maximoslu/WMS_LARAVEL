@@ -32,6 +32,7 @@ function setupTerminal(root) {
     let activeTask;
     let session;
     let currentPage = 1;
+    let queueMode = 'all';
     let heartbeat;
     let primaryAction;
     let working = false;
@@ -153,11 +154,36 @@ function setupTerminal(root) {
         reading.reset();
         show('detail', false);
         show('queue', true);
-        const queue = await request(api + '/tareas?page=' + page);
+        const mode = queueMode;
+        const queue = await request(api + '/tareas?page=' + page + '&queue=' + mode);
+        if (mode !== queueMode) return;
         currentPage = queue.current_page;
+        const load = queue.picking_workload;
+        show('queue-controls', Boolean(load));
+        show('queue-workload', Boolean(load));
+        if (load) {
+            const assigned = load.tasks === 1 ? ' tarea de preparación asignada' : ' tareas de preparación asignadas';
+            text('queue-workload', load.tasks + assigned + ' · ' + load.units
+                + ' uds. por comprobar' + (load.at_risk ? ' · ' + load.at_risk + ' en riesgo' : ''));
+            for (const name of ['all', 'picking']) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
+        }
         const list = node('tasks');
         list.replaceChildren();
+        let group = '';
         for (const task of queue.data) {
+            if (task.source_type === 'picking' && load) {
+                const zone = task.picking_zone || (task.picking_location ? 'Sin zona' : 'Sin siguiente ubicación');
+                const key = JSON.stringify([task.priority, zone]);
+                if (group !== key) {
+                    const heading = document.createElement('h2');
+                    heading.className = 'pda-help';
+                    heading.textContent = [session.warehouse, zone, priorities[task.priority]].filter(Boolean).join(' · ');
+                    list.append(heading);
+                    group = key;
+                }
+            } else {
+                group = '';
+            }
             const button = document.createElement('button');
             button.className = 'pda-task-row';
             button.type = 'button';
@@ -168,7 +194,7 @@ function setupTerminal(root) {
             const title = document.createElement('strong');
             title.textContent = taskReference(task);
             const subtitle = document.createElement('span');
-            subtitle.textContent = 'Tarea ' + task.id + ' · ' + (priorities[task.priority] ?? 'Normal');
+            subtitle.textContent = ['Tarea ' + task.id, priorities[task.priority] ?? 'Normal', task.picking_location].filter(Boolean).join(' · ');
             const label = document.createElement('span');
             label.className = 'pda-tag';
             label.textContent = statusLabels[task.status] ?? task.status;
@@ -320,8 +346,9 @@ function setupTerminal(root) {
         if (!picking) return;
         for (const name of ['location', 'article', 'lot', 'unit', 'serials', 'shortage']) node('picking-' + name).value = '';
         show('picking-location-row', picking.booked);
-        show('picking-article-row', picking.booked);
-        show('picking-lot-row', picking.lot);
+        show('picking-article-row', picking.booked && !picking.fast_label);
+        show('picking-lot-row', picking.lot && !picking.fast_label);
+        show('picking-quick', picking.fast_label);
         show('picking-unit-row', Boolean(picking.logistic_unit));
         show('picking-serials-row', picking.serials);
         text('picking-matricula', picking.logistic_unit ? 'Matrícula esperada · ' + picking.logistic_unit : '');
@@ -330,6 +357,15 @@ function setupTerminal(root) {
         count.value = picking.booked ? picking.planned_units : 0;
         count.readOnly = !picking.booked;
         text('picking-message', picking.booked ? '' : 'Sin reserva apta en esta nave. Registra el motivo.');
+        pickingButtonText();
+    }
+
+    function pickingButtonText() {
+        const quantity = node('picking-count').valueAsNumber;
+        const fastLabel = activeTask?.step?.picking?.fast_label;
+        const label = quantity === 0 ? 'Registrar faltante' : !Number.isInteger(quantity) ? 'Confirmar preparación'
+            : (fastLabel ? 'Confirmar matrícula · ' : 'Confirmar ') + quantity + ' uds.';
+        text('picking-confirm', label);
     }
 
     function scheduleHeartbeat() {
@@ -563,6 +599,13 @@ function setupTerminal(root) {
             errorMessage(error);
         }
     });
+    for (const mode of ['all', 'picking']) {
+        node('queue-' + mode).addEventListener('click', () => {
+            if (working || queueMode === mode) return;
+            queueMode = mode;
+            loadQueue(1).catch(errorMessage);
+        });
+    }
     node('tasks').addEventListener('click', (event) => {
         const button = event.target.closest('[data-task]');
         if (!button || working) return;
@@ -578,6 +621,11 @@ function setupTerminal(root) {
         else command(action, action === 'start_step' ? {step_id: step.id} : {});
     });
     root.addEventListener('pda:scan', event => {
+        if (!node('picking').hidden && !working && !pending && document.activeElement?.dataset.pickingCode) {
+            document.activeElement.value = event.detail.raw;
+            advancePickingInput(document.activeElement);
+            return;
+        }
         if (node('putaway').hidden) return;
         try {
             const scan = confirmationInput(event.detail.raw, decodeBarcode);
@@ -612,14 +660,31 @@ function setupTerminal(root) {
         });
     }
     const pickingInputs = ['location', 'article', 'lot', 'unit'].map(name => node('picking-' + name));
+    function advancePickingInput(input) {
+        if (!input.value.trim()) return;
+        try {
+            const {observations} = confirmationInput(input.value.trim(), decodeBarcode);
+            const next = pickingInputs.slice(pickingInputs.indexOf(input) + 1)
+                .find(field => !field.closest('label').hidden && observations?.[field.dataset.pickingCode] == null);
+            (next ?? node(activeTask.step.picking.serials ? 'picking-serials' : 'picking-count')).focus();
+        } catch (error) {
+            text('picking-message', error.message);
+        }
+    }
+
     for (const input of pickingInputs) {
         input.addEventListener('keydown', event => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
-            const next = pickingInputs.slice(pickingInputs.indexOf(input) + 1).find(field => !field.closest('label').hidden);
-            (next ?? node(activeTask.step.picking.serials ? 'picking-serials' : 'picking-count')).focus();
+            advancePickingInput(input);
         });
     }
+    node('picking-count').addEventListener('input', pickingButtonText);
+    node('picking-count').addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.repeat) return;
+        event.preventDefault();
+        node('picking-confirm').click();
+    });
     node('picking-pause').addEventListener('click', () => command('pause', {reason: 'Pausa de preparación'}));
     node('picking-confirm').addEventListener('click', () => {
         if (working || pending || node('picking').hidden) return;
