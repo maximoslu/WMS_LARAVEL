@@ -530,3 +530,8 @@ Rama conjunta `codex/ubika-u05-integracion-hilo2`, código `445bd7d`. La descone
 ## 17/12/2026 · U05.5 · Reposición detenida en el límite del perímetro · HILO 2
 
 Administración / TRABAJO. Base de trabajo `16a0124` y procedimiento Hilo 1 `2661564`. La espera ordinaria necesita un permiso autorizado para ingresar en el origen protegido desde fuera. El escritor vigente exige dos extremos protegidos y la tarea aún toma el origen del RECEIPT. SQLite y MySQL aislados, 1/10 en cada motor, confirmaron ambos rechazos y conservaron las 100 unidades en espera y el asiento original. Sin código ni migraciones nuevos. Main `5f85a0a`, Forge `85939083`, avance 29/91. Desde CASA, aplicar DEC-001, cotejar la rama y preservar pendientes. Con DEC-002/003, recuperar la decisión y acordar con Hilo 1 el cambio de contrato antes de implementar. [Decisión y punto de reanudación](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--reposición-de-unidades-enteras--hilo-2).
+
+
+## 17/12/2026 · Preparación para el contrato de reposición U05.5 · HILO 2
+
+Base `d085d5f`. La matriz de Hilo 1 `6d28e41` fija seis matrículas, dos turnos, cuatro reposiciones, cinco ubicaciones y una desconexión. A la espera del contrato funcional definitivo para cambiar el escritor y versionar las pruebas. Retirada técnica como mecanismo independiente. Desde CASA, aplicar DEC-001/002/003 y recuperar el contrato exacto antes de tocar código. [Control de preparación](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-reposición-y-retirada--hilo-2).

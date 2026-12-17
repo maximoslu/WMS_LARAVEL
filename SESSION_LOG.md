@@ -7746,3 +7746,8 @@ Administración / TRABAJO. Código `445bd7d` en la candidata conjunta. Tres resu
 ## 17/12/2026 07:34 Madrid · U05.5 · Reposición y límite del perímetro · Hilo 2
 
 Administración / TRABAJO. Base conjunta `16a0124`, procedimiento Hilo 1 `2661564`. La espera ordinaria está fuera del contrato del escritor protegido y el origen de la tarea aún se deriva del RECEIPT. Diagnóstico de rechazo SQLite y MySQL 8.4.13, 1 prueba y 10 aserciones por motor. 100 unidades siguen en espera, un RECEIPT, cero TRANSFER, saldo global conservado. Cambio documental en la rama conjunta. Dirección debe acordar el permiso para el cruce y el vínculo entre comprobantes antes de implementar. Main `5f85a0a`, Forge `85939083` verificado y avance 29/91. [Decisión, aceptación y relevo](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--reposición-de-unidades-enteras--hilo-2).
+
+
+## 17/12/2026 · Preparación de reposición y retirada U05.5 · Hilo 2
+
+Base `d085d5f`. Contrastados procedimientos de Hilo 1 `2661564` y `6d28e41`, release administrativa `7ea964b` y evidencia de entrada `39466a0`. Preparada matriz de dos reposiciones, última plaza y recuperación. Pendiente contrato definitivo de Hilo 1. Sin código ni migraciones nuevos. Main `5f85a0a` y Forge `85939083` cotejados. [Control](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-reposición-y-retirada--hilo-2).
