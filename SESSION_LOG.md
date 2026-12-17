@@ -7790,3 +7790,7 @@ U08.1 validada en laboratorio. Primer tramo de U08.2 entregado con destinatarios
 ## 17/12/2026 13:25 Madrid · U08.2 · Autoservicio de cliente
 
 Excel, aviso con líneas, informes y centro implementados en Hilo 6; control integrado con consulta de devoluciones publicado por Hilo 5 en preparación. [Relevo U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 13:34 Madrid · U08.2 · Cierre de autoservicio · Hilo 6
+
+Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con el contrato de consulta de Hilo 5 en 551c06b como ancestro. Laravel 1.256/10.838, MySQL 16/414, Vite 81, Pint y diff conformes. Chrome acreditó dos borradores, aviso de 144 unidades y rechazo de expediente ajeno. Main 5f85a0a / Forge 85939083. Alta de devoluciones por cliente, 2FA y permisos delegados pendientes. [Informe, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
