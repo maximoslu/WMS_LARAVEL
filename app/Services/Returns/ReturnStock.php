@@ -16,7 +16,9 @@ use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationUse;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\ShelfLife;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +31,39 @@ final class ReturnStock
         private readonly LocationAccreditation $accreditation,
     ) {}
 
+    public function eligibleMovements(GoodsDispatch $dispatch): Builder
+    {
+        return InventoryMovement::query()->where('client_id', $dispatch->client_id)
+            ->where('source_type', $dispatch->getMorphClass())->where('source_id', $dispatch->id)
+            ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)
+            ->where('units_after', '>=', 0)->whereNotNull('item_id')
+            ->whereNotIn('id', InventoryMovement::query()->select('reversal_of_id')->whereNotNull('reversal_of_id')
+                ->where('movement_type', InventoryMovement::REVERSAL))
+            ->orderBy('id');
+    }
+
+    /** @param Collection<int, InventoryMovement> $movements */
+    public function requestableUnits(Collection $movements, bool $lock = false): Collection
+    {
+        $claims = ReturnLine::query()->whereIn('inventory_movement_id', $movements->pluck('id'))
+            ->where(fn (Builder $query) => $query->whereNotNull('goods_receipt_id')->orWhere(fn (Builder $pending) => $pending
+                ->whereIn('state', ['expected', 'pending', 'inspected'])
+                ->whereHas('returnCase', fn (Builder $cases) => $cases->whereIn('state', ['requested', 'authorized', 'inspection']))))
+            ->orderBy('id')->when($lock, fn (Builder $query) => $query->lockForUpdate())
+            ->get(['id', 'inventory_movement_id', 'goods_receipt_id', 'expected_units', 'received_units', 'state'])
+            ->groupBy('inventory_movement_id');
+
+        return $movements->mapWithKeys(function (InventoryMovement $movement) use ($claims): array {
+            $committed = $claims->get($movement->id, collect())->sum(
+                fn (ReturnLine $line): int => $line->goods_receipt_id !== null
+                    ? (int) $line->received_units
+                    : max((int) $line->expected_units, (int) $line->received_units),
+            );
+
+            return [$movement->id => max(0, abs($movement->units_delta) - $committed)];
+        });
+    }
+
     public function original(ReturnCase $case, int $id, bool $lock = false): InventoryMovement
     {
         $dispatch = GoodsDispatch::query()->where('client_id', $case->client_id)
@@ -38,11 +73,10 @@ final class ReturnStock
             $this->fail('Vincula una expedición contabilizada del cliente.');
         }
 
-        $movement = InventoryMovement::query()->whereKey($id)->where('client_id', $case->client_id)
-            ->where('source_type', $dispatch->getMorphClass())->where('source_id', $dispatch->id)
-            ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)->where('units_after', '>=', 0)
-            ->when($lock, fn ($query) => $query->lockForUpdate())->first();
-        if (! $movement || $movement->item_id === null || InventoryMovement::query()->where('reversal_of_id', $id)
+        $movement = $this->eligibleMovements($dispatch)->whereKey($id)
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())->first();
+        // Correction and return serialize on the same dispatch. Force a current read of reversal rows on writes.
+        if (! $movement || InventoryMovement::query()->where('reversal_of_id', $id)
             ->where('movement_type', InventoryMovement::REVERSAL)->when($lock, fn ($query) => $query->lockForUpdate())->first(['id'])) {
             $this->fail('Selecciona una partida trazada de la expedición original.');
         }

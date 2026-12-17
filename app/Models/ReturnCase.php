@@ -15,7 +15,7 @@ class ReturnCase extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['creation_hash'];
+    protected $hidden = ['creation_hash', 'portal_request_key'];
 
     protected function casts(): array
     {

@@ -94,10 +94,10 @@ final class ReturnWorkflow
                         $case->update(['arrived_at' => now(), 'state' => 'inspection']);
                         break;
                     case 'add_line':
-                        $movement = isset($data['movement_id']) ? $this->stock->original($case, (int) $data['movement_id']) : null;
+                        $movement = isset($data['movement_id']) ? $this->stock->original($case, (int) $data['movement_id'], lock: true) : null;
                         $expected = (int) ($data['expected'] ?? 0);
-                        if ($movement && $expected > abs($movement->units_delta)) {
-                            $this->fail('La cantidad prevista supera la cantidad de la partida expedida.');
+                        if ($movement && $expected > $this->stock->requestableUnits(collect([$movement]), lock: true)->get($movement->id)) {
+                            $this->fail('La cantidad prevista supera el saldo de la partida disponible para devolución.');
                         }
                         $description = $movement ? $movement->sku.' · '.$movement->lot : ($data['description'] ?? null);
                         if (blank($description)) {
@@ -111,7 +111,10 @@ final class ReturnWorkflow
                     case 'link_line':
                         abort_unless($line && $line->inventory_movement_id === null && $line->goods_receipt_id === null
                             && ! in_array($line->state, ['rejected', 'accepted'], true), 409);
-                        $movement = $this->stock->original($case, (int) $data['movement_id']);
+                        $movement = $this->stock->original($case, (int) $data['movement_id'], lock: true);
+                        if ($line->expected_units > $this->stock->requestableUnits(collect([$movement]), lock: true)->get($movement->id)) {
+                            $this->fail('La cantidad prevista supera el saldo de la partida disponible para devolución.');
+                        }
                         $line->update(['inventory_movement_id' => $movement->id]);
                         break;
                     case 'receive':

@@ -120,3 +120,10 @@ Prioridad inmediata. Publicar en ClientReturns requestOptions y request con titu
 > DEC-001. Identifica el equipo por su carpeta y verifica origen del checkout, referencias, pendientes ajenos, GitHub y Forge. Lee AGENTS.md y el último relevo de ambas áreas.
 >
 > DEC-002. Preserva capacidad de guardar y relevar. Actualiza este informe, memoria, registro de sesión y resumen compartido después de avances significativos y antes de pruebas prolongadas. Publica controles seguros del Hilo 5 sin integrar main ni desplegar. Si se interrumpe, registra pruebas, pendientes y primera acción verificable. Primera acción exacta. Recuperar la punta de Hilo 5 y verificar el contrato de alta con el caso sintético antes de conectar U08.
+
+
+### Contrato de alta para Hilo 6
+
+- App\Services\Returns\ClientReturns::requestOptions(User $actor, int $dispatchId): array. Devuelve dispatch_id, expedition, order y lines con movement_id, warehouse_id, warehouse, sku, lot, shipped_units y requestable_units. Busca la expedición propia contabilizada y partidas físicas vigentes con nave de origen activa.
+- App\Services\Returns\ClientReturns::request(User $actor, int $dispatchId, array $lines, string $reason, string $operationKey, ?string $externalReference = null): array. Cada línea exige movement_id y quantity (unidades enteras positivas). Hasta 100 partidas distintas, de una sola nave de origen. Devuelve la proyección de detail del expediente, inicialmente requested. La clave UUID del formulario se conserva en reintentos. Actor, cliente, expedición y contenido quedan vinculados en la transacción. Un cuerpo diferente con la misma clave produce 409. Expedición ajena o no expedida produce 404. Rol ajeno o cliente inactivo produce 403. Líneas inválidas y exceso producen errores de validación.
+- El cupo restante descuenta ingresos anteriores y cantidades comprometidas por expedientes abiertos. Una denegación libera su cupo. La solicitud registra una actuación visible al cliente y queda pendiente de autorización, sin generar albarán ni movimientos. SQLite focal 3 pruebas y 23 aserciones. La migración es aditiva sobre return_cases.
