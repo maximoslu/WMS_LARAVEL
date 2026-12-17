@@ -1,5 +1,7 @@
 <?php
 
+use App\Services\Stock\InventoryCountScheduler;
+use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -34,3 +36,15 @@ Artisan::command('wms:stock-reservations:expire', function (StockReservations $r
 })->purpose('Libera las reservas vencidas sin carga física registrada');
 
 Schedule::command('wms:stock-reservations:expire')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('wms:inventory-counts:generate', function (InventoryCountScheduler $scheduler) {
+    $this->info($scheduler->runDue().' recuentos cíclicos creados.');
+})->purpose('Genera los recuentos de inventario programados');
+
+Schedule::command('wms:inventory-counts:generate')->dailyAt('06:15')->withoutOverlapping();
+
+Artisan::command('wms:inventory-counts:picking-shortages', function (PickingShortageCounts $shortages) {
+    $this->info($shortages->generate().' recuentos por faltantes de picking creados.');
+})->purpose('Genera recuentos desde faltantes de picking confirmados');
+
+Schedule::command('wms:inventory-counts:picking-shortages')->everyFifteenMinutes()->withoutOverlapping();

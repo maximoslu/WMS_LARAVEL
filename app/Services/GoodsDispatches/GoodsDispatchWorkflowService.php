@@ -3,10 +3,10 @@
 namespace App\Services\GoodsDispatches;
 
 use App\Models\GoodsDispatch;
-use App\Support\WmsLineType;
 use App\Models\GoodsDispatchLine;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
+use App\Models\ReturnLine;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
@@ -20,6 +20,7 @@ use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
+use App\Support\WmsLineType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -300,6 +301,17 @@ class GoodsDispatchWorkflowService
 
     private function reverseAppliedDispatchStock(GoodsDispatch $dispatch, User $user, string $correlationId): void
     {
+        $returned = ReturnLine::query()->whereNotNull('goods_receipt_id')
+            ->whereIn('inventory_movement_id', InventoryMovement::query()->select('id')
+                ->where('source_type', $dispatch->getMorphClass())->where('source_id', $dispatch->id)
+                ->where('movement_type', InventoryMovement::DISPATCH))
+            ->lockForUpdate()->first(['id']);
+        if ($returned) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Hay devoluciones contabilizadas de esta expedición. Concilia los expedientes antes de rectificar el albarán.',
+            ]);
+        }
+
         $movements = InventoryMovement::query()
             ->where('source_type', $dispatch->getMorphClass())
             ->where('source_id', $dispatch->id)

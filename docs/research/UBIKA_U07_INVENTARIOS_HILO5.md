@@ -1,0 +1,106 @@
+# U07.1 y U07.2 · Recuentos de inventario
+
+17/12/2026, Madrid · Administración / TRABAJO · Hilo 5. Encargo GPT-6.2 con razonamiento alto. Worktree originado en `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, rama `codex/ubika-u07-inventarios-hilo5` sobre la base conjunta `af365bb5e21a215058dc53fc6e19ae3f466767a3`.
+
+## Operativa
+
+- **Stock → Inventario → Recuentos físicos.** El panel muestra sesiones abiertas y cerradas, operarios y progreso. Administración crea por cliente, nave y zona. Los recuentos se integran en las sesiones y ubicaciones de inventario preexistentes mediante un modo diferenciado.
+- **Terminal PDA → Recuentos de inventario.** Se usa la autenticación por dispositivo y PIN del terminal, con el ámbito del dispositivo y la asignación del operario. La cuenta web de Almacén asignada también puede usar la pantalla táctil. El lector funciona como teclado y Enter avanza por ubicación, artículo y matrícula o lote. Se admite SKU y código alternativo de la ficha. Las cantidades teóricas, las lecturas previas y el delta quedan en Administración.
+- **Gestión de diferencias.** La primera lectura divergente abre un segundo recuento para otro operario. Administración ve el teórico, ambas lecturas, la diferencia y el motivo de la decisión. Si las dos cifras difieren, puede repetir las lecturas o cerrar la incidencia con motivo. Las lecturas antiguas se conservan cuando se levanta una nueva fotografía.
+- **Aprobación.** Las lecturas guardan evidencia y dejan intacto el saldo. Para ajustar, Administración registra el motivo y el WMS exige dos lecturas coincidentes, la fotografía vigente y un movimiento auditable. Se admiten unidades sueltas y palés completos sin matrícula logística activa cuando la composición sigue siendo inequívoca. Las diferencias de matrículas activas, series, cuarentena, picos o composición que requiere revisión se tramitan por su circuito específico. La aprobación protege las reservas y rechaza la reducción si hay preparación física sobre la partida.
+- **Ciclos ABC.** Administración asigna clase por SKU y cliente, y programa zona, clase, primera fecha, intervalo y operarios. El comando `wms:inventory-counts:generate` se ejecuta a las 06:15 en el horario del programador Laravel. Una regla puede pausarse y evita duplicar una sesión cíclica que siga abierta.
+- **Faltantes comunicados.** El panel genera un recuento focalizado a partir de un parte o referencia de incidencia, el SKU y la ubicación. Los partes requieren una referencia operativa explícita. El enlace automático a un evento estructurado queda para cuando exista una fuente operativa trazable con ubicación y SKU confirmados.
+
+## Fotografía y ajuste
+
+La unidad de revisión es una partida registrada en la zona, con líneas separadas por cada matrícula logística activa y por el resto no matriculado. También se reconoce la matrícula histórica de partida. La fotografía registra identidad y composición, ubicación y último movimiento de esa partida. El registro y la aprobación adquieren el bloqueo de la fila de stock y consultan los datos actuales. Si cambió la composición, la ubicación o el movimiento confirmado, la línea pasa a «Stock cambiado» y exige nueva lectura. Un ajuste aprobado y su movimiento se confirman juntos. Una repetición de la misma aprobación recupera la decisión existente. Se conservan el inventario de verificación, su exportación y sus sesiones históricas.
+
+La cobertura de la sesión es el conjunto de partidas positivas registradas al crearla. La mercancía físicamente presente sin partida identificable requiere un incidente y conciliación. El recuento de una matrícula activa admite una cifra física, pero cualquier diferencia de sus unidades se deriva al circuito que identifica su composición.
+
+## Ejemplo ficticio y capturas reales
+
+Cliente Ficticio U07, Nave de Pruebas, Pasillo A, ubicación A-01, SKU DEMO-CT-01, matrícula LAB-MAT-001. La fotografía registró **137 unidades**. Dos operarios distintos entraron por PIN en Chrome con ancho de PDA, escanearon los códigos mediante teclado y registraron **129 y 129**. Administración vio **−8**, autorizó con motivo y el movimiento del libro dejó el saldo en **129**. El cierre conservó las lecturas y el movimiento.
+
+- [Panel de sesiones](evidencias/u07-hilo5/01-panel-administracion.jpg)
+- [Primer conteo ciego](evidencias/u07-hilo5/02-pda.jpg)
+- [Segundo recuento ciego](evidencias/u07-hilo5/03-pda.jpg)
+- [Diferencia antes de aprobar](evidencias/u07-hilo5/04-diferencia-antes-de-aprobar.jpg)
+- [Ajuste aprobado y sesión cerrada](evidencias/u07-hilo5/05-ajuste-aprobado.jpg)
+
+## Comprobaciones
+
+- Suite Laravel en SQLite, **1.242 pruebas y 10.493 aserciones**. Foco de recuentos nuevos y sesiones existentes, **17 pruebas y 163 aserciones** por motor.
+- MySQL 8.4.13 aislado, **2 pruebas y 12 aserciones** de concurrencia. Se observó el bloqueo real en dos conexiones para el movimiento concurrente y la aprobación duplicada. Migración limpia aplicada y programador listado.
+- Vite compiló 80 módulos. Pint de los archivos tocados y comprobación del diff conformes. Las capturas, el stock y el movimiento del ejemplo proceden del SQLite aislado con datos ficticios.
+- GitHub `main` en `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` al cotejar. La candidata parte 47 commits por delante de ese main. El relevo conjunto acredita [Forge 85939083](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) en ese mismo main. La consulta de esta sesión a Forge redirigió a autenticación. La rama del Hilo 5 es para revisión e integración posterior bajo orden de Dirección.
+- Principal de TRABAJO `39d4212`, 143 commits por detrás de GitHub main, con seis archivos versionados modificados y pendientes sin seguimiento ajenos preservados. CASA carece de verificación directa desde este equipo.
+
+## Pendientes y relevo
+
+Prueba física con PDA y lector, evaluación de fuente automática de faltantes y U07.3 de calidad. La entrega de devoluciones sigue en U07.4–U07.6. Revisar la primera versión en CASA y cotejar las ramas concurrentes antes de decidir una integración futura.
+
+> DEC-001. Identifica el equipo por la carpeta y el repositorio. CASA usa D:\dev\WMS_LARAVEL y TRABAJO C:\DEV\WMS_LARAVEL_PORTATIL. En un checkout aislado, identifica su origen. Lee AGENTS.md, SESSION_LOG.md, la memoria Ubika, el último relevo de ambas áreas y este registro del Hilo 5. Comprueba los pendientes, remoto, rama y commit local. Haz fetch, coteja el último commit compartido, GitHub y Forge, y conserva íntegro el trabajo ajeno. Comprueba el entorno aislado antes de ejecutar pruebas.
+>
+> DEC-002. Preserva capacidad de relevo. Actualiza el resumen compartido, SESSION_LOG.md, la memoria y este registro tras cada avance significativo. Si se acerca un límite, detén las modificaciones en punto seguro. Si hay interrupción, conserva cambios ajenos, comprueba Git y publica el avance parcial en su rama cuando esté autorizado. Si queda solo local, registra ruta exacta y transferencia. Emite el informe de relevo con verificaciones, pendientes y primera acción. Mantén fuera de main y de Forge cualquier trabajo incompleto. Conserva evidencias y no repitas operaciones ya acreditadas. Cada prompt de continuación empieza por DEC-001 e incorpora DEC-002.
+>
+> Primera acción. Recupera `origin/codex/ubika-u07-inventarios-hilo5` en una carpeta aislada después de verificar el SHA publicado. Ejecuta con Almacén el ejemplo de 137, 129 y 129 usando PDA y lector físicos en un entorno ficticio y registra alcance del dispositivo, versión y resultado. Mantén pendiente U07.3 hasta recibir su encargo y coteja las dependencias de los otros hilos antes de integrar.
+
+17/12/2026 12:52 Madrid
+
+## U07.3–U07.6 · Control inicial de calidad y devoluciones
+
+Administración / TRABAJO · Hilo 5. Base publicada y checkout de partida a872feed351f2cd8a45ef0d04a8e97f2d64a4557. GitHub main 5f85a0a, último Forge acreditado 85939083. Consulta directa redirigida a autenticación. Worktree vacío de cambios ajenos, principal TRABAJO intacto con sus pendientes en 39d4212. CASA sin acceso directo. PHP con SQLite y MySQL disponibles, dependencias y Vite presentes, checkout sin .env.
+
+Control inicial documental. El encargo cubre inspección, decisión autorizada, devolución avisada o recibida de forma imprevista, conciliación con expedición y seguimiento. El stock se escribirá por el albarán y el servicio de cuarentena existentes. Hilo 1 comunicó el contrato de guided_picking_shortages. Hilo 6 recibe la interfaz de consulta para cliente. Sin migraciones ni pruebas de esta ampliación todavía.
+
+> DEC-001. Identifica el equipo, conserva pendientes, actualiza referencias y coteja la base publicada, GitHub y Forge. Lee AGENTS.md, este informe y el expediente de relevo antes de intervenir.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Actualiza informe vivo, memoria, sesión y resumen compartido después de cada avance significativo y antes de pruebas prolongadas. Publica el punto de control en la rama del Hilo 5. Si se interrumpe, documenta las comprobaciones, la ruta de lo local y la primera acción exacta. Mantén fuera de main y de Forge la candidata.
+>
+> Primera acción de reanudación. Coteja la punta publicada y el último control de este informe. Implementa o continúa el recorrido sintético de devolución y valida que las decisiones sean idempotentes y que solo el servicio de entradas/cuarentena escriba stock.
+
+17/12/2026 13:09 Madrid
+
+### Control de implementación
+
+El recorrido de devolución registra solicitud, autorización, llegada, contenido, inspección, evidencia, destino y cierre. La contabilización pasa por el albarán existente. La cuarentena permite retener, reinspeccionar y liberar mediante un movimiento de disponibilidad o retirar una partida rechazada con su ajuste auditado. Se probaron en SQLite el retorno sin propietario, la cuarentena nativa serializada y el límite de lo expedido. Se corrigió la comprobación de aislamiento del contrato de portal para esperar la excepción del servicio. MySQL limpio completó la migración. El contrato de Hilo 1 generó un único recuento en SQLite y dejó pendiente la fila sin ubicación. La suite y el ensayo de Chrome están en curso. Pendientes carreras MySQL, evidencia visual y comunicación final de SHA al Hilo 3 y Hilo 6.
+
+> DEC-001. Retoma el checkout aislado del Hilo 5 tras cotejar su origen, cambios ajenos, base y punta remota, GitHub y Forge.
+>
+> DEC-002. Lee este punto y conserva los resultados de la suite y carreras. Publica el siguiente control y registra capturas y contratos sin integrar ni desplegar. Primera acción exacta. Revisar storage/logs/u07-returns-suite.log en TRABAJO o repetir los focos de ReturnWorkflowTest, PickingShortageCountsTest y ReturnConcurrencyTest en el laboratorio autorizado si ese log no está disponible.
+
+
+### Recorrido de calidad y logística inversa
+
+- **U07.3.** El panel de calidad reúne las devoluciones pendientes y los registros de cuarentena de entradas. La inspección registra responsable, defecto, clasificación y foto o PDF privado. Los rechazos o mermas se justifican. Una partida en reprocesado admite una nueva inspección antes de su liberación.
+- **U07.4.** Solicitud avisada con expedición y autorización, o llegada sin aviso. Se registra propietario desconocido en custodia, se identifica después y se vinculan las partidas al movimiento físico de salida. El expediente conserva contenido esperado, recibido, faltante y exceso.
+- **U07.5.** Recepción física e inspección no mueven existencias. La aceptación valida lote, caducidad, series, artículo y destino. El albarán de entrada y la cuarentena nativos anotan el stock y el libro de movimientos. La liberación retira el bloqueo sin sumar de nuevo. El rechazo inicial queda fuera de stock. La retirada de una partida ya retenida registra un único ajuste negativo y conserva evidencia. Una expedición con devoluciones contabilizadas exige conciliación antes de rectificar.
+- **U07.6.** El expediente mantiene responsables, actuaciones e incidencias hasta el cierre, conserva enlaces a pedido y documentos y admite comunicaciones internas o visibles al cliente. Si se exige decisión del titular, Administración registra su respuesta antes de reincorporar. La interfaz de consulta para Hilo 6 es `App\Services\Returns\ClientReturns::list(User $actor, int $perPage = 20)` y `detail(User $actor, string $publicId)`. `detail` publica únicamente las líneas y comunicaciones autorizadas del cliente autenticado. Alta de solicitudes en esta versión desde el WMS interno.
+
+**Conciliación en Chrome.** Expedición ficticia SAL-000001, pedido SOL-000001, devolución DEV-1. Expedidas 8, esperadas 4, recibidas 3 y faltante 1 documentado. Antes de decidir había 4 en stock y ningún movimiento de retorno. Tras aceptación y cierre quedaron 7. El libro contiene −8 de expedición y +3 del único albarán de retorno DEV-1-1.
+
+- [Solicitud](evidencias/u07-devoluciones-hilo5/01-solicitud.jpg)
+- [Panel de inspecciones](evidencias/u07-devoluciones-hilo5/02-panel-calidad.jpg)
+- [Recepción pendiente de inspección](evidencias/u07-devoluciones-hilo5/03-inspeccion-pendiente.jpg)
+- [Comparación y decisión](evidencias/u07-devoluciones-hilo5/04-diferencia-y-decision.jpg)
+- [Expediente resuelto](evidencias/u07-devoluciones-hilo5/05-expediente-resuelto.jpg)
+
+**Faltantes automáticos coordinados con Hilo 1.** La fuente publicada es `guided_picking_shortages` en `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. El comando `wms:inventory-counts:picking-shortages` conserva la referencia estable y crea un recuento único para partida, artículo y ubicación verificados. Usa la pareja inequívoca de operarios de las reglas activas del mismo cliente, nave y zona. El faltante sin ubicación sigue pendiente. Hilo 1 acreditó en MySQL que el consumidor `6f024eb` creó un recuento para PICK-SHORT-4, cero al repetir, y conservó 141 unidades y cero movimientos. Administración puede marcar `reconciled_at` desde el recuento cerrado con motivo, lectura vigente y todas las líneas cuadradas o ajustadas. La repetición de la autorización conserva un único acuse y una sola auditoría. Hilo 1 verificó el acuse de `0bf0ad0` sobre PICK-SHORT-4 real en MySQL. Un operario y un recuento abierto quedaron rechazados. El recuento coincidente cerrado registró un único acuse y una sola auditoría tras reintento. Elegibles en origen 5 → 8, con saldo físico intacto. PICK-SHORT-5 permaneció pendiente sin ubicación.
+
+17/12/2026 13:23 Madrid
+
+### Validación final y relevo para CASA
+
+Administración / TRABAJO. Hilo 5, GPT-6.2-sol con razonamiento alto. Worktree aislado de C:/DEV/WMS_LARAVEL_PORTATIL/.git. Código funcional 0bf0ad02a086ed8bde95cb9f3b156e5cd84b17e9. El cierre añade solo documentación y la selección del esquema aislado para las carreras.
+
+- Laravel SQLite completo en cuatro bloques sin solapamiento, 1.248 pruebas y 10.663 aserciones. Un aviso de entrada ajeno al cambio chocó con el código de nave aleatorio del fixture y pasó al repetirlo aislado, 1 prueba y 25 aserciones. La primera ejecución concurrente compartía el directorio falso del disco local y se repitió con un directorio aislado por bloque.
+- SQLite focal exacto de acuse, merma y rectificación, 3 pruebas y 47 aserciones. MySQL 8.4.13 aislado, 11 pruebas y 315 aserciones de devoluciones y cuarentena. Dos carreras y 12 aserciones probaron reintento simultáneo de una decisión y dos expedientes contra la misma expedición. Se observaron los bloqueos en la sesión y en la salida. Migraciones limpias en MySQL y SQLite. Vite 80 módulos, Pint de PHP tocado y diff conformes.
+- Hilo 1 recibió los SHA y acreditó el cruce MySQL de generación y acuse sobre eventos reales de picking. Hilo 3 recibió el contrato de cuarentena y movimientos. Hilo 6 recibió ClientReturns para consulta autenticada, sin escritura desde el portal.
+- GitHub main 5f85a0a y último Forge acreditado 85939083 por el relevo conjunto. La consulta directa redirigió a autenticación. Publicación exclusiva en codex/ubika-u07-inventarios-hilo5. Principal de TRABAJO 39d4212 con seis cambios versionados ajenos y otros pendientes preservados. Estado local de CASA sin acceso. En TRABAJO quedan ignorados los logs, arneses y el SQLite ficticio de capturas bajo storage/logs.
+- Pendientes aceptación operativa en laboratorio con Almacén, conexión del portal en la rama del Hilo 6 e integración autorizada. Expediciones antiguas sin movimiento físico trazable y devoluciones con propietario desconocido permanecen bajo custodia hasta identificar el origen. El caso de rechazo autoriza y documenta la retirada de stock cuando lo había en cuarentena. Su tratamiento físico y la comunicación externa corresponden al equipo operativo.
+
+> DEC-001. Identifica CASA por D:\dev\WMS_LARAVEL o TRABAJO por C:\DEV\WMS_LARAVEL_PORTATIL. En un checkout aislado, verifica el origen. Lee AGENTS.md, SESSION_LOG.md, memoria y los relevos de ambos equipos. Conserva cambios ajenos, actualiza referencias y coteja la punta compartida, GitHub y Forge. Usa únicamente un entorno de datos ficticios.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Actualiza el resumen compartido, registro de sesión, memoria y este informe tras avances significativos y antes de pruebas prolongadas. Publica el punto de control en la rama del Hilo 5. Si se interrumpe, detén nuevas modificaciones, conserva trabajos ajenos, registra pruebas, pendientes y ruta exacta de lo local. Entrega el informe y la primera acción exacta. Cada prompt de continuación comienza por DEC-001 e incorpora DEC-002. Mantén fuera de main y de Forge esta candidata hasta la decisión de Dirección.
+>
+> Primera acción desde CASA. Recupera la punta publicada de codex/ubika-u07-inventarios-hilo5 en un checkout aislado y reproduce con Almacén una devolución ficticia de 4 esperadas y 3 recibidas. Identifica lote y evidencia, retén, reinspecciona y libera mediante Administración. Coteja un solo ingreso y cero delta en la liberación. Contrasta también el consumo U06 con el lector físico y la consulta de cliente con Hilo 6 antes de cualquier integración.

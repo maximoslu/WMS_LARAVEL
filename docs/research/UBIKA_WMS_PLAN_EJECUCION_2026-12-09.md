@@ -161,6 +161,8 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## U07 · Conteos, calidad y devoluciones
 
+Estado U07.1–U07.6 al 17/12/2026. Candidata de laboratorio del Hilo 5 con devoluciones e inspección integradas con el stock y el acuse de faltantes contrastado con Hilo 1. Pendientes aceptación física, integración del portal y promoción. [Evidencias](UBIKA_U07_INVENTARIOS_HILO5.md).
+
 **Resultado:** resolver diferencias y retornos dentro del mismo historial operativo.
 
 - [ ] **U07.1.** Ampliar sesiones existentes con conteo ciego, recuento y comparación. Tratar movimientos concurrentes para no ajustar contra una fotografía obsoleta.

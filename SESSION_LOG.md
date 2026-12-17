@@ -1,5 +1,13 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
+
+Administración / TRABAJO. Candidata funcional 0bf0ad0 sobre a872fee en codex/ubika-u07-inventarios-hilo5. Inspección y evidencia privada, retorno avisado o imprevisto, autorización, recepción ligada a dispatch, destino por línea, cuarentena nativa y comunicaciones. Chrome 8 expedidas, 4 esperadas, 3 recibidas, 1 faltante y un único ingreso de 3. SQLite completo 1.248/10.663, MySQL 11/315 y dos carreras 2/12, Vite 80, Pint y diff. Hilo 1 verificó generación y acuse MySQL de faltantes. Contrato de consulta comunicado a Hilo 6 y stock a Hilo 3. Pendiente aceptación física e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+## 17/12/2026 · U07.1–U07.2 · Recuentos en laboratorio · HILO 5
+
+Administración / TRABAJO. Candidata aislada sobre `af365bb` en `codex/ubika-u07-inventarios-hilo5`. Panel, asignación, PDA ciega por PIN, segundo operario, comparación, aprobación auditada, ciclos ABC y apertura por faltante comunicado. MySQL aislado observó el bloqueo de la aprobación ante un movimiento concurrente y un único ajuste ante dos aprobaciones. Chrome acreditó 137 teóricas, dos lecturas de 129 y movimiento de −8 tras la aprobación. Pendientes PDA física y revisión de una fuente de faltantes estructurada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
 ## 16/12/2026 · Protección de cuarentena segregada · HILO 4
 
 Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).

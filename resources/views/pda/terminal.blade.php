@@ -45,6 +45,7 @@
                     <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
+                <a class="pda-button pda-button--secondary" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
                 <div class="pda-list" data-pda-tasks></div>
                 <nav aria-label="Páginas de tareas" class="pda-pagination" data-pda-pager hidden>
                     <button type="button" class="pda-button pda-button--secondary" data-pda-prev>Anterior</button>

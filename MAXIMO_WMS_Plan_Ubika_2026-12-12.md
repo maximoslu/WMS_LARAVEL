@@ -60,7 +60,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
 | U05 | Recepción y ubicación guiadas | U04 | 5–9 | 0 / 5 | Pendiente |
 | U06 | Preparación, packing y expedición | U04, U05 | 8–14 | 0 / 7 | Pendiente |
-| U07 | Inventarios, calidad y devoluciones | U05, U06 | 7–12 | 0 / 6 | Pendiente |
+| U07 | Inventarios, calidad y devoluciones | U05, U06 | 7–12 | 0 / 6 | U07.1–U07.6 con candidata de laboratorio, aceptación e integración pendientes |
 | U08 | Portal completo y atención al cliente | U02, U06, U07 | 6–10 | 0 / 6 | Pendiente |
 | U09 | Servicios, tarifas y facturación | U03, U05–U08 | 12–20 | 0 / 6 | Pendiente |
 | U10 | API, webhooks y conexiones | U03, U05–U08; U09 para facturas | 6–10 + conectores | 0 / 6 | Pendiente |
@@ -246,6 +246,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** recorrido completo del piloto; lectura del bulto de otro camión rechazada; carga repetida sin duplicación; expedición parcial y documentos correctos. La entrega puede operar con transporte propio antes de incorporar agencias externas.
 
 ## U07 · Conteos, calidad y devoluciones
+
+Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltantes de picking conciliados con Hilo 1, inspección, cuarentena y devolución vinculada a expedición. La consulta de portal se entrega a Hilo 6. [Informe y capturas de laboratorio](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
 
 **Resultado:** resolver diferencias y retornos dentro del mismo historial operativo.
 

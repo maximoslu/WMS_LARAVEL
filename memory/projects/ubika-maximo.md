@@ -560,3 +560,10 @@ La agenda de BOOKING y los avisos sin leer del inicio anterior están acreditado
 Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite final 1.239/10.491, foco 3/91 por motor, Vite y Chrome. GitHub main y Forge 85939083 en 5f85a0a. Desde CASA, primera acción: actualizar la rama codex/ubika-u08-portal-hilo6 y revisar el informe en un worktree. El ciclo siguiente solo se abre por encargo expreso de Jorge.
 
 U08.2 completa el recorrido Excel hasta borrador y permite avisos vinculados a cita. Hilo 5 publica consulta privada de devoluciones en 551c06b; el alta desde portal permanece pendiente. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+## 17/12/2026 · U07.1–U07.2 · Recuentos · HILO 5
+
+Candidata de laboratorio de Administración / TRABAJO en `codex/ubika-u07-inventarios-hilo5`, base conjunta `af365bb`. Conserva las sesiones de verificación y añade conteo ciego por PDA, segundo recuento, ajuste administrativo protegido contra movimientos concurrentes, reglas ABC y recuento desde parte de faltante. Las matrículas logísticas activas y las series conservan su circuito específico ante diferencias. Pendientes prueba con dispositivo físico y origen estructurado de faltantes. [Registro U07 y evidencias](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
+
+Primera versión operativa de laboratorio en codex/ubika-u07-inventarios-hilo5, código funcional 0bf0ad0 sobre a872fee. La recepción física no cambia saldo hasta inspección y autorización. Se conserva el albarán de entrada, la cuarentena y el libro de movimientos. Vinculación por expedición y partida con límite acumulado e idempotencia. Hilo 1 acreditó faltante con ubicación frente a falta de reserva sin ubicación, y acuse administrativo único. Hilo 6 dispone de ClientReturns para lectura de cliente. Hilo 3 recibió el contrato de stock. Quedan aceptación física e integración autorizada. [Registro U07 y capturas](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
