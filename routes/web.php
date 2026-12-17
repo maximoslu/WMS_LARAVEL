@@ -29,6 +29,7 @@ use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GoogleCalendarOAuthController;
 use App\Http\Controllers\GuidedPickingController;
 use App\Http\Controllers\InboundNoticeController;
+use App\Http\Controllers\IntegrationAdminController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LocationCapacityController;
@@ -73,11 +74,21 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
+use App\Http\Middleware\IntegrationLabEnabled;
 use App\Http\Middleware\TrackUserActivity;
 use App\Models\Role;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('gestion/integraciones')->name('integration-admin.')
+    ->middleware([IntegrationLabEnabled::class, 'auth', 'minimum.role:'.Role::ADMINISTRACION])
+    ->controller(IntegrationAdminController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/conexiones', 'store')->name('store');
+        Route::post('/conexiones/{connection}/revocar', 'revoke')->whereNumber('connection')->name('revoke');
+        Route::post('/operaciones/{operation}/reintentar', 'retry')->whereNumber('operation')->name('retry');
+    });
 
 Route::get('/', function () {
     return redirect()->route(Auth::check() ? 'dashboard' : 'login');

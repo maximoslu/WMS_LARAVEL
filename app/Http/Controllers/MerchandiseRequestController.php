@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
+use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
 use App\Services\Stock\GuidedPicking;
@@ -234,65 +235,22 @@ class MerchandiseRequestController extends Controller
         StoreMerchandiseRequestRequest $request,
         MerchandiseRequestScheduleService $scheduleService,
         MerchandiseRequestNotificationService $notificationService,
-        AuditLogService $audit,
+        MerchandiseRequestCreationService $creation,
     ): RedirectResponse {
-        $user = $request->user();
-        $requestedLines = $request->validatedLines();
-        $clientId = $request->effectiveClientId();
         $isDraft = $request->isDraftSubmission();
-
-        $merchandiseRequest = DB::transaction(function () use ($request, $requestedLines, $user, $clientId, $audit, $isDraft): MerchandiseRequest {
-            $requestModel = MerchandiseRequest::query()->create([
-                'client_id' => $clientId,
-                'requested_by' => $user->id,
-                'status' => $isDraft ? MerchandiseRequest::STATUS_DRAFT : MerchandiseRequest::STATUS_PENDING,
+        $merchandiseRequest = $creation->create(
+            $request->effectiveClientId(),
+            $request->user(),
+            [
                 'service_level' => $request->input('service_level'),
-                'requested_date' => now()->toDateString(),
                 'camion_propio' => $request->boolean('camion_propio'),
                 'delivery_address_override' => $request->boolean('delivery_address_override'),
                 'delivery_address_text' => $request->input('delivery_address_text'),
                 'notes' => $request->input('notes'),
-            ]);
-
-            foreach ($requestedLines as $line) {
-                $requestModel->lines()->create([
-                    'item_id' => $line['item_id'],
-                    'stock_pallet_id' => $line['stock_pallet_id'],
-                    'line_type' => $line['line_type'],
-                    'stock_peak_index' => $line['stock_peak_index'],
-                    'lot' => $line['lot'],
-                    'destination_location' => $line['destination_location'],
-                    'units_per_pallet' => $line['units_per_pallet'],
-                    'units_per_peak' => $line['units_per_peak'],
-                    'requested_pallets' => $line['requested_pallets'],
-                    'requested_peaks' => $line['requested_peaks'],
-                    'requested_units' => $line['requested_units'],
-                    'required_units' => $line['required_units'],
-                    'fill_truck' => $line['fill_truck'],
-                ]);
-            }
-
-            $audit->record(
-                event: $isDraft ? 'merchandise_request_draft_saved' : 'merchandise_request_created',
-                module: 'merchandise_requests',
-                description: $isDraft ? 'Borrador de pedido guardado.' : 'Pedido de mercancia creado.',
-                auditable: $requestModel,
-                user: $user,
-                clientId: $clientId,
-                newValues: [
-                    'status' => $requestModel->status,
-                    'service_level' => $requestModel->service_level?->value,
-                    'service_level_label' => $requestModel->serviceLevelLabel(),
-                    'line_count' => count($requestedLines),
-                    'requested_pallets' => collect($requestedLines)->sum('requested_pallets'),
-                    'requested_peaks' => collect($requestedLines)->sum('requested_peaks'),
-                    'requested_units' => collect($requestedLines)->sum('requested_units'),
-                    'has_notes' => filled($requestModel->notes),
-                ],
-            );
-
-            return $requestModel;
-        });
+            ],
+            $request->validatedLines(),
+            $isDraft,
+        );
 
         if (! $isDraft) {
             $notificationService->notifySubmitted($merchandiseRequest);
