@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
+use App\Services\Stock\GuidedDispatchPreparation;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PackingStation;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +26,7 @@ final class GuidedPickingController extends Controller
 {
     public function __construct(private readonly TaskAccess $access, private readonly GuidedPicking $picking) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, PackingStation $packing): View
     {
         abort_unless(GuidedPicking::enabled(), 404);
         $actor = $this->access->actor($request->user());
@@ -60,6 +62,7 @@ final class GuidedPickingController extends Controller
 
         return view('picking.index', compact('scopes', 'scope', 'client', 'warehouse', 'orders', 'runs', 'operators') + [
             'navigationSections' => WmsNavigation::sectionsForUser($actor),
+            'packingEnabled' => $client && $warehouse && $packing->profile($client->id, $warehouse->id)?->enabled,
         ]);
     }
 
@@ -74,6 +77,11 @@ final class GuidedPickingController extends Controller
 
         return to_route('picking.index', ['scope' => $run->task->client_id.':'.$run->task->warehouse_id])
             ->with('status', 'Preparación asignada. Ya está disponible en la PDA.');
+    }
+
+    public function pack(Request $request, GuidedPickingRun $run, GuidedDispatchPreparation $preparation): RedirectResponse
+    {
+        return to_route('packing.show', $preparation->open($run, $request->user()));
     }
 
     public function manage(Request $request, GuidedPickingRun $run, TaskCommands $commands): RedirectResponse

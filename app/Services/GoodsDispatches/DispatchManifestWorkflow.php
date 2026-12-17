@@ -6,6 +6,7 @@ use App\Models\DispatchManifest;
 use App\Models\DispatchManifestShipment;
 use App\Models\DispatchManifestUnit;
 use App\Models\GoodsDispatch;
+use App\Models\GuidedPickingRun;
 use App\Models\PdaDevice;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
@@ -168,6 +169,10 @@ final class DispatchManifestWorkflow
             $this->invalid('status', 'La salida ya no pertenece al manifiesto seleccionado.');
         }
         if ($shipment === null) {
+            if (GuidedPickingRun::query()->where('goods_dispatch_id', $dispatch->id)->exists()) {
+                $this->invalid('status', 'El albarán de picking requiere un manifiesto de carga firmado.');
+            }
+
             return;
         }
         $manifest = DispatchManifest::query()->lockForUpdate()->findOrFail($shipment->dispatch_manifest_id);

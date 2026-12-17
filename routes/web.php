@@ -69,6 +69,7 @@ use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\TrackUserActivity;
 use App\Models\Role;
+use App\Services\Stock\GuidedPicking;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -151,6 +152,7 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/preparacion-guiada')->name('picking.')->group(function (): void {
         Route::get('/', [GuidedPickingController::class, 'index'])->name('index');
         Route::post('/', [GuidedPickingController::class, 'store'])->name('store');
+        Route::post('/{run}/packing', [GuidedPickingController::class, 'pack'])->whereNumber('run')->name('pack');
         Route::post('/{run}', [GuidedPickingController::class, 'manage'])->whereNumber('run')->name('manage');
     });
 
@@ -285,6 +287,12 @@ Route::middleware('auth')->group(function (): void {
         ->name('ajax.lots');
     Route::get('/ajax/suppliers', [AjaxSearchController::class, 'suppliers'])
         ->name('ajax.suppliers');
+
+    Route::get('/laboratorio/recorrido', function () {
+        abort_unless(GuidedPicking::enabled(), 404);
+
+        return view('lab.joint');
+    })->middleware('minimum.role:'.Role::ADMINISTRACION)->name('lab.joint');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 

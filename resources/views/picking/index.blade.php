@@ -78,6 +78,12 @@
                     </p>
                     @if ($run->handed_off_at && $picked > 0)
                         <p>Comprobante <code>{{ $run->preparation_uuid }}</code></p>
+                        @if ($packingEnabled && $run->task->status === \App\Models\OperationalTask::CLOSED)
+                            <form method="post" action="{{ route('picking.pack', $run) }}">
+                                @csrf
+                                <button type="submit" class="button-secondary">Abrir packing y albarán</button>
+                            </form>
+                        @endif
                     @endif
                     @if ($missing > 0)
                         <ul>

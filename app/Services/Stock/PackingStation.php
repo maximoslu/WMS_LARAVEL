@@ -3,6 +3,7 @@
 namespace App\Services\Stock;
 
 use App\Models\GoodsDispatch;
+use App\Models\GuidedPickingRun;
 use App\Models\MerchandiseRequest;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
@@ -143,6 +144,11 @@ final class PackingStation
             } else {
                 abort_unless(in_array($job->state, ['packed', 'handed'], true), 409, 'Confirma el packing antes de entregar a expedición.');
                 abort_unless($job->goods_dispatch_id === null, 409, 'Los bultos ya tienen otro albarán.');
+                $guidedDispatch = GuidedPickingRun::query()->where('preparation_uuid', $job->preparation_key)->value('goods_dispatch_id');
+                if ($guidedDispatch !== null) {
+                    abort_unless($dispatch === null || $dispatch === (int) $guidedDispatch, 409, 'El albarán debe corresponder al comprobante de picking.');
+                    $dispatch = (int) $guidedDispatch;
+                }
                 if ($dispatch !== null) {
                     $this->bindDispatch($job, $dispatch);
                 }

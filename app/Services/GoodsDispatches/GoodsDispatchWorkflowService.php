@@ -4,6 +4,7 @@ namespace App\Services\GoodsDispatches;
 
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
+use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\StockPallet;
@@ -74,6 +75,9 @@ class GoodsDispatchWorkflowService
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if (GuidedPickingRun::query()->where('goods_dispatch_id', $dispatch->id)->exists()) {
+                throw ValidationException::withMessages(['dispatch' => 'La carga viene de un comprobante de picking. Concilia la preparación antes de editar el albarán.']);
+            }
             app(DispatchManifestWorkflow::class)->guardPreparationChange($dispatch);
             app(StockRotation::class)->lockForConfirmation($dispatch, $linePayload);
             $batchIds = collect($linePayload)->flatMap(fn (array $line) => [

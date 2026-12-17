@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GuidedPickingRun;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\Warehouse;
@@ -59,6 +60,7 @@ final class PackingController extends Controller
             'job' => $record, 'order' => $order, 'warehouse' => Warehouse::findOrFail($record->warehouse_id),
             'lines' => $this->packing->decode($record->lines), 'remaining' => $this->packing->remaining($record),
             'parcels' => $this->packing->parcels($job), 'types' => PackingStation::PACKAGING,
+            'guidedDispatch' => GuidedPickingRun::query()->where('preparation_uuid', $record->preparation_key)->value('goods_dispatch_id'),
             'enabled' => $this->packing->profile($record->client_id, $record->warehouse_id)?->enabled,
         ])->header('Cache-Control', 'private, no-store');
     }

@@ -2,16 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Models\DispatchManifest;
+use App\Models\DispatchTransportService;
+use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
+use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskStep;
+use App\Models\PdaDevice;
 use App\Models\PdaSession;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
+use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\GuidedPickingFixture;
 use Tests\TestCase;
@@ -113,5 +120,53 @@ class GuidedPickingTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertSame(MerchandiseRequest::STATUS_PENDING, $order->fresh()->status);
         $this->actingAs($admin)->get(route('picking.index'))->assertOk()->assertSee('9 pendientes')->assertSee('Disponible para packing');
+        config(['deca.dispatch.enabled' => false]);
+        $this->post(route('packing.configure', $warehouse), ['enabled' => true])->assertRedirect()->assertSessionHasNoErrors();
+        $open = route('picking.pack', $run);
+        $result = $this->post($open)->assertRedirect()->assertSessionHasNoErrors();
+        $job = DB::table('packing_jobs')->sole();
+        $dispatch = GoodsDispatch::query()->sole();
+        $result->assertRedirect(route('packing.show', $job->id));
+        $this->post($open)->assertRedirect(route('packing.show', $job->id));
+        $this->assertSame(126, $dispatch->loadedUnitsCount());
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->patchJson(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertUnprocessable()->assertJsonValidationErrors('status');
+
+        $this->actingAs($operator)->post(route('packing.add', $job->id), [
+            'operation_key' => (string) Str::uuid(), 'packaging' => 'pallet', 'weight_g' => 1350,
+            'width_mm' => 180, 'length_mm' => 300, 'height_mm' => 170, 'contents' => $handoff['quantities'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('packing.advance', $job->id), ['action' => 'confirm'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson(route('packing.advance', $job->id), ['action' => 'handoff', 'dispatch_id' => $dispatch->id + 1])
+            ->assertConflict();
+        $this->post(route('packing.advance', $job->id), ['action' => 'handoff'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('packing_jobs', ['id' => $job->id, 'goods_dispatch_id' => $dispatch->id, 'state' => 'handed']);
+
+        $service = DispatchTransportService::query()->create($scope + [
+            'mode' => 'subcontracted', 'carrier_name' => 'Agencia ficticia', 'carrier_tax_id' => 'LAB-ID',
+            'service' => 'Regional', 'zone' => 'Muelle de ensayo', 'timezone' => 'Europe/Madrid',
+            'cutoff_time' => '16:00', 'working_days' => [1, 2, 3, 4, 5], 'holidays' => [],
+        ]);
+        $manifest = DispatchManifest::query()->create($scope + [
+            'transport_service_id' => $service->id, 'departure_date' => '2026-12-28',
+            'cutoff_at' => $service->cutoffFor('2026-12-28'), 'vehicle_type' => 'rigid',
+            'vehicle_plate' => 'LAB-CONJUNTO', 'created_by' => $admin->id,
+        ]);
+        $manifests = app(DispatchManifestWorkflow::class);
+        $manifests->assign($manifest, $dispatch->id, $admin);
+        $package = $manifest->units()->sole();
+        $this->assertSame(126, $package->quantity_units);
+        $manifests->scan($manifest, $package->code, $operator, PdaDevice::query()->sole());
+        $manifests->sign($manifest, 'Firma ficticia', $operator, 'pda');
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $depart = route('dispatch-manifests.depart', [$manifest, $dispatch]);
+        $this->actingAs($admin)->post($depart)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($depart)->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertEquals($startingStock - 126, StockPallet::query()->sum('quantity_units'));
+        $this->assertSame(-126, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
+        $this->assertSame(4, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
+        $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $order->fresh()->status);
     }
 }

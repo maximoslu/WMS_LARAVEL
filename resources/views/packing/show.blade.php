@@ -64,7 +64,11 @@
                     <form method="post" action="{{ route('packing.advance', $job->id) }}">@csrf<button name="action" value="confirm">Confirmar packing</button></form>
                 @elseif($enabled && ($job->state==='packed' || ($job->state==='handed' && !$job->goods_dispatch_id)))
                     <form method="post" action="{{ route('packing.advance', $job->id) }}">@csrf
-                        <label>ID del albarán existente @if($job->state==='packed') (opcional) @endif<input name="dispatch_id" type="number" inputmode="numeric" min="1" @required($job->state==='handed')></label>
+                        @if ($guidedDispatch)
+                            <p>Albarán de la preparación #{{ $guidedDispatch }}</p>
+                        @else
+                            <label>ID del albarán existente @if($job->state==='packed') (opcional) @endif<input name="dispatch_id" type="number" inputmode="numeric" min="1" @required($job->state==='handed')></label>
+                        @endif
                         <button name="action" value="handoff">{{ $job->state==='packed' ? 'Entregar a expedición' : 'Vincular albarán' }}</button>
                     </form>
                 @elseif($job->goods_dispatch_id)

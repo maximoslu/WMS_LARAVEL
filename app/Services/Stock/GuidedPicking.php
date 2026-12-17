@@ -331,13 +331,19 @@ final class GuidedPicking
         return $handoff;
     }
 
-    public function handoff(int $orderId, int $warehouseId, string $preparationUuid): array
+    public function handoff(int $orderId, int $warehouseId, string $preparationUuid, bool $verify = false): array
     {
         abort_unless(self::enabled(), 404);
         $run = GuidedPickingRun::query()->where('merchandise_request_id', $orderId)
             ->whereHas('task', fn ($query) => $query->where('warehouse_id', $warehouseId)->where('status', OperationalTask::CLOSED))
             ->where('preparation_uuid', strtolower($preparationUuid))->whereNotNull('handed_off_at')->whereNull('cancelled_at')->firstOrFail();
         abort_if($run->handoff['quantities'] === [], 409, 'La preparación no tiene mercancía lista para packing.');
+
+        if ($verify) {
+            foreach ($run->lines()->where('picked_units', '>', 0)->orderBy('stock_pallet_id')->orderBy('id')->get() as $line) {
+                $this->verifyReservation($run->task, $line, $line->picked_units);
+            }
+        }
 
         return $run->handoff;
     }
