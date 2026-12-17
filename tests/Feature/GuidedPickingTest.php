@@ -2,22 +2,26 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\DispatchManifest;
 use App\Models\DispatchTransportService;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
+use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
 use App\Models\PdaDevice;
 use App\Models\PdaSession;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
+use App\Models\User;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\PackingStation;
+use App\Services\Stock\StockAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,6 +31,31 @@ use Tests\TestCase;
 class GuidedPickingTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_board_sorts_by_urgency_and_date_and_rejects_an_ungranted_scope(): void
+    {
+        $this->withoutVite();
+        config(['wms.picking_laboratory' => true]);
+        ['admin' => $admin, 'client' => $client, 'warehouse' => $warehouse, 'order' => $order,
+            'operator' => $operator, 'records' => $records] = GuidedPickingFixture::make();
+        $order->update(['requested_date' => today()->addDays(3), 'service_level' => MerchandiseRequestServiceLevel::STANDARD_24H]);
+        $near = MerchandiseRequest::factory()->for($client)->create(['requested_date' => today()->addDay(), 'service_level' => MerchandiseRequestServiceLevel::STANDARD_24H]);
+        $urgent = MerchandiseRequest::factory()->for($client)->create(['requested_date' => today()->addDays(4), 'service_level' => MerchandiseRequestServiceLevel::SAME_DAY]);
+        foreach ([$near, $urgent] as $entry) {
+            $entry->lines()->save($records['LOTE-NUEVO']['line']->replicate());
+        }
+
+        $scope = $client->id.':'.$warehouse->id;
+        $this->actingAs($admin)->get(route('picking.index', ['scope' => $scope, 'stage' => 'pending']))
+            ->assertOk()->assertSeeInOrder([$urgent->referenceCode(), $near->referenceCode(), $order->referenceCode()]);
+        $ungranted = User::factory()->withRole($admin->role)->create();
+        $this->actingAs($ungranted)->get(route('picking.index', ['scope' => $scope]))->assertNotFound();
+        $this->postJson(route('picking.store'), [
+            'order_id' => $order->id, 'warehouse_id' => $warehouse->id,
+            'operator_id' => $operator->id, 'operation_key' => (string) Str::uuid(),
+        ])->assertNotFound();
+        $this->assertDatabaseCount('guided_pickings', 0);
+    }
 
     public function test_order_is_picked_on_the_pda_and_handed_off_with_shortages_without_stock_movements(): void
     {
@@ -44,6 +73,17 @@ class GuidedPickingTest extends TestCase
             ->assertUnprocessable();
         $run = GuidedPickingRun::query()->sole();
         $task = $run->task;
+        $second = User::factory()->withRole($operator->role)->create();
+        OperationalTaskScope::query()->create($scope + ['user_id' => $second->id, 'enabled' => true]);
+        $this->get(route('picking.index', ['stage' => 'working']))->assertOk()->assertSee('Reasignar preparación');
+        foreach ([$second->id, $operator->id] as $operatorId) {
+            $this->post(route('picking.manage', $run), [
+                'action' => 'reassign', 'operator_id' => $operatorId, 'reason' => 'Relevo de prueba',
+                'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($operatorId, $task->fresh()->assignee_id);
+            $this->post(route('picking.store'), $parameters)->assertRedirect()->assertSessionHasNoErrors();
+        }
         $steps = $task->steps()->orderBy('position')->get();
         $planned = $run->lines()->orderBy('id')->get();
         $this->assertSame(['LOTE-P', 'LOTE-K', 'LOTE-PRIMERO', 'LOTE-NUEVO', null], $planned
@@ -102,6 +142,8 @@ class GuidedPickingTest extends TestCase
             }
             $request = $payload($input + ['action' => 'confirm_step', 'observations' => $observations]);
             if ($index === 0) {
+                $this->postJson($route, array_replace($request, ['observations' => ['quantity_units' => 0, 'shortage' => 'Palé no localizado']]))
+                    ->assertUnprocessable();
                 $this->postJson($route, array_replace($request, ['observations' => ['location' => 'OTRA'] + $observations]))
                     ->assertUnprocessable();
                 $this->assertNotSame(OperationalTaskStep::CONFIRMED, $step->fresh()->status);
@@ -188,6 +230,79 @@ class GuidedPickingTest extends TestCase
         $this->patchJson(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
             ->assertUnprocessable()->assertJsonValidationErrors('status');
 
+        $this->assertDatabaseCount('guided_picking_shortages', 2);
+        $this->assertDatabaseHas('guided_picking_shortages', [
+            'location_id' => $records['LOTE-NUEVO']['location']->id, 'missing_units' => 3,
+            'confirmed_by' => $operator->id, 'reason' => 'Solo cinco unidades encontradas',
+        ]);
+        $this->assertDatabaseHas('guided_picking_shortages', ['location_id' => null, 'missing_units' => 6]);
+        $this->actingAs($admin)->get(route('picking.index', ['stage' => 'incident']))
+            ->assertOk()->assertSee('9 pendientes')->assertSee('Disponible para packing');
+        $this->get(route('picking.index', ['stage' => 'prepared']))->assertOk()->assertDontSee($order->referenceCode());
+
+        $continue = ['action' => 'continue', 'operator_id' => $operator->id,
+            'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid()];
+        $this->postJson(route('picking.manage', $run), $continue)->assertUnprocessable();
+        $this->assertEquals($startingHeld, StockReservation::query()->sum('remaining_units'));
+        $this->assertDatabaseHas('guided_picking_shortages', ['missing_units' => 3, 'released_units' => 0]);
+
+        [$late, $early] = GuidedPickingFixture::alternatives($records['LOTE-NUEVO']['stock']);
+        $this->get(route('picking.index', ['stage' => 'incident', 'proposal' => $run->id]))
+            ->assertOk()->assertSeeInOrder(['ALT-PREFERENTE', 'ALT-TARDIO']);
+        $this->post(route('picking.manage', $run), $continue)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('picking.manage', $run), $continue)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson(route('picking.manage', $run), array_replace($continue, ['operation_key' => (string) Str::uuid()]))->assertConflict();
+        $round = GuidedPickingRun::query()->where('continued_from_id', $run->id)->sole();
+        $this->assertSame($handoff, app(GuidedPicking::class)->handoff($order->id, $warehouse->id, $run->preparation_uuid));
+        $this->assertDatabaseHas('guided_picking_shortages', ['missing_units' => 3, 'released_units' => 3]);
+        $this->assertSame(5, app(StockAvailability::class)->eligibleUnits($records['LOTE-NUEVO']['stock']->fresh()));
+        $this->assertEquals($startingHeld + 6, StockReservation::query()->sum('remaining_units'));
+        $this->assertEquals($startingStock + 12, StockPallet::query()->sum('quantity_units'));
+        $this->assertSame([$early->id, $late->id], $round->lines()->orderBy('id')->pluck('stock_pallet_id')->all());
+        $this->assertSame([4, 5], $round->lines()->orderBy('id')->pluck('planned_units')->all());
+
+        $login();
+        $next = $round->task;
+        $nextRoute = route('pda.tasks.command', $next);
+        $nextPayload = fn (array $body = []) => $body + ['operation_key' => (string) Str::uuid(), 'version' => $next->fresh()->version];
+        $nextAssignment = $this->postJson(route('pda.tasks.acquire', $next), $nextPayload())->assertOk()->json('assignment.id');
+        $this->postJson($nextRoute, $nextPayload(['action' => 'start', 'assignment_id' => $nextAssignment]))->assertOk();
+        foreach ($round->lines()->with('step')->orderBy('id')->get() as $line) {
+            $input = ['step_id' => $line->step->id, 'assignment_id' => $nextAssignment];
+            $this->postJson($nextRoute, $nextPayload($input + ['action' => 'start_step']))->assertOk();
+            $this->postJson($nextRoute, $nextPayload($input + ['action' => 'confirm_step', 'observations' => [
+                'quantity_units' => $line->planned_units, 'location' => $line->plan['location'],
+                'article' => $line->plan['sku'], 'lot' => $line->plan['lot'],
+            ]]))->assertOk();
+        }
+        $this->postJson($nextRoute, $nextPayload(['action' => 'close', 'assignment_id' => $nextAssignment]))->assertOk();
+        $secondHandoff = app(GuidedPicking::class)->handoff($order->id, $warehouse->id, $round->preparation_uuid);
+        $this->assertSame(9, array_sum($secondHandoff['quantities']));
+        $this->assertSame([], $secondHandoff['pending']);
+        $this->assertDatabaseCount('guided_picking_shortages', 2);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->actingAs($admin)->get(route('picking.index', ['stage' => 'prepared']))->assertOk()
+            ->assertSee($order->referenceCode())->assertSee('Tanda anterior');
+
+        $this->assertNotSame($run->preparation_uuid, $round->preparation_uuid);
+        $this->assertDatabaseCount('packing_jobs', 2);
+        $this->assertDatabaseCount('goods_dispatches', 1);
+        $this->get(route('picking.index', ['stage' => 'prepared']))->assertOk()
+            ->assertSee(route('picking.pack', $run))->assertSee(route('picking.pack', $round));
+        $this->post(route('picking.pack', $run))->assertRedirect(route('packing.show', $job->id));
+        $secondJob = DB::table('packing_jobs')->where('preparation_key', $round->preparation_uuid)->sole();
+        $this->assertSame([$records['LOTE-NUEVO']['line']->id => 9], array_column(json_decode($secondJob->lines, true), 'quantity', 'line_id'));
+        $this->assertSame($handoff['quantities'], array_column(json_decode(DB::table('packing_jobs')->find($job->id)->lines, true), 'quantity', 'line_id'));
+        $this->post(route('picking.pack', $round))->assertRedirect(route('packing.show', $secondJob->id));
+        $this->actingAs($operator)->post(route('packing.add', $secondJob->id), $box + [
+            'operation_key' => (string) Str::uuid(), 'contents' => $secondHandoff['quantities'],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $advanceSecond = route('packing.advance', $secondJob->id);
+        $this->post($advanceSecond, ['action' => 'confirm'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($advanceSecond, ['action' => 'handoff'])->assertConflict();
+        $this->assertNull($round->fresh()->goods_dispatch_id);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
         $service = DispatchTransportService::query()->create($scope + [
             'mode' => 'subcontracted', 'carrier_name' => 'Agencia ficticia', 'carrier_tax_id' => 'LAB-ID',
             'service' => 'Regional', 'zone' => 'Muelle de ensayo', 'timezone' => 'Europe/Madrid',
@@ -211,9 +326,37 @@ class GuidedPickingTest extends TestCase
         $this->actingAs($admin)->post($depart)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($depart)->assertRedirect()->assertSessionHasNoErrors();
 
-        $this->assertEquals($startingStock - 126, StockPallet::query()->sum('quantity_units'));
+        $this->assertEquals($startingStock + 12 - 126, StockPallet::query()->sum('quantity_units'));
         $this->assertSame(-126, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
         $this->assertSame(4, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
         $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $order->fresh()->status);
+
+        $this->assertEquals(9, StockReservation::query()->sum('remaining_units'));
+        $this->actingAs($operator)->post($advanceSecond, ['action' => 'handoff'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($advanceSecond, ['action' => 'handoff'])->assertRedirect()->assertSessionHasNoErrors();
+        $finalDispatch = GoodsDispatch::query()->findOrFail($round->fresh()->goods_dispatch_id);
+        $this->assertNotSame($dispatch->id, $finalDispatch->id);
+        $this->assertSame(2, $finalDispatch->shipment_sequence);
+        $this->assertSame(9, $finalDispatch->loadedUnitsCount());
+        $this->assertEquals($startingStock + 12 - 126, StockPallet::query()->sum('quantity_units'));
+        $this->assertSame(-126, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
+
+        $secondManifest = DispatchManifest::query()->create($scope + [
+            'transport_service_id' => $service->id, 'departure_date' => '2026-12-29',
+            'cutoff_at' => $service->cutoffFor('2026-12-29'), 'vehicle_type' => 'rigid',
+            'vehicle_plate' => 'LAB-CONJUNTO-B', 'created_by' => $admin->id,
+        ]);
+        $manifests->assign($secondManifest, $finalDispatch->id, $admin);
+        $package = $secondManifest->units()->sole();
+        $this->assertSame(9, $package->quantity_units);
+        $manifests->scan($secondManifest, $package->code, $operator, PdaDevice::query()->sole());
+        $manifests->sign($secondManifest, 'Firma segunda tanda', $operator, 'pda');
+        $departSecond = route('dispatch-manifests.depart', [$secondManifest, $finalDispatch]);
+        $this->actingAs($admin)->post($departSecond)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($departSecond)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEquals($startingStock + 12 - 135, StockPallet::query()->sum('quantity_units'));
+        $this->assertEquals(0, StockReservation::query()->sum('remaining_units'));
+        $this->assertSame(-135, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
+        $this->assertSame(6, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
     }
 }

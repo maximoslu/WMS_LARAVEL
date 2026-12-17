@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\GuidedPickingRun;
 use App\Models\User;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 $root = dirname(__DIR__, 2);
 if (getenv('APP_ENV') !== 'testing' || getenv('DB_CONNECTION') !== 'mysql'
@@ -17,12 +19,18 @@ $app = require $root.'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 config(['wms.picking_laboratory' => true]);
 [, $actor, $order, $warehouse, $operator, $key] = $argv;
+$previous = isset($argv[6]) ? GuidedPickingRun::query()->findOrFail($argv[6]) : null;
 
 try {
-    app(GuidedPicking::class)->create(User::query()->findOrFail($actor), (int) $order, (int) $warehouse, (int) $operator, $key);
+    app(GuidedPicking::class)->create(User::query()->findOrFail($actor), (int) $order, (int) $warehouse, (int) $operator, $key, $previous);
     echo 'second-plan';
 } catch (ValidationException $exception) {
     if (! isset($exception->errors()['request'])) {
+        throw $exception;
+    }
+    echo 'already-planned';
+} catch (HttpException $exception) {
+    if ($previous === null || $exception->getStatusCode() !== 409) {
         throw $exception;
     }
     echo 'already-planned';

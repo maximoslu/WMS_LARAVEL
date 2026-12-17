@@ -398,7 +398,7 @@ final class TaskCommands
             abort_unless($validateConfirmation !== null && $evidenceId === null
                 && ($step->kind === 'check' || $step->status === OperationalTask::IN_PROGRESS), 409, 'Inicia y confirma el paso desde la PDA.');
             $this->origins->validateStep($origin, $task, $step);
-            $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations);
+            $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations, $actor);
             $this->confirmStep($step, $actor, ['type' => 'picking', 'id' => $confirmation['picking_line_id']]);
         } else {
             if ($isPutaway) {

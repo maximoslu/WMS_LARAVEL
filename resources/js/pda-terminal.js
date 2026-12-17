@@ -268,7 +268,9 @@ function setupTerminal(root) {
         } else if (current && task.status === 'paused') {
             primaryAction = ['resume', 'Reanudar'];
         } else if (current && running && !step) {
-            primaryAction = ['close', task.source_type === 'picking' ? 'Entregar a packing' : 'Cerrar tarea'];
+            const label = task.source_type !== 'picking' ? 'Cerrar tarea'
+                : activeTask.picking_has_cargo ? 'Entregar a packing' : 'Cerrar con faltantes';
+            primaryAction = ['close', label];
         } else if (current && running && step.kind === 'physical' && step.status === 'pending' && !step.putaway) {
             primaryAction = ['start_step', 'Iniciar paso'];
         }
@@ -631,8 +633,8 @@ function setupTerminal(root) {
         }
         try {
             const observations = {};
-            if (quantity > 0) {
-                for (const input of pickingInputs) {
+            if (activeTask.step.picking.booked) {
+                for (const input of quantity === 0 ? pickingInputs.slice(0, 1) : pickingInputs) {
                     if (input.closest('label').hidden || !input.value.trim()) continue;
                     const scan = confirmationInput(input.value.trim(), decodeBarcode);
                     Object.assign(observations, scan.observations);
@@ -641,6 +643,11 @@ function setupTerminal(root) {
                 }
                 const serials = node('picking-serials').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
                 if (serials.length) observations.serials = serials;
+            }
+            if (activeTask.step.picking.booked && !observations.location) {
+                text('picking-message', 'Lee el código de ubicación.');
+                node('picking-location').focus();
+                return;
             }
             if (shortage) observations.shortage = shortage;
             command('confirm_step', {step_id: activeTask.step.id, observations: {...observations, quantity_units: quantity}});

@@ -2,9 +2,12 @@
 
 namespace App\Services\Stock;
 
+use App\Enums\MerchandiseRequestServiceLevel;
+use App\Enums\StockRotationPolicy;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingLine;
 use App\Models\GuidedPickingRun;
+use App\Models\Location;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
@@ -64,36 +67,68 @@ final class GuidedPicking
         }
     }
 
-    public function create(User $actor, int $orderId, int $warehouseId, int $operatorId, string $key): GuidedPickingRun
+    public static function priority(MerchandiseRequest $order): string
+    {
+        return $order->service_level === MerchandiseRequestServiceLevel::SAME_DAY || $order->requested_date?->isToday()
+            || ($order->requested_date && $order->requested_date->lt(today())) ? 'urgent' : 'normal';
+    }
+
+    public function create(User $actor, int $orderId, int $warehouseId, int $operatorId, string $key, ?GuidedPickingRun $from = null): GuidedPickingRun
     {
         abort_unless(self::enabled(), 404);
 
-        return DB::transaction(function () use ($actor, $orderId, $warehouseId, $operatorId, $key): GuidedPickingRun {
+        return DB::transaction(function () use ($actor, $orderId, $warehouseId, $operatorId, $key, $from): GuidedPickingRun {
             $order = MerchandiseRequest::query()->with('client')->lockForUpdate()->findOrFail($orderId);
             abort_unless($this->access->allows($actor, $order->client_id, $warehouseId, lock: true), 404);
             $previous = GuidedPickingRun::query()->with('task')->where('preparation_uuid', strtolower($key))->first();
             if ($previous) {
                 abort_unless((int) $previous->merchandise_request_id === $orderId
                     && (int) $previous->task->warehouse_id === $warehouseId
-                    && (int) $previous->task->assignee_id === $operatorId
+                    && $previous->continued_from_id === $from?->id
+                    && (int) $previous->task->events()->where('action', 'assign')->oldest('id')->value('new_assignee_id') === $operatorId
                     && (int) $previous->task->created_by === (int) $actor->id, 409);
 
                 return $previous;
             }
 
-            self::assertOrderEditable($orderId);
+            if ($from === null) {
+                self::assertOrderEditable($orderId);
+            }
+            $states = $from ? [...self::pendingStates(), MerchandiseRequest::STATUS_PARTIALLY_FULFILLED] : self::pendingStates();
             abort_unless($order->client->stock_reservations_enabled_at !== null && ! $order->client->allowsUnitStockDeficit()
-                && in_array($order->status, self::pendingStates(), true)
-                && ! $order->goodsDispatches()->where('status', '<>', GoodsDispatch::STATUS_CANCELLED)->exists(),
+                && in_array($order->status, $states, true) && $order->remainder_closed_at === null
+                && ($from || ! $order->goodsDispatches()->where('status', '<>', GoodsDispatch::STATUS_CANCELLED)->exists()),
                 409, 'El pedido no está disponible para preparación guiada en este laboratorio.');
-            $plans = $this->plan($order, $warehouseId);
-            abort_if($plans->isEmpty(), 422, 'El pedido no tiene cantidades preparables.');
+            $latest = GuidedPickingRun::query()->where('merchandise_request_id', $orderId)
+                ->whereNull('cancelled_at')->latest('id')->lockForUpdate()->first();
+            abort_unless($latest?->id === $from?->id, 409, 'Actualiza el pedido y revisa la última preparación.');
+            $remaining = $latest?->handoff['pending'] ?? [];
+            abort_if($latest && (! $latest->handed_off_at || $remaining === []
+                || (int) $latest->task->warehouse_id !== $warehouseId), 409, 'La preparación debe estar cerrada con saldo pendiente en la misma nave.');
+            $history = $latest ? $this->history($orderId) : collect();
+            $replan = app(GuidedPickingReplan::class);
+            if ($latest) {
+                $replan->protectAndRelease($order, $latest, $history, $actor);
+            }
+            $plans = $this->plan($order, $warehouseId, $latest ? $remaining : null, $history);
+            $alternatives = $latest ? $replan->reserveAlternatives($order, $latest, $plans, $actor) : [];
+            if ($alternatives !== []) {
+                $plans = $this->plan($order, $warehouseId, $remaining, $history);
+                foreach ($alternatives as $hold => $quantity) {
+                    if ($plans->where('stock_reservation_id', $hold)->sum('planned_units') !== $quantity) {
+                        $this->invalid('La composición de la partida alternativa cambió. Vuelve a consultar la propuesta.');
+                    }
+                }
+            }
+            if ($plans->isEmpty() || ($latest && $plans->every(fn (array $plan) => $plan['stock_reservation_id'] === null))) {
+                $this->invalid('Todavía no hay una partida apta para continuar. El saldo pendiente se conserva.');
+            }
 
             $commands = app(TaskCommands::class);
             $created = $commands->create($actor, [
                 'client_id' => $order->client_id, 'warehouse_id' => $warehouseId,
                 'kind' => 'preparacion', 'source_type' => self::SOURCE, 'source_id' => $orderId,
-                'occurrence' => strtolower($key), 'priority' => 'normal', 'operation_key' => $key,
+                'occurrence' => strtolower($key), 'priority' => self::priority($order), 'operation_key' => $key,
                 'steps' => $plans->map(fn (array $plan) => [
                     'kind' => $plan['stock_reservation_id'] === null ? 'check' : 'physical',
                     'source_ref' => $plan['merchandise_request_line_id'], 'required' => true,
@@ -106,6 +141,7 @@ final class GuidedPicking
             $task = OperationalTask::query()->with('steps')->findOrFail($created['task_id']);
             $run = GuidedPickingRun::query()->create([
                 'merchandise_request_id' => $orderId, 'operational_task_id' => $task->id, 'preparation_uuid' => strtolower($key),
+                'continued_from_id' => $latest?->id,
             ]);
             $steps = $task->steps->sortBy('position')->values();
             foreach ($plans as $index => $plan) {
@@ -121,10 +157,19 @@ final class GuidedPicking
         }, 3);
     }
 
-    private function plan(MerchandiseRequest $order, int $warehouse): Collection
+    public function history(int $orderId): Collection
     {
+        return GuidedPickingLine::query()->whereHas('picking', fn ($query) => $query
+            ->where('merchandise_request_id', $orderId)->whereNotNull('handed_off_at')->whereNull('cancelled_at'))->get();
+    }
+
+    private function plan(MerchandiseRequest $order, int $warehouse, ?array $pending, Collection $history): Collection
+    {
+        $pickedByReservation = $history->where('picked_units', '>', 0)->groupBy('stock_reservation_id');
+        $preservedHolds = $history->pluck('stock_reservation_id')->filter()->unique()->values();
+        $usable = fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now())->orWhereIn('id', $preservedHolds);
         $reserved = StockReservation::query()->active()->where('merchandise_request_id', $order->id)
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderBy('id')->get();
+            ->where($usable)->orderBy('id')->get();
         $batches = StockPallet::query()->with(['item', 'location.warehouse'])->where('client_id', $order->client_id)
             ->whereHas('location', fn ($query) => $query->where('warehouse_id', $warehouse)->where('active', true))
             ->whereNotIn('location_id', DB::table('pilot_location_write_guards')->select('location_id'))
@@ -132,17 +177,26 @@ final class GuidedPicking
         $units = LogisticUnit::query()->inStock()->where('client_id', $order->client_id)
             ->whereKey($reserved->pluck('logistic_unit_id')->filter())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $reserved = StockReservation::query()->active()->whereKey($reserved->modelKeys())
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where($usable)->orderBy('id')->lockForUpdate()->get();
+        $stepClaims = GuidedPickingLine::query()->whereIn('stock_pallet_id', $batches->keys())
+            ->where(fn ($query) => $query->whereNull('picked_units')->orWhere('picked_units', '>', 0))
             ->orderBy('id')->lockForUpdate()->get();
-        $claimedPeaks = GuidedPickingLine::query()->whereIn('stock_pallet_id', $batches->keys())
-            ->whereHas('picking', fn ($query) => $query->whereNull('cancelled_at'))
-            ->get()->groupBy('stock_pallet_id')->map(fn ($rows) => $rows
-            ->flatMap(fn ($row) => $row->plan['peak_slots'] ?? [])->all())->all();
+        // A newly committed line must count even if the consistent read predates its preparation.
+        $cancelled = GuidedPickingRun::query()->whereKey($stepClaims->pluck('guided_picking_id')->unique())
+            ->whereNotNull('cancelled_at')->pluck('id');
+        $claimedPeaks = $stepClaims->whereNotIn('guided_picking_id', $cancelled)->groupBy('stock_pallet_id')->map(fn ($rows) => $rows
+            ->flatMap(fn ($row) => $row->picked_units === null ? $row->plan['peak_slots']
+                : array_slice($row->plan['peak_slots'], 0, intdiv($row->picked_units, $row->plan['size'])))->all())->all();
         $plans = collect();
-        $rotation = $order->client->stock_rotation_policy;
+        $rotation = $order->client->stock_rotation_policy ?? StockRotationPolicy::Fifo;
+        $disputed = DB::table('guided_picking_shortages')->where('order_id', $order->id)
+            ->whereNotNull('stock_pallet_id')->whereNull('reconciled_at')->get(['order_line_id', 'stock_pallet_id'])->groupBy('order_line_id');
 
         foreach ($order->lines()->with('item')->orderBy('id')->get() as $line) {
-            $remaining = $line->requestedUnitsTotal();
+            $remaining = $pending === null ? $line->requestedUnitsTotal() : ($pending[$line->id] ?? 0);
+            if ($remaining <= 0) {
+                continue;
+            }
             $size = match ($line->lineType()) {
                 WmsLineType::PALLET => (int) $line->units_per_pallet,
                 WmsLineType::PEAK => (int) $line->units_per_peak,
@@ -155,7 +209,8 @@ final class GuidedPicking
             ];
             $lineHolds = $reserved->where('merchandise_request_line_id', $line->id)
                 ->filter(fn ($hold) => $batches->has($hold->stock_pallet_id))
-                ->sortBy(fn ($hold) => [$rotation?->priority($batches[$hold->stock_pallet_id]) ?? [(int) $hold->stock_pallet_id], $hold->id]);
+                ->reject(fn ($hold) => $disputed->get($line->id, collect())->contains('stock_pallet_id', $hold->stock_pallet_id))
+                ->sortBy(fn ($hold) => [$rotation->priority($batches[$hold->stock_pallet_id]), $hold->id]);
 
             foreach ($lineHolds as $hold) {
                 if ($remaining <= 0 || $size <= 0) {
@@ -172,7 +227,10 @@ final class GuidedPicking
                 if ($hold->logistic_unit_id !== null && (! $unit || (int) $unit->stock_pallet_id !== (int) $batch->id)) {
                     continue;
                 }
-                $quantity = intdiv(min($remaining, $hold->remaining_units), $size) * $size;
+                $alreadyPicked = $pickedByReservation->get($hold->id, collect());
+                $quantity = intdiv(min($remaining, max(0, $hold->remaining_units - $alreadyPicked->sum('picked_units'))), $size) * $size;
+                $pickedSerials = $alreadyPicked->flatMap(fn ($row) => $row->observation['serials'] ?? [])->all();
+                $serials = array_values(array_diff($hold->serials ?? [], $pickedSerials));
                 $composition = StockPhysicalComposition::fromStockPallet($batch);
                 $peakSlots = [];
                 if ($line->isPalletLine()) {
@@ -190,7 +248,7 @@ final class GuidedPicking
                     $quantity = count($peakSlots) * $size;
                 }
                 if ($quantity < 1 || ($unit && $unit->quantity() !== $quantity)
-                    || ($batch->serial_tracked && count($hold->serials ?? []) !== $quantity)) {
+                    || ($batch->serial_tracked && count($serials) !== $quantity)) {
                     continue;
                 }
 
@@ -202,7 +260,7 @@ final class GuidedPicking
                         'location_id' => $batch->location_id, 'location' => $batch->location->code,
                         'location_label' => $batch->fullLocationLabel(), 'lot' => $batch->lot,
                         'logistic_unit_id' => $unit?->id, 'logistic_unit' => $unit?->code,
-                        'serials' => $hold->serials ?? [], 'peak_slots' => $peakSlots,
+                        'serials' => $serials, 'peak_slots' => $peakSlots,
                     ],
                 ]);
                 $remaining -= $quantity;
@@ -225,7 +283,7 @@ final class GuidedPicking
             ->firstOrFail();
     }
 
-    public function confirm(OperationalTask $task, OperationalTaskStep $step, array $observation): array
+    public function confirm(OperationalTask $task, OperationalTaskStep $step, array $observation, User $actor): array
     {
         $line = $this->step($task, $step);
         $plan = $line->plan;
@@ -237,6 +295,13 @@ final class GuidedPicking
                 || ($plan['logistic_unit'] && $quantity !== $line->planned_units)));
         if ($invalid) {
             $this->invalid('Indica una cantidad válida y un motivo para el faltante. Las matrículas reservadas se preparan completas.');
+        }
+
+        if ($quantity === 0 && $line->stock_reservation_id !== null
+            && (($observation['location'] ?? null) !== $plan['location']
+                || ! Location::query()->whereKey($plan['location_id'])->where('warehouse_id', $task->warehouse_id)
+                    ->where('code', $plan['location'])->where('active', true)->sharedLock()->first())) {
+            $this->invalid('Lee la ubicación donde comprobaste el faltante.');
         }
 
         if ($quantity > 0) {
@@ -258,6 +323,16 @@ final class GuidedPicking
         }
 
         $line->update(['picked_units' => $quantity, 'observation' => $observation]);
+        if ($quantity < $line->planned_units) {
+            DB::table('guided_picking_shortages')->insert([
+                'guided_picking_line_id' => $line->id, 'reference' => 'PICK-SHORT-'.$line->id,
+                'client_id' => $task->client_id, 'warehouse_id' => $task->warehouse_id, 'order_id' => $task->source_id,
+                'order_line_id' => $line->merchandise_request_line_id, 'item_id' => $plan['item_id'],
+                'location_id' => $plan['location_id'] ?? null, 'stock_pallet_id' => $line->stock_pallet_id,
+                'missing_units' => $line->planned_units - $quantity, 'reason' => $reason,
+                'confirmed_by' => $actor->id, 'created_at' => now(),
+            ]);
+        }
 
         return ['mode' => 'picking', 'picking_line_id' => $line->id, 'quantity_units' => $quantity,
             'pending_units' => $line->planned_units - $quantity];
@@ -276,7 +351,7 @@ final class GuidedPicking
             && $batch->location?->active && (int) $batch->location->warehouse_id === (int) $task->warehouse_id
             && $batch->location->code === $plan['location'] && $hold->remaining_units >= $quantity
             && $this->availability->eligibleUnits($batch) >= $quantity
-            && ($hold->serials ?? []) === $plan['serials']
+            && array_diff($plan['serials'], $hold->serials ?? []) === []
             && $hold->logistic_unit_id === $plan['logistic_unit_id'], 409, 'La partida o su reserva cambió. Comprueba el faltante antes de continuar.');
         $batch->assertOutsideReceiptQuarantine('observations');
         abort_if(DB::table('pilot_location_write_guards')->where('location_id', $batch->location_id)->sharedLock()->first(), 409,

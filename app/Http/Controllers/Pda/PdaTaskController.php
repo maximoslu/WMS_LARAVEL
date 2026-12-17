@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
+use App\Models\GuidedPickingLine;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
@@ -92,6 +93,9 @@ class PdaTaskController extends Controller
             'confirmed' => $record->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
             'total' => $record->steps->count(),
             'physical_uncertain' => $step?->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS,
+            'picking_has_cargo' => $step === null && $record->source_type === GuidedPicking::SOURCE
+                ? GuidedPickingLine::query()->whereHas('picking', fn ($query) => $query->where('operational_task_id', $record->id))
+                    ->where('picked_units', '>', 0)->exists() : null,
             'closure_outcome' => $closedPutaway ? $record->events()->where('action', 'close_putaway')->latest('id')->first()?->result['closure'] : null,
         ]);
     }
