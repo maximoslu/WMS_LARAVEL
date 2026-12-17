@@ -173,3 +173,20 @@ Cliente Ficticio Retorno, expediente DEV-1, referencia RMA-MIXTO-U07 y SAL-00000
 | U07.6 | Historial, comunicaciones visibles según ámbito, decisión de cliente por contrato y enlaces a pedido y albaranes. Hilo 6 verificó la consulta y recibió los contratos de alta y respuesta para su interfaz. |
 
 El caso cubre AC16 en laboratorio. El ensayo físico de Almacén y la integración autorizada conservan su propio control.
+
+17/12/2026 16:32 Madrid
+
+### Cierre de laboratorio y relevo para integración
+
+Administración / TRABAJO, Hilo 5. GPT-6.2-sol con razonamiento alto. Worktree aislado de C:/DEV/WMS_LARAVEL_PORTATIL/.git. Base 114190dfd3b0d87704d0d31ac78642b36e59b7ba, alta probada 138cf5e y código funcional f42e340127128ff42019d7db55aeb8c9f2d93590.
+
+- SQLite Laravel completo 1.255 pruebas y 10.786 aserciones en cuatro bloques sin solapamiento. Foco final 8 pruebas y 141 aserciones. Vite 80 módulos, Pint de PHP tocado y diff conformes.
+- MySQL 8.4.13 aislado. Alta inicial 3/23. Foco final de devoluciones, portal y cuarentena 18 pruebas y 430 aserciones. Código final, 3 carreras y 17 aserciones en reintento de decisión, dos expedientes sobre una expedición y dos solicitudes del portal por el mismo cupo. Ensayos directos con 10 comprobaciones de devolución mixta y 10 de reconteo obsoleto sobre fuente sintética. Migración limpia aplicada. El primer foco detectó un valor nulo para palés completos en líneas de unidades sueltas. Se corrigió a cero y se repitieron los controles.
+- Hilo 1 verificó también f42e340 en su MySQL con PICK-SHORT-9 real de PDA, cinco unidades en B-07. Un recuento sobre la partida y ubicación exactas, cero duplicados al reintentar y cero movimientos. La fila sin ubicación permanece sin recuento automático. Hilo 6 recibió la clave de alta en 138cf5e y la respuesta autenticada en f42e340. El archivado de evidencia de inspección permanece interno. Hilo 3 recibió ambos contratos, código y capturas.
+- GitHub main 5f85a0a y Forge 85939083 según el último relevo acreditado. Acceso directo a Forge redirigido a autenticación. La publicación se limitó a codex/ubika-u07-inventarios-hilo5. Principal de TRABAJO 39d4212 con seis cambios versionados ajenos y otros pendientes preservados. CASA sin verificación directa. Solo en TRABAJO quedan ignorados los logs, arneses y el SQLite ficticio de capturas bajo storage/logs.
+
+> DEC-001. Identifica CASA por D:\dev\WMS_LARAVEL y TRABAJO por C:\DEV\WMS_LARAVEL_PORTATIL. En un checkout aislado, confirma el origen. Lee AGENTS.md, SESSION_LOG.md, el plan, la memoria y ambos relevos. Preserva pendientes, actualiza referencias y coteja la base publicada, GitHub y Forge. Comprueba el entorno aislado antes de probar.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Registra avances, archivos, decisiones, pruebas, pendientes y primera acción en resumen compartido, SESSION_LOG.md, memoria e informe. Publica controles seguros en la rama antes de pruebas prolongadas. Ante interrupción, detén cambios en punto seguro, documenta Git y la ruta exacta de lo local, conserva trabajos ajenos y deja un prompt autónomo con verificación y relevo. Mantén fuera de main y Forge los cambios de laboratorio hasta el siguiente encargo.
+>
+> Primera acción de CASA. Recupera el SHA final de Hilo 5, coteja la revisión U08 que conecta el alta y respuesta, y verifica la candidata del Hilo 3 sin duplicar ancestros. Con Almacén, ensaya una devolución mixta con etiqueta y lector físicos. Verifica un único ingreso por línea, evidencia privada y liberación con delta cero. Conserva explícitamente pendientes las diferencias de matrículas activas y las devoluciones sin origen fiable.

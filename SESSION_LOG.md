@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · U07 · Cierre funcional de laboratorio · HILO 5
+
+Administración / TRABAJO. Alta y respuesta de cliente en ClientReturns, cupo e idempotencia, recepción parcial, separación por destino, evidencia privada, cuarentena y cierre con retención activa. Chrome 8 expedidas, 6 esperadas, 5 recibidas, 2 disponibles y 3 retenidas. SQLite 1.255/10.786, MySQL focal 18/430, 3 carreras/17 y comprobaciones de retorno mixto y falta repetida. Hilo 1 confirmó generación idempotente desde su PDA. Hilos 3 y 6 recibieron contratos. Pendientes ensayo físico e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
 ## 17/12/2026 · U07/U08 · Consulta de devoluciones cruzada
 
 GitHub U08 4ca2e22 incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados, comunicación visible y 404 entre clientes. Alta desde portal pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
