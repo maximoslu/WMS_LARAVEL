@@ -51,3 +51,5 @@ DEC-001. Desde CASA, identificar checkout y preservar pendientes antes de recupe
 ## Continuación operativa
 
 Base 1fcd6f5 publicada y cotejada en TRABAJO. Main 5f85a0a y Forge 85939083 por último relevo. Hilo 3 conserva el cruce de picking y packing en su rama. Se inicia el tramo propio de conciliación y reasignación, entregas asignadas al transportista y control de cortes. Se reutiliza el foco previo de U05.5. DEC-001/002/003. Siguiente paso: verificar la reasignación de una lectura previa y el acuse tras incidencia en laboratorio.
+
+El primer foco SQLite cubrió seis casos y 162 aserciones. La reasignación conserva las lecturas originales en auditoría, exige conciliarlas y reinicia el recuento en destino. El transportista autorizado ve únicamente las expediciones asignadas y registra incidencias y firma tras la salida. Pendientes las pruebas de cierre, capturas y cotejo final de Forge.
