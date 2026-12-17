@@ -7799,3 +7799,7 @@ Agenda semanal y avisos sin leer conservados. Regresión dirigida 5/14, MySQL 3/
 ## 17/12/2026 11:28 Madrid · Cierre U08 · Administración / TRABAJO
 
 U08.1 validada en laboratorio. Primer tramo de U08.2 entregado con destinatarios, documentos, avisos y alta manual reutilizada. Código de Hilo 6 858c7a768871b54be3e028a003070dd060323532. Suite final 1.239/10.491, fase específica 3/91 por motor, Vite 80 módulos, Pint de U08 y diff conformes. Forge 85939083 coincide con GitHub main 5f85a0a. Excel, devoluciones y U08.5 quedan abiertos. [Informe, capturas y próxima acción](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · Hilo 3 · Administración / TRABAJO · Candidata conjunta U05–U08
+
+La rama `codex/ubika-integracion-u05-u08-hilo3` integra las seis referencias fijadas. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Conecta un picking real de 126/135 con packing y manifiesto, descuenta una sola vez tras la firma y conserva los 9 pendientes. MySQL focal 15/431, migración 95 → 101 sin cambios a la partida histórica, Vite 81, Pint focal y nueve capturas Chrome. Pendientes y resultados finales en el [expediente de laboratorio](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance 29/91. Main `5f85a0a` / Forge `85939083`. La ventana de respaldo de las 20:30 fue cancelada. Primera acción para CASA: cotejar el SHA publicado y reproducir con datos sintéticos en un worktree según DEC-001/002/003.

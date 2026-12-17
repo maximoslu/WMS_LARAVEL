@@ -219,6 +219,25 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
+
+## Control vigente · 17/12/2026 · Integración U05–U08 en laboratorio
+
+**Avance formal 29/91 (31,87 %).** El registro de cierre precedente acredita U00, U01, U03 y U04, cuatro tareas de U02 y U05.1–U05.3. Esta candidata de laboratorio no añade cierres. La aceptación productiva de U02.5 y las validaciones físicas pendientes se conservan.
+
+| Alcance | Estado actual | Evidencia y límite |
+|---|---|---|
+| U05.1–U05.3 | Cerradas en el registro previo. Presentes en la candidata | Recepción, daños y cuarentena. |
+| U05.4–U05.5 | Construidas e integradas en laboratorio | Capacidad, cuarentena segregada, ubicación guiada y retirada técnica. Falta aceptación física y autorización de activación. |
+| U06.1–U06.3 | Construidas, integradas y validadas en laboratorio | Preparación con faltantes, packing y vínculo verificado con un albarán. |
+| U06.4 y U06.6 | Tramos integrados y validados en laboratorio | Servicios/cortes, manifiesto, lectura, firma y expedición. Configuración de transportistas, uso físico y comprobación productiva pendientes. |
+| U06.5 y U06.7 | Alcance parcial | Etiqueta interna y elementos de corte visibles. Conectores reales, seguimiento y alertas completas fuera de la demostración. |
+| U07.1–U07.2 | Construidas, integradas y validadas en laboratorio | Recuento ciego, segunda lectura, revisión, ajuste autorizado y programación ABC. |
+| U07.3–U07.6 | Pendientes | Calidad y devoluciones no forman parte del recorrido integrado. |
+| U08.1 | Construida, integrada y validada en laboratorio | Inicio con sesión de cliente y acceso a sus datos. |
+| U08.2 | Parcial e integrada en laboratorio | Agenda de destinatarios, consulta de avisos y recorridos existentes. Excel pendiente. |
+| U08.3–U08.6 | Pendientes | Devoluciones del cliente, atención y ampliación de permisos y módulos. |
+
+[Candidata, pruebas, recorrido y capturas del Hilo 3](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md).
 ## U05 · Recepción y ubicación guiadas
 
 **Resultado:** desde el aviso de llegada hasta la mercancía admitida en su hueco.

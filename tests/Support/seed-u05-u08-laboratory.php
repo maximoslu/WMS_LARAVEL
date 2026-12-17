@@ -53,6 +53,7 @@ if ($admin === null) {
         ]);
 
         [, , $origin, , , $putaway] = PutawayFixture::make('ubicacion-conjunto.test');
+        $origin->warehouse->update(['name' => 'Nave de recepción de ensayo']);
         OperationalTaskScope::query()->create([
             'client_id' => $origin->warehouse->client_id, 'warehouse_id' => $origin->warehouse_id,
             'user_id' => $admin->id, 'enabled' => true,
