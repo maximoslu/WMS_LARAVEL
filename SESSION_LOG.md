@@ -7713,3 +7713,8 @@ Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El termin
 - 16/12/2026 16:03 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 validada sobre árbol 6b4e2b9. SQLite general 1.217/9.825, foco 37/203 en cada motor, migraciones, Chrome, build, Pint y diff. Candidata original intacta. Pendiente ventana administrativa de Dirección y validación física de Almacén.
 
 - 16/12/2026 16:25 Madrid, HILO 3, Administración/TRABAJO. Validación administrativa sobre 83328ed, SQLite focal 36/190. Lista firmable y protocolo de release documentados. Rama conjunta de HILO 2 sin publicar al cotejar. Pendientes revisión integrada, CASA y evidencias físicas.
+
+
+## 17/12/2026 · U05.4 administrativa lista para ventana · Hilo 3
+
+Administración / TRABAJO. GO técnico administrativo sobre `codex/ubika-u05-4-release-hilo3`, pendiente de aprobación de Dirección. Desde `5102d43` solo se actualizan informe y continuidad. El código equivale a `83328ed`. GitHub main `5f85a0a` y Forge `85939083` cotejados directamente. La rama conjunta de Hilo 2 avanzó a `77c3b2b` solo en documentación y no se incorporó. Laravel SQLite 1.217 pruebas / 9.825 aserciones. MySQL 8.4.13 39 / 230 y carrera de última plaza conforme. Vite 80, Pint y diff conformes. Cero altas automáticas y ubicación histórica intacta al aplicar la única migración aditiva. Capturas administrativas reutilizadas desde `33436f6`. Avance formal 29/91. Primera acción para CASA: hacer fetch preservando sus pendientes, cotejar el SHA publicado y preparar junto a Almacén la firma y las mediciones. [Guía, aceptación y recuperación](docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md#candidata-administrativa-independiente--17122026).
