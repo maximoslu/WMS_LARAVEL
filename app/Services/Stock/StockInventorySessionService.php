@@ -47,6 +47,7 @@ class StockInventorySessionService
         return StockInventorySession::query()
             ->with(['client', 'starter'])
             ->where('client_id', $clientId)
+            ->where('mode', StockInventorySession::MODE_VERIFICATION)
             ->where('status', StockInventorySession::STATUS_IN_PROGRESS)
             ->first();
     }
@@ -61,6 +62,7 @@ class StockInventorySessionService
         return StockInventorySession::query()
             ->with(['client', 'starter', 'completer'])
             ->where('client_id', $clientId)
+            ->where('mode', StockInventorySession::MODE_VERIFICATION)
             ->where('status', StockInventorySession::STATUS_COMPLETED)
             ->latest('completed_at')
             ->limit(20)
@@ -134,6 +136,7 @@ class StockInventorySessionService
 
             if (StockInventorySession::query()
                 ->where('client_id', $client->id)
+                ->where('mode', StockInventorySession::MODE_VERIFICATION)
                 ->where('status', StockInventorySession::STATUS_IN_PROGRESS)
                 ->exists()) {
                 throw ValidationException::withMessages([

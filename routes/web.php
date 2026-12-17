@@ -31,6 +31,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
+use App\Http\Controllers\PdaInventoryCountController;
 use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PutawayPilotController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockImportController;
 use App\Http\Controllers\StockInventoryController;
+use App\Http\Controllers\StockInventoryCountController;
 use App\Http\Controllers\StockRelocationController;
 use App\Http\Controllers\StockReservationController;
 use App\Http\Controllers\SupplierController;
@@ -109,6 +111,10 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::get('/', [PdaTaskController::class, 'page'])->name('terminal');
     Route::post('/entrar', [PdaIdentityController::class, 'login'])->name('login');
     Route::post('/salir', [PdaIdentityController::class, 'logout'])->name('logout');
+    Route::get('/recuentos', [PdaInventoryCountController::class, 'index'])->name('inventory.index');
+    Route::get('/recuentos/{count}', [PdaInventoryCountController::class, 'show'])->whereNumber('count')->name('inventory.show');
+    Route::post('/recuentos/{count}/lineas/{line}', [PdaInventoryCountController::class, 'read'])
+        ->whereNumber(['count', 'line'])->name('inventory.read');
     Route::get('/api/sesion', [PdaTaskController::class, 'session'])->name('session');
     Route::get('/api/tareas', [PdaTaskController::class, 'index'])->name('tasks.index');
     Route::get('/api/tareas/{task}', [PdaTaskController::class, 'show'])->whereNumber('task')->name('tasks.show');
@@ -313,6 +319,21 @@ Route::middleware('auth')->group(function (): void {
         ->whereIn('format', ['xlsx', 'csv', 'pdf'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('stock.export');
+    Route::prefix('stock/recuentos')->name('stock.counts.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [StockInventoryCountController::class, 'index'])->name('index');
+        Route::middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+            Route::get('/nuevo', [StockInventoryCountController::class, 'create'])->name('create');
+            Route::post('/', [StockInventoryCountController::class, 'store'])->name('store');
+            Route::post('/ciclos', [StockInventoryCountController::class, 'schedule'])->name('schedule');
+            Route::patch('/ciclos/{schedule}', [StockInventoryCountController::class, 'toggleSchedule'])->whereNumber('schedule')->name('toggle-schedule');
+            Route::post('/clasificacion', [StockInventoryCountController::class, 'classify'])->name('classify');
+            Route::get('/{inventoryCount}', [StockInventoryCountController::class, 'show'])->whereNumber('inventoryCount')->name('show');
+            Route::patch('/{inventoryCount}/asignacion', [StockInventoryCountController::class, 'assign'])->whereNumber('inventoryCount')->name('assign');
+            Route::post('/{inventoryCount}/lineas/{countLine}', [StockInventoryCountController::class, 'decide'])
+                ->whereNumber(['inventoryCount', 'countLine'])->name('decide');
+        });
+    });
+
     Route::get('/stock/inventario', [StockInventoryController::class, 'index'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('stock.inventory.index');

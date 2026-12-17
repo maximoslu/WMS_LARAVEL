@@ -203,6 +203,7 @@ class StockInventoryController extends Controller
 
     private function authorizeSession(Request $request, StockInventorySession $session): void
     {
+        abort_unless($session->mode === StockInventorySession::MODE_VERIFICATION, 404);
         $user = $request->user();
 
         if ($user?->hasRole(Role::CLIENTE)) {
