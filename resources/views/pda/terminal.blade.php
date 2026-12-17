@@ -90,6 +90,20 @@
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
+                        <fieldset class="pda-receipt" data-pda-picking hidden disabled>
+                            <legend>Preparación del pedido</legend>
+                            <p data-pda-picking-matricula class="pda-help"></p>
+                            <label data-pda-picking-location-row>Código de ubicación <input data-pda-picking-location data-picking-code="location" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-article-row>Código de artículo <input data-pda-picking-article data-picking-code="article" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-lot-row>Lote leído <input data-pda-picking-lot data-picking-code="lot" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-unit-row>Matrícula leída <input data-pda-picking-unit data-picking-code="logistic_unit" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-serials-row>Series leídas, una por línea <textarea data-pda-picking-serials rows="2"></textarea></label>
+                            <label>Unidades realmente preparadas <input type="number" min="0" step="1" inputmode="numeric" data-pda-picking-count></label>
+                            <label>Motivo del faltante <textarea data-pda-picking-shortage maxlength="1000" rows="2"></textarea></label>
+                            <p data-pda-picking-message role="status"></p>
+                            <button type="button" class="pda-button pda-button--primary" data-pda-picking-confirm>Confirmar preparación</button>
+                            <button type="button" class="pda-button pda-button--secondary" data-pda-picking-pause>Pausar preparación</button>
+                        </fieldset>
                         <fieldset class="pda-receipt" data-pda-putaway hidden>
                             <legend data-pda-putaway-title>Ubicación guiada</legend>
                             <p data-pda-putaway-origin></p>

@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · U06.1 y U06.2 · Hilo 1
+
+Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
+
 ## 16/12/2026 · Protección de cuarentena segregada · HILO 4
 
 Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).

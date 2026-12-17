@@ -20,6 +20,7 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
+use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockAvailability;
 use App\Support\MerchandiseRequestDetail;
 use App\Support\OperationalTable;
@@ -554,6 +555,7 @@ class MerchandiseRequestController extends Controller
                 ->whereKey($merchandiseRequest->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            GuidedPicking::assertOrderEditable($lockedRequest->id);
             $lockedRequest->load(['openDispatch', 'lines']);
 
             if (! $this->canAcceptInternalLines($lockedRequest)) {
@@ -627,6 +629,7 @@ class MerchandiseRequestController extends Controller
                     ->whereKey($merchandiseRequest->id)
                     ->lockForUpdate()
                     ->firstOrFail();
+                GuidedPicking::assertOrderEditable($lockedRequest->id);
                 $lockedRequest->load(['lines', 'openDispatch.lines.allocations']);
 
                 if (! $this->canAcceptInternalLines($lockedRequest)) {
@@ -808,6 +811,8 @@ class MerchandiseRequestController extends Controller
         }
 
         DB::transaction(function () use ($merchandiseRequest, $payload, $previousStatus, $validated, $request, $audit): void {
+            $merchandiseRequest = MerchandiseRequest::query()->lockForUpdate()->findOrFail($merchandiseRequest->id);
+            GuidedPicking::assertOrderEditable($merchandiseRequest->id);
             $merchandiseRequest->update($payload);
             $audit->record(
                 event: 'merchandise_request_status_changed',

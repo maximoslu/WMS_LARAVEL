@@ -17,6 +17,7 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
+use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockRotation;
 use App\Support\OperationalTable;
 use App\Support\Stock\StockVariantCatalog;
@@ -301,6 +302,7 @@ class GoodsDispatchController extends Controller
                 ->whereKey($merchandiseRequest->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            GuidedPicking::assertOrderEditable($lockedRequest->id);
             $lockedRequest->load(['lines.item', 'lines.stockPallet', 'openDispatch', 'goodsDispatches.lines.allocations']);
 
             if ($lockedRequest->openDispatch !== null) {

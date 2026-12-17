@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OperationalTask extends Model
@@ -48,6 +49,11 @@ class OperationalTask extends Model
     {
         return $this->steps->first(fn (OperationalTaskStep $step) => $step->status !== OperationalTaskStep::CONFIRMED
             && ($step->required || $step->status === self::IN_PROGRESS));
+    }
+
+    public function assignedTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_id');
     }
 
     public function steps(): HasMany

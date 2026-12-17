@@ -24,7 +24,7 @@ function setupTerminal(root) {
         pending: 'Pendiente', in_progress: 'En curso', paused: 'Pausada',
         incident: 'Con incidencia', closed: 'Cerrada',
     };
-    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación'};
+    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación', picking: 'Preparación'};
     const priorities = {1: 'Urgente', 2: 'Alta', 3: 'Normal', 4: 'Baja'};
     const csrf = document.querySelector('meta[name=csrf-token]').content;
     const pendingKey = 'maximo-pda-pending';
@@ -268,13 +268,14 @@ function setupTerminal(root) {
         } else if (current && task.status === 'paused') {
             primaryAction = ['resume', 'Reanudar'];
         } else if (current && running && !step) {
-            primaryAction = ['close', 'Cerrar tarea'];
+            primaryAction = ['close', task.source_type === 'picking' ? 'Entregar a packing' : 'Cerrar tarea'];
         } else if (current && running && step.kind === 'physical' && step.status === 'pending' && !step.putaway) {
             primaryAction = ['start_step', 'Iniciar paso'];
         }
         show('primary', Boolean(primaryAction));
         text('primary', primaryAction?.[1]);
         const putaway = current && running ? step?.putaway : null;
+        const picking = ready ? step.picking : null;
         show('step-form', Boolean(ready || putaway));
         show('incident', current && ['in_progress', 'paused'].includes(task.status));
         node('incident').open = false;
@@ -283,12 +284,12 @@ function setupTerminal(root) {
         for (const evidence of step?.evidence ?? []) proof.add(new Option(evidence.label, evidence.id));
         if (proof.options.length === 2) proof.selectedIndex = 1;
         const isReceipt = Boolean(ready && step.receipt);
-        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt && !putaway);
+        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt && !putaway && !picking);
         const chooseProof = needsProof && !step.automatic_evidence;
         show('evidence-panel', chooseProof);
         show('evidence-help', needsProof && proof.options.length === 1);
         text('evidence-help', 'Si la acción física ya se ejecutó, actualiza y comprueba su registro antes de continuar.');
-        const needsCode = Boolean(putaway || (ready && (isReceipt ? !step.receipt.block : step.codes.length)));
+        const needsCode = Boolean(putaway || (ready && !picking && (isReceipt ? !step.receipt.block : step.codes.length)));
         const scan = node('scan');
         reading.reset();
         scan.hidden = !needsCode;
@@ -296,16 +297,37 @@ function setupTerminal(root) {
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
         renderPutaway(putaway, task.kind === 'reposicion');
-        show('confirm', !isReceipt && !putaway);
-        node('confirm').disabled = !ready || isReceipt || Boolean(putaway) || (needsProof && proof.options.length === 1);
+        show('confirm', !isReceipt && !putaway && !picking);
+        renderPicking(picking);
+        node('confirm').disabled = !ready || isReceipt || Boolean(putaway || picking) || (needsProof && proof.options.length === 1);
         guidedReceipt.set(isReceipt ? step.receipt : null, session);
         scan.required = needsCode && step.kind === 'check';
         show('scan-optional', !isReceipt && !scan.required);
         proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
-            if (needsCode) scan.focus({preventScroll: true});
+            if (picking) node(picking.booked ? 'picking-location' : 'picking-shortage').focus({preventScroll: true});
+            else if (needsCode) scan.focus({preventScroll: true});
             else node('task-heading').focus();
         }
+    }
+
+    function renderPicking(picking) {
+        const panel = node('picking');
+        panel.hidden = !picking;
+        panel.disabled = !picking;
+        if (!picking) return;
+        for (const name of ['location', 'article', 'lot', 'unit', 'serials', 'shortage']) node('picking-' + name).value = '';
+        show('picking-location-row', picking.booked);
+        show('picking-article-row', picking.booked);
+        show('picking-lot-row', picking.lot);
+        show('picking-unit-row', Boolean(picking.logistic_unit));
+        show('picking-serials-row', picking.serials);
+        text('picking-matricula', picking.logistic_unit ? 'Matrícula esperada · ' + picking.logistic_unit : '');
+        const count = node('picking-count');
+        count.max = picking.planned_units;
+        count.value = picking.booked ? picking.planned_units : 0;
+        count.readOnly = !picking.booked;
+        text('picking-message', picking.booked ? '' : 'Sin reserva apta en esta nave. Registra el motivo.');
     }
 
     function scheduleHeartbeat() {
@@ -587,6 +609,45 @@ function setupTerminal(root) {
             else node('putaway-reason').focus();
         });
     }
+    const pickingInputs = ['location', 'article', 'lot', 'unit'].map(name => node('picking-' + name));
+    for (const input of pickingInputs) {
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const next = pickingInputs.slice(pickingInputs.indexOf(input) + 1).find(field => !field.closest('label').hidden);
+            (next ?? node(activeTask.step.picking.serials ? 'picking-serials' : 'picking-count')).focus();
+        });
+    }
+    node('picking-pause').addEventListener('click', () => command('pause', {reason: 'Pausa de preparación'}));
+    node('picking-confirm').addEventListener('click', () => {
+        if (working || pending || node('picking').hidden) return;
+        const count = node('picking-count');
+        const quantity = count.valueAsNumber;
+        const shortage = node('picking-shortage').value.trim();
+        if (!Number.isInteger(quantity) || !count.checkValidity()
+            || (quantity < activeTask.step.picking.planned_units && !shortage)) {
+            text('picking-message', 'Indica la cantidad y el motivo de cualquier faltante.');
+            return;
+        }
+        try {
+            const observations = {};
+            if (quantity > 0) {
+                for (const input of pickingInputs) {
+                    if (input.closest('label').hidden || !input.value.trim()) continue;
+                    const scan = confirmationInput(input.value.trim(), decodeBarcode);
+                    Object.assign(observations, scan.observations);
+                    const field = input.dataset.pickingCode;
+                    if (scan.code) observations[field] = scan.code;
+                }
+                const serials = node('picking-serials').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+                if (serials.length) observations.serials = serials;
+            }
+            if (shortage) observations.shortage = shortage;
+            command('confirm_step', {step_id: activeTask.step.id, observations: {...observations, quantity_units: quantity}});
+        } catch (error) {
+            text('picking-message', error.message);
+        }
+    });
     node('step-form').addEventListener('submit', (event) => {
         event.preventDefault();
         if (working || pending || !activeTask?.step || node('step-form').hidden || node('confirm').disabled) return;

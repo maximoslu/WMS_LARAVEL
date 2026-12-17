@@ -8,6 +8,7 @@ use App\Models\OperationalTaskStep;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\OperationalTasks\TaskOrigin;
+use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockPutaway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,7 +56,7 @@ class OperationalTaskController extends Controller
             'client_id' => ['required', 'integer', 'min:1'],
             'warehouse_id' => ['required', 'integer', 'min:1'],
             'kind' => ['required', 'alpha_dash:ascii', 'max:40'],
-            'source_type' => ['required', Rule::in(array_diff(array_keys(TaskOrigin::SOURCES), [StockPutaway::SOURCE]))],
+            'source_type' => ['required', Rule::in(array_diff(array_keys(TaskOrigin::SOURCES), [StockPutaway::SOURCE, GuidedPicking::SOURCE]))],
             'source_id' => ['required', 'integer', 'min:1'],
             'occurrence' => ['required', 'alpha_dash:ascii', 'max:80'],
             'priority' => ['required', Rule::in(array_keys(OperationalTask::PRIORITIES))],
