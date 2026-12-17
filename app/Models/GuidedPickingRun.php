@@ -32,6 +32,11 @@ class GuidedPickingRun extends Model
         return $this->belongsTo(MerchandiseRequest::class, 'merchandise_request_id');
     }
 
+    public function previous(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'continued_from_id');
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(GuidedPickingLine::class, 'guided_picking_id');

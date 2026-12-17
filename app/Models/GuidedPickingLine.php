@@ -19,6 +19,11 @@ class GuidedPickingLine extends Model
         ];
     }
 
+    public function step(): BelongsTo
+    {
+        return $this->belongsTo(OperationalTaskStep::class, 'operational_task_step_id');
+    }
+
     public function picking(): BelongsTo
     {
         return $this->belongsTo(GuidedPickingRun::class, 'guided_picking_id');

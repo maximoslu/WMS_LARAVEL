@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\GuidedPickingRun;
 use App\Models\MerchandiseRequest;
+use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
 use App\Models\PdaSession;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
+use App\Models\User;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\StockAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\GuidedPickingFixture;
@@ -19,6 +23,31 @@ use Tests\TestCase;
 class GuidedPickingTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_board_sorts_by_urgency_and_date_and_rejects_an_ungranted_scope(): void
+    {
+        $this->withoutVite();
+        config(['wms.picking_laboratory' => true]);
+        ['admin' => $admin, 'client' => $client, 'warehouse' => $warehouse, 'order' => $order,
+            'operator' => $operator, 'records' => $records] = GuidedPickingFixture::make();
+        $order->update(['requested_date' => today()->addDays(3), 'service_level' => MerchandiseRequestServiceLevel::STANDARD_24H]);
+        $near = MerchandiseRequest::factory()->for($client)->create(['requested_date' => today()->addDay(), 'service_level' => MerchandiseRequestServiceLevel::STANDARD_24H]);
+        $urgent = MerchandiseRequest::factory()->for($client)->create(['requested_date' => today()->addDays(4), 'service_level' => MerchandiseRequestServiceLevel::SAME_DAY]);
+        foreach ([$near, $urgent] as $entry) {
+            $entry->lines()->save($records['LOTE-NUEVO']['line']->replicate());
+        }
+
+        $scope = $client->id.':'.$warehouse->id;
+        $this->actingAs($admin)->get(route('picking.index', ['scope' => $scope, 'stage' => 'pending']))
+            ->assertOk()->assertSeeInOrder([$urgent->referenceCode(), $near->referenceCode(), $order->referenceCode()]);
+        $ungranted = User::factory()->withRole($admin->role)->create();
+        $this->actingAs($ungranted)->get(route('picking.index', ['scope' => $scope]))->assertNotFound();
+        $this->postJson(route('picking.store'), [
+            'order_id' => $order->id, 'warehouse_id' => $warehouse->id,
+            'operator_id' => $operator->id, 'operation_key' => (string) Str::uuid(),
+        ])->assertNotFound();
+        $this->assertDatabaseCount('guided_pickings', 0);
+    }
 
     public function test_order_is_picked_on_the_pda_and_handed_off_with_shortages_without_stock_movements(): void
     {
@@ -36,6 +65,17 @@ class GuidedPickingTest extends TestCase
             ->assertUnprocessable();
         $run = GuidedPickingRun::query()->sole();
         $task = $run->task;
+        $second = User::factory()->withRole($operator->role)->create();
+        OperationalTaskScope::query()->create($scope + ['user_id' => $second->id, 'enabled' => true]);
+        $this->get(route('picking.index', ['stage' => 'working']))->assertOk()->assertSee('Reasignar preparación');
+        foreach ([$second->id, $operator->id] as $operatorId) {
+            $this->post(route('picking.manage', $run), [
+                'action' => 'reassign', 'operator_id' => $operatorId, 'reason' => 'Relevo de prueba',
+                'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($operatorId, $task->fresh()->assignee_id);
+            $this->post(route('picking.store'), $parameters)->assertRedirect()->assertSessionHasNoErrors();
+        }
         $steps = $task->steps()->orderBy('position')->get();
         $planned = $run->lines()->orderBy('id')->get();
         $this->assertSame(['LOTE-P', 'LOTE-K', 'LOTE-PRIMERO', 'LOTE-NUEVO', null], $planned
@@ -91,6 +131,8 @@ class GuidedPickingTest extends TestCase
             }
             $request = $payload($input + ['action' => 'confirm_step', 'observations' => $observations]);
             if ($index === 0) {
+                $this->postJson($route, array_replace($request, ['observations' => ['quantity_units' => 0, 'shortage' => 'Palé no localizado']]))
+                    ->assertUnprocessable();
                 $this->postJson($route, array_replace($request, ['observations' => ['location' => 'OTRA'] + $observations]))
                     ->assertUnprocessable();
                 $this->assertNotSame(OperationalTaskStep::CONFIRMED, $step->fresh()->status);
@@ -112,6 +154,58 @@ class GuidedPickingTest extends TestCase
         $this->assertEquals($startingHeld, StockReservation::query()->sum('remaining_units'));
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertSame(MerchandiseRequest::STATUS_PENDING, $order->fresh()->status);
-        $this->actingAs($admin)->get(route('picking.index'))->assertOk()->assertSee('9 pendientes')->assertSee('Disponible para packing');
+        $this->assertDatabaseCount('guided_picking_shortages', 2);
+        $this->assertDatabaseHas('guided_picking_shortages', [
+            'location_id' => $records['LOTE-NUEVO']['location']->id, 'missing_units' => 3,
+            'confirmed_by' => $operator->id, 'reason' => 'Solo cinco unidades encontradas',
+        ]);
+        $this->assertDatabaseHas('guided_picking_shortages', ['location_id' => null, 'missing_units' => 6]);
+        $this->actingAs($admin)->get(route('picking.index', ['stage' => 'incident']))
+            ->assertOk()->assertSee('9 pendientes')->assertSee('Disponible para packing');
+        $this->get(route('picking.index', ['stage' => 'prepared']))->assertOk()->assertDontSee($order->referenceCode());
+
+        $continue = ['action' => 'continue', 'operator_id' => $operator->id,
+            'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid()];
+        $this->postJson(route('picking.manage', $run), $continue)->assertUnprocessable();
+        $this->assertEquals($startingHeld, StockReservation::query()->sum('remaining_units'));
+        $this->assertDatabaseHas('guided_picking_shortages', ['missing_units' => 3, 'released_units' => 0]);
+
+        [$late, $early] = GuidedPickingFixture::alternatives($records['LOTE-NUEVO']['stock']);
+        $this->get(route('picking.index', ['stage' => 'incident', 'proposal' => $run->id]))
+            ->assertOk()->assertSeeInOrder(['ALT-PREFERENTE', 'ALT-TARDIO']);
+        $this->post(route('picking.manage', $run), $continue)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('picking.manage', $run), $continue)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson(route('picking.manage', $run), array_replace($continue, ['operation_key' => (string) Str::uuid()]))->assertConflict();
+        $round = GuidedPickingRun::query()->where('continued_from_id', $run->id)->sole();
+        $this->assertSame($handoff, app(GuidedPicking::class)->handoff($order->id, $warehouse->id, $run->preparation_uuid));
+        $this->assertDatabaseHas('guided_picking_shortages', ['missing_units' => 3, 'released_units' => 3]);
+        $this->assertSame(5, app(StockAvailability::class)->eligibleUnits($records['LOTE-NUEVO']['stock']->fresh()));
+        $this->assertEquals($startingHeld + 6, StockReservation::query()->sum('remaining_units'));
+        $this->assertEquals($startingStock + 12, StockPallet::query()->sum('quantity_units'));
+        $this->assertSame([$early->id, $late->id], $round->lines()->orderBy('id')->pluck('stock_pallet_id')->all());
+        $this->assertSame([4, 5], $round->lines()->orderBy('id')->pluck('planned_units')->all());
+
+        $login();
+        $next = $round->task;
+        $nextRoute = route('pda.tasks.command', $next);
+        $nextPayload = fn (array $body = []) => $body + ['operation_key' => (string) Str::uuid(), 'version' => $next->fresh()->version];
+        $nextAssignment = $this->postJson(route('pda.tasks.acquire', $next), $nextPayload())->assertOk()->json('assignment.id');
+        $this->postJson($nextRoute, $nextPayload(['action' => 'start', 'assignment_id' => $nextAssignment]))->assertOk();
+        foreach ($round->lines()->with('step')->orderBy('id')->get() as $line) {
+            $input = ['step_id' => $line->step->id, 'assignment_id' => $nextAssignment];
+            $this->postJson($nextRoute, $nextPayload($input + ['action' => 'start_step']))->assertOk();
+            $this->postJson($nextRoute, $nextPayload($input + ['action' => 'confirm_step', 'observations' => [
+                'quantity_units' => $line->planned_units, 'location' => $line->plan['location'],
+                'article' => $line->plan['sku'], 'lot' => $line->plan['lot'],
+            ]]))->assertOk();
+        }
+        $this->postJson($nextRoute, $nextPayload(['action' => 'close', 'assignment_id' => $nextAssignment]))->assertOk();
+        $secondHandoff = app(GuidedPicking::class)->handoff($order->id, $warehouse->id, $round->preparation_uuid);
+        $this->assertSame(9, array_sum($secondHandoff['quantities']));
+        $this->assertSame([], $secondHandoff['pending']);
+        $this->assertDatabaseCount('guided_picking_shortages', 2);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->actingAs($admin)->get(route('picking.index', ['stage' => 'prepared']))->assertOk()
+            ->assertSee($order->referenceCode())->assertSee('Tanda anterior');
     }
 }
