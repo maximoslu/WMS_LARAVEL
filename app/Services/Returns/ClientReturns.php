@@ -116,6 +116,37 @@ final class ClientReturns
         return $this->detail($actor, $publicId);
     }
 
+    public function respond(User $actor, string $publicId, string $outcome, string $reason, string $operationKey): array
+    {
+        $user = $this->actor($actor);
+        abort_unless(Str::isUuid($publicId), 404);
+        $reason = trim($reason);
+        $key = strtolower($operationKey);
+        Validator::make(['outcome' => $outcome, 'reason' => $reason, 'operation_key' => $key], [
+            'outcome' => ['required', 'in:approved,declined'], 'reason' => ['required', 'string', 'max:1000'],
+            'operation_key' => ['required', 'uuid'],
+        ])->validate();
+        $hash = hash('sha256', json_encode([$user->id, 'client_response', $outcome, $reason], JSON_THROW_ON_ERROR));
+
+        DB::transaction(function () use ($user, $publicId, $outcome, $reason, $key, $hash): void {
+            $case = ReturnCase::query()->where('client_id', $user->client_id)->where('public_id', $publicId)->lockForUpdate()->firstOrFail();
+            $previous = $case->events()->where('operation_key', $key)->lockForUpdate()->first();
+            if ($previous) {
+                abort_unless(hash_equals($previous->fingerprint, $hash), 409, 'Esa decisión ya se registró con otros datos.');
+
+                return;
+            }
+            $case->setRelation('lines', $case->lines()->lockForUpdate()->get(['id', 'state']));
+            abort_unless($this->canRespond($case), 409, 'El expediente no tiene una decisión del cliente pendiente de registrar.');
+            $case->events()->create([
+                'user_id' => $user->id, 'operation_key' => $key, 'fingerprint' => $hash, 'action' => 'client_decision',
+                'visibility' => 'client', 'message' => $reason, 'details' => ['outcome' => $outcome, 'channel' => 'portal'],
+            ]);
+        }, 5);
+
+        return $this->detail($actor, $publicId);
+    }
+
     /** @return LengthAwarePaginator<int, array> */
     public function list(User $actor, int $perPage = 20): LengthAwarePaginator
     {
@@ -133,6 +164,7 @@ final class ClientReturns
         ])->firstOrFail();
 
         return $this->summary($case) + [
+            'can_decide' => $this->canRespond($case),
             'lines' => $case->lines->map(fn (ReturnLine $line) => [
                 'description' => $line->movement?->sku ?? 'Mercancía por identificar',
                 'expected_units' => $line->expected_units,
@@ -145,6 +177,13 @@ final class ClientReturns
                 'created_at' => $event->created_at->toISOString(),
             ])->all(),
         ];
+    }
+
+    private function canRespond(ReturnCase $case): bool
+    {
+        return $case->requires_client_decision && $case->authorized_at !== null && $case->arrived_at !== null
+            && in_array($case->state, ['inspection', 'closed'], true)
+            && $case->lines->contains(fn (ReturnLine $line): bool => in_array($line->state, ['inspected', 'held'], true));
     }
 
     private function actor(User $actor): User

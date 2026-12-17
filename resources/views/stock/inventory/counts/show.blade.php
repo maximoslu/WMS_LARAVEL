@@ -32,6 +32,7 @@
                     @csrf
                     <label class="auth-field"><span>Motivo de conciliación</span><input class="auth-input" name="reason" maxlength="1000" required></label>
                     <button class="button-primary">Conciliar faltante</button>
+                    <button class="button-secondary" formaction="{{ route('stock.counts.repeat-shortage', $inventory) }}">Repetir recuento</button>
                 </form>
             </section>
         @endif

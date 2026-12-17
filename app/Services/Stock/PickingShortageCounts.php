@@ -9,6 +9,7 @@ use App\Models\StockInventorySchedule;
 use App\Models\StockInventorySession;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -51,10 +52,7 @@ final class PickingShortageCounts
             $cursor = DB::table('inventory_shortage_cursors')->where('stock_inventory_session_id', $session->id)->lockForUpdate()->first();
             abort_unless($cursor && $cursor->reference === ($session->scope_filters['shortage_reference'] ?? null), 404);
 
-            $query = DB::table('guided_picking_shortages')->where('reference', $cursor->reference)
-                ->where('client_id', $session->client_id)->where('warehouse_id', $session->scope_filters['warehouse_id'])
-                ->where('location_id', $session->scope_filters['shortage_location_id'])
-                ->where('item_id', $session->scope_filters['shortage_item_id']);
+            $query = $this->source($session, $cursor->reference);
             $source = (clone $query)->first();
             abort_unless($source, 404);
             if ($source->reconciled_at !== null) {
@@ -70,6 +68,54 @@ final class PickingShortageCounts
                     newValues: ['reference' => $cursor->reference, 'reason' => $reason]);
             }
         }, 5);
+    }
+
+    public function repeat(User $actor, StockInventorySession $session, string $reason): StockInventorySession
+    {
+        abort_unless(Schema::hasColumn('guided_picking_shortages', 'reconciled_at') && $actor->active
+            && $actor->canAccessRole(Role::ADMINISTRACION)
+            && ($actor->client_id === null || $actor->client_id === $session->client_id), 404);
+
+        return DB::transaction(function () use ($actor, $session, $reason): StockInventorySession {
+            $session = StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)->lockForUpdate()->findOrFail($session->id);
+            $reference = $session->scope_filters['shortage_reference'] ?? null;
+            abort_unless(is_string($reference) && ! $session->isInProgress(), 404);
+            $cursor = DB::table('inventory_shortage_cursors')->where('reference', $reference)->lockForUpdate()->first();
+            abort_unless($cursor, 404);
+            if ($cursor->stock_inventory_session_id !== $session->id) {
+                $active = StockInventorySession::query()->findOrFail($cursor->stock_inventory_session_id);
+                abort_unless(($active->scope_filters['shortage_replaces'] ?? null) === $session->id, 409);
+
+                return $active;
+            }
+            $source = $this->source($session, $reference)->first();
+            abort_unless($source && $source->reconciled_at === null && $cursor->result === 'created', 409, 'El faltante ya se concilió o cambió de alcance.');
+            $replacement = $this->counts->start($actor, [
+                ...$session->scope_filters,
+                'counter_id' => $session->counter_id, 'recounter_id' => $session->recounter_id,
+                'shortage_replaces' => $session->id,
+            ], 'shortage');
+            if ($replacement === null) {
+                throw ValidationException::withMessages(['count' => 'No hay una partida activa para repetir en esta ubicación. Concilia primero su trazabilidad.']);
+            }
+            DB::table('inventory_shortage_cursors')->where('id', $cursor->id)->update([
+                'stock_inventory_session_id' => $replacement->id, 'updated_at' => now(),
+            ]);
+            $this->audit->record('picking_shortage_count_repeated', 'stock_inventory', 'Nuevo recuento de un faltante cerrado.',
+                auditable: $replacement, user: $actor, clientId: $session->client_id,
+                newValues: ['reference' => $reference, 'previous_session_id' => $session->id, 'reason' => $reason]);
+
+            return $replacement;
+        }, 5);
+    }
+
+    private function source(StockInventorySession $session, string $reference): Builder
+    {
+        return DB::table('guided_picking_shortages')->where('reference', $reference)
+            ->where('client_id', $session->client_id)->where('warehouse_id', $session->scope_filters['warehouse_id'])
+            ->where('location_id', $session->scope_filters['shortage_location_id'])
+            ->where('item_id', $session->scope_filters['shortage_item_id'])
+            ->where('stock_pallet_id', $session->scope_filters['shortage_stock_pallet_id'] ?? null);
     }
 
     private function create(object $shortage): bool

@@ -97,6 +97,41 @@ class ClientReturnRequestTest extends TestCase
         $service->requestOptions($own['customer'], $own['dispatch']->id);
     }
 
+    public function test_a_client_response_is_scoped_and_releases_only_the_administrative_decision_gate(): void
+    {
+        $f = Fixture::make();
+        $portal = app(ClientReturns::class);
+        $workflow = app(ReturnWorkflow::class);
+        $actor = $f['customer'];
+        $request = $portal->request($actor, $f['dispatch']->id,
+            [['movement_id' => $f['original']->id, 'quantity' => 2]], 'Ficticio', Str::uuid()->toString());
+        $id = $request['public_id'];
+        $case = ReturnCase::query()->sole();
+        $part = $case->lines()->sole();
+        $reason = ['reason' => 'Caso de laboratorio'];
+
+        $workflow->execute($f['admin'], $case, 'authorize', Fixture::key() + $reason + ['requires_client_decision' => true]);
+        $workflow->execute($f['operator'], $case, 'arrive', Fixture::key() + $reason);
+        $this->assertFalse($portal->detail($actor, $id)['can_decide']);
+        $workflow->execute($f['operator'], $case, 'receive', Fixture::key() + $reason + ['line_id' => $part->id, 'received' => 2]);
+        $workflow->execute($f['operator'], $case, 'inspect', Fixture::key() + $reason + [
+            'line_id' => $part->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV',
+        ]);
+        $this->assertTrue($portal->detail($actor, $id)['can_decide']);
+        $key = Str::uuid()->toString();
+        $result = $portal->respond($actor, $id, 'approved', 'Conforme tras inspección', $key);
+        $this->assertSame($result, $portal->respond($actor, $id, 'approved', 'Conforme tras inspección', $key));
+        $this->assertSame('approved', $result['communications'][1]['outcome']);
+        $this->assertSame(0, GoodsReceipt::count());
+
+        $workflow->execute($f['admin'], $case, 'decide', Fixture::key() + $reason + [
+            'line_id' => $part->id, 'outcome' => 'accept', 'location_id' => $f['destination']->id,
+        ]);
+        $this->assertFalse($portal->detail($actor, $id)['can_decide']);
+        $this->assertSame('accepted', $part->fresh()->state);
+        $this->assertSame(1, GoodsReceipt::count());
+    }
+
     public function test_previous_receipts_reduce_the_available_quantity(): void
     {
         $f = Fixture::make();

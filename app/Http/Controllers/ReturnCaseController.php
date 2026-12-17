@@ -32,7 +32,8 @@ final class ReturnCaseController extends Controller
         $visible = $this->access->visible($actor);
         $quality = $request->routeIs('returns.quality');
         $cases = $visible->with(['client', 'warehouse', 'dispatch'])->withCount(['lines', 'lines as awaiting_count' => fn (Builder $query) => $query->whereIn('state', ['pending', 'inspected', 'held'])])
-            ->when($quality, fn (Builder $query) => $query->where('state', 'inspection'))
+            ->when($quality, fn (Builder $query) => $query->where(fn (Builder $cases) => $cases->where('state', 'inspection')
+                ->orWhereHas('lines', fn (Builder $lines) => $lines->where('state', 'held'))))
             ->when(filled($filter['state'] ?? null), fn (Builder $query) => $query->where('state', $filter['state']))
             ->latest('id')->paginate(20)->withQueryString();
         $quarantine = $quality ? ReceiptQuarantineCase::query()->whereIn('status', [ReceiptQuarantineCase::PENDING, ReceiptQuarantineCase::HELD])
@@ -108,7 +109,8 @@ final class ReturnCaseController extends Controller
         $reason = ['required', 'string', 'max:1000'];
         $integer = ['required', 'integer', 'min:1'];
         $rules = match ($action) {
-            'authorize', 'decline', 'arrive', 'close' => ['reason' => $reason],
+            'authorize' => ['reason' => $reason, 'requires_client_decision' => ['nullable', 'boolean']],
+            'decline', 'arrive', 'close' => ['reason' => $reason],
             'identify' => ['client_id' => $integer, 'dispatch_id' => $integer, 'reason' => $reason],
             'add_line' => [
                 'description' => ['nullable', 'string', 'max:255'], 'movement_id' => ['nullable', 'integer', 'min:1'],
@@ -116,12 +118,20 @@ final class ReturnCaseController extends Controller
             ],
             'link_line' => ['line_id' => $integer, 'movement_id' => $integer, 'reason' => $reason],
             'receive' => ['line_id' => $integer, 'received' => ['required', 'integer', 'min:0', 'max:2147483647'], 'reason' => $reason],
+            'split' => [
+                'line_id' => $integer, 'reason' => $reason,
+                'expected' => ['required', 'integer', 'min:0', 'max:2147483647'],
+                'received' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            ],
             'inspect' => [
                 'line_id' => $integer, 'classification' => ['required', Rule::in(array_keys(ReturnLine::CLASSIFICATIONS))],
                 'reason' => $reason, 'lot' => ['nullable', 'string', 'max:120'],
                 'expiry_date' => ['nullable', 'date_format:Y-m-d'], 'best_before_date' => ['nullable', 'date_format:Y-m-d'],
                 'expiry_unknown' => ['nullable', 'boolean'], 'best_before_unknown' => ['nullable', 'boolean'],
                 'serials' => ['nullable', 'string', 'max:20000'], 'units_per_pallet' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+                'original_label' => ['nullable', 'string', 'max:191'],
+                'pallet_count' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+                'peak_quantities' => ['nullable', 'string', 'max:240'],
                 'evidence' => ['nullable', 'file', 'mimes:jpeg,png,pdf', 'max:10240'],
             ],
             'decide' => [
