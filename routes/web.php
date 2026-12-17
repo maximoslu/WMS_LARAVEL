@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CarrierDeliveryController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
 use App\Http\Controllers\ClientPortalInboundController;
@@ -667,6 +668,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/salidas/crear', [GoodsDispatchController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('dispatches.create');
+    Route::prefix('transportista/entregas')->name('carrier-deliveries.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [CarrierDeliveryController::class, 'index'])->name('index');
+        Route::get('/{shipment}', [CarrierDeliveryController::class, 'show'])->whereNumber('shipment')->name('show');
+        Route::post('/{shipment}/firma', [CarrierDeliveryController::class, 'deliver'])->whereNumber('shipment')->name('deliver');
+        Route::post('/{shipment}/incidencia', [CarrierDeliveryController::class, 'incident'])->whereNumber('shipment')->name('incident');
+    });
     Route::prefix('salidas/expediciones')->name('dispatch-manifests.')
         ->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
             Route::get('/', [DispatchManifestController::class, 'index'])->name('index');
@@ -675,6 +682,8 @@ Route::middleware('auth')->group(function (): void {
                 Route::post('/servicios', [DispatchManifestController::class, 'createService'])->name('services.store');
                 Route::post('/', [DispatchManifestController::class, 'createManifest'])->name('store');
                 Route::post('/{manifest}/salidas', [DispatchManifestController::class, 'assign'])->whereNumber('manifest')->name('assign');
+                Route::post('/{manifest}/salidas/{dispatch}/reasignar', [DispatchManifestController::class, 'reassign'])->whereNumber(['manifest', 'dispatch'])->name('reassign');
+                Route::post('/{manifest}/salidas/{dispatch}/transportista', [DispatchManifestController::class, 'carrier'])->whereNumber(['manifest', 'dispatch'])->name('carrier');
                 Route::delete('/{manifest}/salidas/{dispatch}', [DispatchManifestController::class, 'unassign'])->whereNumber(['manifest', 'dispatch'])->name('unassign');
                 Route::post('/{manifest}/firma', [DispatchManifestController::class, 'sign'])->whereNumber('manifest')->name('sign');
                 Route::post('/{manifest}/salidas/{dispatch}/expedir', [DispatchManifestController::class, 'depart'])->whereNumber(['manifest', 'dispatch'])->name('depart');

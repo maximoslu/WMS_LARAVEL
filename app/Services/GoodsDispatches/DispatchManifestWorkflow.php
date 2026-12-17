@@ -8,6 +8,7 @@ use App\Models\DispatchManifestUnit;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\PdaDevice;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Deca\DispatchDecaService;
@@ -92,6 +93,41 @@ final class DispatchManifestWorkflow
         }, 3);
     }
 
+    public function reassign(DispatchManifest $origin, int $destinationId, int $dispatchId, array $codes, string $reason, User $actor): void
+    {
+        DB::transaction(function () use ($origin, $destinationId, $dispatchId, $codes, $reason, $actor): void {
+            $dispatch = GoodsDispatch::query()->where('client_id', $origin->client_id)->lockForUpdate()->findOrFail($dispatchId);
+            abort_unless($this->access->allows($actor, $origin->client_id, $origin->warehouse_id, lock: true), 404);
+            $manifests = DispatchManifest::query()->where('client_id', $origin->client_id)->where('warehouse_id', $origin->warehouse_id)
+                ->whereKey([$origin->id, $destinationId])->orderBy('id')->lockForUpdate()->get();
+            $target = $manifests->find($destinationId);
+            abort_unless($manifests->count() === 2, 404);
+            $origin = $manifests->find($origin->id);
+            $shipment = $origin->shipments()->where('goods_dispatch_id', $dispatchId)->lockForUpdate()->firstOrFail();
+            if ($origin->signed_at !== null || $target->signed_at !== null || $dispatch->sent_at !== null
+                || $dispatch->hasStockApplied() || $dispatch->deca_document_id !== null) {
+                $this->invalid('destination_id', 'La reasignación requiere dos manifiestos abiertos y una salida sin expedir.');
+            }
+            $readings = $shipment->units()->whereNotNull('verified_at')->orderBy('code')->get();
+            $codes = array_map(ManifestLoadSource::scanCode(...), $codes);
+            sort($codes);
+            if ($codes !== $readings->pluck('code')->all()) {
+                $this->invalid('reconciled_codes', 'Coteja todos los bultos leídos que se han descargado del vehículo de origen.');
+            }
+
+            $shipment->units()->update(['verified_at' => null, 'verified_by' => null, 'pda_device_id' => null]);
+            $this->unassign($origin, $dispatchId, $actor);
+            $this->assign($target, $dispatchId, $actor, isset($dispatch->transport_data['weight_kg']) ? (string) $dispatch->transport_data['weight_kg'] : null);
+            $this->audit->record('dispatch_manifest_reassigned', 'goods_dispatches', 'Vehículo de salida reasignado tras conciliación.',
+                auditable: $target, subject: $dispatch, user: $actor, clientId: $origin->client_id,
+                metadata: ['origin' => $origin->id, 'destination' => $target->id, 'reason' => $reason,
+                    'verified_readings' => $readings->map(fn (DispatchManifestUnit $unit) => [
+                        ...$unit->only(['code', 'verified_by', 'pda_device_id']),
+                        'verified_at' => $unit->verified_at->toIso8601String(),
+                    ])->all()]);
+        }, 3);
+    }
+
     public function scan(DispatchManifest $manifest, string $input, User $actor, PdaDevice $device): string
     {
         return DB::transaction(function () use ($manifest, $input, $actor, $device): string {
@@ -141,17 +177,79 @@ final class DispatchManifestWorkflow
         DB::transaction(function () use ($manifest, $dispatchId, $name, $actor): void {
             $dispatch = GoodsDispatch::query()->where('client_id', $manifest->client_id)->lockForUpdate()->findOrFail($dispatchId);
             $manifest = $this->lock($manifest, $actor);
-            $shipment = $manifest->shipments()->where('goods_dispatch_id', $dispatchId)->firstOrFail();
-            if ($shipment->delivered_at !== null && $shipment->delivered_to === $name) {
+            $shipment = $manifest->shipments()->where('goods_dispatch_id', $dispatchId)->lockForUpdate()->firstOrFail();
+            $this->saveDelivery($shipment, $dispatch, $name, $actor, 'web');
+        }, 3);
+    }
+
+    public function assignCarrier(DispatchManifest $manifest, int $dispatchId, int $carrierId, User $actor): void
+    {
+        DB::transaction(function () use ($manifest, $dispatchId, $carrierId, $actor): void {
+            $manifest = $this->lock($manifest, $actor);
+            $shipment = $manifest->shipments()->where('goods_dispatch_id', $dispatchId)->lockForUpdate()->firstOrFail();
+            $carrier = User::query()->with('role')->findOrFail($carrierId);
+            abort_unless($carrier->hasRole(Role::ALMACEN) && $this->access->allows($carrier, $manifest->client_id, $manifest->warehouse_id), 404);
+            if ($shipment->carrier_user_id === $carrier->id) {
                 return;
             }
-            if ($shipment->delivered_at !== null || $dispatch->sent_at === null) {
-                $this->invalid('delivered_to', 'La entrega requiere una salida expedida y un único acuse.');
+            if ($shipment->delivered_at !== null) {
+                $this->invalid('carrier_user_id', 'La entrega ya está firmada.');
             }
-
-            $shipment->update(['delivered_at' => now(), 'delivered_to' => $name, 'delivered_by' => $actor->id]);
-            $this->record('delivered', 'Recepción de la expedición registrada.', $manifest, $dispatch, $actor);
+            $shipment->forceFill(['carrier_user_id' => $carrier->id])->save();
+            $this->audit->record('dispatch_manifest_carrier_assigned', 'goods_dispatches', 'Transportista asignado.',
+                auditable: $manifest, subject: $shipment->dispatch, user: $actor, clientId: $manifest->client_id,
+                metadata: ['carrier_user_id' => $carrier->id]);
         }, 3);
+    }
+
+    public function carrierDelivery(int $id, User $actor, string $name): void
+    {
+        DB::transaction(function () use ($id, $actor, $name): void {
+            $shipment = $this->carrierShipment($id, $actor);
+            $this->saveDelivery($shipment, $shipment->dispatch, $name, $actor, 'carrier');
+        }, 3);
+    }
+
+    public function carrierIncident(int $id, User $actor, array $data): void
+    {
+        DB::transaction(function () use ($id, $actor, $data): void {
+            $shipment = $this->carrierShipment($id, $actor);
+            $key = strtolower($data['operation_key']);
+            $existing = $shipment->incidents()->where('operation_key', $key)->first();
+            if ($existing !== null) {
+                abort_unless($existing->reported_by === $actor->id && $existing->category === $data['category']
+                    && $existing->details === $data['details'], 409);
+
+                return;
+            }
+            if ($shipment->delivered_at !== null) {
+                $this->invalid('details', 'La entrega ya está cerrada.');
+            }
+            $shipment->incidents()->create(array_replace($data, ['operation_key' => $key, 'reported_by' => $actor->id]));
+        }, 3);
+    }
+
+    private function carrierShipment(int $id, User $actor): DispatchManifestShipment
+    {
+        $shipment = DispatchManifestShipment::query()->where('carrier_user_id', $actor->id)->lockForUpdate()->findOrFail($id);
+        $manifest = $shipment->manifest;
+        abort_unless($actor->hasRole(Role::ALMACEN) && $shipment->dispatch->sent_at !== null
+            && $this->access->allows($actor, $manifest->client_id, $manifest->warehouse_id), 404);
+
+        return $shipment;
+    }
+
+    private function saveDelivery(DispatchManifestShipment $shipment, GoodsDispatch $dispatch, string $name, User $actor, string $source): void
+    {
+        if ($shipment->delivered_at !== null && $shipment->delivered_to === $name) {
+            return;
+        }
+        if ($shipment->delivered_at !== null || $dispatch->sent_at === null) {
+            $this->invalid('delivered_to', 'La entrega requiere una salida expedida y un único acuse.');
+        }
+
+        $shipment->update(['delivered_at' => now(), 'delivered_to' => $name, 'delivered_by' => $actor->id]);
+        $this->record('delivered', 'Recepción de la expedición registrada.', $shipment->manifest, $dispatch, $actor, $source);
     }
 
     // Existing loading and shipping take the dispatch row lock before these checks.

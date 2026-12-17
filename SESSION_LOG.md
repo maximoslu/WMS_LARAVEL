@@ -8,6 +8,10 @@ Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`,
 
 Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
 
+## 17/12/2026 · Reasignación, transportista y cortes U06 · HILO 4
+
+Administración / TRABAJO. Continuación desde `1fcd6f5`. Reasignación con conciliación de lecturas, portal móvil de entregas e incidencias, panel de cargas y cortes. Chrome acreditó reasignación LAB-2401 → LAB-2403, reinicio de lecturas, destinatario ausente y entrega posterior. El saldo ficticio pasó de 30 a 10 con un único descuento al expedir. Main `5f85a0a` / Forge `85939083` cotejados directamente. Siguiente paso con Hilo 3, recorrido picking–packing–expedición en laboratorio. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md#cierre-de-la-continuación).
+
 ## 17/12/2026 · Cierre de laboratorio de expediciones U06 · HILO 4
 
 Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA por matrícula y bulto de packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con packing 1/26 por motor, Laravel 1.240/10.510, Vite 81, Pint y diff conformes. Chrome acreditó carga completa, rechazo cruzado y carga parcial. Pendientes el cruce con picking y el lector físico. Sin integración ni despliegue. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
