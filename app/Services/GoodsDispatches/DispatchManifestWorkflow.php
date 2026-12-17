@@ -9,6 +9,7 @@ use App\Models\GoodsDispatch;
 use App\Models\PdaDevice;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Deca\DispatchDecaService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
 use Illuminate\Support\Facades\DB;
@@ -22,9 +23,9 @@ final class DispatchManifestWorkflow
         private readonly AuditLogService $audit,
     ) {}
 
-    public function assign(DispatchManifest $manifest, int $dispatchId, User $actor): void
+    public function assign(DispatchManifest $manifest, int $dispatchId, User $actor, ?string $weightKg = null): void
     {
-        DB::transaction(function () use ($manifest, $dispatchId, $actor): void {
+        DB::transaction(function () use ($manifest, $dispatchId, $actor, $weightKg): void {
             $dispatch = GoodsDispatch::query()->where('client_id', $manifest->client_id)->lockForUpdate()->findOrFail($dispatchId);
             $manifest = $this->lock($manifest, $actor);
             $assignment = DispatchManifestShipment::query()->where('goods_dispatch_id', $dispatchId)->lockForUpdate()->first();
@@ -42,25 +43,33 @@ final class DispatchManifestWorkflow
                 $this->invalid('dispatch', 'Una unidad de la salida ya pertenece a un manifiesto.');
             }
 
+            $service = $manifest->transportService;
+            $transport = TransportMode::data($service->mode, [
+                ...($dispatch->transport_data ?? []),
+                'tractor_plate' => $manifest->vehicle_plate,
+                'trailer_plate' => $manifest->trailer_plate,
+                'carrier_name' => $service->carrier_name,
+                'carrier_tax_id' => $service->carrier_tax_id,
+                'articulated' => $manifest->vehicle_type === 'trailer',
+                'special_authorization' => $dispatch->transport_data['special_authorization'] ?? false,
+                'transport_date' => $manifest->departure_date->toDateString(),
+                'weight_kg' => $weightKg ?? ($dispatch->transport_data['weight_kg'] ?? null),
+            ], $manifest->vehicle_type, true);
+            if (config('deca.dispatch.enabled')) {
+                app(DispatchDecaService::class)->validate($transport, true);
+            }
+
             $assignment = $manifest->shipments()->create([
                 'goods_dispatch_id' => $dispatch->id,
                 'assigned_by' => $actor->id,
                 'previous_transport' => $dispatch->only('transport_mode', 'transport_data', 'vehicle_type', 'camion_propio'),
             ]);
             $assignment->units()->createMany($units);
-            $service = $manifest->transportService;
             $dispatch->update([
                 'transport_mode' => $service->mode,
                 'vehicle_type' => $manifest->vehicle_type,
                 'camion_propio' => TransportMode::own($service->mode),
-                'transport_data' => TransportMode::data($service->mode, [
-                    ...($dispatch->transport_data ?? []),
-                    'tractor_plate' => $manifest->vehicle_plate,
-                    'trailer_plate' => $manifest->trailer_plate,
-                    'carrier_name' => $service->carrier_name,
-                    'carrier_tax_id' => $service->carrier_tax_id,
-                    'articulated' => $manifest->vehicle_type === 'trailer',
-                ], $manifest->vehicle_type, true),
+                'transport_data' => $transport,
             ]);
             $this->record('assigned', 'Salida asignada al manifiesto.', $manifest, $dispatch, $actor);
         }, 3);
@@ -166,10 +175,14 @@ final class DispatchManifestWorkflow
             $this->invalid('status', 'La carga del manifiesto debe verificarse y firmarse antes de expedir.');
         }
         $transport = $dispatch->transport_data ?? [];
-        if ($dispatch->transport_mode !== $manifest->transportService->mode
+        $service = $manifest->transportService;
+        if ($dispatch->transport_mode !== $service->mode
             || $dispatch->vehicle_type !== $manifest->vehicle_type
             || ($transport['tractor_plate'] ?? null) !== $manifest->vehicle_plate
-            || ($transport['trailer_plate'] ?? null) !== $manifest->trailer_plate) {
+            || ($transport['trailer_plate'] ?? null) !== $manifest->trailer_plate
+            || ($transport['transport_date'] ?? null) !== $manifest->departure_date->toDateString()
+            || ($transport['carrier_name'] ?? null) !== $service->carrier_name
+            || ($transport['carrier_tax_id'] ?? null) !== ($service->carrier_tax_id === null ? null : mb_strtoupper($service->carrier_tax_id))) {
             $this->invalid('status', 'El transporte del albarán debe coincidir con el manifiesto firmado.');
         }
 

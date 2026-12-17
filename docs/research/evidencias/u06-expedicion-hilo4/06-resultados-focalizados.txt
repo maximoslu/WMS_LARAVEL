@@ -1,0 +1,53 @@
+U06 · Expedición y carga · Hilo 4 · 17/12/2026
+Base af365bb5e21a215058dc53fc6e19ae3f466767a3 y packing 35ddae93cc2e4af30345540749fe6a28697f5d35.
+
+Retirada U05.5 SQLite
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:07.139, Memory: 78.00 MB
+OK (2 tests, 216 assertions)
+
+Retirada U05.5 MySQL
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:50.634, Memory: 78.00 MB
+OK (2 tests, 216 assertions)
+
+U06 SQLite focalizado
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:04.889, Memory: 96.00 MB
+OK (4 tests, 110 assertions)
+
+U06 MySQL focalizado
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:48.485, Memory: 102.00 MB
+OK (25 tests, 283 assertions)
+
+Packing publicado, cruce SQLite
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:03.023, Memory: 74.00 MB
+OK (1 test, 26 assertions)
+
+Packing publicado, cruce MySQL
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:30.260, Memory: 74.00 MB
+OK (1 test, 26 assertions)
+
+Suite Laravel / SQLite, bloques disjuntos
+Bloque 0. OK (232 tests, 1964 assertions)
+Bloque 1. OK (266 tests, 1759 assertions)
+Bloque 2. OK (265 tests, 2050 assertions)
+Bloque 3. OK (218 tests, 2254 assertions)
+Bloque 4. OK (259 tests, 2483 assertions)
+Total: 1240 pruebas y 10510 aserciones.
+
+Vite
+✓ 81 modules transformed.
+✓ built in 28.91s
+
+Pint en los PHP tocados
+{"tool":"pint","result":"passed"}

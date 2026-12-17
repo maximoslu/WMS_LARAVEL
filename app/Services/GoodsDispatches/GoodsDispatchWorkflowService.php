@@ -3,7 +3,6 @@
 namespace App\Services\GoodsDispatches;
 
 use App\Models\GoodsDispatch;
-use App\Support\WmsLineType;
 use App\Models\GoodsDispatchLine;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
@@ -20,6 +19,7 @@ use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
+use App\Support\WmsLineType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 

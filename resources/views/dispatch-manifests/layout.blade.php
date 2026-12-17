@@ -7,7 +7,7 @@
 @section('topbar_title', 'Expediciones')
 
 @section('content')
-    <main class="manifest-workbench">
+    <div class="manifest-workbench">
         @if (session('status'))
             <p class="manifest-message" role="status">{{ session('status') }}</p>
         @endif
@@ -19,5 +19,5 @@
             </ul>
         @endif
         @yield('workbench')
-    </main>
+    </div>
 @endsection

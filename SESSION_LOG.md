@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · Cierre de laboratorio de expediciones U06 · HILO 4
+
+Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA por matrícula y bulto de packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con packing 1/26 por motor, Laravel 1.240/10.510, Vite 81, Pint y diff conformes. Chrome acreditó carga completa, rechazo cruzado y carga parcial. Pendientes el cruce con picking y el lector físico. Sin integración ni despliegue. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
 ## 17/12/2026 · Primer control de expediciones U06 · HILO 4
 
 Administración / TRABAJO. Retirada y reapertura U05.5 sobre `af365bb`, 2/216 por motor. Panel de pendientes, transporte, manifiesto, lectura PDA, firma y acuse implementados en la rama propia. Primer foco SQLite 3/92. Contrato de bultos cotejado con Hilo 2 en `35ddae9`. Validación conjunta en laboratorio y cierre pendientes. [Expediente U06](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).

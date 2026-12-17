@@ -63,8 +63,12 @@
                         <option value="{{ $dispatch->id }}">{{ $dispatch->dispatchNumber() }} · {{ $dispatch->loadedUnitsCount() }} uds</option>
                     @endforeach
                 </select>
+                @if (config('deca.dispatch.enabled'))
+                    <label>Peso real en kg <input name="weight_kg" type="number" step="0.001" min="0.001" max="9999999" placeholder="Si falta en la salida"></label>
+                @endif
                 <button class="manifest-button" type="submit" @disabled($pending->isEmpty())>Asignar expedición</button>
             </form>
+            {{ $pending->links() }}
         @endif
         <div class="manifest-table-wrap">
             <table class="manifest-table">

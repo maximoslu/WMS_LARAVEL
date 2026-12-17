@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\DispatchManifest;
 use App\Models\DispatchManifestUnit;
@@ -11,6 +12,7 @@ use App\Models\GoodsDispatchLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -21,6 +23,7 @@ use App\Services\Stock\LogisticUnits;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -51,7 +54,18 @@ final class DispatchManifestTest extends TestCase
 
     public function test_complete_load_reuses_the_existing_dispatch_exactly_once_and_delivery_is_separate(): void
     {
+        $this->travelTo(now()->setDate(2026, 12, 17));
+        Storage::fake('local');
+        config([
+            'deca.dispatch.enabled' => true,
+            'deca.dispatch.shipper_name' => 'Expedidor ficticio',
+            'deca.dispatch.shipper_tax_id' => 'LAB-FISCAL',
+            'deca.dispatch.shipper_address' => 'Dirección ficticia de expedidor',
+            'deca.dispatch.origin' => 'Nave de prueba',
+            'deca.public_base_url' => 'https://laboratorio.example.test',
+        ]);
         [$record, $batch, $codes] = $this->prepared(1);
+        $record->update(['delivery_address_override' => true, 'delivery_address_text' => 'Destino ficticio']);
         $manifest = $this->manifest('LAB-A1');
         $this->actingAs($this->admin)->get(route('dispatch-manifests.index'))->assertOk()
             ->assertSee($record->dispatchNumber())->assertSee('Pendiente de vehículo');
@@ -77,7 +91,7 @@ final class DispatchManifestTest extends TestCase
         $this->post($sign, ['signed_name' => 'Firma ficticia', 'attestation' => '1'])->assertRedirect();
         $this->post($sign, ['signed_name' => 'Firma ficticia', 'attestation' => '1'])->assertRedirect();
         $this->assertDatabaseHas('dispatch_manifests', ['id' => $manifest->id, 'signed_by' => $this->operator->id, 'signed_name' => 'Firma ficticia']);
-        $this->assertSame(1, \App\Models\AuditLog::query()->where('event', 'dispatch_manifest_signed')->count());
+        $this->assertSame(1, AuditLog::query()->where('event', 'dispatch_manifest_signed')->count());
         $this->assertSame(30, $batch->fresh()->quantity_units);
         $this->assertSame(0, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
 
@@ -89,7 +103,12 @@ final class DispatchManifestTest extends TestCase
         $movement = InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole();
         $this->assertSame(-10, $movement->units_delta);
         $this->assertSame($codes, $movement->metadata['logistic_unit_codes']);
-        $this->get(route('dispatch-manifests.show', $manifest))->assertOk()->assertSee('Expedido')->assertSee('Albarán PDF');
+        $this->assertDatabaseCount('deca_documents', 1);
+        $deca = $record->fresh()->decaDocument;
+        $this->assertSame('LAB-A1', $deca->snapshot['tractor_plate']);
+        $this->assertSame('2026-12-28', $deca->snapshot['transport_date']);
+        $this->get(route('dispatch-manifests.show', $manifest))->assertOk()->assertSee('Expedido')->assertSee('Albarán PDF')
+            ->assertSee(route('deca.show', $deca));
         $deliver = route('dispatch-manifests.deliver', [$manifest, $record]);
         $this->post($deliver, ['delivered_to' => 'Almacén receptor'])->assertRedirect()->assertSessionHasNoErrors();
         $this->post($deliver, ['delivered_to' => 'Almacén receptor'])->assertRedirect()->assertSessionHasNoErrors();
@@ -159,6 +178,39 @@ final class DispatchManifestTest extends TestCase
         $this->assertSame('15:00', $manifest->cutoff_at->format('H:i'));
     }
 
+    public function test_a_partially_prepared_order_can_ship_its_verified_load_and_keep_the_remaining_units(): void
+    {
+        [$dispatch, $batch, $codes] = $this->prepared(1);
+        $order = $this->linkOrder($dispatch, 20);
+        $manifest = $this->manifest('LAB-PR');
+        $this->assign($manifest, $dispatch);
+        $this->loginPda();
+        $this->post(route('pda.dispatch-loading.scan', $manifest), ['code' => $codes[0]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('pda.dispatch-loading.sign', $manifest), ['signed_name' => 'Recepción ficticia', 'attestation' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->post(route('dispatch-manifests.depart', [$manifest, $dispatch]))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $order->fresh()->status);
+        $this->assertSame(20, $batch->fresh()->quantity_units);
+        $this->assertSame(-10, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole()->units_delta);
+    }
+
+    private function linkOrder(GoodsDispatch $dispatch, int $requested): MerchandiseRequest
+    {
+        $order = MerchandiseRequest::factory()->for($this->client)->create(['status' => MerchandiseRequest::STATUS_PREPARING]);
+        $line = $dispatch->lines()->sole();
+        $requestedPallets = intdiv($requested, 10);
+        $orderLine = $order->lines()->create([
+            'item_id' => $line->item_id, 'line_type' => 'pallet', 'units_per_pallet' => 10,
+            'requested_pallets' => $requestedPallets, 'requested_units' => $requested, 'lot' => $line->lot,
+        ]);
+        $line->update(['source_request_line_id' => $orderLine->id, 'requested_units' => $requested, 'requested_pallets' => $requestedPallets]);
+        $dispatch->update(['type' => GoodsDispatch::TYPE_REQUEST, 'merchandise_request_id' => $order->id, 'shipment_sequence' => 1]);
+
+        return $order;
+    }
+
     private function prepared(int $pallets): array
     {
         $dispatch = GoodsDispatch::factory()->for($this->client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
@@ -212,7 +264,7 @@ final class DispatchManifestTest extends TestCase
 
     private function assign(DispatchManifest $manifest, GoodsDispatch $dispatch): void
     {
-        $this->actingAs($this->admin)->post(route('dispatch-manifests.assign', $manifest), ['dispatch_id' => $dispatch->id])
+        $this->actingAs($this->admin)->post(route('dispatch-manifests.assign', $manifest), ['dispatch_id' => $dispatch->id, 'weight_kg' => '80.250'])
             ->assertRedirect()->assertSessionHasNoErrors();
     }
 

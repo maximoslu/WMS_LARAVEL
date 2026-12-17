@@ -13,6 +13,7 @@ use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -35,11 +36,17 @@ final class DispatchManifestController extends Controller
 
         $manifests = $scope === null ? null : DispatchManifest::query()->with('transportService')
             ->where('client_id', $scope['client_id'])->where('warehouse_id', $scope['warehouse_id'])
-            ->withCount(['shipments', 'units', 'units as verified_count' => fn ($query) => $query->whereNotNull('dispatch_manifest_units.verified_at')])
+            ->withCount([
+                'shipments',
+                'units',
+                'units as verified_count' => fn ($query) => $query->whereNotNull('dispatch_manifest_units.verified_at'),
+                'shipments as pending_departure_count' => fn ($query) => $query->whereHas('dispatch', fn ($dispatch) => $dispatch->whereNull('sent_at')),
+            ])
             ->latest('departure_date')->latest('id')->paginate(20)->withQueryString();
         $services = $scope === null ? collect() : DispatchTransportService::query()->where('client_id', $scope['client_id'])
             ->where('warehouse_id', $scope['warehouse_id'])->orderBy('service')->get();
-        $pending = $scope === null ? collect() : $this->pending($scope['client_id'], $scope['warehouse_id']);
+        $pending = $scope === null ? null : $this->pending($scope['client_id'], $scope['warehouse_id'])
+            ->paginate(25, ['*'], 'salidas')->withQueryString();
 
         return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending'));
     }
@@ -107,16 +114,20 @@ final class DispatchManifestController extends Controller
     {
         $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
         $manifest->load(['transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument']);
-        $pending = $manifest->signed_at === null ? $this->pending($manifest->client_id, $manifest->warehouse_id) : collect();
+        $pending = $manifest->signed_at === null ? $this->pending($manifest->client_id, $manifest->warehouse_id)
+            ->paginate(25, ['*'], 'salidas')->withQueryString() : null;
 
         return view('dispatch-manifests.show', compact('manifest', 'pending'));
     }
 
     public function assign(Request $request, DispatchManifest $manifest): RedirectResponse
     {
-        $data = $request->validate(['dispatch_id' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate([
+            'dispatch_id' => ['required', 'integer', 'min:1'],
+            'weight_kg' => ['nullable', 'numeric', 'gt:0', 'decimal:0,3', 'max:9999999'],
+        ]);
         $actor = $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
-        $this->workflow->assign($manifest, (int) $data['dispatch_id'], $actor);
+        $this->workflow->assign($manifest, (int) $data['dispatch_id'], $actor, filled($data['weight_kg'] ?? null) ? (string) $data['weight_kg'] : null);
 
         return to_route('dispatch-manifests.show', $manifest)->with('status', 'Expedición asignada al vehículo.');
     }
@@ -164,14 +175,19 @@ final class DispatchManifestController extends Controller
         return $actor;
     }
 
-    private function pending(int $clientId, int $warehouseId): Collection
+    private function pending(int $clientId, int $warehouseId): Builder
     {
+        $positive = fn (Builder $allocation) => $allocation->where(fn (Builder $quantity) => $quantity
+            ->where('loaded_pallets', '>', 0)->orWhere('loaded_partial_units', '>', 0));
+        $sameWarehouse = fn (Builder $location) => $location->where('warehouse_id', $warehouseId);
+
         return GoodsDispatch::query()->where('client_id', $clientId)->where('status', GoodsDispatch::STATUS_PREPARING)
             ->whereNull('stock_applied_at')->whereNull('deca_document_id')
-            ->whereDoesntHave('manifestShipment')->with('lines.allocations.stockPallet.location')
-            ->whereHas('lines.allocations.stockPallet.location', fn ($query) => $query->where('warehouse_id', $warehouseId))
-            ->latest('id')->limit(100)->get()->filter(fn (GoodsDispatch $dispatch) => $dispatch->hasConfirmedLoading()
-                && $dispatch->loadedUnitsCount() > 0);
+            ->whereDoesntHave('manifestShipment')->with('lines.allocations.stockPallet')
+            ->whereDoesntHave('lines', fn (Builder $line) => $line->whereNull('confirmed_at'))
+            ->whereHas('lines.allocations', fn (Builder $allocation) => $positive($allocation)->whereHas('stockPallet.location', $sameWarehouse))
+            ->whereDoesntHave('lines.allocations', fn (Builder $allocation) => $positive($allocation)->whereDoesntHave('stockPallet.location', $sameWarehouse))
+            ->latest('id');
     }
 
     private function scopes(User $actor): Collection

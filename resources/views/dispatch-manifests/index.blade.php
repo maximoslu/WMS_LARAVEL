@@ -45,6 +45,7 @@
                         </tbody>
                     </table>
                 </div>
+                {{ $pending->links() }}
             </section>
 
             <section class="manifest-card">
@@ -58,8 +59,10 @@
                                     <td><a href="{{ route('dispatch-manifests.show', $reference) }}">{{ $reference->vehicle_plate }}</a>
                                         <small>{{ $reference->transportService->service }} · {{ $reference->transportService->zone }}</small></td>
                                     <td>{{ $reference->cutoff_at->setTimezone($reference->transportService->timezone)->format('d/m/Y H:i') }}
-                                        @if ($reference->signed_at === null && $reference->units_count > 0 && $reference->cutoff_at->isPast())
+                                        @if ($reference->pending_departure_count > 0 && $reference->cutoff_at->isPast())
                                             <small class="manifest-risk">Corte vencido</small>
+                                        @elseif ($reference->pending_departure_count > 0 && $reference->cutoff_at->lte(now()->addHour()))
+                                            <small class="manifest-risk">Corte en {{ (int) ceil(now()->diffInMinutes($reference->cutoff_at, false)) }} min</small>
                                         @endif
                                     </td>
                                     <td>{{ $reference->verified_count }} / {{ $reference->units_count }}
