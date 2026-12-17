@@ -150,3 +150,26 @@ Se comprueban series de expedición, composición de palés y hasta diez picos d
 Los faltantes conservan un cursor por referencia. Administración puede repetir un recuento cerrado que quedó obsoleto y conserva ambas sesiones. Una partida activa de cantidad cero puede contarse si es la partida exacta registrada por picking en la misma ubicación. El acuse exige la lectura vigente de la sesión vinculada y no altera el saldo. Si falta ubicación o la partida ya no está en ese ámbito, queda pendiente de conciliación.
 
 Foco SQLite final de este control, 8 pruebas y 141 aserciones. Se corrigió el valor de palés completos para albaranes históricos de unidades sueltas y se repitió el foco. Suite, MySQL y Chrome en curso.
+
+
+### Caso mixto comprobado en Chrome y SQLite
+
+Cliente Ficticio Retorno, expediente DEV-1, referencia RMA-MIXTO-U07 y SAL-000001. El contrato de alta recibió la solicitud de 6 unidades de las 8 expedidas. Almacén registró 5, y la separación dejó una línea de 2/2 conformes y otra de 4 esperadas, 3 recibidas y 1 faltante. Administración reincorporó 2 y retuvo 3 en la ubicación de cuarentena acreditada. El expediente quedó resuelto con la retención abierta en Calidad. El libro registró −8, +2 y +3, con un albarán por línea aprobada. Saldo tras la expedición 4 disponibles. Saldo final 6 disponibles y 3 bloqueadas. La prueba focal liberó después la partida a una ubicación distinta con delta de unidades cero y conservó los dos albaranes.
+
+- [Solicitud desde portal en el WMS](evidencias/u07-cierre-hilo5/01-solicitud-portal.jpg)
+- [Inspecciones y diferencia](evidencias/u07-cierre-hilo5/02-inspecciones-y-diferencia.jpg)
+- [Expediente resuelto con retención](evidencias/u07-cierre-hilo5/03-devolucion-resuelta-con-retencion.jpg)
+- [Retención activa en el panel de calidad](evidencias/u07-cierre-hilo5/04-cuarentena-sigue-en-calidad.jpg)
+
+### Alcance individual respecto al maestro
+
+| Entrega | Alcance de la candidata |
+| --- | --- |
+| U07.1 | Conteo ciego PDA, recuento por segundo operario, comparación y aprobación, con rechazo de foto obsoleta. Las diferencias que exigen intervenir matrículas activas, series o una composición compleja siguen en su circuito específico. |
+| U07.2 | Ciclos por zona/ABC y consumo automático de faltantes localizados con acuse autorizado. Admite repetir una foto obsoleta y contar una partida activa de cero unidades en el ámbito exacto. Los faltantes sin ubicación o sin partida activa trazable se conservan para revisión. |
+| U07.3 | Inspección, evidencia privada, defecto, clasificación, responsable y destino autorizado. Reprocesado mediante reinspección, merma auditada, liberación o rechazo desde el expediente. |
+| U07.4 | Alta interna o por cliente del portal, expedición original, autorización, llegada avisada o imprevista, custodia sin propietario y recepciones por tramos. |
+| U07.5 | Diferencias esperadas y reales, reincorporación tras inspección con lote, fechas, series y medidas de palés/picos. Cuarentena nativa y tope acumulado por movimiento de expedición. La matrícula expedida íntegra se puede acreditar, conservando su estado histórico. |
+| U07.6 | Historial, comunicaciones visibles según ámbito, decisión de cliente por contrato y enlaces a pedido y albaranes. Hilo 6 verificó la consulta y recibió los contratos de alta y respuesta para su interfaz. |
+
+El caso cubre AC16 en laboratorio. El ensayo físico de Almacén y la integración autorizada conservan su propio control.
