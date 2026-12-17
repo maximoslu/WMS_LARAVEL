@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Integration;
+
+use App\Models\GoodsDispatch;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryMovement;
+use App\Models\OperationalTaskScope;
+use App\Models\ReturnCase;
+use App\Models\User;
+use App\Services\Returns\ReturnWorkflow;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
+use Tests\Support\ReturnFixture as Fixture;
+use Tests\TestCase;
+
+class ReturnConcurrencyTest extends TestCase
+{
+    public function test_two_cases_cannot_double_reintegrate_units_from_the_same_expedition(): void
+    {
+        $this->laboratory();
+        $fixture = Fixture::make();
+        [$one, $first] = Fixture::inspected($fixture, 6);
+        [$two, $second] = Fixture::inspected($fixture, 3);
+        $firstInput = $this->input($fixture, $first->id);
+        $secondInput = $this->input($fixture, $second->id);
+        $other = User::factory()->create(['role_id' => $fixture['admin']->role_id, 'active' => true]);
+        OperationalTaskScope::query()->create([
+            'user_id' => $other->id, 'client_id' => $fixture['client']->id, 'warehouse_id' => $fixture['warehouse']->id, 'enabled' => true,
+        ]);
+        $worker = $this->worker(array_replace($fixture, ['admin' => $other]), $two, $secondInput);
+        DB::beginTransaction();
+        try {
+            GoodsDispatch::query()->lockForUpdate()->findOrFail($fixture['dispatch']->id);
+            $this->waitForLock($worker, 'goods_dispatches');
+            app(ReturnWorkflow::class)->execute($fixture['admin'], $one, 'decide', $firstInput);
+            DB::commit();
+            $this->assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            $this->assertStringStartsWith('rejected:', $worker->getOutput());
+            $this->assertSame('accepted', $first->fresh()->state);
+            $this->assertSame('inspected', $second->fresh()->state);
+            $this->assertSame(1, GoodsReceipt::where('client_id', $fixture['client']->id)->count());
+            $this->assertSame(6, (int) InventoryMovement::where('client_id', $fixture['client']->id)->where('movement_type', InventoryMovement::RECEIPT)->sum('units_delta'));
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $worker->stop();
+        }
+    }
+
+    public function test_identical_retries_racing_on_one_line_publish_a_single_receipt(): void
+    {
+        $this->laboratory();
+        $fixture = Fixture::make();
+        [$case, $line] = Fixture::inspected($fixture, 4);
+        $input = $this->input($fixture, $line->id);
+        $worker = $this->worker($fixture, $case, $input);
+        DB::beginTransaction();
+        try {
+            app(ReturnWorkflow::class)->execute($fixture['admin'], $case, 'decide', $input);
+            $this->waitForLock($worker, 'return_cases');
+            DB::commit();
+            $this->assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            $this->assertSame('accepted', $worker->getOutput());
+            $this->assertSame(1, $case->events()->where('action', 'decide')->count());
+            $this->assertSame(1, GoodsReceipt::where('client_id', $fixture['client']->id)->count());
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $worker->stop();
+        }
+    }
+
+    private function laboratory(): void
+    {
+        if (! app()->environment('testing') || config('database.default') !== 'mysql'
+            || config('database.connections.mysql.host') !== '127.0.0.1' || (int) config('database.connections.mysql.port') !== 33685
+            || ! in_array(config('database.connections.mysql.database'), ['wms_u07_returns_test', 'wms_u07_returns_race'], true) || config('database.connections.mysql.url')) {
+            $this->markTestSkipped('Requiere el MySQL local aislado de devoluciones.');
+        }
+    }
+
+    private function input(array $fixture, int $lineId): array
+    {
+        return Fixture::key() + ['line_id' => $lineId, 'outcome' => 'accept', 'location_id' => $fixture['destination']->id, 'reason' => 'Conciliación concurrente'];
+    }
+
+    private function worker(array $fixture, ReturnCase $case, array $input): Process
+    {
+        return new Process([
+            PHP_BINARY, base_path('tests/Support/ReturnDecisionWorker.php'), $fixture['admin']->id, $case->id,
+            base64_encode(json_encode($input, JSON_THROW_ON_ERROR)),
+        ], base_path(), timeout: 20);
+    }
+
+    private function waitForLock(Process $worker, string $table): void
+    {
+        $worker->start();
+        $deadline = microtime(true) + 10;
+        do {
+            usleep(50_000);
+            $wait = DB::selectOne(
+                'select count(*) as total from performance_schema.data_lock_waits w join performance_schema.data_locks l
+                 on l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID and l.ENGINE = w.ENGINE
+                 where l.OBJECT_SCHEMA = database() and l.OBJECT_NAME = ?',
+                [$table],
+            );
+        } while ((int) $wait->total === 0 && $worker->isRunning() && microtime(true) < $deadline);
+
+        $blockedTables = DB::select(
+            'select distinct l.OBJECT_NAME from performance_schema.data_lock_waits w join performance_schema.data_locks l
+             on l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID and l.ENGINE = w.ENGINE where l.OBJECT_SCHEMA = database()'
+        );
+        $this->assertGreaterThan(0, (int) $wait->total, $worker->getOutput().$worker->getErrorOutput().json_encode($blockedTables));
+    }
+}

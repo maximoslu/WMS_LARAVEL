@@ -15,6 +15,8 @@ class ReceiptQuarantineCase extends Model
 
     public const CANCELLED = 'cancelled';
 
+    public const REJECTED = 'rejected';
+
     public const BATCH_MARKER = 'CUARENTENA-U05.3:';
 
     protected $hidden = ['evidence_path', 'evidence_hash', 'operation_key', 'release_operation_key'];
@@ -31,6 +33,11 @@ class ReceiptQuarantineCase extends Model
     public function batchMarker(): string
     {
         return self::BATCH_MARKER.$this->id;
+    }
+
+    public function receipt(): BelongsTo
+    {
+        return $this->belongsTo(GoodsReceipt::class, 'goods_receipt_id');
     }
 
     public function receiptLine(): BelongsTo

@@ -20,6 +20,14 @@ Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA
 
 Administración / TRABAJO. Retirada y reapertura U05.5 sobre `af365bb`, 2/216 por motor. Panel de pendientes, transporte, manifiesto, lectura PDA, firma y acuse implementados en la rama propia. Primer foco SQLite 3/92. Contrato de bultos cotejado con Hilo 2 en `35ddae9`. Validación conjunta en laboratorio y cierre pendientes. [Expediente U06](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
 
+## 17/12/2026 · U07/U08 · Consulta de devoluciones cruzada
+
+GitHub U08 4ca2e22 incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados, comunicación visible y 404 entre clientes. Alta desde portal pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
+
+Administración / TRABAJO. Candidata funcional 0bf0ad0 sobre a872fee en codex/ubika-u07-inventarios-hilo5. Inspección y evidencia privada, retorno avisado o imprevisto, autorización, recepción ligada a dispatch, destino por línea, cuarentena nativa y comunicaciones. Chrome 8 expedidas, 4 esperadas, 3 recibidas, 1 faltante y un único ingreso de 3. SQLite completo 1.248/10.663, MySQL 11/315 y dos carreras 2/12, Vite 80, Pint y diff. Hilo 1 verificó generación y acuse MySQL de faltantes. Contrato de consulta comunicado a Hilo 6 y stock a Hilo 3. Pendiente aceptación física e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
 ## 17/12/2026 · U07.1–U07.2 · Recuentos en laboratorio · HILO 5
 
 Administración / TRABAJO. Candidata aislada sobre `af365bb` en `codex/ubika-u07-inventarios-hilo5`. Panel, asignación, PDA ciega por PIN, segundo operario, comparación, aprobación auditada, ciclos ABC y apertura por faltante comunicado. MySQL aislado observó el bloqueo de la aprobación ante un movimiento concurrente y un único ajuste ante dos aprobaciones. Chrome acreditó 137 teóricas, dos lecturas de 129 y movimiento de −8 tras la aprobación. Pendientes PDA física y revisión de una fuente de faltantes estructurada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
