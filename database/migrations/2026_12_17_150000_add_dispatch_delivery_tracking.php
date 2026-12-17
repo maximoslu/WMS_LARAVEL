@@ -14,7 +14,7 @@ return new class extends Migration
         });
         Schema::create('dispatch_delivery_incidents', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('dispatch_manifest_shipment_id')->constrained()->restrictOnDelete();
+            $table->foreignId('dispatch_manifest_shipment_id')->constrained(indexName: 'dispatch_incidents_shipment_fk')->restrictOnDelete();
             $table->foreignId('reported_by')->constrained('users')->restrictOnDelete();
             $table->uuid('operation_key');
             $table->string('category', 24);

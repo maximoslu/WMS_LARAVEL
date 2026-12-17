@@ -64,6 +64,6 @@ final class CarrierDeliveryController extends Controller
                     ->whereColumn('id', 'dispatch_manifests.client_id'))
                 ->whereExists(fn ($warehouses) => $warehouses->selectRaw('1')->from('warehouses')->where('active', true)
                     ->whereColumn('id', 'dispatch_manifests.warehouse_id')->where(fn ($allowed) => $allowed
-                        ->whereNull('client_id')->orWhereColumn('client_id', 'dispatch_manifests.client_id'))));
+                    ->whereNull('client_id')->orWhereColumn('client_id', 'dispatch_manifests.client_id'))));
     }
 }

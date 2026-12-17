@@ -554,3 +554,5 @@ Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada.
 - 17/12/2026, HILO 4. Primer tramo de U06 de expediciones en 2f135f0 sobre af365bb, con retirada U05.5 validada 2/216 por motor. Manifiesto, servicios, lectura, firma y salida histórica con integración de packing pendiente de ensayo. [Expediente U06](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
 
 - 17/12/2026, HILO 4. Expedición U06 validada con carga completa y parcial, packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con 35ddae9 1/26 por motor, suite SQLite 1.240/10.510 y Chrome. Siguiente paso: cruce picking–packing–expedición en laboratorio y lector físico. [Expediente U06](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+- 17/12/2026, HILO 4. Continuación U06 de reasignación conciliada, portal del transportista y cortes. Chrome demuestra reinicio de lecturas en destino, incidencia y entrega con un solo descuento en expedición. Siguiente cruce, albarán derivado de picking y packing del Hilo 3. [Informe](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md#cierre-de-la-continuación).

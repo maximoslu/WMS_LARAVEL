@@ -53,3 +53,23 @@ DEC-001. Desde CASA, identificar checkout y preservar pendientes antes de recupe
 Base 1fcd6f5 publicada y cotejada en TRABAJO. Main 5f85a0a y Forge 85939083 por último relevo. Hilo 3 conserva el cruce de picking y packing en su rama. Se inicia el tramo propio de conciliación y reasignación, entregas asignadas al transportista y control de cortes. Se reutiliza el foco previo de U05.5. DEC-001/002/003. Siguiente paso: verificar la reasignación de una lectura previa y el acuse tras incidencia en laboratorio.
 
 El primer foco SQLite cubrió seis casos y 162 aserciones. La reasignación conserva las lecturas originales en auditoría, exige conciliarlas y reinicia el recuento en destino. El transportista autorizado ve únicamente las expediciones asignadas y registra incidencias y firma tras la salida. Pendientes las pruebas de cierre, capturas y cotejo final de Forge.
+
+### Cierre de la continuación
+
+- **U06.4.** Reasignación entre manifiestos abiertos del mismo cliente y nave. Administración declara el motivo, coteja los códigos ya leídos y confirma la descarga en origen. La auditoría enlaza ambos manifiestos y conserva los códigos, actor, fecha y dispositivo de lectura. El destino exige lecturas nuevas. Si una carga ya está firmada, el control bloquea la reasignación.
+- **U06.5.** Vista móvil independiente de las pantallas de almacén. Reutiliza cuentas internas activas de Almacén habilitadas en el ámbito y solo muestra salidas expedidas asignadas al transportista. Registra el detalle de incidencias y el acuse nominativo del receptor. El envío a destinatarios, las cuentas externas y los conectores de agencia quedan fuera de este tramo.
+- **U06.6.** Carga, expedición y entrega conservan sus propios efectos. Las lecturas, la reasignación, las incidencias y la firma de entrega conservan el stock. El descuento sigue en la expedición vigente. Se reutiliza `PackingStation` del Hilo 2 para obtener los bultos.
+- **U06.7.** El panel filtra cargas pendientes, en curso y completadas. Muestra expediciones que han superado el corte, las que vencen en la próxima hora y el indicador expedidas en plazo / total. El cálculo usa el corte del manifiesto asignado. Un pedido aún sin vehículo queda en pendientes hasta disponer de una hora de corte.
+
+### Recorrido ficticio y capturas
+
+Se concilió en Chrome una matrícula ya leída en `LAB-2401` y se reasignó `SAL-000001` a `LAB-2403`. La vista de destino mostró **0/2**. El guion del laboratorio releyó ambas, firmó y expidió mediante el servicio habitual. Desde la vista móvil se registró «Destinatario ausente» y se firmó el segundo intento. Quedaron una reasignación auditada, una incidencia, una entrega y un solo movimiento −20. El saldo del lote pasó de 30 a 10. [Cuadre](evidencias/u06-expedicion-hilo4/cont-05-cuadre.json)
+
+- [Conciliación y reasignación](evidencias/u06-expedicion-hilo4/cont-01-conciliacion.jpg)
+- [Panel de estados y cortes](evidencias/u06-expedicion-hilo4/cont-02-panel.jpg)
+- [Incidencia del transportista](evidencias/u06-expedicion-hilo4/cont-03-incidencia.jpg)
+- [Entrega firmada y seguimiento a 390 px](evidencias/u06-expedicion-hilo4/cont-04-entrega.jpg)
+
+**Pruebas de esta continuación.** SQLite focalizado 6/162, MySQL aislado 27/335 y cruce con packing 1/26 por motor. Suite Laravel 1.242/10.562 en cinco bloques disjuntos, Vite 81 módulos, Pint de PHP tocados y diff conformes. El primer bloque que falló por búsqueda global pasó al repetirlo sin cambios en dicho módulo. El primer intento MySQL detectó un identificador de clave foránea demasiado largo y se repitió con el nombre explícito corregido. Se reutilizó la aceptación previa de retirada U05.5. [Resultados](evidencias/u06-expedicion-hilo4/cont-06-pruebas.txt)
+
+GitHub main `5f85a0a` y Forge `85939083` cotejados directamente en solo lectura. El checkout principal de TRABAJO conserva sus pendientes y CASA queda sin acceso directo. El cruce del comprobante de picking hasta packing y el albarán permanece en el expediente del Hilo 3. Desde CASA, fijar los SHA de las dos ramas, cotejar el contrato de bultos y repetir el recorrido integrado en un laboratorio aislado.

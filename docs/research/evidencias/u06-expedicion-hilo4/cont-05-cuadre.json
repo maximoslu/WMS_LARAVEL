@@ -1,0 +1,23 @@
+{
+    "recorrido": {
+        "vehicle_plate": "LAB-2403",
+        "dispatch_number": "SAL-000001",
+        "status": "sent",
+        "delivered_at": "2026-12-17 12:39:52",
+        "lecturas": 2
+    },
+    "incidencias": [
+        {
+            "category": "absent",
+            "details": "Destinatario ausente en la primera visita. Reintento acordado en el laboratorio."
+        }
+    ],
+    "movimientos": [
+        {
+            "source_id": 1,
+            "units_delta": -20
+        }
+    ],
+    "saldo_final": 10,
+    "reasignaciones": 1
+}
