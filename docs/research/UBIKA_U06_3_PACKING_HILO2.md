@@ -13,3 +13,8 @@ Código `35ddae93cc2e4af30345540749fe6a28697f5d35`. Cola por cliente y nave, act
 - SQLite y MySQL aislados 1/32 por motor. Suite general SQLite 1.237/10.432 en cinco bloques sin solapamiento. Vite 80, Pint y diff conformes. Chrome real con navegador móvil emulado, teclado/Enter y dos bultos. Pendiente cotejo con las ramas integradas de picking/expedición y lector e impresora físicos.
 
 DEC-001/002/003. Administración / TRABAJO. Worktree `C:/Users/jorge/.codex/worktrees/ubika-u06-packing-hilo2/WMS_LARAVEL`, origen `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. Principal `39d4212` con seis cambios versionados y demás pendientes ajenos. Worktree U05.5 y SHA `af365bb` preservados. Main `5f85a0a`, [Forge 85939083](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) cotejado directamente. CASA sin verificación directa. Desde CASA, preservar pendientes, actualizar referencias y recuperar la candidata. Probar el comprobante de Hilo 1 como entrada y el conjunto por albarán con Hilo 4.
+
+## Integración con el comprobante real · Control inicial
+
+Administración / TRABAJO / Hilo 2. Rama codex/ubika-u06-packing-integracion-hilo2 desde 70b793cfb742cc725f619135613cae7002fc7a5a. Contiene picking f1a1dc9, packing afd943e y expedición 1fcd6f5. Reutilizar el puente c4aa726 del Hilo 3. Siguiente paso: conectar el cierre confirmado de PDA con la cola y validar corrección, etiquetas y entrega en laboratorio. DEC-001 cotejado. DEC-002 publicar y mantener el relevo. DEC-003 sin ventana de producción. Main 5f85a0a y Forge 85939083 por último relevo; la lectura directa redirige a autenticación.
+
