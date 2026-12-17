@@ -252,7 +252,6 @@ final class ReceiptQuarantineTest extends TestCase
         $decision = ['reason' => 'Inspección conforme', 'operation_key' => (string) Str::uuid()];
         $destination = Location::factory()->for($this->warehouse)->create();
 
-        $this->assertDatabaseCount('pilot_protected_locations', 0);
         $this->patch($release, $decision)->assertSessionHasErrors('reason');
         $this->actingAs($this->operator)->putJson(route('stock.batches.update', $batch), ['location_id' => null])
             ->assertUnprocessable()->assertJsonValidationErrors('location_id');

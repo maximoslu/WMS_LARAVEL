@@ -500,3 +500,8 @@ Base productiva `5162817` / Forge `85936771`. Pérdida de respuesta y reserva de
 ## 17/12/2026 · U05.4 administrativa lista para ventana · Hilo 3
 
 Administración / TRABAJO. GO técnico administrativo sobre `codex/ubika-u05-4-release-hilo3`, pendiente de aprobación de Dirección. Desde `5102d43` solo se actualizan informe y continuidad. El código equivale a `83328ed`. GitHub main `5f85a0a` y Forge `85939083` cotejados directamente. La rama conjunta de Hilo 2 avanzó a `77c3b2b` solo en documentación y no se incorporó. Laravel SQLite 1.217 pruebas / 9.825 aserciones. MySQL 8.4.13 39 / 230 y carrera de última plaza conforme. Vite 80, Pint y diff conformes. Cero altas automáticas y ubicación histórica intacta al aplicar la única migración aditiva. Capturas administrativas reutilizadas desde `33436f6`. Avance formal 29/91. Primera acción para CASA: hacer fetch preservando sus pendientes, cotejar el SHA publicado y preparar junto a Almacén la firma y las mediciones. [Guía, aceptación y recuperación](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md#candidata-administrativa-independiente--17122026).
+
+
+## 17/12/2026 · U05.4 · Release administrativa con cuarentena segregada
+
+HILO 3 / TRABAJO. Rama `codex/ubika-u05-4-admin-cuarentena-hilo3` sobre `5ce1903`. Conserva U05.4 y aplica la regla U05.3 de cuarentena por uso acreditado, junto con el bloqueo de reubicación ordinaria de retenidas. U05.5 se mantiene fuera. GO técnico para revisión independiente. Pendientes HILO 4, Dirección y mediciones de Almacén. Main `5f85a0a`, Forge `85939083`. [Manual y evidencia](../../docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md#release-administrativa-con-cuarentena-segregada--17122026--control-inicial).
