@@ -25,8 +25,8 @@ final class GuidedDispatchPreparation
         abort_unless(GuidedPicking::enabled(), 404);
 
         return DB::transaction(function () use ($run, $actor): int {
-            $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($run->merchandise_request_id);
             $run = GuidedPickingRun::query()->with('task')->lockForUpdate()->findOrFail($run->id);
+            $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($run->merchandise_request_id);
             $task = $run->task;
             $this->access->view($this->access->actor($actor), $task);
             $warehouse = (int) $task->warehouse_id;

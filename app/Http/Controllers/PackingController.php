@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\GuidedPickingRun;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Services\Stock\GuidedDispatchPreparation;
 use App\Services\Stock\PackingStation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -60,7 +60,8 @@ final class PackingController extends Controller
             'job' => $record, 'order' => $order, 'warehouse' => Warehouse::findOrFail($record->warehouse_id),
             'lines' => $this->packing->decode($record->lines), 'remaining' => $this->packing->remaining($record),
             'parcels' => $this->packing->parcels($job), 'types' => PackingStation::PACKAGING,
-            'guidedDispatch' => GuidedPickingRun::query()->where('preparation_uuid', $record->preparation_key)->value('goods_dispatch_id'),
+            'guided' => $this->packing->guidedPreparation($record),
+            'canReopen' => $this->access->actor($request->user())->canAccessRole(Role::ADMINISTRACION),
             'enabled' => $this->packing->profile($record->client_id, $record->warehouse_id)?->enabled,
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -85,13 +86,36 @@ final class PackingController extends Controller
         return to_route('packing.show', $job)->with('packing_status', "Bulto $code registrado.");
     }
 
-    public function advance(Request $request, int $job)
+    public function advance(Request $request, int $job, GuidedDispatchPreparation $preparation)
     {
         $data = $request->validate(['action' => ['required', Rule::in(['confirm', 'handoff'])],
             'dispatch_id' => ['nullable', 'integer', 'min:1', 'prohibited_if:action,confirm']]);
-        $this->packing->advance($request->user(), $job, $data['action'], isset($data['dispatch_id']) ? (int) $data['dispatch_id'] : null);
+        $actor = $request->user();
+        $dispatch = isset($data['dispatch_id']) ? (int) $data['dispatch_id'] : null;
+
+        DB::transaction(function () use ($actor, $job, $data, $dispatch, $preparation): void {
+            if ($data['action'] === 'handoff') {
+                $record = $this->packing->job($actor, $job);
+                $guided = $this->packing->guidedPreparation($record);
+                if ($guided && in_array($record->state, ['packed', 'handed'], true) && $record->goods_dispatch_id === null) {
+                    abort_unless($dispatch === null || $dispatch === (int) $guided->goods_dispatch_id, 409);
+                    $preparation->open($guided, $actor);
+                    $dispatch = (int) $guided->newQuery()->whereKey($guided->id)->lockForUpdate()->value('goods_dispatch_id');
+                }
+            }
+
+            $this->packing->advance($actor, $job, $data['action'], $dispatch);
+        }, 3);
 
         return to_route('packing.show', $job)->with('packing_status', $data['action'] === 'confirm' ? 'Packing confirmado.' : 'Entrega a expedición registrada.');
+    }
+
+    public function reopen(Request $request, int $job)
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000'], 'operation_key' => ['required', 'uuid']]);
+        $this->packing->reopen($request->user(), $job, $data['reason'], strtolower($data['operation_key']));
+
+        return to_route('packing.show', $job)->with('packing_status', 'Packing reabierto. Revisa los bultos antes de confirmar de nuevo.');
     }
 
     public function label(Request $request, int $job, int $parcel)

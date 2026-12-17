@@ -17,6 +17,7 @@ use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PackingStation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,6 +50,9 @@ class GuidedPickingTest extends TestCase
             ->map(fn ($line) => $line->plan['lot'] ?? null)->all());
         $this->assertNotNull(app(MerchandiseRequestCancellationService::class)->blockingReason($order));
         $this->get(route('picking.index'))->assertOk()->assertSee('Preparaciones y entregas');
+        $this->post(route('packing.configure', $warehouse), ['enabled' => true, 'instructions' => 'Proteger los artículos frágiles.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('packing_jobs', 0);
 
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         $device = $this->postJson(route('pda.devices.store'), $scope + ['label' => 'PDA Almacén de ensayo'])
@@ -121,27 +125,68 @@ class GuidedPickingTest extends TestCase
         $this->assertSame(MerchandiseRequest::STATUS_PENDING, $order->fresh()->status);
         $this->actingAs($admin)->get(route('picking.index'))->assertOk()->assertSee('9 pendientes')->assertSee('Disponible para packing');
         config(['deca.dispatch.enabled' => false]);
-        $this->post(route('packing.configure', $warehouse), ['enabled' => true])->assertRedirect()->assertSessionHasNoErrors();
-        $open = route('picking.pack', $run);
-        $result = $this->post($open)->assertRedirect()->assertSessionHasNoErrors();
         $job = DB::table('packing_jobs')->sole();
+        $this->assertSame($run->preparation_uuid, $job->preparation_key);
+        $this->assertSame($handoff['quantities'], array_column(json_decode($job->lines, true), 'quantity', 'line_id'));
+        $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->get(route('packing.index', ['warehouse' => $warehouse->id]))->assertOk()->assertSee($order->referenceCode());
+        $this->get(route('packing.show', $job->id))->assertOk()->assertSee('126 uds. preparadas')->assertSee('9 uds. pendientes')
+            ->assertSee('Proteger los artículos frágiles.');
+
+        $add = route('packing.add', $job->id);
+        $advance = route('packing.advance', $job->id);
+        $reopen = route('packing.reopen', $job->id);
+        $box = ['packaging' => 'box', 'weight_g' => 1350, 'width_mm' => 180, 'length_mm' => 300, 'height_mm' => 170];
+        $line = array_key_first($handoff['quantities']);
+        $first = $box + ['operation_key' => (string) Str::uuid(), 'contents' => [$line => 60]];
+        $this->actingAs($operator)->post($add, $first)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($add, $first)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($advance, ['action' => 'confirm'])->assertUnprocessable();
+        $second = $handoff['quantities'];
+        $second[$line] -= 60;
+        $incorrect = $second;
+        $incorrect[$line]++;
+        $this->postJson($add, $box + ['operation_key' => (string) Str::uuid(), 'contents' => $incorrect])
+            ->assertUnprocessable()->assertJsonValidationErrors('contents');
+        $added = ['weight_g' => 1900] + $box + ['operation_key' => (string) Str::uuid(), 'contents' => $second];
+        $this->post($add, $added)->assertRedirect()->assertSessionHasNoErrors();
+        $parcels = DB::table('packing_parcels')->orderBy('id')->get();
+        $this->assertCount(2, $parcels);
+        $label = route('packing.label', [$job->id, $parcels[0]->id]);
+        $this->get($label)->assertOk()->assertSee($parcels[0]->code);
+        $this->get($label)->assertOk()->assertSee($parcels[0]->code);
+        $this->assertDatabaseCount('packing_parcels', 2);
+        $this->post($advance, ['action' => 'confirm'])->assertRedirect()->assertSessionHasNoErrors();
+
+        $correction = ['reason' => 'Sustituir un embalaje deteriorado', 'operation_key' => (string) Str::uuid()];
+        $this->postJson($reopen, $correction)->assertForbidden();
+        $this->actingAs($admin)->post($reopen, $correction)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('audit_logs', ['event' => 'packing.reopened', 'user_id' => $admin->id]);
+        $this->actingAs($operator)->post(route('packing.void', [$job->id, $parcels[1]->id]))->assertRedirect();
+        $this->get(route('packing.label', [$job->id, $parcels[1]->id]))->assertNotFound();
+        $this->post($add, ['operation_key' => (string) Str::uuid()] + $added)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($advance, ['action' => 'confirm'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post($reopen, $correction)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('packing_jobs', ['id' => $job->id, 'state' => 'packed']);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'packing.reopened')->count());
+
+        $this->actingAs($operator)->postJson($advance, ['action' => 'handoff', 'dispatch_id' => 999])->assertConflict();
+        $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->post($advance, ['action' => 'handoff'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($advance, ['action' => 'handoff'])->assertRedirect()->assertSessionHasNoErrors();
         $dispatch = GoodsDispatch::query()->sole();
-        $result->assertRedirect(route('packing.show', $job->id));
-        $this->post($open)->assertRedirect(route('packing.show', $job->id));
         $this->assertSame(126, $dispatch->loadedUnitsCount());
+        $this->assertDatabaseHas('packing_jobs', ['id' => $job->id, 'goods_dispatch_id' => $dispatch->id, 'state' => 'handed']);
+        $this->assertSame([60, 66], array_column(app(PackingStation::class)->handoffParcelsForDispatch(
+            $dispatch->id, $scope['client_id'], $scope['warehouse_id'],
+        ), 'quantity_units'));
+        $this->assertEquals($startingStock, StockPallet::query()->sum('quantity_units'));
+        $this->assertEquals($startingHeld, StockReservation::query()->sum('remaining_units'));
         $this->assertDatabaseCount('inventory_movements', 0);
+        $this->actingAs($admin)->postJson($reopen, ['operation_key' => (string) Str::uuid()] + $correction)->assertConflict();
+        $this->post(route('picking.pack', $run))->assertRedirect(route('packing.show', $job->id));
         $this->patchJson(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
             ->assertUnprocessable()->assertJsonValidationErrors('status');
-
-        $this->actingAs($operator)->post(route('packing.add', $job->id), [
-            'operation_key' => (string) Str::uuid(), 'packaging' => 'pallet', 'weight_g' => 1350,
-            'width_mm' => 180, 'length_mm' => 300, 'height_mm' => 170, 'contents' => $handoff['quantities'],
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post(route('packing.advance', $job->id), ['action' => 'confirm'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->postJson(route('packing.advance', $job->id), ['action' => 'handoff', 'dispatch_id' => $dispatch->id + 1])
-            ->assertConflict();
-        $this->post(route('packing.advance', $job->id), ['action' => 'handoff'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('packing_jobs', ['id' => $job->id, 'goods_dispatch_id' => $dispatch->id, 'state' => 'handed']);
 
         $service = DispatchTransportService::query()->create($scope + [
             'mode' => 'subcontracted', 'carrier_name' => 'Agencia ficticia', 'carrier_tax_id' => 'LAB-ID',
@@ -155,9 +200,11 @@ class GuidedPickingTest extends TestCase
         ]);
         $manifests = app(DispatchManifestWorkflow::class);
         $manifests->assign($manifest, $dispatch->id, $admin);
-        $package = $manifest->units()->sole();
-        $this->assertSame(126, $package->quantity_units);
-        $manifests->scan($manifest, $package->code, $operator, PdaDevice::query()->sole());
+        $packages = $manifest->units()->orderBy('id')->get();
+        $this->assertSame([60, 66], $packages->pluck('quantity_units')->all());
+        foreach ($packages as $package) {
+            $manifests->scan($manifest, $package->code, $operator, PdaDevice::query()->sole());
+        }
         $manifests->sign($manifest, 'Firma ficticia', $operator, 'pda');
         $this->assertDatabaseCount('inventory_movements', 0);
         $depart = route('dispatch-manifests.depart', [$manifest, $dispatch]);

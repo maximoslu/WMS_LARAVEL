@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PackingStation;
 use App\Services\Stock\StockPutaway;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -279,6 +280,10 @@ final class TaskCommands
                 }
                 $task->version++;
                 $task->save();
+
+                if (isset($putawayResult['picking_handoff'])) {
+                    app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
+                }
 
                 return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult);
             }, 3);
