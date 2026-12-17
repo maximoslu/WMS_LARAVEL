@@ -155,3 +155,27 @@ Código `3513e7a74dd7edcaa2cdb426063261aa3bd22995`. Contrato funcional de [Hilo 
 > DEC-002. Usa este informe, el contrato de Hilo 1 y las capturas ya publicadas. Registra el próximo control sobre el SHA exacto con sesión, memoria y relevo. Mantén el piloto inactivo.
 >
 > DEC-003. Primera acción exacta. Comparar el main administrativo publicado con `7ea964b` antes de integrar nada. Si coincide su esquema, reutilizar la evidencia aditiva y ensayar con Almacén el relevo de dos turnos, PDA y lector físicos cuando Dirección lo autorice. La retirada técnica y el fraccionamiento siguen fuera de esta candidata.
+
+
+## 17/12/2026 · Preparación de la retirada técnica · Hilo 2
+
+**Base y dependencia.** `18a02c807e5eea52ac0b3290ced3b85de85ac168`, código de reposición probado `3513e7a`. Dirección aprueba la decisión D y exige la nueva especificación de Hilo 1 antes de modificar código. El punto publicado al cotejar es `382004feaa8823b8c204f86d717911ebb9ab117b`, que define el cierre protegido, la separación entre retirada y reapertura y la custodia pendiente. El encargo definitivo de Hilo 1 está en curso. Hilo 4 tiene su matriz independiente en `9b7ee58`. La base que acepta queda recuperable por su SHA y como ancestro de la conjunta. [Contrato previo](https://github.com/maximoslu/WMS_LARAVEL/blob/382004feaa8823b8c204f86d717911ebb9ab117b/docs/research/UBIKA_U05_5_CONTRATO_REPOSICION_Y_RETIRADA_HILO1.md#5-turno-cierre-y-retirada).
+
+**Puntos preparados.** `PutawayPilot::close()` ya serializa el cierre por cliente y nave, conserva el registro y bloquea altas del piloto. Su comprobación de pendientes incluye tareas, plazas e intenciones de ambos tramos. La retirada volverá a exigir el cierre y a comprobar los pendientes en la transacción de su ámbito. `LocationCapacityLock::acquire()` permite fijar los IDs canónicos con el mismo orden que usa el escritor. El panel existente de `PutawayPilotController` ofrece el punto de entrada para tramitar y consultar la operación, con el piloto acotado a `local/testing`.
+
+**Diseño por contrastar con el nuevo contrato.** Las filas de `pilot_protected_locations` son inmutables y sostienen las claves foráneas de las órdenes históricas. Resolver el cambio de régimen con estado y evidencias aditivos por ámbito e IDs, preservando la membresía, el cierre y el permiso histórico. La primera barrera seguirá activa durante preparación; durante la retirada sin reapertura los mismos IDs conservarán el bloqueo ordinario. La retirada y la reapertura no generan movimientos de stock. En MySQL, preparar el cambio de triggers con los reemplazos instalados antes de retirar los predicados anteriores, para que una interrupción de la migración conserve protección. Conservar los controles de cuarentena y los ámbitos ajenos.
+
+| Preparación de laboratorio | Condición que deben probar el nuevo contrato y la candidata |
+| --- | --- |
+| Cierre y lista de IDs | Selección exacta del ámbito, rechazo de cliente/nave ajenos y de tareas, instrucciones, cupos o permisos pendientes. Conservar el acceso de lectura al historial. |
+| Conciliación de custodia | Reutilizar el escenario validado de seis matrículas, 60 unidades, 50 ubicadas y 10 en el origen. Contrastar la evidencia física por matrícula, partida, lote y series con la captura WMS y la reserva comercial. Aplicar a las 10 unidades el tratamiento explícito del contrato nuevo. |
+| Retirada, fallo y recuperación | Una mutación de ámbito por UUID. Ante fallo antes de commit, estado anterior íntegro. Ante pérdida de respuesta posterior, el mismo comprobante. Una discrepancia conserva bloqueados todos los IDs afectados. Dos administradores concurrentes no pueden comprometer dos resultados. |
+| Reapertura y controles vecinos | Verificar inventario, acreditaciones, reservas y movimientos antes/después, incluyendo seis RECEIPT y nueve TRANSFER. Desbloquear solo el ámbito firmado, comprobar una operación ordinaria por sus reglas y mantener otra nave protegida y una retención de control. Ensayar migración sobre el esquema ya migrado de reposición y sobre base limpia en SQLite y MySQL. |
+
+**DEC-001/002/003.** Administración / TRABAJO. Worktree `C:/Users/jorge/.codex/worktrees/ubika-u05-integracion-hilo2/WMS_LARAVEL`, origen `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, remoto `maximoslu/WMS_LARAVEL`. Principal `39d4212`, 143 commits por detrás, seis cambios versionados y demás pendientes ajenos preservados. CASA sin acceso directo ni relevo de retirada identificado. Main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y [Forge 85939083](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) cotejados directamente. PHP 8.4.22 con PDO SQLite y MySQL, Node 22.20, sin .env ni caché de configuración en el worktree. El laboratorio permanece detenido. Evidencia previa reutilizada, sin pruebas nuevas de retirada.
+
+> DEC-001. Desde CASA, preservar los pendientes, actualizar referencias y cotejar la rama conjunta, el expediente, main y Forge.
+>
+> DEC-002. Fijar el SHA del nuevo contrato de Hilo 1 antes de tocar código. Publicar controles en la conjunta, actualizar informe, sesión, memoria y relevo y conservar recuperable `18a02c8` para Hilo 4.
+>
+> DEC-003. Primera acción exacta. Cotejar con el contrato la autoridad de cada transición, la composición de la evidencia y el destino de las 10 unidades. Implementar una única retirada en laboratorio y verificar recuperación y reapertura del ámbito autorizado. Mantener el piloto inactivo y dejar U06 fuera.
