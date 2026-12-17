@@ -74,7 +74,7 @@ final class ReturnFixture
         return ['operation_key' => (string) Str::uuid()];
     }
 
-    public static function inspected(array $fixture, int $units): array
+    public static function inspected(array $fixture, int $units, ?int $expected = null): array
     {
         $workflow = app(ReturnWorkflow::class);
         $admin = $fixture['admin'];
@@ -82,7 +82,7 @@ final class ReturnFixture
         $reason = ['reason' => 'Comprobación de laboratorio'];
         $workflow->execute($admin, $case, 'authorize', self::key() + $reason);
         $workflow->execute($fixture['operator'], $case, 'arrive', self::key() + $reason);
-        $workflow->execute($fixture['operator'], $case, 'add_line', self::key() + ['movement_id' => $fixture['original']->id, 'expected' => $units]);
+        $workflow->execute($fixture['operator'], $case, 'add_line', self::key() + ['movement_id' => $fixture['original']->id, 'expected' => $expected ?? $units]);
         $line = $case->lines()->sole();
         $workflow->execute($fixture['operator'], $case, 'receive', self::key() + $reason + ['line_id' => $line->id, 'received' => $units]);
         $workflow->execute($fixture['operator'], $case, 'inspect', self::key() + $reason + ['line_id' => $line->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV']);

@@ -120,7 +120,7 @@
                     @endif
                 </div>
             @endif
-            @php($captions = ['authorize' => 'Autorización', 'decline' => 'Denegación', 'identify' => 'Identificación', 'arrive' => 'Llegada', 'add_line' => 'Línea añadida', 'link_line' => 'Partida vinculada', 'receive' => 'Recepción física', 'inspect' => 'Inspección', 'decide' => 'Decisión de destino', 'communicate' => 'Comunicación', 'client_decision' => 'Decisión del cliente', 'close' => 'Resolución'])
+            @php($captions = ['requested' => 'Solicitud desde el portal', 'authorize' => 'Autorización', 'decline' => 'Denegación', 'identify' => 'Identificación', 'arrive' => 'Llegada', 'add_line' => 'Línea añadida', 'link_line' => 'Partida vinculada', 'receive' => 'Recepción física', 'inspect' => 'Inspección', 'decide' => 'Decisión de destino', 'communicate' => 'Comunicación', 'client_decision' => 'Decisión del cliente', 'close' => 'Resolución'])
             <ul class="grid gap-2 mt-4">
                 <li class="border-b pb-2"><strong>Apertura</strong> · {{ $case->created_at->format('d/m/Y H:i') }} · {{ $case->reason }}</li>
                 @foreach ($case->events as $event)

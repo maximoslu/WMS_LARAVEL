@@ -571,3 +571,4 @@ Primera versión operativa de laboratorio en codex/ubika-u07-inventarios-hilo5, 
 Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.256/10.838, MySQL 16/414. La rama U08 ya contiene el contrato de lectura 551c06b de Hilo 5. Alta pública de devoluciones, conversaciones con adjuntos, automatización, 2FA y permisos delegados pendientes. Desde CASA, recuperar la punta publicada y el [registro con capturas y relevo](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 U08.3–U08.5 en laboratorio de TRABAJO. Consulta el [control de atención, informes, equipo y doble factor](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).

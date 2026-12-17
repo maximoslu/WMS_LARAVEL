@@ -21,7 +21,7 @@ class ReturnConcurrencyTest extends TestCase
         $this->laboratory();
         $fixture = Fixture::make();
         [$one, $first] = Fixture::inspected($fixture, 6);
-        [$two, $second] = Fixture::inspected($fixture, 3);
+        [$two, $second] = Fixture::inspected($fixture, 3, expected: 2);
         $firstInput = $this->input($fixture, $first->id);
         $secondInput = $this->input($fixture, $second->id);
         $other = User::factory()->create(['role_id' => $fixture['admin']->role_id, 'active' => true]);
