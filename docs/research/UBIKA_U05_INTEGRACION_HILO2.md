@@ -121,3 +121,12 @@ Los controles funcionales concluyen en laboratorio. El perímetro físico y la r
 > DEC-002. Fija el SHA exacto del contrato y actualiza informe, sesión, memoria y expediente. Publica controles recuperables en la conjunta sin alterar el checkout principal ni la ventana de Hilo 3.
 >
 > DEC-003. Primera acción exacta. Verificar los criterios de Hilo 1 para permiso de reposición, reserva previa, recuperación y cierre. Con el contrato publicado, aplicar el diagnóstico local como base de las pruebas versionadas y ejecutar la matriz de laboratorio. Mantener el piloto inactivo y dejar fraccionamiento y retirada técnica fuera del primer ciclo.
+
+
+### Contrato definitivo recuperado · 17/12/2026 · Hilo 2
+
+Hilo 1 publicó el [contrato funcional en 382004f](https://github.com/maximoslu/WMS_LARAVEL/blob/382004feaa8823b8c204f86d717911ebb9ab117b/docs/research/UBIKA_U05_5_CONTRATO_REPOSICION_Y_RETIRADA_HILO1.md). Base `88455dc`. Se reutilizan las tareas y comprobantes del terminal, con espera ordinaria habilitada, origen receptor protegido, asignación exclusiva, inmovilización de la partida durante la instrucción y vínculo del traslado confirmado al origen de la ubicación posterior. La retirada técnica conserva su tramo independiente, y el corte y firma de turno siguen el parte operativo del contrato. La autorización del primer circuito continúa limitada a laboratorio.
+
+Control antes de suite y build. Primer recorrido SQLite con seis RECEIPT, cuatro reposiciones, cinco ubicaciones y 60 unidades, 50 ubicadas y 10 en custodia. Confirmación con replay y conciliación en espera reproducidas inicialmente. El primer cotejo MySQL mostró que la comparación estricta por orden de campos JSON era dependiente del motor. El arnés compara ahora el contenido ordenado y aún debe superar la revalidación. Se añaden pruebas versionadas de reserva conservada, rechazo ordinario, rollback, última plaza y cierre. La rama candidata modifica exclusivamente las migraciones de laboratorio de U05.5 aún fuera de main. Probar también el esquema aditivo partiendo del SHA administrativo exacto que publique Hilo 3.
+
+DEC-001/002/003. Siguiente acción exacta. Ejecutar el foco corregido bajo ambos motores, la carrera MySQL, suite, build, Pint y Chrome. Registrar resultados antes de considerar acreditado el control. Sin despliegue, integración en main ni activación.

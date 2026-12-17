@@ -149,6 +149,8 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('minimum.role:'.Role::ALMACEN)->name('index');
         Route::post('/ubicacion', [OperationalTaskController::class, 'createPutaway'])
             ->middleware('minimum.role:'.Role::ADMINISTRACION)->name('putaway');
+        Route::get('/reposicion', [OperationalTaskController::class, 'replenishmentCandidates'])
+            ->middleware('minimum.role:'.Role::ALMACEN)->name('replenishment.candidates');
         Route::post('/', [OperationalTaskController::class, 'store'])
             ->middleware('minimum.role:'.Role::ADMINISTRACION)->name('store');
         Route::get('/{task}', [OperationalTaskController::class, 'show'])

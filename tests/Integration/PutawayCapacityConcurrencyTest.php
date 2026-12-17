@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\Support\PutawayFixture;
+use Tests\Support\ReplenishmentFixture;
 use Tests\TestCase;
 
 class PutawayCapacityConcurrencyTest extends TestCase
@@ -84,6 +85,52 @@ class PutawayCapacityConcurrencyTest extends TestCase
             $this->assertSame('closed', $worker->getOutput());
             $this->assertDatabaseHas('putaway_pilot_closures', $scope);
             $this->assertDatabaseMissing('operational_tasks', ['creation_key' => $creation['operation_key']]);
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $worker->stop();
+        }
+    }
+
+    public function test_two_replenishments_cannot_commit_the_last_place(): void
+    {
+        $this->requireLaboratory();
+        ['admin' => $admin, 'operator' => $operator, 'second' => $second, 'scope' => $scope,
+            'origin' => $origin, 'units' => $units] = ReplenishmentFixture::make(initialAtOrigin: false);
+        $commands = app(TaskCommands::class);
+        $prepare = function (array $entry, User $actor, string $session) use ($admin, $scope, $origin, $commands): array {
+            $task = $commands->create($admin, ReplenishmentFixture::creation($entry, $scope, ['replenishment_destination_id' => $origin->id]))['task_id'];
+            $assignment = $commands->acquire($actor, $task, ['version' => 1, 'operation_key' => (string) Str::uuid()], $session)['assignment']['id'];
+            $commands->execute($actor, $task, ['assignment_id' => $assignment, 'version' => 2,
+                'action' => 'start', 'operation_key' => (string) Str::uuid()], $session);
+            $step = DB::table('operational_task_steps')->where('operational_task_id', $task)->value('id');
+
+            return ['user' => $actor->id, 'task' => $task, 'session' => $session, 'body' => [
+                'assignment_id' => $assignment, 'version' => 3, 'action' => 'start_step', 'operation_key' => (string) Str::uuid(),
+                'step_id' => $step, 'putaway' => ReplenishmentFixture::intent($entry, $origin),
+            ]];
+        };
+        $winner = $prepare($units['A'], $operator, 'replenishment-a');
+        $loser = $prepare($units['B'], $second, 'replenishment-b');
+        $worker = new Process([PHP_BINARY, base_path('tests/Support/PutawayRaceWorker.php'), base64_encode(json_encode($loser, JSON_THROW_ON_ERROR))], base_path(), timeout: 20);
+        DB::beginTransaction();
+        try {
+            $commands->execute($operator, $winner['task'], $winner['body'], $winner['session']);
+            $this->assertWorkerWaits($worker);
+            DB::commit();
+            $worker->wait();
+            $this->assertTrue($worker->isSuccessful(), $worker->getErrorOutput());
+            $this->assertSame('rejected', $worker->getOutput());
+            $this->assertDatabaseMissing('pilot_guided_moves', ['operational_task_step_id' => $loser['body']['step_id']]);
+            $this->assertSame(1, DB::table('stock_putaways')->where('held_location_id', $origin->id)->count());
+            $commands->execute($operator, $winner['task'], array_replace($winner['body'], [
+                'version' => 4, 'action' => 'confirm_step', 'operation_key' => (string) Str::uuid(),
+            ]), $winner['session']);
+            $this->assertSame(0, DB::table('stock_putaways')->where('held_location_id', $origin->id)->count());
+            $this->assertDatabaseHas('stock_pallets', ['id' => $units['A']['batch']->id, 'location_id' => $origin->id]);
+            $this->assertDatabaseHas('stock_pallets', ['id' => $units['B']['batch']->id, 'location_id' => $units['B']['batch']->location_id]);
+            $this->assertDatabaseHas('inventory_movements', ['to_location_id' => $origin->id, 'units_delta' => 0]);
         } finally {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();

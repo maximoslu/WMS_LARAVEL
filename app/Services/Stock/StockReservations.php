@@ -116,6 +116,13 @@ final class StockReservations
     /** @param list<int> $batchIds */
     public function assertPreparation(GoodsDispatch $dispatch, array $batchIds): void
     {
+        if ($batchIds !== [] && DB::table('pilot_guided_moves')->whereIn('stock_pallet_id', $batchIds)
+            ->whereNotNull('waiting_location_id')->whereNull('inventory_movement_id')->lockForUpdate()->first()) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Concilia la reposición física pendiente antes de confirmar la carga de esa partida.',
+            ]);
+        }
+
         if ($dispatch->client->stock_reservations_enabled_at === null) {
             return;
         }

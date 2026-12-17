@@ -84,7 +84,8 @@ final class TaskCommands
                 $task->save();
                 $task->setRelation('steps', $task->steps()->createMany($steps));
                 if ($putaway !== null) {
-                    $this->putaway->register($task, $putaway['movement_id'], $putaway['unit_id']);
+                    $this->putaway->register($task, $putaway['movement_id'], $putaway['unit_id'],
+                        $putaway['replenishment_destination_id'] ?? null, $putaway['replenishment_transfer_id'] ?? null);
                 }
 
                 return $this->record($task, $actor, $key, $fingerprint, 'create');
@@ -445,6 +446,11 @@ final class TaskCommands
             $step->fill(['status' => OperationalTask::PENDING, 'started_at' => null]);
         }
         $step->save();
+        if ($isPutaway && $resolution === 'not_executed' && $this->putaway->isReplenishment($task)) {
+            $this->finish($task, $actor);
+
+            return [$step, $confirmation, $result];
+        }
         $task->forgetAssignment();
         if ($task->status === OperationalTask::IN_PROGRESS) {
             $task->status = OperationalTask::PAUSED;

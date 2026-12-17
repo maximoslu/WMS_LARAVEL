@@ -21,9 +21,12 @@ use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Locations\Pilot\GuidedPilotTransfer;
+use App\Services\Locations\Pilot\PilotReplenishmentRoute;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class StockPutaway
 {
@@ -38,6 +41,7 @@ final class StockPutaway
         private readonly StockBatchRelocationService $relocation,
         private readonly StockAvailability $availability,
         private readonly GuidedPilotTransfer $transfer,
+        private readonly PilotReplenishmentRoute $replenishmentRoutes,
         private readonly PutawayPilot $pilot,
         private readonly AuditLogService $audit,
     ) {}
@@ -64,20 +68,95 @@ final class StockPutaway
         $this->pilot->assertOpen($task->client_id, $task->warehouse_id);
     }
 
-    public function register(OperationalTask $task, int $movementId, int $unitId): void
+    public function replenishmentCandidates(int $client, int $warehouse, int $waitingId, int $destinationId): array
+    {
+        $waiting = Location::with('warehouse')->where('warehouse_id', $warehouse)->findOrFail($waitingId);
+        $destination = Location::with('warehouse')->where('warehouse_id', $warehouse)->findOrFail($destinationId);
+        abort_unless($this->replenishmentRoutes->enabled($client, $warehouse, $waiting, $destination), 404);
+        $receipts = InventoryMovement::query()->where('client_id', $client)->where('warehouse_id', $warehouse)
+            ->where('location_id', $waitingId)->where('movement_type', InventoryMovement::RECEIPT)
+            ->where('source_type', (new GoodsReceipt)->getMorphClass())
+            ->whereIn('stock_pallet_id', StockPallet::query()->where('location_id', $waitingId)->where('active', true)->select('id'))
+            ->orderBy('id')->get();
+        $listed = [];
+        foreach ($receipts as $receipt) {
+            $unit = LogisticUnit::query()->inStock()->where('stock_pallet_id', $receipt->stock_pallet_id)
+                ->whereNotIn('id', DB::table('stock_putaways')->whereNotNull('pending_replenishment_unit_id')->select('pending_replenishment_unit_id'))
+                ->first();
+            if ($unit === null) {
+                continue;
+            }
+            $task = new OperationalTask(['client_id' => $client, 'warehouse_id' => $warehouse, 'source_id' => $receipt->source_id]);
+            $row = (object) ['receipt_movement_id' => $receipt->id, 'origin_location_id' => $waitingId, 'logistic_unit_id' => $unit->id];
+            try {
+                [$batch] = $this->loadUnit($task, $row);
+            } catch (ValidationException|NotFoundHttpException|ModelNotFoundException) {
+                continue;
+            }
+            if ($this->availability->preparations(collect([$batch->id]))->get($batch->id, collect())->isEmpty()) {
+                $listed[] = ['movement_id' => $receipt->id, 'unit_id' => $unit->id, 'code' => $unit->code,
+                    'batch_id' => $batch->id, 'quantity_units' => $batch->quantity_units, 'lot' => $batch->lot];
+            }
+        }
+
+        return ['waiting' => $waiting->fullDisplayLabel(), 'destination' => $destination->fullDisplayLabel(), 'units' => $listed];
+    }
+
+    public function register(OperationalTask $task, int $movementId, int $unitId, ?int $replenishmentDestination = null, ?int $replenishmentTransfer = null): void
     {
         $movement = InventoryMovement::query()->whereKey($movementId)->firstOrFail();
+        $replenishment = $replenishmentDestination !== null;
+        abort_if($replenishment && $replenishmentTransfer !== null, 422);
+        $origin = $replenishmentTransfer === null ? $movement->location_id
+            : $this->replenishedOrigin($task, $movementId, $unitId, $replenishmentTransfer);
         $row = (object) [
             'receipt_movement_id' => $movementId,
             'logistic_unit_id' => $unitId,
-            'origin_location_id' => $movement->location_id,
+            'origin_location_id' => $origin,
+            'replenishment_destination_id' => $replenishmentDestination,
+            'replenishment_transfer_id' => $replenishmentTransfer,
+            'putaway_slot' => $replenishment ? null : true,
+            'pending_replenishment_unit_id' => $replenishment ? $unitId : null,
         ];
-        abort_unless($this->capacity->acquire([(int) $row->origin_location_id], $task->warehouse_id)->isNotEmpty(), 422,
+        $locations = $this->capacity->acquire($replenishment ? [(int) $origin, $replenishmentDestination] : [(int) $origin], $task->warehouse_id);
+        abort_unless($locations->isNotEmpty(), 422,
             'El movimiento debe identificar una ubicación de origen.');
-        $this->loadUnit($task, $row, currentRead: true);
+        if ($replenishment) {
+            abort_unless($locations->count() === 2 && $this->replenishmentRoutes->enabled(
+                $task->client_id, $task->warehouse_id, $locations->find($origin), $locations->find($replenishmentDestination), true
+            ), 422, 'Selecciona una espera y un origen de reposición habilitados.');
+        } elseif ($replenishmentTransfer === null) {
+            abort_if(DB::table('pilot_replenishment_routes')->where('waiting_location_id', $origin)->sharedLock()->first(), 422,
+                'La unidad en espera requiere un traslado de reposición comprobado.');
+        }
+        [$batch] = $this->loadUnit($task, $row, currentRead: true);
+        if ($replenishment) {
+            $this->relocation->lockForRelocation($batch->id, $locations->find($replenishmentDestination));
+            $this->assertNoPreparation($batch);
+        }
         $step = $task->steps->sole();
         abort_unless($step->kind === 'physical' && $step->required && (int) $step->source_ref === (int) $movement->source_line_id, 422);
         DB::table('stock_putaways')->insert(['operational_task_id' => $task->id, ...((array) $row)]);
+    }
+
+    private function replenishedOrigin(OperationalTask $task, int $receipt, int $unit, int $transfer): int
+    {
+        $origin = DB::table('stock_putaways as replenishment')
+            ->join('operational_tasks as task', 'task.id', '=', 'replenishment.operational_task_id')
+            ->join('inventory_movements as move', 'move.id', '=', 'replenishment.transfer_id')
+            ->where('task.client_id', $task->client_id)->where('task.warehouse_id', $task->warehouse_id)
+            ->where('task.source_id', $task->source_id)->where('task.source_type', self::SOURCE)
+            ->where('replenishment.receipt_movement_id', $receipt)->where('replenishment.logistic_unit_id', $unit)
+            ->where('replenishment.transfer_id', $transfer)->where('move.movement_type', InventoryMovement::TRANSFER)
+            ->whereColumn('move.to_location_id', 'replenishment.replenishment_destination_id')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_movements as newer')
+                ->whereColumn('newer.stock_pallet_id', 'move.stock_pallet_id')
+                ->where(fn ($q) => $q->whereColumn('newer.reversal_of_id', 'move.id')
+                    ->orWhere(fn ($q) => $q->where('newer.movement_type', InventoryMovement::TRANSFER)->whereColumn('newer.id', '>', 'move.id'))))
+            ->value('move.to_location_id');
+        abort_unless($origin !== null, 422, 'El traslado de reposición no acredita el origen vigente de la unidad.');
+
+        return (int) $origin;
     }
 
     public function view(OperationalTask $task): array
@@ -117,18 +196,24 @@ final class StockPutaway
             $this->invalid('El destino ya tiene una instrucción física vigente.');
         }
         // Authorization of alternatives is separate from the operator's physical command.
-        $suggested = $row->preferred_location_id === null ? collect($this->proposals($task, $row, $unit))
-            ->firstWhere('status', 'eligible')['id'] ?? null : (int) $row->preferred_location_id;
+        $suggested = $row->replenishment_destination_id ?? $row->preferred_location_id;
+        $suggested = $suggested === null
+            ? collect($this->proposals($task, $row, $unit))->firstWhere('status', 'eligible')['id'] ?? null
+            : (int) $suggested;
         if ($destinationId !== $suggested) {
             $this->invalid('Actualiza la propuesta o solicita un desvío autorizado.');
         }
         $type = $this->checkCapacity($task, $row, $unit, $destination);
         $this->relocation->lockForRelocation($batch->id, $destination);
+        if ($row->replenishment_destination_id !== null) {
+            $this->assertNoPreparation($batch);
+        }
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['held_location_id' => $destinationId]);
         DB::table('pilot_guided_moves')->insert([
             'operational_task_step_id' => $task->steps->sole()->id,
             'stock_pallet_id' => $batch->id,
-            'origin_location_id' => $row->origin_location_id,
+            'origin_location_id' => $row->replenishment_destination_id === null ? $row->origin_location_id : null,
+            'waiting_location_id' => $row->replenishment_destination_id !== null ? $row->origin_location_id : null,
             'destination_location_id' => $destinationId,
             'expected_units' => $batch->quantity_units,
             'destination_type' => $type,
@@ -151,7 +236,7 @@ final class StockPutaway
         $movement = $this->transfer->confirm($actor, $task->id, $task->steps->sole()->id,
             $task->assignment_id, $sessionHash, $key, reconcile: $reconcile);
         DB::table('stock_putaways')->where('operational_task_id', $task->id)->update([
-            'transfer_id' => $movement->id, 'held_location_id' => null,
+            'transfer_id' => $movement->id, 'held_location_id' => null, 'pending_replenishment_unit_id' => null,
         ]);
 
         return $movement->id;
@@ -170,7 +255,9 @@ final class StockPutaway
         $removed = DB::table('pilot_guided_moves')->where('operational_task_step_id', $task->steps->sole()->id)
             ->whereNull('inventory_movement_id')->whereNull('operation_key')->whereNull('writer_connection')->delete();
         abort_unless($removed === 1, 409, 'El intento de traslado requiere conciliación.');
-        DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['held_location_id' => null]);
+        DB::table('stock_putaways')->where('operational_task_id', $task->id)->update([
+            'held_location_id' => null, 'pending_replenishment_unit_id' => null,
+        ]);
     }
 
     public function instruction(OperationalTask $task): ?array
@@ -206,6 +293,9 @@ final class StockPutaway
             ->latest('id')->first();
         abort_unless($row->transfer_id === null && ($last === null || ($last->action === 'reconcile_step'
             && ($last->result['step_status'] ?? null) === OperationalTask::PENDING)), 409, 'El resultado físico sigue pendiente.');
+        if ($row->pending_replenishment_unit_id !== null) {
+            DB::table('stock_putaways')->where('operational_task_id', $task->id)->update(['pending_replenishment_unit_id' => null]);
+        }
 
         return $last === null ? 'not_started' : 'origin';
     }
@@ -213,6 +303,7 @@ final class StockPutaway
     public function redirect(OperationalTask $task, User $actor, int $destinationId, string $reason): void
     {
         $row = $this->row($task);
+        abort_if($row->replenishment_destination_id !== null, 422, 'La reposición solo admite el origen receptor habilitado.');
         abort_if($row->held_location_id !== null || $row->transfer_id !== null, 409, 'Primero concilia la instrucción física.');
         $destination = $this->lockLocations($task, $row, $destinationId);
         [, $unit] = $this->loadUnit($task, $row, currentRead: true);
@@ -231,6 +322,10 @@ final class StockPutaway
 
     private function loadUnit(OperationalTask $task, object $row, bool $currentRead = false): array
     {
+        if (($row->replenishment_transfer_id ?? null) !== null) {
+            abort_unless((int) $row->origin_location_id === $this->replenishedOrigin($task,
+                (int) $row->receipt_movement_id, (int) $row->logistic_unit_id, (int) $row->replenishment_transfer_id), 422);
+        }
         $receipt = GoodsReceipt::query()->where('client_id', $task->client_id)->findOrFail($task->source_id);
         $movement = InventoryMovement::query()->whereKey($row->receipt_movement_id)->where('client_id', $task->client_id)
             ->where('source_type', $receipt->getMorphClass())->where('source_id', $receipt->id)
@@ -286,7 +381,9 @@ final class StockPutaway
     private function proposals(OperationalTask $task, object $row, LogisticUnit $unit): array
     {
         $locations = Location::query()->with('warehouse')->where('warehouse_id', $task->warehouse_id)
-            ->whereKeyNot($row->origin_location_id)->orderBy('code')->orderBy('id')->get();
+            ->whereKeyNot($row->origin_location_id)
+            ->when($row->replenishment_destination_id, fn ($query, $id) => $query->whereKey($id))
+            ->orderBy('code')->orderBy('id')->get();
         $blocked = DB::table('stock_putaways')->whereNotNull('held_location_id')->pluck('held_location_id')->all();
         $decisions = $this->eligibility->proposals($task->client_id, $task->warehouse_id, $locations->modelKeys(),
             config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader());
@@ -298,7 +395,7 @@ final class StockPutaway
             if (in_array($location->id, $blocked, true)) {
                 $decision = ['status' => 'rejected', 'reason' => 'held', 'message' => 'Hay una instrucción física vigente.'];
             } elseif ($decision['status'] === 'eligible' && (! in_array($location->id, $protected, true)
-                || ! in_array((int) $row->origin_location_id, $protected, true))) {
+                || ($row->replenishment_destination_id === null && ! in_array((int) $row->origin_location_id, $protected, true)))) {
                 $decision = ['status' => 'review', 'reason' => 'outside_pilot', 'message' => 'El origen y el destino requieren un perímetro acreditado.'];
             }
 
@@ -312,10 +409,12 @@ final class StockPutaway
     private function checkCapacity(OperationalTask $task, object $row, LogisticUnit $unit, Location $destination): string
     {
         $protected = $this->protectedLocations($task)->whereIn('location_id', [(int) $row->origin_location_id, $destination->id])->sharedLock()->get();
-        if ($protected->count() !== 2) {
-            $this->invalid('El origen y el destino requieren un perímetro acreditado.');
-        }
         $origin = Location::findOrFail($row->origin_location_id);
+        $validRoute = $row->replenishment_destination_id === null ? $protected->count() === 2
+            : $this->replenishmentRoutes->enabled($task->client_id, $task->warehouse_id, $origin, $destination, true);
+        if (! $validRoute) {
+            $this->invalid('El trayecto requiere ubicaciones habilitadas para el piloto.');
+        }
         if (! $this->integrity->isCanonicalActiveLocation($origin) || ! $this->integrity->isCanonicalActiveLocation($destination)) {
             $this->invalid('El origen o el destino requiere conciliación.');
         }
@@ -338,6 +437,7 @@ final class StockPutaway
     {
         return $this->accreditation->reader(fn (Location $location, bool $current) => new LocationMeasures([
             'product_units' => $this->occupation->positiveProductUnits($location, $current),
+            'logistic_units' => $this->occupation->identifiedLogisticUnits($location, $current),
         ]));
     }
 
@@ -349,5 +449,17 @@ final class StockPutaway
     private function invalid(string $message): never
     {
         throw ValidationException::withMessages(['putaway' => $message]);
+    }
+
+    public function isReplenishment(OperationalTask $task): bool
+    {
+        return $this->row($task)->replenishment_destination_id !== null;
+    }
+
+    private function assertNoPreparation(StockPallet $batch): void
+    {
+        if ($this->availability->preparations(collect([$batch->id]), current: true)->get($batch->id, collect())->isNotEmpty()) {
+            $this->invalid('La unidad ya tiene una preparación o expedición en curso.');
+        }
     }
 }

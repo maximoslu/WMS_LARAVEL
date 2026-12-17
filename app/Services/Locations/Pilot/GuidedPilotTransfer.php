@@ -22,6 +22,7 @@ use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Services\Stock\StockAvailability;
 use App\Services\Stock\StockBatchRelocationService;
 use App\Services\Stock\StockPutaway;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,8 @@ final class GuidedPilotTransfer
         private readonly RecordedLocationStock $stock,
         private readonly LocationEligibility $eligibility,
         private readonly StockBatchRelocationService $relocation,
+        private readonly PilotReplenishmentRoute $replenishmentRoutes,
+        private readonly StockAvailability $availability,
         private readonly InventoryMovementService $movements,
     ) {}
 
@@ -84,10 +87,15 @@ final class GuidedPilotTransfer
             $moves = DB::table('pilot_guided_moves');
             $intent = (clone $moves)->where('operational_task_step_id', $step->id)->lockForUpdate()->first();
             abort_unless($step->kind === 'physical' && $intent, 409, 'El paso carece de una orden de traslado autorizada.');
+            $replenishment = $intent->waiting_location_id !== null;
+            $originId = (int) ($intent->waiting_location_id ?? $intent->origin_location_id);
             $metadata = ['operation_key' => $operationKey];
             if ($integrated) {
                 $putaway = DB::table('stock_putaways')->where('operational_task_id', $task->id)->lockForUpdate()->first();
-                abort_unless($putaway && (int) $putaway->origin_location_id === (int) $intent->origin_location_id
+                abort_unless($putaway && (int) $putaway->origin_location_id === $originId
+                    && ($replenishment
+                        ? $intent->origin_location_id === null && (int) $putaway->replenishment_destination_id === (int) $intent->destination_location_id
+                        : $putaway->replenishment_destination_id === null)
                     && (int) ($putaway->held_location_id ?? $intent->destination_location_id) === (int) $intent->destination_location_id
                     && ($putaway->held_location_id !== null || $putaway->transfer_id !== null),
                     409, 'La orden física ya no corresponde al paso.');
@@ -97,8 +105,11 @@ final class GuidedPilotTransfer
                     ->where('source_line_id', $step->source_ref)->where('client_id', $task->client_id)
                     ->where('warehouse_id', $task->warehouse_id)->firstOrFail();
                 $metadata['receipt_movement_id'] = $receipt->id;
+                if ($putaway->replenishment_transfer_id !== null) {
+                    $metadata['replenishment_transfer_id'] = (int) $putaway->replenishment_transfer_id;
+                }
             } else {
-                abort_unless((int) $task->source_id === (int) $intent->stock_pallet_id
+                abort_unless(! $replenishment && (int) $task->source_id === (int) $intent->stock_pallet_id
                     && (int) $step->source_ref === (int) $intent->stock_pallet_id, 409);
             }
 
@@ -123,7 +134,6 @@ final class GuidedPilotTransfer
             $warehouse = Warehouse::query()->whereKey($warehouseId)->where('client_id', $clientId)->where('active', true)->sharedLock()->first();
             abort_unless($client && $warehouse, 404);
 
-            $originId = (int) $intent->origin_location_id;
             $destinationId = (int) $intent->destination_location_id;
             abort_if($originId === $destinationId, 409, 'El origen y el destino deben ser distintos.');
             $ids = [$originId, $destinationId];
@@ -131,9 +141,12 @@ final class GuidedPilotTransfer
             $protected = DB::table('pilot_protected_locations')->whereIn('location_id', $ids)
                 ->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
                 ->where('product_units_reconciled', true)->sharedLock()->get();
-            abort_unless($locations->count() === 2 && $protected->count() === 2, 404);
+            abort_unless($locations->count() === 2, 404);
             $origin = $locations->get($originId);
             $destination = $locations->get($destinationId);
+            abort_unless($replenishment
+                ? $this->replenishmentRoutes->enabled($clientId, $warehouseId, $origin, $destination, true)
+                : $protected->count() === 2, 404);
             abort_unless($this->integrity->isCanonicalActiveLocation($origin)
                 && $this->integrity->isCanonicalActiveLocation($destination), 409, 'El origen o el destino requiere conciliación.');
             abort_if($this->accreditation->operationalUse($origin, currentRead: true) === LocationUse::Quarantine,
@@ -144,6 +157,10 @@ final class GuidedPilotTransfer
                 && (int) $batch->quantity_units === (int) $intent->expected_units && (int) $batch->quantity_units > 0
                 && $batch->status === StockPallet::STATUS_AVAILABLE && $batch->stock_category === StockPallet::CATEGORY_IN_USE,
                 409, 'La partida o su cantidad ya no corresponde al paso autorizado.');
+            if ($replenishment) {
+                abort_if($this->availability->preparations(collect([$batch->id]), current: true)->get($batch->id, collect())->isNotEmpty(),
+                    409, 'La unidad ya tiene una preparación o expedición en curso.');
+            }
 
             $decision = $this->eligibility->revalidate(
                 $clientId,
@@ -151,9 +168,10 @@ final class GuidedPilotTransfer
                 $destinationId,
                 [$intent->destination_type],
                 null,
-                new LocationMeasures(['product_units' => (int) $batch->quantity_units]),
+                new LocationMeasures(['product_units' => (int) $batch->quantity_units, ...($integrated ? ['logistic_units' => 1] : [])]),
                 $this->accreditation->reader(fn (Location $location, bool $currentRead): LocationMeasures => new LocationMeasures([
                     'product_units' => $this->stock->positiveProductUnits($location, $currentRead),
+                    'logistic_units' => $this->stock->identifiedLogisticUnits($location, $currentRead),
                 ])),
             );
             abort_unless($decision['status'] === 'eligible', 409, $decision['message']);
@@ -185,7 +203,7 @@ final class GuidedPilotTransfer
                 sourceLine: $step,
                 user: $actor,
                 metadata: $metadata,
-                sourceLabel: 'pilot_putaway',
+                sourceLabel: $replenishment ? 'pilot_replenishment' : 'pilot_putaway',
             );
             $moves->where('id', $intent->id)->update([
                 'inventory_movement_id' => $movement->id,

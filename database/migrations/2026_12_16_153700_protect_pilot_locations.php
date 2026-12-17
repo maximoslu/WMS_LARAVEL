@@ -22,11 +22,17 @@ return new class extends Migration
             $table->foreignId('client_id')->constrained()->restrictOnDelete();
             $table->boolean('product_units_reconciled')->default(false);
         });
+        Schema::create('pilot_replenishment_routes', function (Blueprint $table): void {
+            $table->foreignId('waiting_location_id')->constrained('locations')->restrictOnDelete();
+            $table->foreignId('destination_location_id')->constrained('pilot_protected_locations', 'location_id', 'pilot_replenishment_destination_fk')->restrictOnDelete();
+            $table->primary(['waiting_location_id', 'destination_location_id']);
+        });
         Schema::create('pilot_guided_moves', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('operational_task_step_id')->unique()->constrained()->restrictOnDelete();
             $table->foreignId('stock_pallet_id')->constrained()->restrictOnDelete();
-            $table->foreignId('origin_location_id')->constrained('pilot_protected_locations', 'location_id')->restrictOnDelete();
+            $table->foreignId('origin_location_id')->nullable()->constrained('pilot_protected_locations', 'location_id')->restrictOnDelete();
+            $table->foreignId('waiting_location_id')->nullable()->constrained('locations')->restrictOnDelete();
             $table->foreignId('destination_location_id')->constrained('pilot_protected_locations', 'location_id')->restrictOnDelete();
             $table->unsignedInteger('expected_units');
             $table->string('destination_type', 80);
@@ -48,7 +54,7 @@ return new class extends Migration
     public function down(): void
     {
         if (DB::table('pilot_protected_locations')->exists()) {
-            throw new LogicException('Debe retirarse el perímetro activo mediante un procedimiento autorizado antes de revertir la migración.');
+            throw new LogicException('Debe retirarse el perÃ­metro activo mediante un procedimiento autorizado antes de revertir la migraciÃ³n.');
         }
 
         foreach ($this->rules(DB::getDriverName() === 'mysql') as [$table, $event]) {
@@ -56,6 +62,7 @@ return new class extends Migration
         }
 
         Schema::dropIfExists('pilot_guided_moves');
+        Schema::dropIfExists('pilot_replenishment_routes');
         Schema::dropIfExists('pilot_protected_locations');
     }
 
@@ -70,14 +77,25 @@ return new class extends Migration
         $same = $mysql ? '<=>' : 'IS';
         $fixed = array_diff(Schema::getColumnListing('stock_pallets'), ['location_id', 'location_text', 'updated_at']);
         $unchanged = implode(' AND ', array_map(fn (string $column): string => "OLD.$column $same NEW.$column", $fixed));
+        $held = fn (string $ids): string => "EXISTS (SELECT 1 FROM pilot_guided_moves h
+            WHERE h.stock_pallet_id IN ($ids) AND h.waiting_location_id IS NOT NULL AND h.inventory_movement_id IS NULL)";
         $permittedMove = "EXISTS (SELECT 1 FROM pilot_guided_moves g JOIN locations d ON d.id = g.destination_location_id
-            WHERE g.stock_pallet_id = OLD.id AND g.origin_location_id = OLD.location_id
+            WHERE g.stock_pallet_id = OLD.id AND (
+                (g.waiting_location_id IS NULL AND g.origin_location_id = OLD.location_id)
+                OR (g.origin_location_id IS NULL AND g.waiting_location_id = OLD.location_id
+                    AND EXISTS (SELECT 1 FROM pilot_replenishment_routes r
+                        JOIN pilot_protected_locations p ON p.location_id = r.destination_location_id
+                        JOIN locations w ON w.id = r.waiting_location_id
+                        WHERE r.waiting_location_id = OLD.location_id AND r.destination_location_id = NEW.location_id
+                        AND p.client_id = OLD.client_id AND p.warehouse_id = w.warehouse_id
+                        AND p.product_units_reconciled = 1 AND w.active = 1
+                        AND NOT EXISTS (SELECT 1 FROM pilot_protected_locations wp WHERE wp.location_id = w.id))))
             AND g.destination_location_id = NEW.location_id AND g.writer_connection = $connectionId
             AND g.inventory_movement_id IS NULL AND g.operation_key IS NOT NULL AND NEW.location_text = d.code
             AND $unchanged)";
         $protected = fn (string $ids): string => "EXISTS (SELECT 1 FROM pilot_protected_locations p WHERE p.location_id IN ($ids))";
-        $protectedBatch = fn (string $ids): string => "EXISTS (SELECT 1 FROM stock_pallets s
-            JOIN pilot_protected_locations p ON p.location_id = s.location_id WHERE s.id IN ($ids))";
+        $protectedBatch = fn (string $ids): string => "(EXISTS (SELECT 1 FROM stock_pallets s
+            JOIN pilot_protected_locations p ON p.location_id = s.location_id WHERE s.id IN ($ids)) OR ".$held($ids).')';
 
         // SQLite REPLACE can skip a DELETE trigger. Reject replacement of a protected existing PK at INSERT.
         $stockInsert = $protected('NEW.location_id').($mysql ? '' : ' OR '.$protectedBatch('NEW.id'));
@@ -89,15 +107,15 @@ return new class extends Migration
             ['pilot_protected_locations', 'UPDATE', '1 = 1'],
             ['pilot_protected_locations', 'DELETE', '1 = 1'],
             ['stock_pallets', 'INSERT', $stockInsert],
-            ['stock_pallets', 'UPDATE', $protected('OLD.location_id, NEW.location_id')." AND NOT ($permittedMove)"],
-            ['stock_pallets', 'DELETE', $protected('OLD.location_id')],
+            ['stock_pallets', 'UPDATE', '('.$protected('OLD.location_id, NEW.location_id').' OR '.$held('OLD.id').") AND NOT ($permittedMove)"],
+            ['stock_pallets', 'DELETE', $protected('OLD.location_id').' OR '.$held('OLD.id')],
         ];
 
         foreach (['logistic_units', 'stock_serials'] as $table) {
             $insert = $protectedBatch('NEW.stock_pallet_id');
             if (! $mysql) {
-                $insert .= " OR EXISTS (SELECT 1 FROM $table previous JOIN stock_pallets s ON s.id = previous.stock_pallet_id
-                    JOIN pilot_protected_locations p ON p.location_id = s.location_id WHERE previous.id = NEW.id)";
+                $insert .= " OR EXISTS (SELECT 1 FROM $table previous WHERE previous.id = NEW.id
+                    AND ".$protectedBatch('previous.stock_pallet_id').')';
             }
             $rules[] = [$table, 'INSERT', $insert];
             $rules[] = [$table, 'UPDATE', $protectedBatch('OLD.stock_pallet_id, NEW.stock_pallet_id')];

@@ -11,6 +11,7 @@ use App\Services\OperationalTasks\TaskOrigin;
 use App\Services\Stock\StockPutaway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 
 class OperationalTaskController extends Controller
@@ -76,6 +77,8 @@ class OperationalTaskController extends Controller
             'operation_key' => ['required', 'uuid'],
             'movement_id' => ['required', 'integer', 'min:1'],
             'unit_id' => ['required', 'integer', 'min:1'],
+            'replenishment_destination_id' => ['sometimes', 'required', 'integer', 'min:1', 'prohibits:replenishment_transfer_id'],
+            'replenishment_transfer_id' => ['sometimes', 'required', 'integer', 'min:1'],
         ]);
         $actor = $this->access->actor($request->user());
         $move = InventoryMovement::query()->where('movement_type', InventoryMovement::RECEIPT)->findOrFail($data['movement_id']);
@@ -84,12 +87,31 @@ class OperationalTaskController extends Controller
         return response()->json($this->commands->create($actor, [
             'operation_key' => $data['operation_key'],
             'client_id' => $move->client_id, 'warehouse_id' => $move->warehouse_id,
-            'kind' => 'ubicacion', 'source_type' => StockPutaway::SOURCE, 'source_id' => $move->source_id,
-            'occurrence' => 'recepcion-'.$move->id, 'priority' => 'normal',
-            'steps' => [['kind' => 'physical', 'instruction' => 'Coteja la unidad y ubícala en el destino asignado.',
+            'kind' => isset($data['replenishment_destination_id']) ? 'reposicion' : 'ubicacion',
+            'source_type' => StockPutaway::SOURCE, 'source_id' => $move->source_id,
+            'occurrence' => isset($data['replenishment_destination_id']) ? 'reponer-'.strtolower($data['operation_key']) : 'recepcion-'.$move->id,
+            'priority' => 'normal',
+            'steps' => [['kind' => 'physical', 'instruction' => isset($data['replenishment_destination_id'])
+                ? 'Coteja la unidad y repón el origen receptor asignado.' : 'Coteja la unidad y ubícala en el destino asignado.',
                 'required' => true, 'source_ref' => $move->source_line_id]],
-            'putaway' => ['movement_id' => (int) $data['movement_id'], 'unit_id' => (int) $data['unit_id']],
+            'putaway' => array_map('intval', Arr::except($data, 'operation_key')),
         ]), 201);
+    }
+
+    public function replenishmentCandidates(Request $request, StockPutaway $putaway): JsonResponse
+    {
+        abort_unless($putaway->enabled(), 404);
+        $data = $request->validate([
+            'client_id' => ['required', 'integer', 'min:1'],
+            'warehouse_id' => ['required', 'integer', 'min:1'],
+            'waiting_id' => ['required', 'integer', 'min:1'],
+            'destination_id' => ['required', 'integer', 'min:1'],
+        ]);
+        $actor = $this->access->actor($request->user());
+        abort_unless($this->access->allows($actor, (int) $data['client_id'], (int) $data['warehouse_id']), 404);
+
+        return response()->json($putaway->replenishmentCandidates((int) $data['client_id'], (int) $data['warehouse_id'],
+            (int) $data['waiting_id'], (int) $data['destination_id']));
     }
 
     public function acquire(Request $request, int $task): JsonResponse
