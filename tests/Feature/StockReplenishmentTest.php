@@ -10,6 +10,7 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Stock\PutawayPilot;
+use App\Services\Stock\StockPutaway;
 use App\Services\Stock\StockReservations;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -125,6 +126,10 @@ final class StockReplenishmentTest extends TestCase
         $this->assertWriteRejected($entry['batch'], ['location_id' => $origin->id]);
         $assignment = $this->start($operator, $task);
         $this->command($operator, $task, 'start_step', $assignment, ReplenishmentFixture::intent($entry, $origin));
+        $held = app(StockPutaway::class)->view($task->fresh());
+        $this->assertSame('Nave de laboratorio - Espera', $held['origin']);
+        $this->assertSame($entry['unit']->code, $held['held']['unit']);
+        $this->assertSame(10, (int) $held['held']['quantity_units']);
         $this->assertWriteRejected($entry['batch'], ['quantity_units' => 9]);
         $this->assertWriteRejected($entry['batch'], ['location_id' => $destinations[0]->id]);
         $this->assertSame(1, DB::table('stock_pallets')->where('id', $units['B']['batch']->id)->update(['updated_at' => now()->addSecond()]));

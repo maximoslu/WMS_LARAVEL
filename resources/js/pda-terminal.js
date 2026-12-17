@@ -166,7 +166,7 @@ function setupTerminal(root) {
             button.dataset.available = String(task.assignee_id === null);
             const summary = document.createElement('div');
             const title = document.createElement('strong');
-            title.textContent = (sources[task.source_type] ?? 'Tarea') + ' #' + task.source_id;
+            title.textContent = taskReference(task);
             const subtitle = document.createElement('span');
             subtitle.textContent = 'Tarea ' + task.id + ' · ' + (priorities[task.priority] ?? 'Normal');
             const label = document.createElement('span');
@@ -196,12 +196,19 @@ function setupTerminal(root) {
         scheduleHeartbeat();
     }
 
-    function renderPutaway(putaway) {
+    function taskReference(task) {
+        return (task.kind === 'reposicion' ? 'Reposición' : (sources[task.source_type] ?? 'Tarea')) + ' #' + task.source_id;
+    }
+
+    function renderPutaway(putaway, replenishment) {
         show('putaway', Boolean(putaway));
         for (const field of ['unit', 'serials', 'location', 'reason']) node('putaway-' + field).value = '';
         if (!putaway) return;
         const {held, proposals = []} = putaway;
+        text('putaway-title', replenishment ? 'Reposición guiada' : 'Ubicación guiada');
         text('putaway-origin', putaway.origin ? 'Origen · ' + putaway.origin : '');
+        text('putaway-load', held?.unit ? held.unit + ' · ' + held.quantity_units + ' unidades' : '');
+        show('putaway-load', Boolean(held?.unit));
         const winner = proposals.find(row => row.status === 'eligible' && row.authorized);
         text('putaway-decision', held ? 'Instrucción vigente · ' + held.label
             : putaway.message || (!winner ? proposals.map(row => row.label + ' · ' + row.message).join(' / ') || 'No hay destinos habilitados.' : winner.message));
@@ -219,7 +226,7 @@ function setupTerminal(root) {
         const {task, step, assignment, confirmed, total, physical_uncertain: uncertain, closure_outcome: outcome} = activeTask;
         show('queue', false);
         show('detail', true);
-        text('reference', (sources[task.source_type] ?? 'Tarea') + ' #' + task.source_id + ' · Tarea ' + task.id);
+        text('reference', taskReference(task) + ' · Tarea ' + task.id);
         text('task-state', statusLabels[task.status] ?? task.status);
         text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas');
         text('progress', ({
@@ -288,7 +295,7 @@ function setupTerminal(root) {
         scan.labels[0].hidden = !needsCode;
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
-        renderPutaway(putaway);
+        renderPutaway(putaway, task.kind === 'reposicion');
         show('confirm', !isReceipt && !putaway);
         node('confirm').disabled = !ready || isReceipt || Boolean(putaway) || (needsProof && proof.options.length === 1);
         guidedReceipt.set(isReceipt ? step.receipt : null, session);

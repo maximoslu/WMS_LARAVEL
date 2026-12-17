@@ -25,7 +25,7 @@ final class ReplenishmentFixture
     public static function make(bool $initialAtOrigin = true): array
     {
         app(RoleSeeder::class)->run();
-        $client = Client::factory()->create();
+        $client = Client::factory()->create(['name' => 'Cliente ficticio de reposición']);
         $warehouse = Warehouse::factory()->for($client)->create(['name' => 'Nave de laboratorio']);
         $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
         $actors = [];
@@ -54,7 +54,8 @@ final class ReplenishmentFixture
             $location = $initialAtOrigin && $index < 2 ? $origin : $waiting;
             $serials = array_map(fn (int $serial): string => sprintf('0%s%02d', $tag, $serial), range(1, 10));
             $item = Item::factory()->for($client)->create([
-                'units_per_pallet' => 10, 'catalog' => ['shelf_life' => ['serial' => 'required']],
+                'sku' => 'LAB-REPOSICION-'.$tag, 'units_per_pallet' => 10,
+                'catalog' => ['shelf_life' => ['serial' => 'required']],
             ]);
             $receipt = GoodsReceipt::factory()->for($client)->create(['supplier_id' => null]);
             $line = GoodsReceiptLine::factory()->for($receipt)->for($item)->for($location)->create([

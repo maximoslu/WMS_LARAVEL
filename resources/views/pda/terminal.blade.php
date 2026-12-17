@@ -91,9 +91,10 @@
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
                         <fieldset class="pda-receipt" data-pda-putaway hidden>
-                            <legend>Ubicación guiada</legend>
+                            <legend data-pda-putaway-title>Ubicación guiada</legend>
                             <p data-pda-putaway-origin></p>
                             <p data-pda-putaway-decision role="status"></p>
+                            <p data-pda-putaway-load hidden></p>
                             <label>Matrícula leída <input data-pda-putaway-unit maxlength="24" autocomplete="off"></label>
                             <label>Series leídas, una por línea <textarea data-pda-putaway-serials rows="2"></textarea></label>
                             <label data-pda-putaway-destination-panel>Destino propuesto <select data-pda-putaway-destination></select></label>

@@ -164,8 +164,15 @@ final class StockPutaway
         $row = $this->row($task);
         if ($row->held_location_id !== null) {
             $location = Location::with('warehouse')->findOrFail($row->held_location_id);
+            $view = ['held' => ['id' => $location->id, 'label' => $location->fullDisplayLabel()]];
+            if ($row->replenishment_destination_id !== null) {
+                $view['origin'] = Location::with('warehouse')->findOrFail($row->origin_location_id)->fullDisplayLabel();
+                $view['held']['unit'] = LogisticUnit::query()->whereKey($row->logistic_unit_id)->value('code');
+                $view['held']['quantity_units'] = DB::table('pilot_guided_moves')
+                    ->where('operational_task_step_id', $task->steps()->sole()->id)->value('expected_units');
+            }
 
-            return ['held' => ['id' => $location->id, 'label' => $location->fullDisplayLabel()]];
+            return $view;
         }
         try {
             [$batch, $unit] = $this->loadUnit($task, $row);
