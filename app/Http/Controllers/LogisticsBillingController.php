@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Services\DailyOperations\BillingAmounts;
 use App\Services\DailyOperations\BillingSources;
 use App\Services\DailyOperations\LogisticsBilling;
+use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,7 @@ final class LogisticsBillingController extends Controller
             'clients' => $clients, 'client' => $client, 'month' => $month, 'units' => BillingSources::UNITS, 'services' => $services,
             'rateUnits' => BillingSources::SOURCE_UNITS,
             'catalogAdmin' => $request->user()->client_id === null,
+            'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
             'period' => $client ? $this->billing->preview($client, $month.'-01') : null,
             'rates' => $client ? DB::table('billing_rates')->where('client_id', $client->id)
                 ->orderBy('billing_service_id')->orderByDesc('valid_from')->get()->groupBy('billing_service_id') : collect(),
