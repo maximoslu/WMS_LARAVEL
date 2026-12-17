@@ -10,6 +10,8 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
+use App\Http\Controllers\ClientPortalInboundController;
+use App\Http\Controllers\ClientPortalRecipientController;
 use App\Http\Controllers\DailyOperationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecaController;
@@ -57,6 +59,7 @@ use App\Http\Controllers\Traceability\TraceabilityReportController;
 use App\Http\Controllers\Traceability\UserActivityController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
+use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\TrackUserActivity;
 use App\Models\Role;
@@ -250,6 +253,12 @@ Route::middleware('auth')->group(function (): void {
         ->name('ajax.suppliers');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
+        Route::get('/avisos-entrada', ClientPortalInboundController::class)->name('inbound.index');
+        Route::resource('destinatarios', ClientPortalRecipientController::class)
+            ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
+    });
     Route::get('/deca', DecaController::class)
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('deca.index');

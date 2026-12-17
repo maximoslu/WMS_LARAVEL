@@ -550,3 +550,7 @@ Desde `18a02c8` se prepara la retirada técnica con membresía y evidencias cons
 ## 17/12/2026 · Decisión D, retirada y reapertura validadas · HILO 2
 
 Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada. Retirada técnica con bloqueo ordinario hasta reapertura separada, evidencia por ámbito e IDs, firmas y comprobantes idempotentes. Se conservaron las 60 unidades, F en O bajo custodia, la reserva de C, las acreditaciones y el historial. Foco 21/674 por motor, carreras 4/34, Laravel 1.236/10.400, actualización aditiva y Chrome. Siguiente paso desde CASA, DEC-001/002/003 y revisión independiente antes del ensayo físico. Main `5f85a0a`, Forge `85939083`, avance 29/91 y piloto inactivo. [Registro](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#retirada-y-reapertura-validadas-en-laboratorio--17122026-0853-madrid).
+
+## 17/12/2026 · U08 · Portal del cliente · Hilo 6
+
+Administración / TRABAJO. Candidata aislada desde af365bb. U08.1 se valida en laboratorio y U08.2 incorpora agenda de destinatarios y consulta de avisos; pedido, stock, albaranes y cita reutilizan los flujos existentes. La importación Excel queda abierta y 2FA/permisos delegados se revisarán en U08.5. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).

@@ -9,3 +9,9 @@ Revisados el maestro, memoria, registro de sesión y relevo U05.5. La base ya of
 > DEC-001. Identifica CASA/TRABAJO por carpeta y repositorio, preserva cambios, coteja rama, SHA, GitHub y Forge y usa el worktree aislado.
 >
 > DEC-002. Lee este informe, SESSION_LOG.md, el maestro y la memoria. Mantén publicados los puntos probados en la rama. Primera acción exacta: revisar el contrato de avisos y los alcances de cliente antes de construir el inicio. Mantén U08 fuera de main y Forge.
+
+## 17/12/2026 11:02 Madrid · Inicio y recorridos funcionales
+
+Inicio de cliente en dashboard con el total físico solo si el cliente ya tenía permiso, pedidos pendientes/en preparación/parciales, citas de entrada o mixtas de los próximos siete días, incidencias con albarán y últimos movimientos de entrada/salida del libro. Se conservan el resumen de Hoy, Stock, pedidos, mensajería y las descargas existentes. Destinatarios de entrega con alta, edición, eliminación y traslado de la dirección al formulario existente. El portal muestra avisos administrativos propios y permite comunicar una llegada mediante Booking. U08.3, importación Excel y U08.5 continúan pendientes.
+
+Pruebas de portal SQLite: 3 pruebas, 88 aserciones. Dos clientes con documentos, stock, pedidos, agenda y movimientos distintos. Edición y eliminación de destinatarios y preselección de direcciones ajenas rechazadas. Vite: 80 módulos. Próximo control: suite completa, foco MySQL, Pint y evidencia Chrome. Se publican solo cambios de esta rama. Consulte SESSION_LOG.md para los comandos y el punto de reanudación.

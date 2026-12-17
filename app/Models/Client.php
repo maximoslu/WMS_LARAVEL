@@ -71,6 +71,11 @@ class Client extends Model
         return strtoupper(trim((string) $this->code)) === 'TIAUTO';
     }
 
+    public function deliveryRecipients(): HasMany
+    {
+        return $this->hasMany(ClientDeliveryRecipient::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(Item::class);

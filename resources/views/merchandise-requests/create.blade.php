@@ -183,12 +183,12 @@
                     </div>
                     <input type="hidden" name="delivery_address_override" value="0">
                     <label class="delivery-address-toggle">
-                        <input class="delivery-address-toggle-input" type="checkbox" name="delivery_address_override" value="1" @checked((bool) old('delivery_address_override', $draft->delivery_address_override ?? false))>
+                        <input class="delivery-address-toggle-input" type="checkbox" name="delivery_address_override" value="1" @checked((bool) old('delivery_address_override', $draft->delivery_address_override ?? isset($recipientAddress)))>
                         <span>Usar dirección de entrega alternativa</span>
                     </label>
                     <label class="auth-field delivery-address-text-field">
                         <span>Dirección de entrega alternativa</span>
-                        <textarea name="delivery_address_text" maxlength="2000" rows="3" class="auth-input" placeholder="Nombre, dirección, código postal, población y observaciones">{{ old('delivery_address_text', $draft->delivery_address_text ?? '') }}</textarea>
+                        <textarea name="delivery_address_text" maxlength="2000" rows="3" class="auth-input" placeholder="Nombre, dirección, código postal, población y observaciones">{{ old('delivery_address_text', $draft->delivery_address_text ?? ($recipientAddress ?? '')) }}</textarea>
                     </label>
                 </section>
 
