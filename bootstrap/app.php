@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\EnsureMinimumRole;
+use App\Http\Middleware\EnsureTwoFactorSession;
+use App\Http\Middleware\RestrictPortalDelegates;
 use App\Http\Middleware\TrackUserActivity;
 use App\Services\Locations\Pilot\PilotWriteConflict;
 use Illuminate\Database\QueryException;
@@ -19,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            EnsureTwoFactorSession::class,
+            RestrictPortalDelegates::class,
             TrackUserActivity::class,
         ]);
 
@@ -27,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['code', 'recovery_code']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->routeIs('global-search.index') || $request->expectsJson()
         );

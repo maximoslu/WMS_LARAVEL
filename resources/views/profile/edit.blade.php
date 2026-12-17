@@ -1,9 +1,10 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Mi perfil | MAXIMO WMS')
 @section('topbar_title', 'Mi perfil')
 
 @section('content')
+    <p><a class="button-secondary compact-button" href="{{ route('profile.security.index') }}">Seguridad y doble factor</a></p>
     @php
         $user = auth()->user();
         $userInitials = collect(preg_split('/\s+/', trim($user->name)))

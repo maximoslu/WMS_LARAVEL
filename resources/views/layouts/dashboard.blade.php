@@ -18,7 +18,7 @@
         @php($userName = $user->name)
         @php($roleName = $user->role?->name ?? 'Sin rol asignado')
         @php($userAvatarUrl = $user->avatar_url)
-        @php($navigationSections = $navigationSections ?? (request()->routeIs('client-portal.*') ? \App\Support\WmsNavigation::sectionsForUser($user) : []))
+        @php($navigationSections = $user->portal_permissions === null ? ($navigationSections ?? (request()->routeIs('client-portal.*', 'portal-admin.*') ? \App\Support\WmsNavigation::sectionsForUser($user) : [])) : [])
         @php($unreadNotificationsCount = $layoutUnreadNotificationsCount ?? 0)
         @php($topbarTitle = $__env->yieldContent('topbar_title', trim(explode('|', $__env->yieldContent('title', 'MAXIMO WMS'))[0])))
         @php($userInitials = collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn (string $chunk) => strtoupper(substr($chunk, 0, 1)))->implode(''))

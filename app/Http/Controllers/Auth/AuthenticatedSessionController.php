@@ -30,10 +30,28 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt([
-            ...$credentials,
-            'active' => true,
-        ], $request->boolean('remember'))) {
+        $request->session()->forget('two_factor_login');
+        $challenge = null;
+        $signedIn = Auth::attemptWhen([...$credentials, 'active' => true],
+            function (User $actor) use (&$challenge): bool {
+                if ($actor->two_factor_secret === null) {
+                    return true;
+                }
+
+                $challenge = ['user' => $actor->id, 'version' => $actor->two_factor_version, 'until' => now()->addMinutes(5)->timestamp];
+
+                return false;
+            },
+            $request->boolean('remember')
+        );
+        if ($challenge !== null) {
+            $request->session()->regenerate();
+            $request->session()->put('two_factor_login', $challenge);
+
+            return to_route('login.two-factor');
+        }
+
+        if (! $signedIn) {
             throw ValidationException::withMessages([
                 'email' => 'No hemos podido validar tus credenciales. Revisa el email y la contraseña.',
             ]);
@@ -44,6 +62,7 @@ class AuthenticatedSessionController extends Controller
         $user = $request->user();
 
         if ($user instanceof User) {
+            $request->session()->put('two_factor_version', $user->two_factor_version);
             $this->activity->startSession($request, $user);
         }
 

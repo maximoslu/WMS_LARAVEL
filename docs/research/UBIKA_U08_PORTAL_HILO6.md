@@ -89,3 +89,7 @@ Hilo 5 confirma que publicará requestOptions y request con ámbito, cupo e idem
 > DEC-001. Identifica equipo, checkout, pendientes y remoto. Consulta contrato, informe, memoria y Forge de solo lectura antes de cambiar nada.
 >
 > DEC-002. Preserva capacidad de relevo y publica puntos seguros en la rama. Actualiza sesión, memoria, informe y resumen compartido. Si interrumpes, documenta archivos, pruebas, SHA, pendientes y primera acción. Mantén fuera de main y Forge la candidata.
+
+## 17/12/2026 16:13 Madrid · Atención, informes, equipo y 2FA
+
+Primer foco SQLite 4/90. Caso con adjunto privado, respuesta y asignación administrativa, informes Excel y programación al buzón privado, preferencias, alta y revocación de delegado y doble factor optativo con recuperación de un solo uso. Hilo 5 entrega contrato de alta 138cf5e verificado en su rama. Primera acción exacta: integrar solo en U08 y conectar selección de expedición, cantidades, reintento y seguimiento. Decisión del propietario desde portal queda sujeta al contrato de Hilo 5. Suite, MySQL integrado, Vite y navegador pendientes.

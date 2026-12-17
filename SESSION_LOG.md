@@ -7794,3 +7794,7 @@ Excel, aviso con líneas, informes y centro implementados en Hilo 6; control int
 ## 17/12/2026 13:34 Madrid · U08.2 · Cierre de autoservicio · Hilo 6
 
 Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con el contrato de consulta de Hilo 5 en 551c06b como ancestro. Laravel 1.256/10.838, MySQL 16/414, Vite 81, Pint y diff conformes. Chrome acreditó dos borradores, aviso de 144 unidades y rechazo de expediente ajeno. Main 5f85a0a / Forge 85939083. Alta de devoluciones por cliente, 2FA y permisos delegados pendientes. [Informe, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 16:13 Madrid · U08.3–U08.5 · Hilo 6
+
+Administración / TRABAJO. Primer foco de atención, informes y seguridad 4/90 en SQLite. Pendiente el cruce con alta de devoluciones de Hilo 5. [Control](docs/research/UBIKA_U08_PORTAL_HILO6.md).

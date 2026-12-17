@@ -9,7 +9,12 @@
         <section class="portal-panel">
             <h1>Incidencias y comunicaciones</h1>
             <p>{{ $unread }} {{ $unread === 1 ? 'aviso sin leer' : 'avisos sin leer' }}</p>
-            <a class="portal-button" href="{{ route('notifications.index') }}">Abrir notificaciones</a>
+            <div class="portal-form-actions">
+                <a class="portal-button" href="{{ route('notifications.index') }}">Abrir notificaciones</a>
+                <a class="portal-button" href="{{ route('client-portal.cases.index') }}">Atención y solicitudes</a>
+            </div>
+            @if(session('status')) <p role="status">{{ session('status') }}</p> @endif
+            @include('client.portal.preference-form')
         </section>
         <section class="portal-panel" aria-labelledby="communications-list">
             <header class="portal-panel-head"><h2 id="communications-list">Comunicaciones recientes</h2></header>

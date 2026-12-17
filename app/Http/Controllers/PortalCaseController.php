@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PortalCase;
+use App\Models\Role;
+use App\Notifications\PortalUpdate;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+
+final class PortalCaseController extends Controller
+{
+    public function index(Request $request): View
+    {
+        return view('client.portal.cases-index', [
+            'staff' => $this->staff($request),
+            'cases' => $this->scope($request)->with(['client', 'assignee'])
+                ->latest('updated_at')->latest('id')->paginate(20),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:160'],
+            'category' => ['required', Rule::in(array_keys(PortalCase::CATEGORIES))],
+            ...$this->messageRules(),
+        ]);
+
+        $case = $this->withAttachment($request, function (array $attachment) use ($request, $data): PortalCase {
+            $actor = $request->user();
+            $case = PortalCase::query()->create([
+                'public_id' => (string) Str::uuid(), 'client_id' => $actor->client_id, 'opened_by' => $actor->id,
+                'status' => 'open', 'subject' => $data['subject'], 'category' => $data['category'],
+            ]);
+            $case->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => false, 'body' => $data['body']]);
+
+            return $case;
+        });
+
+        return to_route('client-portal.cases.show', $case->public_id);
+    }
+
+    public function show(Request $request, string $case): View
+    {
+        $ticket = $this->scope($request)->with(['client', 'assignee'])->where('public_id', $case)->firstOrFail();
+
+        return view('client.portal.cases-show', [
+            'case' => $ticket, 'staff' => $this->staff($request),
+            'messages' => $ticket->messages()->with('author')->orderBy('id')->paginate(30),
+        ]);
+    }
+
+    public function reply(Request $request, string $case): RedirectResponse
+    {
+        $staff = $this->staff($request);
+        $data = $request->validate([
+            ...$this->messageRules(),
+            ...($staff ? ['status' => ['nullable', Rule::in(array_keys(PortalCase::STATES))], 'assign' => ['nullable', 'boolean']] : []),
+        ]);
+        $ticket = $this->withAttachment($request, function (array $attachment) use ($request, $case, $staff, $data): PortalCase {
+            $actor = $request->user();
+            $ticket = $this->scope($request)->where('public_id', $case)->lockForUpdate()->firstOrFail();
+            abort_if(! $staff && $ticket->status === 'resolved', 409, 'El caso ya está resuelto.');
+            $ticket->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => $staff, 'body' => $data['body']]);
+            if ($staff) {
+                $ticket->update([
+                    'status' => $data['status'] ?? $ticket->status,
+                    'assigned_to' => ! empty($data['assign']) ? $actor->id : $ticket->assigned_to,
+                ]);
+                $recipient = $ticket->client->users()->whereKey($ticket->opened_by)->where('active', true)
+                    ->where('portal_notices_enabled', true)->first();
+                if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null || in_array('cases', $recipient->portal_permissions, true))) {
+                    $recipient->notify(new PortalUpdate('Respuesta de Administración', $ticket->subject,
+                        route('client-portal.cases.show', $ticket->public_id, false)));
+                }
+            }
+            $ticket->touch();
+
+            return $ticket;
+        });
+
+        return to_route($staff ? 'portal-admin.cases.show' : 'client-portal.cases.show', $ticket->public_id);
+    }
+
+    public function download(Request $request, string $case, int $message): StreamedResponse
+    {
+        $ticket = $this->scope($request)->where('public_id', $case)->firstOrFail();
+        $record = $ticket->messages()->findOrFail($message);
+        $disk = Storage::disk('local');
+        abort_unless($record->attachment_path && $disk->exists($record->attachment_path), 404);
+
+        return $disk->download($record->attachment_path, $record->attachment_name, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private function scope(Request $request): Builder
+    {
+        $actor = $request->user();
+        abort_unless($actor->active, 403);
+
+        return PortalCase::query()->when(! $this->staff($request) || $actor->client_id !== null,
+            fn (Builder $query) => $query->where('client_id', $actor->client_id));
+    }
+
+    private function staff(Request $request): bool
+    {
+        return $request->routeIs('portal-admin.*') && $request->user()->canAccessRole(Role::ADMINISTRACION);
+    }
+
+    private function messageRules(): array
+    {
+        return [
+            'body' => ['required', 'string', 'max:6000'],
+            'attachment' => ['nullable', 'file', 'mimes:pdf,png,jpg,jpeg', 'max:5120'],
+        ];
+    }
+
+    private function withAttachment(Request $request, callable $persist): PortalCase
+    {
+        $attachment = [];
+        if ($file = $request->file('attachment')) {
+            $path = Storage::disk('local')->putFile('portal-private/attachments', $file);
+            abort_unless($path, 503, 'El adjunto no se pudo guardar.');
+            $attachment = [
+                'attachment_path' => $path,
+                'attachment_name' => Str::limit(basename(str_replace('\\', '/', $file->getClientOriginalName())), 175, ''),
+            ];
+        }
+
+        try {
+            return DB::transaction(fn () => $persist($attachment));
+        } catch (Throwable $exception) {
+            if ($attachment !== []) {
+                Storage::disk('local')->delete($attachment['attachment_path']);
+            }
+            throw $exception;
+        }
+    }
+}
