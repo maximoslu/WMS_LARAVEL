@@ -108,3 +108,15 @@ Administración / TRABAJO. Hilo 5, GPT-6.2-sol con razonamiento alto. Worktree a
 ### Cruce de consulta con Hilo 6 · 17/12/2026
 
 Verificado en GitHub que la rama codex/ubika-u08-portal-hilo6 publicó 4ca2e2216fb99ba111af27e571364e2115f44b59 e incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados y comunicaciones públicas para Atlas y Litoral, con respuesta 404 al intentar abrir un expediente ajeno. Suite Laravel 1.256/10.838, foco MySQL 16/414 y Chrome, según su informe. La solicitud desde el portal sigue pendiente del contrato de escritura. Siguiente acción desde CASA tras DEC-001 y DEC-002. Fijar ambos SHA y cotejar aislamiento, documentos y expedición en la candidata conjunta de Hilo 3. Mantener el ensayo físico de cuarentena y liberación como pendiente de Almacén. [Informe y capturas U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+17/12/2026 16:02 Madrid
+
+### Control inicial · Terminación U07
+
+Administración / TRABAJO. Rama codex/ubika-u07-inventarios-hilo5, base 114190dfd3b0d87704d0d31ac78642b36e59b7ba sincronizada. Hilo 6 4ca2e22 ya consulta devoluciones. Hilo 1 8e88ab9 acredita el productor de faltantes y el cruce previo. Main 5f85a0a y Forge 85939083 según último relevo, acceso directo redirigido a autenticación. Principal TRABAJO 39d4212 con seis cambios versionados ajenos y demás pendientes preservados. CASA sin verificación directa. PHP habilita SQLite y MySQL, dependencias presentes y worktree sin .env.
+
+Prioridad inmediata. Publicar en ClientReturns requestOptions y request con titular autenticado, expedición trazada, una nave de origen por solicitud, límite acumulado e idempotencia. Confirmar recorrido mixto por línea, alcance de matrículas y casos pendientes de conciliación de faltantes. Pruebas iniciales de este tramo pendientes.
+
+> DEC-001. Identifica el equipo por su carpeta y verifica origen del checkout, referencias, pendientes ajenos, GitHub y Forge. Lee AGENTS.md y el último relevo de ambas áreas.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Actualiza este informe, memoria, registro de sesión y resumen compartido después de avances significativos y antes de pruebas prolongadas. Publica controles seguros del Hilo 5 sin integrar main ni desplegar. Si se interrumpe, registra pruebas, pendientes y primera acción verificable. Primera acción exacta. Recuperar la punta de Hilo 5 y verificar el contrato de alta con el caso sintético antes de conectar U08.
