@@ -47,3 +47,11 @@ La candidata protege las nuevas rutas para cuentas activas de cliente y excluye 
 > DEC-002. Mantén un punto de control con fecha de Madrid, alcance, rama, SHA, archivos, decisiones, pruebas, pendientes y primera acción. Actualiza el registro, la sesión, la memoria y el resumen compartido después de cada avance significativo y antes de tareas largas. Reserva capacidad para el relevo. Si la sesión se interrumpe, detén ediciones en un punto seguro y publica solo el avance recuperable de la rama; si queda local, indica ruta y forma de transferirlo. Conserva el trabajo ajeno, emite el informe de relevo completo y evita repetir controles acreditados, exponer datos o iniciar otra entrega. U08 sigue fuera de main y Forge.
 >
 > Primera acción en CASA: ejecutar git fetch origin codex/ubika-u08-portal-hilo6, cotejar el SHA publicado y abrir la referencia en un worktree limpio. Revisar las dos capturas y contrastar el recorrido con Dirección y Almacén. Si Jorge encarga continuar U08.2, definir el contrato de Excel, sus errores por fila y la identidad de duplicado antes de implementar. Mantener devoluciones y 2FA en sus entregas asignadas.
+
+## 17/12/2026 12:52 Madrid · Reapertura U08.2 · Hilo 6
+
+Administración / TRABAJO. Worktree de C:/DEV/WMS_LARAVEL_PORTATIL/.git, ee6ccdb local y remoto, limpio. Principal 39d4212 con seis cambios versionados ajenos y otros pendientes. CASA inaccesible. GitHub main 5f85a0a y Forge 85939083 Deployed cotejados directamente, /up HTTP 200. PHP con PDO SQLite/MySQL y Zip, Node 22; sin .env ni caché de configuración. Hilo 5 a872fee publica inventarios, sin contrato de devoluciones disponible en esa rama. Primera acción: construir Excel con preparación de borradores, validación de filas y confirmación idempotente. Abrir la interfaz de devoluciones solo como punto de entrada informativo mientras falta U07.4–U07.6.
+
+> DEC-001. Comprueba equipo, remoto, base, Forge, trabajo ajeno y laboratorio. Recupera esta rama desde GitHub.
+>
+> DEC-002. Preserva el worktree, publica cada bloque validado, actualiza informe, sesión y memoria y reserva capacidad para el relevo. U08 sigue fuera de main y Forge.
