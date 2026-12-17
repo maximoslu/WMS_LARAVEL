@@ -79,3 +79,13 @@ Hilo 5 comunicó y publicó ClientReturns list/detail, código 0bf0ad0 y evidenc
 > DEC-002. Preserva capacidad de relevo. Actualiza el resumen compartido, sesión, memoria y registro con fecha de Madrid, alcance, archivos, decisiones, pruebas, pendientes y primera acción. Publica puntos seguros en la rama antes de controles largos. Si se interrumpe, detén cambios en punto seguro, documenta Git y lo local, no alteres el trabajo ajeno y emite el informe de relevo completo. Evita repetir pruebas acreditadas y no abras otra entrega por tu cuenta.
 >
 > Primera acción de CASA y Hilo 3. Ejecutar git fetch origin codex/ubika-u08-portal-hilo6, cotejar el SHA publicado y revisar en un worktree limpio el cruce con su candidata 70b793c. El historial de U08 ya incluye 551c06b de Hilo 5, que no debe volver a copiarse por parche. Ensayar Excel con un cliente ficticio, el aviso con dos artículos y la lectura de un expediente propio y uno ajeno. Alta de devoluciones, 2FA y permisos delegados solo con encargo, contrato y validación. Mantener fuera de main y Forge.
+
+## 17/12/2026 16:04 Madrid · Apertura del cierre U08.3–U08.6
+
+Administración / TRABAJO. Worktree de C:/DEV/WMS_LARAVEL_PORTATIL/.git, 4ca2e22 local/remoto, limpio al abrir. Principal 39d4212 con seis cambios versionados ajenos y otros pendientes. CASA inaccesible. GitHub main 5f85a0a y /up HTTP 200. Último Forge acreditado 85939083. Consulta de cierre en preparación. PHP PDO SQLite/MySQL y Windows Node verificados, sin .env ni caché de configuración.
+
+Hilo 5 confirma que publicará requestOptions y request con ámbito, cupo e idempotencia. Primera acción exacta: implementar atención privada, informes y permisos con referencias a la misma infraestructura del portal, y preparar 2FA opcional reutilizando autenticación de Laravel.
+
+> DEC-001. Identifica equipo, checkout, pendientes y remoto. Consulta contrato, informe, memoria y Forge de solo lectura antes de cambiar nada.
+>
+> DEC-002. Preserva capacidad de relevo y publica puntos seguros en la rama. Actualiza sesión, memoria, informe y resumen compartido. Si interrumpes, documenta archivos, pruebas, SHA, pendientes y primera acción. Mantén fuera de main y Forge la candidata.
