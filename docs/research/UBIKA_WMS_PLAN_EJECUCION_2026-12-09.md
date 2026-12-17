@@ -200,6 +200,8 @@ Estado U07.1–U07.2 al 17/12/2026. Candidata de laboratorio del Hilo 5, con pru
 
 **Cierre:** mes de ejemplo conciliado; recalcular no duplica cargos; cambiar una tarifa futura no altera un cierre; diferencia clara entre borrador y documento emitido. La parte fiscal tiene su propia validación y estimación antes de activarse.
 
+**Evidencia de laboratorio U09:** [Preliquidación logística, alcance y relevo](UBIKA_U09_FACTURACION_HILO2.md).
+
 ## U10 · API y catálogo de conexiones
 
 **Resultado:** pedidos, stock y expediciones intercambian información de forma recuperable.

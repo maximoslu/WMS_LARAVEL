@@ -3,3 +3,42 @@
 17/12/2026 · Administración / TRABAJO. DEC-001 cotejado. Base confirmada por Hilo 3 `70b793cfb742cc725f619135613cae7002fc7a5a`. Rama `codex/ubika-u09-facturacion-hilo2`. El worktree deriva de `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. Principal `39d4212` con cambios ajenos preservados. GitHub main `5f85a0a`, último Forge acreditado 85939083. CASA sin verificación directa.
 
 DEC-002. Control anterior a código. La actividad diaria existente será fuente de almacenaje y conciliación. Las recepciones confirmadas, los comprobantes de preparación y las salidas efectivas aportan las demás mediciones. Próxima acción, implementar el catálogo, tarifas y cierre auditable en la rama, probar en SQLite y MySQL aislados y publicar el relevo. DEC-003. Candidata de laboratorio, emisión fiscal fuera del alcance autorizado.
+
+## Funcionamiento
+
+Administración abre **Actividad facturable → Preliquidación logística**, elige cliente y mes, actualiza desde operaciones, concilia incidencias y consolida con una nota. El CSV sale de la preliquidación consolidada. El catálogo inicial define recepción, almacenaje, preparación y expedición. Administración puede añadir servicios y registrar partes con evidencia. Los perfiles de tarifa se crean por cliente y servicio. Su vigencia comienza en la fecha registrada y termina al empezar la siguiente versión. El precio admite cuatro decimales. Cantidades, mínimos e incrementos admiten tres decimales. El recargo se aplica antes de redondear a céntimos por operación.
+
+| Actividad | Origen | Regla frente a duplicados |
+| --- | --- | --- |
+| Recepción | Entrada confirmada, por ID de albarán y fecha de recepción | Un registro por documento. El palé se mide con el servicio de Operaciones diarias. |
+| Almacenaje | Medición diaria del cliente, por ID de jornada | Palés de apertura más entradas del día, según el cálculo histórico existente. Día sin medición exige conciliación cuando existe tarifa de almacenaje. |
+| Preparación | Comprobante de picking cerrado, por ID de tanda/UUID | Solo unidades efectivamente preparadas de esa tanda. Capturar o reintentar un escaneo no genera un cargo. |
+| Expedición | Albarán enviado o completado, por ID y primera fecha de salida acreditada | Los bultos requieren entrega activa al albarán. Un cambio posterior a completado no cobra otra salida. |
+| Extra | Parte administrativo con UUID y evidencia, o línea manual de Operaciones diarias | Un cargo por origen. Las líneas derivadas de la operativa quedan fuera del alta manual enlazada. |
+
+Un bloqueo MySQL por cliente serializa escritura de tarifas, captura, extras y consolidación. Las restricciones únicas conservan una operación por origen y una preliquidación por mes. Las medidas ausentes y operaciones sin tarifa quedan pendientes, incluida la expedición por bulto sin evidencia de packing. La revisión exige el mismo desglose que vio Administración. El cierre conserva las cantidades, la versión y reglas de tarifa, los importes, el usuario y el motivo. El catálogo inicial no contiene precios.
+
+## Noviembre ficticio · Atlas 3PL
+
+| Servicio | Cantidad facturable | Importe |
+| --- | ---: | ---: |
+| Recepción | 8 palés × 2,50 € | 20,00 € |
+| Almacenaje | 240 palés·día × 0,2750 € | 66,00 € |
+| Preparación | 126 unidades × 0,1250 € | 15,75 € |
+| Expedición | 2 bultos × 3,40 € | 6,80 € |
+| Reetiquetado | 1,25 h medidas, 1,50 h facturables × 18,75 € y 10 % | 30,94 € |
+| **Preliquidación** | **34 operaciones con importe y 30 días cotejados** | **139,49 €** |
+
+La preparación y el packing se generaron con los servicios de la candidata. El ejemplo usa un documento de expedición finalizado en la base sintética. La facturación toma las medidas como lectora. Las pruebas compararon inventario y movimientos antes y después de la preliquidación y comprobaron que una tarifa nueva no cambia el cierre.
+
+## Alcance
+
+U09.1 y U09.3 cubiertas en laboratorio para la medición definida. U09.2 registra partes de extras, incluida la referencia opcional a Operaciones diarias. El despacho y control horario de tareas de extras queda pendiente. U09.4 cubre conciliación, reintentos y cierre. Queda el circuito de ajustes posteriores al cierre. U09.5 incorpora CSV administrativo de la preliquidación, con simulador, estimador y visor del cliente pendientes. U09.6 queda pendiente de su encargo fiscal. La regla de ocupación usada es la medición histórica existente. Las variantes contractuales de máximo o media requieren validación aparte.
+
+## Evidencias en Chrome
+
+[Tarifas pendientes](evidencias/u09-facturacion-hilo2/antes-de-tarifar.jpg) · [Preliquidación y desglose](evidencias/u09-facturacion-hilo2/preliquidacion-mensual.jpg) · [Cierre y exportación](evidencias/u09-facturacion-hilo2/preliquidacion-consolidada.jpg) · [Consulta a 390 px](evidencias/u09-facturacion-hilo2/consulta-390.jpg).
+
+## Control de validación · 17/12/2026 16:28 Madrid
+
+Administración / TRABAJO. Código `af77d85c0e47836d81f9f5fa86688686df1eb842`. Chrome acreditó el ciclo y la exportación. SQLite focal 2/68, MySQL focal 3/80 y concurrencia MySQL 1/5. Vite 81, Pint y diff conformes. Cuatro bloques de la suite general conformes y último bloque SQLite en curso. Primera acción DEC-002, recuperar su resultado, registrar cierre y comunicar al Hilo 3. Forge 85939083 cotejado en lectura con main `5f85a0a`.
