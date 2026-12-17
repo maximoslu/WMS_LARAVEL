@@ -556,3 +556,5 @@ Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada.
 Administración / TRABAJO. Candidata aislada desde af365bb. U08.1 se valida en laboratorio y U08.2 incorpora agenda de destinatarios y consulta de avisos; pedido, stock, albaranes y cita reutilizan los flujos existentes. La importación Excel queda abierta y 2FA/permisos delegados se revisarán en U08.5. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 La agenda de BOOKING y los avisos sin leer del inicio anterior están acreditados por la regresión 5/14. Foco MySQL 3/88. Las capturas de Atlas y Litoral se conservan en el registro U08.
+
+Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite final 1.239/10.491, foco 3/91 por motor, Vite y Chrome. GitHub main y Forge 85939083 en 5f85a0a. Desde CASA, primera acción: actualizar la rama codex/ubika-u08-portal-hilo6 y revisar el informe en un worktree. El ciclo siguiente solo se abre por encargo expreso de Jorge.

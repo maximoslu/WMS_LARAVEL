@@ -7774,3 +7774,7 @@ Candidata de inicio dedicada al cliente y primer tramo U08.2 en codex/ubika-u08-
 ## 17/12/2026 11:10 Madrid · U08 · Control de regresión
 
 Agenda semanal y avisos sin leer conservados. Regresión dirigida 5/14, MySQL 3/88 y controles Chrome a 1440/390 px. El maestro conserva U08 abierta y remite al registro del laboratorio. Suite final en curso. [Evidencias](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 11:28 Madrid · Cierre U08 · Administración / TRABAJO
+
+U08.1 validada en laboratorio. Primer tramo de U08.2 entregado con destinatarios, documentos, avisos y alta manual reutilizada. Código de Hilo 6 858c7a768871b54be3e028a003070dd060323532. Suite final 1.239/10.491, fase específica 3/91 por motor, Vite 80 módulos, Pint de U08 y diff conformes. Forge 85939083 coincide con GitHub main 5f85a0a. Excel, devoluciones y U08.5 quedan abiertos. [Informe, capturas y próxima acción](docs/research/UBIKA_U08_PORTAL_HILO6.md).
