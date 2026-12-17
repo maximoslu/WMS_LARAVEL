@@ -12,7 +12,14 @@ class StockInventorySession extends Model
 
     public const STATUS_COMPLETED = 'completed';
 
+    public const MODE_VERIFICATION = 'verification';
+
+    public const MODE_BLIND = 'blind';
+
     protected $fillable = [
+        'mode',
+        'counter_id',
+        'recounter_id',
         'uuid',
         'client_id',
         'status',
@@ -54,6 +61,21 @@ class StockInventorySession extends Model
     public function locations(): HasMany
     {
         return $this->hasMany(StockInventoryLocation::class);
+    }
+
+    public function counter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'counter_id');
+    }
+
+    public function recounter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recounter_id');
+    }
+
+    public function countLines(): HasMany
+    {
+        return $this->hasMany(StockInventoryCountLine::class);
     }
 
     public function isInProgress(): bool

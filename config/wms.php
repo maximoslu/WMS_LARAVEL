@@ -328,6 +328,7 @@ return [
                     'status' => 'ready',
                     'active_patterns' => [
                         'stock.inventory.*',
+                        'stock.counts.*',
                     ],
                 ],
                 [

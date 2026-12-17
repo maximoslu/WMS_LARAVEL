@@ -1,0 +1,46 @@
+# U07.1 y U07.2 · Recuentos de inventario
+
+17/12/2026, Madrid · Administración / TRABAJO · Hilo 5. Encargo GPT-6.2 con razonamiento alto. Worktree originado en `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, rama `codex/ubika-u07-inventarios-hilo5` sobre la base conjunta `af365bb5e21a215058dc53fc6e19ae3f466767a3`.
+
+## Operativa
+
+- **Stock → Inventario → Recuentos físicos.** El panel muestra sesiones abiertas y cerradas, operarios y progreso. Administración crea por cliente, nave y zona. Los recuentos se integran en las sesiones y ubicaciones de inventario preexistentes mediante un modo diferenciado.
+- **Terminal PDA → Recuentos de inventario.** Se usa la autenticación por dispositivo y PIN del terminal, con el ámbito del dispositivo y la asignación del operario. La cuenta web de Almacén asignada también puede usar la pantalla táctil. El lector funciona como teclado y Enter avanza por ubicación, artículo y matrícula o lote. Se admite SKU y código alternativo de la ficha. Las cantidades teóricas, las lecturas previas y el delta quedan en Administración.
+- **Gestión de diferencias.** La primera lectura divergente abre un segundo recuento para otro operario. Administración ve el teórico, ambas lecturas, la diferencia y el motivo de la decisión. Si las dos cifras difieren, puede repetir las lecturas o cerrar la incidencia con motivo. Las lecturas antiguas se conservan cuando se levanta una nueva fotografía.
+- **Aprobación.** Las lecturas guardan evidencia y dejan intacto el saldo. Para ajustar, Administración registra el motivo y el WMS exige dos lecturas coincidentes, la fotografía vigente y un movimiento auditable. Se admiten unidades sueltas y palés completos sin matrícula logística activa cuando la composición sigue siendo inequívoca. Las diferencias de matrículas activas, series, cuarentena, picos o composición que requiere revisión se tramitan por su circuito específico. La aprobación protege las reservas y rechaza la reducción si hay preparación física sobre la partida.
+- **Ciclos ABC.** Administración asigna clase por SKU y cliente, y programa zona, clase, primera fecha, intervalo y operarios. El comando `wms:inventory-counts:generate` se ejecuta a las 06:15 en el horario del programador Laravel. Una regla puede pausarse y evita duplicar una sesión cíclica que siga abierta.
+- **Faltantes comunicados.** El panel genera un recuento focalizado a partir de un parte o referencia de incidencia, el SKU y la ubicación. Los partes requieren una referencia operativa explícita. El enlace automático a un evento estructurado queda para cuando exista una fuente operativa trazable con ubicación y SKU confirmados.
+
+## Fotografía y ajuste
+
+La unidad de revisión es una partida registrada en la zona, con líneas separadas por cada matrícula logística activa y por el resto no matriculado. También se reconoce la matrícula histórica de partida. La fotografía registra identidad y composición, ubicación y último movimiento de esa partida. El registro y la aprobación adquieren el bloqueo de la fila de stock y consultan los datos actuales. Si cambió la composición, la ubicación o el movimiento confirmado, la línea pasa a «Stock cambiado» y exige nueva lectura. Un ajuste aprobado y su movimiento se confirman juntos. Una repetición de la misma aprobación recupera la decisión existente. Se conservan el inventario de verificación, su exportación y sus sesiones históricas.
+
+La cobertura de la sesión es el conjunto de partidas positivas registradas al crearla. La mercancía físicamente presente sin partida identificable requiere un incidente y conciliación. El recuento de una matrícula activa admite una cifra física, pero cualquier diferencia de sus unidades se deriva al circuito que identifica su composición.
+
+## Ejemplo ficticio y capturas reales
+
+Cliente Ficticio U07, Nave de Pruebas, Pasillo A, ubicación A-01, SKU DEMO-CT-01, matrícula LAB-MAT-001. La fotografía registró **137 unidades**. Dos operarios distintos entraron por PIN en Chrome con ancho de PDA, escanearon los códigos mediante teclado y registraron **129 y 129**. Administración vio **−8**, autorizó con motivo y el movimiento del libro dejó el saldo en **129**. El cierre conservó las lecturas y el movimiento.
+
+- [Panel de sesiones](evidencias/u07-hilo5/01-panel-administracion.jpg)
+- [Primer conteo ciego](evidencias/u07-hilo5/02-pda.jpg)
+- [Segundo recuento ciego](evidencias/u07-hilo5/03-pda.jpg)
+- [Diferencia antes de aprobar](evidencias/u07-hilo5/04-diferencia-antes-de-aprobar.jpg)
+- [Ajuste aprobado y sesión cerrada](evidencias/u07-hilo5/05-ajuste-aprobado.jpg)
+
+## Comprobaciones
+
+- Suite Laravel en SQLite, **1.242 pruebas y 10.493 aserciones**. Foco de recuentos nuevos y sesiones existentes, **17 pruebas y 163 aserciones** por motor.
+- MySQL 8.4.13 aislado, **2 pruebas y 12 aserciones** de concurrencia. Se observó el bloqueo real en dos conexiones para el movimiento concurrente y la aprobación duplicada. Migración limpia aplicada y programador listado.
+- Vite compiló 80 módulos. Pint de los archivos tocados y comprobación del diff conformes. Las capturas, el stock y el movimiento del ejemplo proceden del SQLite aislado con datos ficticios.
+- GitHub `main` en `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` al cotejar. La candidata parte 47 commits por delante de ese main. El relevo conjunto acredita [Forge 85939083](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) en ese mismo main. La consulta de esta sesión a Forge redirigió a autenticación. La rama del Hilo 5 es para revisión e integración posterior bajo orden de Dirección.
+- Principal de TRABAJO `39d4212`, 143 commits por detrás de GitHub main, con seis archivos versionados modificados y pendientes sin seguimiento ajenos preservados. CASA carece de verificación directa desde este equipo.
+
+## Pendientes y relevo
+
+Prueba física con PDA y lector, evaluación de fuente automática de faltantes y U07.3 de calidad. La entrega de devoluciones sigue en U07.4–U07.6. Revisar la primera versión en CASA y cotejar las ramas concurrentes antes de decidir una integración futura.
+
+> DEC-001. Identifica el equipo por la carpeta y el repositorio. CASA usa D:\dev\WMS_LARAVEL y TRABAJO C:\DEV\WMS_LARAVEL_PORTATIL. En un checkout aislado, identifica su origen. Lee AGENTS.md, SESSION_LOG.md, la memoria Ubika, el último relevo de ambas áreas y este registro del Hilo 5. Comprueba los pendientes, remoto, rama y commit local. Haz fetch, coteja el último commit compartido, GitHub y Forge, y conserva íntegro el trabajo ajeno. Comprueba el entorno aislado antes de ejecutar pruebas.
+>
+> DEC-002. Preserva capacidad de relevo. Actualiza el resumen compartido, SESSION_LOG.md, la memoria y este registro tras cada avance significativo. Si se acerca un límite, detén las modificaciones en punto seguro. Si hay interrupción, conserva cambios ajenos, comprueba Git y publica el avance parcial en su rama cuando esté autorizado. Si queda solo local, registra ruta exacta y transferencia. Emite el informe de relevo con verificaciones, pendientes y primera acción. Mantén fuera de main y de Forge cualquier trabajo incompleto. Conserva evidencias y no repitas operaciones ya acreditadas. Cada prompt de continuación empieza por DEC-001 e incorpora DEC-002.
+>
+> Primera acción. Recupera `origin/codex/ubika-u07-inventarios-hilo5` en una carpeta aislada después de verificar el SHA publicado. Ejecuta con Almacén el ejemplo de 137, 129 y 129 usando PDA y lector físicos en un entorno ficticio y registra alcance del dispositivo, versión y resultado. Mantén pendiente U07.3 hasta recibir su encargo y coteja las dependencias de los otros hilos antes de integrar.

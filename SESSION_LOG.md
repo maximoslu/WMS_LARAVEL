@@ -12,6 +12,10 @@ Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA
 
 Administración / TRABAJO. Retirada y reapertura U05.5 sobre `af365bb`, 2/216 por motor. Panel de pendientes, transporte, manifiesto, lectura PDA, firma y acuse implementados en la rama propia. Primer foco SQLite 3/92. Contrato de bultos cotejado con Hilo 2 en `35ddae9`. Validación conjunta en laboratorio y cierre pendientes. [Expediente U06](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
 
+## 17/12/2026 · U07.1–U07.2 · Recuentos en laboratorio · HILO 5
+
+Administración / TRABAJO. Candidata aislada sobre `af365bb` en `codex/ubika-u07-inventarios-hilo5`. Panel, asignación, PDA ciega por PIN, segundo operario, comparación, aprobación auditada, ciclos ABC y apertura por faltante comunicado. MySQL aislado observó el bloqueo de la aprobación ante un movimiento concurrente y un único ajuste ante dos aprobaciones. Chrome acreditó 137 teóricas, dos lecturas de 129 y movimiento de −8 tras la aprobación. Pendientes PDA física y revisión de una fuente de faltantes estructurada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
 ## 16/12/2026 · Protección de cuarentena segregada · HILO 4
 
 Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).

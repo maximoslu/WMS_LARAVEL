@@ -563,3 +563,7 @@ Packing por cliente y nave, cantidades por línea, bultos y entrega, código `35
 - 17/12/2026, HILO 4. Primer tramo de U06 de expediciones en 2f135f0 sobre af365bb, con retirada U05.5 validada 2/216 por motor. Manifiesto, servicios, lectura, firma y salida histórica con integración de packing pendiente de ensayo. [Expediente U06](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
 
 - 17/12/2026, HILO 4. Expedición U06 validada con carga completa y parcial, packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con 35ddae9 1/26 por motor, suite SQLite 1.240/10.510 y Chrome. Siguiente paso: cruce picking–packing–expedición en laboratorio y lector físico. [Expediente U06](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+## 17/12/2026 · U07.1–U07.2 · Recuentos · HILO 5
+
+Candidata de laboratorio de Administración / TRABAJO en `codex/ubika-u07-inventarios-hilo5`, base conjunta `af365bb`. Conserva las sesiones de verificación y añade conteo ciego por PDA, segundo recuento, ajuste administrativo protegido contra movimientos concurrentes, reglas ABC y recuento desde parte de faltante. Las matrículas logísticas activas y las series conservan su circuito específico ante diferencias. Pendientes prueba con dispositivo físico y origen estructurado de faltantes. [Registro U07 y evidencias](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
