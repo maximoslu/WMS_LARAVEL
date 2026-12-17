@@ -11,6 +11,7 @@ use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
 use App\Models\StockInventorySession;
 use App\Models\StockReservationEvent;
+use App\Services\Stock\GuidedPicking;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,6 +25,7 @@ final class TaskOrigin
         'receipt' => GoodsReceipt::class,
         'putaway' => GoodsReceipt::class,
         'inventory' => StockInventorySession::class,
+        GuidedPicking::SOURCE => MerchandiseRequest::class,
     ];
 
     public function resolve(OperationalTask $task): Model
@@ -40,6 +42,13 @@ final class TaskOrigin
                 || (int) $order->id !== (int) $origin->merchandise_request_id || (int) $order->client_id !== (int) $task->client_id
                 || $order->status === MerchandiseRequest::STATUS_CANCELLED))) {
             $this->invalid('El origen no está vigente para el cliente de la tarea.');
+        }
+
+        if ($origin instanceof MerchandiseRequest) {
+            abort_unless(GuidedPicking::enabled() && in_array($origin->status, GuidedPicking::pendingStates(), true), 409,
+                'El pedido ya no está disponible para preparación.');
+
+            return $origin;
         }
 
         if ($origin instanceof StockInventorySession) {

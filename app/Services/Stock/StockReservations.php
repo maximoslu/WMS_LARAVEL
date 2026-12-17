@@ -60,6 +60,7 @@ final class StockReservations
                 return $previous->reservation()->lockForUpdate()->firstOrFail();
             }
 
+            GuidedPicking::assertOrderEditable($order->id);
             $line = $order->lines()->lockForUpdate()->findOrFail($lineId);
             $batch = StockPallet::query()->where('client_id', $order->client_id)->lockForUpdate()->findOrFail($batchId);
             $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
@@ -429,6 +430,9 @@ final class StockReservations
 
         $first = $held->first();
         foreach ($held as $entry) {
+            if (GuidedPicking::holdsReservation($entry->id)) {
+                $this->invalid('Concilia la preparación guiada antes de sustituir la matrícula reservada.');
+            }
             $this->close($entry, 'redistributed', 'repack:'.Str::uuid(), $actor, 'Sustitución de matrículas');
         }
 
@@ -453,6 +457,7 @@ final class StockReservations
                 StockPallet::query()->lockForUpdate()->findOrFail($candidate->stock_pallet_id);
                 $entry = StockReservation::query()->active()->lockForUpdate()->find($candidate->id);
                 if ($entry === null || $entry->expires_at === null || $entry->expires_at->isFuture()
+                    || GuidedPicking::holdsReservation($entry->id)
                     || $this->hasPreparedUnits((int) $entry->merchandise_request_line_id)) {
                     return false;
                 }

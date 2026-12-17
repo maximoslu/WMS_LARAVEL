@@ -19,6 +19,7 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GoogleCalendarOAuthController;
+use App\Http\Controllers\GuidedPickingController;
 use App\Http\Controllers\InboundNoticeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
@@ -127,6 +128,13 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->prefix('gesti
     Route::post('/pines', [PdaIdentityController::class, 'savePin'])->name('pins.store');
     Route::delete('/pines/{user}', [PdaIdentityController::class, 'revokePin'])->whereNumber('user')->name('pins.destroy');
 });
+
+Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
+    ->prefix('gestion/preparacion-guiada')->name('picking.')->group(function (): void {
+        Route::get('/', [GuidedPickingController::class, 'index'])->name('index');
+        Route::post('/', [GuidedPickingController::class, 'store'])->name('store');
+        Route::post('/{run}', [GuidedPickingController::class, 'manage'])->whereNumber('run')->name('manage');
+    });
 
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/panel-turno')->name('shift-board.')->group(function (): void {
