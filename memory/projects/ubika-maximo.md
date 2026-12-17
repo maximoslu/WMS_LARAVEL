@@ -526,3 +526,10 @@ La corrección de cuarentena `97858ed` sustituye al código conjunto anterior. D
 ## 17/12/2026 · U05.5 · Relevo de preparación y reposición
 
 Administración / TRABAJO / HILO 1. Sobre `e749307`, la ubicación guiada usa un origen ya contabilizado y protegido. Para abastecerlo durante una jornada falta trasladar desde espera sin un nuevo RECEIPT, preservar matrícula y procedencia, conciliar el turno y ensayar el relevo. CASA debe cotejar su checkout y recorrer con Almacén dos reposiciones ficticias. HILO 2 conserva la integración y Dirección la autorización de piloto. Avance 29/91. [Procedimiento](../../docs/research/UBIKA_U05_5_PROCEDIMIENTO_ORIGEN_HILO1.md).
+
+
+## 17/12/2026 · U05.5 · Cierre de jornada y retirada · Hilo 1
+
+Administración / TRABAJO. Revisión funcional de `16a01240b6cf0c866d2c3b7cd381bbc9a7d2d025` y de las evidencias del árbol `445bd7d`. Procedimiento A4 con criterios de pausa, relevo y cierre, registro de incidencias, condiciones de retirada y matriz para dos turnos. El cierre funcional conserva el perímetro. Reposición WMS a cargo de Hilo 2 y retirada técnica pendiente. Main `5f85a0a` / Forge `85939083` cotejados directamente. Entrega documental, sin pruebas WMS ni cambios de aplicación. Avance 29/91. Primera acción para CASA: aplicar DEC-001, cotejar la rama documental y recorrer el guion con Almacén mediante tarjetas. Dirección autoriza el ensayo integrado cuando estén las dependencias.
+
+[Hoja imprimible](../../docs/research/UBIKA_U05_5_CIERRE_Y_RETIRADA_HILO1.html).

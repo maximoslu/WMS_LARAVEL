@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAXIMO WMS · Cierre y retirada del piloto U05.5</title>
+  <style>
+    :root { color: #172635; font: 16px/1.45 system-ui, sans-serif; }
+    body { margin: 0; background: #e9eef2; }
+    main { max-width: 190mm; margin: 0 auto; padding: 8mm; }
+    section.sheet { background: white; margin-bottom: 6mm; padding: 9mm; }
+    h1, h2, h3 { line-height: 1.15; color: #173e57; }
+    h1 { font-size: 1.95em; margin: .25em 0; }
+    h2 { font-size: 1.5em; margin: .18em 0 .45em; }
+    h3 { font-size: 1.08em; margin: .9em 0 .28em; }
+    p, ul, ol { margin: .32em 0 .58em; }
+    ol, ul { padding-left: 1.55em; }
+    li { margin-bottom: .28em; }
+    a { color: #075578; }
+    .meta { font-size: .88em; color: #435769; }
+    .callout { border: 1px solid #8a9ba8; border-left: 4px solid #173e57; padding: .55em .75em; margin: .7em 0; }
+    table { border-collapse: collapse; width: 100%; margin: .6em 0; }
+    caption { text-align: left; font-weight: 700; margin-bottom: .25em; }
+    th, td { padding: .35em .45em; border: 1px solid #9aabb7; vertical-align: top; }
+    th { text-align: left; background: #e8eff4; }
+    .field { font-weight: 650; }
+    .line { display: inline-block; width: 63%; min-height: 1em; border-bottom: 1px solid #83939e; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25em .8em; }
+    .write td { height: 2em; }
+    .result { min-width: 3.8em; }
+    code { overflow-wrap: anywhere; }
+    @page { size: A4 portrait; margin: 13mm 14mm; }
+    @media print {
+      :root { font: 10.5pt/1.32 system-ui, sans-serif; color: #172635; }
+      body { background: white; }
+      main, section.sheet { max-width: none; padding: 0; margin: 0; }
+      section.sheet + section.sheet { break-before: page; }
+      h1, h2, h3, caption { break-after: avoid; }
+      tr, .callout, .form-grid { break-inside: avoid; }
+      thead { display: table-header-group; }
+      .screen-only { display: none; }
+    }
+    @media screen and (max-width: 640px) {
+      main, section.sheet { padding: .7rem; }
+      .form-grid { grid-template-columns: 1fr; }
+      th, td { padding: .25em; overflow-wrap: anywhere; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <section class="sheet" aria-labelledby="turno">
+    <p class="meta">MAXIMO WMS · U05.5 · 17/12/2026 · Administración / Almacén</p>
+    <h1 id="turno">Cierre de jornada y retirada del piloto</h1>
+    <p>Procedimiento de ensayo para un cliente y una nave. Base funcional revisada <code>16a01240b6cf0c866d2c3b7cd381bbc9a7d2d025</code>.</p>
+    <p class="screen-only">Para imprimir, abre este archivo en el navegador y selecciona A4 vertical. La hoja de relevo puede imprimirse por separado.</p>
+
+    <h2>Qué decisión tomar</h2>
+    <table>
+      <thead><tr><th scope="col">Situación</th><th scope="col">Decisión y efecto</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Pausa temporal</th><td>Detén la tarea hasta recuperar condiciones de trabajo. Si existe una instrucción física, conserva su plaza y registra el motivo. Ante resultado incierto o instrucción vencida, pasa a conciliación. Reanuda cuando la situación y la asignación vigente estén comprobadas.</td></tr>
+        <tr><th scope="row">Cierre de turno</th><td>El encargado ordena el corte y detiene nuevas instrucciones y tandas en el ámbito. Registra el recuento y entrega los pendientes e incidencias al siguiente turno. El piloto sigue abierto. Este corte se coordina en Almacén y se documenta en el parte.</td></tr>
+        <tr><th scope="row">Cierre funcional definitivo</th><td>Administración registra «Cerrar piloto» para ese cliente y nave tras resolver el trabajo abierto. El WMS bloquea nuevas tareas e instrucciones de ubicación guiada y conserva el historial y la protección. La retirada del perímetro se tramita aparte.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Recuento al corte</h2>
+    <ol>
+      <li><strong>Fija el corte.</strong> Anota fecha y hora, cliente, nave y los IDs de espera, origen, destinos, tránsito y cuarentena. Registra el último comprobante y separa una copia del inventario y tareas a esa hora. Mantén identificadas las zonas del recuento.</li>
+      <li><strong>Cuenta por matrícula y ubicación.</strong> Contrasta físicamente código e ID de ubicación, matrícula, partida, artículo, cantidad, lote y series cuando procedan. Distingue unidades de producto, matrículas, plazas ocupadas y plazas reservadas por instrucción. Incluye la mercancía retenida en la ocupación de su ubicación y registra la reserva comercial por separado.</li>
+      <li><strong>Concilia una a una.</strong> Saldo anterior + entradas y traslados recibidos − salidas y traslados enviados = saldo registrado por ubicación al corte. Compara con el físico. Registra cantidades por estado y toda discrepancia por matrícula. Una unidad incierta figura una sola vez en la conciliación, con su última ubicación WMS y su búsqueda pendiente.</li>
+      <li><strong>Entrega los pendientes.</strong> Mercancía lista en espera u origen: deja la unidad identificada donde se contó, con motivo, próximo responsable y plazo. El relevo entrante coteja matrícula, cantidad, ubicación, capacidad, tareas y bloqueos antes de aceptar el parte y reanudar las acciones habilitadas.</li>
+    </ol>
+
+    <div class="callout"><strong>Criterio de turno.</strong> Se puede firmar un relevo con incidencias identificadas y bajo custodia. Mientras exista una instrucción incierta, el ámbito afectado queda sin cierre definitivo y conserva su protección.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="retiro">
+    <p class="meta">MAXIMO WMS · U05.5</p>
+    <h2 id="retiro">Conciliar, cerrar y recuperar la operativa</h2>
+
+    <h3>1. Resolver una incidencia física</h3>
+    <p>El operario detiene esa unidad y avisa al encargado. El encargado preserva la plaza y registra hora, último lugar observado y evidencia. Administración comprueba si el WMS ya emitió un recibo por el UUID original. Si lo hay, coteja la unidad y conserva el comprobante. Ante una confirmación sin respuesta, cualquier reintento de esa misma orden conserva UUID y contenido.</p>
+    <table>
+      <thead><tr><th scope="col">Observación verificada</th><th scope="col">Acción administrativa en «Conciliación y cierre»</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">En origen</th><td>Con la asignación vencida, registra motivo y coteja matrícula, ubicación y series exigibles. Libera la instrucción sin traslado. Replanifica cuando proceda o cierra la tarea dejando la unidad pendiente e identificada.</td></tr>
+        <tr><th scope="row">En el destino instruido</th><td>Con la asignación vencida, coteja físicamente destino, matrícula y series. Si falta el comprobante, concilia con el circuito guiado y conserva el único TRANSFER de delta cero y su recibo. Cierra la tarea tras verificar el asiento.</td></tr>
+        <tr><th scope="row">Incierta o hallada fuera de la orden</th><td>Registra resultado desconocido y la evidencia disponible. Preserva plaza e instrucción. Asigna búsqueda y siguiente control. Si aparece fuera de la orden o hay daño, escala a Administración y gestiona la excepción aplicable conservando su ubicación física y trazabilidad.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2. Registrar el cierre funcional</h3>
+    <p>El encargado firma el recuento final. Administración exige que la cantidad y la ubicación coincidan por matrícula, que todas las tareas del ámbito estén cerradas y que queden <strong>cero plazas retenidas, instrucciones sin resolver y permisos temporales de escritura</strong>. Si quedan unidades sin colocar, documenta su ubicación, custodia y destino previsto. Cierra por cliente y nave con motivo, responsable y fecha. Archiva el ID de cierre, el parte y las evidencias en el expediente del piloto.</p>
+    <p>El expediente conserva matrículas, documento de origen, partidas, lotes, series, reservas comerciales, movimientos, UUID, comprobantes, historial de tareas, incidencias y firmas. Los cambios se reflejan mediante el circuito autorizado y quedan vinculados a los registros anteriores.</p>
+
+    <h3>3. Retirar la protección y volver a la operativa ordinaria</h3>
+    <ol>
+      <li><strong>Condición técnica pendiente.</strong> La candidata conserva los registros protegidos y su historial. Mientras falte una retirada acotada, auditable y ensayada, las ubicaciones afectadas siguen bajo protección. La operativa ordinaria que pueda continuar utiliza ubicaciones fuera del perímetro, acreditadas y físicamente separadas.</li>
+      <li><strong>Antes de una retirada autorizada.</strong> Dirección aprueba cliente, nave, IDs exactos y ventana. Almacén delimita, señala y cuenta. Administración guarda el estado anterior y comprueba cero bloqueos pendientes. Se acuerda custodia o salida de cada sobrante, circuito de cuarentena y recuperación si la retirada falla.</li>
+      <li><strong>Verificación posterior exigida.</strong> Compara antes y después por ID el stock, matrículas, movimientos, reservas y estados de retención. Exige historial accesible, cero variaciones injustificadas y conservación de la protección de los demás ámbitos. Ensaya la operativa ordinaria de la zona retirada con datos ficticios. Dirección confirma la reapertura tras la firma de Almacén y Administración. Una discrepancia detiene la reapertura y activa el procedimiento de recuperación que se haya ensayado.</li>
+    </ol>
+  </section>
+
+  <section class="sheet" aria-labelledby="relevo">
+    <p class="meta">MAXIMO WMS · U05.5 · Imprimir una copia por turno</p>
+    <h2 id="relevo">Hoja de relevo</h2>
+    <div class="form-grid">
+      <div><span class="field">Fecha y hora de corte</span> <span class="line"></span></div>
+      <div><span class="field">Turno saliente / entrante</span> <span class="line"></span></div>
+      <div><span class="field">Cliente · ID</span> <span class="line"></span></div>
+      <div><span class="field">Nave · ID</span> <span class="line"></span></div>
+      <div><span class="field">Encargado</span> <span class="line"></span></div>
+      <div><span class="field">Administración</span> <span class="line"></span></div>
+    </div>
+    <p><strong>Estado del ámbito</strong>　□ Pausa　□ Relevo abierto　□ Relevo conciliado　□ Cierre funcional registrado</p>
+    <p><strong>Última tarea / recibo / tanda</strong> <span class="line"></span></p>
+
+    <table class="write">
+      <caption>Cuadre por zona al corte</caption>
+      <thead><tr><th scope="col">Zona / IDs</th><th scope="col">Unidades WMS</th><th scope="col">Unidades físicas</th><th scope="col">Matrículas contadas</th><th scope="col">Plazas ocupadas / retenidas</th><th scope="col">Diferencia / parte</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Espera</th><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><th scope="row">Origen</th><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><th scope="row">Destinos</th><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><th scope="row">Tránsito / inciertas</th><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><th scope="row">Cuarentena</th><td></td><td></td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+    <p class="meta">Anota la última ubicación WMS de las inciertas en el detalle. Cuenta cada unidad una sola vez en su total WMS y una sola vez en el físico/pendiente de localizar.</p>
+    <table class="write">
+      <caption>Pendientes e incidencias · Añadir una hoja si hace falta</caption>
+      <thead><tr><th scope="col">Matrícula / partida / uds.</th><th scope="col">Ubicación observada / WMS</th><th scope="col">Tarea / UUID / recibo</th><th scope="col">Estado, bloqueo y evidencia</th><th scope="col">Acción, responsable y hora límite</th></tr></thead>
+      <tbody>
+        <tr><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td></td><td></td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+    <p><strong>Reservas comerciales / tareas abiertas / plazas retenidas</strong> ________________________</p>
+    <p><strong>Incidencias con restricción de paso y próxima comprobación</strong> _______________________</p>
+    <p><strong>Expediente, evidencias y localización de anexos</strong> ___________________________________</p>
+    <p><strong>Entrega · Operario</strong> __________________　<strong>Recibe · Operario</strong> __________________</p>
+    <p><strong>Valida · Encargado</strong> __________________　<strong>Concilia · Administración</strong> __________________</p>
+    <p><strong>Autorización de Dirección</strong> __________________　<strong>Fecha y hora</strong> __________________</p>
+  </section>
+
+  <section class="sheet" aria-labelledby="ensayo">
+    <p class="meta">MAXIMO WMS · U05.5 · Guion de ensayo</p>
+    <h2 id="ensayo">Dos turnos y dos reposiciones</h2>
+    <p><strong>Material ficticio.</strong> Seis matrículas A–F de 10 unidades cada una, seis RECEIPT de partida y ninguna expedición. A/B están previamente contabilizadas en el origen O. C–F esperan en ES. El origen tiene dos plazas acreditadas. Cada destino D1–D5 admite una matrícula. Cuarentena queda segregada. Usa tarjetas y ubicaciones ficticias para el ensayo de mesa.</p>
+    <table>
+      <thead><tr><th scope="col">Hito</th><th scope="col">Acción simulada</th><th scope="col">Control esperado</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Turno 1 · Inicio</th><td>Contar y firmar la partida. Colocar A/B en D1/D2. Intercalar una pausa temporal antes de emitir la segunda instrucción y reanudar la misma tarea.</td><td>ES 40, O 0, destinos 20. Dos comprobantes de ubicación.</td></tr>
+        <tr><th scope="row">Reposición 1</th><td>Pasar C/D de ES a O, una vez por matrícula, al acreditar dos plazas libres. Colocar C en D3.</td><td>ES 20, O 10, destinos 30. Dos traslados de reposición y tres de ubicación acumulados.</td></tr>
+        <tr><th scope="row">Desconexión y relevo</th><td>Emitir D hacia D4. Simular pérdida de cobertura después del movimiento físico y antes de enviar confirmación. El equipo saliente desconoce el resultado. Entregar el parte con D, última posición WMS O, destino D4, tarea, referencia de operación e incidencia. Registrar «Resultado físico desconocido» cuando corresponda tras vencer la asignación.</td><td>WMS ES 20 / O 10 / destinos 30. En el parte físico, 50 verificadas + 10 por localizar. D4 conserva una plaza. El cierre definitivo falla y el equipo entrante recibe el caso.</td></tr>
+        <tr><th scope="row">Turno 2 · Conciliación</th><td>Encontrar D en D4, contrastar matrícula, ubicación y series. Administración confirma el destino. Repetir el envío de conciliación con la misma operación para verificar idempotencia.</td><td>ES 20, O 0, destinos 40. Un único comprobante para D y plaza liberada. Pérdida de respuesta con recibo ya persistido devuelve el comprobante existente.</td></tr>
+        <tr><th scope="row">Reposición 2</th><td>Pasar E/F de espera a O. Colocar E en D5. Dejar F en O sin instrucción física. Registrar motivo, ubicación y custodia.</td><td>Espera 0, O 10, destinos 50. Cuatro comprobantes de reposición y cinco de ubicación acumulados.</td></tr>
+        <tr><th scope="row">Cierre final</th><td>Cotejar las seis matrículas. Si hay tarea de F sin instrucción, cerrarla por Administración con motivo y sin traslado, cuando proceda. Cerrar el ámbito y conservar F identificada bajo protección.</td><td>60 unidades, seis RECEIPT, nueve TRANSFER de delta cero, cero duplicados, tareas/plazas/intenciones/permisos pendientes en cero y un cierre. F queda inventariada en O. El perímetro sigue protegido.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout"><strong>Qué se puede ensayar hoy.</strong> El recorrido completo es un ensayo de mesa. La candidata acredita el ciclo individual, la conciliación y el cierre en laboratorio. Representa las dos reposiciones por tarjetas. Ejecutarlas en WMS requiere la entrega de Hilo 2. La retirada se representa como decisión bloqueada hasta disponer de su mecanismo propio.</div>
+  </section>
+
+  <section class="sheet" aria-labelledby="aceptacion">
+    <p class="meta">MAXIMO WMS · U05.5 · Acta de aceptación</p>
+    <h2 id="aceptacion">Matriz de aceptación</h2>
+    <p>Registrar <strong>C</strong> conforme, <strong>NC</strong> no conforme o <strong>P</strong> pendiente, con referencia al parte, evidencia o comprobante. Marcar P cuando solo se haya previsto la comprobación.</p>
+    <table>
+      <thead><tr><th scope="col">Control</th><th scope="col">Resultado exigido y evidencia</th><th scope="col">Responsable</th><th scope="col" class="result">Estado / ref.</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Pausa y relevo</th><td>La pausa se reanuda con asignación válida. El cambio de turno tiene dos firmas, conserva pendientes y no crea cierre definitivo.</td><td>Almacén</td><td></td></tr>
+        <tr><th scope="row">Identidad y recuento</th><td>6/6 matrículas y 60 unidades reconciliadas en el cierre. Coincidencia por ubicación e ID. Cero diferencias sin explicar y ocupación retenida registrada aparte.</td><td>Almacén + Administración</td><td></td></tr>
+        <tr><th scope="row">Reposiciones</th><td>Dos cortes con cupo previo. Cuatro traslados, uno por matrícula. Conservados RECEIPT, matrícula y saldo. Retenidas fuera de la cola. Acreditar en WMS tras la entrega de Hilo 2.</td><td>Almacén + Hilo 2</td><td></td></tr>
+        <tr><th scope="row">Desconexión</th><td>Una plaza reservada y una instrucción incierta sobreviven al relevo. El cierre falla hasta la conciliación. En destino, un solo comprobante. Como control alternativo, en origen cotejado se libera con cero traslados.</td><td>Administración + Almacén</td><td></td></tr>
+        <tr><th scope="row">Idempotencia e historial</th><td>El reintento devuelve el mismo recibo sin duplicar movimientos. Matrículas, lote, series y reservas conservados. Historial con dos resultados si se registra primero desconocido y después hallado.</td><td>Administración</td><td></td></tr>
+        <tr><th scope="row">Sobrante y cierre</th><td>F queda con 10 en O y custodia firmada. Todas las tareas cerradas, cero plazas/intenciones/permiso temporal y un solo cierre por ámbito. El piloto rechaza nuevas órdenes; la protección sigue puesta.</td><td>Administración + Almacén</td><td></td></tr>
+        <tr><th scope="row">Retirada y retorno</th><td>Requiere mecanismo y ensayo propios. Tras la retirada acotada, cero variaciones injustificadas, historial accesible, otros ámbitos protegidos y recepción o movimiento ordinario permitido según sus reglas. Registrar simulación de recuperación.</td><td>Dirección + ambos</td><td></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Funcionalidad y evidencias</h3>
+    <p><strong>Ya disponible en laboratorio.</strong> Pausa y reanudación de tarea, conciliación en origen, destino o desconocido, bloqueo de una instrucción incierta, recibo idempotente y cierre funcional por cliente y nave. Hilo 2 acredita 3 pruebas y 153 aserciones por motor en SQLite y MySQL, 2 pruebas de carrera y 14 aserciones, y PDA simulada a 390 px.</p>
+    <p><strong>Pendiente.</strong> Reposición por tandas en Hilo 2. Recuento, corte coordinado y parte se ensayan manualmente. Cualquier bloqueo global temporal automatizado o inventario de relevo integrado requiere un alcance propio. Retirada técnica con historial preservado, prueba física con PDA real, mediciones de Almacén y autorización de Dirección quedan pendientes. Este guion no acredita un ensayo ejecutado.</p>
+    <p><strong>Firma Almacén</strong> __________________　<strong>Firma Administración</strong> __________________</p>
+    <p class="meta"><a href="UBIKA_U05_5_PROCEDIMIENTO_ORIGEN_HILO1.md">Preparación del origen</a> · <a href="https://github.com/maximoslu/WMS_LARAVEL/blob/16a01240b6cf0c866d2c3b7cd381bbc9a7d2d025/docs/research/UBIKA_U05_INTEGRACION_HILO2.md#validación-final--17122026-madrid">Evidencia funcional de Hilo 2</a></p>
+  </section>
+</main>
+</body>
+</html>

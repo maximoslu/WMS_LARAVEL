@@ -7742,3 +7742,10 @@ Hilo 4 reprodujo una salida de cuarentena por edición ordinaria sobre el SHA co
 ## 17/12/2026 · U05.5 · Preparación y reposición del origen · HILO 1
 
 Administración / TRABAJO. Candidata conjunta `e749307` cotejada con GitHub. Main `5f85a0a` y Forge `85939083` confirmados. Entrega documental de apertura, ciclos de reposición, conciliación y relevo. Falta el traslado autorizado de espera a origen protegido, la transición entre turnos y el ensayo físico. Sin pruebas de aplicación ni cambios operativos. [Procedimiento para Dirección, Almacén y HILO 2](docs/research/UBIKA_U05_5_PROCEDIMIENTO_ORIGEN_HILO1.md).
+
+
+## 17/12/2026 · U05.5 · Cierre de jornada y retirada · Hilo 1
+
+Administración / TRABAJO. Revisión funcional de `16a01240b6cf0c866d2c3b7cd381bbc9a7d2d025` y de las evidencias del árbol `445bd7d`. Procedimiento A4 con criterios de pausa, relevo y cierre, registro de incidencias, condiciones de retirada y matriz para dos turnos. El cierre funcional conserva el perímetro. Reposición WMS a cargo de Hilo 2 y retirada técnica pendiente. Main `5f85a0a` / Forge `85939083` cotejados directamente. Entrega documental, sin pruebas WMS ni cambios de aplicación. Avance 29/91. Primera acción para CASA: aplicar DEC-001, cotejar la rama documental y recorrer el guion con Almacén mediante tarjetas. Dirección autoriza el ensayo integrado cuando estén las dependencias.
+
+[Hoja imprimible](docs/research/UBIKA_U05_5_CIERRE_Y_RETIRADA_HILO1.html).
