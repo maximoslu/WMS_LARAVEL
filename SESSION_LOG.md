@@ -1,5 +1,10 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · API y conectores U10 · HILO 4
+
+Administración / TRABAJO. Candidata de laboratorio en codex/ubika-u10-integraciones-hilo4 sobre 70b793c, código validado a3305c9. API v1 por cliente y permiso, alta idempotente por el circuito existente, cola y panel, eventos firmados y transporte simulado. Chrome y HTTP: 12 unidades de 60 a 48 por expedición; dos eventos y etiqueta recuperados al segundo intento. SQLite 10/251, MySQL 3/98 y carrera 1/16, suite 1.254/10.929, Vite 81, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados. La U06 6e101e8 sigue en su rama y se cotejará al cruzar el siguiente SHA conjunto. [Informe](docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
+
 ## 17/12/2026 · U06.1 y U06.2 · Hilo 1
 
 Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
