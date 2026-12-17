@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Services\Stock;
+
+use App\Models\GoodsDispatch;
+use App\Models\MerchandiseRequest;
+use App\Models\User;
+use App\Services\OperationalTasks\TaskAccess;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+final class PackingStation
+{
+    public const PACKAGING = ['box' => 'Caja', 'envelope' => 'Sobre', 'pallet' => 'Palé', 'other' => 'Otro embalaje'];
+
+    public function __construct(private readonly TaskAccess $access) {}
+
+    /** The caller supplies a completed preparation and actual positive quantities by order line. */
+    public function enqueue(MerchandiseRequest $order, int $warehouse, string $key, array $quantities): int
+    {
+        abort_unless(Str::isUuid($key) && $quantities !== [], 422);
+        ksort($quantities);
+
+        return DB::transaction(function () use ($order, $warehouse, $key, $quantities): int {
+            $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($order->id);
+            $client = (int) $order->client_id;
+            $existing = DB::table('packing_jobs')->where('preparation_key', strtolower($key))->first();
+            if ($existing) {
+                $values = array_column($this->decode($existing->lines), 'quantity', 'line_id');
+                abort_unless((int) $existing->merchandise_request_id === $order->id
+                    && (int) $existing->warehouse_id === $warehouse && $values === $quantities, 409);
+
+                return (int) $existing->id;
+            }
+            abort_unless($this->access->compatibleWarehouse($client, $warehouse), 404);
+            $profile = $this->profile($client, $warehouse, true);
+            abort_unless($profile?->enabled, 409, 'El packing no está habilitado para este ámbito.');
+            abort_unless(in_array($order->status, [MerchandiseRequest::STATUS_PREPARING, MerchandiseRequest::STATUS_PENDING,
+                MerchandiseRequest::STATUS_PARTIALLY_FULFILLED], true), 409, 'El pedido no admite un nuevo packing.');
+            $lines = $order->lines()->with('item')->whereKey(array_keys($quantities))->orderBy('id')->get();
+            abort_unless($lines->count() === count($quantities), 422, 'Hay líneas ajenas al pedido.');
+            $snapshot = $lines->map(function ($line) use ($quantities): array {
+                $quantity = $quantities[$line->id];
+                abort_unless(is_int($quantity) && $quantity > 0 && $line->item !== null, 422);
+
+                return ['line_id' => $line->id, 'item_id' => $line->item_id, 'sku' => $line->item->sku,
+                    'description' => $line->item->description, 'lot' => $line->lot, 'quantity' => $quantity];
+            })->all();
+
+            return DB::table('packing_jobs')->insertGetId([
+                'merchandise_request_id' => $order->id, 'client_id' => $client, 'warehouse_id' => $warehouse,
+                'preparation_key' => strtolower($key), 'lines' => json_encode($snapshot, JSON_THROW_ON_ERROR),
+                'instructions' => $profile->instructions, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 3);
+    }
+
+    public function profile(int $client, int $warehouse, bool $lock = false): ?object
+    {
+        return DB::table('packing_profiles')->where('client_id', $client)->where('warehouse_id', $warehouse)
+            ->when($lock, fn ($query) => $query->sharedLock())->first();
+    }
+
+    public function job(User $user, int $id, bool $lock = false): object
+    {
+        $actor = $this->access->actor($user);
+        $job = DB::table('packing_jobs')->where('id', $id)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
+        abort_unless($this->access->allows($actor, (int) $job->client_id, (int) $job->warehouse_id, $lock), 404);
+
+        return $job;
+    }
+
+    public function parcels(int $job): array
+    {
+        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at')->orderBy('id')->get([
+            'id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents', 'evidence_mime',
+        ])->all();
+    }
+
+    public function remaining(object $job): array
+    {
+        $remaining = array_column($this->decode($job->lines), 'quantity', 'line_id');
+        foreach ($this->parcels($job->id) as $parcel) {
+            foreach ($this->decode($parcel->contents) as $id => $quantity) {
+                $remaining[$id] -= $quantity;
+            }
+        }
+
+        return $remaining;
+    }
+
+    public function add(User $actor, int $id, array $measurements, array $contents, string $key, ?array $evidence): string
+    {
+        $contents = array_filter(array_map('intval', $contents));
+        ksort($contents);
+        $key = strtolower($key);
+        $hash = hash('sha256', json_encode([Arr::sortRecursive($measurements), $contents, $evidence], JSON_THROW_ON_ERROR));
+
+        return DB::transaction(function () use ($actor, $id, $measurements, $contents, $key, $evidence, $hash): string {
+            $job = $this->job($actor, $id, true);
+            $existing = DB::table('packing_parcels')->where('operation_key', $key)->first();
+            if ($existing) {
+                abort_unless((int) $existing->packing_job_id === $id && (int) $existing->user_id === $actor->id
+                    && $existing->voided_at === null && hash_equals($existing->fingerprint, $hash), 409);
+
+                return $existing->code;
+            }
+            $this->assertWritable($job);
+            abort_unless($job->state === 'pending', 409, 'El packing ya está confirmado.');
+            $remaining = $this->remaining($job);
+            if ($contents === [] || collect($contents)->contains(fn ($qty, $line) => $qty < 1 || $qty > ($remaining[$line] ?? 0))) {
+                throw ValidationException::withMessages(['contents' => 'Indica artículos del pedido y cantidades que aún queden por embalar.']);
+            }
+            $code = 'PKG-'.strtoupper(str_replace('-', '', (string) Str::uuid()));
+            DB::table('packing_parcels')->insert($measurements + [
+                'packing_job_id' => $id, 'user_id' => $actor->id, 'operation_key' => $key, 'fingerprint' => $hash,
+                'code' => $code, 'contents' => json_encode($contents, JSON_THROW_ON_ERROR),
+                'evidence_mime' => $evidence['mime'] ?? null, 'evidence' => $evidence['data'] ?? null, 'created_at' => now(),
+            ]);
+
+            return $code;
+        }, 3);
+    }
+
+    public function advance(User $actor, int $id, string $action, ?int $dispatch = null): void
+    {
+        abort_unless(in_array($action, ['confirm', 'handoff'], true), 422);
+        DB::transaction(function () use ($actor, $id, $action, $dispatch): void {
+            $job = $this->job($actor, $id, true);
+            $confirmation = $action === 'confirm';
+            if (($job->state === 'handed' && ($confirmation || $dispatch === null || (int) $job->goods_dispatch_id === $dispatch))
+                || ($confirmation && $job->state === 'packed')) {
+                return;
+            }
+            $this->assertWritable($job);
+            if ($confirmation) {
+                if (array_filter($this->remaining($job)) !== [] || $this->parcels($id) === []) {
+                    throw ValidationException::withMessages(['packing' => 'Embala todas las unidades verificadas antes de confirmar.']);
+                }
+                $changes = ['state' => 'packed', 'packed_by' => $actor->id, 'packed_at' => now()];
+            } else {
+                abort_unless(in_array($job->state, ['packed', 'handed'], true), 409, 'Confirma el packing antes de entregar a expedición.');
+                abort_unless($job->goods_dispatch_id === null, 409, 'Los bultos ya tienen otro albarán.');
+                if ($dispatch !== null) {
+                    $this->bindDispatch($job, $dispatch);
+                }
+                $changes = ['state' => 'handed', 'handed_by' => $job->handed_by ?? $actor->id,
+                    'handed_at' => $job->handed_at ?? now(), 'goods_dispatch_id' => $dispatch];
+            }
+            DB::table('packing_jobs')->where('id', $id)->update($changes + ['updated_at' => now()]);
+        }, 3);
+    }
+
+    public function voidParcel(User $actor, int $id, int $parcel): void
+    {
+        DB::transaction(function () use ($actor, $id, $parcel): void {
+            $job = $this->job($actor, $id, true);
+            $this->assertWritable($job);
+            abort_unless($job->state === 'pending', 409, 'El packing ya está confirmado.');
+            $row = DB::table('packing_parcels')->where('packing_job_id', $id)->where('id', $parcel);
+            $row->firstOrFail();
+            $row->whereNull('voided_at')->update(['voided_by' => $actor->id, 'voided_at' => now()]);
+        }, 3);
+    }
+
+    /** Read-only handoff. No dispatch or inventory mutation. */
+    public function handoffParcel(string $code, int $client, int $warehouse): ?array
+    {
+        $code = strtoupper(trim($code));
+        if (! preg_match('/^PKG-[0-9A-F]{32}$/D', $code)) {
+            return null;
+        }
+        $parcel = DB::table('packing_parcels as p')->join('packing_jobs as j', 'j.id', '=', 'p.packing_job_id')
+            ->where('p.code', $code)->whereNull('p.voided_at')->where('j.client_id', $client)->where('j.warehouse_id', $warehouse)->where('j.state', 'handed')
+            ->first(['p.id', 'p.code', 'p.packaging', 'p.weight_g', 'p.length_mm', 'p.width_mm', 'p.height_mm',
+                'p.contents', 'j.merchandise_request_id', 'j.warehouse_id', 'j.client_id', 'j.handed_at', 'j.goods_dispatch_id']);
+
+        return $parcel ? (array) $parcel + ['quantity_units' => array_sum($this->decode($parcel->contents))] : null;
+    }
+
+    public function handoffParcelsForDispatch(int $dispatch, int $client, int $warehouse): array
+    {
+        return DB::table('packing_parcels as p')->join('packing_jobs as j', 'j.id', '=', 'p.packing_job_id')
+            ->join('goods_dispatches as d', 'd.id', '=', 'j.goods_dispatch_id')->where('d.id', $dispatch)
+            ->where('j.client_id', $client)->where('j.warehouse_id', $warehouse)->where('j.state', 'handed')->whereNull('p.voided_at')
+            ->whereColumn('d.client_id', 'j.client_id')->whereColumn('d.merchandise_request_id', 'j.merchandise_request_id')
+            ->where('d.status', '<>', GoodsDispatch::STATUS_CANCELLED)
+            ->orderBy('p.id')->get(['p.id', 'p.code', 'p.contents'])->map(fn ($row) => [
+                'id' => (int) $row->id, 'code' => $row->code, 'quantity_units' => array_sum($this->decode($row->contents)),
+            ])->all();
+    }
+
+    private function bindDispatch(object $job, int $dispatch): void
+    {
+        GoodsDispatch::query()->whereKey($dispatch)->where('client_id', $job->client_id)
+            ->where('merchandise_request_id', $job->merchandise_request_id)->whereIn('status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING])
+            ->lockForUpdate()->firstOrFail();
+        abort_if(DB::table('packing_jobs')->where('goods_dispatch_id', $dispatch)->where('warehouse_id', '<>', $job->warehouse_id)
+            ->sharedLock()->first(), 409, 'El albarán ya está vinculado a otra nave.');
+    }
+
+    public function decode(string $value): array
+    {
+        return json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private function assertWritable(object $job): void
+    {
+        abort_unless($this->profile((int) $job->client_id, (int) $job->warehouse_id, true)?->enabled,
+            409, 'El packing no está habilitado para este ámbito.');
+        $status = MerchandiseRequest::query()->whereKey($job->merchandise_request_id)->sharedLock()->value('status');
+        abort_unless(in_array($status, [MerchandiseRequest::STATUS_PREPARING, MerchandiseRequest::STATUS_PENDING,
+            MerchandiseRequest::STATUS_PARTIALLY_FULFILLED], true), 409, 'El pedido ya no admite operaciones de packing.');
+    }
+}

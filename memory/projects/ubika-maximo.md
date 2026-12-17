@@ -554,3 +554,8 @@ Desde `18a02c8` se prepara la retirada técnica con membresía y evidencias cons
 ## 17/12/2026 · Decisión D, retirada y reapertura validadas · HILO 2
 
 Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada. Retirada técnica con bloqueo ordinario hasta reapertura separada, evidencia por ámbito e IDs, firmas y comprobantes idempotentes. Se conservaron las 60 unidades, F en O bajo custodia, la reserva de C, las acreditaciones y el historial. Foco 21/674 por motor, carreras 4/34, Laravel 1.236/10.400, actualización aditiva y Chrome. Siguiente paso desde CASA, DEC-001/002/003 y revisión independiente antes del ensayo físico. Main `5f85a0a`, Forge `85939083`, avance 29/91 y piloto inactivo. [Registro](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#retirada-y-reapertura-validadas-en-laboratorio--17122026-0853-madrid).
+
+
+## 17/12/2026 · U06.3 · Packing candidato · Hilo 2
+
+Packing por cliente y nave, cantidades por línea, bultos y entrega, código `35ddae9` sobre `af365bb`. Ejemplo Chrome 8 unidades en dos bultos. Contratos con Hilos 1 y 4 y evidencias en el [informe](../../docs/research/UBIKA_U06_3_PACKING_HILO2.md). Desde CASA aplicar DEC-001/002/003 y cotejar el comprobante real de picking y el manifiesto por albarán antes de promover. Main `5f85a0a`, Forge `85939083`.
