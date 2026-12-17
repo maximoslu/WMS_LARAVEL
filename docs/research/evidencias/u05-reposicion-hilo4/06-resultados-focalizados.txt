@@ -1,0 +1,35 @@
+U05.5 · Resultados propios de Hilo 4 · 17/12/2026
+SHA probado 18a02c807e5eea52ac0b3290ced3b85de85ac168. Recortes de salidas del laboratorio ficticio.
+
+SQLite en memoria, foco principal
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:09.253, Memory: 84.00 MB
+OK (16 tests, 494 assertions)
+
+MySQL 8.4.13, foco principal
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 01:00.915, Memory: 84.00 MB
+OK (16 tests, 494 assertions)
+
+SQLite, capacidad pendiente y UUID alterado
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:02.783, Memory: 72.00 MB
+OK (2 tests, 8 assertions)
+
+MySQL, capacidad pendiente y UUID alterado
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:36.192, Memory: 72.00 MB
+OK (2 tests, 8 assertions)
+
+MySQL, carreras
+PHPUnit 11.5.55 by Sebastian Bergmann and contributors.
+Runtime:       PHP 8.4.22
+Time: 00:08.719, Memory: 64.00 MB
+OK (3 tests, 24 assertions)
+
+Recorrido Chrome PDA y conciliación administrativa del mismo inventario
+{"initial_units":60,"final_units":60,"at_destinations":50,"at_origin":10,"in_waiting":0,"receipt_count":6,"receipt_delta":60,"replenishment_transfers":4,"putaway_transfers":5,"total_transfers":9,"transfer_delta":0,"transfer_nonzero_count":0,"reserved_units":10,"held":0,"writer_permissions":0,"closures":1}

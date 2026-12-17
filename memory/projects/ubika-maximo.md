@@ -529,3 +529,5 @@ Rama conjunta `codex/ubika-u05-integracion-hilo2`, código `445bd7d`. La descone
 - 17/12/2026, HILO 4. Aceptación integral de entrada U05 sobre código 16a0124. Cotejo de lotes, matrículas, ocupación y movimientos ficticios. El control de cuarentena de la release administrativa se registra por separado. [Matriz y formación](../../docs/research/UBIKA_U05_ACEPTACION_ENTRADA_HILO4.md).
 
 - 17/12/2026, HILO 4. Matriz de reposición U05.5 preparada sobre el contrato de HILO 1 y su escenario 60/50/10. Ejecución independiente pendiente de candidata de HILO 2. [Matriz y cotejo administrativo](../../docs/research/UBIKA_U05_5_ACEPTACION_REPOSICION_HILO4.md).
+
+- 17/12/2026, HILO 4. GO funcional de laboratorio de reposición en 18a02c8. SQLite y MySQL 18/502 cada uno, MySQL carreras 3/24. Chrome PDA y administración, escenario conciliado 60/50/10, reserva de diez conservada. Retirada técnica 05bc118 separada y jornada física pendiente. [Aceptación y evidencias](../../docs/research/UBIKA_U05_5_ACEPTACION_REPOSICION_HILO4.md#aceptación-ejecutada--17122026).

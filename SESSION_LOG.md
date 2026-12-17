@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · Aceptación independiente de reposición U05.5 · HILO 4
+
+Administración / TRABAJO. GO funcional de laboratorio sobre `18a02c8`. SQLite y MySQL 18/502 cada uno, más 3/24 de concurrencia MySQL. Chrome PDA y cierre administrativo propios. Conciliación 60/50/10, seis RECEIPT, nueve TRANSFER de delta cero y reserva de diez conservada. Parte y dispositivos físicos pendientes. Retirada `05bc118` queda para otra entrega. [Matriz ejecutada y evidencias](docs/research/UBIKA_U05_5_ACEPTACION_REPOSICION_HILO4.md#aceptación-ejecutada--17122026).
+
 ## 17/12/2026 · Matriz independiente de reposición U05.5 · HILO 4
 
 Administración / TRABAJO. Escenario 60/50/10, dos tandas, conciliación y relevo preparados sobre el contrato `382004f` del Hilo 1. Hilo 2 `88455dc` documenta la preparación y conserva el resultado del diagnóstico de `d085d5f`. Ejecución pendiente de candidata estable. Main `5f85a0a` y Forge `85939083` cotejados en solo lectura. [Matriz de aceptación](docs/research/UBIKA_U05_5_ACEPTACION_REPOSICION_HILO4.md).
