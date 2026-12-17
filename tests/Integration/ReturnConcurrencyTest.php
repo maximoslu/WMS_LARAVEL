@@ -2,14 +2,17 @@
 
 namespace Tests\Integration;
 
+use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\OperationalTaskScope;
 use App\Models\ReturnCase;
 use App\Models\User;
+use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\Support\ReturnFixture as Fixture;
 use Tests\TestCase;
@@ -65,6 +68,37 @@ class ReturnConcurrencyTest extends TestCase
             $this->assertSame('accepted', $worker->getOutput());
             $this->assertSame(1, $case->events()->where('action', 'decide')->count());
             $this->assertSame(1, GoodsReceipt::where('client_id', $fixture['client']->id)->count());
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $worker->stop();
+        }
+    }
+
+    public function test_two_portal_submissions_serialize_allowance_before_publishing_cases(): void
+    {
+        $this->laboratory();
+        $f = Fixture::make();
+        $actor = $f['customer'];
+        $dispatch = $f['dispatch']->id;
+        $first = ['lines' => [['movement_id' => $f['original']->id, 'quantity' => 6]], 'key' => Str::uuid()->toString()];
+        $second = ['lines' => [['movement_id' => $f['original']->id, 'quantity' => 3]], 'key' => Str::uuid()->toString()];
+        $worker = new Process([
+            PHP_BINARY, base_path('tests/Support/ReturnDecisionWorker.php'), $actor->id, $dispatch,
+            base64_encode(json_encode($second, JSON_THROW_ON_ERROR)), 'portal',
+        ], base_path(), timeout: 20);
+        DB::beginTransaction();
+        try {
+            Client::query()->lockForUpdate()->findOrFail($f['client']->id);
+            $this->waitForLock($worker, 'clients');
+            app(ClientReturns::class)->request($actor, $dispatch, $first['lines'], 'Laboratorio', $first['key']);
+            DB::commit();
+
+            $this->assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            $this->assertStringStartsWith('rejected:', $worker->getOutput());
+            $this->assertSame(1, ReturnCase::query()->where('client_id', $f['client']->id)->count());
+            $this->assertSame(0, GoodsReceipt::query()->where('client_id', $f['client']->id)->count());
         } finally {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();

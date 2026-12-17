@@ -23,7 +23,24 @@
         <button class="button-secondary">Vincular partida</button>
     </form>
 @endif
-@if ($open && in_array($line->state, ['pending', 'inspected', 'held'], true))
+@if ($open && (($line->state === 'pending' && $line->received_units > 1) || ($line->state === 'expected' && $line->expected_units > 1)))
+    <details class="py-2">
+        <summary>Separar en otra línea</summary>
+        <form method="post" class="flex flex-wrap items-end gap-3 py-2" action="{{ route('returns.act', [$case, 'split']) }}">
+            @csrf @include('returns.key')
+            <input type="hidden" name="line_id" value="{{ $line->id }}">
+            <label class="auth-field"><span>Esperadas en la nueva línea</span><input type="number" name="expected" min="{{ $line->state === 'pending' ? 0 : 1 }}" max="{{ $line->state === 'pending' ? $line->expected_units : $line->expected_units - 1 }}" class="auth-input" required></label>
+            @if ($line->state === 'pending')
+                <label class="auth-field"><span>Recibidas en la nueva línea</span><input type="number" name="received" min="1" max="{{ $line->received_units - 1 }}" class="auth-input" required></label>
+            @else
+                <input type="hidden" name="received" value="0">
+            @endif
+            @include('returns.reason')
+            <button class="button-secondary">Separar línea</button>
+        </form>
+    </details>
+@endif
+@if (($open && in_array($line->state, ['pending', 'inspected'], true)) || $line->state === 'held')
     <details class="py-2" @if($line->state === 'pending') open @endif>
         <summary>{{ $line->state === 'pending' ? 'Registrar inspección' : 'Registrar nueva inspección' }}</summary>
         <form method="post" enctype="multipart/form-data" action="{{ route('returns.act', [$case, 'inspect']) }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 py-3">
@@ -43,12 +60,15 @@
                 </div>
             @endforeach
             <label class="auth-field"><span>Series · una por línea</span><textarea name="serials" class="auth-input" rows="2">{{ implode("\n", $line->observations['serials'] ?? []) }}</textarea></label>
+            <label class="auth-field"><span>Matrícula original del bulto completo</span><input name="original_label" maxlength="191" class="auth-input" value="{{ $line->observations['original_label'] ?? '' }}"></label>
             <label class="auth-field"><span>Unidades por palé si aplica</span><input type="number" name="units_per_pallet" class="auth-input" min="0" value="{{ $line->observations['units_per_pallet'] ?? null }}"></label>
+            <label class="auth-field"><span>Palés completos</span><input type="number" name="pallet_count" class="auth-input" min="0" value="{{ $line->observations['pallet_count'] ?? null }}"></label>
+            <label class="auth-field"><span>Unidades de cada pico, separadas por coma</span><input name="peak_quantities" maxlength="240" class="auth-input" value="{{ implode(', ', $line->observations['peaks'] ?? []) }}"></label>
             <div class="self-end"><button class="button-primary">Guardar inspección</button></div>
         </form>
     </details>
 @endif
-@if ($open && $manager && in_array($line->state, ['inspected', 'held'], true))
+@if ($manager && (($open && $line->state === 'inspected') || $line->state === 'held'))
     <form method="post" action="{{ route('returns.act', [$case, 'decide']) }}" class="flex flex-wrap items-end gap-3 py-2">
         @csrf @include('returns.key')
         <input type="hidden" name="line_id" value="{{ $line->id }}">

@@ -95,6 +95,14 @@ class StockInventoryCountController extends Controller
         ]);
     }
 
+    public function repeatShortage(Request $request, StockInventorySession $inventoryCount, PickingShortageCounts $shortages): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+        $replacement = $shortages->repeat($request->user(), $inventoryCount, $data['reason']);
+
+        return to_route('stock.counts.show', $replacement)->with('status', 'Nuevo recuento asignado para el faltante.');
+    }
+
     public function reconcileShortage(Request $request, StockInventorySession $inventoryCount, PickingShortageCounts $shortages): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);

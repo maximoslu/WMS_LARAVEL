@@ -6,6 +6,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\LogisticUnit;
 use App\Models\ReturnCase;
 use App\Models\ReturnLine;
 use App\Models\User;
@@ -98,6 +99,9 @@ final class ReturnStock
         }
 
         $observed = $line->observations;
+        if ($label = $observed['original_label'] ?? null) {
+            $this->assertDispatchedLabel($original, $line, $posted, $label);
+        }
         if ($observed['lot'] !== $original->lot) {
             $this->fail('El lote inspeccionado debe coincidir con la partida expedida.');
         }
@@ -142,6 +146,8 @@ final class ReturnStock
             'quantity_units' => $line->received_units, 'location_id' => $location->id,
             'lot' => LotNormalizer::normalize($observed['lot']), 'shelf_life' => $observed['dates'], 'serial_numbers' => $observed['serials'],
             'units_per_pallet' => $observed['units_per_pallet'],
+            'pallet_count' => $observed['pallet_count'] ?? 0,
+            ...collect($observed['peaks'] ?? [])->mapWithKeys(fn (int $units, int $index) => ['peak_'.($index + 1) => $units])->all(),
         ]);
         $line->update(['goods_receipt_id' => $receipt->id]);
 
@@ -168,6 +174,17 @@ final class ReturnStock
     {
         $receipt = $line->receipt()->firstOrFail();
         $this->quarantine->discardReturn($actor, $receipt, $receipt->quarantineCases()->sole(), $reason, $key);
+    }
+
+    private function assertDispatchedLabel(InventoryMovement $original, ReturnLine $line, Collection $posted, string $label): void
+    {
+        $unit = LogisticUnit::query()->where('client_id', $original->client_id)->where('stock_pallet_id', $original->stock_pallet_id)
+            ->where('code', $label)->lockForUpdate()->first();
+        if (! in_array($label, $original->metadata['logistic_unit_codes'] ?? [], true)
+            || $unit?->status !== LogisticUnit::DISPATCHED || $unit->quantity() !== $line->received_units
+            || $posted->contains(fn (ReturnLine $part): bool => ($part->observations['original_label'] ?? null) === $label)) {
+            $this->fail('Verifica que la matrícula expedida esté completa, identificada y sin devolución previa.');
+        }
     }
 
     private function checkAvailableDates(Item $item, ?array $dates): void

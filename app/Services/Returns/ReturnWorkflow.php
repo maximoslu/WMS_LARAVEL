@@ -3,6 +3,7 @@
 namespace App\Services\Returns;
 
 use App\Models\GoodsDispatch;
+use App\Models\GoodsReceiptLine;
 use App\Models\ReturnCase;
 use App\Models\ReturnLine;
 use App\Models\Role;
@@ -66,16 +67,24 @@ final class ReturnWorkflow
                     return;
                 }
 
-                abort_if(in_array($case->state, ['closed', 'declined'], true) && $action !== 'communicate', 409, 'El expediente está cerrado.');
                 $line = isset($data['line_id']) ? $case->lines()->lockForUpdate()->findOrFail($data['line_id']) : null;
-                $before = $line?->only(['state', 'classification', 'received_units', 'observations', 'evidence_path', 'evidence_hash']);
+                $pendingHold = $case->state === 'closed' && (
+                    ($line?->state === 'held' && in_array($action, ['inspect', 'decide'], true))
+                    || ($action === 'client_decision' && $case->lines()->where('state', 'held')->lockForUpdate()->first(['id']))
+                );
+                abort_if(in_array($case->state, ['closed', 'declined'], true) && $action !== 'communicate' && ! $pendingHold, 409, 'El expediente está cerrado.');
+                $before = $line?->only(['state', 'classification', 'expected_units', 'received_units', 'observations', 'defect', 'evidence_path', 'evidence_hash']);
+                $details = [];
                 $message = $data['reason'] ?? null;
                 $visibility = 'internal';
 
                 switch ($action) {
                     case 'authorize':
                         abort_if($case->authorized_at !== null || $case->client_id === null || $case->goods_dispatch_id === null, 409);
-                        $case->update(['authorized_at' => now(), 'state' => $case->arrived_at ? 'inspection' : 'authorized']);
+                        $case->update([
+                            'authorized_at' => now(), 'state' => $case->arrived_at ? 'inspection' : 'authorized',
+                            'requires_client_decision' => $case->requires_client_decision || ! empty($data['requires_client_decision']),
+                        ]);
                         break;
                     case 'decline':
                         abort_if($case->arrived_at !== null || $case->authorized_at !== null, 409);
@@ -122,15 +131,20 @@ final class ReturnWorkflow
                         $received = (int) $data['received'];
                         $line->update(['received_units' => $received, 'state' => $received === 0 ? 'missing' : 'pending']);
                         break;
+                    case 'split':
+                        $details = $this->split($case, $line, (int) $data['expected'], (int) $data['received'], $key, $hash);
+                        break;
                     case 'inspect':
                         abort_unless($line && in_array($line->state, ['pending', 'inspected', 'held'], true), 409);
                         $observations = [
                             'lot' => LotNormalizer::normalize($data['lot'] ?? null),
                             'dates' => ShelfLife::fromInput($data),
                             'serials' => StockSerials::parse($data['serials'] ?? null, 'serials'),
-                            'units_per_pallet' => isset($data['units_per_pallet']) ? (int) $data['units_per_pallet'] : null,
+                            'original_label' => filled($data['original_label'] ?? null) ? mb_strtoupper(trim($data['original_label'])) : null,
+                            ...$this->packaging($line->received_units, $data),
                         ];
-                        if ($line->state === 'held' && $line->observations != $observations) {
+                        $oldObservations = ($line->observations ?? []) + ['original_label' => null, 'pallet_count' => null, 'peaks' => []];
+                        if ($line->state === 'held' && $oldObservations != $observations) {
                             $this->fail('La partida en cuarentena conserva lote, fechas, series y composición. Reconcilia cualquier cambio antes de liberarla.');
                         }
                         $evidence = [];
@@ -162,8 +176,8 @@ final class ReturnWorkflow
                         break;
                     case 'close':
                         abort_unless($case->arrived_at && $case->lines()->first(['id'])
-                            && ! $case->lines()->whereIn('state', ['expected', 'pending', 'inspected', 'held'])->lockForUpdate()->first(['id']),
-                            409, 'Resuelve todas las líneas y las retenciones antes de cerrar.');
+                            && ! $case->lines()->whereIn('state', ['expected', 'pending', 'inspected'])->lockForUpdate()->first(['id']),
+                            409, 'Registra la recepción y decide el destino de todas las líneas antes de cerrar.');
                         $case->update(['state' => 'closed', 'closed_at' => now()]);
                         break;
                     default:
@@ -173,7 +187,8 @@ final class ReturnWorkflow
                 $case->events()->create([
                     'return_line_id' => $line?->id, 'user_id' => $actor->id, 'action' => $action,
                     'operation_key' => $key, 'fingerprint' => $hash, 'visibility' => $visibility, 'message' => $message,
-                    'details' => ['before' => $before, 'outcome' => $data['outcome'] ?? null, 'after' => $line?->only(['state', 'classification', 'received_units', 'goods_receipt_id'])],
+                    'details' => $details + ['before' => $before, 'outcome' => $data['outcome'] ?? null,
+                        'after' => $line?->only(['state', 'classification', 'expected_units', 'received_units', 'goods_receipt_id'])],
                 ]);
             }, 5);
         } catch (Throwable $exception) {
@@ -183,6 +198,52 @@ final class ReturnWorkflow
 
             throw $exception;
         }
+    }
+
+    private function packaging(int $quantity, array $data): array
+    {
+        $capacity = isset($data['units_per_pallet']) ? (int) $data['units_per_pallet'] : null;
+        $pallets = isset($data['pallet_count']) ? (int) $data['pallet_count'] : null;
+        $raw = preg_split('/[\s,]+/', trim($data['peak_quantities'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+        if ($raw === false || count($raw) > GoodsReceiptLine::MAX_PEAK_COLUMNS) {
+            $this->fail('Indica hasta diez picos de la partida.');
+        }
+
+        $peaks = [];
+        foreach ($raw as $peak) {
+            if (! ctype_digit($peak) || (int) $peak < 1 || (int) $peak >= $capacity) {
+                $this->fail('Cada pico debe ser una cantidad positiva inferior a la capacidad de un palé.');
+            }
+            $peaks[] = (int) $peak;
+        }
+        if (($pallets !== null || $peaks !== []) && ($capacity < 1 || (($pallets ?? 0) * $capacity) + array_sum($peaks) !== $quantity)) {
+            $this->fail('Palés completos y picos deben sumar las unidades recibidas.');
+        }
+
+        return ['units_per_pallet' => $capacity, 'pallet_count' => $pallets, 'peaks' => $peaks];
+    }
+
+    private function split(ReturnCase $case, ?ReturnLine $line, int $expected, int $received, string $key, string $hash): array
+    {
+        abort_unless($line && in_array($line->state, ['expected', 'pending'], true), 409, 'Separa la línea antes de inspeccionarla.');
+        $pending = $line->state === 'pending';
+        if ($expected < 0 || $expected > $line->expected_units
+            || ($pending && ($received < 1 || $received >= $line->received_units))
+            || (! $pending && ($received !== 0 || $expected < 1 || $expected >= $line->expected_units))) {
+            $this->fail('La separación debe conservar las cantidades esperadas y recibidas de las dos líneas.');
+        }
+
+        $split = $case->lines()->create([
+            'description' => $line->description, 'inventory_movement_id' => $line->inventory_movement_id,
+            'expected_units' => $expected, 'received_units' => $pending ? $received : null, 'state' => $line->state,
+            'operation_key' => $key, 'creation_hash' => $hash,
+        ]);
+        $line->update([
+            'expected_units' => $line->expected_units - $expected,
+            'received_units' => $pending ? $line->received_units - $received : null,
+        ]);
+
+        return ['split_line_id' => $split->id, 'split_expected' => $expected, 'split_received' => $split->received_units];
     }
 
     private function decide(User $actor, ReturnCase $case, ?ReturnLine $line, array $data, string $key): void

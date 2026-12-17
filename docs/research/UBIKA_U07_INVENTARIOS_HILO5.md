@@ -127,3 +127,26 @@ Prioridad inmediata. Publicar en ClientReturns requestOptions y request con titu
 - App\Services\Returns\ClientReturns::requestOptions(User $actor, int $dispatchId): array. Devuelve dispatch_id, expedition, order y lines con movement_id, warehouse_id, warehouse, sku, lot, shipped_units y requestable_units. Busca la expedición propia contabilizada y partidas físicas vigentes con nave de origen activa.
 - App\Services\Returns\ClientReturns::request(User $actor, int $dispatchId, array $lines, string $reason, string $operationKey, ?string $externalReference = null): array. Cada línea exige movement_id y quantity (unidades enteras positivas). Hasta 100 partidas distintas, de una sola nave de origen. Devuelve la proyección de detail del expediente, inicialmente requested. La clave UUID del formulario se conserva en reintentos. Actor, cliente, expedición y contenido quedan vinculados en la transacción. Un cuerpo diferente con la misma clave produce 409. Expedición ajena o no expedida produce 404. Rol ajeno o cliente inactivo produce 403. Líneas inválidas y exceso producen errores de validación.
 - El cupo restante descuenta ingresos anteriores y cantidades comprometidas por expedientes abiertos. Una denegación libera su cupo. La solicitud registra una actuación visible al cliente y queda pendiente de autorización, sin generar albarán ni movimientos. SQLite focal 3 pruebas y 23 aserciones. La migración es aditiva sobre return_cases.
+
+17/12/2026 16:15 Madrid
+
+### Control antes de la validación final
+
+Alta publicada en 138cf5e y entregada al Hilo 6. SQLite y MySQL focal, 3 pruebas y 23 aserciones por motor. En el worktree se completaron separación de cantidades, cierre con retención activa, verificación de matrícula histórica, picos declarados y nuevo recuento para un faltante cuya foto quedó obsoleta. Validaciones focales, capturas, carrera de dos clientes concurrentes y suite en curso. El estado probado de alta sigue recuperable en su SHA independiente.
+
+> DEC-001. Coteja la rama aislada de TRABAJO, la base publicada, Github main y Forge sin alterar ajenos.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Antes de continuar nuevas funciones, revisa los logs u07-final-focus, u07-final-mysql y suite-u07-cierre en storage/logs. Registra el resultado exacto, publica el control y acredita el caso mixto antes de comunicar el cierre a Hilo 3. Conserva los SHA de alta y consumidor como puntos recuperables.
+
+
+### Decisión del cliente, recepción mixta y recuento de recuperación
+
+ClientReturns::respond(User $actor, string $publicId, string $outcome, string $reason, string $operationKey): array registra approved o declined de forma idempotente y devuelve detail. El campo aditivo can_decide indica que Administración exigió la decisión al autorizar, que existe recepción y que hay una línea inspeccionada o retenida. El portal registra la respuesta y la reincorporación sigue bajo autorización de Administración.
+
+Almacén puede separar una línea esperada para recibir en tandas, o separar las unidades ya recibidas antes de inspeccionar para aplicar distintos destinos. La separación conserva totales y registra la línea de origen y su hija. Un expediente puede cerrarse con un destino de cuarentena ya contabilizado. La retención sigue visible en Calidad y se reinspecciona, libera o rechaza desde el historial del mismo expediente.
+
+Se comprueban series de expedición, composición de palés y hasta diez picos declarados con cantidad exacta. La matrícula expedida puede acreditar un retorno íntegro de su bulto. Una matrícula activa o una unidad cuya trazabilidad de expedición no se puede demostrar no se reutiliza. La matrícula histórica expedida conserva su estado. Queda fuera el ajuste físico de matrículas activas en recuento ciego y la reasignación de una etiqueta histórica a stock devuelto. Las fechas caducadas identificables pueden entrar bloqueadas y requieren resolución de calidad para su retirada.
+
+Los faltantes conservan un cursor por referencia. Administración puede repetir un recuento cerrado que quedó obsoleto y conserva ambas sesiones. Una partida activa de cantidad cero puede contarse si es la partida exacta registrada por picking en la misma ubicación. El acuse exige la lectura vigente de la sesión vinculada y no altera el saldo. Si falta ubicación o la partida ya no está en ese ámbito, queda pendiente de conciliación.
+
+Foco SQLite final de este control, 8 pruebas y 141 aserciones. Se corrigió el valor de palés completos para albaranes históricos de unidades sueltas y se repitió el foco. Suite, MySQL y Chrome en curso.

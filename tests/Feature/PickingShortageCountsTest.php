@@ -61,6 +61,17 @@ class PickingShortageCountsTest extends TestCase
         $this->actingAs($fixture['admin'])->post($route, ['reason' => 'Conciliación'])->assertSessionHasErrors('count');
         app(BlindStockCount::class)->read($fixture['counter'], $session, $session->countLines()->sole(), Fixture::reading(1, 137));
         $this->assertNull(DB::table('guided_picking_shortages')->where('reference', 'PICK-SHORT-1')->value('reconciled_at'));
+        $fixture['batch']->update(['quantity_units' => 0]);
+        $this->post($route, ['reason' => 'Fotografía anterior'])->assertSessionHasErrors('count');
+        $repeat = route('stock.counts.repeat-shortage', $session);
+        $this->post($repeat, ['reason' => 'La partida cambió después del conteo'])->assertRedirect();
+        $new = StockInventorySession::query()->latest('id')->firstOrFail();
+        $this->assertSame($session->id, $new->scope_filters['shortage_replaces']);
+        $this->assertSame(0, $new->countLines()->sole()->expected_units);
+        $this->post($repeat, ['reason' => 'Reintento'])->assertRedirect(route('stock.counts.show', $new));
+        $this->post($route, ['reason' => 'Parte sustituido'])->assertNotFound();
+        $route = route('stock.counts.reconcile-shortage', $new);
+        app(BlindStockCount::class)->read($fixture['counter'], $new, $new->countLines()->sole(), Fixture::reading(1, 0));
         $this->post($route, ['reason' => 'Conciliación autorizada'])->assertSessionHas('status');
         $this->assertNotNull(DB::table('guided_picking_shortages')->where('reference', 'PICK-SHORT-1')->value('reconciled_at'));
         $this->post($route, ['reason' => 'Reintento'])->assertSessionHas('status');
