@@ -17,6 +17,7 @@ use App\Http\Controllers\DecaDriverController;
 use App\Http\Controllers\DeliveryNoteManagementController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
+use App\Http\Controllers\DispatchManifestController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GoogleCalendarOAuthController;
 use App\Http\Controllers\InboundNoticeController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\Pda\PdaIdentityController;
+use App\Http\Controllers\Pda\PdaDispatchLoadingController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\ProfileController;
@@ -107,6 +109,12 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
 
 Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::get('/', [PdaTaskController::class, 'page'])->name('terminal');
+    Route::prefix('carga')->name('dispatch-loading.')->group(function (): void {
+        Route::get('/', [PdaDispatchLoadingController::class, 'index'])->name('index');
+        Route::get('/{manifest}', [PdaDispatchLoadingController::class, 'show'])->whereNumber('manifest')->name('show');
+        Route::post('/{manifest}/lectura', [PdaDispatchLoadingController::class, 'scan'])->whereNumber('manifest')->name('scan');
+        Route::post('/{manifest}/firma', [PdaDispatchLoadingController::class, 'sign'])->whereNumber('manifest')->name('sign');
+    });
     Route::post('/entrar', [PdaIdentityController::class, 'login'])->name('login');
     Route::post('/salir', [PdaIdentityController::class, 'logout'])->name('logout');
     Route::get('/api/sesion', [PdaTaskController::class, 'session'])->name('session');
@@ -600,6 +608,20 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/salidas/crear', [GoodsDispatchController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('dispatches.create');
+    Route::prefix('salidas/expediciones')->name('dispatch-manifests.')
+        ->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+            Route::get('/', [DispatchManifestController::class, 'index'])->name('index');
+            Route::get('/{manifest}', [DispatchManifestController::class, 'show'])->whereNumber('manifest')->name('show');
+            Route::middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+                Route::post('/servicios', [DispatchManifestController::class, 'createService'])->name('services.store');
+                Route::post('/', [DispatchManifestController::class, 'createManifest'])->name('store');
+                Route::post('/{manifest}/salidas', [DispatchManifestController::class, 'assign'])->whereNumber('manifest')->name('assign');
+                Route::delete('/{manifest}/salidas/{dispatch}', [DispatchManifestController::class, 'unassign'])->whereNumber(['manifest', 'dispatch'])->name('unassign');
+                Route::post('/{manifest}/firma', [DispatchManifestController::class, 'sign'])->whereNumber('manifest')->name('sign');
+                Route::post('/{manifest}/salidas/{dispatch}/expedir', [DispatchManifestController::class, 'depart'])->whereNumber(['manifest', 'dispatch'])->name('depart');
+                Route::post('/{manifest}/salidas/{dispatch}/entrega', [DispatchManifestController::class, 'deliver'])->whereNumber(['manifest', 'dispatch'])->name('deliver');
+            });
+        });
     Route::get('/salidas/word-ti-auto', [TiAutoWordDispatchImportController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('dispatches.ti-auto-word.create');

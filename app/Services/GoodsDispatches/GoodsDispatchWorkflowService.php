@@ -74,6 +74,7 @@ class GoodsDispatchWorkflowService
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            app(DispatchManifestWorkflow::class)->guardPreparationChange($dispatch);
             app(StockRotation::class)->lockForConfirmation($dispatch, $linePayload);
             $batchIds = collect($linePayload)->flatMap(fn (array $line) => [
                 $line['stock_pallet_id'] ?? null, ...array_column($line['allocations'] ?? [], 'stock_pallet_id'),
@@ -405,11 +406,12 @@ class GoodsDispatchWorkflowService
         User $user,
         ?string $completionMode = null,
         ?string $remainderCloseReason = null,
+        ?int $manifestId = null,
     ): ?string {
         $correlationId = $this->audit->correlationId();
         $issuedDocument = null;
         try {
-            $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $correlationId, &$issuedDocument): array {
+            $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $manifestId, $correlationId, &$issuedDocument): array {
                 $this->lockOrder($dispatch);
                 app(StockRotation::class)->lockClient($dispatch);
                 $lockedDispatch = GoodsDispatch::query()
@@ -434,8 +436,12 @@ class GoodsDispatchWorkflowService
                 }
 
                 if ($lockedDispatch->sent_at === null && in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
+                    app(DispatchManifestWorkflow::class)->guardDeparture($lockedDispatch, $manifestId);
                     VehicleType::requireForClient($lockedDispatch->client, $lockedDispatch->vehicle_type);
                     TransportMode::requireComplete($lockedDispatch);
+                }
+                if ($newStatus === GoodsDispatch::STATUS_CANCELLED) {
+                    app(DispatchManifestWorkflow::class)->guardPreparationChange($lockedDispatch);
                 }
 
                 $previousDispatchStatus = $lockedDispatch->status;
