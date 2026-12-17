@@ -200,6 +200,12 @@ final class StockReplenishmentTest extends TestCase
         $submit($admin, 'reopen', status: 409);
         $submit($admin, 'incident')->assertJsonPath('state', 'incident');
         $submit($director, 'recover')->assertJsonPath('state', 'retired');
+        $reservation->update(['remaining_units' => 9]);
+        $submit($operator, 'count', array_replace($physicalCount, ['counted_at' => now()->toIso8601String()]), 409)
+            ->assertJsonPath('state', 'incident');
+        $this->assertWriteRejected($units['F']['batch'], ['updated_at' => now()->addSecond()]);
+        $reservation->update(['remaining_units' => 10]);
+        $submit($director, 'recover')->assertJsonPath('state', 'retired');
         $submit($operator, 'count', array_replace($physicalCount, ['counted_at' => now()->toIso8601String()]));
         $submit($admin, 'review');
         $submit($director, 'authorize', $window);

@@ -180,10 +180,14 @@ final class PilotRetirement
         }
         if ($action === 'recover') {
             $this->requireState($case, ['incident']);
-            $this->pilot->assertClosedAndClear($case->client_id, $case->warehouse_id);
-            $this->lockedScope($case);
+            $closure = $this->pilot->assertClosedAndClear($case->client_id, $case->warehouse_id);
+            $locations = $this->lockedScope($case);
+            $evidence = ['last_committed_act' => $retired ? 'retired' : 'closed_protected'];
+            if ($retired) {
+                $evidence['snapshot'] = $this->inventory->capture($locations) + ['closure_operation_key' => $closure->operation_key];
+            }
 
-            return [$retired ? 'retired' : 'cancelled', ['last_committed_act' => $retired ? 'retired' : 'closed_protected']];
+            return [$retired ? 'retired' : 'cancelled', $evidence];
         }
         $this->requireState($case, match ($action) {
             'count' => $retired ? ['retired', 'recounted', 'rechecked', 'authorized'] : ['requested', 'counted', 'reviewed', 'prepared'],
@@ -200,6 +204,16 @@ final class PilotRetirement
 
         if ($action === 'count') {
             $this->verifyCount($case, $data, $snapshot['physical']);
+            if ($retired) {
+                $reference = DB::table('pilot_retirement_events')->where('pilot_retirement_id', $case->id)
+                    ->whereIn('action', ['retire', 'recover'])->orderByDesc('id')->get(['id', 'evidence', 'result'])
+                    ->first(fn ($event) => $this->decode($event->result)['state'] === 'retired');
+                abort_unless($reference !== null, 409, 'El expediente no tiene un comprobante de retirada recuperable.');
+                if (Arr::sortRecursive($this->decode($reference->evidence)['snapshot']) !== Arr::sortRecursive($snapshot)) {
+                    return ['incident', ['rejected' => 'La foto posterior difiere del último comprobante. Reconcilia antes de reabrir.',
+                        'reference_event_id' => (int) $reference->id, 'actual_snapshot' => $snapshot, 'last_committed_act' => 'retired']];
+                }
+            }
 
             return [$retired ? 'recounted' : 'counted', ['snapshot' => $snapshot]];
         }
