@@ -2,10 +2,13 @@
 
 namespace App\Services\Stock;
 
+use App\Models\AuditLog;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\MerchandiseRequest;
+use App\Models\Role;
 use App\Models\User;
+use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +21,22 @@ final class PackingStation
 
     public function __construct(private readonly TaskAccess $access) {}
 
+    public function acceptPicking(array $handoff): void
+    {
+        if ($handoff['quantities'] === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($handoff): void {
+            $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($handoff['order_id']);
+            abort_unless((int) $order->client_id === $handoff['client_id'], 409);
+            $warehouse = $handoff['warehouse_id'];
+            if ($this->profile($handoff['client_id'], $warehouse, true)?->enabled) {
+                $this->enqueue($order, $warehouse, $handoff['preparation_uuid'], $handoff['quantities']);
+            }
+        }, 3);
+    }
+
     /** The caller supplies a completed preparation and actual positive quantities by order line. */
     public function enqueue(MerchandiseRequest $order, int $warehouse, string $key, array $quantities): int
     {
@@ -27,7 +46,7 @@ final class PackingStation
         return DB::transaction(function () use ($order, $warehouse, $key, $quantities): int {
             $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($order->id);
             $client = (int) $order->client_id;
-            $existing = DB::table('packing_jobs')->where('preparation_key', strtolower($key))->first();
+            $existing = DB::table('packing_jobs')->where('preparation_key', strtolower($key))->sharedLock()->first();
             if ($existing) {
                 $values = array_column($this->decode($existing->lines), 'quantity', 'line_id');
                 abort_unless((int) $existing->merchandise_request_id === $order->id
@@ -71,6 +90,14 @@ final class PackingStation
         abort_unless($this->access->allows($actor, (int) $job->client_id, (int) $job->warehouse_id, $lock), 404);
 
         return $job;
+    }
+
+    public function guidedPreparation(object $job): ?GuidedPickingRun
+    {
+        return GuidedPickingRun::query()->where('preparation_uuid', $job->preparation_key)
+            ->where('merchandise_request_id', $job->merchandise_request_id)
+            ->whereHas('task', fn ($query) => $query->where('client_id', $job->client_id)->where('warehouse_id', $job->warehouse_id))
+            ->whereNotNull('handed_off_at')->whereNull('cancelled_at')->first();
     }
 
     public function parcels(int $job): array
@@ -144,7 +171,7 @@ final class PackingStation
             } else {
                 abort_unless(in_array($job->state, ['packed', 'handed'], true), 409, 'Confirma el packing antes de entregar a expedición.');
                 abort_unless($job->goods_dispatch_id === null, 409, 'Los bultos ya tienen otro albarán.');
-                $guidedDispatch = GuidedPickingRun::query()->where('preparation_uuid', $job->preparation_key)->value('goods_dispatch_id');
+                $guidedDispatch = $this->guidedPreparation($job)?->goods_dispatch_id;
                 if ($guidedDispatch !== null) {
                     abort_unless($dispatch === null || $dispatch === (int) $guidedDispatch, 409, 'El albarán debe corresponder al comprobante de picking.');
                     $dispatch = (int) $guidedDispatch;
@@ -156,6 +183,36 @@ final class PackingStation
                     'handed_at' => $job->handed_at ?? now(), 'goods_dispatch_id' => $dispatch];
             }
             DB::table('packing_jobs')->where('id', $id)->update($changes + ['updated_at' => now()]);
+        }, 3);
+    }
+
+    public function reopen(User $actor, int $id, string $reason, string $key): void
+    {
+        abort_unless($this->access->actor($actor)->canAccessRole(Role::ADMINISTRACION), 403);
+        DB::transaction(function () use ($actor, $id, $reason, $key): void {
+            $job = $this->job($actor, $id, true);
+            $order = MerchandiseRequest::query()->findOrFail($job->merchandise_request_id);
+            $record = AuditLog::query()->where('event', 'packing.reopened')->where('auditable_type', $order->getMorphClass())
+                ->where('auditable_id', $order->id)->where('correlation_id', $key)->lockForUpdate()->first();
+            if ($record !== null) {
+                abort_unless((int) $record->user_id === $actor->id && (int) $record->metadata['packing_job_id'] === $id
+                    && $record->metadata['reason'] === $reason, 409);
+
+                return;
+            }
+
+            $this->assertWritable($job);
+            abort_unless($job->state === 'packed', 409, 'Solo se puede corregir el packing confirmado antes de entregarlo.');
+            DB::table('packing_jobs')->where('id', $id)->update([
+                'state' => 'pending', 'packed_by' => null, 'packed_at' => null, 'updated_at' => now(),
+            ]);
+            app(AuditLogService::class)->record(
+                'packing.reopened', 'packing', 'Packing reabierto para corrección antes de la entrega.',
+                auditable: $order, user: $actor,
+                oldValues: ['state' => 'packed', 'packed_by' => $job->packed_by, 'packed_at' => $job->packed_at],
+                newValues: ['state' => 'pending'], metadata: ['packing_job_id' => $id, 'reason' => $reason],
+                correlationId: $key,
+            );
         }, 3);
     }
 

@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
-use App\Services\Stock\GuidedDispatchPreparation;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\PackingStation;
 use App\Support\WmsNavigation;
@@ -79,9 +78,13 @@ final class GuidedPickingController extends Controller
             ->with('status', 'Preparación asignada. Ya está disponible en la PDA.');
     }
 
-    public function pack(Request $request, GuidedPickingRun $run, GuidedDispatchPreparation $preparation): RedirectResponse
+    public function pack(Request $request, GuidedPickingRun $run, PackingStation $packing): RedirectResponse
     {
-        return to_route('packing.show', $preparation->open($run, $request->user()));
+        $task = $run->task;
+        $this->access->view($this->access->actor($request->user()), $task);
+        $handoff = $this->picking->handoff($run->merchandise_request_id, $task->warehouse_id, $run->preparation_uuid);
+
+        return to_route('packing.show', $packing->enqueue($run->order, $task->warehouse_id, $run->preparation_uuid, $handoff['quantities']));
     }
 
     public function manage(Request $request, GuidedPickingRun $run, TaskCommands $commands): RedirectResponse

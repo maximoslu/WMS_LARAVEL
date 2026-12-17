@@ -187,6 +187,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{job}', [PackingController::class, 'show'])->whereNumber('job')->name('show');
         Route::post('/{job}/bultos', [PackingController::class, 'add'])->whereNumber('job')->name('add');
         Route::post('/{job}/estado', [PackingController::class, 'advance'])->whereNumber('job')->name('advance');
+        Route::post('/{job}/corregir', [PackingController::class, 'reopen'])->whereNumber('job')->name('reopen');
         Route::post('/{job}/bultos/{parcel}/anular', [PackingController::class, 'void'])->whereNumber(['job', 'parcel'])->name('void');
         Route::get('/{job}/bultos/{parcel}/etiqueta', [PackingController::class, 'label'])->whereNumber(['job', 'parcel'])->name('label');
         Route::get('/{job}/bultos/{parcel}/evidencia', [PackingController::class, 'evidence'])->whereNumber(['job', 'parcel'])->name('evidence');

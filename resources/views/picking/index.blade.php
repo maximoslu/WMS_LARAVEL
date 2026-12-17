@@ -81,7 +81,7 @@
                         @if ($packingEnabled && $run->task->status === \App\Models\OperationalTask::CLOSED)
                             <form method="post" action="{{ route('picking.pack', $run) }}">
                                 @csrf
-                                <button type="submit" class="button-secondary">Abrir packing y albarán</button>
+                                <button type="submit" class="button-secondary">Abrir packing</button>
                             </form>
                         @endif
                     @endif

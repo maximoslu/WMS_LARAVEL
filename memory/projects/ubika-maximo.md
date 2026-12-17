@@ -579,3 +579,7 @@ Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite
 ## 17/12/2026 · HILO 3 · WMS integrado U05–U08
 
 Candidata de laboratorio `codex/ubika-integracion-u05-u08-hilo3`. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Picking, packing, expedición, recuento y portal se suman a U05 conjunta. Recepción y ubicación son escenarios independientes del pedido de preparación. Recorrido de Chrome, reproducción, pruebas y límites en el [expediente](../../docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance formal 29/91. Main `5f85a0a`, Forge `85939083`. Desde CASA aplicar DEC-001/002/003, comprobar pendientes propios y recuperar la candidata exacta en worktree independiente. La ventana de respaldo quedó cancelada y su nueva fecha sigue pendiente.
+
+## 17/12/2026 13:46 Madrid · U06.3 · Integración de picking y packing · Hilo 2
+
+Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en `codex/ubika-u06-packing-integracion-hilo2`, base Hilo 3 `70b793c`. Cola automática por comprobante PDA, 126 de 135 en dos bultos de 60+66, 9 pendientes, corrección auditada y entrega al albarán #1. Chrome escritorio y 390 px. SQLite y MySQL 6/288 por motor, Laravel 1.251/10.872, Vite 81, Pint y diff. Saldo y reservas intactos hasta expedir. Main 5f85a0a / Forge 85939083 cotejados. Sin integración ni despliegue. DEC-001/002/003. CASA debe recuperar la candidata en un checkout aislado. Pendientes cruce con continuación de picking 8e88ab9 y hardware real.

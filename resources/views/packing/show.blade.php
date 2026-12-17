@@ -10,6 +10,9 @@
     @if(session('packing_status'))<p class="notice" role="status">{{ session('packing_status') }}</p>@endif
     @if($errors->any())<ul class="errors" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
     @if($job->instructions)<section class="card"><h2>Instrucciones del cliente</h2><p style="white-space:pre-wrap">{{ $job->instructions }}</p></section>@endif
+    @if($guided)
+        <p class="notice">{{ array_sum($guided->handoff['quantities']) }} uds. preparadas en esta tanda · {{ array_sum($guided->handoff['pending']) }} uds. pendientes en el comprobante de picking</p>
+    @endif
     @unless($enabled)<p class="notice">Estación deshabilitada. El historial sigue disponible.</p>@endunless
     @php($editable = $enabled && $job->state === 'pending')
     <div class="grid">
@@ -55,7 +58,7 @@
                 @forelse($parcels as $parcel)
                     <div class="entry"><div><strong>{{ $types[$parcel->packaging] }} · {{ array_sum(json_decode($parcel->contents, true)) }} uds.</strong>
                         <p><code>{{ $parcel->code }}</code></p><small>{{ $parcel->weight_g }} g · {{ $parcel->length_mm }} × {{ $parcel->width_mm }} × {{ $parcel->height_mm }} mm</small></div>
-                        <div><a href="{{ route('packing.label', [$job->id, $parcel->id]) }}" target="_blank" rel="noopener">Etiqueta interna</a>
+                        <div><a href="{{ route('packing.label', [$job->id, $parcel->id]) }}" target="_blank" rel="noopener">Imprimir o reimprimir etiqueta interna</a>
                         @if($parcel->evidence_mime)<p><a href="{{ route('packing.evidence', [$job->id, $parcel->id]) }}">Ver evidencia</a></p>@endif
                         @if($editable)<form method="post" action="{{ route('packing.void', [$job->id, $parcel->id]) }}">@csrf<button class="subtle">Anular bulto</button></form>@endif</div>
                     </div>
@@ -64,13 +67,28 @@
                     <form method="post" action="{{ route('packing.advance', $job->id) }}">@csrf<button name="action" value="confirm">Confirmar packing</button></form>
                 @elseif($enabled && ($job->state==='packed' || ($job->state==='handed' && !$job->goods_dispatch_id)))
                     <form method="post" action="{{ route('packing.advance', $job->id) }}">@csrf
-                        @if ($guidedDispatch)
-                            <p>Albarán de la preparación #{{ $guidedDispatch }}</p>
+                        @if ($guided)
+                            @if ($guided->goods_dispatch_id)
+                                <p>Albarán de la preparación #{{ $guided->goods_dispatch_id }}</p>
+                            @else
+                                <p>El albarán se generará a partir del comprobante de picking.</p>
+                            @endif
                         @else
                             <label>ID del albarán existente @if($job->state==='packed') (opcional) @endif<input name="dispatch_id" type="number" inputmode="numeric" min="1" @required($job->state==='handed')></label>
                         @endif
                         <button name="action" value="handoff">{{ $job->state==='packed' ? 'Entregar a expedición' : 'Vincular albarán' }}</button>
                     </form>
+                    @if($canReopen && $job->state === 'packed')
+                        <details>
+                            <summary>Corregir packing confirmado</summary>
+                            <form method="post" action="{{ route('packing.reopen', $job->id) }}">
+                                @csrf
+                                <input type="hidden" name="operation_key" value="{{ old('operation_key', (string) \Illuminate\Support\Str::uuid()) }}">
+                                <label>Motivo <input name="reason" required maxlength="1000" value="{{ old('reason') }}"></label>
+                                <button class="subtle">Reabrir para corregir</button>
+                            </form>
+                        </details>
+                    @endif
                 @elseif($job->goods_dispatch_id)
                     <p>Albarán vinculado #{{ $job->goods_dispatch_id }}</p>
                 @endif
