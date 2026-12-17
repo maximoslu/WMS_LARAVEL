@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · Aceptación integral de entrada U05 · HILO 4
+
+Administración / TRABAJO. Candidata conjunta `16a0124`, con testigo documental posterior `d085d5f`. Conciliación ficticia de 105 recibidas, 100 admitidas y 5 retenidas. Lote 0060 y matrícula conservados en el traslado de 60. Lote 005 retenido y ocupación cinco. Candidata administrativa `44ca944` comprobada por separado. [Matriz, resultados y capturas](docs/research/UBIKA_U05_ACEPTACION_ENTRADA_HILO4.md).
+
 ## 16/12/2026 · Protección de cuarentena segregada · HILO 4
 
 Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).
