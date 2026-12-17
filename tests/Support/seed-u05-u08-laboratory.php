@@ -28,7 +28,7 @@ use Tests\Support\BlindInventoryFixture;
 use Tests\Support\GuidedPickingFixture;
 use Tests\Support\PutawayFixture;
 
-function closeDemoPicking(GuidedPicking $picking, GuidedPickingRun $run, bool $short): array
+function closeDemoPicking(GuidedPicking $picking, GuidedPickingRun $run, User $operator, bool $short): array
 {
     $task = $run->task()->firstOrFail();
     $steps = $task->steps()->get()->keyBy('id');
@@ -49,7 +49,7 @@ function closeDemoPicking(GuidedPicking $picking, GuidedPickingRun $run, bool $s
             ];
         }
         $step = $steps->get($line->operational_task_step_id);
-        $picking->confirm($task, $step, $observation);
+        $picking->confirm($task, $step, $observation, $operator);
         $step->update(['status' => OperationalTaskStep::CONFIRMED]);
     }
     // El recorrido abre con el trabajo PDA ya comprobado. La prueba HTTP recorre las confirmaciones reales.
@@ -116,12 +116,12 @@ if ($admin === null) {
         DB::table('packing_profiles')->insert($scope + [
             'enabled' => true, 'instructions' => 'Verifica el bulto de ensayo y coteja la matrícula con el manifiesto.',
         ]);
-        $handoff = closeDemoPicking($picking, $run, true);
+        $handoff = closeDemoPicking($picking, $run, $operator, true);
         packDemoPicking($run, $operator, $admin, $handoff, 'pallet');
 
         GuidedPickingFixture::alternatives($records['LOTE-NUEVO']['stock']);
         $next = $picking->create($admin, $order->id, $warehouse->id, $operator->id, Str::uuid()->toString(), $run);
-        $secondHandoff = closeDemoPicking($picking, $next, false);
+        $secondHandoff = closeDemoPicking($picking, $next, $operator, false);
 
         $transport = DispatchTransportService::query()->create($scope + [
             'mode' => 'subcontracted', 'carrier_name' => 'Agencia de ensayo', 'carrier_tax_id' => 'LAB-ID',

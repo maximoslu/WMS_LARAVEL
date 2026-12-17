@@ -220,24 +220,30 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 17/12/2026 · Integración U05–U08 en laboratorio
+## Control vigente · 17/12/2026 · Segundo corte U05–U08 en laboratorio
 
-**Avance formal 29/91 (31,87 %).** El registro de cierre precedente acredita U00, U01, U03 y U04, cuatro tareas de U02 y U05.1–U05.3. Esta candidata de laboratorio no añade cierres. La aceptación productiva de U02.5 y las validaciones físicas pendientes se conservan.
+**91 tareas** · **29 cerradas formalmente (31,87 %)** · **15 construidas y validadas en laboratorio** · **5 parcialmente construidas** · **42 pendientes**. La última columna indica presencia en la candidata conjunta, incluidos los tramos parciales. Es una dimensión independiente del avance formal.
 
-| Alcance | Estado actual | Evidencia y límite |
-|---|---|---|
-| U05.1–U05.3 | Cerradas en el registro previo. Presentes en la candidata | Recepción, daños y cuarentena. |
-| U05.4–U05.5 | Construidas e integradas en laboratorio | Capacidad, cuarentena segregada, ubicación guiada y retirada técnica. Falta aceptación física y autorización de activación. |
-| U06.1–U06.3 | Construidas, integradas y validadas en laboratorio | Preparación con faltantes, packing y vínculo verificado con un albarán. |
-| U06.4 y U06.6 | Tramos integrados y validados en laboratorio | Servicios/cortes, manifiesto, lectura, firma y expedición. Configuración de transportistas, uso físico y comprobación productiva pendientes. |
-| U06.5 y U06.7 | Alcance parcial | Etiqueta interna y elementos de corte visibles. Conectores reales, seguimiento y alertas completas fuera de la demostración. |
-| U07.1–U07.2 | Construidas, integradas y validadas en laboratorio | Recuento ciego, segunda lectura, revisión, ajuste autorizado y programación ABC. |
-| U07.3–U07.6 | Pendientes | Calidad y devoluciones no forman parte del recorrido integrado. |
-| U08.1 | Construida, integrada y validada en laboratorio | Inicio con sesión de cliente y acceso a sus datos. |
-| U08.2 | Parcial e integrada en laboratorio | Agenda de destinatarios, consulta de avisos y recorridos existentes. Excel pendiente. |
-| U08.3–U08.6 | Pendientes | Devoluciones del cliente, atención y ampliación de permisos y módulos. |
+| Entrega | Cerrada formalmente | Construida y validada en laboratorio | Parcialmente construida | Pendiente | Integración conjunta |
+|---|---|---|---|---|---|
+| U00 · 5 | U00.1–U00.5 | — | — | — | Base heredada |
+| U01 · 5 | U01.1–U01.5 | — | — | — | Base heredada |
+| U02 · 5 | U02.1–U02.4 | — | U02.5 | — | Base heredada, con aceptación operativa y medición real de U02.5 pendientes |
+| U03 · 6 | U03.1–U03.6 | — | — | — | Base heredada |
+| U04 · 6 | U04.1–U04.6 | — | — | — | Base heredada |
+| U05 · 5 | U05.1–U05.3 | U05.4–U05.5 | — | — | U05.1–U05.5, con medición física y autorización de activación pendientes en U05.4–U05.5 |
+| U06 · 7 | — | U06.1–U06.4, U06.6 | U06.5, U06.7 | — | U06.1–U06.7. U06.5 cubre etiqueta interna y U06.7 incorpora indicadores de corte y portal de entregas. Quedan conector, seguimiento y aviso al destinatario según configuración |
+| U07 · 6 | — | U07.1–U07.6 | — | — | U07.1–U07.6 con recuento, calidad y devoluciones. Pendiente aceptación operativa |
+| U08 · 6 | — | U08.1–U08.2 | U08.3–U08.4 | U08.5–U08.6 | U08.1–U08.4. Falta alta de devoluciones del cliente, atención con adjuntos e informes periódicos |
+| U09 · 6 | — | — | — | U09.1–U09.6 | Fuera de este corte |
+| U10 · 6 | — | — | — | U10.1–U10.6 | Fuera de este corte |
+| U11 · 7 | — | — | — | U11.1–U11.7 | Fuera de este corte |
+| U12 · 6 | — | — | — | U12.1–U12.6 | Fuera de este corte |
+| U13 · 6 | — | — | — | U13.1–U13.6 | Fuera de este corte |
+| U14 · 4 | — | — | — | U14.1–U14.4 | Fuera de este corte |
+| U15 · 5 | — | — | — | U15.1–U15.5 | Fuera de este corte |
 
-[Candidata, pruebas, recorrido y capturas del Hilo 3](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md).
+El respaldo recuperable y una nueva ventana de Dirección siguen pendientes. Los indicadores y casillas de las entradas fechadas anteriores son controles históricos. [Recorrido, pruebas y capturas del segundo corte](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3).
 ## U05 · Recepción y ubicación guiadas
 
 **Resultado:** desde el aviso de llegada hasta la mercancía admitida en su hueco.

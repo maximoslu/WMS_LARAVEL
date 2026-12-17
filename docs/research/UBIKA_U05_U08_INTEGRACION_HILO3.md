@@ -107,3 +107,30 @@ Pint cubrió los 94 PHP del diff conjunto antes del ajuste de la prueba, y el ar
 Corte iniciado sobre `70b793cfb742cc725f619135613cae7002fc7a5a`. Principal `39d4212`, seis cambios versionados y demás pendientes ajenos preservados. Estado local de CASA sin acceso. Base vigente comunicada directamente a Hilos 2 y 4. GitHub main `5f85a0a` y último despliegue Forge `85939083` Deployed cotejados directamente. Respaldo suspendido. Rama propia `codex/ubika-integracion-u05-u08-corte2-hilo3` y laboratorio loopback 19078/33688.
 
 Referencias remotas cotejadas: picking `8e88ab95d49c8cb02799a80fb877c8a807133a11`, packing `48a51bf9b45df82afba762456c991def8de3e007` (delta `dbf3621`), expedición `6e101e8e15d50573aeb0f6860fe1dcacbc997c75`, inventarios `114190dfd3b0d87704d0d31ac78642b36e59b7ba`, portal `4ca2e2216fb99ba111af27e571364e2115f44b59`. Packing desciende del primer corte. Portal e inventarios comparten `551c06b`; el único commit de inventarios posterior a ese cruce registra la aceptación de portal. Siguiente paso: conciliar los dos contratos de picking/packing, probar 126 + 9 y después cruzar los demás módulos. CASA aplica DEC-001, recupera el SHA exacto y verifica pendientes. DEC-002 documenta avances y publica la evidencia recuperable en su propia rama. DEC-003 conserva las ventanas y autorización de producción separadas.
+
+### Recorrido del segundo corte
+
+El pedido de ensayo abrió dos comprobantes y dos trabajos de packing. La primera tanda preparó 126 de 135; la segunda conservó sólo las 9 restantes, tomadas de las partidas alternativas 4 + 5. Desde la última tanda se puede abrir el packing anterior. Antes de expedir, ambos trabajos conservaron las existencias. La primera carga usó su propio albarán y liberó sus reservas. El intento de abrir el segundo albarán mientras el primero estaba abierto recibió 409. Tras expedir el primero, el segundo se enlazó de forma independiente. La prueba completó ambos manifiestos con lectura y firma y repitió las salidas. Seis apuntes de salida sumaron −135, con −126 y −9 en sus respectivos tramos y cero unidades reservadas pendientes.
+
+La integración detectó que el generador de alternativas del ensayo heredaba un pico aleatorio en partidas de unidades sueltas. Se fijó la composición ficticia y se excluyen partidas con composición incoherente al proponer, planificar y confirmar. La prueba verifica el rechazo con una partida sintética incoherente. Se conservó la entrada automática a packing, el bloqueo de la salida sin manifiesto y la reapertura auditada antes de entregar.
+
+El laboratorio deja la primera tanda expedida, asignada al transportista y con una devolución inspeccionada pendiente de decisión. La segunda queda embalada y vinculada a un manifiesto pendiente de lectura. El recuento conserva el caso de 137 teóricas y dos lecturas de 129. La recepción y ubicación son escenarios adicionales del mismo laboratorio. El portal usa la cuenta con el mismo cliente del pedido.
+
+| Módulo | Captura Chrome |
+|---|---|
+| Portada | [Recorrido](evidencias/u05-u08-corte2-hilo3/00-recorrido.jpg) |
+| Recepción y ubicación | [Entradas](evidencias/u05-u08-corte2-hilo3/01-recepcion.jpg) · [Ubicaciones](evidencias/u05-u08-corte2-hilo3/02-ubicacion.jpg) |
+| Picking | [Tanda de 9 y acceso al comprobante anterior de 126](evidencias/u05-u08-corte2-hilo3/03-picking.jpg) |
+| Packing | [126, albarán 1](evidencias/u05-u08-corte2-hilo3/04-packing-126.jpg) · [9, albarán 2](evidencias/u05-u08-corte2-hilo3/05-packing-9.jpg) |
+| Expedición y transporte | [Manifiesto de la segunda tanda](evidencias/u05-u08-corte2-hilo3/06-expedicion.jpg) · [Entrega del transportista](evidencias/u05-u08-corte2-hilo3/07-transporte.jpg) |
+| Inventario y devoluciones | [Recuento ciego](evidencias/u05-u08-corte2-hilo3/08-inventarios.jpg) · [Devolución y origen físico](evidencias/u05-u08-corte2-hilo3/09-devoluciones.jpg) |
+| Portal | [Inicio del cliente de ensayo](evidencias/u05-u08-corte2-hilo3/10-portal.jpg) |
+
+Para reproducir el segundo corte, aplica el procedimiento anterior sustituyendo el puerto MySQL por `33688`, la base por `wms_joint2_demo`, el contenedor por `wms-u05-u08-corte2-h3`, la contraseña sintética del contenedor por `wms_joint2_lab` y el puerto HTTP por `19078`. Compila Vite antes de abrir o probar vistas. Ejecuta `php artisan migrate --force --env=testing` y `php tests/Support/seed-u05-u08-laboratory.php` en la base desechable indicada. La semilla devuelve las rutas concretas y exige los puertos, esquema y banderas del laboratorio. Usa las cuentas ficticias `admin@conjunto-wms.test`, `transportista@conjunto-wms.test` y `cliente@conjunto-wms.test` con la contraseña de fábrica `password`. En TRABAJO se emplearon tres nombres de host loopback para mantener sesiones separadas del mismo servidor.
+
+### Verificaciones del segundo corte
+
+- SQLite, prueba focal de picking, packing y expedición. **2 pruebas, 245 aserciones**. Se validaron la PDA, los dos comprobantes, la secuencia de albaranes, la doble petición y el libro de movimientos.
+- MySQL 8.4.13, instalación limpia y actualización aislada desde `70b793c`. **101 → 105 migraciones**. Las nuevas cubren continuación de picking, inspecciones/devoluciones, referencia de portal y seguimiento de entrega. La fila histórica de 137 unidades conservó sus atributos y cero movimientos. Las dos migraciones con marca de tiempo 150000 citadas por el Hilo 5 pertenecen a cortes distintos; esta candidata incorpora sólo el seguimiento de entrega de expedición.
+- Vite **82 módulos**, Pint de **92 PHP** del diff y revisión Git conformes. Las capturas son de este corte y contienen datos ficticios.
+- Portal contiene como ancestro `551c06b`, común con inventarios y devoluciones. Se integraron los historiales por sus ancestros, preservando ambas entradas documentales. No se repitió el código de devoluciones. Los avisos posteriores de otros hilos quedan fuera de los SHAs fijados por Dirección.
