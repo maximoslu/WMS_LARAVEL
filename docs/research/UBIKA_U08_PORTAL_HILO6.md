@@ -21,3 +21,7 @@ Pruebas de portal SQLite: 3 pruebas, 88 aserciones. Dos clientes con documentos,
 Restaurados la agenda semanal propia y los avisos por módulo en el nuevo inicio. La agenda semanal conserva las reservas operativas de toda la semana, incluidas las salidas y las citas pasadas vigentes. El indicador de llegadas conserva su propio intervalo de siete días hacia delante. Regresión dirigida: 5 pruebas, 14 aserciones. MySQL 8.4.13 en Docker de uso exclusivo: 3 pruebas, 88 aserciones. Suite Laravel final en curso.
 
 Chrome autenticado con dos clientes ficticios. Escritorio 1440 px y móvil 390 px, agenda expandida y sin desbordamiento. Evidencias [Atlas](evidencias/u08-portal-hilo6/portal-escritorio-atlas.jpg) y [Litoral](evidencias/u08-portal-hilo6/portal-movil-litoral.jpg). Stock, seguimiento, alta manual, destinatarios, avisos y albaranes respondieron correctamente en ambas sesiones.
+
+## 17/12/2026 · Validación de acceso y cotejo de Forge
+
+La candidata protege las nuevas rutas para cuentas activas de cliente y excluye las desactivadas del resumen nuevo y de la reutilización de destinatarios, incluso con una sesión previa. SQLite y MySQL 8.4.13 verifican el caso añadido: 3 pruebas y 91 aserciones en cada motor. La revisión de 2FA, equipo y permisos delegados se mantiene en U08.5. La vista de despliegues autenticada de Forge mostró 85939083 en estado Deployed, desde main, con SHA corto 5f85a0a, coincidente con GitHub. No se ejecutó ningún comando ni despliegue en Forge.

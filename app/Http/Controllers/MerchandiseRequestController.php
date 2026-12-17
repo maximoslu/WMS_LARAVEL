@@ -154,7 +154,7 @@ class MerchandiseRequestController extends Controller
             abort(404);
         }
 
-        $recipient = $user->hasRole(Role::CLIENTE) && $request->filled('recipient')
+        $recipient = $user->active && $user->hasRole(Role::CLIENTE) && $request->filled('recipient')
             ? $selectedClient->deliveryRecipients()->findOrFail($request->integer('recipient'))
             : null;
 

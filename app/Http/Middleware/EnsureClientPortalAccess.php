@@ -12,7 +12,7 @@ final class EnsureClientPortalAccess
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        abort_unless($user?->hasRole(Role::CLIENTE) && $user->client?->active, 403);
+        abort_unless($user?->active && $user->hasRole(Role::CLIENTE) && $user->client?->active, 403);
 
         return $next($request);
     }

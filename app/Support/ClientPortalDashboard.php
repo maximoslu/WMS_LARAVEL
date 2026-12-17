@@ -17,7 +17,7 @@ final class ClientPortalDashboard
     public function forUser(User $user, CarbonImmutable $today): array
     {
         $client = $user->client;
-        if ($client === null || ! $client->active) {
+        if (! $user->active || $client === null || ! $client->active) {
             return [];
         }
 

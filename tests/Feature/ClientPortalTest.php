@@ -145,6 +145,9 @@ final class ClientPortalTest extends TestCase
         $this->actingAs($this->clientUser(null))->get($url)->assertForbidden();
         $this->actingAs($this->clientUser(Client::factory()->inactive()->create()))
             ->get(route('client-portal.recipients.index'))->assertForbidden();
+        $user->update(['active' => false]);
+        $this->actingAs($user)->get($url)->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertViewHas('portal', []);
     }
 
     private function company(string $name, int $units, bool $showStock): array
