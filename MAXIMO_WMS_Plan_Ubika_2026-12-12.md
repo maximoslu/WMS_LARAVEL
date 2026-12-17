@@ -262,7 +262,7 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 
 ## U08 · Portal del cliente y atención
 
-**Control del 17/12/2026 · Hilo 6.** U08.1 tiene una candidata verificada en laboratorio. U08.2 empezó con la agenda de destinatarios, el acceso a avisos y los recorridos existentes de stock, pedidos y documentos. La importación Excel queda pendiente. El cierre formal del plan sigue abierto hasta la revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+**Control del 17/12/2026 · Hilo 6.** U08.1 candidata de laboratorio. U08.2 completa en la candidata el ciclo Excel hasta borrador, los avisos con líneas, destinatarios, pedidos, documentos y seguimiento. U08.3 incorpora consulta autenticada mediante el contrato de Hilo 5 y conserva pendiente el alta de devoluciones por cliente. U08.4 incorpora incidencias, comunicaciones e informes bajo demanda, con solicitudes de servicio y automatización periódica pendientes. U08.5 conserva 2FA y permisos delegados pendientes de validación. El cierre formal sigue abierto hasta revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 **Resultado:** cada cliente puede seguir y gestionar sus operaciones con una interfaz específica.
 

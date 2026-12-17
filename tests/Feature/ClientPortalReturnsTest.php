@@ -18,10 +18,6 @@ final class ClientPortalReturnsTest extends TestCase
 
     public function test_returns_use_the_public_projection_and_keep_two_clients_separate(): void
     {
-        if (! class_exists(ReturnCase::class)) {
-            $this->markTestSkipped('El caso integrado requiere el contrato de devoluciones del Hilo 5.');
-        }
-
         $this->withoutVite();
         $this->seed(RoleSeeder::class);
         $role = Role::whereSlug(Role::CLIENTE)->firstOrFail();

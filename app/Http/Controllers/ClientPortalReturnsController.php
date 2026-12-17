@@ -8,19 +8,17 @@ use Illuminate\View\View;
 
 final class ClientPortalReturnsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ClientReturns $returns): View
     {
-        $returns = class_exists(ClientReturns::class) ? app(ClientReturns::class)->list($request->user()) : null;
-
-        return view('client.portal.returns', compact('returns'));
+        return view('client.portal.returns', [
+            'returns' => $returns->list($request->user()),
+        ]);
     }
 
-    public function show(Request $request, string $publicId): View
+    public function show(Request $request, ClientReturns $returns, string $publicId): View
     {
-        abort_unless(class_exists(ClientReturns::class), 404);
-
         return view('client.portal.return-detail', [
-            'case' => app(ClientReturns::class)->detail($request->user(), $publicId),
+            'case' => $returns->detail($request->user(), $publicId),
         ]);
     }
 }
