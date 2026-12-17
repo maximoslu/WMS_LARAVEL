@@ -23,6 +23,9 @@ Administración · TRABAJO · 17/12/2026. Candidata `codex/ubika-u10-integracion
 
 ## Verificación y relevo
 
+- Código validado en `a3305c96d25f399f0c0df823120c92a61de52bf0`. Suite Laravel SQLite completa: 1.254 pruebas y 10.929 aserciones en cinco grupos disjuntos. Vite: 81 módulos. Pint de los PHP modificados, contrato JSON OpenAPI y revisión del diff conformes.
+- U06 publicada en 6e101e8 sigue en la rama propia de expediciones. La base fijada de U10 contiene 1fcd6f5 y queda pendiente de cotejo el cruce posterior con 6e101e8.
+
 - Foco final SQLite, incluida la previsión de pedidos: 10 pruebas y 251 aserciones. MySQL 8.4 aislado: 3 pruebas y 98 aserciones. La carrera MySQL de dos envíos y dos trabajadores acreditó una única operación y un único pedido, una ejecución y saldo sin movimiento de stock, 1 prueba y 16 aserciones.
 - Se corrigió una consulta adicional en el menú, detectada por la prueba general de previsión. El acceso visible al panel reutiliza los permisos resueltos por la navegación. La primera respuesta API y su repetición informan de cero intentos antes del procesamiento.
 - Main en GitHub `5f85a0ad1ca80e5fb593cde2ab474a3879406e50`. Forge `85939083` marcaba *Deployed from main* para ese SHA, observado en lectura. El panel de Forge mostraba un aviso de comando personalizado fallido cuya causa queda sin verificar. [Despliegue](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083).
