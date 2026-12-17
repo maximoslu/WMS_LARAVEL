@@ -44,3 +44,17 @@ Prueba física con PDA y lector, evaluación de fuente automática de faltantes 
 > DEC-002. Preserva capacidad de relevo. Actualiza el resumen compartido, SESSION_LOG.md, la memoria y este registro tras cada avance significativo. Si se acerca un límite, detén las modificaciones en punto seguro. Si hay interrupción, conserva cambios ajenos, comprueba Git y publica el avance parcial en su rama cuando esté autorizado. Si queda solo local, registra ruta exacta y transferencia. Emite el informe de relevo con verificaciones, pendientes y primera acción. Mantén fuera de main y de Forge cualquier trabajo incompleto. Conserva evidencias y no repitas operaciones ya acreditadas. Cada prompt de continuación empieza por DEC-001 e incorpora DEC-002.
 >
 > Primera acción. Recupera `origin/codex/ubika-u07-inventarios-hilo5` en una carpeta aislada después de verificar el SHA publicado. Ejecuta con Almacén el ejemplo de 137, 129 y 129 usando PDA y lector físicos en un entorno ficticio y registra alcance del dispositivo, versión y resultado. Mantén pendiente U07.3 hasta recibir su encargo y coteja las dependencias de los otros hilos antes de integrar.
+
+17/12/2026 12:52 Madrid
+
+## U07.3–U07.6 · Control inicial de calidad y devoluciones
+
+Administración / TRABAJO · Hilo 5. Base publicada y checkout de partida a872feed351f2cd8a45ef0d04a8e97f2d64a4557. GitHub main 5f85a0a, último Forge acreditado 85939083. Consulta directa redirigida a autenticación. Worktree vacío de cambios ajenos, principal TRABAJO intacto con sus pendientes en 39d4212. CASA sin acceso directo. PHP con SQLite y MySQL disponibles, dependencias y Vite presentes, checkout sin .env.
+
+Control inicial documental. El encargo cubre inspección, decisión autorizada, devolución avisada o recibida de forma imprevista, conciliación con expedición y seguimiento. El stock se escribirá por el albarán y el servicio de cuarentena existentes. Hilo 1 comunicó el contrato de guided_picking_shortages. Hilo 6 recibe la interfaz de consulta para cliente. Sin migraciones ni pruebas de esta ampliación todavía.
+
+> DEC-001. Identifica el equipo, conserva pendientes, actualiza referencias y coteja la base publicada, GitHub y Forge. Lee AGENTS.md, este informe y el expediente de relevo antes de intervenir.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Actualiza informe vivo, memoria, sesión y resumen compartido después de cada avance significativo y antes de pruebas prolongadas. Publica el punto de control en la rama del Hilo 5. Si se interrumpe, documenta las comprobaciones, la ruta de lo local y la primera acción exacta. Mantén fuera de main y de Forge la candidata.
+>
+> Primera acción de reanudación. Coteja la punta publicada y el último control de este informe. Implementa o continúa el recorrido sintético de devolución y valida que las decisiones sean idempotentes y que solo el servicio de entradas/cuarentena escriba stock.
