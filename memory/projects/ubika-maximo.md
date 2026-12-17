@@ -545,3 +545,8 @@ Administración / TRABAJO. Código `3513e7a`, rama conjunta, contrato de Hilo 1 
 ## 17/12/2026 · Decisión D, preparación de retirada U05.5 · HILO 2
 
 Desde `18a02c8` se prepara la retirada técnica con membresía y evidencias conservadas, bloqueo de reapertura y cotejo del escenario 50 ubicadas y 10 en custodia. Pendiente el checkpoint definitivo de Hilo 1 para iniciar código. Desde CASA, aplicar DEC-001/002/003, recuperar ese contrato y preservar la candidata de reposición que acepta Hilo 4. [Preparación](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-la-retirada-técnica--hilo-2).
+
+
+## 17/12/2026 · Decisión D, retirada y reapertura validadas · HILO 2
+
+Código `7f00aba`, contrato `5bfa8e3`, base de reposición `18a02c8` conservada. Retirada técnica con bloqueo ordinario hasta reapertura separada, evidencia por ámbito e IDs, firmas y comprobantes idempotentes. Se conservaron las 60 unidades, F en O bajo custodia, la reserva de C, las acreditaciones y el historial. Foco 21/674 por motor, carreras 4/34, Laravel 1.236/10.400, actualización aditiva y Chrome. Siguiente paso desde CASA, DEC-001/002/003 y revisión independiente antes del ensayo físico. Main `5f85a0a`, Forge `85939083`, avance 29/91 y piloto inactivo. [Registro](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#retirada-y-reapertura-validadas-en-laboratorio--17122026-0853-madrid).

@@ -7761,3 +7761,8 @@ Código `3513e7a`, contrato Hilo 1 `382004f`. Dos cortes, 60 unidades finales, 5
 ## 17/12/2026 · Preparación de la decisión D U05.5 · Hilo 2
 
 Base `18a02c8`, código de reposición `3513e7a`, contrato previo Hilo 1 `382004f`. Preparados puntos de integración, migración aditiva y matriz para la retirada. La especificación definitiva de Hilo 1 es condición previa a cambios de código. Hilo 4 conserva el SHA de reposición. Main `5f85a0a` y Forge `85939083` cotejados directamente. [Control](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-la-retirada-técnica--hilo-2).
+
+
+## 17/12/2026 08:53 Madrid · U05.5 · Retirada técnica validada · Hilo 2
+
+Candidata conjunta, código `7f00aba`, contrato Hilo 1 `5bfa8e3`. Retirada y reapertura firmadas separadas, preservando IDs, historial y otros perímetros. Caso 60 → 50 ubicadas y 10 bajo custodia, seis RECEIPT y nueve TRANSFER previos, reserva de C intacta. SQLite/MySQL 21/674 por motor, carreras 4/34, Laravel SQLite 1.236/10.400, Chrome, Node 44, Vite 80, Pint y diff. Actualización 94 → 95 migraciones y reversión en laboratorio sin expedientes. Main `5f85a0a`, Forge `85939083`. Preservada la base `18a02c8` aceptada por Hilo 4. [Informe y capturas](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#retirada-y-reapertura-validadas-en-laboratorio--17122026-0853-madrid).
