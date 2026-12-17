@@ -6,14 +6,16 @@ use App\Models\Item;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\StockInventorySchedule;
+use App\Models\StockInventorySession;
 use App\Models\User;
+use App\Services\Audit\AuditLogService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 final class PickingShortageCounts
 {
-    public function __construct(private readonly BlindStockCount $counts) {}
+    public function __construct(private readonly BlindStockCount $counts, private readonly AuditLogService $audit) {}
 
     public function generate(): int
     {
@@ -28,13 +30,46 @@ final class PickingShortageCounts
                 ->whereColumn('reference', 'shortage.reference'))
             ->eachById(function (object $shortage) use (&$created): void {
                 try {
-                    $created += (int) $this->create($shortage);
+                    if (($shortage->reconciled_at ?? null) === null) {
+                        $created += (int) $this->create($shortage);
+                    }
                 } catch (ValidationException) {
                     // A valid active assignment and countable stock are prerequisites. Leave the source available for retry.
                 }
             }, column: 'shortage.id', alias: 'id');
 
         return $created;
+    }
+
+    public function reconcile(User $actor, StockInventorySession $session, string $reason): void
+    {
+        abort_unless(Schema::hasColumn('guided_picking_shortages', 'reconciled_at') && $actor->active
+            && $actor->canAccessRole(Role::ADMINISTRACION)
+            && ($actor->client_id === null || $actor->client_id === $session->client_id), 404);
+        DB::transaction(function () use ($actor, $session, $reason): void {
+            $session = StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)->lockForUpdate()->findOrFail($session->id);
+            $cursor = DB::table('inventory_shortage_cursors')->where('stock_inventory_session_id', $session->id)->lockForUpdate()->first();
+            abort_unless($cursor && $cursor->reference === ($session->scope_filters['shortage_reference'] ?? null), 404);
+
+            $query = DB::table('guided_picking_shortages')->where('reference', $cursor->reference)
+                ->where('client_id', $session->client_id)->where('warehouse_id', $session->scope_filters['warehouse_id'])
+                ->where('location_id', $session->scope_filters['shortage_location_id'])
+                ->where('item_id', $session->scope_filters['shortage_item_id']);
+            $source = (clone $query)->first();
+            abort_unless($source, 404);
+            if ($source->reconciled_at !== null) {
+                return;
+            }
+
+            $this->counts->assertShortageCountCurrent($session);
+            $changed = $query->whereNull('reconciled_at')->update(['reconciled_at' => now()]);
+            if ($changed === 1) {
+                DB::table('inventory_shortage_cursors')->where('id', $cursor->id)->update(['result' => 'reconciled', 'updated_at' => now()]);
+                $this->audit->record('picking_shortage_count_reconciled', 'stock_inventory', 'Administración concilió el faltante de picking.',
+                    auditable: $session, user: $actor, clientId: $session->client_id,
+                    newValues: ['reference' => $cursor->reference, 'reason' => $reason]);
+            }
+        }, 5);
     }
 
     private function create(object $shortage): bool

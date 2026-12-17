@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\StockInventorySchedule;
 use App\Models\StockInventorySession;
+use App\Services\Stock\BlindStockCount;
 use App\Services\Stock\PickingShortageCounts;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +34,7 @@ class PickingShortageCountsTest extends TestCase
                 $table->unsignedBigInteger($name)->nullable();
             }
             $table->unsignedInteger('missing_units');
+            $table->timestamp('reconciled_at')->nullable();
         });
         $row = $fixture['scope'];
         DB::table('guided_picking_shortages')->insert([
@@ -54,5 +56,16 @@ class PickingShortageCountsTest extends TestCase
         $this->assertSame('PICK-SHORT-1', $session->scope_filters['shortage_reference']);
         $this->assertDatabaseMissing('inventory_shortage_cursors', ['reference' => 'PICK-SHORT-2']);
         $this->assertSame(137, $fixture['batch']->fresh()->quantity_units);
+        $route = route('stock.counts.reconcile-shortage', $session);
+        $this->actingAs($fixture['counter'])->post($route, ['reason' => 'Conciliación'])->assertForbidden();
+        $this->actingAs($fixture['admin'])->post($route, ['reason' => 'Conciliación'])->assertSessionHasErrors('count');
+        app(BlindStockCount::class)->read($fixture['counter'], $session, $session->countLines()->sole(), Fixture::reading(1, 137));
+        $this->assertNull(DB::table('guided_picking_shortages')->where('reference', 'PICK-SHORT-1')->value('reconciled_at'));
+        $this->post($route, ['reason' => 'Conciliación autorizada'])->assertSessionHas('status');
+        $this->assertNotNull(DB::table('guided_picking_shortages')->where('reference', 'PICK-SHORT-1')->value('reconciled_at'));
+        $this->post($route, ['reason' => 'Reintento'])->assertSessionHas('status');
+        $this->assertDatabaseCount('inventory_shortage_cursors', 1);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'picking_shortage_count_reconciled')->count());
+        $this->assertNull(DB::table('guided_picking_shortages')->where('reference', 'PICK-SHORT-2')->value('reconciled_at'));
     }
 }

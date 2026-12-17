@@ -78,6 +78,11 @@ final class ReceiptQuarantine
                     $this->invalid('quantity', 'Separa la mercancía dañada en su propia línea y registra la cantidad completa de esa línea.');
                 }
 
+                if ($linkedPrivatePath !== null) {
+                    $returnLine = $receipt->returnLine()->first();
+                    abort_unless($returnLine && $returnLine->evidence_path === $linkedPrivatePath
+                        && hash_equals($returnLine->evidence_hash, $hash), 409, 'La evidencia debe pertenecer a la inspección de la devolución.');
+                }
                 $storedPath = $linkedPrivatePath ?? $evidence->store('receipt-quarantine', 'local');
                 if ($storedPath === false) {
                     throw new RuntimeException('No se pudo guardar la evidencia privada.');
@@ -187,6 +192,9 @@ final class ReceiptQuarantine
                 $this->invalid('reason', 'La partida sigue en una zona acreditada de cuarentena. Mantén la retención y coordina un traslado autorizado antes de liberarla.');
             }
 
+            if ($returnWorkflow && $this->identities->getAfterLock($availableIdentity)->isNotEmpty()) {
+                $this->invalid('reason', 'Ya existe una partida equivalente en ese destino. Selecciona una ubicación libre para conservar la trazabilidad.');
+            }
             $before = $this->movements->snapshot($batch);
             $correlationId = $this->audit->correlationId();
             if ($relocation !== []) {

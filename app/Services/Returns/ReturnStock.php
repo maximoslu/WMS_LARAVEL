@@ -42,7 +42,8 @@ final class ReturnStock
             ->where('source_type', $dispatch->getMorphClass())->where('source_id', $dispatch->id)
             ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)->where('units_after', '>=', 0)
             ->when($lock, fn ($query) => $query->lockForUpdate())->first();
-        if (! $movement || $movement->item_id === null) {
+        if (! $movement || $movement->item_id === null || InventoryMovement::query()->where('reversal_of_id', $id)
+            ->where('movement_type', InventoryMovement::REVERSAL)->when($lock, fn ($query) => $query->lockForUpdate())->first(['id'])) {
             $this->fail('Selecciona una partida trazada de la expedición original.');
         }
 

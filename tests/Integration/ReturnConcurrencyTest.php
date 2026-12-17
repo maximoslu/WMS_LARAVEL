@@ -2,9 +2,12 @@
 
 namespace Tests\Integration;
 
+use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
+use App\Models\OperationalTaskScope;
 use App\Models\ReturnCase;
+use App\Models\User;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
@@ -21,18 +24,23 @@ class ReturnConcurrencyTest extends TestCase
         [$two, $second] = Fixture::inspected($fixture, 3);
         $firstInput = $this->input($fixture, $first->id);
         $secondInput = $this->input($fixture, $second->id);
-        $worker = $this->worker($fixture, $two, $secondInput);
+        $other = User::factory()->create(['role_id' => $fixture['admin']->role_id, 'active' => true]);
+        OperationalTaskScope::query()->create([
+            'user_id' => $other->id, 'client_id' => $fixture['client']->id, 'warehouse_id' => $fixture['warehouse']->id, 'enabled' => true,
+        ]);
+        $worker = $this->worker(array_replace($fixture, ['admin' => $other]), $two, $secondInput);
         DB::beginTransaction();
         try {
-            app(ReturnWorkflow::class)->execute($fixture['admin'], $one, 'decide', $firstInput);
+            GoodsDispatch::query()->lockForUpdate()->findOrFail($fixture['dispatch']->id);
             $this->waitForLock($worker, 'goods_dispatches');
+            app(ReturnWorkflow::class)->execute($fixture['admin'], $one, 'decide', $firstInput);
             DB::commit();
             $this->assertSame(0, $worker->wait(), $worker->getErrorOutput());
             $this->assertStringStartsWith('rejected:', $worker->getOutput());
             $this->assertSame('accepted', $first->fresh()->state);
             $this->assertSame('inspected', $second->fresh()->state);
             $this->assertSame(1, GoodsReceipt::where('client_id', $fixture['client']->id)->count());
-            $this->assertSame(6, InventoryMovement::where('client_id', $fixture['client']->id)->where('movement_type', InventoryMovement::RECEIPT)->sum('units_delta'));
+            $this->assertSame(6, (int) InventoryMovement::where('client_id', $fixture['client']->id)->where('movement_type', InventoryMovement::RECEIPT)->sum('units_delta'));
         } finally {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();
@@ -101,6 +109,10 @@ class ReturnConcurrencyTest extends TestCase
             );
         } while ((int) $wait->total === 0 && $worker->isRunning() && microtime(true) < $deadline);
 
-        $this->assertGreaterThan(0, (int) $wait->total, $worker->getErrorOutput());
+        $blockedTables = DB::select(
+            'select distinct l.OBJECT_NAME from performance_schema.data_lock_waits w join performance_schema.data_locks l
+             on l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID and l.ENGINE = w.ENGINE where l.OBJECT_SCHEMA = database()'
+        );
+        $this->assertGreaterThan(0, (int) $wait->total, $worker->getOutput().$worker->getErrorOutput().json_encode($blockedTables));
     }
 }

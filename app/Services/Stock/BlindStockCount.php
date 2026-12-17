@@ -280,6 +280,27 @@ class BlindStockCount
         }, 5);
     }
 
+    public function assertShortageCountCurrent(StockInventorySession $session): void
+    {
+        $lines = $session->countLines()->orderBy('id')->lockForUpdate()->get();
+        if ($session->isInProgress() || $lines->isEmpty()) {
+            $this->fail('Completa el recuento antes de conciliar el faltante.');
+        }
+        foreach ($lines as $line) {
+            $batch = $this->lockBatch($line);
+            $stock = $batch ? $this->lockedSnapshot($batch) : null;
+            $matched = $line->state === 'matched' && $stock && $stock['signature'] === $line->stock_signature;
+            $adjusted = $line->state === 'adjusted' && $stock && $stock['latest_movement_id'] === $line->movement_id
+                && $stock['location']?->active && $stock['location']->id === $line->identity['location_id']
+                && $stock['location']->warehouse_id === $session->scope_filters['warehouse_id']
+                && $batch->active && $batch->item_id === $session->scope_filters['shortage_item_id'] && $batch->lot === $line->identity['lot']
+                && $batch->quantity_units === $line->readings()->where('version', $line->version)->where('round', 2)->lockForUpdate()->first()?->physical_units;
+            if (! $matched && ! $adjusted) {
+                $this->fail('La conciliación requiere un recuento vigente y todas sus líneas cuadradas o ajustadas.');
+            }
+        }
+    }
+
     private function adjust(User $actor, StockInventorySession $session, StockInventoryCountLine $line, StockPallet $batch, array $stock, int $physical, string $reason): InventoryMovement
     {
         $wholePallets = $batch->units_per_pallet > 0 && $batch->peaks_count === 0
@@ -334,6 +355,7 @@ class BlindStockCount
 
         return [
             'location' => $location,
+            'latest_movement_id' => $movement?->id,
             'units' => $units,
             'signature' => hash('sha256', json_encode([
                 StockBatchIdentity::fromStockPallet($batch)->hash(), $batch->active, $batch->pallet_code,

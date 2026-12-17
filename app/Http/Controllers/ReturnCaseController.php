@@ -91,7 +91,9 @@ final class ReturnCaseController extends Controller
         $case = $returnCase->load(['client', 'warehouse', 'dispatch.merchandiseRequest', 'lines.inspector', 'lines.receipt.quarantineCases', 'events.user']);
         $movements = $case->dispatch ? InventoryMovement::query()->where('client_id', $case->client_id)
             ->where('source_type', $case->dispatch->getMorphClass())->where('source_id', $case->dispatch->id)
-            ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)->where('units_after', '>=', 0)->whereNotNull('item_id')->orderBy('id')->get() : collect();
+            ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)->where('units_after', '>=', 0)->whereNotNull('item_id')
+            ->whereNotIn('id', InventoryMovement::query()->select('reversal_of_id')->whereNotNull('reversal_of_id')
+                ->where('movement_type', InventoryMovement::REVERSAL))->orderBy('id')->get() : collect();
 
         return view('returns.show', [
             'case' => $case, 'movements' => $movements,

@@ -68,3 +68,21 @@ El recorrido de devolución registra solicitud, autorización, llegada, contenid
 > DEC-001. Retoma el checkout aislado del Hilo 5 tras cotejar su origen, cambios ajenos, base y punta remota, GitHub y Forge.
 >
 > DEC-002. Lee este punto y conserva los resultados de la suite y carreras. Publica el siguiente control y registra capturas y contratos sin integrar ni desplegar. Primera acción exacta. Revisar storage/logs/u07-returns-suite.log en TRABAJO o repetir los focos de ReturnWorkflowTest, PickingShortageCountsTest y ReturnConcurrencyTest en el laboratorio autorizado si ese log no está disponible.
+
+
+### Recorrido de calidad y logística inversa
+
+- **U07.3.** El panel de calidad reúne las devoluciones pendientes y los registros de cuarentena de entradas. La inspección registra responsable, defecto, clasificación y foto o PDF privado. Los rechazos o mermas se justifican. Una partida en reprocesado admite una nueva inspección antes de su liberación.
+- **U07.4.** Solicitud avisada con expedición y autorización, o llegada sin aviso. Se registra propietario desconocido en custodia, se identifica después y se vinculan las partidas al movimiento físico de salida. El expediente conserva contenido esperado, recibido, faltante y exceso.
+- **U07.5.** Recepción física e inspección no mueven existencias. La aceptación valida lote, caducidad, series, artículo y destino. El albarán de entrada y la cuarentena nativos anotan el stock y el libro de movimientos. La liberación retira el bloqueo sin sumar de nuevo. El rechazo inicial queda fuera de stock. La retirada de una partida ya retenida registra un único ajuste negativo y conserva evidencia. Una expedición con devoluciones contabilizadas exige conciliación antes de rectificar.
+- **U07.6.** El expediente mantiene responsables, actuaciones e incidencias hasta el cierre, conserva enlaces a pedido y documentos y admite comunicaciones internas o visibles al cliente. Si se exige decisión del titular, Administración registra su respuesta antes de reincorporar. La interfaz de consulta para Hilo 6 es `App\Services\Returns\ClientReturns::list(User $actor, int $perPage = 20)` y `detail(User $actor, string $publicId)`. `detail` publica únicamente las líneas y comunicaciones autorizadas del cliente autenticado. Alta de solicitudes en esta versión desde el WMS interno.
+
+**Conciliación en Chrome.** Expedición ficticia SAL-000001, pedido SOL-000001, devolución DEV-1. Expedidas 8, esperadas 4, recibidas 3 y faltante 1 documentado. Antes de decidir había 4 en stock y ningún movimiento de retorno. Tras aceptación y cierre quedaron 7. El libro contiene −8 de expedición y +3 del único albarán de retorno DEV-1-1.
+
+- [Solicitud](evidencias/u07-devoluciones-hilo5/01-solicitud.jpg)
+- [Panel de inspecciones](evidencias/u07-devoluciones-hilo5/02-panel-calidad.jpg)
+- [Recepción pendiente de inspección](evidencias/u07-devoluciones-hilo5/03-inspeccion-pendiente.jpg)
+- [Comparación y decisión](evidencias/u07-devoluciones-hilo5/04-diferencia-y-decision.jpg)
+- [Expediente resuelto](evidencias/u07-devoluciones-hilo5/05-expediente-resuelto.jpg)
+
+**Faltantes automáticos coordinados con Hilo 1.** La fuente publicada es `guided_picking_shortages` en `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. El comando `wms:inventory-counts:picking-shortages` conserva la referencia estable y crea un recuento único para partida, artículo y ubicación verificados. Usa la pareja inequívoca de operarios de las reglas activas del mismo cliente, nave y zona. El faltante sin ubicación sigue pendiente. Hilo 1 acreditó en MySQL que el consumidor `6f024eb` creó un recuento para PICK-SHORT-4, cero al repetir, y conservó 141 unidades y cero movimientos. Administración puede marcar `reconciled_at` desde el recuento cerrado con motivo, lectura vigente y todas las líneas cuadradas o ajustadas. La repetición de la autorización conserva un único acuse y una sola auditoría. El cruce del acuse contra la fuente real sigue pendiente de confirmación conjunta.

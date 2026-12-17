@@ -11,12 +11,14 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\ReturnFixture as Fixture;
 use Tests\TestCase;
 
@@ -44,7 +46,7 @@ class ReturnWorkflowTest extends TestCase
         $approval = $fields + ['outcome' => 'accept', 'location_id' => $f['destination']->id];
         $this->actingAs($f['admin'])->post(route('returns.act', [$case, 'decide']), Fixture::key() + $approval + ['reason' => 'Captura previa'])->assertConflict();
         $this->action($case, 'inspect', $f['operator'], $fields + ['classification' => 'conforming', 'lot' => 'LOTE-DEV']);
-        $this->assertSame(4, StockPallet::sum('quantity_units'));
+        $this->assertSame(4, (int) StockPallet::sum('quantity_units'));
         $this->assertSame(0, GoodsReceipt::count());
         $this->actingAs($f['operator'])->post(route('returns.act', [$case, 'decide']), Fixture::key() + $approval + ['reason' => 'Sin firma'])->assertForbidden();
         $this->actingAs($f['admin'])->post(route('returns.act', [$case, 'decide']), Fixture::key() + $approval + ['reason' => 'Falta conformidad'])->assertSessionHasErrors('return');
@@ -53,7 +55,7 @@ class ReturnWorkflowTest extends TestCase
         $this->action($case, 'decide', $f['admin'], $key + $approval);
         $this->action($case, 'decide', $f['admin'], $key + $approval);
         $this->assertSame(1, GoodsReceipt::count());
-        $this->assertSame(7, StockPallet::sum('quantity_units'));
+        $this->assertSame(7, (int) StockPallet::sum('quantity_units'));
         $this->assertSame(3, InventoryMovement::query()->where('movement_type', InventoryMovement::RECEIPT)->sole()->units_delta);
         $this->assertSame('accepted', $line->fresh()->state);
         $this->action($case, 'communicate', $f['admin'], ['visibility' => 'internal', 'reason' => 'Nota reservada']);
@@ -102,7 +104,7 @@ class ReturnWorkflowTest extends TestCase
         $this->action($case, 'decide', $f['admin'], $fields + ['outcome' => 'reject']);
         $this->action($case, 'close', $f['admin']);
         $this->assertSame('closed', $case->fresh()->state);
-        $this->assertSame(4, StockPallet::sum('quantity_units'));
+        $this->assertSame(4, (int) StockPallet::sum('quantity_units'));
         $this->assertSame(0, GoodsReceipt::count());
     }
 
@@ -135,10 +137,32 @@ class ReturnWorkflowTest extends TestCase
         $this->assertSame(ReceiptQuarantineCase::RELEASED, $hold->fresh()->status);
         $this->assertSame(StockPallet::STATUS_AVAILABLE, $batch->fresh()->status);
         $this->assertSame($f['destination']->id, $batch->fresh()->location_id);
-        $this->assertSame(1, StockPallet::sum('quantity_units'));
+        $this->assertSame(1, (int) StockPallet::sum('quantity_units'));
         $this->assertSame(['SER-1'], $batch->fresh()->serialNumbers());
         $this->assertSame(1, InventoryMovement::query()->where('movement_type', InventoryMovement::RECEIPT)->count());
-        $this->assertSame(0, InventoryMovement::query()->whereIn('movement_type', [InventoryMovement::UNBLOCK, InventoryMovement::TRANSFER])->sum('units_delta'));
+        $this->assertSame(0, (int) InventoryMovement::query()->whereIn('movement_type', [InventoryMovement::UNBLOCK, InventoryMovement::TRANSFER])->sum('units_delta'));
+    }
+
+    public function test_rejecting_held_stock_records_one_removal_and_retains_the_inspection(): void
+    {
+        Storage::fake('local');
+        $f = Fixture::make();
+        [$case, $line] = Fixture::inspected($f, 2);
+        $fields = ['line_id' => $line->id];
+        $this->action($case, 'inspect', $f['operator'], $fields + [
+            'lot' => 'LOTE-DEV', 'classification' => 'discard',
+            'evidence' => UploadedFile::fake()->createWithContent('merma.pdf', "%PDF-1.4\n% inspección"),
+        ]);
+        $this->action($case, 'decide', $f['admin'], $fields + ['outcome' => 'hold', 'location_id' => $f['location']->id]);
+        $this->assertSame(6, (int) StockPallet::sum('quantity_units'));
+        $key = Fixture::key();
+        $this->action($case, 'decide', $f['admin'], $key + $fields + ['outcome' => 'reject']);
+        $this->action($case, 'decide', $f['admin'], $key + $fields + ['outcome' => 'reject']);
+        $this->assertSame(4, (int) StockPallet::sum('quantity_units'));
+        $this->assertSame('rejected', $line->fresh()->state);
+        $this->assertSame(ReceiptQuarantineCase::REJECTED, ReceiptQuarantineCase::query()->sole()->status);
+        $this->assertSame(-2, InventoryMovement::where('source', 'return_quarantine_rejection')->sole()->units_delta);
+        $this->get(route('goods-receipts.show', $line->fresh()->goods_receipt_id))->assertOk()->assertSee('Rechazada y retirada');
     }
 
     public function test_a_second_return_cannot_exceed_the_shipped_quantity(): void
@@ -152,7 +176,15 @@ class ReturnWorkflowTest extends TestCase
             ->assertSessionHasErrors('return');
         $this->assertSame(1, GoodsReceipt::count());
         $this->assertSame('inspected', $over->fresh()->state);
-        $this->assertSame(10, StockPallet::sum('quantity_units'));
+        $this->assertSame(10, (int) StockPallet::sum('quantity_units'));
+        $superadmin = User::factory()->withRole(Role::query()->where('slug', Role::SUPERADMIN)->sole())->create();
+        try {
+            app(GoodsDispatchWorkflowService::class)->confirmLoading($f['dispatch'], [], $superadmin);
+            $this->fail('La rectificación posterior permitiría devolver dos veces el mismo stock.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('devoluciones contabilizadas', $exception->validator->errors()->first());
+        }
+        $this->assertSame(10, (int) StockPallet::sum('quantity_units'));
     }
 
     private function action(ReturnCase $case, string $action, User $actor, array $data = []): void

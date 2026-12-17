@@ -12,6 +12,7 @@ use App\Models\StockInventorySession;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Stock\BlindStockCount;
+use App\Services\Stock\PickingShortageCounts;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -92,6 +93,14 @@ class StockInventoryCountController extends Controller
             'operators' => $this->operators(),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
+    }
+
+    public function reconcileShortage(Request $request, StockInventorySession $inventoryCount, PickingShortageCounts $shortages): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+        $shortages->reconcile($request->user(), $inventoryCount, $data['reason']);
+
+        return back()->with('status', 'Faltante de picking conciliado.');
     }
 
     public function decide(Request $request, StockInventorySession $inventoryCount, StockInventoryCountLine $countLine, BlindStockCount $counts): RedirectResponse

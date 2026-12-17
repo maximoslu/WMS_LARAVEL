@@ -342,6 +342,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/clasificacion', [StockInventoryCountController::class, 'classify'])->name('classify');
             Route::get('/{inventoryCount}', [StockInventoryCountController::class, 'show'])->whereNumber('inventoryCount')->name('show');
             Route::patch('/{inventoryCount}/asignacion', [StockInventoryCountController::class, 'assign'])->whereNumber('inventoryCount')->name('assign');
+            Route::post('/{inventoryCount}/conciliar-faltante', [StockInventoryCountController::class, 'reconcileShortage'])
+                ->whereNumber('inventoryCount')->name('reconcile-shortage');
             Route::post('/{inventoryCount}/lineas/{countLine}', [StockInventoryCountController::class, 'decide'])
                 ->whereNumber(['inventoryCount', 'countLine'])->name('decide');
         });
