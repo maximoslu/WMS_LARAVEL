@@ -7,9 +7,11 @@ use App\Models\ReturnCase;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Returns\ReturnWorkflow;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\ReturnFixture;
 use Tests\TestCase;
 
 final class ClientPortalReturnsTest extends TestCase
@@ -50,6 +52,34 @@ final class ClientPortalReturnsTest extends TestCase
         $this->actingAs($litoral)->get(route('client-portal.returns.index'))->assertOk()
             ->assertSee('DEV-LITORAL')->assertDontSee('DEV-ATLAS');
         $this->get(route('client-portal.returns.show', $own->public_id))->assertNotFound();
+    }
+
+    public function test_customer_requests_a_return_through_the_hilo5_contract_and_sees_the_staff_decision(): void
+    {
+        $this->withoutVite();
+        $fixture = ReturnFixture::make();
+        $other = User::factory()->withRole(Role::whereSlug(Role::CLIENTE)->firstOrFail())->for(Client::factory())->create();
+        $dispatch = $fixture['dispatch']->id;
+        $picker = route('client-portal.return-request.create', ['dispatch_id' => $dispatch]);
+        $this->actingAs($other)->get($picker)->assertNotFound();
+        $this->actingAs($fixture['customer'])->get($picker)->assertOk()->assertSee('RET-DEMO-01');
+        $data = ReturnFixture::key() + [
+            'dispatch_id' => $dispatch, 'reason' => 'Embalaje deteriorado', 'external_reference' => 'PORTAL-DEV-082',
+            'lines' => [['movement_id' => $fixture['original']->id, 'quantity' => 3]],
+        ];
+        $this->post(route('client-portal.return-request.store'), $data)->assertRedirect();
+        $case = ReturnCase::query()->sole();
+        $detail = route('client-portal.returns.show', $case->public_id);
+        $this->post(route('client-portal.return-request.store'), $data)->assertRedirect($detail);
+        $this->post(route('client-portal.return-request.store'), array_replace($data, ['reason' => 'Otra descripción']))->assertConflict();
+        $this->assertSame('requested', $case->state);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->get($detail)->assertOk()->assertSee('Solicitada')->assertSee('Embalaje deteriorado');
+        app(ReturnWorkflow::class)->execute(
+            $fixture['admin'], $case, 'authorize', ReturnFixture::key() + ['reason' => 'Inspección autorizada'],
+        );
+        $this->get($detail)->assertOk()->assertSee('Autorizada');
+        $this->actingAs($other)->get($detail)->assertNotFound();
     }
 
     private function returned(?int $client, int $warehouse, string $reference): ReturnCase

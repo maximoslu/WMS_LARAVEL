@@ -11,6 +11,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -146,6 +147,21 @@ final class PortalClosureTest extends TestCase
         $this->assertNull($atlas->fresh()->two_factor_secret);
         $this->post(route('logout'))->assertRedirect(route('login'));
         $this->post(route('login.store'), $credentials)->assertRedirect(route('dashboard'));
+    }
+
+    public function test_future_modules_appear_only_when_installed_enabled_and_authorized(): void
+    {
+        $atlas = $this->actor();
+        $litoral = $this->actor();
+        Gate::define('demo-portal-module', fn (User $actor): bool => $actor->id === $atlas->id);
+        config()->set('wms.portal_extensions', [
+            ['enabled' => true, 'label' => 'Ampliación autorizada', 'route' => 'client-portal.activity.index', 'ability' => 'demo-portal-module'],
+            ['enabled' => false, 'label' => 'Ampliación deshabilitada', 'route' => 'client-portal.activity.index', 'ability' => 'demo-portal-module'],
+            ['enabled' => true, 'label' => 'Ampliación futura', 'route' => 'routes.future.unpublished', 'ability' => 'demo-portal-module'],
+        ]);
+        $this->actingAs($atlas)->get(route('dashboard'))->assertOk()
+            ->assertSee('Ampliación autorizada')->assertDontSee('Ampliación deshabilitada')->assertDontSee('Ampliación futura');
+        $this->actingAs($litoral)->get(route('dashboard'))->assertOk()->assertDontSee('Ampliación autorizada');
     }
 
     private function actor(string $role = Role::CLIENTE): User

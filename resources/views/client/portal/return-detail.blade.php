@@ -8,6 +8,7 @@
         <a class="portal-row-action" href="{{ route('client-portal.returns.index') }}">← Devoluciones</a>
         <section class="portal-panel">
             <h1>{{ $case['reference'] }}</h1>
+            @if(session('status')) <p role="status">{{ session('status') }}</p> @endif
             <p><span class="portal-status">{{ $case['state_label'] }}</span></p>
             @if ($case['order']) <p>Pedido {{ $case['order'] }}</p> @endif
             @if ($case['expedition']) <p>Expedición {{ $case['expedition'] }}</p> @endif

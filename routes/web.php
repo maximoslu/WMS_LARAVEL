@@ -292,6 +292,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
         Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
         Route::get('/devoluciones', [ClientPortalReturnsController::class, 'index'])->name('returns.index');
+        Route::get('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'create'])->name('return-request.create');
+        Route::post('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'store'])->middleware('throttle:10,1')->name('return-request.store');
         Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
         Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
         Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');

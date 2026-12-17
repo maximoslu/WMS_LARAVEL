@@ -57,6 +57,12 @@
                     <strong>{{ $portal['arrivalCount'] }}</strong>
                     <small>{{ $portal['arrivalPeriod'] }} · Citas confirmadas</small>
                 </a>
+                <a class="portal-metric" href="{{ route('client-portal.returns.index') }}">
+                    <span class="portal-icon"><x-module-icon name="receipts" /></span>
+                    <span class="portal-metric-label">Devoluciones pendientes</span>
+                    <strong>{{ $portal['pendingReturns'] }}</strong>
+                    <small>Solicitadas, autorizadas o en inspección</small>
+                </a>
                 <a class="portal-metric" href="#portal-incidents">
                     <span class="portal-icon portal-icon--amber"><x-module-icon name="notifications" /></span>
                     <span class="portal-metric-label">Incidencias en entradas</span>
@@ -161,6 +167,14 @@
                 <a href="{{ route('client-portal.activity.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Informes y servicio <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.returns.index') }}"><span class="portal-icon"><x-module-icon name="receipts" /></span> Devoluciones <span aria-hidden="true">→</span></a>
             </div>
+
+            @if ($portal['extensions'] !== [])
+                <div class="portal-links">
+                    @foreach ($portal['extensions'] as $module)
+                        <a href="{{ route($module['route']) }}">{{ $module['label'] }} <span aria-hidden="true">→</span></a>
+                    @endforeach
+                </div>
+            @endif
 
             <details class="portal-panel portal-today">
                 <summary>Indicadores operativos de Hoy</summary>

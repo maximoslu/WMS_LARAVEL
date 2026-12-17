@@ -68,6 +68,9 @@ return [
         ],
     ],
 
+    // U09/U10: módulos con enabled, label, route y una autorización comprobada en servidor.
+    'portal_extensions' => [],
+
     'navigation_sections' => [
         [
             'key' => 'today',
