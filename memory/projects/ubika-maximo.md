@@ -535,3 +535,8 @@ Administración / TRABAJO. Base de trabajo `16a0124` y procedimiento Hilo 1 `266
 ## 17/12/2026 · Preparación para el contrato de reposición U05.5 · HILO 2
 
 Base `d085d5f`. La matriz de Hilo 1 `6d28e41` fija seis matrículas, dos turnos, cuatro reposiciones, cinco ubicaciones y una desconexión. A la espera del contrato funcional definitivo para cambiar el escritor y versionar las pruebas. Retirada técnica como mecanismo independiente. Desde CASA, aplicar DEC-001/002/003 y recuperar el contrato exacto antes de tocar código. [Control de preparación](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-reposición-y-retirada--hilo-2).
+
+
+## 17/12/2026 · U05.5 · Candidata de reposición validada · HILO 2
+
+Administración / TRABAJO. Código `3513e7a`, rama conjunta, contrato de Hilo 1 `382004f`. Compromiso exclusivo de cupo y matrícula, confirmación y reconciliación por el escritor protegido, enlace RECEIPT → TRANSFER → tarea. Caso 60 → 50 ubicadas y 10 en custodia, seis RECEIPT y nueve TRANSFER. Candidata de laboratorio, retiro técnico separado. Desde CASA aplicar DEC-001/002/003, cotejar el main administrativo después de la ventana Hilo 3 y preparar el relevo físico con PDA. Main `5f85a0a`, Forge `85939083`, avance 29/91. [Registro y evidencia](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#reposición-validada-en-laboratorio--17122026-0822-madrid).
