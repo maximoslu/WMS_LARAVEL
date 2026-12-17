@@ -59,7 +59,7 @@ final class LogisticsBilling
 
             $id = DB::table('billing_rates')->insertGetId($rate + $key + ['created_by' => $actor->id, 'created_at' => now()]);
             $this->audit->record('billing.rate_added', 'daily_operations', 'Versión de tarifa logística registrada.',
-                auditable: $client, user: $actor, newValues: $rate + $key, metadata: ['rate_id' => $id]);
+                auditable: $client, user: $actor, clientId: $client->id, newValues: $rate + $key, metadata: ['rate_id' => $id]);
         }, 3);
     }
 
@@ -97,7 +97,7 @@ final class LogisticsBilling
                 'created_by' => $actor->id, 'created_at' => now(),
             ]);
             $this->audit->record('billing.extra_added', 'daily_operations', 'Servicio adicional validado por Administración.',
-                auditable: $client, user: $actor, metadata: ['operation_id' => $id, 'reference' => $data['reference'], 'source' => $key]);
+                auditable: $client, user: $actor, clientId: $client->id, metadata: ['operation_id' => $id, 'reference' => $data['reference'], 'source' => $key]);
         }, 3);
     }
 
@@ -184,7 +184,7 @@ final class LogisticsBilling
                 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'reviewed_at' => now(), 'reviewed_by' => $actor->id, 'review_note' => $note,
             ]);
             $this->audit->record('billing.period_closed', 'daily_operations', 'Preliquidación mensual revisada y consolidada.',
-                auditable: $client, user: $actor, metadata: ['period_id' => $period->id, 'month' => $month, 'total_cents' => $snapshot['total'], 'note' => $note]);
+                auditable: $client, user: $actor, clientId: $client->id, metadata: ['period_id' => $period->id, 'month' => $month, 'total_cents' => $snapshot['total'], 'note' => $note]);
         }, 3);
     }
 

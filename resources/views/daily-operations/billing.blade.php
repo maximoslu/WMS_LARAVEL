@@ -80,6 +80,30 @@
             @endif
         </section>
 
+        @if ($period['rows'] !== [])
+            <section class="surface-card">
+                <h2>Importes por servicio</h2>
+                <div class="bill-scroller" tabindex="0" role="region" aria-label="Resumen por servicio">
+                    <table class="bill-table">
+                        <thead><tr><th>Servicio</th><th>Medido</th><th>Facturable</th><th class="money">Subtotal</th></tr></thead>
+                        <tbody>
+                        @foreach (collect($period['rows'])->groupBy(['service', 'unit']) as $serviceName => $serviceRows)
+                            @foreach ($serviceRows as $unit => $rows)
+                                <tr><td><strong>{{ $serviceName }}</strong><small>{{ $units[$unit] }}</small></td>
+                                    <td>{{ BillingAmounts::format($rows->sum('measured'), 3) }}</td>
+                                    <td>{{ BillingAmounts::format($rows->sum('quantity'), 3) }}</td>
+                                    <td class="money">{{ BillingAmounts::format($rows->sum('cents'), 2) }} €
+                                        @if($pending = $rows->whereNotNull('issue')->count())<small>{{ $pending }} pendientes</small>@endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
+
         <section class="surface-card">
             <h2>Detalle conciliable</h2>
             <div class="bill-scroller" tabindex="0" role="region" aria-label="Detalle de actividad facturable">

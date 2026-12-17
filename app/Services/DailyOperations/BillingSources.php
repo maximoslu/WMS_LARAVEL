@@ -32,16 +32,15 @@ final class BillingSources
     public function operations(int $client, string $month): iterable
     {
         $end = Carbon::parse($month)->addMonth()->toDateString();
-        $period = [$month, Carbon::parse($end)->subDay()->toDateString()];
         foreach (GoodsReceipt::query()->where('client_id', $client)->where('status', GoodsReceipt::STATUS_CONFIRMED)
-            ->whereBetween('received_at', $period)->with('lines')->lazyById() as $receipt) {
+            ->where('received_at', '>=', $month)->where('received_at', '<', $end)->with('lines')->lazyById() as $receipt) {
             yield ['receipt', 'receipt:'.$receipt->id, $receipt->received_at->toDateString(), $receipt->receipt_number, [
                 'pallet' => $this->daily->receiptLogisticUnits($receipt),
                 'unit' => (int) $receipt->lines->sum('quantity_units'), 'movement' => 1,
             ]];
         }
 
-        $days = DailyOperationDay::query()->where('client_id', $client)->whereBetween('operation_date', $period)
+        $days = DailyOperationDay::query()->where('client_id', $client)->where('operation_date', '>=', $month)->where('operation_date', '<', $end)
             ->with(['lines' => fn ($query) => $query->where('source_type', DailyOperationLine::SOURCE_STOCK_SNAPSHOT)
                 ->where('section', DailyOperationLine::SECTION_ALMACENAJE)])->get();
         $recalculated = AuditLog::query()->where('client_id', $client)->where('event', 'daily_operation_recalculated')

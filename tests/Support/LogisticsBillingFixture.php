@@ -38,8 +38,8 @@ final class LogisticsBillingFixture
                     'LOTE-NUEVO' => 5, null => 0, default => $line->planned_units,
                 };
                 $picking->confirm($task, $steps->get($line->operational_task_step_id), array_filter([
-                    'article' => $plan['sku'], 'location' => $plan['location'], 'lot' => $plan['lot'],
-                    'logistic_unit' => $plan['logistic_unit'],
+                    'article' => $plan['sku'], 'location' => $plan['location'] ?? null, 'lot' => $plan['lot'] ?? null,
+                    'logistic_unit' => $plan['logistic_unit'] ?? null,
                 ]) + ['quantity_units' => $qty, 'shortage' => $qty < $line->planned_units ? 'Faltante de ensayo' : null]);
             }
             $handoff = $picking->finish($task, (string) Str::uuid());
