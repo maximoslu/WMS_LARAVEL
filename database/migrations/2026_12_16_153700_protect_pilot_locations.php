@@ -71,12 +71,16 @@ return new class extends Migration
         return 'pilot_'.$table.'_'.strtolower($event);
     }
 
-    private function rules(bool $mysql): array
+    public function rules(bool $mysql, bool $retirement = false): array
     {
         $connectionId = $mysql ? 'CONNECTION_ID()' : '0';
         $same = $mysql ? '<=>' : 'IS';
         $fixed = array_diff(Schema::getColumnListing('stock_pallets'), ['location_id', 'location_text', 'updated_at']);
         $unchanged = implode(' AND ', array_map(fn (string $column): string => "OLD.$column $same NEW.$column", $fixed));
+        $guards = $retirement ? 'pilot_location_write_guards' : 'pilot_protected_locations';
+        $active = $retirement ? 'pilot_active_locations' : 'pilot_protected_locations';
+        $activePermit = $retirement ? "AND EXISTS (SELECT 1 FROM $active pa WHERE pa.location_id = g.destination_location_id)
+            AND (g.origin_location_id IS NULL OR EXISTS (SELECT 1 FROM $active pa WHERE pa.location_id = g.origin_location_id))" : '';
         $held = fn (string $ids): string => "EXISTS (SELECT 1 FROM pilot_guided_moves h
             WHERE h.stock_pallet_id IN ($ids) AND h.waiting_location_id IS NOT NULL AND h.inventory_movement_id IS NULL)";
         $permittedMove = "EXISTS (SELECT 1 FROM pilot_guided_moves g JOIN locations d ON d.id = g.destination_location_id
@@ -84,7 +88,7 @@ return new class extends Migration
                 (g.waiting_location_id IS NULL AND g.origin_location_id = OLD.location_id)
                 OR (g.origin_location_id IS NULL AND g.waiting_location_id = OLD.location_id
                     AND EXISTS (SELECT 1 FROM pilot_replenishment_routes r
-                        JOIN pilot_protected_locations p ON p.location_id = r.destination_location_id
+                        JOIN $active p ON p.location_id = r.destination_location_id
                         JOIN locations w ON w.id = r.waiting_location_id
                         WHERE r.waiting_location_id = OLD.location_id AND r.destination_location_id = NEW.location_id
                         AND p.client_id = OLD.client_id AND p.warehouse_id = w.warehouse_id
@@ -92,10 +96,10 @@ return new class extends Migration
                         AND NOT EXISTS (SELECT 1 FROM pilot_protected_locations wp WHERE wp.location_id = w.id))))
             AND g.destination_location_id = NEW.location_id AND g.writer_connection = $connectionId
             AND g.inventory_movement_id IS NULL AND g.operation_key IS NOT NULL AND NEW.location_text = d.code
-            AND $unchanged)";
-        $protected = fn (string $ids): string => "EXISTS (SELECT 1 FROM pilot_protected_locations p WHERE p.location_id IN ($ids))";
+            AND $unchanged $activePermit)";
+        $protected = fn (string $ids): string => "EXISTS (SELECT 1 FROM $guards p WHERE p.location_id IN ($ids))";
         $protectedBatch = fn (string $ids): string => "(EXISTS (SELECT 1 FROM stock_pallets s
-            JOIN pilot_protected_locations p ON p.location_id = s.location_id WHERE s.id IN ($ids)) OR ".$held($ids).')';
+            JOIN $guards p ON p.location_id = s.location_id WHERE s.id IN ($ids)) OR ".$held($ids).')';
 
         // SQLite REPLACE can skip a DELETE trigger. Reject replacement of a protected existing PK at INSERT.
         $stockInsert = $protected('NEW.location_id').($mysql ? '' : ' OR '.$protectedBatch('NEW.id'));
@@ -128,7 +132,7 @@ return new class extends Migration
             'clients' => ['client_id', ['id', 'code', 'active']],
         ];
         foreach ($protectedParents as $table => [$column, $fields]) {
-            $member = "EXISTS (SELECT 1 FROM pilot_protected_locations p WHERE p.$column = OLD.id)";
+            $member = "EXISTS (SELECT 1 FROM $guards p WHERE p.$column = OLD.id)";
             $stable = implode(' AND ', array_map(fn (string $field): string => "OLD.$field $same NEW.$field", $fields));
             $rules[] = [$table, 'UPDATE', "$member AND NOT ($stable)"];
             $rules[] = [$table, 'DELETE', $member];
@@ -139,10 +143,10 @@ return new class extends Migration
         }
 
         // MySQL does not execute child triggers during foreign-key cascades.
-        $rules[] = ['items', 'DELETE', 'EXISTS (SELECT 1 FROM stock_pallets s JOIN pilot_protected_locations p
-            ON p.location_id = s.location_id WHERE s.item_id = OLD.id)'];
-        $rules[] = ['items', 'UPDATE', 'EXISTS (SELECT 1 FROM stock_pallets s JOIN pilot_protected_locations p
-            ON p.location_id = s.location_id WHERE s.item_id = OLD.id) AND NOT ('.implode(' AND ', array_map(
+        $rules[] = ['items', 'DELETE', "EXISTS (SELECT 1 FROM stock_pallets s JOIN $guards p
+            ON p.location_id = s.location_id WHERE s.item_id = OLD.id)"];
+        $rules[] = ['items', 'UPDATE', "EXISTS (SELECT 1 FROM stock_pallets s JOIN $guards p
+            ON p.location_id = s.location_id WHERE s.item_id = OLD.id) AND NOT (".implode(' AND ', array_map(
             fn (string $column): string => "OLD.$column $same NEW.$column",
             ['id', 'client_id', 'active', 'status', 'stock_category', 'catalog', 'default_location_id', 'merchandise_management_mode', 'units_per_pallet'],
         )).')'];

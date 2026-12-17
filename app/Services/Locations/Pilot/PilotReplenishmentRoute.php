@@ -25,7 +25,7 @@ final class PilotReplenishmentRoute
             && ! DB::table('pilot_protected_locations')->where('location_id', $waiting->id)
                 ->when($current, fn ($query) => $query->sharedLock())->first()
             && DB::table('pilot_replenishment_routes as route')
-                ->join('pilot_protected_locations as protected', 'protected.location_id', '=', 'route.destination_location_id')
+                ->join('pilot_active_locations as protected', 'protected.location_id', '=', 'route.destination_location_id')
                 ->where('route.waiting_location_id', $waiting->id)->where('route.destination_location_id', $destination->id)
                 ->where('protected.client_id', $client)->where('protected.warehouse_id', $warehouse)
                 ->where('protected.product_units_reconciled', true)

@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\OperationalTasks\TaskCommands;
+use App\Services\Stock\PilotRetirement;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -19,7 +20,13 @@ $input = json_decode(base64_decode($argv[1], true), true, flags: JSON_THROW_ON_E
 $actor = User::query()->findOrFail($input['user']);
 try {
     $commands = app(TaskCommands::class);
-    if (isset($input['creation'])) {
+    if (isset($input['retirement'])) {
+        $action = $input['retirement'];
+        $receipt = app(PilotRetirement::class)->execute(
+            $actor, $action['client_id'], $action['warehouse_id'], $action['action'], $action['key'], $action['data']
+        );
+        echo json_encode($receipt, JSON_THROW_ON_ERROR);
+    } elseif (isset($input['creation'])) {
         $commands->create($actor, $input['creation']);
         echo 'created';
     } else {

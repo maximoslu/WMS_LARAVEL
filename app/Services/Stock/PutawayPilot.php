@@ -71,6 +71,23 @@ final class PutawayPilot
         }, 3);
     }
 
+    public function assertClosedAndClear(int $client, int $warehouse): object
+    {
+        $closure = $this->row($client, $warehouse)->sharedLock()->first();
+        abort_unless($closure !== null, 409, 'El ámbito requiere un cierre funcional confirmado.');
+        $tasks = $this->tasks($client, $warehouse);
+        $pending = DB::table('stock_putaways')->whereNotNull('pending_replenishment_unit_id')
+            ->whereIn('operational_task_id', (clone $tasks)->select('id'));
+        abort_if($tasks->where(fn (Builder $query) => $query->where('status', '<>', OperationalTask::CLOSED)
+            ->orWhere('assignment_expires_at', '>', now()))->sharedLock()->first(['id']) !== null
+            || $this->holds($client, $warehouse)->sharedLock()->first(['operational_task_id']) !== null
+            || $pending->sharedLock()->first(['operational_task_id']) !== null
+            || $this->unresolved($client, $warehouse)->sharedLock()->first(['pilot_guided_moves.id']) !== null,
+            409, 'Quedan tareas, asignaciones o compromisos físicos de ubicación o reposición.');
+
+        return $closure;
+    }
+
     private function scope(User $user, int $client, int $warehouse, bool $lock = false): array
     {
         abort_unless($this->enabled(), 404);

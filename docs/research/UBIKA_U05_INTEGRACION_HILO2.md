@@ -179,3 +179,12 @@ Código `3513e7a74dd7edcaa2cdb426063261aa3bd22995`. Contrato funcional de [Hilo 
 > DEC-002. Fijar el SHA del nuevo contrato de Hilo 1 antes de tocar código. Publicar controles en la conjunta, actualizar informe, sesión, memoria y relevo y conservar recuperable `18a02c8` para Hilo 4.
 >
 > DEC-003. Primera acción exacta. Cotejar con el contrato la autoridad de cada transición, la composición de la evidencia y el destino de las 10 unidades. Implementar una única retirada en laboratorio y verificar recuperación y reapertura del ámbito autorizado. Mantener el piloto inactivo y dejar U06 fuera.
+
+
+### Implementación sobre el contrato definitivo · 17/12/2026 · Hilo 2
+
+Se recuperó [el checkpoint 5bfa8e3 del Hilo 1](https://github.com/maximoslu/WMS_LARAVEL/blob/5bfa8e3725035fff7e57adf59d61db4180a88496/docs/research/UBIKA_U05_5_CONTRATO_REPOSICION_Y_RETIRADA_HILO1.md#8-decisi%C3%B3n-d--especificaci%C3%B3n-definitiva-de-retirada-t%C3%A9cnica). La implementación mantiene el cierre, la retirada íntegra y la reapertura como actos auditables. Dirección se representa por el rol existente Superadmin. Almacén firma el recuento y Administración del ámbito coteja y ejecuta la ventana aprobada. El expediente demanda la lista exacta de ubicaciones, custodia, comprobantes y segunda firma tras retirar. El mismo UUID recupera el resultado registrado. Una diferencia del inventario firmado invalida el cotejo, registra incidencia y mantiene el bloqueo.
+
+La migración aditiva crea expedientes, miembros y comprobantes sin borrar ni cambiar la membresía anterior. Cada trigger de reemplazo se instala antes de retirar la generación anterior. Los predicados distinguen protección activa y bloqueo de operativa ordinaria. La transición de retirada cesa el primero y conserva el segundo. La reapertura autorizada levanta el bloqueo ordinario en un único commit para los IDs vinculados. Las restricciones ajenas y el cierre del piloto siguen vigentes.
+
+Primer ensayo SQLite de reposición y retirada, 4 pruebas y 229 aserciones. Se observó el bloqueo ordinario entre retirada y reapertura y se conservaron F en O, las 60 unidades y la reserva de C en D3. Pendientes de este control los resultados del caso añadido de recuento obsoleto y compromisos de movimiento, MySQL focal, carrera, actualización aditiva, suite, build y capturas. DEC-001/002/003. Siguiente acción exacta: verificar la nueva migración desde el esquema en `18a02c8` y completar la validación aislada sin integrar ni desplegar. Hilo 4 puede seguir usando ese SHA.

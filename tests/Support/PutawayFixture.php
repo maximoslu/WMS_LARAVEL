@@ -56,7 +56,8 @@ final class PutawayFixture
                 'pallet_count' => 1, 'pico_units' => null, 'lot' => $lot, 'serial_numbers' => $serials,
             ]);
             app(GoodsReceiptConfirmationService::class)->confirm($receipt, $admin);
-            $movement = InventoryMovement::query()->where('source_line_id', $line->id)->sole();
+            $movement = InventoryMovement::query()->where('source_line_id', $line->id)
+                ->where('movement_type', InventoryMovement::RECEIPT)->sole();
             $batch = StockPallet::query()->findOrFail($movement->stock_pallet_id);
             $unit = app(LogisticUnits::class)->issue($batch, 0, $serials, (string) Str::uuid(), $admin);
             $creation = $scope + [

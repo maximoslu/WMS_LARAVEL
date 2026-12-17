@@ -6,6 +6,7 @@ use App\Models\InventoryMovement;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
+use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskCommands;
@@ -18,6 +19,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\PutawayFixture;
 use Tests\Support\ReplenishmentFixture;
 use Tests\TestCase;
 
@@ -26,6 +28,11 @@ final class StockReplenishmentTest extends TestCase
     use RefreshDatabase;
 
     public function test_two_cycles_keep_six_receipts_and_nine_transfers_with_fifty_placed_and_ten_in_custody(): void
+    {
+        $this->closedSixtyUnitPilot();
+    }
+
+    private function closedSixtyUnitPilot(): array
     {
         config(['wms.putaway_laboratory' => true]);
         ['admin' => $admin, 'operator' => $operator, 'scope' => $scope, 'waiting' => $waiting,
@@ -106,6 +113,152 @@ final class StockReplenishmentTest extends TestCase
         $pilot->close($admin, $scope['client_id'], $scope['warehouse_id'], $key, 'Fin conciliado');
         $pilot->close($admin, $scope['client_id'], $scope['warehouse_id'], $key, 'Fin conciliado');
         $this->assertDatabaseCount('putaway_pilot_closures', 1);
+
+        return compact('admin', 'operator', 'scope', 'waiting', 'origin', 'destinations', 'units', 'reservation');
+    }
+
+    public function test_retirement_keeps_ordinary_work_blocked_until_signed_reopening_without_changing_custody(): void
+    {
+        ['admin' => $admin, 'operator' => $operator, 'scope' => $scope, 'waiting' => $waiting, 'origin' => $origin,
+            'destinations' => $destinations, 'units' => $units, 'reservation' => $reservation] = $this->closedSixtyUnitPilot();
+        $director = User::factory()->withRole(Role::query()->where('slug', Role::SUPERADMIN)->sole())->create();
+        [, , $otherOrigin, , , $other] = PutawayFixture::make('isolated-retirement.test');
+        $this->assertNotSame($origin->warehouse_id, $otherOrigin->warehouse_id);
+        $otherOrigin->refresh();
+        $memberIds = [$origin->id, ...$destinations->pluck('id')->all()];
+        $members = array_map(fn (int $id) => ['location_id' => $id, 'role' => $id === $origin->id ? 'origin' : 'destination'], $memberIds);
+        $url = route('putaway-retirement.update', array_values($scope));
+        $check = route('putaway-retirement.template', array_values($scope));
+        $history = route('putaway-retirement.show', array_values($scope));
+        $submit = function (User $actor, string $action, array $data = [], int $status = 200) use ($url) {
+            $current = DB::table('pilot_retirements')->latest('id')->first();
+
+            return $this->actingAs($actor)->postJson($url, $data + [
+                'action' => $action, 'operation_key' => (string) Str::uuid(), 'reason' => 'Decisión de laboratorio',
+                'retirement_id' => $current?->id, 'version' => $current?->version, 'part_reference' => 'LAB-FIRMA',
+            ])->assertStatus($status);
+        };
+        $submit($admin, 'request', ['scope' => [$members[0], ...$members]], 422);
+        $submit($admin, 'request', ['scope' => array_slice($members, 1)], 422);
+        $submit($admin, 'request', ['scope' => [...array_slice($members, 1), ['location_id' => $otherOrigin->id, 'role' => 'origin']]], 422);
+        $submit($admin, 'request', ['scope' => $members])->assertJsonPath('state', 'requested');
+        $submit($admin, 'reopen', status: 409);
+        $this->actingAs($admin)->get($history)->assertOk()->assertSee('Cerrado protegido');
+
+        $physical = $this->actingAs($operator)->getJson($check)->assertOk()->json('physical');
+        $physicalCount = [
+            'physical' => $physical,
+            'counted_at' => now()->toIso8601String(),
+            'custody' => [['batch_id' => $units['F']['batch']->id, 'location_id' => $origin->id,
+                'custodian' => 'Encargado ficticio de turno', 'handover' => 'F permanece en O y se recibe allí en la operativa ordinaria.']],
+        ];
+        $swapped = $physicalCount;
+        [$swapped['physical'][0]['batches'], $swapped['physical'][1]['batches']] =
+            [$swapped['physical'][1]['batches'], $swapped['physical'][0]['batches']];
+        $submit($operator, 'count', $swapped, 409);
+        $submit($operator, 'count', array_replace($physicalCount, ['custody' => []]), 422);
+        $submit($admin, 'count', $physicalCount, 403);
+        $submit($operator, 'count', $physicalCount)->assertJsonPath('state', 'counted');
+        $submit($director, 'authorize', [
+            'executor_id' => $admin->id, 'starts_at' => now()->subMinute()->toIso8601String(),
+            'ends_at' => now()->addMinute()->toIso8601String(),
+        ], 409);
+        $submit($admin, 'review')->assertJsonPath('state', 'reviewed');
+        $submit($director, 'authorize', [
+            'executor_id' => $admin->id, 'starts_at' => now()->addMinute()->toIso8601String(),
+            'ends_at' => now()->addMinutes(2)->toIso8601String(),
+        ])->assertJsonPath('state', 'prepared');
+        $submit($admin, 'retire', status: 409);
+        $this->assertWriteRejected($units['F']['batch'], ['updated_at' => now()->addSecond()]);
+        $submit($admin, 'incident')->assertJsonPath('state', 'incident');
+        $submit($director, 'recover')->assertJsonPath('state', 'cancelled');
+
+        $window = ['executor_id' => $admin->id, 'starts_at' => now()->subMinute()->toIso8601String(),
+            'ends_at' => now()->addHour()->toIso8601String()];
+        $submit($admin, 'request', ['scope' => $members]);
+        $submit($operator, 'count', $physicalCount);
+        $submit($admin, 'review');
+        $submit($director, 'authorize', $window);
+        $case = DB::table('pilot_retirements')->latest('id')->first();
+        $retire = ['operation_key' => (string) Str::uuid(), 'retirement_id' => $case->id, 'version' => $case->version,
+            'action' => 'retire', 'reason' => 'Retirada íntegra', 'part_reference' => 'ALM-ANTES'];
+        DB::beginTransaction();
+        try {
+            $this->actingAs($admin)->postJson($url, $retire)->assertOk()->assertJsonPath('state', 'retired');
+            $this->assertSame(0, DB::table('pilot_active_locations')->whereIn('location_id', $memberIds)->count());
+        } finally {
+            DB::rollBack();
+        }
+        $this->assertSame(count($memberIds), DB::table('pilot_active_locations')->whereIn('location_id', $memberIds)->count());
+        $receipt = $this->actingAs($admin)->postJson($url, $retire)->assertOk()->json();
+        $this->postJson($url, $retire)->assertOk()->assertExactJson($receipt);
+        $this->postJson($url, array_replace($retire, ['reason' => 'Otro contenido']))->assertConflict();
+        $this->getJson(route('putaway-retirement.event', [...array_values($scope), $retire['operation_key']]))
+            ->assertOk()->assertJsonPath('result.state', 'retired')->assertJsonPath('action', 'retire');
+        $this->assertSame(count($memberIds), DB::table('pilot_location_write_guards')->whereIn('location_id', $memberIds)->count());
+        $this->assertWriteRejected($units['F']['batch'], ['location_id' => $waiting->id]);
+        $submit($admin, 'reopen', status: 409);
+        $submit($admin, 'incident')->assertJsonPath('state', 'incident');
+        $submit($director, 'recover')->assertJsonPath('state', 'retired');
+        $submit($operator, 'count', array_replace($physicalCount, ['counted_at' => now()->toIso8601String()]));
+        $submit($admin, 'review');
+        $submit($director, 'authorize', $window);
+        $submit($admin, 'reopen')->assertJsonPath('state', 'reopened');
+
+        $this->actingAs($admin)->get($history)->assertOk()->assertSee('Operativa ordinaria habilitada');
+        $this->assertSame(0, DB::table('pilot_location_write_guards')->whereIn('location_id', $memberIds)->count());
+        $this->assertSame(count($memberIds), DB::table('pilot_protected_locations')->whereIn('location_id', $memberIds)->count());
+        $this->assertWriteRejected($other['batch'], ['updated_at' => now()->addSeconds(5)]);
+        $this->assertSame(1, DB::table('stock_pallets')->where('id', $units['F']['batch']->id)->update(['updated_at' => now()->addSecond()]));
+        $this->assertSame($origin->id, $units['F']['batch']->fresh()->location_id);
+        $this->assertSame(10, (int) $units['F']['batch']->fresh()->quantity_units);
+        $this->assertSame(50, (int) StockPallet::query()->whereIn('location_id', $destinations->pluck('id'))->sum('quantity_units'));
+        $this->assertSame(6, InventoryMovement::query()->where('client_id', $scope['client_id'])->where('movement_type', InventoryMovement::RECEIPT)->count());
+        $this->assertSame(9, InventoryMovement::query()->where('client_id', $scope['client_id'])->where('movement_type', InventoryMovement::TRANSFER)->count());
+        $this->assertSame(10, $reservation->fresh()->remaining_units);
+        $this->assertSame($units['C']['unit']->id, $reservation->fresh()->logistic_unit_id);
+        $this->assertSame(1, DB::table('pilot_retirement_events')->where('action', 'retire')->count());
+        $this->assertSame(1, DB::table('pilot_retirement_events')->where('action', 'reopen')->count());
+        $this->actingAs($admin)->postJson(route('operational-tasks.putaway'), [
+            'operation_key' => (string) Str::uuid(), 'movement_id' => $units['F']['movement']->id,
+            'unit_id' => $units['F']['unit']->id, 'replenishment_destination_id' => $origin->id,
+        ])->assertConflict();
+    }
+
+    public function test_retirement_rechecks_operational_commitments_and_invalidates_a_stale_signed_count(): void
+    {
+        ['admin' => $admin, 'operator' => $operator, 'scope' => $scope, 'origin' => $origin,
+            'destinations' => $destinations, 'units' => $units, 'reservation' => $reservation] = $this->closedSixtyUnitPilot();
+        $members = collect([$origin, ...$destinations])->map(fn (Location $location) => [
+            'location_id' => $location->id, 'role' => $location->is($origin) ? 'origin' : 'destination',
+        ])->all();
+        $url = route('putaway-retirement.update', array_values($scope));
+        $request = ['operation_key' => (string) Str::uuid(), 'action' => 'request', 'reason' => 'Cierre de laboratorio', 'scope' => $members];
+        $task = OperationalTask::query()->where('client_id', $scope['client_id'])->firstOrFail();
+        $task->update(['status' => OperationalTask::INCIDENT]);
+        $this->actingAs($admin)->postJson($url, $request)->assertConflict();
+        $task->update(['status' => OperationalTask::CLOSED]);
+        $intention = DB::table('pilot_guided_moves')->where('operational_task_step_id', $task->steps()->sole()->id);
+        $intention->update(['writer_connection' => 1]);
+        $this->postJson($url, $request)->assertConflict();
+        $intention->update(['writer_connection' => null]);
+        $this->assertDatabaseCount('pilot_retirements', 0);
+        $case = $this->postJson($url, $request)->assertOk()->json();
+        $physical = $this->actingAs($operator)->getJson(route('putaway-retirement.template', array_values($scope)))->assertOk()->json('physical');
+        $base = ['retirement_id' => $case['retirement_id'], 'reason' => 'Laboratorio', 'part_reference' => 'LAB-FIRMA'];
+        $count = $this->postJson($url, $base + [
+            'action' => 'count', 'version' => $case['version'], 'operation_key' => (string) Str::uuid(),
+            'counted_at' => now()->toIso8601String(), 'physical' => $physical,
+            'custody' => [['batch_id' => $units['F']['batch']->id, 'location_id' => $origin->id,
+                'custodian' => 'Responsable del turno', 'handover' => 'F permanece en su posición.']],
+        ])->assertOk()->json();
+        // A commercial change is independent of the pilot write guard and invalidates the signed snapshot.
+        $reservation->update(['remaining_units' => 9]);
+        $body = $base + ['action' => 'review', 'version' => $count['version'], 'operation_key' => (string) Str::uuid()];
+        $incident = $this->actingAs($admin)->postJson($url, $body)->assertConflict()->assertJsonPath('state', 'incident')->json();
+        $this->postJson($url, $body)->assertConflict()->assertExactJson($incident);
+        $this->assertDatabaseHas('pilot_retirements', ['id' => $case['retirement_id'], 'retired_at' => null, 'reopened_at' => null]);
+        $this->assertWriteRejected($units['F']['batch'], ['updated_at' => now()->addSecond()]);
     }
 
     public function test_ordinary_stock_remains_writable_except_the_instructed_unit_until_reconciled(): void

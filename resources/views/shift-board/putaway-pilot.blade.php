@@ -21,6 +21,7 @@
         </dl>
         @if ($closure)
             <p role="status">Piloto cerrado · {{ $closure->reason }}</p>
+            <p><a href="{{ route('putaway-retirement.show', [$clientId, $warehouse->id]) }}">Tramitar la retirada técnica</a></p>
         @elseif ($total > 0 && $open === 0 && $held === 0 && $unresolved === 0)
             <form method="POST" action="{{ route('putaway-admin.close', [$clientId, $warehouse->id]) }}" class="item-form">
                 @csrf

@@ -31,6 +31,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
+use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PutawayPilotController;
 use App\Http\Controllers\ReceiptQuarantineController;
@@ -140,6 +141,14 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
         Route::post('/tareas/{task}', [PutawayPilotController::class, 'update'])->whereNumber('task')->name('update');
         Route::get('/piloto/{client}/{warehouse}', [PutawayPilotController::class, 'overview'])->whereNumber(['client', 'warehouse'])->name('pilot');
         Route::post('/piloto/{client}/{warehouse}', [PutawayPilotController::class, 'close'])->whereNumber(['client', 'warehouse'])->name('close');
+    });
+
+Route::middleware(['auth', 'minimum.role:'.Role::ALMACEN])->prefix('gestion/ubicacion-guiada/retirada/{client}/{warehouse}')
+    ->where(['client' => '[0-9]+', 'warehouse' => '[0-9]+'])->name('putaway-retirement.')->group(function (): void {
+        Route::get('/', [PilotRetirementController::class, 'show'])->name('show');
+        Route::post('/', [PilotRetirementController::class, 'update'])->name('update');
+        Route::get('/recuento-wms', [PilotRetirementController::class, 'template'])->name('template');
+        Route::get('/comprobantes/{key}', [PilotRetirementController::class, 'event'])->whereUuid('key')->name('event');
     });
 
 Route::middleware('auth')->group(function (): void {

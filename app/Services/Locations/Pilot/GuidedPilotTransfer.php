@@ -138,7 +138,7 @@ final class GuidedPilotTransfer
             abort_if($originId === $destinationId, 409, 'El origen y el destino deben ser distintos.');
             $ids = [$originId, $destinationId];
             $locations = $this->locations->acquire($ids, $warehouseId)->keyBy('id');
-            $protected = DB::table('pilot_protected_locations')->whereIn('location_id', $ids)
+            $protected = DB::table('pilot_active_locations')->whereIn('location_id', $ids)
                 ->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
                 ->where('product_units_reconciled', true)->sharedLock()->get();
             abort_unless($locations->count() === 2, 404);

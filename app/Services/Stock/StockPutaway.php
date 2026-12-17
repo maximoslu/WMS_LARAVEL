@@ -436,7 +436,7 @@ final class StockPutaway
 
     private function protectedLocations(OperationalTask $task): Builder
     {
-        return DB::table('pilot_protected_locations')->where('client_id', $task->client_id)
+        return DB::table('pilot_active_locations')->where('client_id', $task->client_id)
             ->where('warehouse_id', $task->warehouse_id)->where('product_units_reconciled', true);
     }
 
