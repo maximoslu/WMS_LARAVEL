@@ -43,6 +43,8 @@ class StockBatchRelocationService
             ]);
         }
 
+        $stockPallet->assertOutsideReceiptQuarantine($destinationErrorKey);
+
         $destinationIdentity = $this->destinationIdentity($stockPallet, $destination);
         $collisions = $this->batchIdentities->getAfterLock($destinationIdentity)
             ->reject(fn (StockPallet $candidate): bool => (int) $candidate->id === (int) $stockPallet->id);

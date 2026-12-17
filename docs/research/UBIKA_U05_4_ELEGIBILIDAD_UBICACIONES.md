@@ -289,3 +289,8 @@ DEC-001/002/003. Se preservaron los cambios del principal. El avance oficial sig
 Administración / TRABAJO / HILO 3. Worktree aislado desde `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, rama `codex/ubika-u05-4-admin-cuarentena-hilo3` sobre la release `5ce190360c082b9284c9b22041e6e233c6327039`. Main `5f85a0a` (ancestro de la release) y Forge `85939083` verificados directamente. Candidata conjunta `16a0124` cotejada con GitHub. Principal TRABAJO `39d4212` con pendientes ajenos preservados. CASA sin verificación directa y sin relevo posterior publicado sobre este encargo. Avance formal 29/91.
 
 DEC-001. Cotejar equipo, cambios, rama, GitHub y Forge. DEC-002. Publicar controles y conservar la release previa. DEC-003. GPT-6.2 / alto. Primera acción exacta: recuperar el bloqueo de liberación de Hilo 4 y la corrección de reubicación, probar ambas sobre la release administrativa y conservar U05.5 fuera del árbol de entrega.
+
+
+### Control antes de las pruebas
+
+Portados los cuatro archivos funcionales de `7f2707e` y `97858ed`, comparados byte por byte con `16a0124`, junto con la regresión de Hilo 4 y sus ensayos de concurrencia. Única adaptación del laboratorio: esquema y puerto propios. El diff desde main solo incorpora la migración de perfiles que ya tenía `5ce1903`. La revisión ejecutará primero las regresiones, migración limpia y aditiva, dos carreras MySQL, suite Laravel y Pint. U05.5 y TI-AUTOMOTIVE quedan fuera.
