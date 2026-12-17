@@ -222,7 +222,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## Control vigente · 17/12/2026 · Segundo corte U05–U08 en laboratorio
 
-**91 tareas** · **29 cerradas formalmente (31,87 %)** · **15 construidas y validadas en laboratorio** · **5 parcialmente construidas** · **42 pendientes**. La última columna indica presencia en la candidata conjunta, incluidos los tramos parciales. Es una dimensión independiente del avance formal.
+**91 tareas** · **29 cerradas formalmente (31,87 %)** · **17 construidas y validadas en laboratorio** · **14 parcialmente construidas** · **31 pendientes**. La última columna indica presencia en la candidata conjunta, incluidos los tramos parciales. Es una dimensión independiente del avance formal.
 
 | Entrega | Cerrada formalmente | Construida y validada en laboratorio | Parcialmente construida | Pendiente | Integración conjunta |
 |---|---|---|---|---|---|
@@ -235,13 +235,15 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U06 · 7 | — | U06.1–U06.4, U06.6 | U06.5, U06.7 | — | U06.1–U06.7. U06.5 cubre etiqueta interna y U06.7 incorpora indicadores de corte y portal de entregas. Quedan conector, seguimiento y aviso al destinatario según configuración |
 | U07 · 6 | — | U07.1–U07.6 | — | — | U07.1–U07.6 con recuento, calidad y devoluciones. Pendiente aceptación operativa |
 | U08 · 6 | — | U08.1–U08.2 | U08.3–U08.4 | U08.5–U08.6 | U08.1–U08.4. Falta alta de devoluciones del cliente, atención con adjuntos e informes periódicos |
-| U09 · 6 | — | — | — | U09.1–U09.6 | Fuera de este corte |
-| U10 · 6 | — | — | — | U10.1–U10.6 | Fuera de este corte |
+| U09 · 6 | — | U09.1, U09.3 | U09.2, U09.4–U09.5 | U09.6 | Rama del Hilo 2 fuera del corte. Quedan control horario de extras, ajustes tras cierre, estimador y emisión fiscal |
+| U10 · 6 | — | — | U10.1–U10.6 | — | Rama del Hilo 4 fuera del corte. API inicial, cola, eventos y conectores simulados. Falta cobertura completa y conexión real |
 | U11 · 7 | — | — | — | U11.1–U11.7 | Fuera de este corte |
 | U12 · 6 | — | — | — | U12.1–U12.6 | Fuera de este corte |
 | U13 · 6 | — | — | — | U13.1–U13.6 | Fuera de este corte |
 | U14 · 4 | — | — | — | U14.1–U14.4 | Fuera de este corte |
 | U15 · 5 | — | — | — | U15.1–U15.5 | Fuera de este corte |
+
+U09 y U10 recogen evidencias publicadas por sus responsables desde `70b793c`. Sus deltas siguen pendientes de cruce con esta candidata. [Cierre U09 · Hilo 2](https://github.com/maximoslu/WMS_LARAVEL/blob/63d456d4b63318b36b06f20fe883cc51bb7692e8/docs/research/UBIKA_U09_FACTURACION_HILO2.md) · [Cierre U10 · Hilo 4](https://github.com/maximoslu/WMS_LARAVEL/blob/83a960c7428e526d4edd2adcceeaf70469e852bc/docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
 
 El respaldo recuperable y una nueva ventana de Dirección siguen pendientes. Los indicadores y casillas de las entradas fechadas anteriores son controles históricos. [Recorrido, pruebas y capturas del segundo corte](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3).
 ## U05 · Recepción y ubicación guiadas

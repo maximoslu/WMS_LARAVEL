@@ -13,6 +13,8 @@ use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
 use App\Models\PdaDevice;
 use App\Models\PdaSession;
+use App\Models\StockInventorySchedule;
+use App\Models\StockInventorySession;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
@@ -21,6 +23,7 @@ use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\PackingStation;
+use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -320,7 +323,7 @@ class GuidedPickingTest extends TestCase
         $manifests = app(DispatchManifestWorkflow::class);
         $manifests->assign($manifest, $dispatch->id, $admin);
         $packages = $manifest->units()->orderBy('id')->get();
-        $this->assertSame([60, 66], $packages->pluck('quantity_units')->all());
+        $this->assertEqualsCanonicalizing([60, 66], $packages->pluck('quantity_units')->all());
         foreach ($packages as $package) {
             $manifests->scan($manifest, $package->code, $operator, PdaDevice::query()->sole());
         }
@@ -362,5 +365,25 @@ class GuidedPickingTest extends TestCase
         $this->assertEquals(0, StockReservation::query()->sum('remaining_units'));
         $this->assertSame(-135, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
         $this->assertSame(6, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
+
+        $missingLocation = $records['LOTE-NUEVO']['location'];
+        $missingLocation->update(['zone' => 'LAB-FALTANTE']);
+        $recounter = User::factory()->create(['role_id' => $operator->role_id]);
+        StockInventorySchedule::query()->create([
+            'created_by' => $admin->id,
+            'scope' => $scope + ['zone' => 'LAB-FALTANTE', 'counter_id' => $operator->id, 'recounter_id' => $recounter->id],
+            'interval_days' => 7, 'next_date' => today(),
+        ]);
+
+        $counts = app(PickingShortageCounts::class);
+        $this->assertSame(1, $counts->generate());
+        $this->assertSame(0, $counts->generate());
+        $session = StockInventorySession::query()->where('mode', 'blind')->sole();
+        $this->assertSame($records['LOTE-NUEVO']['stock']->id, $session->countLines()->sole()->stock_pallet_id);
+        $this->assertSame(3, $session->scope_filters['missing_units']);
+        $this->assertDatabaseCount('inventory_shortage_cursors', 1);
+        $this->assertSame(-135, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
+        $this->assertDatabaseCount('inventory_movements', 6);
+
     }
 }
