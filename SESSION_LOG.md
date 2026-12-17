@@ -7741,3 +7741,8 @@ Hilo 4 reprodujo una salida de cuarentena por edición ordinaria sobre el SHA co
 ## 17/12/2026 · Cierre funcional U05.5 · Hilo 2
 
 Administración / TRABAJO. Código `445bd7d` en la candidata conjunta. Tres resultados físicos auditados, comprobante único y cierre del ámbito con todas las tareas e instrucciones resueltas. SQLite general 1.231/10.089, foco final SQLite/MySQL 3/153 por motor, dos carreras 2/14, Chrome PDA 390 px y Administración, Node 44, Vite 80, Pint y diff. El fraccionamiento necesita entrega independiente por composición, matrículas, reservas y barrera de escritores. Main `5f85a0a`, Forge `85939083`, avance 29/91. [Registro](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+
+## 17/12/2026 07:34 Madrid · U05.5 · Reposición y límite del perímetro · Hilo 2
+
+Administración / TRABAJO. Base conjunta `16a0124`, procedimiento Hilo 1 `2661564`. La espera ordinaria está fuera del contrato del escritor protegido y el origen de la tarea aún se deriva del RECEIPT. Diagnóstico de rechazo SQLite y MySQL 8.4.13, 1 prueba y 10 aserciones por motor. 100 unidades siguen en espera, un RECEIPT, cero TRANSFER, saldo global conservado. Cambio documental en la rama conjunta. Dirección debe acordar el permiso para el cruce y el vínculo entre comprobantes antes de implementar. Main `5f85a0a`, Forge `85939083` verificado y avance 29/91. [Decisión, aceptación y relevo](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--reposición-de-unidades-enteras--hilo-2).

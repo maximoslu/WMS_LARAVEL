@@ -525,3 +525,8 @@ La corrección de cuarentena `97858ed` sustituye al código conjunto anterior. D
 ## 17/12/2026 · Ciclo de ubicación guiada validado en laboratorio · HILO 2
 
 Rama conjunta `codex/ubika-u05-integracion-hilo2`, código `445bd7d`. La desconexión conserva la plaza. Administración registra origen, destino o desconocido. El cierre funcional conserva el historial y el perímetro y bloquea nuevas tareas. Fraccionamiento diferido. Main 5f85a0a y Forge 85939083. Desde CASA, recuperar la punta publicada y cotejar el ámbito físico siguiendo DEC-001, DEC-002 y DEC-003. Activación pendiente de autorización, acreditaciones, PDA real y circuito de reposición y retirada de HILO 1. [Contrato y evidencias](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+
+## 17/12/2026 · U05.5 · Reposición detenida en el límite del perímetro · HILO 2
+
+Administración / TRABAJO. Base de trabajo `16a0124` y procedimiento Hilo 1 `2661564`. La espera ordinaria necesita un permiso autorizado para ingresar en el origen protegido desde fuera. El escritor vigente exige dos extremos protegidos y la tarea aún toma el origen del RECEIPT. SQLite y MySQL aislados, 1/10 en cada motor, confirmaron ambos rechazos y conservaron las 100 unidades en espera y el asiento original. Sin código ni migraciones nuevos. Main `5f85a0a`, Forge `85939083`, avance 29/91. Desde CASA, aplicar DEC-001, cotejar la rama y preservar pendientes. Con DEC-002/003, recuperar la decisión y acordar con Hilo 1 el cambio de contrato antes de implementar. [Decisión y punto de reanudación](../../docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--reposición-de-unidades-enteras--hilo-2).
