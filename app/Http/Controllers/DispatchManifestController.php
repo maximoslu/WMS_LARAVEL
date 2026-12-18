@@ -12,9 +12,11 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
+use App\Services\GoodsDispatches\DispatchSimulations;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +48,9 @@ final class DispatchManifestController extends Controller
                 'shipments',
                 'units',
                 'units as verified_count' => fn ($query) => $query->whereNotNull('dispatch_manifest_units.verified_at'),
-                'shipments as pending_departure_count' => fn ($query) => $query->whereHas('dispatch', fn ($dispatch) => $dispatch->whereNull('sent_at')),
+                'shipments as pending_departure_count' => fn ($query) => $query->whereHas('dispatch', fn ($dispatch) => $dispatch
+                    ->where('client_id', $scope['client_id'])->whereNull('sent_at')
+                    ->whereNotIn('status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_CANCELLED])),
             ])
             ->latest('departure_date')->latest('id')->paginate(20)->withQueryString();
         $services = $scope === null ? collect() : DispatchTransportService::query()->where('client_id', $scope['client_id'])
@@ -117,7 +121,7 @@ final class DispatchManifestController extends Controller
         return redirect()->route('dispatch-manifests.show', $manifest)->with('status', 'Manifiesto creado.');
     }
 
-    public function show(Request $request, DispatchManifest $manifest): View
+    public function show(Request $request, DispatchManifest $manifest, DispatchSimulations $simulations): View
     {
         $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
         $manifest->load(['transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument', 'shipments.carrier', 'shipments.incidents']);
@@ -130,7 +134,9 @@ final class DispatchManifestController extends Controller
             ->whereIn('id', OperationalTaskScope::query()->select('user_id')->where('enabled', true)
                 ->where('client_id', $manifest->client_id)->where('warehouse_id', $manifest->warehouse_id))->orderBy('name')->get(['id', 'name']);
 
-        return view('dispatch-manifests.show', compact('manifest', 'pending', 'destinations', 'carriers'));
+        $simulationEnabled = $simulations->available($simulations->profile($manifest));
+
+        return view('dispatch-manifests.show', compact('manifest', 'pending', 'destinations', 'carriers', 'simulationEnabled'));
     }
 
     public function reassign(Request $request, DispatchManifest $manifest, int $dispatch): RedirectResponse
@@ -161,7 +167,8 @@ final class DispatchManifestController extends Controller
     {
         $base = DispatchManifestShipment::query()->join('dispatch_manifests as m', 'm.id', '=', 'dispatch_manifest_shipments.dispatch_manifest_id')
             ->join('goods_dispatches as d', 'd.id', '=', 'dispatch_manifest_shipments.goods_dispatch_id')
-            ->where('m.client_id', $scope['client_id'])->where('m.warehouse_id', $scope['warehouse_id']);
+            ->where('m.client_id', $scope['client_id'])->where('m.warehouse_id', $scope['warehouse_id'])
+            ->whereColumn('d.client_id', 'm.client_id')->whereNotIn('d.status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_CANCELLED]);
         $now = now();
         $shipments = (clone $base)->whereNotNull('d.sent_at');
         $pending = (clone $base)->whereNull('d.sent_at');
@@ -174,7 +181,10 @@ final class DispatchManifestController extends Controller
             'delayed_count' => $delayed->count(),
             'risk_count' => $risk->count(),
             'rows' => (clone $pending)->where('m.cutoff_at', '<=', $now->copy()->addHour())->orderBy('m.cutoff_at')
-                ->limit(20)->get(['m.id', 'm.vehicle_plate', 'm.cutoff_at', 'd.dispatch_number', 'd.merchandise_request_id']),
+                ->limit(20)->get(['m.id', 'm.vehicle_plate', 'm.cutoff_at', 'd.dispatch_number', 'd.merchandise_request_id'])
+                ->each(fn ($row) => $row->setAttribute('minutes_remaining', max(0, (int) ceil(
+                    $now->diffInMinutes(CarbonImmutable::parse($row->cutoff_at), false)
+                )))),
         ];
     }
 
