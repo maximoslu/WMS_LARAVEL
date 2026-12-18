@@ -30,6 +30,7 @@ class Client extends Model
         'stock_rotation_policy',
         'allow_unit_stock_deficit',
         'merchandise_management_mode',
+        'logistics_preparation',
     ];
 
     protected function casts(): array
@@ -39,6 +40,7 @@ class Client extends Model
             'allow_unit_stock_deficit' => 'boolean',
             'stock_rotation_policy' => StockRotationPolicy::class,
             'merchandise_management_mode' => MerchandiseManagementMode::class,
+            'logistics_preparation' => 'array',
             'show_storage_occupancy_to_client' => 'boolean',
             'show_stock_total_to_client' => 'boolean',
             'send_order_preparation_pdf_to_client' => 'boolean',

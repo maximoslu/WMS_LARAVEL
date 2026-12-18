@@ -39,6 +39,7 @@ use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LocationCapacityController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\LogisticsBillingController;
+use App\Http\Controllers\LogisticsPreparationController;
 use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
@@ -626,6 +627,9 @@ Route::middleware('auth')->group(function (): void {
     Route::patch('/solicitudes-mercancia/{merchandiseRequest}/lineas', [MerchandiseRequestController::class, 'updateLines'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.lines.update');
+    Route::post('/solicitudes-mercancia/{merchandiseRequest}/autorizacion-logistica', [LogisticsPreparationController::class, 'store'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('merchandise-requests.logistics-preparation.store');
     Route::post('/solicitudes-mercancia/{merchandiseRequest}/reservas', [StockReservationController::class, 'store'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.reservations.store');

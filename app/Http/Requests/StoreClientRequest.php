@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\MerchandiseManagementMode;
+use App\Enums\StockRotationPolicy;
 use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,8 @@ class StoreClientRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...ClientPreparationRules::fields(),
+            'stock_rotation_policy' => ['sometimes', 'nullable', Rule::enum(StockRotationPolicy::class)],
             'merchandise_management_mode' => ['sometimes', 'required', Rule::enum(MerchandiseManagementMode::class)],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:60', Rule::unique('clients', 'code')],
