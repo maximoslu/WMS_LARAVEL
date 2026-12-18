@@ -70,6 +70,12 @@
                     <a href="{{ route('dashboard') }}" class="ops-nav-link u01-home{{ request()->routeIs('dashboard') ? ' is-active' : '' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
                         <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
                     </a>
+
+                    @if (\App\Http\Middleware\IntegrationLabEnabled::enabled() && $user->active && collect($navigationSections)->pluck('children')->collapse()->contains('key', 'usuarios'))
+                        <a href="{{ route('integration-admin.index') }}" class="ops-nav-link{{ request()->routeIs('integration-admin.*') ? ' is-active' : '' }}" @if(request()->routeIs('integration-admin.*')) aria-current="page" @endif>
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Integraciones</strong></span>
+                        </a>
+                    @endif
                     @foreach ($navigationSections as $section)
                         @php($sectionActive = collect($section['children'])->contains(fn (array $child) => request()->routeIs(...($child['active_patterns'] ?? [$child['route']]))))
 
