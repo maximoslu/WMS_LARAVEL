@@ -1,4 +1,8 @@
 # Registro de sesiones — WMS_LARAVEL
+## 18/12/2026 · U08.3 y U08.6 · Portal comprador, facturación y tiendas · Hilo 6
+
+Administración / TRABAJO. Candidata aislada sobre 0e43168. Código 0fbf3c6. Contratos publicados U09 6571e75/5c867b8 y U10 1059bd7. Suite SQLite 1.293 conformes y una omisión prevista, 12.011 aserciones. Focos SQLite y MySQL 23/646 por motor, carreras U10 2/24, Vite 82, Pint y diff. Chrome acreditó titular, delegada, segundo cliente y comprador, con autorización real de U07 y cero movimientos adicionales. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción desde CASA, recuperar rama U08 y cotejar su linaje con Hilo 3. [Informe, capturas y controles](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
 ## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
 
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).

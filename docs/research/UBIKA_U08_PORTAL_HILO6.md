@@ -164,7 +164,9 @@ Administración / TRABAJO. Candidata aislada sobre 0e43168. Consume U09 código 
 
 [Tienda de Atlas en escritorio](evidencias/u08-portal-hilo6/u086-tienda-atlas-escritorio.jpg) · [Delegada de facturación](evidencias/u08-portal-hilo6/u086-facturacion-delegada.jpg) · [Litoral en móvil](evidencias/u08-portal-hilo6/u086-facturacion-litoral-movil.jpg) · [Solicitud del comprador](evidencias/u08-portal-hilo6/u086-comprador-pendiente-movil.jpg) · [Seguimiento autorizado en móvil](evidencias/u08-portal-hilo6/u086-comprador-autorizada-movil.jpg).
 
-**Pruebas previas al cierre.** Focos SQLite y MySQL aislado 23 pruebas y 646 aserciones por motor. Vite compiló 82 módulos. Recorrido navegador acreditado con cuentas, expediciones y documentos ficticios. Suite general y pruebas de carrera MySQL en comprobación independiente.
+**Pruebas de cierre.** Laravel SQLite en cinco lotes sin solapamiento. 1.293 pruebas conformes, 12.011 aserciones y una omisión prevista del contrato simulado de faltantes al estar instalada la tabla real de picking. Foco de SQLite y MySQL aislado 23/646 por motor. Carreras MySQL de U10 2/24 con bandera de laboratorio explícita en un esquema exclusivo. Vite 82 módulos. Pint de los PHP de U08 y git diff --check conformes.
+
+**Publicación y continuidad.** Código 0fbf3c6ab84dcff7f5106f660ab0edd8ef141816 en codex/ubika-u08-portal-hilo6. La carpeta principal de TRABAJO conserva 39d4212 y sus cambios ajenos. El estado local de CASA queda sin cotejo. Solo permanecen localmente registros y datos sintéticos ignorados por Git. Servidor 8986 y MySQL aislado detenidos. La facturación refleja documentos externos y los conectores siguen en modo de laboratorio. Pendiente aceptación conjunta del corte de Hilo 3 y cualquier autorización de uso real.
 
 > DEC-001. Identifica equipo y Git común, comprueba los pendientes, remoto, rama, SHA, GitHub y Forge de solo lectura. Lee el relevo, sesión, memoria y plan. Preserva el trabajo ajeno y utiliza solo los servicios de laboratorio.
 >
