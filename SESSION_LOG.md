@@ -7968,3 +7968,8 @@ Administración / TRABAJO, Hilo 5. OM-001 repitió los cruces sobre `6335b3f21c4
 ## 18/12/2026 · Hilo Maestro · Cierre OM-001
 
 Administración / TRABAJO. Sexto corte sobre 6335b3f con guarda de reversión que conserva el UUID aun con un solo vínculo cross-dock e informes independientes de los cinco hilos integrados en 506e002. SQLite 1.344/13.061 con una omisión prevista, MySQL 123/1.963, JavaScript 44, Vite 89, Pint y diff conformes. MySQL 90 → 128 → 90 → 128 con 11 proyecciones históricas intactas; código 997556d sobre esquema 128 con 7/186 clásicos conformes. 29 formales, 46 de laboratorio, 15 parciales y 1 pendiente. 90/91 integradas. Main 997556d / Forge 86145444. DEC-001/002/003 para recuperar el mismo corte en CASA sin mover su principal. Producción espera respaldo U00 y restauración autorizada, ventana exclusiva, aceptación física o externa aplicable y autorización expresa de promoción. Expediente docs/research/UBIKA_HILO_MAESTRO_OM001.md.
+
+
+## 18/12/2026 17:42 Madrid · OM-002 · Punto de control Hilo Maestro
+
+Administración / TRABAJO. Orden direccion/om002 a9185e9, leída con Chrome Administración (distintivo Trabajo) confirmado por Jorge. Séptimo corte aislado desde 89d27e3; expedientes coordinados y registrados por UUID y turno. GitHub main 997556d / Forge 86145444 comprobados en lectura. CASA sin acceso. Pendiente recabar entregas, aplicar sólo deltas necesarios y conservar producción suspendida. Expediente docs/research/UBIKA_HILO_MAESTRO_OM002.md.
