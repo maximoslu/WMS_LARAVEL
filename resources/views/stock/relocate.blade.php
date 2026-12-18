@@ -16,6 +16,13 @@
         $selectedDestination = $locations->firstWhere('id', old('destination_location_id', $filters['destination_location_id']));
         $singleStockPallet = $stockPallets->count() === 1 ? $stockPallets->first() : null;
         $summaryStockPallet = $selectedStockPallet ?? $singleStockPallet;
+        $locationKey = static fn (?\App\Models\Location $location): string => $location === null
+            ? ''
+            : $location->warehouse_id.':'.\App\Support\Locations\LocationCode::normalize($location->code);
+        $originKey = $locationKey($summaryStockPallet?->location);
+        if ($selectedDestination !== null && $locationKey($selectedDestination) === $originKey) {
+            $selectedDestination = null;
+        }
         $relocationMode = old('relocation_mode', \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT);
         $allocationRows = old('allocations', [['location_id' => null, 'pallets' => 1]]);
         $allocationRows = is_array($allocationRows) && $allocationRows !== []
@@ -187,7 +194,7 @@
                         @endphp
 
                         <label class="wms-relocation-batch" for="{{ $radioId }}">
-                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-loose-units="{{ $stockPallet->canSplitLooseUnits() ? (int) $stockPallet->quantity_units : 0 }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
+                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-origin-location-key="{{ $locationKey($stockPallet->location) }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-loose-units="{{ $stockPallet->canSplitLooseUnits() ? (int) $stockPallet->quantity_units : 0 }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
                             <span class="wms-relocation-batch-main">
                                 <strong>{{ $stockPallet->item?->sku }} / Ubicacion actual: {{ $stockPallet->fullLocationLabel() ?? 'Sin ubicacion registrada' }}</strong>
                                 <small>{{ $stockPallet->item?->description }}</small>
@@ -249,7 +256,7 @@
                                         <select name="allocations[{{ $index }}][location_id]" class="auth-input" data-allocation-location>
                                             <option value="">Selecciona ubicacion destino</option>
                                             @foreach ($locations as $location)
-                                                <option value="{{ $location->id }}" @selected((string) ($allocation['location_id'] ?? '') === (string) $location->id)>
+                                                <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}" @disabled($locationKey($location) === $originKey) @selected($locationKey($location) !== $originKey && (string) ($allocation['location_id'] ?? '') === (string) $location->id)>
                                                     {{ $location->fullDisplayLabel() }}
                                                 </option>
                                             @endforeach
@@ -287,7 +294,7 @@
                                     <select class="auth-input" data-allocation-location data-name-template="allocations[__INDEX__][location_id]">
                                         <option value="">Selecciona ubicacion destino</option>
                                         @foreach ($locations as $location)
-                                            <option value="{{ $location->id }}">{{ $location->fullDisplayLabel() }}</option>
+                                            <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}">{{ $location->fullDisplayLabel() }}</option>
                                         @endforeach
                                     </select>
                                 </label>
@@ -314,7 +321,7 @@
                             <select name="destination_location_id" class="auth-input" data-whole-destination>
                                 <option value="">Selecciona ubicacion destino</option>
                                 @foreach ($locations as $location)
-                                    <option value="{{ $location->id }}" @selected((string) old('destination_location_id', $filters['destination_location_id']) === (string) $location->id)>
+                                    <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}" @disabled($locationKey($location) === $originKey) @selected($selectedDestination?->id === $location->id)>
                                         {{ $location->fullDisplayLabel() }}
                                     </option>
                                 @endforeach
@@ -354,6 +361,7 @@
             const availableOutput = workflow.querySelector('[data-allocation-available]');
             const submit = workflow.querySelector('[data-relocation-submit]');
             const submitLabel = workflow.querySelector('[data-relocation-submit-label]');
+            const wholeDestination = workflow.querySelector('[data-whole-destination]');
 
             const selectedMode = () => modeInputs.find((input) => input.checked)?.value ?? 'split';
             const selectedStock = () => workflow.querySelector('input[name="stock_pallet_id"]:checked');
@@ -361,6 +369,20 @@
             const availableQuantity = () => looseUnits() || Number.parseInt(selectedStock()?.dataset.fullPallets ?? '0', 10) || 0;
 
             const allocationRows = () => [...allocations.querySelectorAll('[data-relocation-allocation-row]')];
+
+            const updateDestinations = () => {
+                const origin = selectedStock()?.dataset.originLocationKey;
+                for (const select of workflow.querySelectorAll('[data-whole-destination], [data-allocation-location]')) {
+                    for (const option of select.options) {
+                        const isOrigin = Boolean(origin && option.dataset.locationKey === origin);
+                        option.disabled = isOrigin;
+                        option.hidden = isOrigin;
+                        if (isOrigin && option.selected) {
+                            select.value = '';
+                        }
+                    }
+                }
+            };
 
             const updateTotals = () => {
                 const serialsRequired = selectedMode() === 'split' && selectedStock()?.dataset.serialTracked === '1';
@@ -390,9 +412,10 @@
                 totalOutput.dataset.invalid = total > available ? 'true' : 'false';
 
                 if (selectedMode() === 'split') {
-                    submit.disabled = total < 1 || total > available || !selectedStock();
+                    submit.disabled = total < 1 || total > available || !selectedStock()
+                        || allocationRows().some((row) => row.querySelector('[data-allocation-location]').value === '');
                 } else {
-                    submit.disabled = !selectedStock();
+                    submit.disabled = !selectedStock() || wholeDestination.value === '';
                 }
             };
 
@@ -437,12 +460,13 @@
                     });
                 });
 
-                submitLabel.textContent = mode === 'split' ? 'Repartir palets' : 'Reubicar partida completa';
+                updateDestinations();
                 updateTotals();
             };
 
             modeInputs.forEach((input) => input.addEventListener('change', updateMode));
-            workflow.querySelectorAll('input[name="stock_pallet_id"]').forEach((input) => input.addEventListener('change', updateTotals));
+            workflow.querySelectorAll('input[name="stock_pallet_id"]').forEach((input) => input.addEventListener('change', updateMode));
+            wholeDestination.addEventListener('change', updateTotals);
             workflow.addEventListener('submit', () => {
                 submit.disabled = true;
                 submitLabel.textContent = 'Procesando reubicacion...';
