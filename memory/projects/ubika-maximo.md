@@ -662,3 +662,6 @@ Planos versionados y escenarios independientes sobre 91c6955. Datos de stock y c
 ## 18/12/2026 · Cuarto corte U05–U12 · Administración / TRABAJO · Hilo 3
 
 Rama `codex/ubika-integracion-u05-u12-corte4-hilo3` desde `b8a2384`. Portal con comprador y tienda, U09 ampliada, conectores U10 simulados, U11 oleadas/reposición, U12 almacén visual y primer perfil central compatible de Hilo 6. Dos columnas nulas conservan el circuito histórico. Foco de siete perfiles y Delivery 12/236 por motor y actualización/reversión MySQL 90 ↔ 120. Desde CASA, aplicar DEC-001/002/003 y recuperar en worktree independiente el SHA verificado de la rama. Mantener el respaldo U00 como condición de producción. [Expediente y plan de activación](../../docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md).
+
+
+El cuarto corte incorpora sólo el CSS móvil de Hilo 7 `997556d`, validado en los tres tamaños objetivo. Main `997556d` / Forge `86145444` corresponden al mantenimiento independiente, sin cambio en las 30 migraciones pendientes de la candidata conjunta. [Cierre del contraste](../../docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md#parche-de-contraste-móvil-y-estado-productivo-final).

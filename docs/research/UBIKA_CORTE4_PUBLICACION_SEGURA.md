@@ -103,3 +103,15 @@ Las banderas globales sólo forman parte del control de despliegue. Antes de act
 - Laravel SQLite en cinco lotes sin solapamiento, **1.316 casos, 12.508 aserciones, cero fallos, una omisión prevista**. El contrato de faltantes con tabla simulada se omite al estar instalada la tabla real, cubierta por el cruce 126 + 9.
 - MySQL aislado, **29 pruebas y 921 aserciones** de integración. Tras cruzar el perfil se repitieron 11 casos críticos con 597 aserciones y la matriz de perfiles con 12 casos y 236 aserciones. Dos carreras U10 en otro esquema, **2 pruebas y 24 aserciones**, verificaron pedido único y una etiqueta de transporte ante dos conexiones. El primer intento del arnés de carrera omitía la bandera explícita del simulador y quedó invalidado antes de la repetición limpia.
 - Vite **85 módulos** y Pint de los **112 PHP del delta**, conformes. Se cotejaron los cinco SHA autorizados, el perfil de Hilo 6 y el diff versionado. Los seis cambios versionados ajenos y 3.865 archivos sin seguimiento del principal de TRABAJO se han preservado. CASA no estaba accesible.
+
+
+### Parche de contraste móvil y estado productivo final
+
+Hilo 7 publicó `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6` sobre el main inicial. Hilo 3 aplicó exclusivamente sus 18 líneas de `resources/css/u01.css` mediante el cherry-pick `8b60907`. El contrastado se limita a menos de 1.024 px. En la candidata conjunta, Chrome midió **6,037:1 de contraste mínimo** entre 36 textos de navegación comprobados a **360, 390 y 430 px** sobre la vista de Stock. Escape cerró el cajón. Vite volvió a compilar 85 módulos y el foco de navegación acabó con **6 pruebas y 212 aserciones**. [Captura de la candidata a 390 px](evidencias/u05-u12-corte4-hilo3/07-movil.jpg) · [Delta publicado por Hilo 7](https://github.com/maximoslu/WMS_LARAVEL/commit/997556d11d110c66f8d6fdd7e3eaebb74eefdfe6).
+
+Forge mostró el mantenimiento de Hilo 7 como `86145444` en estado Deployed desde main `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6`. El expediente del aviso PHP se refiere a la verificación anterior en `85939083`. La actualización aislada de la candidata y el inventario de 30 migraciones siguen siendo aplicables porque el mantenimiento productivo sólo cambió CSS. La rama conjunta se publica para laboratorio y el respaldo U00 continúa siendo requisito previo a su promoción. [Forge 86145444](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86145444).
+
+El [cierre de Hilo 6](https://github.com/maximoslu/WMS_LARAVEL/blob/3f6ddca42b1be6fe21fe8e93c15d80159bca01b9/docs/research/PERFIL_LOGISTICO_CLIENTE_HILO6.md) añade documentación y evidencias al mismo código de perfil ya integrado. La validación funcional del perfil en oleadas, fraccionamiento y requisitos de destinatario queda para los siguientes cruces autorizados.
+
+
+En el cierre, Hilo 2 reprodujo una intermitencia de la prueba de Delivery cuando la fábrica asignaba un nivel aleatorio al rol Administración. El fixture ahora usa el nivel nativo de Administración. El ajuste afecta a la prueba, conserva las autorizaciones de la aplicación y evita el 403 espurio por un rol incoherente.

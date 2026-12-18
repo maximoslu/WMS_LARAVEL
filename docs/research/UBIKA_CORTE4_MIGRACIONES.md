@@ -44,3 +44,6 @@
 - `2026_12_18_092000_add_physical_custody_to_picking_waves.php`
 - `2026_12_18_093000_create_simulated_carrier_labels.php`
 - `2026_12_18_110000_add_client_logistics_profiles.php`
+
+
+El mantenimiento móvil `997556d` de Hilo 7 pasó a main durante este corte. Cambia únicamente `resources/css/u01.css`. El inventario de 30 archivos respecto de main sigue siendo el mismo.

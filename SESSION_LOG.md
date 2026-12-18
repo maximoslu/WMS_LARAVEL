@@ -7896,3 +7896,6 @@ Administración / TRABAJO. Candidata `codex/ubika-u09-facturacion-hilo2` desde `
 ## 18/12/2026 · Cuarto corte Ubika · Hilo 3
 
 Administración / TRABAJO. Rama aislada `codex/ubika-integracion-u05-u12-corte4-hilo3` desde `b8a2384`. U09 `7679c6b`, portal U08 `0313156` con U10 `1059bd7` como ancestro, U11 `1bdeca3`, U12 `614d5e1` y perfil logístico `8b55c55`. Regresión de siete perfiles y autorización Delivery 12/236 por motor. MySQL 90 a 120, reversión a 90 y reaplicación a 120 con 959 unidades, 77 reservadas, cero movimientos y once tablas históricas preservadas. Dos correcciones en reversión para sostener claves foráneas. Main `5f85a0a` y Forge `85939083` cotejados en lectura. Maestro 29 cerradas, 32 de laboratorio, 11 parciales, 19 pendientes y 72 integradas contando tramos parciales. Respaldo suspendido. [Expediente, capturas y pasos de recuperación](docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md).
+
+
+Cierre de contraste integrado. Hilo 7 publicó el CSS `997556d`, aplicado en la rama conjunta como `8b60907`. Chrome acreditó contraste mínimo 6,037:1 a 360/390/430 px, foco 6/212 y Vite 85. Main `997556d` y Forge `86145444` cotejados directamente en lectura. Esta nueva referencia productiva sólo corresponde al mantenimiento de Hilo 7. El cuarto corte conserva su ámbito de laboratorio.
