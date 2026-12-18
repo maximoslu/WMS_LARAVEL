@@ -1,0 +1,9 @@
+# OM-003 · Almacén visual y controles operativos · Hilo 5
+
+18/12/2026, 18:12 Madrid · Administración · TRABAJO. Rama `codex/ubika-om003-almacen-hilo5` sobre `2fe438ebcafa8f35ef231a37a6d79dc56bc41a85`. El acta posterior a `2a39e17` añade maestro, sesión, memoria y expediente. Git común `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, origin `maximoslu/WMS_LARAVEL`. Principal local `39d4212` con seis cambios versionados y 3.865 archivos ajenos sin seguimiento. OM-002 Hilo 5 limpio y sincronizado en `583894c`. CASA es inaccesible en esta sesión. Main GitHub `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6`. Forge `86145444` según el cotejo de Hilo Maestro al cierre de OM-002. Se mantiene la restricción Chrome Administración / Trabajo y el trabajo local por HTTP y JavaScript. [Orden OM-003](https://github.com/maximoslu/WMS_LARAVEL/blob/9f2d03e7d4169dbd9a8a19c205b43e24c0b4376a/docs/research/ORDEN_DIRECCION_OM003.md) · [Guion OM-002](UBIKA_OM002_OPERATIVA_HILO5.md)
+
+## Punto de control inicial
+
+Laboratorio MySQL 8.4 independiente en loopback 33765 y esquema `wms_om003_hilo5_test`. Los puertos 19465 y 5215 estaban libres. Al recorrer el código del plano se revisa el cambio de nave con respuesta demorada y con una medición a medias. La corrección y las pruebas propias quedan pendientes de reproducir el resultado. Este primer punto publica solo el expediente.
+
+**Continuación.** DEC-001, coteja equipo, Git común, remoto, pendientes, GitHub y Forge con el perfil autorizado, y recupera solo esta rama en un worktree limpio. DEC-002, tras cada avance significativo y antes de pruebas prolongadas, actualiza este expediente propio con fecha, SHA, archivos, pruebas, limitaciones y próxima acción, y publica un punto seguro. Continuar con el reensayo del cambio de nave y documentar las comprobaciones físicas aplicables. Dirección conserva la autorización del piloto y Hilo Maestro la integración.
