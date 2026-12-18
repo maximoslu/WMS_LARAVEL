@@ -34,6 +34,7 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LocationCapacityController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\LogisticsBillingController;
 use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
@@ -678,6 +679,17 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/mis-albaranes/{goodsReceipt}/descargar', [ClientGoodsReceiptDocumentController::class, 'download'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('client-goods-receipts.download');
+
+    Route::prefix('operaciones-diarias/preliquidacion')->name('logistics-billing.')
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+            Route::get('/', [LogisticsBillingController::class, 'index'])->name('index');
+            Route::post('/actualizar', [LogisticsBillingController::class, 'refresh'])->name('refresh');
+            Route::post('/servicios', [LogisticsBillingController::class, 'addService'])->name('services');
+            Route::post('/tarifas', [LogisticsBillingController::class, 'addRate'])->name('rates');
+            Route::post('/extras', [LogisticsBillingController::class, 'addExtra'])->name('extras');
+            Route::post('/consolidar', [LogisticsBillingController::class, 'close'])->name('close');
+            Route::get('/exportar', [LogisticsBillingController::class, 'export'])->name('export');
+        });
 
     Route::get('/operaciones-diarias', [DailyOperationController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)

@@ -7855,3 +7855,7 @@ MySQL focal amplio 28/831, con una aserción de orden repetida tras corregirla. 
 ## 17/12/2026 16:13 Madrid · U08.3–U08.5 · Hilo 6
 
 Administración / TRABAJO. Primer foco de atención, informes y seguridad 4/90 en SQLite. Pendiente el cruce con alta de devoluciones de Hilo 5. [Control](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
+
+Administración / TRABAJO. Rama `codex/ubika-u09-facturacion-hilo2`, código `af77d85` sobre base Hilo 3 `70b793c`. Catálogo, tarifas versionadas, actividad conciliada por origen, extras documentados, revisión, cierre y CSV. Atlas 3PL ficticio, 34 operaciones, 30 días y 139,49 €. SQLite focal 2/68, MySQL 3/80, carrera 1/5, Laravel 1.253/10.901, Chrome, Vite 81, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Tramo U09.1–U09.4 y CSV de U09.5, con ajustes, tareas de extras y emisión fiscal pendientes. Publicación de laboratorio. Desde CASA, DEC-001/002/003 y recuperación en worktree limpio para el cotejo conjunto de Hilo 3.

@@ -473,6 +473,18 @@ return [
             'minimum_role' => 'cliente',
             'children' => [
                 [
+                    'key' => 'preliquidacion-logistica',
+                    'route' => 'logistics-billing.index',
+                    'path' => '/operaciones-diarias/preliquidacion',
+                    'title' => 'Preliquidación logística',
+                    'icon' => 'operations',
+                    'summary' => 'Tarifas y actividad mensual revisada por cliente.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Administración',
+                    'status' => 'ready',
+                    'active_patterns' => ['logistics-billing.*'],
+                ],
+                [
                     'key' => 'operaciones-diarias',
                     'route' => 'daily-operations.index',
                     'path' => '/operaciones-diarias',
