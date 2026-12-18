@@ -6,6 +6,7 @@ use App\Models\Location;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Support\Stock\StockBatchIdentity;
+use Closure;
 use Illuminate\Validation\ValidationException;
 
 class StockBatchRelocationService
@@ -69,7 +70,7 @@ class StockBatchRelocationService
      *     transfers: list<array{stock_pallet: StockPallet, location: Location, pallets: int, units: int, serials: array, logistic_unit_codes: list<string>}>
      * }
      */
-    public function splitFullPallets(int $stockPalletId, array $allocations, ?User $actor = null): array
+    public function splitFullPallets(int $stockPalletId, array $allocations, ?User $actor = null, ?Closure $validateSource = null): array
     {
         $candidate = StockPallet::query()
             ->with('location.warehouse')
@@ -101,6 +102,7 @@ class StockBatchRelocationService
         }
 
         GuidedPicking::assertBatchRelocatable($stockPallet->id, 'allocations');
+        $validateSource?->__invoke($stockPallet);
         $loose = $stockPallet->canSplitLooseUnits();
         $requestedPallets = collect($allocations)->sum('pallets');
         $requestedUnits = collect($allocations)->sum('units');

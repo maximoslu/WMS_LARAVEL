@@ -12,6 +12,8 @@ return [
     'picking_laboratory' => env('WMS_PICKING_LABORATORY', false),
     'picking_waves_laboratory' => env('WMS_PICKING_WAVES_LABORATORY', false),
     'picking_replenishment_laboratory' => env('WMS_PICKING_REPLENISHMENT_LABORATORY', false),
+    'order_process_laboratory' => env('WMS_ORDER_PROCESS_LABORATORY', false),
+
     'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
 
     'client_billing_enabled' => env('WMS_CLIENT_BILLING_ENABLED', false),

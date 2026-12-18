@@ -40,6 +40,7 @@ class MerchandiseRequestLine extends Model
             'stock_pallet_id' => 'integer',
             'stock_peak_index' => 'integer',
             'requested_units' => 'integer',
+
             'required_units' => 'integer',
             'fill_truck' => 'boolean',
             'units_per_pallet' => 'integer',
@@ -131,6 +132,11 @@ class MerchandiseRequestLine extends Model
         $unitsFromPallets = $this->requestedPalletsCount() * max(0, (int) ($this->units_per_pallet ?? 0));
 
         return $unitsFromPallets > 0 ? $unitsFromPallets : max(0, (int) $this->requested_units);
+    }
+
+    public function fulfillmentTargetUnits(): int
+    {
+        return $this->logistics_authorization['authorized_units'] ?? $this->requiredUnits() ?? $this->requestedUnitsTotal();
     }
 
     public function requiredUnits(): ?int

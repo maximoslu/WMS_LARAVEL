@@ -9,13 +9,14 @@ use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
+use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockReservations;
-use App\Support\WmsLineType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -55,7 +56,7 @@ final class PalletPreparationAuthorization
                 return $snapshot;
             }
 
-            abort_unless($order->status === MerchandiseRequest::STATUS_PENDING
+            abort_unless($order->status === MerchandiseRequest::STATUS_PENDING && ! GuidedPicking::activeForOrder($order->id)
                 && ! GoodsDispatch::query()->where('merchandise_request_id', $order->id)->where('status', '!=', GoodsDispatch::STATUS_CANCELLED)->exists()
                 && ! StockReservation::query()->where('merchandise_request_line_id', $line->id)->active()->exists(), 409,
                 'La autorización exige un pedido pendiente, sin cargas ni reservas anteriores en esta línea.');
@@ -64,35 +65,36 @@ final class PalletPreparationAuthorization
             $warehouse = Warehouse::query()->findOrFail($warehouseId);
             abort_unless($line->item, 404);
             $profile = $this->profiles->resolve($client, $line->item, $warehouse);
-            $plan = $this->quantities->plan($profile, $line->requiredUnits() ?? $line->requestedUnitsTotal(), $manualUnits);
-            if ($plan['whole_pallets'] !== count($codes)) {
-                $this->invalid('La regla del cliente y la cantidad autorizada deben coincidir con los palés seleccionados.');
+            $this->invalidIf($client->allowsUnitStockDeficit() || $client->stock_reservations_enabled_at === null,
+                'La preparación de palés autorizados necesita reservas activas.');
+            $eligible = LogisticUnit::query()->where('client_id', $client->id)->inStock()->where('kind', 'pallet')->whereIn('code', $codes);
+            $batchIds = (clone $eligible)->pluck('stock_pallet_id')->filter()->unique()->values();
+            $batches = StockPallet::query()->whereKey($batchIds)->with('location')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $units = $eligible->whereIn('stock_pallet_id', $batchIds)->orderBy('stock_pallet_id')->orderBy('id')->lockForUpdate()->get();
+            $this->invalidIf($units->count() !== count($codes), 'Selecciona matrículas vigentes de palés completos.');
+            foreach ($units as $unit) {
+                $batch = $batches->get($unit->stock_pallet_id);
+                $pieces = $unit->contents['pieces'];
+                $this->invalidIf(! $batch || ! $batch->active || $batch->item_id !== $line->item_id
+                    || $batch->serial_tracked || $batch->location?->warehouse_id !== $warehouseId || ! $batch->location?->active
+                    || count($pieces) !== 1 || (int) $pieces[0]['slot'] !== 0 || $unit->quantity() !== (int) $batch->units_per_pallet,
+                    'Selecciona palés completos de este artículo y nave. Los palés con series requieren su circuito de trazabilidad.');
+                $batch->assertOutsideReceiptQuarantine('pallet_codes');
             }
-
-            $units = LogisticUnit::query()->where('client_id', $client->id)->inStock()->where('kind', 'pallet')
-                ->whereIn('code', $codes)->with('stockPallet.location')->orderBy('stock_pallet_id')->orderBy('id')->get();
-            $factor = $profile['merchandise']['units_per_pallet'];
-            if ($units->count() !== count($codes) || $units->contains(fn (LogisticUnit $unit): bool => $unit->quantity() !== $factor
-                || ! $unit->stockPallet || $unit->stockPallet->serial_tracked
-                || (int) $unit->stockPallet->location?->warehouse_id !== $warehouseId)) {
-                $this->invalid('Selecciona palés completos, homogéneos y sin series en la nave autorizada.');
-            }
-
+            $plan = $this->quantities->physicalPallets(
+                $profile, $line->requiredUnits() ?? $line->requestedUnitsTotal(), $units->map->quantity()->all(), $manualUnits,
+            );
             $snapshot = $plan + [
                 'profile' => $profile, 'operation_key' => $operationKey, 'fingerprint' => $fingerprint,
                 'reason' => $reason, 'actor_id' => $actor->id, 'authorized_at' => now()->toISOString(),
                 'pallets' => $units->map(fn (LogisticUnit $unit): array => [
-                    'code' => $unit->code, 'stock_pallet_id' => $unit->stock_pallet_id,
+                    'code' => $unit->code, 'stock_pallet_id' => $unit->stock_pallet_id, 'quantity_units' => $unit->quantity(),
                 ])->all(),
             ];
-            $line->forceFill([
-                'line_type' => WmsLineType::PALLET, 'requested_pallets' => $plan['whole_pallets'],
-                'requested_peaks' => 0, 'units_per_pallet' => $factor, 'requested_units' => $plan['authorized_units'],
-                'required_units' => $plan['authorized_units'], 'logistics_authorization' => $snapshot,
-            ])->save();
+            $line->forceFill(['logistics_authorization' => $snapshot])->save();
 
             foreach ($units as $unit) {
-                $this->reservations->revise($order, $line->id, $unit->stock_pallet_id, $factor, (string) Str::uuid(), $actor,
+                $this->reservations->revise($order, $line->id, $unit->stock_pallet_id, $unit->quantity(), (string) Str::uuid(), $actor,
                     logisticUnitId: $unit->id, reason: $reason);
             }
 
@@ -100,7 +102,7 @@ final class PalletPreparationAuthorization
                 description: 'Autorización comercial de preparación por palés.', auditable: $order, subject: $line,
                 user: $actor, clientId: $client->id, newValues: $snapshot);
 
-            return $snapshot;
+            return $line->fresh()->logistics_authorization;
         }, attempts: 5);
     }
 
@@ -109,6 +111,13 @@ final class PalletPreparationAuthorization
         return GoodsDispatchLine::query()->where('source_request_line_id', $line->id)
             ->whereHas('dispatch', fn ($query) => $query->whereNotNull('stock_applied_at')->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED]))
             ->with('allocations')->get()->sum(fn (GoodsDispatchLine $row): int => $row->loadedUnitsTotal());
+    }
+
+    private function invalidIf(bool $invalid, string $message): void
+    {
+        if ($invalid) {
+            $this->invalid($message);
+        }
     }
 
     private function invalid(string $message): never

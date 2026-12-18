@@ -10,7 +10,9 @@ use App\Models\Item;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Stock\CommercialHandling;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\PackingRecipientChecks;
 use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
@@ -34,6 +36,8 @@ class StockDispatchAllocationService
      */
     public function apply(GoodsDispatch $dispatch, ?User $user = null, ?string $correlationId = null): void
     {
+        app(CommercialHandling::class)->guardDeparture($dispatch);
+        app(PackingRecipientChecks::class)->guardDeparture($dispatch);
         $correlationId ??= (string) Str::uuid();
         app(StockRotation::class)->assertCanApply($dispatch);
         $lines = $dispatch->lines()->with('allocations')->get()

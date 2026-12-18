@@ -28,6 +28,7 @@
 @endphp
 
 @section('content')
+    @include('dispatches.process-checklist')
     @php
         $breadcrumbs = [
             ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
