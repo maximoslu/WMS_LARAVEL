@@ -79,6 +79,17 @@
                 </div>
 
                 <div class="pda-actions" data-pda-actions>
+                    <section class="pda-card pda-form" data-pda-wave hidden>
+                        <h2 data-pda-wave-heading></h2>
+                        <p data-pda-wave-tote></p>
+                        <p data-pda-wave-instruction role="status"></p>
+                        <form class="pda-form" data-pda-wave-form hidden>
+                            <label>Código de cubeta <input name="tote" maxlength="48" autocomplete="off" required></label>
+                            <label>Código de ubicación <input name="location" maxlength="120" autocomplete="off" required></label>
+                            <label data-pda-wave-order-row>Código del pedido <input name="order_reference" maxlength="120" autocomplete="off"></label>
+                            <button type="submit" class="pda-button pda-button--primary">Confirmar lectura</button>
+                        </form>
+                    </section>
                     <button type="button" class="pda-button pda-button--primary" data-pda-primary hidden></button>
 
                     <form class="pda-card pda-form" data-pda-step-form hidden>

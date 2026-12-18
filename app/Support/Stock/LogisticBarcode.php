@@ -31,9 +31,18 @@ final class LogisticBarcode
         return self::render($code);
     }
 
+    public static function toteSvg(string $code): string
+    {
+        if (! preg_match('/\ACUB-[0-9]+-[0-9]{2}\z/', $code)) {
+            throw new InvalidArgumentException('Código interno de cubeta no válido.');
+        }
+
+        return self::render($code);
+    }
+
     private static function render(string $code): string
     {
-        $extra = ['P' => 0x052, 'K' => 0x103, 'G' => 0x00D];
+        $extra = ['P' => 0x052, 'K' => 0x103, 'G' => 0x00D, 'U' => 0x181];
         $x = 12;
         $bars = '';
         foreach (str_split('*'.$code.'*') as $character) {

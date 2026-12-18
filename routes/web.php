@@ -49,6 +49,7 @@ use App\Http\Controllers\Pda\PdaDispatchLoadingController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PdaInventoryCountController;
+use App\Http\Controllers\PickingReplenishmentController;
 use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\PortalCaseController;
 use App\Http\Controllers\PortalReportController;
@@ -175,6 +176,7 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::post('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'acquire'])->whereNumber('task')->name('tasks.acquire');
     Route::put('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'renew'])->whereNumber('task')->name('tasks.renew');
     Route::post('/api/tareas/{task}/comandos', [PdaTaskController::class, 'command'])->whereNumber('task')->name('tasks.command');
+    Route::post('/api/tareas/{task}/oleada', [PdaTaskController::class, 'wave'])->whereNumber('task')->name('tasks.wave');
     Route::post('/api/tareas/{task}/danos', [PdaTaskController::class, 'damage'])->whereNumber('task')->name('tasks.damage');
     Route::get('/api/tareas/{task}/comprobantes/{operation}', [PdaTaskController::class, 'receipt'])
         ->whereNumber('task')->whereUuid('operation')->name('tasks.receipt');
@@ -192,6 +194,11 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/preparacion-guiada')->name('picking.')->group(function (): void {
         Route::get('/', [GuidedPickingController::class, 'index'])->name('index');
         Route::post('/', [GuidedPickingController::class, 'store'])->name('store');
+        Route::post('/oleadas', [GuidedPickingController::class, 'createWave'])->name('waves.store');
+        Route::get('/oleadas/{wave}/etiquetas', [GuidedPickingController::class, 'waveLabels'])->whereNumber('wave')->name('waves.labels');
+        Route::post('/reposicion', [PickingReplenishmentController::class, 'store'])->name('replenishment.store');
+        Route::post('/reposicion/{rule}/plan', [PickingReplenishmentController::class, 'plan'])->whereNumber('rule')->name('replenishment.plan');
+        Route::post('/reposicion/{job}/cierre', [PickingReplenishmentController::class, 'close'])->whereNumber('job')->name('replenishment.close');
         Route::post('/{run}/packing', [GuidedPickingController::class, 'pack'])->whereNumber('run')->name('pack');
         Route::post('/{run}', [GuidedPickingController::class, 'manage'])->whereNumber('run')->name('manage');
     });

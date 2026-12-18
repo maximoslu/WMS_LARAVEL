@@ -10,6 +10,8 @@ return [
 
     'putaway_laboratory' => env('WMS_PUTAWAY_LABORATORY', false),
     'picking_laboratory' => env('WMS_PICKING_LABORATORY', false),
+    'picking_waves_laboratory' => env('WMS_PICKING_WAVES_LABORATORY', false),
+    'picking_replenishment_laboratory' => env('WMS_PICKING_REPLENISHMENT_LABORATORY', false),
     'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
 
     'client_billing_enabled' => env('WMS_CLIENT_BILLING_ENABLED', false),
