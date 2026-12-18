@@ -9,6 +9,7 @@ use App\Services\DailyOperations\BillingAmounts;
 use App\Services\DailyOperations\BillingDocuments;
 use App\Services\DailyOperations\BillingEstimate;
 use App\Services\DailyOperations\BillingExchange;
+use App\Services\DailyOperations\BillingIncidents;
 use App\Services\DailyOperations\BillingSources;
 use App\Services\DailyOperations\BillingWork;
 use App\Services\DailyOperations\LogisticsBilling;
@@ -16,6 +17,7 @@ use App\Services\OperationalTasks\TaskAccess;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -28,10 +30,7 @@ final class LogisticsBillingController extends Controller
     public function index(Request $request, TaskAccess $access)
     {
         $filter = $request->validate(['client_id' => ['nullable', 'integer', 'min:1'], 'month' => ['nullable', 'date_format:Y-m']]);
-        $clients = $this->clients($request)->where(fn ($query) => $query->where('active', true)
-            ->orWhereIn('id', DB::table('billing_periods')->select('client_id')))->orderBy('name')->get();
-        $client = isset($filter['client_id']) ? $this->clients($request)->findOrFail($filter['client_id']) : $clients->first();
-        $month = $filter['month'] ?? today()->subMonthNoOverflow()->format('Y-m');
+        [$clients, $client, $month] = $this->screenScope($request, $filter);
         $services = DB::table('billing_services')->orderBy('id')->get();
         $period = $client ? $this->billing->preview($client, $month.'-01') : null;
         $storedPeriod = $client && $period['closed'] ? DB::table('billing_periods')->where('client_id', $client->id)
@@ -58,6 +57,51 @@ final class LogisticsBillingController extends Controller
             'warehouses' => $warehouses, 'works' => $works, 'workCharges' => $workCharges,
             'rates' => $client ? DB::table('billing_rates')->where('client_id', $client->id)
                 ->orderBy('billing_service_id')->orderByDesc('valid_from')->get()->groupBy('billing_service_id') : collect(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function incidents(Request $request, BillingIncidents $incidents)
+    {
+        $filter = $request->validate([
+            'client_id' => ['nullable', 'integer', 'min:1'], 'month' => ['nullable', 'date_format:Y-m'],
+            'kind' => ['nullable', Rule::in(array_keys(BillingIncidents::KINDS))], 'format' => ['nullable', 'in:csv'],
+        ]);
+        [$clients, $client, $month] = $this->screenScope($request, $filter);
+        $actor = $request->user();
+        $report = $client ? $incidents->read($client, $month, $actor) : ['closed' => false, 'captured' => false, 'rows' => collect()];
+        $kind = $filter['kind'] ?? null;
+        $rows = $kind ? $report['rows']->where('kind', $kind)->values() : $report['rows'];
+        $kinds = BillingIncidents::KINDS;
+
+        if (($filter['format'] ?? null) === 'csv') {
+            abort_unless($client, 404);
+
+            return response()->streamDownload(function () use ($client, $month, $rows, $kinds): void {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['Cliente ID', 'Período', 'Fecha', 'Tipo', 'Servicio', 'Referencia', 'Nave', 'Incidencia', 'Importe de borrador EUR'], ';', '"', '');
+                foreach ($rows as $row) {
+                    fputcsv($out, [
+                        $client->id, $month, $row['date'], $kinds[$row['kind']], $this->csvText($row['service']),
+                        $this->csvText($row['reference']), $this->csvText($row['warehouse'] ?? ''), $row['detail'],
+                        $row['cents'] === null ? '' : BillingAmounts::format($row['cents'], 2),
+                    ], ';', '"', '');
+                }
+                fclose($out);
+            }, "incidencias-preliquidacion-{$client->id}-{$month}.csv", ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+        }
+
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $results = new LengthAwarePaginator(
+            $rows->forPage($page, 25)->map(fn ($row) => $row + ['origin_url' => $incidents->origin($client, $actor, $row)]),
+            $rows->count(), 25, $page, ['path' => $request->url()],
+        );
+        $results->appends(array_filter(['client_id' => $client?->id, 'month' => $month, 'kind' => $kind]));
+
+        return response()->view('daily-operations.billing-incidents', [
+            'clients' => $clients, 'client' => $client, 'month' => $month, 'kind' => $kind, 'kinds' => $kinds,
+            'rows' => $results, 'closed' => $report['closed'], 'captured' => $report['captured'], 'units' => BillingSources::UNITS,
+            'counts' => $report['rows']->countBy('kind'), 'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -196,8 +240,16 @@ final class LogisticsBillingController extends Controller
     public function approveWork(Request $request, int $id, BillingWork $work): RedirectResponse
     {
         [$client, $month] = $this->selection($request);
-        $data = $request->validate(['quantity' => ['required', 'string', 'max:12'], 'evidence' => ['required', 'string', 'max:1000']]);
+        $data = $request->validate([
+            'quantity' => ['required', 'string', 'max:12'], 'evidence' => ['required', 'string', 'max:1000'],
+            'return_to_incidents' => ['sometimes', 'boolean'],
+        ]);
         $work->approve($client, $id, $data, $request->user());
+
+        if ($request->boolean('return_to_incidents')) {
+            return to_route('logistics-billing.incidents', ['client_id' => $client->id, 'month' => $month, 'kind' => 'work_review'])
+                ->with('status', 'Ejecución revisada y registrada para facturación.');
+        }
 
         return $this->backToPeriod($client, $month, 'Ejecución revisada y registrada para facturación.');
     }
@@ -269,6 +321,15 @@ final class LogisticsBillingController extends Controller
     private function clients(Request $request)
     {
         return Client::query()->when($request->user()->client_id !== null, fn ($query) => $query->whereKey($request->user()->client_id));
+    }
+
+    private function screenScope(Request $request, array $filter): array
+    {
+        $clients = $this->clients($request)->where(fn ($query) => $query->where('active', true)
+            ->orWhereIn('id', DB::table('billing_periods')->select('client_id')))->orderBy('name')->get();
+        $client = isset($filter['client_id']) ? $this->clients($request)->findOrFail($filter['client_id']) : $clients->first();
+
+        return [$clients, $client, $filter['month'] ?? today()->subMonthNoOverflow()->format('Y-m')];
     }
 
     private function selection(Request $request): array

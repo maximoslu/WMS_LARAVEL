@@ -123,13 +123,7 @@
                     @else · Pendiente de cierre operativo @endif
                 </p>
                 @if($work->status === \App\Models\OperationalTask::CLOSED && !$workCharges->has('work:'.$work->id))
-                    <form method="post" action="{{ route('logistics-billing.work.approve', $work->id) }}">
-                        @csrf
-                        @include('daily-operations.billing-scope')
-                        <label>Cantidad ejecutada en la unidad del servicio <input name="quantity" inputmode="decimal" maxlength="12" required></label>
-                        <label>Evidencia o parte de ejecución <textarea name="evidence" maxlength="1000" required></textarea></label>
-                        <button>Revisar y registrar cargo</button>
-                    </form>
+                    @include('daily-operations.billing-work-review', ['workId' => $work->id])
                 @endif
             @endforeach
         </section>
