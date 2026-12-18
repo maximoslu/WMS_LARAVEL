@@ -17,6 +17,7 @@ use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationUse;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchIdentityService;
+use App\Services\Stock\StockSerials;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
@@ -41,7 +42,7 @@ final class ReceiptQuarantine
 
     public function record(
         User $actor, GoodsReceipt $receipt, GoodsReceiptLine $line, int $quantity, string $reason,
-        UploadedFile $evidence, string $operationKey,
+        UploadedFile $evidence, string $operationKey, ?string $linkedPrivatePath = null,
     ): ReceiptQuarantineCase {
         $reason = $this->reason($reason, $operationKey);
         $operationKey = strtolower($operationKey);
@@ -56,7 +57,7 @@ final class ReceiptQuarantine
 
         $storedPath = null;
         try {
-            return DB::transaction(function () use ($actor, $receipt, $line, $quantity, $reason, $evidence, $operationKey, $hash, &$storedPath): ReceiptQuarantineCase {
+            return DB::transaction(function () use ($actor, $receipt, $line, $quantity, $reason, $evidence, $operationKey, $hash, $linkedPrivatePath, &$storedPath): ReceiptQuarantineCase {
                 $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
                 $line = $receipt->lines()->with(['item', 'location'])->lockForUpdate()->findOrFail($line->id);
                 $warehouseId = $this->lineWarehouse($receipt, $line);
@@ -77,7 +78,12 @@ final class ReceiptQuarantine
                     $this->invalid('quantity', 'Separa la mercancía dañada en su propia línea y registra la cantidad completa de esa línea.');
                 }
 
-                $storedPath = $evidence->store('receipt-quarantine', 'local');
+                if ($linkedPrivatePath !== null) {
+                    $returnLine = $receipt->returnLine()->first();
+                    abort_unless($returnLine && $returnLine->evidence_path === $linkedPrivatePath
+                        && hash_equals($returnLine->evidence_hash, $hash), 409, 'La evidencia debe pertenecer a la inspección de la devolución.');
+                }
+                $storedPath = $linkedPrivatePath ?? $evidence->store('receipt-quarantine', 'local');
                 if ($storedPath === false) {
                     throw new RuntimeException('No se pudo guardar la evidencia privada.');
                 }
@@ -104,7 +110,7 @@ final class ReceiptQuarantine
                 return $case;
             });
         } catch (Throwable $exception) {
-            if (is_string($storedPath)) {
+            if ($linkedPrivatePath === null && is_string($storedPath)) {
                 Storage::disk('local')->delete($storedPath);
             }
 
@@ -139,16 +145,17 @@ final class ReceiptQuarantine
             correlationId: $correlationId);
     }
 
-    public function release(User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey): ReceiptQuarantineCase
+    public function release(User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey, ?int $returnDestination = null, bool $returnWorkflow = false): ReceiptQuarantineCase
     {
         $reason = $this->reason($reason, $operationKey);
         $operationKey = strtolower($operationKey);
 
-        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey): ReceiptQuarantineCase {
+        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow): ReceiptQuarantineCase {
             $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
             $case = $receipt->quarantineCases()->lockForUpdate()->findOrFail($case->id);
             $actor = $this->authorizeCase($actor, $receipt, $case, true);
             abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
+            abort_unless($receipt->returnLine()->exists() === $returnWorkflow, 409, 'Resuelve la cuarentena desde el expediente de devolución.');
 
             if ($case->status === ReceiptQuarantineCase::RELEASED) {
                 abort_unless($case->release_operation_key === $operationKey && $case->released_by === $actor->id
@@ -159,11 +166,15 @@ final class ReceiptQuarantine
 
             abort_unless($case->status === ReceiptQuarantineCase::HELD && $receipt->isConfirmed() && $receipt->hasStockApplied(), 409);
             $target = StockPallet::query()->where('client_id', $receipt->client_id)->findOrFail($case->stock_pallet_id);
-            $location = $target->location_id === null ? null
-                : $this->locationLock->acquire([(int) $target->location_id], (int) $case->warehouse_id)->first();
+            $locations = $this->locationLock->acquire(array_values(array_unique(array_filter([$target->location_id, $returnDestination]))), (int) $case->warehouse_id)->keyBy('id');
+            $location = $locations->get($target->location_id);
+            $destination = $returnDestination === null ? $location : $locations->get($returnDestination);
+            abort_if($returnDestination !== null && (! $receipt->returnLine()->exists() || ! $destination?->active), 409);
             $blockedIdentity = StockBatchIdentity::fromStockPallet($target);
             $attributes = ['status' => StockPallet::STATUS_AVAILABLE, 'stock_category' => StockPallet::CATEGORY_IN_USE, 'blocked_reason' => null];
-            $availableIdentity = StockBatchIdentity::fromStockPallet((clone $target)->forceFill($attributes));
+            $relocation = $destination !== null && $destination->id !== $target->location_id
+                ? ['location_id' => $destination->id, 'location_text' => $destination->code] : [];
+            $availableIdentity = StockBatchIdentity::fromStockPallet((clone $target)->forceFill($attributes + $relocation));
             $this->identities->lockIdentities([$blockedIdentity, $availableIdentity]);
             $batch = StockPallet::query()->with(['client', 'item', 'location.warehouse'])->where('client_id', $receipt->client_id)
                 ->lockForUpdate()->findOrFail($target->id);
@@ -176,15 +187,30 @@ final class ReceiptQuarantine
                 409, 'La partida requiere conciliación antes de liberar la cuarentena.');
             abort_unless($batch->item?->isOperational() && (int) $batch->item->client_id === (int) $receipt->client_id
                 && $batch->item->stock_category === Item::CATEGORY_IN_USE, 409, 'El artículo sigue bloqueado o fuera de uso.');
-            if ($location !== null && $this->locationAccreditation->operationalUse($location, currentRead: true) === LocationUse::Quarantine) {
+            if ($destination !== null && in_array($this->locationAccreditation->operationalUse($destination, currentRead: true),
+                [LocationUse::Quarantine, ...($returnDestination === null ? [] : [LocationUse::Blocked])], true)) {
                 $this->invalid('reason', 'La partida sigue en una zona acreditada de cuarentena. Mantén la retención y coordina un traslado autorizado antes de liberarla.');
             }
 
+            if ($returnWorkflow && $this->identities->getAfterLock($availableIdentity)->isNotEmpty()) {
+                $this->invalid('reason', 'Ya existe una partida equivalente en ese destino. Selecciona una ubicación libre para conservar la trazabilidad.');
+            }
             $before = $this->movements->snapshot($batch);
-            // Change availability only. Keep the exact composition and avoid the generic write guard.
+            $correlationId = $this->audit->correlationId();
+            if ($relocation !== []) {
+                StockPallet::query()->whereKey($batch->id)->update($relocation);
+                $moved = $this->movements->snapshot($batch->refresh());
+                $this->movements->record(
+                    before: $before, after: $moved, movementType: InventoryMovement::TRANSFER,
+                    idempotencyKey: "receipt-quarantine:{$case->id}:relocate", correlationId: $correlationId,
+                    source: $receipt, sourceLine: $case->receiptLine, user: $actor,
+                    metadata: ['quarantine_case_id' => $case->id, 'reason' => $reason],
+                );
+                $before = $moved;
+            }
+            // Keep the exact composition and avoid the generic write guard.
             StockPallet::query()->whereKey($batch->id)->update($attributes);
             $after = $this->movements->snapshot($batch->refresh());
-            $correlationId = $this->audit->correlationId();
             $this->movements->record(
                 before: $before, after: $after, movementType: InventoryMovement::UNBLOCK,
                 idempotencyKey: "receipt-quarantine:{$case->id}:release", correlationId: $correlationId,
@@ -201,6 +227,45 @@ final class ReceiptQuarantine
                 metadata: ['operation_key' => $operationKey], correlationId: $correlationId);
 
             return $case;
+        }, 3);
+    }
+
+    public function discardReturn(User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey): void
+    {
+        $reason = $this->reason($reason, $operationKey);
+        DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey): void {
+            $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $case = $receipt->quarantineCases()->lockForUpdate()->findOrFail($case->id);
+            $actor = $this->authorizeCase($actor, $receipt, $case, true);
+            abort_unless($actor->canAccessRole(Role::ADMINISTRACION) && $receipt->returnLine()->exists()
+                && $case->status === ReceiptQuarantineCase::HELD && $receipt->hasStockApplied(), 409);
+            $batch = StockPallet::query()->lockForUpdate()->findOrFail($case->stock_pallet_id);
+            abort_unless($batch->active && $batch->client_id === $receipt->client_id && $batch->goods_receipt_id === $receipt->id
+                && $batch->blocked_reason === $case->batchMarker() && $batch->quantity_units === $case->quantity_units
+                && $batch->logisticUnits()->inStock()->lockForUpdate()->first(['id']) === null, 409);
+            $before = $this->movements->snapshot($batch);
+            $serials = $case->receiptLine->serial_numbers ?? [];
+            StockSerials::take($batch, $serials, $batch->quantity_units, 'return', $case->goods_receipt_line_id);
+            $zeroPeaks = array_fill_keys(array_map(fn (int $number) => 'peak_'.$number, range(1, StockPallet::MAX_PEAK_COLUMNS)), 0);
+            StockPallet::query()->whereKey($batch->id)->update([
+                'active' => false, 'quantity_units' => 0, 'full_pallets' => 0, 'peaks_count' => 0, 'warehouse_pallets' => 0,
+                ...$zeroPeaks,
+            ]);
+            $correlation = $this->audit->correlationId();
+            $this->movements->record(
+                before: $before, after: $this->movements->snapshot($batch->refresh()), movementType: InventoryMovement::MANUAL_ADJUSTMENT,
+                idempotencyKey: "receipt-quarantine:{$case->id}:reject-return", correlationId: $correlation,
+                source: $receipt, sourceLine: $case->receiptLine, user: $actor,
+                metadata: ['quarantine_case_id' => $case->id, 'reason' => $reason, 'operation_key' => $operationKey, 'serial_numbers' => $serials],
+                sourceLabel: 'return_quarantine_rejection',
+            );
+            $case->forceFill([
+                'status' => ReceiptQuarantineCase::REJECTED, 'release_reason' => $reason,
+                'release_operation_key' => $operationKey, 'released_at' => now(), 'released_by' => $actor->id,
+            ])->save();
+            $this->audit->record('return_quarantine_rejected', 'goods_receipts', 'Retirada autorizada de la partida rechazada.',
+                auditable: $case, subject: $receipt, user: $actor, clientId: $receipt->client_id,
+                newValues: ['status' => $case->status, 'reason' => $reason], correlationId: $correlation);
         }, 3);
     }
 

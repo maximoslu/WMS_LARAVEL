@@ -1,0 +1,15 @@
+Validaciones U06 de Hilo 4 · 17/12/2026
+Base 1fcd6f5c69834a8dbb3876d7fcf2deb462b1dea0
+u06-cont-sqlite · OK (6 tests, 162 assertions)
+u06-cont-mysql-final · OK (27 tests, 335 assertions)
+u06-cont-packing-sqlite · OK (1 test, 26 assertions)
+u06-cont-packing-mysql · OK (1 test, 26 assertions)
+u06-cont-suite-0 · OK (253 tests, 1823 assertions)
+u06-cont-suite-1 · OK (247 tests, 2099 assertions)
+u06-cont-suite-2 · OK (274 tests, 2025 assertions)
+u06-cont-suite-3 · OK (208 tests, 2292 assertions)
+u06-cont-suite-4-repeat · OK (260 tests, 2323 assertions)
+u06-cont-search-repeat · OK (19 tests, 336 assertions)
+Suite disjunta: 1242 pruebas y 10562 aserciones.
+El primer paso de búsqueda global falló una vez y el bloque repetido pasó.
+Vite: 81 módulos. Pint y diff conformes.

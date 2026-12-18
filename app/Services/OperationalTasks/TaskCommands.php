@@ -9,6 +9,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PackingStation;
 use App\Services\Stock\StockPutaway;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -280,6 +281,10 @@ final class TaskCommands
                 $task->version++;
                 $task->save();
 
+                if (isset($putawayResult['picking_handoff'])) {
+                    app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
+                }
+
                 return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult);
             }, 3);
         } catch (UniqueConstraintViolationException) {
@@ -393,7 +398,7 @@ final class TaskCommands
             abort_unless($validateConfirmation !== null && $evidenceId === null
                 && ($step->kind === 'check' || $step->status === OperationalTask::IN_PROGRESS), 409, 'Inicia y confirma el paso desde la PDA.');
             $this->origins->validateStep($origin, $task, $step);
-            $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations);
+            $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations, $actor);
             $this->confirmStep($step, $actor, ['type' => 'picking', 'id' => $confirmation['picking_line_id']]);
         } else {
             if ($isPutaway) {

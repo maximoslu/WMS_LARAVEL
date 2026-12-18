@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Stock\InventoryCountScheduler;
+use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -41,3 +42,9 @@ Artisan::command('wms:inventory-counts:generate', function (InventoryCountSchedu
 })->purpose('Genera los recuentos de inventario programados');
 
 Schedule::command('wms:inventory-counts:generate')->dailyAt('06:15')->withoutOverlapping();
+
+Artisan::command('wms:inventory-counts:picking-shortages', function (PickingShortageCounts $shortages) {
+    $this->info($shortages->generate().' recuentos por faltantes de picking creados.');
+})->purpose('Genera recuentos desde faltantes de picking confirmados');
+
+Schedule::command('wms:inventory-counts:picking-shortages')->everyFifteenMinutes()->withoutOverlapping();

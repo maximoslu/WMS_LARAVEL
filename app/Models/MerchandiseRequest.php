@@ -35,6 +35,7 @@ class MerchandiseRequest extends Model
         'status',
         'service_level',
         'delivery_reference',
+        'portal_reference',
         'delivery_address',
         'delivery_address_override',
         'delivery_address_text',

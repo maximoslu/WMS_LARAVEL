@@ -49,6 +49,9 @@
                 </a>
                 <a href="{{ route('dispatches.ti-auto-word.create') }}" class="button-secondary compact-button btn-compact">Salida desde Word · TI Auto</a>
                 <a href="{{ route('dispatch-manifests.index') }}" class="button-secondary compact-button btn-compact">Expediciones y transporte</a>
+                @if(auth()->user()->hasRole(\App\Models\Role::ALMACEN))
+                    <a href="{{ route('carrier-deliveries.index') }}" class="button-secondary compact-button btn-compact">Mis entregas</a>
+                @endif
             </div>
         </section>
 

@@ -17,6 +17,21 @@ use Illuminate\Support\Str;
 
 final class GuidedPickingFixture
 {
+    public static function alternatives(StockPallet $original): array
+    {
+        $batches = [];
+        foreach ([['ALT-TARDIO', 'C-02', 8, 24], ['ALT-PREFERENTE', 'C-01', 4, 9]] as [$lot, $code, $quantity, $expiry]) {
+            $location = Location::factory()->for($original->location->warehouse)->create(['code' => $code, 'name' => 'Calle '.$code, 'active' => true]);
+            $batches[] = StockPallet::factory()->for($original->item)->for($location)->create([
+                'lot' => $lot, 'units_per_pallet' => 0, 'full_pallets' => 0, 'quantity_units' => $quantity,
+                'peaks_count' => 0, 'peak_1' => 0, 'warehouse_pallets' => null, 'received_at' => today()->subDays(2),
+                'shelf_life' => ['expiry' => today()->addDays($expiry)->toDateString()],
+            ]);
+        }
+
+        return $batches;
+    }
+
     public static function make(): array
     {
         (new RoleSeeder)->run();

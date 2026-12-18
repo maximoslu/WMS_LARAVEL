@@ -8,10 +8,15 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CarrierDeliveryController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
+use App\Http\Controllers\ClientPortalActivityController;
+use App\Http\Controllers\ClientPortalCommunicationsController;
 use App\Http\Controllers\ClientPortalInboundController;
+use App\Http\Controllers\ClientPortalOrderImportController;
 use App\Http\Controllers\ClientPortalRecipientController;
+use App\Http\Controllers\ClientPortalReturnsController;
 use App\Http\Controllers\DailyOperationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecaController;
@@ -43,6 +48,7 @@ use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PutawayPilotController;
 use App\Http\Controllers\ReceiptQuarantineController;
+use App\Http\Controllers\ReturnCaseController;
 use App\Http\Controllers\ShiftBoardController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Http\Controllers\StockController;
@@ -188,6 +194,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{job}', [PackingController::class, 'show'])->whereNumber('job')->name('show');
         Route::post('/{job}/bultos', [PackingController::class, 'add'])->whereNumber('job')->name('add');
         Route::post('/{job}/estado', [PackingController::class, 'advance'])->whereNumber('job')->name('advance');
+        Route::post('/{job}/corregir', [PackingController::class, 'reopen'])->whereNumber('job')->name('reopen');
         Route::post('/{job}/bultos/{parcel}/anular', [PackingController::class, 'void'])->whereNumber(['job', 'parcel'])->name('void');
         Route::get('/{job}/bultos/{parcel}/etiqueta', [PackingController::class, 'label'])->whereNumber(['job', 'parcel'])->name('label');
         Route::get('/{job}/bultos/{parcel}/evidencia', [PackingController::class, 'evidence'])->whereNumber(['job', 'parcel'])->name('evidence');
@@ -298,7 +305,18 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
-        Route::get('/avisos-entrada', ClientPortalInboundController::class)->name('inbound.index');
+        Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
+        Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
+        Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
+        Route::get('/devoluciones', [ClientPortalReturnsController::class, 'index'])->name('returns.index');
+        Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
+        Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
+        Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');
+        Route::post('/avisos-entrada', [ClientPortalInboundController::class, 'store'])->name('inbound.store');
+        Route::get('/pedidos/excel', [ClientPortalOrderImportController::class, 'index'])->name('orders.index');
+        Route::get('/pedidos/excel/plantilla', [ClientPortalOrderImportController::class, 'template'])->name('orders.template');
+        Route::post('/pedidos/excel/previsualizar', [ClientPortalOrderImportController::class, 'preview'])->middleware('throttle:10,1')->name('orders.preview');
+        Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])->name('orders.confirm');
         Route::resource('destinatarios', ClientPortalRecipientController::class)
             ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
     });
@@ -365,6 +383,18 @@ Route::middleware('auth')->group(function (): void {
         ->whereIn('format', ['xlsx', 'csv', 'pdf'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('stock.export');
+    Route::get('/calidad/inspecciones', [ReturnCaseController::class, 'index'])
+        ->middleware('minimum.role:'.Role::ALMACEN)->name('returns.quality');
+    Route::prefix('devoluciones')->name('returns.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [ReturnCaseController::class, 'index'])->name('index');
+        Route::get('/nueva', [ReturnCaseController::class, 'create'])->name('create');
+        Route::post('/', [ReturnCaseController::class, 'store'])->name('store');
+        Route::get('/{returnCase}', [ReturnCaseController::class, 'show'])->whereNumber('returnCase')->name('show');
+        Route::post('/{returnCase}/acciones/{action}', [ReturnCaseController::class, 'act'])->whereNumber('returnCase')->name('act');
+        Route::get('/{returnCase}/evidencias/{line}', [ReturnCaseController::class, 'evidence'])
+            ->whereNumber(['returnCase', 'line'])->name('evidence');
+    });
+
     Route::prefix('stock/recuentos')->name('stock.counts.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
         Route::get('/', [StockInventoryCountController::class, 'index'])->name('index');
         Route::middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
@@ -375,6 +405,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/clasificacion', [StockInventoryCountController::class, 'classify'])->name('classify');
             Route::get('/{inventoryCount}', [StockInventoryCountController::class, 'show'])->whereNumber('inventoryCount')->name('show');
             Route::patch('/{inventoryCount}/asignacion', [StockInventoryCountController::class, 'assign'])->whereNumber('inventoryCount')->name('assign');
+            Route::post('/{inventoryCount}/conciliar-faltante', [StockInventoryCountController::class, 'reconcileShortage'])
+                ->whereNumber('inventoryCount')->name('reconcile-shortage');
             Route::post('/{inventoryCount}/lineas/{countLine}', [StockInventoryCountController::class, 'decide'])
                 ->whereNumber(['inventoryCount', 'countLine'])->name('decide');
         });
@@ -678,6 +710,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/salidas/crear', [GoodsDispatchController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('dispatches.create');
+    Route::prefix('transportista/entregas')->name('carrier-deliveries.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [CarrierDeliveryController::class, 'index'])->name('index');
+        Route::get('/{shipment}', [CarrierDeliveryController::class, 'show'])->whereNumber('shipment')->name('show');
+        Route::post('/{shipment}/firma', [CarrierDeliveryController::class, 'deliver'])->whereNumber('shipment')->name('deliver');
+        Route::post('/{shipment}/incidencia', [CarrierDeliveryController::class, 'incident'])->whereNumber('shipment')->name('incident');
+    });
     Route::prefix('salidas/expediciones')->name('dispatch-manifests.')
         ->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
             Route::get('/', [DispatchManifestController::class, 'index'])->name('index');
@@ -686,6 +724,8 @@ Route::middleware('auth')->group(function (): void {
                 Route::post('/servicios', [DispatchManifestController::class, 'createService'])->name('services.store');
                 Route::post('/', [DispatchManifestController::class, 'createManifest'])->name('store');
                 Route::post('/{manifest}/salidas', [DispatchManifestController::class, 'assign'])->whereNumber('manifest')->name('assign');
+                Route::post('/{manifest}/salidas/{dispatch}/reasignar', [DispatchManifestController::class, 'reassign'])->whereNumber(['manifest', 'dispatch'])->name('reassign');
+                Route::post('/{manifest}/salidas/{dispatch}/transportista', [DispatchManifestController::class, 'carrier'])->whereNumber(['manifest', 'dispatch'])->name('carrier');
                 Route::delete('/{manifest}/salidas/{dispatch}', [DispatchManifestController::class, 'unassign'])->whereNumber(['manifest', 'dispatch'])->name('unassign');
                 Route::post('/{manifest}/firma', [DispatchManifestController::class, 'sign'])->whereNumber('manifest')->name('sign');
                 Route::post('/{manifest}/salidas/{dispatch}/expedir', [DispatchManifestController::class, 'depart'])->whereNumber(['manifest', 'dispatch'])->name('depart');

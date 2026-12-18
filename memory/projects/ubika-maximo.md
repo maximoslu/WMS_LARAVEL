@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
+
+Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`, SHA `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. SOL-000001 ficticio, 126 + 9 en dos comprobantes tras reasignar, con cero movimientos. El consumidor de Hilo 5 `6f024eb` creó un recuento en MySQL y el reintento creó cero. Acuse idempotente con 0bf0ad0 tras recuento coincidente. Suite SQLite 1.238/10.529, MySQL 48/683 y carreras 3/24. Main `5f85a0a` y Forge `85939083` cotejados. Principal `39d4212` con pendientes ajenos preservados, CASA sin acceso directo. Próxima acción, cruzar ambos comprobantes por separado con packing U06.3 y ensayar el recuento con diferencia. [Evidencia](../../docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#evidencia-de-continuación).
+
 ## 17/12/2026 · U06.1 y U06.2 · Hilo 1
 
 Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](../../docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
@@ -576,9 +580,32 @@ La agenda de BOOKING y los avisos sin leer del inicio anterior están acreditado
 
 Cierre de laboratorio, U08.1 verificable y U08.2 parcial. Código 858c7a7, suite final 1.239/10.491, foco 3/91 por motor, Vite y Chrome. GitHub main y Forge 85939083 en 5f85a0a. Desde CASA, primera acción: actualizar la rama codex/ubika-u08-portal-hilo6 y revisar el informe en un worktree. El ciclo siguiente solo se abre por encargo expreso de Jorge.
 
+
+
+U08.2 completa el recorrido Excel hasta borrador y permite avisos vinculados a cita. Hilo 5 publica consulta privada de devoluciones en 551c06b; el alta desde portal permanece pendiente. [Registro U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+## 17/12/2026 · U07.1–U07.2 · Recuentos · HILO 5
+
 ## 17/12/2026 · HILO 3 · WMS integrado U05–U08
 
 Candidata de laboratorio `codex/ubika-integracion-u05-u08-hilo3`. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Picking, packing, expedición, recuento y portal se suman a U05 conjunta. Recepción y ubicación son escenarios independientes del pedido de preparación. Recorrido de Chrome, reproducción, pruebas y límites en el [expediente](../../docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance formal 29/91. Main `5f85a0a`, Forge `85939083`. Desde CASA aplicar DEC-001/002/003, comprobar pendientes propios y recuperar la candidata exacta en worktree independiente. La ventana de respaldo quedó cancelada y su nueva fecha sigue pendiente.
+
+## 17/12/2026 13:46 Madrid · U06.3 · Integración de picking y packing · Hilo 2
+
+Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en `codex/ubika-u06-packing-integracion-hilo2`, base Hilo 3 `70b793c`. Cola automática por comprobante PDA, 126 de 135 en dos bultos de 60+66, 9 pendientes, corrección auditada y entrega al albarán #1. Chrome escritorio y 390 px. SQLite y MySQL 6/288 por motor, Laravel 1.251/10.872, Vite 81, Pint y diff. Saldo y reservas intactos hasta expedir. Main 5f85a0a / Forge 85939083 cotejados. Sin integración ni despliegue. DEC-001/002/003. CASA debe recuperar la candidata en un checkout aislado. Pendientes cruce con continuación de picking 8e88ab9 y hardware real.
+
+- 17/12/2026, HILO 4. Continuación U06 de reasignación conciliada, portal del transportista y cortes. Chrome demuestra reinicio de lecturas en destino, incidencia y entrega con un solo descuento en expedición. Siguiente cruce, albarán derivado de picking y packing del Hilo 3. [Informe](../../docs/research/UBIKA_U06_EXPEDICION_HILO4.md#cierre-de-la-continuación).
+
+## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
+
+Primera versión operativa de laboratorio en codex/ubika-u07-inventarios-hilo5, código funcional 0bf0ad0 sobre a872fee. La recepción física no cambia saldo hasta inspección y autorización. Se conserva el albarán de entrada, la cuarentena y el libro de movimientos. Vinculación por expedición y partida con límite acumulado e idempotencia. Hilo 1 acreditó faltante con ubicación frente a falta de reserva sin ubicación, y acuse administrativo único. Hilo 6 dispone de ClientReturns para lectura de cliente. Hilo 3 recibió el contrato de stock. Quedan aceptación física e integración autorizada. [Registro U07 y capturas](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.256/10.838, MySQL 16/414. La rama U08 ya contiene el contrato de lectura 551c06b de Hilo 5. Alta pública de devoluciones, conversaciones con adjuntos, automatización, 2FA y permisos delegados pendientes. Desde CASA, recuperar la punta publicada y el [registro con capturas y relevo](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · Hilo 3 · Segundo corte U05–U08
+
+Administración / TRABAJO. `codex/ubika-integracion-u05-u08-corte2-hilo3` desde `70b793cfb742cc725f619135613cae7002fc7a5a`. Continúa picking 126 + 9 con dos UUID, dos trabajos y dos albaranes. Integra packing con entrega auditada, expedición y transporte, inventarios, devoluciones y portal. Actualización 101 → 105 con saldo histórico conservado. [Expediente, capturas y pruebas](../../docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3). Plan: 29 formales, 17 laboratorio, 14 parciales, 31 pendientes. U09 `63d456d` y U10 `83a960c` acreditadas parcialmente por sus hilos, fuera de esta integración. Main `5f85a0a`, Forge `85939083`. Desde CASA aplicar DEC-001/002/003 y recuperar la candidata exacta. La ventana de respaldo sigue suspendida.
 
 ## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
 

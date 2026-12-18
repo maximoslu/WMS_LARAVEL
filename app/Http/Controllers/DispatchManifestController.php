@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\DispatchManifest;
+use App\Models\DispatchManifestShipment;
 use App\Models\DispatchTransportService;
 use App\Models\GoodsDispatch;
 use App\Models\OperationalTaskScope;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
@@ -29,6 +31,7 @@ final class DispatchManifestController extends Controller
 
     public function index(Request $request): View
     {
+        $load = $request->validate(['carga' => ['nullable', Rule::in(['pending', 'loading', 'complete'])]])['carga'] ?? null;
         $actor = $this->access->actor($request->user());
         $scopes = $this->scopes($actor);
         $scope = $scopes->firstWhere('key', $request->query('scope', $scopes->first()['key'] ?? ''));
@@ -36,6 +39,9 @@ final class DispatchManifestController extends Controller
 
         $manifests = $scope === null ? null : DispatchManifest::query()->with('transportService')
             ->where('client_id', $scope['client_id'])->where('warehouse_id', $scope['warehouse_id'])
+            ->when($load === 'pending', fn ($query) => $query->whereNull('signed_at')->whereDoesntHave('units', fn ($unit) => $unit->whereNotNull('verified_at')))
+            ->when($load === 'loading', fn ($query) => $query->whereNull('signed_at')->whereHas('units', fn ($unit) => $unit->whereNotNull('verified_at')))
+            ->when($load === 'complete', fn ($query) => $query->whereNotNull('signed_at'))
             ->withCount([
                 'shipments',
                 'units',
@@ -47,8 +53,9 @@ final class DispatchManifestController extends Controller
             ->where('warehouse_id', $scope['warehouse_id'])->orderBy('service')->get();
         $pending = $scope === null ? null : $this->pending($scope['client_id'], $scope['warehouse_id'])
             ->paginate(25, ['*'], 'salidas')->withQueryString();
+        $cutoffs = $scope === null ? null : $this->cutoffs($scope);
 
-        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending'));
+        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load'));
     }
 
     public function createService(Request $request): RedirectResponse
@@ -113,11 +120,62 @@ final class DispatchManifestController extends Controller
     public function show(Request $request, DispatchManifest $manifest): View
     {
         $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
-        $manifest->load(['transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument']);
+        $manifest->load(['transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument', 'shipments.carrier', 'shipments.incidents']);
         $pending = $manifest->signed_at === null ? $this->pending($manifest->client_id, $manifest->warehouse_id)
             ->paginate(25, ['*'], 'salidas')->withQueryString() : null;
 
-        return view('dispatch-manifests.show', compact('manifest', 'pending'));
+        $destinations = DispatchManifest::query()->where('client_id', $manifest->client_id)->where('warehouse_id', $manifest->warehouse_id)
+            ->whereKeyNot($manifest->id)->whereNull('signed_at')->orderByDesc('departure_date')->get();
+        $carriers = User::query()->where('active', true)->whereHas('role', fn ($role) => $role->where('slug', Role::ALMACEN))
+            ->whereIn('id', OperationalTaskScope::query()->select('user_id')->where('enabled', true)
+                ->where('client_id', $manifest->client_id)->where('warehouse_id', $manifest->warehouse_id))->orderBy('name')->get(['id', 'name']);
+
+        return view('dispatch-manifests.show', compact('manifest', 'pending', 'destinations', 'carriers'));
+    }
+
+    public function reassign(Request $request, DispatchManifest $manifest, int $dispatch): RedirectResponse
+    {
+        $data = $request->validate([
+            'destination_id' => ['required', 'integer', 'min:1'],
+            'reconciled_codes' => ['nullable', 'string', 'max:12000'],
+            'reason' => ['required', 'string', 'max:500'],
+            'attestation' => ['accepted'],
+        ]);
+        $actor = $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
+        $codes = preg_split('/\s+/', trim($data['reconciled_codes'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+        $this->workflow->reassign($manifest, (int) $data['destination_id'], $dispatch, $codes, $data['reason'], $actor);
+
+        return to_route('dispatch-manifests.show', $data['destination_id'])->with('status', 'Salida reasignada. Verifica los bultos en el vehículo de destino.');
+    }
+
+    public function carrier(Request $request, DispatchManifest $manifest, int $dispatch): RedirectResponse
+    {
+        $data = $request->validate(['carrier_user_id' => ['required', 'integer', 'min:1']]);
+        $actor = $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
+        $this->workflow->assignCarrier($manifest, $dispatch, (int) $data['carrier_user_id'], $actor);
+
+        return to_route('dispatch-manifests.show', $manifest)->with('status', 'Transportista asignado.');
+    }
+
+    private function cutoffs(array $scope): array
+    {
+        $base = DispatchManifestShipment::query()->join('dispatch_manifests as m', 'm.id', '=', 'dispatch_manifest_shipments.dispatch_manifest_id')
+            ->join('goods_dispatches as d', 'd.id', '=', 'dispatch_manifest_shipments.goods_dispatch_id')
+            ->where('m.client_id', $scope['client_id'])->where('m.warehouse_id', $scope['warehouse_id']);
+        $now = now();
+        $shipments = (clone $base)->whereNotNull('d.sent_at');
+        $pending = (clone $base)->whereNull('d.sent_at');
+        $delayed = (clone $pending)->where('m.cutoff_at', '<=', $now);
+        $risk = (clone $pending)->whereBetween('m.cutoff_at', [$now, $now->copy()->addHour()])->where('m.cutoff_at', '>', $now);
+
+        return [
+            'total' => $shipments->count(),
+            'on_time' => (clone $shipments)->whereColumn('d.sent_at', '<=', 'm.cutoff_at')->count(),
+            'delayed_count' => $delayed->count(),
+            'risk_count' => $risk->count(),
+            'rows' => (clone $pending)->where('m.cutoff_at', '<=', $now->copy()->addHour())->orderBy('m.cutoff_at')
+                ->limit(20)->get(['m.id', 'm.vehicle_plate', 'm.cutoff_at', 'd.dispatch_number', 'd.merchandise_request_id']),
+        ];
     }
 
     public function assign(Request $request, DispatchManifest $manifest): RedirectResponse

@@ -1,8 +1,16 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
+
+Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`, SHA `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. SOL-000001 ficticio, 126 + 9 en dos comprobantes tras reasignar, con cero movimientos. El consumidor de Hilo 5 `6f024eb` creó un recuento en MySQL y el reintento creó cero. Acuse idempotente con 0bf0ad0 tras recuento coincidente. Suite SQLite 1.238/10.529, MySQL 48/683 y carreras 3/24. Main `5f85a0a` y Forge `85939083` cotejados. Principal `39d4212` con pendientes ajenos preservados, CASA sin acceso directo. Próxima acción, cruzar ambos comprobantes por separado con packing U06.3 y ensayar el recuento con diferencia. [Evidencia](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#evidencia-de-continuación).
+
 ## 17/12/2026 · U06.1 y U06.2 · Hilo 1
 
 Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
+
+## 17/12/2026 · Reasignación, transportista y cortes U06 · HILO 4
+
+Administración / TRABAJO. Continuación desde `1fcd6f5`. Reasignación con conciliación de lecturas, portal móvil de entregas e incidencias, panel de cargas y cortes. Chrome acreditó reasignación LAB-2401 → LAB-2403, reinicio de lecturas, destinatario ausente y entrega posterior. El saldo ficticio pasó de 30 a 10 con un único descuento al expedir. Main `5f85a0a` / Forge `85939083` cotejados directamente. Siguiente paso con Hilo 3, recorrido picking–packing–expedición en laboratorio. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md#cierre-de-la-continuación).
 
 ## 17/12/2026 · Cierre de laboratorio de expediciones U06 · HILO 4
 
@@ -11,6 +19,14 @@ Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA
 ## 17/12/2026 · Primer control de expediciones U06 · HILO 4
 
 Administración / TRABAJO. Retirada y reapertura U05.5 sobre `af365bb`, 2/216 por motor. Panel de pendientes, transporte, manifiesto, lectura PDA, firma y acuse implementados en la rama propia. Primer foco SQLite 3/92. Contrato de bultos cotejado con Hilo 2 en `35ddae9`. Validación conjunta en laboratorio y cierre pendientes. [Expediente U06](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+## 17/12/2026 · U07/U08 · Consulta de devoluciones cruzada
+
+GitHub U08 4ca2e22 incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados, comunicación visible y 404 entre clientes. Alta desde portal pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
+
+Administración / TRABAJO. Candidata funcional 0bf0ad0 sobre a872fee en codex/ubika-u07-inventarios-hilo5. Inspección y evidencia privada, retorno avisado o imprevisto, autorización, recepción ligada a dispatch, destino por línea, cuarentena nativa y comunicaciones. Chrome 8 expedidas, 4 esperadas, 3 recibidas, 1 faltante y un único ingreso de 3. SQLite completo 1.248/10.663, MySQL 11/315 y dos carreras 2/12, Vite 80, Pint y diff. Hilo 1 verificó generación y acuse MySQL de faltantes. Contrato de consulta comunicado a Hilo 6 y stock a Hilo 3. Pendiente aceptación física e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
 
 ## 17/12/2026 · U07.1–U07.2 · Recuentos en laboratorio · HILO 5
 
@@ -7805,6 +7821,24 @@ U08.1 validada en laboratorio. Primer tramo de U08.2 entregado con destinatarios
 La rama `codex/ubika-integracion-u05-u08-hilo3` integra las seis referencias fijadas. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Conecta un picking real de 126/135 con packing y manifiesto, descuenta una sola vez tras la firma y conserva los 9 pendientes. MySQL focal 15/431, migración 95 → 101 sin cambios a la partida histórica, Vite 81, Pint focal y nueve capturas Chrome. Pendientes y resultados finales en el [expediente de laboratorio](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance 29/91. Main `5f85a0a` / Forge `85939083`. La ventana de respaldo de las 20:30 fue cancelada. Primera acción para CASA: cotejar el SHA publicado y reproducir con datos sintéticos en un worktree según DEC-001/002/003.
 
 Cierre de pruebas del Hilo 3. Suite SQLite 1.251/10.806 con un único error de datos aleatorios en el montaje de la prueba de avisos de entrada. La nave de contraste tiene ahora un código determinista en `22f3bed`; el caso corregido pasó 1/25 en ambos motores. Los otros 1.250 casos habían pasado, con el mismo código de aplicación. Resultado y relevo en el expediente de laboratorio.
+
+## 17/12/2026 13:46 Madrid · U06.3 · Integración de picking y packing · Hilo 2
+
+Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en `codex/ubika-u06-packing-integracion-hilo2`, base Hilo 3 `70b793c`. Cola automática por comprobante PDA, 126 de 135 en dos bultos de 60+66, 9 pendientes, corrección auditada y entrega al albarán #1. Chrome escritorio y 390 px. SQLite y MySQL 6/288 por motor, Laravel 1.251/10.872, Vite 81, Pint y diff. Saldo y reservas intactos hasta expedir. Main 5f85a0a / Forge 85939083 cotejados. Sin integración ni despliegue. DEC-001/002/003. CASA debe recuperar la candidata en un checkout aislado. Pendientes cruce con continuación de picking 8e88ab9 y hardware real.
+
+## 17/12/2026 13:25 Madrid · U08.2 · Autoservicio de cliente
+
+Excel, aviso con líneas, informes y centro implementados en Hilo 6; control integrado con consulta de devoluciones publicado por Hilo 5 en preparación. [Relevo U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 13:34 Madrid · U08.2 · Cierre de autoservicio · Hilo 6
+
+Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con el contrato de consulta de Hilo 5 en 551c06b como ancestro. Laravel 1.256/10.838, MySQL 16/414, Vite 81, Pint y diff conformes. Chrome acreditó dos borradores, aviso de 144 unidades y rechazo de expediente ajeno. Main 5f85a0a / Forge 85939083. Alta de devoluciones por cliente, 2FA y permisos delegados pendientes. [Informe, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · Administración / TRABAJO · Hilo 3 · Segundo corte U05–U08
+
+Rama `codex/ubika-integracion-u05-u08-corte2-hilo3`, cinco referencias publicadas recuperadas sobre `70b793c`. Dos tandas 126 + 9, albaranes independientes, 135 unidades descontadas una vez y un recuento por faltante real. Migración 101 → 105, fila histórica 137 intacta. Once capturas reales de Chrome, Vite 82, Pint y diff. Suite SQLite 1.265/11.205 en seis lotes con seis casos anteriores a Vite repetidos y conformes, una aserción de orden reparada y foco SQLite definitivo 2/252. El caso simulado omitido conserva su contrato y el nuevo foco valida el productor y consumidor reales. [Informe y relevo](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3). Main `5f85a0a` / Forge `85939083`. El resumen de 91 tareas separa los avances de U09 y U10 de sus futuros cruces.
+
+MySQL focal amplio 28/831, con una aserción de orden repetida tras corregirla. El foco final SQLite y MySQL pasó 2/252 en cada motor, incluida la fuente real de faltantes. Estado y evidencia visual permanecen enlazados en el expediente del segundo corte.
 
 ## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
 

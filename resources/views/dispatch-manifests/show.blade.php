@@ -89,6 +89,10 @@
                             </td>
                             <td><span class="manifest-pill">{{ $shipment->stage() }}</span>
                                 @if ($shipment->delivered_at)<small>{{ $shipment->delivered_to }}</small>@endif
+                                @if ($shipment->carrier)<small>Transportista · {{ $shipment->carrier->name }}</small>@endif
+                                @foreach ($shipment->incidents as $incident)
+                                    <small>{{ \App\Models\DispatchDeliveryIncident::CATEGORIES[$incident->category] }} · {{ $incident->details }}</small>
+                                @endforeach
                             </td>
                             <td>{{ $shipment->units->whereNotNull('verified_at')->count() }} / {{ $shipment->units->count() }}
                                 <details><summary>Ver identificadores</summary>
@@ -122,6 +126,42 @@
                                 @endif
                             </td>
                         </tr>
+                        @if ($manage && !$shipment->delivered_at)
+                            <tr><td colspan="4">
+                                @if ($carriers->isNotEmpty())
+                                    <form class="manifest-filters" method="POST" action="{{ route('dispatch-manifests.carrier', [$manifest, $dispatch]) }}">
+                                        @csrf
+                                        <label>Transportista
+                                            <select name="carrier_user_id" required>
+                                                <option value="">Selecciona un transportista</option>
+                                                @foreach ($carriers as $carrier)
+                                                    <option value="{{ $carrier->id }}" @selected($shipment->carrier_user_id === $carrier->id)>{{ $carrier->name }}</option>
+                                                @endforeach
+                                            </select>
+                                        </label>
+                                        <button class="manifest-button manifest-button--secondary">Asignar transportista</button>
+                                    </form>
+                                @endif
+                                @if (!$manifest->signed_at && !$dispatch->sent_at && $destinations->isNotEmpty())
+                                    <details>
+                                        <summary>Reasignar a otro vehículo</summary>
+                                        <form class="manifest-form" method="POST" action="{{ route('dispatch-manifests.reassign', [$manifest, $dispatch]) }}">
+                                            @csrf
+                                            <label>Vehículo de destino <select name="destination_id" required>
+                                                @foreach ($destinations as $target)<option value="{{ $target->id }}">{{ $target->vehicle_plate }} · {{ $target->departure_date->format('d/m/Y') }}</option>@endforeach
+                                            </select></label>
+                                            <label>Motivo <input name="reason" maxlength="500" required></label>
+                                            @if ($shipment->units->whereNotNull('verified_at')->isNotEmpty())
+                                                <p class="manifest-span">Lecturas a conciliar: {{ $shipment->units->whereNotNull('verified_at')->pluck('code')->implode(', ') }}</p>
+                                                <label class="manifest-span">Códigos descargados y cotejados <textarea name="reconciled_codes" rows="2" required></textarea></label>
+                                            @endif
+                                            <label class="manifest-check manifest-span"><input type="checkbox" name="attestation" value="1" required> Confirmo la conciliación física de los bultos del vehículo de origen.</label>
+                                            <div><button class="manifest-button">Confirmar reasignación</button></div>
+                                        </form>
+                                    </details>
+                                @endif
+                            </td></tr>
+                        @endif
                     @empty
                         <tr><td colspan="4">Asigna una expedición preparada para iniciar la verificación.</td></tr>
                     @endforelse

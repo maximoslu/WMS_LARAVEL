@@ -25,6 +25,17 @@
             </div>
         </section>
 
+        @if (! $inventory->isInProgress() && isset($inventory->scope_filters['shortage_location_id']))
+            <section class="surface-card compact-card p-4">
+                <h3 class="text-lg font-semibold">Conciliar faltante de picking</h3>
+                <form method="post" action="{{ route('stock.counts.reconcile-shortage', $inventory) }}" class="flex flex-wrap items-end gap-3 mt-2">
+                    @csrf
+                    <label class="auth-field"><span>Motivo de conciliación</span><input class="auth-input" name="reason" maxlength="1000" required></label>
+                    <button class="button-primary">Conciliar faltante</button>
+                </form>
+            </section>
+        @endif
+
         <section class="surface-card compact-card p-4">
             <h3 class="text-lg font-semibold">Asignación</h3>
             @if ($inventory->isInProgress())

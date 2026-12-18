@@ -22,9 +22,34 @@
                     <option value="{{ $choice['key'] }}" @selected($scope['key'] === $choice['key'])>{{ $choice['label'] }}</option>
                 @endforeach
             </select>
+            <label for="load-state">Estado de carga</label>
+            <select id="load-state" name="carga">
+                <option value="">Todas</option>
+                @foreach (['pending' => 'Pendientes', 'loading' => 'En curso', 'complete' => 'Completadas'] as $value => $label)
+                    <option value="{{ $value }}" @selected($load === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
             <button type="submit" class="manifest-button">Consultar</button>
         </form>
 
+        <div class="manifest-summary">
+            <section class="manifest-card"><h2>Salidas en plazo</h2><p class="manifest-number">{{ $cutoffs['on_time'] }} / {{ $cutoffs['total'] }}</p></section>
+            <section class="manifest-card"><h2>Expediciones retrasadas</h2><p class="manifest-number">{{ $cutoffs['delayed_count'] }}</p></section>
+            <section class="manifest-card"><h2>Salidas en riesgo</h2><p class="manifest-number">{{ $cutoffs['risk_count'] }}</p><p>Próximos 60 minutos</p></section>
+        </div>
+        @if ($cutoffs['rows']->isNotEmpty())
+            <section class="manifest-card">
+                <h2>Pedidos y expediciones en riesgo</h2>
+                <ul>
+                    @foreach ($cutoffs['rows'] as $risk)
+                        @php($minutes = (int) ceil(now()->diffInMinutes(\Illuminate\Support\Carbon::parse($risk->cutoff_at), false)))
+                        <li><a href="{{ route('dispatch-manifests.show', $risk->id) }}">{{ $risk->dispatch_number }} · {{ $risk->vehicle_plate }}</a>
+                            @if ($risk->merchandise_request_id) · <a href="{{ route('dispatches.requests.show', $risk->merchandise_request_id) }}">Pedido</a>@endif
+                            · {{ $minutes > 0 ? $minutes.' min para el corte' : 'Corte vencido' }}</li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
         <div class="manifest-grid">
             <section class="manifest-card">
                 <h2>Expediciones pendientes</h2>

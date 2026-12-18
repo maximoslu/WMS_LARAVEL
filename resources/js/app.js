@@ -1,3 +1,4 @@
+import './client-portal';
 import './bootstrap';
 
 import './deca';

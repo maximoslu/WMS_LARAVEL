@@ -32,6 +32,16 @@ class DispatchManifestShipment extends Model
         return $this->hasMany(DispatchManifestUnit::class);
     }
 
+    public function incidents(): HasMany
+    {
+        return $this->hasMany(DispatchDeliveryIncident::class)->latest('id');
+    }
+
+    public function carrier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'carrier_user_id');
+    }
+
     public function stage(): string
     {
         return match (true) {

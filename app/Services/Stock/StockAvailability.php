@@ -11,6 +11,7 @@ use App\Models\StockReservation;
 use App\Support\Stock\ShelfLife;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class StockAvailability
 {
@@ -28,7 +29,11 @@ final class StockAvailability
             return 0;
         }
 
-        return max(0, $registeredUnits ?? (int) $batch->quantity_units);
+        $pendingCount = GuidedPicking::enabled() ? (int) DB::table('guided_picking_shortages')
+            ->where('stock_pallet_id', $batch->id)->whereNull('reconciled_at')->where('released_units', '>', 0)
+            ->when(DB::transactionLevel() > 0, fn ($query) => $query->sharedLock())->get(['released_units'])->sum('released_units') : 0;
+
+        return max(0, ($registeredUnits ?? (int) $batch->quantity_units) - $pendingCount);
     }
 
     /** @param iterable<StockPallet> $batches */

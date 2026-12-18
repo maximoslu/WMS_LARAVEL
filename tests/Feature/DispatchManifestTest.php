@@ -196,6 +196,67 @@ final class DispatchManifestTest extends TestCase
         $this->assertSame(-10, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole()->units_delta);
     }
 
+    public function test_reassignment_requires_reconciliation_and_a_carrier_can_report_and_sign_without_stock_effects(): void
+    {
+        [$record, $batch, $codes] = $this->prepared(2);
+        $origin = $this->manifest('LAB-ANT');
+        $target = $this->manifest('LAB-NUE');
+        $this->assign($origin, $record);
+        $this->loginPda();
+        $this->post(route('pda.dispatch-loading.scan', $origin), ['code' => $codes[0]])->assertRedirect()->assertSessionHasNoErrors();
+        $move = route('dispatch-manifests.reassign', [$origin, $record]);
+        $request = ['destination_id' => $target->id, 'reason' => 'Vehículo de sustitución', 'attestation' => '1'];
+        $this->actingAs($this->admin)->postJson($move, $request)->assertUnprocessable()->assertJsonValidationErrors('reconciled_codes');
+        $this->post($move, $request + ['reconciled_codes' => $codes[0]])->assertRedirect(route('dispatch-manifests.show', $target));
+        $this->assertSame(0, $origin->units()->count());
+        $this->assertSame(0, $target->units()->whereNotNull('verified_at')->count());
+        $this->assertSame($codes[0], AuditLog::query()->where('event', 'dispatch_manifest_reassigned')->sole()->metadata['verified_readings'][0]['code']);
+        $this->assertSame(30, $batch->fresh()->quantity_units);
+        $this->loginPda();
+        foreach ($codes as $code) {
+            $this->post(route('pda.dispatch-loading.scan', $target), ['code' => $code])->assertRedirect()->assertSessionHasNoErrors();
+        }
+        $this->post(route('pda.dispatch-loading.sign', $target), ['signed_name' => 'Conductor ficticio', 'attestation' => '1'])->assertRedirect();
+        $this->actingAs($this->admin)->post(route('dispatch-manifests.carrier', [$target, $record]), ['carrier_user_id' => $this->operator->id])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $shipment = $target->shipments()->sole();
+        $this->actingAs($this->operator)->get(route('carrier-deliveries.show', $shipment))->assertNotFound();
+        $this->actingAs($this->admin)->post(route('dispatch-manifests.depart', [$target, $record]))->assertRedirect()->assertSessionHasNoErrors();
+        $other = $this->operatorWithRole(Role::ALMACEN);
+        $this->actingAs($other)->get(route('carrier-deliveries.show', $shipment))->assertNotFound();
+        $this->actingAs($this->operator)->get(route('carrier-deliveries.index'))->assertOk()->assertSee($record->dispatchNumber());
+        $incident = ['operation_key' => (string) Str::uuid(), 'category' => 'absent', 'details' => 'Segundo intento acordado.'];
+        $this->post(route('carrier-deliveries.incident', $shipment), $incident)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(route('carrier-deliveries.incident', $shipment), $incident)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson(route('carrier-deliveries.incident', $shipment), array_replace($incident, ['details' => 'Otro detalle']))->assertConflict();
+        $this->get(route('carrier-deliveries.show', $shipment))->assertOk()->assertSee('Destinatario ausente');
+        $this->post(route('carrier-deliveries.deliver', $shipment), ['delivered_to' => 'Recepción ficticia', 'attestation' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('dispatch_delivery_incidents', 1);
+        $this->assertSame('Recepción ficticia', $shipment->fresh()->delivered_to);
+        $this->assertSame(10, $batch->fresh()->quantity_units);
+        $this->assertSame(-20, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole()->units_delta);
+    }
+
+    public function test_dashboard_filters_load_and_counts_delayed_risk_and_on_time_dispatches(): void
+    {
+        $late = $this->manifest('LAB-TAR');
+        $risk = $this->manifest('LAB-RIE');
+        $done = $this->manifest('LAB-HEC');
+        $late->update(['cutoff_at' => now()->subMinute()]);
+        $risk->update(['cutoff_at' => now()->addMinutes(30)]);
+        $done->update(['cutoff_at' => now()->addMinutes(30), 'signed_at' => now()]);
+        $this->assign($late, $this->prepared(1)[0]);
+        $this->assign($risk, $this->prepared(1)[0]);
+        $sent = $this->prepared(1)[0];
+        $sent->update(['sent_at' => now()]);
+        $done->shipments()->create(['goods_dispatch_id' => $sent->id, 'assigned_by' => $this->admin->id, 'previous_transport' => []]);
+        $this->get(route('dispatch-manifests.index', ['carga' => 'complete']))->assertOk()
+            ->assertViewHas('manifests', fn ($list) => $list->count() === 1 && $list->first()->id === $done->id)
+            ->assertViewHas('cutoffs', fn ($stats) => $stats['on_time'] === 1 && $stats['total'] === 1
+                && $stats['delayed_count'] === 1 && $stats['risk_count'] === 1);
+    }
+
     private function linkOrder(GoodsDispatch $dispatch, int $requested): MerchandiseRequest
     {
         $order = MerchandiseRequest::factory()->for($this->client)->create(['status' => MerchandiseRequest::STATUS_PREPARING]);

@@ -60,7 +60,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
 | U05 | Recepción y ubicación guiadas | U04 | 5–9 | 0 / 5 | Pendiente |
 | U06 | Preparación, packing y expedición | U04, U05 | 8–14 | 0 / 7 | Pendiente |
-| U07 | Inventarios, calidad y devoluciones | U05, U06 | 7–12 | 0 / 6 | U07.1–U07.2 verificadas en laboratorio, aceptación de Almacén pendiente |
+| U07 | Inventarios, calidad y devoluciones | U05, U06 | 7–12 | 0 / 6 | U07.1–U07.6 con candidata de laboratorio, aceptación e integración pendientes |
 | U08 | Portal completo y atención al cliente | U02, U06, U07 | 6–10 | 0 / 6 | Pendiente |
 | U09 | Servicios, tarifas y facturación | U03, U05–U08 | 12–20 | 0 / 6 | Pendiente |
 | U10 | API, webhooks y conexiones | U03, U05–U08; U09 para facturas | 6–10 + conectores | 0 / 6 | Pendiente |
@@ -220,24 +220,32 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 17/12/2026 · Integración U05–U08 en laboratorio
+## Control vigente · 17/12/2026 · Segundo corte U05–U08 en laboratorio
 
-**Avance formal 29/91 (31,87 %).** El registro de cierre precedente acredita U00, U01, U03 y U04, cuatro tareas de U02 y U05.1–U05.3. Esta candidata de laboratorio no añade cierres. La aceptación productiva de U02.5 y las validaciones físicas pendientes se conservan.
+**91 tareas** · **29 cerradas formalmente (31,87 %)** · **17 construidas y validadas en laboratorio** · **14 parcialmente construidas** · **31 pendientes**. La última columna indica presencia en la candidata conjunta, incluidos los tramos parciales. Es una dimensión independiente del avance formal.
 
-| Alcance | Estado actual | Evidencia y límite |
-|---|---|---|
-| U05.1–U05.3 | Cerradas en el registro previo. Presentes en la candidata | Recepción, daños y cuarentena. |
-| U05.4–U05.5 | Construidas e integradas en laboratorio | Capacidad, cuarentena segregada, ubicación guiada y retirada técnica. Falta aceptación física y autorización de activación. |
-| U06.1–U06.3 | Construidas, integradas y validadas en laboratorio | Preparación con faltantes, packing y vínculo verificado con un albarán. |
-| U06.4 y U06.6 | Tramos integrados y validados en laboratorio | Servicios/cortes, manifiesto, lectura, firma y expedición. Configuración de transportistas, uso físico y comprobación productiva pendientes. |
-| U06.5 y U06.7 | Alcance parcial | Etiqueta interna y elementos de corte visibles. Conectores reales, seguimiento y alertas completas fuera de la demostración. |
-| U07.1–U07.2 | Construidas, integradas y validadas en laboratorio | Recuento ciego, segunda lectura, revisión, ajuste autorizado y programación ABC. |
-| U07.3–U07.6 | Pendientes | Calidad y devoluciones no forman parte del recorrido integrado. |
-| U08.1 | Construida, integrada y validada en laboratorio | Inicio con sesión de cliente y acceso a sus datos. |
-| U08.2 | Parcial e integrada en laboratorio | Agenda de destinatarios, consulta de avisos y recorridos existentes. Excel pendiente. |
-| U08.3–U08.6 | Pendientes | Devoluciones del cliente, atención y ampliación de permisos y módulos. |
+| Entrega | Cerrada formalmente | Construida y validada en laboratorio | Parcialmente construida | Pendiente | Integración conjunta |
+|---|---|---|---|---|---|
+| U00 · 5 | U00.1–U00.5 | — | — | — | Base heredada |
+| U01 · 5 | U01.1–U01.5 | — | — | — | Base heredada |
+| U02 · 5 | U02.1–U02.4 | — | U02.5 | — | Base heredada, con aceptación operativa y medición real de U02.5 pendientes |
+| U03 · 6 | U03.1–U03.6 | — | — | — | Base heredada |
+| U04 · 6 | U04.1–U04.6 | — | — | — | Base heredada |
+| U05 · 5 | U05.1–U05.3 | U05.4–U05.5 | — | — | U05.1–U05.5, con medición física y autorización de activación pendientes en U05.4–U05.5 |
+| U06 · 7 | — | U06.1–U06.4, U06.6 | U06.5, U06.7 | — | U06.1–U06.7. U06.5 cubre etiqueta interna y U06.7 incorpora indicadores de corte y portal de entregas. Quedan conector, seguimiento y aviso al destinatario según configuración |
+| U07 · 6 | — | U07.1–U07.6 | — | — | U07.1–U07.6 con recuento, calidad y devoluciones. Pendiente aceptación operativa |
+| U08 · 6 | — | U08.1–U08.2 | U08.3–U08.4 | U08.5–U08.6 | U08.1–U08.4. Falta alta de devoluciones del cliente, atención con adjuntos e informes periódicos |
+| U09 · 6 | — | U09.1, U09.3 | U09.2, U09.4–U09.5 | U09.6 | Rama del Hilo 2 fuera del corte. Quedan control horario de extras, ajustes tras cierre, estimador y emisión fiscal |
+| U10 · 6 | — | — | U10.1–U10.6 | — | Rama del Hilo 4 fuera del corte. API inicial, cola, eventos y conectores simulados. Falta cobertura completa y conexión real |
+| U11 · 7 | — | — | — | U11.1–U11.7 | Fuera de este corte |
+| U12 · 6 | — | — | — | U12.1–U12.6 | Fuera de este corte |
+| U13 · 6 | — | — | — | U13.1–U13.6 | Fuera de este corte |
+| U14 · 4 | — | — | — | U14.1–U14.4 | Fuera de este corte |
+| U15 · 5 | — | — | — | U15.1–U15.5 | Fuera de este corte |
 
-[Candidata, pruebas, recorrido y capturas del Hilo 3](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md).
+U09 y U10 recogen evidencias publicadas por sus responsables desde `70b793c`. Sus deltas siguen pendientes de cruce con esta candidata. [Cierre U09 · Hilo 2](https://github.com/maximoslu/WMS_LARAVEL/blob/63d456d4b63318b36b06f20fe883cc51bb7692e8/docs/research/UBIKA_U09_FACTURACION_HILO2.md) · [Cierre U10 · Hilo 4](https://github.com/maximoslu/WMS_LARAVEL/blob/83a960c7428e526d4edd2adcceeaf70469e852bc/docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
+El respaldo recuperable y una nueva ventana de Dirección siguen pendientes. Los indicadores y casillas de las entradas fechadas anteriores son controles históricos. [Recorrido, pruebas y capturas del segundo corte](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3).
 ## U05 · Recepción y ubicación guiadas
 
 **Resultado:** desde el aviso de llegada hasta la mercancía admitida en su hueco.
@@ -266,7 +274,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U07 · Conteos, calidad y devoluciones
 
-Hilo 5. U07.1 y U07.2 cuentan con una primera versión operativa, con faltantes desde parte comunicado. [Informe y capturas de laboratorio](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltantes de picking conciliados con Hilo 1, inspección, cuarentena y devolución vinculada a expedición. La consulta de portal se entrega a Hilo 6. [Informe y capturas de laboratorio](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
 
 **Resultado:** resolver diferencias y retornos dentro del mismo historial operativo.
 
@@ -281,7 +289,7 @@ Hilo 5. U07.1 y U07.2 cuentan con una primera versión operativa, con faltantes 
 
 ## U08 · Portal del cliente y atención
 
-**Control del 17/12/2026 · Hilo 6.** U08.1 tiene una candidata verificada en laboratorio. U08.2 empezó con la agenda de destinatarios, el acceso a avisos y los recorridos existentes de stock, pedidos y documentos. La importación Excel queda pendiente. El cierre formal del plan sigue abierto hasta la revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+**Control del 17/12/2026 · Hilo 6.** U08.1 candidata de laboratorio. U08.2 completa en la candidata el ciclo Excel hasta borrador, los avisos con líneas, destinatarios, pedidos, documentos y seguimiento. U08.3 incorpora consulta autenticada mediante el contrato de Hilo 5 y conserva pendiente el alta de devoluciones por cliente. U08.4 incorpora incidencias, comunicaciones e informes bajo demanda, con solicitudes de servicio y automatización periódica pendientes. U08.5 conserva 2FA y permisos delegados pendientes de validación. El cierre formal sigue abierto hasta revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 **Resultado:** cada cliente puede seguir y gestionar sus operaciones con una interfaz específica.
 
