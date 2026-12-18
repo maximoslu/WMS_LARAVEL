@@ -86,6 +86,9 @@
                                         @endif
                                     </small>
                                 @endif
+                                @if ($manage && $simulationEnabled && ! in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_DRAFT, \App\Models\GoodsDispatch::STATUS_CANCELLED], true))
+                                    <small><a href="{{ route('dispatch-manifests.simulation', [$manifest, $dispatch]) }}">Ver simulación</a></small>
+                                @endif
                             </td>
                             <td><span class="manifest-pill">{{ $shipment->stage() }}</span>
                                 @if ($shipment->delivered_at)<small>{{ $shipment->delivered_to }}</small>@endif

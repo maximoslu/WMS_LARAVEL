@@ -28,6 +28,7 @@ use App\Http\Controllers\DecaController;
 use App\Http\Controllers\DecaDriverController;
 use App\Http\Controllers\DeliveryNoteManagementController;
 use App\Http\Controllers\DispatchManifestController;
+use App\Http\Controllers\DispatchSimulationController;
 use App\Http\Controllers\ExecutiveDashboardController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
@@ -895,6 +896,8 @@ Route::middleware('auth')->group(function (): void {
                 Route::post('/{manifest}/firma', [DispatchManifestController::class, 'sign'])->whereNumber('manifest')->name('sign');
                 Route::post('/{manifest}/salidas/{dispatch}/expedir', [DispatchManifestController::class, 'depart'])->whereNumber(['manifest', 'dispatch'])->name('depart');
                 Route::post('/{manifest}/salidas/{dispatch}/entrega', [DispatchManifestController::class, 'deliver'])->whereNumber(['manifest', 'dispatch'])->name('deliver');
+                Route::get('/{manifest}/salidas/{dispatch}/simulacion', [DispatchSimulationController::class, 'show'])->whereNumber(['manifest', 'dispatch'])->name('simulation');
+                Route::get('/{manifest}/salidas/{dispatch}/simulacion/etiqueta', [DispatchSimulationController::class, 'label'])->whereNumber(['manifest', 'dispatch'])->name('simulation.label');
             });
         });
     Route::get('/salidas/word-ti-auto', [TiAutoWordDispatchImportController::class, 'create'])

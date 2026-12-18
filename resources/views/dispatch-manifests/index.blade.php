@@ -42,10 +42,9 @@
                 <h2>Pedidos y expediciones en riesgo</h2>
                 <ul>
                     @foreach ($cutoffs['rows'] as $risk)
-                        @php($minutes = (int) ceil(now()->diffInMinutes(\Illuminate\Support\Carbon::parse($risk->cutoff_at), false)))
                         <li><a href="{{ route('dispatch-manifests.show', $risk->id) }}">{{ $risk->dispatch_number }} · {{ $risk->vehicle_plate }}</a>
                             @if ($risk->merchandise_request_id) · <a href="{{ route('dispatches.requests.show', $risk->merchandise_request_id) }}">Pedido</a>@endif
-                            · {{ $minutes > 0 ? $minutes.' min para el corte' : 'Corte vencido' }}</li>
+                            · {{ $risk->minutes_remaining > 0 ? $risk->minutes_remaining.' min para el corte' : 'Corte vencido' }}</li>
                     @endforeach
                 </ul>
             </section>
