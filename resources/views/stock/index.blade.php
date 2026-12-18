@@ -23,14 +23,14 @@
             </div>
 
             <div class="ops-page-actions page-actions-compact action-buttons ops-toolbar-links">
-                @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN))
+                @if ($canFilterClients)
                     <a href="{{ route('warehouse-visual.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Almacén visual</a>
                     <a href="{{ route('traceability.alerts.index', ['client_id' => $exportClientId]) }}" class="button-secondary compact-button btn-compact wms-action-secondary">Alertas de stock</a>
                 @endif
-                @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN))
+                @if ($canFilterClients)
                     <a href="{{ route('stock.relocations.create', $exportClientId ? ['client_id' => $exportClientId] : []) }}" class="button-primary compact-button btn-compact wms-action-primary">Reubicar</a>
                 @endif
-                @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                @if ($canPlanCapacity)
                     <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
                 @endif
                 @if ($canAdjustStock)
@@ -499,15 +499,15 @@
                                                 @foreach ($row['notes'] as $note)
                                                     <p class="stock-detail-note">Nota: {{ $note }}</p>
                                                 @endforeach
-                                                @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN) && $row['row_type'] === 'stock' && $row['item_id'])
+                                                @if ($canFilterClients && $row['row_type'] === 'stock' && $row['item_id'])
                                                     <div class="action-buttons">
                                                         <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
                                                         <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
                                                         <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
-                                                        @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
-                    <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
-                @endif
-                @if ($canAdjustStock)
+                                                        @if ($canPlanCapacity)
+                                                            <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
+                                                        @endif
+                                                        @if ($canAdjustStock)
                                                             <a href="{{ route('stock.adjustments.stock-pallet', $row['id']) }}" class="button-secondary compact-button btn-compact">Regularizar</a>
                                                         @endif
                                                     </div>
@@ -662,15 +662,15 @@
                         <p class="users-table-email">Bloqueo: {{ $row['blocked_reason'] }}</p>
                     @endif
 
-                    @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN) && $row['row_type'] === 'stock' && $row['item_id'])
+                    @if ($canFilterClients && $row['row_type'] === 'stock' && $row['item_id'])
                         <div class="item-form-actions action-buttons">
                             <a href="{{ route('labels.stock-pallet', $row['id']) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-compact">Sacar etiqueta</a>
                             <a href="{{ route('stock.logistic-units.index', $row['id']) }}" class="button-secondary compact-button btn-compact">Matrículas</a>
                             <a href="{{ route('stock.batches.edit', $row['id']) }}" class="button-secondary compact-button btn-compact">Editar ubicacion</a>
-                            @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
-                    <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
-                @endif
-                @if ($canAdjustStock)
+                            @if ($canPlanCapacity)
+                                <a href="{{ route('capacity-planning.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Planificar capacidad</a>
+                            @endif
+                            @if ($canAdjustStock)
                                 <a href="{{ route('stock.adjustments.stock-pallet', $row['id']) }}" class="button-secondary compact-button btn-compact">Regularizar</a>
                             @endif
                         </div>
