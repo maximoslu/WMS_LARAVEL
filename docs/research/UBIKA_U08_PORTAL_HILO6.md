@@ -124,3 +124,13 @@ Primer foco SQLite 4/90. Caso con adjunto privado, respuesta y asignación admin
 > DEC-002. Preserva capacidad de relevo. Actualiza informe, sesión, memoria y resumen con fecha de Madrid, alcance, pruebas, archivos, decisiones, pendientes y primera acción. Publica puntos seguros en la rama autorizada y preserva los trabajos ajenos. Si se interrumpe, entrega el informe de relevo con los SHA y los archivos exclusivamente locales. Evita repetir pruebas acreditadas y no abras otra entrega automáticamente.
 >
 > Primera acción para CASA. Ejecuta git fetch origin codex/ubika-u08-portal-hilo6, compara la punta con Hilo 3 y abre un worktree limpio. Consulta el informe y repite únicamente las pruebas que cambie el cruce. Ensaya U08 con dos clientes ficticios. Mantén fuera de main y Forge el resultado hasta autorización y aceptación conjunta.
+
+## 18/12/2026 06:13 Madrid · U08.3 y U08.6 · Apertura
+
+Administración / TRABAJO. Worktree de C:/DEV/WMS_LARAVEL_PORTATIL/.git, rama codex/ubika-u08-portal-hilo6 y base limpia local/remota 0e43168e53a3ed7d19f7bdf400fe9c9315890bbf. Checkout principal 39d4212 con seis cambios versionados ajenos y archivos sin seguimiento. CASA D:/dev/WMS_LARAVEL inaccesible. GitHub main 5f85a0a y Forge 85939083 Deployed cotejados directamente, /up HTTP 200. PHP SQLite y MySQL, Node y dependencias disponibles en el worktree, sin .env ni caché de configuración.
+
+En curso. U09 reserva ClientBilling para liquidaciones, facturas, documentos y estimación. Se ha solicitado a U10 el contrato de tiendas, contratos, sincronización e identidad de comprador por operación. Primera acción exacta: preparar la navegación y autorización común, con dependencias ocultas hasta instalar rutas y habilitarlas. Después consumir las implementaciones publicadas en laboratorio y probar los perfiles ficticios. Código y pruebas de este ciclo pendientes.
+
+> DEC-001. Identifica equipo y Git común, revisa relevo, remoto, pendientes, SHA, GitHub y Forge, conserva cambios ajenos y comprueba el laboratorio.
+>
+> DEC-002. Versiona el informe vivo y sus avances, preserva el trabajo ajeno, actualiza resumen y memoria y publica puntos seguros con las pruebas que correspondan. Mantén fuera de main y Forge esta rama. Retoma desde el último SHA probado y evita reproducir contratos ausentes.
