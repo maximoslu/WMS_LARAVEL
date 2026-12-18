@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Método y punto de recuperación | 11/12. age, SHA-256, 46 tablas / 20.257 filas, 233 documentos, 79 relaciones sin huérfanos. Pausa 70 s e importación 7 s en aquella muestra. OM-002 restauró 128 migraciones, SQL y ambos discos sin red. | IT confirma SHA de origen, versiones efectivas, tablas y motores agregados, objetos especiales, escritores y discos incluidos en el corte actual. |
 | Custodia | El 12/12 Jorge confirmó una vía independiente y se cotejó la huella del paquete. | Custodio identifica destinatario y coteja recuperación desde el segundo dispositivo mediante muestra ficticia, sin mostrar identidad privada, claves ni frases de paso. |
-| Destino y retención | Destino corporativo restringido y retención propuestos en OM-004. Los 37 GiB del filesystem de la release corresponden a otra medición. | Administración y titular del almacenamiento acreditan ACL de lectura/escritura, enlaces públicos deshabilitados, cuota y crecimiento, además de retención aprobada de 14 diarias, 8 semanales y 6 mensuales. |
+| Destino y retención | Carpeta `MAXIMO_WMS_BACKUPS` observada en la unidad sincronizada y confirmada por metadatos de Google Drive. Google devuelve compartición desactivada, un único permiso de propietario y ningún permiso de tipo público o dominio. No se listó ni abrió contenido. | Administración confirma que el propietario visible es el operador aprobado o acredita acceso mínimo separado, y aporta cuota libre efectiva, crecimiento y capacidad para la política de 14 diarias, 8 semanales y 6 mensuales. Los 37 GiB del filesystem de la release corresponden a otra medición. |
 | Recinto y acceso | WSL2/LUKS2 cifrado y cerrado tras la restauración anterior. Acceso temporal del 11/12 revocado. | IT acredita montaje dedicado cifrado con espacio/inodos, aislamiento efectivo y operador nominal con acceso mínimo, caducidad y medio de retirada probado. |
 | Momento consistente | Expediente previo documenta precopia, drenaje y reapertura del WMS. | IT y Almacén identifican web, workers, scheduler, importaciones y escritores externos; acuerdan ventana y límite de pausa, vigilancia independiente y medida de reapertura. |
 
@@ -22,7 +22,7 @@ Composer 2.11.4 verificado por SHA-256, `composer audit --locked` con configurac
 
 **NO GO de promoción.** Hilo Maestro y el propietario de dependencias deben acordar el delta y su foco de regresión o documentar la resolución de aplicabilidad. El lock de release y el entorno de despliegue no han cambiado en este hilo. El parche PHP de P0 conserva su propia autorización y controles.
 
-En una copia desechable de `composer.json` y `composer.lock`, el resolvedor encontró 15 actualizaciones, cero altas y cero bajas, sin cambiar restricciones. Entre ellas, Laravel 12.77.0, Symfony 7.4.27, Guzzle 7.19.1, PSR-7 2.13.8 y Pint 1.33.0. La auditoría del lock resuelto devolvió cero avisos. Resolución realizada con `--no-install`, dependencias del worktree intactas. El candidato sólo puede pasar a release tras integrarse y superar login/2FA, permisos, API cerrada, documentos/adjuntos, correo simulado, carga y expedición. Para reproducir, ejecutar en directorio desechable con ambos ficheros copiados y Composer verificado:
+En una copia desechable de `composer.json` y `composer.lock`, el resolvedor encontró 15 actualizaciones, cero altas y cero bajas, sin cambiar restricciones. Entre ellas, Laravel 12.77.0, Symfony 7.4.27, Guzzle 7.19.1, PSR-7 2.13.8 y Pint 1.33.0. La auditoría del lock resuelto devolvió cero avisos. Resolución realizada con `--no-install`, dependencias del worktree intactas. Huella SHA-256 del lock local resuelto `ccc6f8b5b548f940276e25d33eeae9901ff9582454dd1d25b13423b939086d75`. El candidato sólo puede pasar a release tras integrarse y superar login/2FA, permisos, API cerrada, documentos/adjuntos, correo simulado, carga y expedición. Para reproducir, ejecutar en directorio desechable con ambos ficheros copiados y Composer verificado:
 
 ```sh
 composer --no-plugins --no-scripts update guzzlehttp/guzzle guzzlehttp/psr7 laravel/framework laravel/pint masterminds/html5 symfony/error-handler symfony/http-foundation symfony/http-kernel symfony/mailer symfony/mime symfony/routing vlucas/phpdotenv --with-all-dependencies --minimal-changes --no-install
@@ -65,7 +65,7 @@ mysqldump --defaults-file="$u00_capture_options" --no-login-paths \
 test -s "$u00_stage/database.sql"
 ```
 
-Una vez confirmada la captura estable de SQL y archivos, reabrir el WMS mediante el procedimiento autorizado. Antes de empaquetar, archivar la release, la configuración aprobada y los documentos copiados en staging, con inventario de discos y referencia a custodia fuera del paquete. Excluir adjuntos históricos fuera de alcance sólo mediante decisión registrada. El manifiesto de hashes cubre el SQL, el acta y cada fichero. Comparar el total y los caminos con el inventario antes de cifrar.
+Una vez confirmada la captura estable de SQL y archivos, reabrir el WMS mediante el procedimiento autorizado. Antes de empaquetar, archivar la release, la configuración aprobada y los documentos copiados en staging, con inventario de discos y referencia a custodia fuera del paquete. Preservar el tratamiento anterior de copias antiguas, cachés, logs, sesiones, `.git`, `node_modules` y el enlace `public/storage`. Recrear enlaces previstos en el recinto y tratar claves/configuración de acceso mediante custodia. Excluir adjuntos históricos fuera de alcance sólo mediante decisión registrada. El manifiesto de hashes cubre el SQL, el acta y cada fichero. Comparar el total y los caminos con el inventario antes de cifrar.
 
 ```sh
 (
@@ -74,6 +74,7 @@ Una vez confirmada la captura estable de SQL y archivos, reabrir el WMS mediante
   find . -type f ! -path './SHA256SUMS' -print0 | sort -z | xargs -0r sha256sum > SHA256SUMS
   sha256sum --strict -c SHA256SUMS --status
 )
+test ! -e "$u00_cipher"
 tar -C "$u00_stage" -czf - . | age -R "$u00_recipient_public" -o "$u00_cipher"
 sha256sum -- "$u00_cipher"
 ```
@@ -83,8 +84,9 @@ IT y Administración transfieren sólo el cifrado por su canal aprobado. Compara
 **4. Restauración aislada.** IT prepara imágenes y dependencias antes de introducir datos, volumen nuevo cifrado, destinatario y clave bajo custodia, contenedores con `--network none`, sin puertos publicados, sin sockets del host ni montajes de producción. Sólo socket MySQL dedicado compartido con el verificador aislado. No arrancar cron, workers o scheduler, y configurar destinos ficticios para correo, webhooks y conectores. Iniciar MySQL con `event_scheduler=OFF`. El acta registra `docker inspect` de la red, exposición de puertos y volúmenes exclusivamente del recinto. Recuperar la huella esperada por el canal independiente, verificar cifrado antes de abrirlo y descifrar directo al volumen cifrado. Inspeccionar que el inventario del tar sólo contiene rutas relativas e identificadas sin escapes ni enlaces hacia fuera, y verificar `SHA256SUMS` antes de importar.
 
 ```sh
+set -euo pipefail
 sha256sum -- "$u00_cipher"
-age --decrypt -i "$u00_identity_file" "$u00_cipher" | tar -tzf -
+age --decrypt -i "$u00_identity_file" "$u00_cipher" | tar -tvzf -
 # Tras cotejar la huella y aprobar la lista de entradas:
 age --decrypt -i "$u00_identity_file" "$u00_cipher" \
   | tar -C "$u00_restore_root" --no-same-owner --no-same-permissions -xzf -
@@ -110,6 +112,6 @@ mysql --defaults-file="$u00_restore_options" --no-login-paths --protocol=SOCKET 
 | Migraciones | 38 adiciones frente a main, cero cambios o bajas de migraciones anteriores e identidad del esquema con el ciclo acreditado `90 → 128 → 90 → 128`. Conservar `stock_pallets`, trazabilidad y permisos por ámbito. Para avanzar, la matriz de migración exige orden y artefacto fijo, preflight de motor y bloqueos, responsables y reconciliación. Ante incidente, retorno de código compatible con esquema expandido. Un rollback destructivo con escrituras nuevas queda fuera. [Inventario y retorno](UBIKA_CORTE5_MIGRACIONES.md) |
 | Dependencias | Dos paquetes PHP añadidos por 2FA, `pragmarx/google2fa` 9.1.0 y `paragonie/constant_time_encoding` 3.1.5. `package-lock.json` coincide con main. Auditoría npm del lock, cero avisos. Auditoría Composer del lock de release, 40 avisos. Mantener el bloqueo hasta incorporar y probar la resolución indicada. |
 
-El corte `723d6a3` coincide con `bff745ff` en código, tests, configuración y locks. Los arneses de recuperación y el esquema coinciden con la evidencia OM-002. Se reutilizan las suite y restauraciones previas para ese árbol. Se revisó la sintaxis de cinco bloques de shell con `bash -n` y el delta con `git diff --check`. Ningún comando de copia, pausa o restauración real se ha ejecutado. Los pendientes de API y módulos opcionales se contienen con su activación cerrada. La copia/restauración real U00, el tratamiento de los avisos de ejecución y el preflight de publicación siguen bloqueando la promoción clásica.
+El corte `723d6a3` coincide con `bff745ff` en código, tests, configuración y locks. Los arneses de recuperación y el esquema coinciden con la evidencia OM-002. Se reutilizan las suites y restauraciones previas para ese árbol. Se revisó la sintaxis de cinco bloques de shell con `bash -n`, las opciones de ambos clientes MySQL 8.4 con `--help` en contenedores sin red ni servidor y el delta con `git diff --check`. Ningún comando de copia, pausa o restauración real se ha ejecutado. Los pendientes de API y módulos opcionales se contienen con su activación cerrada. La copia/restauración real U00, el tratamiento de los avisos de ejecución y el preflight de publicación siguen bloqueando la promoción clásica.
 
 **Continuación DEC-001/002/003.** Recuperar este SHA en worktree exclusivo y cotejar código, ajenos, main y Forge por relevo. Hilo Maestro coordina primero la resolución de Composer y su foco con el propietario del lock. IT, Administración y el custodio elevan la evidencia pendiente de U00 a Dirección para una ventana distinta de P0. Mantener el expediente y sus comprobantes recuperables. Ninguna orden de ejecución real con este documento.
