@@ -58,6 +58,45 @@ final class WarehouseVisualTest extends TestCase
             ->assertViewHas('warehouses', fn ($warehouses) => $warehouses->modelKeys() === [$mapped->id, $unmapped->id]);
     }
 
+    public function test_import_preview_validates_the_plan_by_warehouse_and_does_not_save_it(): void
+    {
+        $warehouse = Warehouse::factory()->create(['code' => 'NAVE-DEMO', 'client_id' => null]);
+        $foreign = Location::factory()->create(['code' => 'OTRA-NAVE']);
+        $location = Location::factory()->for($warehouse)->create(['code' => 'DEMO-A-01']);
+        $this->actingAs($this->user(Role::SUPERADMIN));
+        $route = route('warehouse-visual.preview-import', $warehouse);
+        $feature = $this->slot($location);
+        unset($feature['location_id']);
+        $feature['location_code'] = $location->code;
+        $payload = ['warehouse_code' => $warehouse->code, 'unit' => 'mm', 'geometry' => $this->geometry([$feature])];
+
+        $this->postJson($route, ['warehouse_code' => 'OTRA'] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('warehouse_code');
+        $this->postJson($route, ['unit' => 'm'] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('unit');
+        $this->postJson($route, ['geometry' => $this->geometry([['location_code' => $foreign->code] + $feature])] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('geometry.features.0.location_code');
+        $this->postJson($route, ['geometry' => $this->geometry([['location_id' => $location->id] + $feature])] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('geometry.features.0');
+        $this->postJson($route, ['geometry' => $this->geometry([['x' => 9500] + $feature])] + $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('geometry.features.0');
+
+        $validated = $this->postJson($route, $payload)->assertOk()
+            ->assertJsonPath('geometry.features.0.location_id', $location->id)->json('geometry');
+        $this->assertDatabaseCount('warehouse_plan_revisions', 0);
+        $this->postJson(route('warehouse-visual.store', $warehouse), ['version' => 0, 'scenario' => 'Ensayo OM-005', 'geometry' => $validated])
+            ->assertCreated()->assertJsonPath('scenario', 'Ensayo OM-005');
+        $this->getJson(route('warehouse-visual.map', $warehouse))->assertOk()->assertJsonPath('geometry', null);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('stock_pallets', 0);
+
+        $user = $this->user(Role::ALMACEN);
+        $this->actingAs($user)->postJson($route, $payload)->assertNotFound();
+        $client = Client::factory()->create(['active' => true]);
+        OperationalTaskScope::query()->create(['user_id' => $user->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true]);
+        $this->actingAs($user)->postJson($route, $payload)->assertForbidden();
+    }
+
     public function test_revision_conflict_and_scenarios_preserve_live_geometry(): void
     {
         $warehouse = Warehouse::factory()->create();

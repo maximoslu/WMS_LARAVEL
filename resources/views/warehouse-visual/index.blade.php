@@ -120,6 +120,11 @@
                 <p id="wv-distance" aria-live="polite"></p>
                 <section id="wv-editor" hidden>
                     <h2>Configurar geometría</h2>
+                    <form id="wv-import-form" class="wv-form">
+                        <label>Plano JSON en milímetros <input type="file" name="plan" accept=".json,application/json" required></label>
+                        <button type="submit">Validar para un escenario</button>
+                        <button type="button" id="wv-export-plan">Descargar plano o plantilla JSON</button>
+                    </form>
                     <form id="wv-dimensions" class="wv-form">
                         <label>Ancho (mm) <input name="width" type="number" min="1" max="1000000" required></label>
                         <label>Fondo (mm) <input name="depth" type="number" min="1" max="1000000" required></label>

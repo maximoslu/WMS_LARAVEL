@@ -20,6 +20,9 @@ class Element extends EventTarget {
     append(...children) { this.children.push(...children); }
     scrollIntoView() {}
     setAttribute() {}
+    focus() {}
+    reset() {}
+    querySelector() { return this.button ??= new Element(); }
 
     get childElementCount() { return this.children.length; }
 }
@@ -30,7 +33,7 @@ const slot = (id, x) => ({ type: 'slot', location_id: id, x, y: 0, z: 0, width: 
 
 function map(id, name, features) {
     return {
-        warehouse: {id, name},
+        warehouse: {id, name, code: 'NAVE-' + id},
         geometry: { width: 10000, depth: 8000, height: 3000, source: name, features },
         clients: [], scenarios: [], versions: [1], version: 1, scenario: '', can_configure: true,
         locations: features.map(({location_id}) => ({id: location_id, code: 'FIC-' + location_id})),
@@ -49,11 +52,15 @@ async function setup() {
     element('filters').elements = [];
     element('dimensions').elements = formFields('width depth height source');
     element('feature').elements = formFields('feature type label location_id x y z width depth height');
+    element('save-form').elements = formFields('new_scenario');
+    element('import-form').elements = formFields('plan');
 
     const north = map(1, 'Norte ficticia', [slot(11, 0)]);
     const south = map(2, 'Sur ficticia', [slot(21, 5000), slot(22, 7000)]);
     let finishSouth;
     const pendingSouth = new Promise((resolve) => { finishSouth = resolve; });
+    let finishImport;
+    const pendingImport = new Promise((resolve) => { finishImport = resolve; });
     let scene;
     class Scene {
         mode = '2d';
@@ -77,6 +84,7 @@ async function setup() {
         fetch: async (url) => {
             if (url.pathname === '/almacen-visual/1') return response(north);
             if (url.pathname === '/almacen-visual/2') return pendingSouth;
+            if (url.pathname === '/almacen-visual/1/planos/validar') return pendingImport;
             return response({ message: 'Ficha omitida en este ensayo.' }, false);
         },
     });
@@ -87,8 +95,32 @@ async function setup() {
         element('warehouse').dispatchEvent(new Event('change'));
     }
 
-    return {element, scene, north, south, finishSouth, changeToSouth};
+    async function importNorth() {
+        element('import-form').elements.plan.files = [{size: 3, text: async () => '{}'}];
+        element('import-form').dispatchEvent(new Event('submit'));
+        await setImmediate();
+    }
+
+    return {element, scene, north, south, finishSouth, changeToSouth, importNorth, finishImport};
 }
+
+test('la importación exige un escenario nuevo y se descarta al cambiar de nave', async () => {
+    const current = await setup();
+    await current.importNorth();
+    current.finishImport(response({geometry: {...current.north.geometry, source: 'Levantamiento ficticio'}}));
+    await setImmediate();
+    assert.equal(current.scene.geometry.source, 'Levantamiento ficticio');
+    assert.equal(current.element('save-form').elements.new_scenario.required, true);
+
+    const moved = await setup();
+    await moved.importNorth();
+    moved.changeToSouth();
+    moved.finishSouth(response(moved.south));
+    moved.finishImport(response({geometry: {...moved.north.geometry, source: 'Resultado anterior'}}));
+    await setImmediate();
+    assert.equal(moved.scene.geometry.source, 'Sur ficticia');
+    assert.equal(moved.element('save-form').elements.new_scenario.required, false);
+});
 
 test('al cambiar de nave, una consulta fallida no deja a la vista el plano ni los controles de la anterior', async () => {
     const {element, scene, finishSouth, changeToSouth} = await setup();

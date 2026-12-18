@@ -36,6 +36,11 @@
             </div>
             <a class="cp-primary" href="{{ route('capacity-planning.index') }}">Nuevo escenario</a>
         </header>
+        @foreach (['sample', 'source'] as $field)
+            @error($field)
+                <p class="cp-panel cp-risk" role="alert">{{ $message }}</p>
+            @enderror
+        @endforeach
 
         <section class="cp-panel">
             <div class="cp-split">
@@ -164,6 +169,22 @@
                             <p>Mediana observada {{ $site['history']['median_elapsed_minutes'] }} min transcurridos entre inicio y cierre, incluidas pausas.</p>
                         @endif
                     @endif
+                    <details>
+                        <summary>Contrastar cierres y cortes con CSV</summary>
+                        <p>Registra las plazas ocupadas al cierre y las plazas de carga pendientes al corte con el mismo alcance de la simulación. Usa una referencia de evidencia por jornada.</p>
+                        <p><a href="{{ route('capacity-planning.calibration.template', [$scenario, $site['warehouse_id']]) }}">Descargar plantilla de esta nave</a></p>
+                        <form method="post" enctype="multipart/form-data" action="{{ route('capacity-planning.calibration.compare', [$scenario, $site['warehouse_id']]) }}" class="cp-form">
+                            @csrf
+                            <label>Origen declarado
+                                <select name="source">
+                                    <option value="synthetic">Ensayo sintético</option>
+                                    <option value="observed">Jornadas observadas</option>
+                                </select>
+                            </label>
+                            <label>Muestra CSV <input type="file" name="sample" accept=".csv,text/csv" required></label>
+                            <button type="submit">Calcular error</button>
+                        </form>
+                    </details>
                 </section>
             </div>
         @endforeach

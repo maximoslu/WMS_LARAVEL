@@ -20,6 +20,7 @@ use App\Models\WarehousePlanRevision;
 use App\Services\CapacityPlanning\ObservedOperations;
 use App\Services\CapacityPlanning\WarehouseCapacity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -220,6 +221,69 @@ final class CapacityPlanningTest extends TestCase
         $this->assertSame(2.0, $observed['mae_receipts']);
         $this->assertSame(1.0, $observed['mae_shipments']);
         $this->assertSame('prospect', app(ObservedOperations::class)->compare($site, [])['state']);
+    }
+
+    public function test_calibration_template_and_csv_compare_the_immutable_scenario_without_operational_writes(): void
+    {
+        $actor = $this->user(Role::SUPERADMIN);
+        $site = Warehouse::factory()->create();
+        $other = Warehouse::factory()->create();
+        $this->withoutVite()->actingAs($actor);
+        $starts = today('Europe/Madrid')->addDay()->toDateString();
+        $this->post(route('capacity-planning.store'), ['days' => 5, 'starts_on' => $starts] + $this->payload([$site->id]))
+            ->assertRedirect();
+        $scenario = CapacityScenario::query()->sole();
+        $before = $scenario->getAttributes();
+        $siteId = $site->id;
+        $template = $this->get(route('capacity-planning.calibration.template', [$scenario, $site]));
+        $template->assertOk()->assertDownload("calibracion-$scenario->id-$siteId.csv");
+        $header = explode("\n", $template->streamedContent())[0];
+        $this->assertSame('escenario;nave;fecha;plazas_cierre;plazas_pendientes_al_corte;referencia', $header);
+        $csvRows = array_map(fn (array $day): string => implode(';', [
+            $scenario->id, $siteId, $day['date'], $day['closing_places'] + 2, $day['work']['late_at_cut'] + 1, 'Parte ficticio',
+        ]), $scenario->projection[0]['days']);
+        $path = route('capacity-planning.calibration.compare', [$scenario, $site]);
+        $upload = fn (array $rows) => UploadedFile::fake()->createWithContent('jornadas.csv', implode("\n", [$header, ...$rows]));
+
+        $this->post($path, ['sample' => $upload($csvRows), 'source' => 'synthetic'])
+            ->assertOk()->assertSee('Muestra sintética')->assertSee('2,00')->assertSee('1,00')
+            ->assertViewHas('report', fn ($report) => $report['prospective'] === ['days' => 5, 'mae_closing' => 2.0, 'mae_late' => 1.0]
+                && $report['retrospective']['days'] === 0);
+        $this->post($path, ['sample' => $upload([$csvRows[0]]), 'source' => 'synthetic'])
+            ->assertOk()->assertViewHas('report', fn ($report) => $report['prospective']['mae_closing'] === null);
+        $this->post($path, ['sample' => $upload([$csvRows[0], $csvRows[0]]), 'source' => 'synthetic'])
+            ->assertSessionHasErrors('sample');
+        $this->post($path, ['sample' => $upload(["$scenario->id;$other->id;$starts;0;0;Ficha"]), 'source' => 'synthetic'])
+            ->assertSessionHasErrors('sample');
+        $this->post($path, ['sample' => $upload($csvRows), 'source' => 'observed'])
+            ->assertSessionHasErrors('sample');
+        $this->post(route('capacity-planning.calibration.compare', [$scenario, $other]), ['sample' => $upload($csvRows), 'source' => 'synthetic'])
+            ->assertNotFound();
+        $this->actingAs($this->user(Role::SUPERADMIN))->get(route('capacity-planning.calibration.template', [$scenario, $site]))
+            ->assertNotFound();
+        $this->assertSame($before, $scenario->fresh()->getAttributes());
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('stock_pallets', 0);
+    }
+
+    public function test_calibration_keeps_prospective_and_retrospective_evidence_separate(): void
+    {
+        $site = Warehouse::factory()->create();
+        $this->withoutVite()->actingAs($this->user(Role::SUPERADMIN));
+        $this->post(route('capacity-planning.store'), [
+            'days' => 6, 'starts_on' => today('Europe/Madrid')->subDays(2)->toDateString(),
+        ] + $this->payload([$site->id]))->assertRedirect();
+        $scenario = CapacityScenario::query()->sole();
+        $rows = ['escenario;nave;fecha;plazas_cierre;plazas_pendientes_al_corte;referencia'];
+        foreach ($scenario->projection[0]['days'] as $day) {
+            $rows[] = implode(';', [$scenario->id, $site->id, $day['date'], 0, 0, 'Referencia ficticia']);
+        }
+
+        $this->post(route('capacity-planning.calibration.compare', [$scenario, $site]), [
+            'sample' => UploadedFile::fake()->createWithContent('jornadas.csv', implode("\n", $rows)),
+            'source' => 'synthetic',
+        ])->assertOk()->assertViewHas('report', fn ($report) => $report['prospective'] === ['days' => 3, 'mae_closing' => null, 'mae_late' => null]
+            && $report['retrospective'] === ['days' => 3, 'mae_closing' => null, 'mae_late' => null]);
     }
 
     public function test_snapshot_distinguishes_accreditation_from_unknown_occupation(): void
