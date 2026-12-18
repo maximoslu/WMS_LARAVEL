@@ -310,8 +310,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U12.4 | Construida y validada en laboratorio | Sí |
 | U12.5 | Construida y validada en laboratorio | Sí |
 | U12.6 | Parcialmente construida | Sí, tramo parcial |
-| U13.1 | Pendiente | No |
-| U13.2 | Pendiente | No |
+| U13.1 | Candidata de laboratorio Hilo 2 | No |
+| U13.2 | Candidata de laboratorio Hilo 2 | No |
 | U13.3 | Pendiente | No |
 | U13.4 | Pendiente | No |
 | U13.5 | Pendiente | No |

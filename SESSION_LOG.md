@@ -1,4 +1,10 @@
 # Registro de sesiones — WMS_LARAVEL
+
+
+## 18/12/2026 · U13.1–U13.2 · Cuadro de mando de Dirección · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-u13-direccion-hilo2`, código `55cdfab83403ff7db28ace009e00e434627bd61a` sobre el cuarto corte definitivo `608c691`, con U09 `7679c6b`. Actividad, productividad, plazos, ocupación registrada, mermas documentadas y previsión por artículo. Los importes de U09 se consultan por cliente y período con detalle. Costes, rentabilidad, ingresos contables y valor de mercancía carecen de fuente acreditada. Foco final SQLite 15/210 y MySQL 6/94, Chrome 1440/390, Vite 85 y Pint conformes. La suite general previa tuvo una omisión prevista y un fallo del fixture de Delivery corregido y repetido en la base definitiva. Atlas se conserva según la evidencia previa. U13.3–U13.6 y acreditación de capacidad corresponden al Hilo 5. Main y Forge se cotejaron en `997556d` y `86145444`. Desde CASA, recuperar la rama publicada en worktree independiente y coordinar con Hilo 3 el cruce del delta. [Pruebas, capturas y relevo](docs/research/UBIKA_U13_DIRECCION_HILO2.md).
+
 ## 18/12/2026 · U08.3 y U08.6 · Portal comprador, facturación y tiendas · Hilo 6
 
 Administración / TRABAJO. Candidata aislada sobre 0e43168. Código 0fbf3c6. Contratos publicados U09 6571e75/5c867b8 y U10 1059bd7. Suite SQLite 1.293 conformes y una omisión prevista, 12.011 aserciones. Focos SQLite y MySQL 23/646 por motor, carreras U10 2/24, Vite 82, Pint y diff. Chrome acreditó titular, delegada, segundo cliente y comprador, con autorización real de U07 y cero movimientos adicionales. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción desde CASA, recuperar rama U08 y cotejar su linaje con Hilo 3. [Informe, capturas y controles](docs/research/UBIKA_U08_PORTAL_HILO6.md).
