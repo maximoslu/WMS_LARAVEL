@@ -27,6 +27,7 @@ use App\Http\Controllers\DecaController;
 use App\Http\Controllers\DecaDriverController;
 use App\Http\Controllers\DeliveryNoteManagementController;
 use App\Http\Controllers\DispatchManifestController;
+use App\Http\Controllers\ExecutiveDashboardController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
 use App\Http\Controllers\GoodsReceiptController;
@@ -229,6 +230,11 @@ Route::middleware(['auth', 'minimum.role:'.Role::ALMACEN])->prefix('gestion/ubic
     });
 
 Route::middleware('auth')->group(function (): void {
+
+    Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('direccion/indicadores')->name('executive.')->group(function (): void {
+        Route::get('/', [ExecutiveDashboardController::class, 'index'])->name('index');
+        Route::get('/exportar', [ExecutiveDashboardController::class, 'export'])->name('export');
+    });
 
     Route::middleware('minimum.role:'.Role::ALMACEN)->prefix('gestion/packing')->name('packing.')->group(function (): void {
         Route::get('/', [PackingController::class, 'index'])->name('index');

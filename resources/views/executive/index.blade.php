@@ -1,0 +1,154 @@
+@extends('layouts.dashboard')
+
+@section('title', 'Cuadro de mando de Dirección | MAXIMO WMS')
+@section('topbar_title', 'Dirección')
+
+@section('content')
+@php
+    use App\Services\DailyOperations\BillingAmounts;
+    $money = fn ($value) => $value === null ? 'No disponible' : BillingAmounts::format((int) $value, 2).' €';
+    $number = fn ($value) => $value === null ? 'No disponible' : number_format((int) $value, 0, ',', '.');
+    $links = collect($filters)->except('detail')->all();
+    $drill = fn ($name) => route('executive.index', ['detail' => $name] + $links).'#detalle';
+    $stateNames = ['invoiced' => 'Factura conciliada', 'mismatch' => 'Requiere conciliación', 'unbilled' => 'Consolidado pendiente', 'draft' => 'Borrador'];
+    $maxFlow = max(1, ...array_column($data['trend'], 'received_units'), ...array_column($data['trend'], 'shipped_units'));
+    $onTime = $data['shipments']['measured'] > 0 ? round(100 * $data['shipments']['on_time'] / $data['shipments']['measured'], 1) : null;
+@endphp
+<style>
+    .exec{display:grid;gap:1rem;color:#153245}
+    .exec h1,.exec h2,.exec h3{margin:0 0 .45rem;font-weight:750;line-height:1.18}
+    .exec h2{font-size:clamp(1.05rem,2vw,1.3rem)}.exec p{margin:.25rem 0 .65rem}
+    .exec-hero{padding:clamp(1.15rem,4vw,2.4rem);background:#102e41;color:#fff;border-radius:15px}
+    .exec-hero h1{font-size:clamp(1.75rem,4vw,2.75rem);letter-spacing:-.04em}.exec-hero p{color:#d7e9ef}
+    .exec-card{padding:clamp(.85rem,2vw,1.3rem);background:#fff;border:1px solid #dfe7ed;border-radius:12px;min-width:0}
+    .exec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:1rem}
+    .exec-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .exec-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:.75rem}
+    .exec-kpis .exec-card{border-top:3px solid #147b7b}.exec-value{display:block;color:#123e52;font-size:clamp(1.14rem,2.5vw,1.65rem);font-weight:770;margin:.22rem 0}
+    .exec-sub,.exec small{color:#4d6574}.exec-warning{color:#963d25}
+    .exec-filters{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end}
+    .exec label{display:grid;gap:.2rem;font-weight:600;min-width:0}
+    .exec input,.exec select{min-height:42px;min-width:0;width:100%;max-width:100%;box-sizing:border-box;font:inherit;color:#153245;background:#fff;border:1px solid #aebdc6;border-radius:7px;padding:.4rem .55rem}
+    .exec .exec-button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:.45rem .8rem;border:1px solid #116b70;border-radius:7px;background:#116b70;color:#fff;text-decoration:none;font-weight:650;cursor:pointer}
+    .exec a:not(.exec-button){color:#12666b;text-decoration:underline;text-underline-offset:.2em}
+    .exec-scroll{overflow-x:auto}.exec-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .exec-table th,.exec-table td{padding:.52rem .42rem;text-align:left;border-bottom:1px solid #e1e9ee;vertical-align:top}
+    .exec-table th{color:#28516a}.exec-table .num{text-align:right;white-space:nowrap}
+    .exec-bars{display:grid;gap:.52rem;margin:.75rem 0}.exec-barrow{display:grid;grid-template-columns:min(5.2rem,24%) 1fr 1fr;gap:.6rem;align-items:center}
+    .exec-bar{display:block;height:.5rem;border-radius:4px;background:#e6eff3;overflow:hidden}.exec-bar i{display:block;height:100%;background:#167c7d}
+    .exec-bar.out i{background:#527cc3}.exec-list{padding-left:1.2rem;margin:.4rem 0}.exec-alert{background:#fff7ed;border-color:#f0d7b9}
+    @media(max-width:1000px){.exec-overview{grid-template-columns:minmax(0,1fr)}}
+       @media(max-width:480px){.exec-filters label{min-width:min(100%,8.6rem);flex:1}.exec-filters .exec-date{flex-basis:100%}.exec-scroll{margin-inline:-.35rem}.exec-table{font-size:.85rem}}
+</style>
+<div class="exec">
+    <header class="exec-hero">
+        <h1>Cuadro de mando de Dirección</h1>
+        <p>{{ $scope->from->format('d/m/Y') }} a {{ $scope->until->subDay()->format('d/m/Y') }} · Comparación con {{ $previous->from->format('m/Y') }} a {{ $previous->until->subDay()->format('m/Y') }}</p>
+    </header>
+
+    @if($errors->any())<section class="exec-card exec-alert" role="alert"><ul class="exec-list">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></section>@endif
+    <section class="exec-card">
+        <form class="exec-filters" method="get" action="{{ route('executive.index') }}">
+            <label>Cliente <select name="client_id">
+                @if(auth()->user()->client_id === null)<option value="">Todos los clientes</option>@endif
+                @foreach($clients as $client)<option value="{{ $client->id }}" @selected($scope->clientId === $client->id)>{{ $client->name }}</option>@endforeach
+            </select></label>
+            <label>Nave <select name="warehouse_id"><option value="">Todas las naves</option>
+                @foreach($warehouses as $warehouse)<option value="{{ $warehouse->id }}" @selected($scope->warehouseId === $warehouse->id)>{{ $warehouse->name }}</option>@endforeach
+            </select></label>
+            <label class="exec-date">Desde <input type="month" name="from" value="{{ $filters['from'] }}" required></label>
+            <label class="exec-date">Hasta <input type="month" name="to" value="{{ $filters['to'] }}" required></label>
+            <button type="submit" class="exec-button">Aplicar filtros</button>
+            <a class="exec-button" href="{{ route('executive.export', $links) }}">Exportar CSV</a>
+        </form>
+    </section>
+
+    <section class="exec-kpis" aria-label="Indicadores del período">
+        <div class="exec-card">Unidades recibidas<strong class="exec-value">{{ $number($data['totals']['received_units']) }}</strong><small>Anterior {{ $number($previousOps['received_units']) }} · {{ $data['totals']['receipts'] }} entradas con asiento</small><br><a href="{{ $drill('movements') }}">Ver movimientos</a></div>
+        <div class="exec-card">Unidades expedidas<strong class="exec-value">{{ $number($data['totals']['shipped_units']) }}</strong><small>Anterior {{ $number($previousOps['shipped_units']) }} · {{ $data['totals']['dispatches'] }} albaranes con asiento</small><br><a href="{{ $drill('movements') }}">Ver salidas</a></div>
+        <div class="exec-card">Cumplimiento de corte<strong class="exec-value">{{ $onTime === null ? 'No disponible' : number_format($onTime, 1, ',', '.').' %' }}</strong><small>{{ $data['shipments']['on_time'] }} de {{ $data['shipments']['measured'] }} expediciones con evidencia</small><br><a href="{{ $drill('cutoffs') }}">Ver manifiestos</a></div>
+        <div class="exec-card">Tareas cerradas<strong class="exec-value">{{ $number($data['tasks']['count']) }}</strong><small>Productividad por tipo en el período</small><br><a href="{{ $drill('tasks') }}">Ver tareas</a></div>
+        <div class="exec-card">Facturas conciliadas · neto<strong class="exec-value">{{ $money($finance['invoiced'] ?? null) }}</strong><small>Anterior {{ $money($previousFinance['invoiced'] ?? null) }}</small><br><a href="{{ $drill('billing') }}">Ver períodos</a></div>
+    </section>
+
+    <div class="exec-grid exec-overview">
+        <section class="exec-card">
+            <h2>Entradas y salidas por mes</h2>
+            <p class="exec-sub">Unidades con movimiento externo acreditado, excluidas las reversadas al fin del período.</p>
+            <figure class="exec-bars" aria-label="Entradas y salidas por mes">
+                <div class="exec-barrow"><small>Mes</small><small>Entradas</small><small>Salidas</small></div>
+                @foreach($data['trend'] as $point)
+                    <div class="exec-barrow"><strong>{{ $point['month'] }}</strong>
+                        <div>{{ $number($point['received_units']) }}<span class="exec-bar" aria-hidden="true"><i style="width:{{ min(100, 100 * $point['received_units'] / $maxFlow) }}%"></i></span></div>
+                        <div>{{ $number($point['shipped_units']) }}<span class="exec-bar out" aria-hidden="true"><i style="width:{{ min(100, 100 * $point['shipped_units'] / $maxFlow) }}%"></i></span></div>
+                    </div>
+                @endforeach
+            </figure>
+        </section>
+
+        <section class="exec-card">
+            <h2>Ocupación registrada</h2>
+            <p><strong>{{ $number($data['occupancy']['locations']) }}</strong> ubicaciones con existencias hoy · {{ $number($data['occupancy']['units']) }} unidades. <a href="{{ $drill('occupied_locations') }}">Ver ubicaciones</a></p>
+            @if($data['occupancy']['history'] !== [])
+                <div class="exec-scroll"><table class="exec-table"><thead><tr><th>Último registro del mes</th><th class="num">Palés de cierre</th><th class="num">Clientes con registro</th></tr></thead>
+                    <tbody>@foreach($data['occupancy']['history'] as $day)
+                        <tr><td>{{ substr($day->date, 0, 10) }}</td><td class="num">{{ $number($day->pallets) }}</td><td class="num">{{ $day->clients }}</td></tr>
+                    @endforeach</tbody></table></div>
+                <p class="exec-sub">Saldo de cierre calculado con los clientes que tienen registro ese día.</p><a href="{{ $drill('stock_days') }}">Ver registros de Operaciones diarias</a>
+            @else
+                <p class="exec-sub">{{ $scope->warehouseId === null ? 'Histórico diario no disponible en este período.' : 'La ocupación diaria histórica se registra por cliente. Selecciona todas las naves para consultarla.' }}</p>
+            @endif
+        </section>
+
+        <section class="exec-card">
+            <h2>Actividad por cliente y nave</h2>
+            <div class="exec-scroll"><table class="exec-table"><thead><tr><th>Cliente y nave</th><th class="num">Entradas</th><th class="num">Salidas</th></tr></thead>
+                <tbody>@forelse($data['sites'] as $row)
+                    <tr><td>{{ $row->client_name ?? 'Cliente sin ficha' }}<small> · {{ $row->warehouse_name ?? 'Nave sin imputar' }}</small></td>
+                        <td class="num">{{ $number($row->received_units) }}</td><td class="num">{{ $number($row->shipped_units) }}</td></tr>
+                @empty<tr><td colspan="3">Sin movimientos acreditados en este ámbito.</td></tr>@endforelse</tbody>
+            </table></div>
+        </section>
+
+        <section class="exec-card">
+            <h2>Productividad por tarea</h2>
+            <div class="exec-scroll"><table class="exec-table"><thead><tr><th>Tipo</th><th class="num">Cerradas</th><th class="num">Minutos medios</th></tr></thead>
+                <tbody>@forelse($data['tasks']['by_kind'] as $group)
+                    <tr><td>{{ str_replace(['-', '_'], ' ', $group['kind']) }}</td><td class="num">{{ $group['count'] }}</td>
+                        <td class="num">{{ $group['measured'] ? number_format($group['seconds'] / $group['measured'] / 60, 1, ',', '.') : '—' }} <small>({{ $group['measured'] }} medidas)</small></td></tr>
+                @empty<tr><td colspan="3">Sin tareas cerradas en este ámbito.</td></tr>@endforelse</tbody>
+            </table></div>
+            <p class="exec-sub">Tiempo transcurrido del inicio al cierre. Incluye pausas y esperas.</p>
+        </section>
+    </div>
+
+    <section class="exec-card {{ $data['shipments']['overdue'] || $data['incidents']['tasks'] || $data['incidents']['delivery'] || ($finance['issue_count'] ?? 0) ? 'exec-alert' : '' }}">
+        <h2>Alertas e incidencias</h2>
+        <ul class="exec-list">
+            <li><a href="{{ $drill('cutoffs') }}">{{ $data['shipments']['overdue'] }} expediciones planificadas con corte vencido y sin salida</a>.</li>
+            <li><a href="{{ $drill('task_incidents') }}">{{ $data['incidents']['tasks'] }} incidencias registradas en tareas</a> y <a href="{{ $drill('delivery_incidents') }}">{{ $data['incidents']['delivery'] }} de entrega</a>.</li>
+            <li>Merma documentada en devoluciones resueltas · <a href="{{ $drill('returns') }}">{{ $number($data['incidents']['discard_units']) }}{{ $data['incidents']['discard_units'] === null ? '' : ' unidades' }}</a>.</li>
+            @if($finance['available'])
+                <li><a href="{{ $drill('billing') }}">{{ $finance['issue_count'] }} operaciones con tarifa o medición pendiente</a> · {{ $finance['missing_days'] }} días de almacenaje pendientes.</li>
+                @if($finance['mismatches'])<li class="exec-warning">{{ $finance['mismatches'] }} documentos requieren conciliar su base con U09.</li>@endif
+            @endif
+        </ul>
+    </section>
+
+    @include('executive.finance')
+    @include('executive.forecast')
+    @if($detail)
+        <section id="detalle" class="exec-card">
+            <h2>{{ $detailTitle }}</h2>
+            <p class="exec-sub">Hasta 40 registros del ámbito seleccionado, con acceso al expediente si está disponible.</p>
+            <div class="exec-scroll"><table class="exec-table"><thead><tr><th>Fecha</th><th>Tipo o corte</th><th>Concepto o salida</th><th>Medida</th><th>Origen</th></tr></thead>
+                <tbody>@forelse($detailRows as $row)
+                    <tr><td>{{ $row->date }}</td><td>{{ $stateNames[$row->type] ?? str_replace('_', ' ', $row->type ?? '—') }}</td>
+                        <td>{{ $row->concept ?? '—' }}</td><td>{{ $row->measure ?? '—' }}</td>
+                        <td>@if(isset($row->href))<a href="{{ $row->href }}">{{ $row->reference ?? 'Consultar' }}</a>@else{{ $row->reference ?? '—' }}@endif</td></tr>
+                @empty<tr><td colspan="5">Sin registros disponibles con estos filtros.</td></tr>@endforelse</tbody>
+            </table></div>
+        </section>
+    @endif
+</div>
+@endsection
