@@ -2,6 +2,7 @@
 
 namespace App\Services\ClientPortal;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
@@ -87,6 +88,10 @@ final class PortalReports
 
     public function generateDue(): int
     {
+        if (! EnsureClientPortalSelfService::enabled()) {
+            return 0;
+        }
+
         $count = 0;
         foreach (DB::table('portal_report_schedules')->where('next_due_at', '<=', now())->lazyById(50) as $row) {
             $path = null;

@@ -21,6 +21,12 @@ final class ClientPortalReturnsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['wms.client_portal_self_service_enabled' => true]);
+    }
+
     public function test_returns_use_the_public_projection_and_keep_two_clients_separate(): void
     {
         $this->withoutVite();

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\Booking;
 use App\Models\GoodsDispatch;
 use App\Models\MerchandiseRequest;
@@ -23,6 +24,7 @@ final class ClientPortalDashboard
             return [];
         }
 
+        $selfService = EnsureClientPortalSelfService::enabled();
         $end = $today->addDays(6);
         $orders = TodayDashboard::ordersFor($user)->whereIn('status', [
             MerchandiseRequest::STATUS_PENDING,
@@ -63,8 +65,11 @@ final class ClientPortalDashboard
                 'date_from' => $today->toDateString(),
                 'date_to' => $end->toDateString(),
             ]),
-            'pendingReturns' => ReturnCase::query()->where('client_id', $client->id)
-                ->whereIn('state', ['requested', 'authorized', 'inspection'])->count(),
+            'selfService' => $selfService,
+            'pendingReturns' => $selfService
+                ? ReturnCase::query()->where('client_id', $client->id)
+                    ->whereIn('state', ['requested', 'authorized', 'inspection'])->count()
+                : null,
             'extensions' => ClientPortalExtensions::forUser($user),
             'incidentCount' => (clone $incidents)->count(),
             'incidents' => $incidents->latest('received_at')->latest('id')->limit(3)
