@@ -89,7 +89,7 @@
                             </select>
                         </label>
                         <label>Unidades a reservar <input class="auth-input" name="quantity_units" type="number" inputmode="numeric" min="1" max="{{ $pending }}" required></label>
-                        @if($line->isPalletLine())
+                        @if($line->isPalletLine() || $line->isPeakLine())
                             <label>Matrícula si está identificada <input class="auth-input" name="pallet_code" autocomplete="off" maxlength="40"></label>
                         @endif
                         <button class="button-secondary">Vincular y reservar</button>

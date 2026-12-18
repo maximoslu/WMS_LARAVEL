@@ -50,6 +50,7 @@ final class GuidedDispatchPreparation
             ]);
 
             $byLine = collect($handoff['allocations'])->groupBy('line_id');
+            $crossDock = app(OrderProcesses::class)->assignment($order->id)?->template === 'crossdock';
             $payload = [];
             foreach ($order->lines()->with('item')->whereKey($byLine->keys())->orderBy('id')->get() as $line) {
                 $prepared = $byLine->get($line->id);
@@ -73,6 +74,14 @@ final class GuidedDispatchPreparation
                 $allocations = $prepared->map(fn (array $allocation): array => $this->allocation(
                     $allocation, (int) $line->units_per_pallet, (int) $line->units_per_peak,
                 ));
+                if ($crossDock && $lineType === WmsLineType::UNIT && $allocations->every(fn (array $allocation) => $allocation['loaded_pallets'] === 0
+                    && $allocation['selected_peaks'] === [] && $allocation['logistic_unit_codes'] === [])) {
+                    // The handoff keeps the separate reservations and receipt provenance.
+                    $allocations = $allocations->groupBy('stock_pallet_id')->map(fn ($batch) => array_replace($batch->first(), [
+                        'loaded_partial_units' => $batch->sum('loaded_partial_units'),
+                        'serial_numbers' => $batch->pluck('serial_numbers')->collapse()->all(),
+                    ]))->values();
+                }
                 $payload[$dispatchLine->id] = [
                     'line_id' => $dispatchLine->id,
                     'loaded_pallets' => $allocations->sum('loaded_pallets'),
