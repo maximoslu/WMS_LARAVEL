@@ -24,6 +24,7 @@ final class PortalClosureTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['wms.client_portal_self_service_enabled' => true]);
         $this->withoutVite();
         $this->seed(RoleSeeder::class);
         Storage::fake('local');

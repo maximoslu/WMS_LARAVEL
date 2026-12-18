@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Http\Middleware\IntegrationLabEnabled;
 use App\Services\ClientPortal\PortalReports;
 use App\Services\Integrations\IntegrationQueue;
@@ -63,7 +64,8 @@ Schedule::command('wms:picking-replenishments:plan')->everyFiveMinutes()->withou
 Artisan::command('wms:portal-reports:generate', function (PortalReports $reports): void {
     $this->info('Informes generados: '.$reports->generateDue());
 });
-Schedule::command('wms:portal-reports:generate')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('wms:portal-reports:generate')->everyFifteenMinutes()
+    ->when(EnsureClientPortalSelfService::enabled(...))->withoutOverlapping();
 Artisan::command('integrations:work {--limit=25}', function (IntegrationQueue $queue): int {
     if (! IntegrationLabEnabled::enabled()) {
         $this->error('El laboratorio de integraciones está desactivado.');

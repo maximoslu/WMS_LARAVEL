@@ -93,6 +93,7 @@ use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\WarehouseVisualController;
 use App\Http\Middleware\EnsureBuyerPortalAvailable;
 use App\Http\Middleware\EnsureClientPortalAccess;
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\IntegrationLabEnabled;
 use App\Http\Middleware\TrackUserActivity;
@@ -141,8 +142,10 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
     Route::get('/login/verificacion', [AccountTwoFactorController::class, 'challenge'])->name('login.two-factor');
     Route::post('/login/verificacion', [AccountTwoFactorController::class, 'verify'])->middleware('throttle:6,1')->name('login.two-factor.verify');
-    Route::get('/equipo/invitacion/{token}', [PortalTeamController::class, 'invitation'])->where('token', '[A-Za-z0-9]{64}')->name('portal-invitation.show');
-    Route::post('/equipo/invitacion/{token}', [PortalTeamController::class, 'accept'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:6,1')->name('portal-invitation.accept');
+    Route::middleware(EnsureClientPortalSelfService::class)->group(function (): void {
+        Route::get('/equipo/invitacion/{token}', [PortalTeamController::class, 'invitation'])->where('token', '[A-Za-z0-9]{64}')->name('portal-invitation.show');
+        Route::post('/equipo/invitacion/{token}', [PortalTeamController::class, 'accept'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:6,1')->name('portal-invitation.accept');
+    });
 
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->name('password.email');
@@ -409,52 +412,56 @@ Route::middleware('auth')->group(function (): void {
         }
 
         Route::view('/inicio', 'client.portal.delegate')->name('delegate');
-        Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
-        Route::post('/atencion', [PortalCaseController::class, 'store'])->middleware('throttle:12,1')->name('cases.store');
-        Route::get('/atencion/{case}', [PortalCaseController::class, 'show'])->whereUuid('case')->name('cases.show');
-        Route::post('/atencion/{case}', [PortalCaseController::class, 'reply'])->whereUuid('case')->middleware('throttle:20,1')->name('cases.reply');
-        Route::get('/atencion/{case}/adjuntos/{message}', [PortalCaseController::class, 'download'])->whereUuid('case')->whereNumber('message')->name('cases.download');
-        Route::get('/informes-privados', [PortalReportController::class, 'index'])->name('reports.index');
-        Route::post('/informes-privados', [PortalReportController::class, 'generate'])->middleware('throttle:6,1')->name('reports.generate');
-        Route::put('/informes-privados/programacion', [PortalReportController::class, 'schedule'])->name('reports.schedule');
-        Route::get('/informes-privados/{report}', [PortalReportController::class, 'download'])->whereUuid('report')->name('reports.download');
-        Route::put('/preferencias', [PortalReportController::class, 'preferences'])->name('preferences');
-        Route::get('/equipo', [PortalTeamController::class, 'index'])->name('team.index');
-        Route::post('/equipo', [PortalTeamController::class, 'store'])->middleware('throttle:10,1')->name('team.store');
-        Route::put('/equipo/{memberId}', [PortalTeamController::class, 'update'])->whereNumber('memberId')->middleware('throttle:12,1')->name('team.update');
         Route::prefix('facturacion')->name('billing.')->middleware('can:client-portal.billing')->group(function (): void {
             Route::get('/', [ClientBillingController::class, 'index'])->name('index');
             Route::get('/liquidacion/{month}', [ClientBillingController::class, 'liquidation'])->where('month', '[0-9]{4}-[0-9]{2}')->name('liquidation');
             Route::get('/facturas/{publicId}/pdf', [ClientBillingController::class, 'pdf'])->whereUuid('publicId')->name('pdf');
             Route::post('/estimar', [ClientBillingController::class, 'estimate'])->middleware('throttle:30,1')->name('estimate');
         });
-        Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
-        Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
-        Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
-        Route::get('/devoluciones', [ClientPortalReturnsController::class, 'index'])->name('returns.index');
-        Route::get('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'create'])->name('return-request.create');
-        Route::post('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'store'])->middleware('throttle:10,1')->name('return-request.store');
-        Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
-        Route::post('/devoluciones/{publicId}/decision', [ClientPortalReturnsController::class, 'respond'])->whereUuid('publicId')->middleware('throttle:10,1')->name('return-request.respond');
-        Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
-        Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');
-        Route::post('/avisos-entrada', [ClientPortalInboundController::class, 'store'])->name('inbound.store');
-        Route::get('/pedidos/excel', [ClientPortalOrderImportController::class, 'index'])->name('orders.index');
-        Route::get('/pedidos/excel/plantilla', [ClientPortalOrderImportController::class, 'template'])->name('orders.template');
-        Route::post('/pedidos/excel/previsualizar', [ClientPortalOrderImportController::class, 'preview'])->middleware('throttle:10,1')->name('orders.preview');
-        Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])->name('orders.confirm');
-        Route::resource('destinatarios', ClientPortalRecipientController::class)
-            ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
+
+        Route::middleware(EnsureClientPortalSelfService::class)->group(function (): void {
+            Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
+            Route::post('/atencion', [PortalCaseController::class, 'store'])->middleware('throttle:12,1')->name('cases.store');
+            Route::get('/atencion/{case}', [PortalCaseController::class, 'show'])->whereUuid('case')->name('cases.show');
+            Route::post('/atencion/{case}', [PortalCaseController::class, 'reply'])->whereUuid('case')->middleware('throttle:20,1')->name('cases.reply');
+            Route::get('/atencion/{case}/adjuntos/{message}', [PortalCaseController::class, 'download'])->whereUuid('case')->whereNumber('message')->name('cases.download');
+            Route::get('/informes-privados', [PortalReportController::class, 'index'])->name('reports.index');
+            Route::post('/informes-privados', [PortalReportController::class, 'generate'])->middleware('throttle:6,1')->name('reports.generate');
+            Route::put('/informes-privados/programacion', [PortalReportController::class, 'schedule'])->name('reports.schedule');
+            Route::get('/informes-privados/{report}', [PortalReportController::class, 'download'])->whereUuid('report')->name('reports.download');
+            Route::put('/preferencias', [PortalReportController::class, 'preferences'])->name('preferences');
+            Route::get('/equipo', [PortalTeamController::class, 'index'])->name('team.index');
+            Route::post('/equipo', [PortalTeamController::class, 'store'])->middleware('throttle:10,1')->name('team.store');
+            Route::put('/equipo/{memberId}', [PortalTeamController::class, 'update'])->whereNumber('memberId')->middleware('throttle:12,1')->name('team.update');
+            Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
+            Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
+            Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
+            Route::get('/devoluciones', [ClientPortalReturnsController::class, 'index'])->name('returns.index');
+            Route::get('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'create'])->name('return-request.create');
+            Route::post('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'store'])->middleware('throttle:10,1')->name('return-request.store');
+            Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
+            Route::post('/devoluciones/{publicId}/decision', [ClientPortalReturnsController::class, 'respond'])->whereUuid('publicId')->middleware('throttle:10,1')->name('return-request.respond');
+            Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
+            Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');
+            Route::post('/avisos-entrada', [ClientPortalInboundController::class, 'store'])->name('inbound.store');
+            Route::get('/pedidos/excel', [ClientPortalOrderImportController::class, 'index'])->name('orders.index');
+            Route::get('/pedidos/excel/plantilla', [ClientPortalOrderImportController::class, 'template'])->name('orders.template');
+            Route::post('/pedidos/excel/previsualizar', [ClientPortalOrderImportController::class, 'preview'])->middleware('throttle:10,1')->name('orders.preview');
+            Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])->name('orders.confirm');
+            Route::resource('destinatarios', ClientPortalRecipientController::class)
+                ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
+        });
     });
-    Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('gestion/portal')->name('portal-admin.')->group(function (): void {
-        Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
-        Route::get('/atencion/{case}', [PortalCaseController::class, 'show'])->whereUuid('case')->name('cases.show');
-        Route::post('/atencion/{case}', [PortalCaseController::class, 'reply'])->whereUuid('case')->name('cases.reply');
-        Route::get('/atencion/{case}/adjuntos/{message}', [PortalCaseController::class, 'download'])->whereUuid('case')->whereNumber('message')->name('cases.download');
-        Route::get('/equipo/{client}', [PortalTeamController::class, 'index'])->whereNumber('client')->name('team.index');
-        Route::post('/equipo/{client}', [PortalTeamController::class, 'store'])->whereNumber('client')->name('team.store');
-        Route::put('/equipo/miembros/{memberId}/{client}', [PortalTeamController::class, 'update'])->whereNumber(['memberId', 'client'])->name('team.update');
-    });
+    Route::middleware([EnsureClientPortalSelfService::class, 'minimum.role:'.Role::ADMINISTRACION])
+        ->prefix('gestion/portal')->name('portal-admin.')->group(function (): void {
+            Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
+            Route::get('/atencion/{case}', [PortalCaseController::class, 'show'])->whereUuid('case')->name('cases.show');
+            Route::post('/atencion/{case}', [PortalCaseController::class, 'reply'])->whereUuid('case')->name('cases.reply');
+            Route::get('/atencion/{case}/adjuntos/{message}', [PortalCaseController::class, 'download'])->whereUuid('case')->whereNumber('message')->name('cases.download');
+            Route::get('/equipo/{client}', [PortalTeamController::class, 'index'])->whereNumber('client')->name('team.index');
+            Route::post('/equipo/{client}', [PortalTeamController::class, 'store'])->whereNumber('client')->name('team.store');
+            Route::put('/equipo/miembros/{memberId}/{client}', [PortalTeamController::class, 'update'])->whereNumber(['memberId', 'client'])->name('team.update');
+        });
     Route::get('/deca', DecaController::class)
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('deca.index');

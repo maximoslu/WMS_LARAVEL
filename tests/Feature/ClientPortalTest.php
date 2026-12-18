@@ -113,6 +113,7 @@ final class ClientPortalTest extends TestCase
 
     public function test_recipient_operations_and_order_prefill_are_scoped_and_preserve_saved_addresses(): void
     {
+        config(['wms.client_portal_self_service_enabled' => true]);
         $this->withoutVite();
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create();
@@ -162,6 +163,7 @@ final class ClientPortalTest extends TestCase
 
     public function test_inbound_list_does_not_expose_notes_or_other_clients_and_requires_an_assigned_client_role(): void
     {
+        config(['wms.client_portal_self_service_enabled' => true]);
         $this->withoutVite();
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create();

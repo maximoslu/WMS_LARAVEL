@@ -97,6 +97,7 @@ final class U15OperationalLabTest extends TestCase
             ->assertOk()->assertSee('LAB-NIMBO-1')->assertSee('10 reservadas')->assertSee('63 disponibles');
         $this->get(route('returns.show', $return))->assertOk()->assertSee('Rotura ficticia');
         $otherClient = User::query()->where('email', 'delta-u15@example.test')->sole();
+        config(['wms.client_portal_self_service_enabled' => true]);
         $this->actingAs($otherClient)->get(route('client-portal.returns.show', $return->public_id))->assertNotFound();
     }
 }

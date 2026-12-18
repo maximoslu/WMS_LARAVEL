@@ -91,7 +91,7 @@
         <section class="surface-card wms-command-hero" aria-labelledby="dashboard-title">
             <div class="wms-command-hero-copy">
                 <h1 id="dashboard-title">El almacén hoy</h1>
-                @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                @if (\App\Http\Middleware\EnsureClientPortalSelfService::enabled() && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
                     <a class="button-secondary compact-button" href="{{ route('portal-admin.cases.index') }}">Atención al cliente</a>
                 @endif
                 <p>Pedidos, actividad prevista e incidencias registradas. Horario de Madrid.</p>

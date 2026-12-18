@@ -28,6 +28,12 @@ final class ClientPortalSelfServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['wms.client_portal_self_service_enabled' => true]);
+    }
+
     public function test_excel_preview_confirms_atomically_and_repeated_upload_is_detected_per_client(): void
     {
         $this->withoutVite();
