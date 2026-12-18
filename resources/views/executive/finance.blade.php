@@ -38,5 +38,5 @@
         </div>
         <p><a href="{{ $drill('billing') }}">Conciliar con períodos y documentos de U09</a></p>
     @endif
-    <p class="exec-sub"><strong>Ingresos reales contabilizados, costes operativos y margen por cliente · No disponible.</strong> Falta una fuente contable acreditada para el ámbito. Las estimaciones se consultan aparte en <a href="{{ route('logistics-billing.index', array_filter(['client_id' => $scope->clientId, 'month' => $filters['to']])) }}">el simulador de U09</a>.</p>
+    <p class="exec-sub"><strong>Ingresos reales contabilizados, costes operativos y margen por cliente · No disponible.</strong> Falta una fuente contable acreditada para el ámbito. Las estimaciones se consultan aparte en <a href="{{ route('logistics-billing.index', array_filter(['client_id' => $scope->clientId, 'month' => $filters['to']])).'#simular-tarifa' }}">el simulador de U09</a>.</p>
 </section>

@@ -29,20 +29,26 @@
         </section>
     @endunless
 
-    <section class="surface-card">
+    @php
+        $simulation = session('billing_simulation');
+        $quote = ($simulation['client'] ?? null) === $client->id && ($simulation['month'] ?? null) === $month
+            ? $simulation['quote']
+            : null;
+        $quotedService = $quote['rows'][0] ?? null;
+    @endphp
+    <section class="surface-card" id="simular-tarifa">
         <h2>Simular tarifa</h2>
         <form method="post" action="{{ route('logistics-billing.simulate') }}">
             @csrf
             @include('daily-operations.billing-scope')
-            <label>Servicio <select name="service_code">@foreach($services as $service)<option value="{{ $service->code }}">{{ $service->name }}</option>@endforeach</select></label>
-            <label>Fecha de servicio <input type="date" name="date" value="{{ $month }}-01" required></label>
-            <label>Unidad <select name="unit">@foreach($units as $id => $label)<option value="{{ $id }}">{{ $label }}</option>@endforeach</select></label>
-            <label>Cantidad <input name="quantity" inputmode="decimal" maxlength="12" required></label>
+            <label>Servicio <select name="service_code">@foreach($services as $service)<option value="{{ $service->code }}" @selected(($quotedService['service_code'] ?? null) === $service->code)>{{ $service->name }}</option>@endforeach</select></label>
+            <label>Fecha de servicio <input type="date" name="date" value="{{ $quote['date'] ?? $month.'-01' }}" required></label>
+            <label>Unidad <select name="unit">@foreach($units as $id => $label)<option value="{{ $id }}" @selected(($quotedService['unit'] ?? null) === $id)>{{ $label }}</option>@endforeach</select></label>
+            <label>Cantidad <input name="quantity" value="{{ $quote ? $simulation['quantity'] : '' }}" inputmode="decimal" maxlength="12" required></label>
             <button>Calcular escenario</button>
         </form>
-        @if (session('billing_simulation.client') === $client->id)
-            @php($simulated = session('billing_simulation.quote'))
-            <p role="status"><strong>{{ $simulated['complete'] ? \App\Services\DailyOperations\BillingAmounts::format($simulated['total_cents'], 2).' €' : $simulated['rows'][0]['issue'] }}</strong></p>
+        @if ($quote)
+            <p role="status"><strong>{{ $quote['complete'] ? 'Escenario estimado · '.\App\Services\DailyOperations\BillingAmounts::format($quote['total_cents'], 2).' €' : $quotedService['issue'] }}</strong></p>
         @endif
     </section>
 
