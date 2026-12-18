@@ -2,6 +2,7 @@
 
 namespace App\Services\OperationalTasks;
 
+use App\Models\BillingServiceWork;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
@@ -21,6 +22,7 @@ use Illuminate\Validation\ValidationException;
 final class TaskOrigin
 {
     public const SOURCES = [
+        BillingServiceWork::SOURCE => BillingServiceWork::class,
         'dispatch' => GoodsDispatch::class,
         'receipt' => GoodsReceipt::class,
         'putaway' => GoodsReceipt::class,
@@ -42,6 +44,12 @@ final class TaskOrigin
                 || (int) $order->id !== (int) $origin->merchandise_request_id || (int) $order->client_id !== (int) $task->client_id
                 || $order->status === MerchandiseRequest::STATUS_CANCELLED))) {
             $this->invalid('El origen no está vigente para el cliente de la tarea.');
+        }
+
+        if ($origin instanceof BillingServiceWork) {
+            abort_unless((int) $origin->warehouse_id === (int) $task->warehouse_id, 422);
+
+            return $origin;
         }
 
         if ($origin instanceof MerchandiseRequest) {
@@ -75,7 +83,7 @@ final class TaskOrigin
         if ($step->kind === 'check' && $step->source_ref === null) {
             return;
         }
-        if ($step->source_ref === null || ($step->kind === 'reservation' && ! $origin instanceof GoodsDispatch)
+        if ($origin instanceof BillingServiceWork || $step->source_ref === null || ($step->kind === 'reservation' && ! $origin instanceof GoodsDispatch)
             || ! ($origin instanceof StockInventorySession ? $this->inventoryLocations($origin, $task) : $origin->lines())
                 ->whereKey($step->source_ref)->exists()) {
             $this->invalid('La referencia del paso no pertenece a la operación y nave indicadas.');

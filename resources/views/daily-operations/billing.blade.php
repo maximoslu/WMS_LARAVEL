@@ -113,7 +113,7 @@
                     @forelse ($period['rows'] as $row)
                         <tr>
                             <td><strong>{{ $row['service'] }}</strong><small>{{ $row['date'] }}</small></td>
-                            <td>{{ $row['reference'] }}<small>{{ $row['source'] }}</small>
+                            <td>{{ $row['reference'] }}<small>{{ $row['source'] }} @if($row['id'] > 0) · Operación #{{ $row['id'] }} @endif</small>
                                 @if($row['evidence'])<small>{{ $row['evidence'] }}</small>@endif
                             </td>
                             <td>{{ $row['measured'] === null ? '—' : BillingAmounts::format($row['measured'], 3) }}<small>{{ $units[$row['unit']] }}</small></td>
@@ -223,6 +223,7 @@
                 </section>
             @endif
         </div>
+        @include('daily-operations.billing-controls')
     @endif
 </div>
 @endsection

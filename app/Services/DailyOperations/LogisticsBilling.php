@@ -2,6 +2,7 @@
 
 namespace App\Services\DailyOperations;
 
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\DailyOperationLine;
 use App\Models\User;
@@ -13,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 final class LogisticsBilling
 {
-    public function __construct(private readonly BillingSources $sources, private readonly AuditLogService $audit) {}
+    public function __construct(private readonly BillingSources $sources, private readonly AuditLogService $audit, private readonly BillingAdjustments $adjustments) {}
 
     public function refresh(Client $client, string $month, User $actor): void
     {
@@ -73,7 +74,7 @@ final class LogisticsBilling
         $month = Carbon::parse($date)->startOfMonth()->toDateString();
         DB::transaction(function () use ($client, $service, $data, $actor, $quantity, $date, $month): void {
             $period = $this->lockPeriod($client, $month);
-            $key = 'extra:'.strtolower($data['operation_key']);
+            $key = isset($data['work_id']) ? 'work:'.$data['work_id'] : 'extra:'.strtolower($data['operation_key']);
             if (isset($data['daily_line_id'])) {
                 $line = DailyOperationLine::query()->whereKey($data['daily_line_id'])->where('is_auto_generated', false)
                     ->whereHas('day', fn ($query) => $query->where('client_id', $client->id)->whereDate('operation_date', $date))->firstOrFail();
@@ -98,6 +99,39 @@ final class LogisticsBilling
             ]);
             $this->audit->record('billing.extra_added', 'daily_operations', 'Servicio adicional validado por Administración.',
                 auditable: $client, user: $actor, clientId: $client->id, metadata: ['operation_id' => $id, 'reference' => $data['reference'], 'source' => $key]);
+        }, 3);
+    }
+
+    public function correctDraft(Client $client, string $month, array $data, User $actor): void
+    {
+        $quantity = BillingAmounts::parse($data['quantity'], 3, 'quantity');
+        $expected = BillingAmounts::parse($data['expected_quantity'], 3, 'expected_quantity');
+        $key = strtolower($data['operation_key']);
+        DB::transaction(function () use ($client, $month, $data, $quantity, $expected, $key, $actor): void {
+            $period = $this->lockPeriod($client, $month);
+            $operation = DB::table('billing_operations as o')->join('billing_services as s', 's.id', '=', 'o.billing_service_id')
+                ->where('o.billing_period_id', $period->id)->where('o.id', $data['operation_id'])->where('s.source', 'extra')
+                ->firstOrFail(['o.id', 'o.measures', 'o.superseded_at', 's.unit']);
+            $meta = ['operation_id' => (int) $operation->id, 'expected_milli' => $expected, 'quantity_milli' => $quantity, 'reason' => $data['reason']];
+            $previous = AuditLog::query()->where('client_id', $client->id)->where('event', 'billing.draft_corrected')
+                ->where('correlation_id', $key)->first();
+            if ($previous) {
+                abort_unless($previous->metadata == $meta, 409);
+
+                return;
+            }
+
+            $this->assertOpen($period);
+            $before = json_decode($operation->measures, true, flags: JSON_THROW_ON_ERROR)[$operation->unit];
+            abort_unless($operation->superseded_at === null && $before === $expected, 409, 'El cargo ya no coincide con lo revisado.');
+            if ($before === $quantity) {
+                throw ValidationException::withMessages(['quantity' => 'Indica la cantidad corregida o cero para anular el cargo.']);
+            }
+            DB::table('billing_operations')->where('id', $operation->id)->update([
+                'measures' => json_encode([$operation->unit => $quantity], JSON_THROW_ON_ERROR), 'superseded_at' => $quantity === 0 ? now() : null,
+            ]);
+            $this->audit->record('billing.draft_corrected', 'daily_operations', 'Cargo manual del borrador corregido.',
+                auditable: $client, user: $actor, clientId: $client->id, metadata: $meta, correlationId: $key);
         }, 3);
     }
 
@@ -144,6 +178,10 @@ final class LogisticsBilling
                 'price' => $rate?->price_ticks, 'surcharge' => $rate?->surcharge_bps,
                 'minimum' => $rate?->minimum_milli, 'step' => $rate?->step_milli, 'issue' => $issue,
             ];
+        }
+
+        if ($period) {
+            $rows = [...$rows, ...$this->adjustments->rows($period->id, $month)];
         }
 
         $lastDay = Carbon::parse($month)->endOfMonth()->toDateString();
@@ -214,7 +252,7 @@ final class LogisticsBilling
         }
 
         $stale = $known->filter(fn ($row, $key) => $row->superseded_at === null && ! isset($processed[$key])
-            && ! str_starts_with($key, 'extra:') && ! str_starts_with($key, 'daily-line:'))->pluck('id');
+            && ! str_starts_with($key, 'extra:') && ! str_starts_with($key, 'daily-line:') && ! str_starts_with($key, 'work:'))->pluck('id');
         DB::table('billing_operations')->whereIn('id', $stale)->update(['superseded_at' => now()]);
     }
 

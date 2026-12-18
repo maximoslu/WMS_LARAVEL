@@ -153,6 +153,9 @@
                 <a href="{{ route('client-portal.recipients.index') }}"><span class="portal-icon"><x-module-icon name="clients" /></span> Destinatarios de entrega <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.orders.index') }}"><span class="portal-icon"><x-module-icon name="orders" /></span> Importar pedidos en Excel <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.communications') }}"><span class="portal-icon"><x-module-icon name="notifications" /></span> Incidencias y comunicaciones <span aria-hidden="true">→</span></a>
+                @can('client-portal.billing')
+                    <a href="{{ route('client-portal.billing.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Facturación y estimador <span aria-hidden="true">→</span></a>
+                @endcan
                 <a href="{{ route('client-portal.activity.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Informes y servicio <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.returns.index') }}"><span class="portal-icon"><x-module-icon name="receipts" /></span> Devoluciones <span aria-hidden="true">→</span></a>
             </div>
