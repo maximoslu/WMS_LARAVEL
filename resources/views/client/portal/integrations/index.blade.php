@@ -4,6 +4,9 @@
 @section('topbar_title', 'Tiendas e integraciones')
 
 @section('content')
+    @php
+        $statusLabels = ['revoked' => 'Revocada', 'expired' => 'Caducada', 'unavailable' => 'No disponible'];
+    @endphp
     <div class="client-portal">
         <a class="portal-row-action" href="{{ route('dashboard') }}">← Inicio</a>
         <section class="portal-panel">
@@ -16,9 +19,9 @@
                             <strong>{{ $entry['store_name'] ?: $entry['name'] }}</strong>
                             <small>{{ $entry['provider_name'] }} · {{ $entry['contract'] }}</small>
                         </a>
-                        @if ($entry['revoked'])
-                            <span class="portal-status">Revocada</span>
-                        @endif
+                        @isset($statusLabels[$entry['availability']])
+                            <span class="portal-status">{{ $statusLabels[$entry['availability']] }}</span>
+                        @endisset
                     </li>
                 @empty
                     <li class="portal-empty">Tu empresa todavía no dispone de conexiones de laboratorio.</li>

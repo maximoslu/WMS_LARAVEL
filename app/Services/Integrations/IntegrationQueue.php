@@ -11,10 +11,16 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class IntegrationQueue
 {
     private const RETRY_DELAYS = [30, 120];
+
+    private const REQUEST_ERRORS = [
+        IntegrationOperation::RECEIPT_NOTICE => 'invalid_receipt_notice',
+        IntegrationOperation::RETURN_REQUEST => 'invalid_return_request',
+    ];
 
     public function __construct(
         private readonly MerchandiseRequestCreationService $orders,
@@ -23,6 +29,7 @@ final class IntegrationQueue
         private readonly SimulatedConnector $simulator,
         private readonly ShopOrderChanges $shopOrders,
         private readonly SimulatedCarrier $carrier,
+        private readonly IntegrationDomainRequests $domainRequests,
     ) {}
 
     public function enqueue(IntegrationConnection $connection, string $kind, string $key, string $externalId, array $payload): IntegrationOperation
@@ -99,7 +106,13 @@ final class IntegrationQueue
             try {
                 [$result, $error] = DB::transaction(fn (): array => $this->execute($operation));
             } catch (ValidationException) {
-                [$result, $error] = [null, 'invalid_order_lines'];
+                [$result, $error] = [null, self::REQUEST_ERRORS[$operation->kind] ?? 'invalid_order_lines'];
+            } catch (HttpExceptionInterface $exception) {
+                if (! isset(self::REQUEST_ERRORS[$operation->kind]) || ! in_array($exception->getStatusCode(), [403, 404, 409], true)) {
+                    throw $exception;
+                }
+                [$result, $error] = [null, $exception->getStatusCode() === 409
+                    ? self::REQUEST_ERRORS[$operation->kind] : 'scope_unavailable'];
             } catch (QueryException $exception) {
                 if (in_array((string) $exception->getCode(), ['40001', '40P01'], true)
                     || in_array($exception->errorInfo[1] ?? null, [1205, 1213], true)) {
@@ -145,6 +158,8 @@ final class IntegrationQueue
         return match ($operation->kind) {
             IntegrationOperation::SHOP_CHANGE, IntegrationOperation::SHOP_CANCEL => $this->shopOrders->execute($operation, $this->resolveLines(...)),
             IntegrationOperation::ORDER => [$this->createOrder($operation), null],
+            IntegrationOperation::RECEIPT_NOTICE => [$this->domainRequests->receive($operation), null],
+            IntegrationOperation::RETURN_REQUEST => [$this->domainRequests->requestReturn($operation), null],
             IntegrationOperation::WEBHOOK => $this->deliverEvent($operation),
             IntegrationOperation::LABEL, IntegrationOperation::LABEL_CANCEL, IntegrationOperation::RETURN_LABEL => $this->carrier->execute($operation),
         };

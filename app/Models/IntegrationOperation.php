@@ -9,6 +9,10 @@ class IntegrationOperation extends Model
 {
     public const ORDER = 'order';
 
+    public const RECEIPT_NOTICE = 'receipt_notice';
+
+    public const RETURN_REQUEST = 'return_request';
+
     public const WEBHOOK = 'webhook';
 
     public const LABEL = 'transport_label';
@@ -25,6 +29,7 @@ class IntegrationOperation extends Model
         self::ORDER => 'orders.write', self::WEBHOOK => 'webhooks.read', self::LABEL => 'transport.write',
         self::LABEL_CANCEL => 'transport.write', self::RETURN_LABEL => 'transport.write',
         self::SHOP_CHANGE => 'orders.write', self::SHOP_CANCEL => 'orders.write',
+        self::RECEIPT_NOTICE => 'receipts.write', self::RETURN_REQUEST => 'returns.write',
     ];
 
     public const PENDING = 'pending';

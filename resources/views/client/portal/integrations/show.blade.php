@@ -7,6 +7,7 @@
     @php
         $date = fn (string $iso) => \Carbon\CarbonImmutable::parse($iso)->timezone('Europe/Madrid')->format('d/m/Y H:i');
         $syncStates = ['pending' => 'Pendiente', 'succeeded' => 'Procesado', 'failed' => 'Con incidencia'];
+        $statusLabels = ['active' => 'Disponible', 'revoked' => 'Revocada', 'expired' => 'Caducada', 'unavailable' => 'No disponible'];
     @endphp
     <div class="client-portal">
         <a class="portal-row-action" href="{{ route('client-portal.integrations.index') }}">← Tiendas e integraciones</a>
@@ -16,6 +17,7 @@
             <dl class="portal-form">
                 <div><dt>Proveedor</dt><dd>{{ $connection['provider_name'] }}</dd></div>
                 <div><dt>Contrato de integración</dt><dd>{{ $connection['contract'] }}</dd></div>
+                <div><dt>Estado de la conexión</dt><dd>{{ $statusLabels[$connection['availability']] }}</dd></div>
                 @if ($connection['store_code'])
                     <div><dt>Código de tienda</dt><dd>{{ $connection['store_code'] }}</dd></div>
                 @endif

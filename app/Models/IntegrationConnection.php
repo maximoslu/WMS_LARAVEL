@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class IntegrationConnection extends Model
 {
-    public const SCOPES = ['items.read', 'stock.read', 'orders.read', 'orders.write', 'shipments.read', 'transport.write', 'webhooks.read', 'buyer.grants', 'receipts.read', 'returns.read', 'changes.read', 'shop.manage', 'connections.read'];
+    public const SCOPES = ['items.read', 'stock.read', 'orders.read', 'orders.write', 'shipments.read', 'transport.write', 'webhooks.read', 'buyer.grants', 'receipts.read', 'returns.read', 'changes.read', 'shop.manage', 'connections.read', 'receipts.write', 'returns.write'];
 
     protected $attributes = ['provider' => 'erp_lab', 'sync_enabled' => false];
 
@@ -61,9 +61,18 @@ class IntegrationConnection extends Model
 
     public function isUsable(): bool
     {
-        return $this->revoked_at === null && $this->expires_at->isFuture()
-            && $this->client?->active && $this->actor?->active
-            && $this->actor->canAccessRole(Role::ADMINISTRACION)
-            && ($this->actor->client_id === null || (int) $this->actor->client_id === (int) $this->client_id);
+        return $this->availability() === 'active';
+    }
+
+    public function availability(): string
+    {
+        return match (true) {
+            $this->revoked_at !== null => 'revoked',
+            ! $this->expires_at->isFuture() => 'expired',
+            ! $this->client?->active => 'client_inactive',
+            ! $this->actor?->active || ! $this->actor->canAccessRole(Role::ADMINISTRACION)
+                || ($this->actor->client_id !== null && (int) $this->actor->client_id !== (int) $this->client_id) => 'issuer_unavailable',
+            default => 'active',
+        };
     }
 }
