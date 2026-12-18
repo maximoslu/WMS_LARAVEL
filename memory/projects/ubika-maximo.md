@@ -674,3 +674,8 @@ Rama `codex/ubika-integracion-u05-u12-corte4-hilo3` desde `b8a2384`. Portal con 
 
 
 El cuarto corte incorpora sólo el CSS móvil de Hilo 7 `997556d`, validado en los tres tamaños objetivo. Main `997556d` / Forge `86145444` corresponden al mantenimiento independiente, sin cambio en las 30 migraciones pendientes de la candidata conjunta. [Cierre del contraste](../../docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md#parche-de-contraste-móvil-y-estado-productivo-final).
+
+
+## 18/12/2026 · U13.3–U13.6 · Hilo 5
+
+Simulación de capacidad y recursos sobre b8a2384. Hilo 2 U13.1–2 y Hilo 6 perfil 8b55c555. Comparación y escenario 2D/3D por nave, ocupación WMS, contrastes observados y rutas declaradas independientes de la distancia de plano. Caso 200 palés y pico 310, Norte 272 y Sur 96 condicionadas. Laravel 1.292/11.830 con una omisión prevista. Foco 7/70 en SQLite y MySQL. Main 997556d y Forge 86145444 cotejados en lectura. Siguiente acción en CASA: verificar una nave medida con Almacén y calibrar con jornada operativa. [Informe](../../docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).

@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\BuyerPortalController;
+use App\Http\Controllers\CapacityPlanningController;
 use App\Http\Controllers\CarrierDeliveryController;
 use App\Http\Controllers\ClientBillingController;
 use App\Http\Controllers\ClientController;
@@ -495,6 +496,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{warehouse}/ubicaciones/{location}', [WarehouseVisualController::class, 'detail'])->whereNumber(['warehouse', 'location'])->name('detail');
         Route::get('/{warehouse}/actividad', [WarehouseVisualController::class, 'activity'])->whereNumber('warehouse')->name('activity');
         Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->name('store');
+    });
+    Route::prefix('planificacion-capacidad')->name('capacity-planning.')->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+        Route::get('/', [CapacityPlanningController::class, 'index'])->name('index');
+        Route::post('/', [CapacityPlanningController::class, 'store'])->name('store');
+        Route::get('/clientes/{client}/articulos', [CapacityPlanningController::class, 'items'])->whereNumber('client')->name('items');
+        Route::get('/{scenario}', [CapacityPlanningController::class, 'show'])->whereNumber('scenario')->name('show');
     });
     Route::get('/stock/exportar/{format}', [StockController::class, 'export'])
         ->whereIn('format', ['xlsx', 'csv', 'pdf'])

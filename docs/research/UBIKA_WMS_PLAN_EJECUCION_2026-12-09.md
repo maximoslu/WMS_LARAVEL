@@ -259,6 +259,8 @@ Candidata de laboratorio del Hilo 5 con 2D/3D, ocupación registrada, ficha de h
 
 **Resultado:** medir servicio y costes, y comparar escenarios de trabajo con supuestos visibles.
 
+Hilo 5 valida U13.3–U13.6 en laboratorio. Compara 200 palés ficticios entre naves y distribuciones, con acreditación, escenarios 2D/3D y recursos. Hilo 2 mantiene U13.1–U13.2. Quedan pendientes aceptación con medidas de nave y uso de jornadas observadas para calibrar el panel diario. [Evidencia](UBIKA_U13_CAPACIDAD_HILO5.md).
+
 - [ ] **U13.1.** Ampliar indicadores: cumplimiento de cortes y plazos, errores, incidencias, productividad por tarea, ocupación, mermas y coste de servir por cliente.
 - [ ] **U13.2.** Integrar la previsión existente con reservas, demanda y reposición; mostrar confianza y calidad del histórico. Separar valor de mercancía de clientes y capital propio de MAXIMO.
 - [ ] **U13.3.** Modelar turnos, recursos, equipos, velocidades, tiempos de manipulación, recorridos y restricciones. Obtener valores observados y etiquetar los supuestos.
