@@ -46,3 +46,18 @@ Los cuatro hilos siguientes respondieron inicialmente que esperaban confirmació
 - Hilo 2, turno de aclaración `01a289ee-f922-74f2-9ab6-e12065566b2b` tras `01a289e9-faee-7d62-9780-41601d21f870`.
 - Hilo 5, turno de aclaración `01a289ee-fa71-74f1-9c48-297bb7ef709c` tras `01a289e9-f711-7cf1-86b3-52570222c8f6`.
 - Hilo 6, turno de aclaración `01a289ee-f6a7-7802-b949-801f1cf27bd9` tras `01a289e9-f885-7c20-84bd-ebedd56de794`.
+
+## Preparación de la ventana U00 y promoción
+
+| Confirmación pendiente | Responsable | Evidencia para dar paso |
+| --- | --- | --- |
+| Ventana y pausa | Dirección y encargado de Almacén | Autorización de la franja propuesta 19/12 20:30–22:00 Madrid y cierre operativo confirmado. Propósito de la ventana: copiar y restaurar, con pausa máxima propuesta de cinco minutos. |
+| Acceso temporal | Administración e IT | Operador nominal y suplente, proceso aprobado, permiso limitado al WMS y caducidad/revocación registradas. Acceso de lectura para el dump y los archivos; cualquier pausa la ejecuta el responsable autorizado por separado. |
+| Destino | Administración de Google Drive corporativo | Carpeta privada sin acceso público, permisos efectivos de operador y de restaurador y espacio confirmado según tamaño cifrado actual y retención 14/8/6. Custodiar fuera del VPS únicamente el paquete cifrado. |
+| Clave | Jorge y suplente autorizado | Prueba privada de recuperación en segundo dispositivo con una muestra ficticia cifrada al destinatario aprobado. Registrar resultado y, si corresponde, huella pública. |
+| Restauración aislada | IT y Administración | Recinto aprobado, disco cifrado, base nueva, red saliente bloqueada, sin correo, colas ni integraciones de producción. Confirmar espacio de expansión y eliminación segura de temporales al finalizar. |
+| Cierre y segunda ventana | Administración y Dirección | Identificador, SHA, hashes, tamaños, cobertura de BD y documentos, conciliación agregada, reapertura y tiempos reales. Autorizar la promoción posteriormente y por separado. |
+
+Antes de la pausa, comprobar espacio, writers, trabajos en vuelo y procedimiento de reapertura. Si la captura coherente no queda dentro del límite autorizado, abortar, reabrir y registrar el resultado. La transferencia, restauración y verificación forman parte de la ventana, no del tiempo de pausa. El 11/12 se midieron 70 s de pausa y 7 s de importación SQL para la muestra disponible. No permiten estimar la duración real de la próxima captura, transferencia o restauración. [Procedimiento U00, copia de referencia y recuperación](UBIKA_CORTE5_PUBLICACION.md#propuesta-de-fin-de-semana--u00-y-promoción)
+
+La autorización para publicar un SHA es separada de la habilitación por cliente y nave. Primero se promueve con los flujos tradicionales y los controles nativos. Los módulos que alteran la operación se activan sólo tras aceptación del ámbito y conciliación previa. Ante una regresión, la recuperación preferente es volver al código anterior conservando el esquema aditivo y reconciliar la operación afectada. Si el ámbito nuevo llegó a operar, suspenderlo antes de volver al código anterior. La reversión de esquema exige comprobar referencias PACKING, vínculos múltiples y UUID operativos. La restauración integral necesita su propia autorización y revisión de las operaciones posteriores a la copia. La advertencia de comando personalizado en Forge continúa visible y se cita el [diagnóstico previo de solo lectura](UBIKA_CORTE4_PUBLICACION_SEGURA.md).
