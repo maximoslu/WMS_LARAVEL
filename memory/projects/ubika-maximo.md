@@ -725,3 +725,7 @@ Administración / TRABAJO. Quinto corte con Hilos 4 `d180106`, 5 `7fa7ad7`, 6 `7
 ## 18/12/2026 17:10 Madrid · OM-001 · Hilo Maestro
 
 Administración / TRABAJO. Sexto corte aislado desde 6335b3f, con cinco entregas ya integradas. Encargos nuevos a Hilos 1, 2, 4, 5 y 6 registrados por UUID y turno en el expediente OM-001. GitHub main 997556d y Forge 86145444 cotejados directamente. CASA sin acceso. Pendiente recoger y validar los deltas de la ronda. Respaldo real suspendido.
+
+## 18/12/2026 · OM-001 · Hilo 5
+
+Administración / TRABAJO, Hilo 5. OM-001 repitió los cruces sobre `6335b3f21c4d6239acb10f08eab0e39e9f7167bf`. Foco 20/346 por motor, NIMBO 1/43 en MySQL, Vite 89, diff documental. Cross-docking 3+3, NIMBO 141 físicas y 117 disponibles, recepción 162 y salida 24 como únicas fuentes automáticas, plano 2D/3D y escenario de capacidad con seis tablas intactas. Checklist U15.4 listo para medición en campo. Piloto, aceptación física y calibración U13.6 pendientes. Main `997556d`, Forge `86145444`. [Expediente propio](../../docs/research/UBIKA_OM001_OPERATIVA_HILO5.md).
