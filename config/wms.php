@@ -525,6 +525,26 @@ return [
             ],
         ],
         [
+            'key' => 'executive',
+            'title' => 'Dirección',
+            'summary' => 'Seguimiento operativo y económico.',
+            'minimum_role' => 'administracion',
+            'children' => [
+                [
+                    'key' => 'executive-dashboard',
+                    'route' => 'executive.index',
+                    'path' => '/direccion/indicadores',
+                    'title' => 'Cuadro de mando',
+                    'icon' => 'operations',
+                    'summary' => 'Actividad, facturación y evolución de existencias.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Dirección',
+                    'status' => 'ready',
+                    'active_patterns' => ['executive.*'],
+                ],
+            ],
+        ],
+        [
             'key' => 'system',
             'title' => 'Configuración',
             'summary' => 'Usuarios, permisos y continuidad.',
