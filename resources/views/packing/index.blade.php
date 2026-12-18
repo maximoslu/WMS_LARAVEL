@@ -24,6 +24,38 @@
             @endif
         </section>
         @unless($profile?->enabled)<p class="notice">Packing deshabilitado en este ámbito.</p>@endunless
+        @if($recipients->isNotEmpty())
+            <section class="card">
+                <details>
+                    <summary>Reglas de etiquetado por destinatario</summary>
+                    <form method="post" action="{{ route('packing.recipients.configure', $scope->id) }}">
+                        @csrf
+                        <label>Destinatario <select name="recipient_id" required>
+                            @foreach($recipients as $recipient)
+                                @php
+                                    $current = $recipientRules->get($recipient->id);
+                                @endphp
+                                <option value="{{ $recipient->id }}" @selected(old('recipient_id') == $recipient->id)>
+                                    {{ $recipient->name }} · {{ $recipient->address }} @if($current) · {{ strtoupper(json_decode($current->rules, true)['channel']) }} @endif
+                                </option>
+                            @endforeach
+                        </select></label>
+                        <label>Circuito <select name="channel"><option value="b2b">B2B</option><option value="fba">FBA</option></select></label>
+                        <label>Prefijo de la etiqueta acordada <input name="label_prefix" value="{{ old('label_prefix') }}" maxlength="32" required></label>
+                        <fieldset><legend>Embalajes admitidos</legend>
+                            @foreach(\App\Services\Stock\PackingStation::PACKAGING as $value => $name)
+                                <label><input type="checkbox" name="packaging[]" value="{{ $value }}"> {{ $name }}</label>
+                            @endforeach
+                        </fieldset>
+                        @foreach(['weight_g' => 'Peso máximo (g)', 'length_mm' => 'Largo máximo (mm)', 'width_mm' => 'Ancho máximo (mm)', 'height_mm' => 'Alto máximo (mm)'] as $name => $label)
+                            <label>{{ $label }} <input name="maximum[{{ $name }}]" type="number" min="1" inputmode="numeric"></label>
+                        @endforeach
+                        <button>Guardar regla</button>
+                    </form>
+                </details>
+                @if($errors->any()) <p class="notice" role="alert">{{ $errors->first() }}</p> @endif
+            </section>
+        @endif
         <section class="card">
             <h2>Cola de trabajo</h2>
             <ul class="rows">

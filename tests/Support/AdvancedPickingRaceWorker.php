@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\MerchandiseRequest;
 use App\Models\PickingReplenishmentRule;
 use App\Models\User;
+use App\Services\Logistics\PalletPreparationAuthorization;
 use App\Services\Stock\PickingReplenishments;
 use App\Services\Stock\PickingWaves;
 use Illuminate\Contracts\Console\Kernel;
@@ -22,13 +24,18 @@ $data = json_decode(base64_decode($encoded, true), true, flags: JSON_THROW_ON_ER
 try {
     if ($command === 'wave') {
         echo app(PickingWaves::class)->create($actor, $data)->id;
+    } elseif ($command === 'authorization') {
+        echo app(PalletPreparationAuthorization::class)->authorize($actor, MerchandiseRequest::query()->findOrFail($data['order']),
+            $data['line'], $data['warehouse'], [$data['code']], 'Palé entero pactado', $data['key'])['authorized_units'];
     } else {
         $rule = PickingReplenishmentRule::query()->findOrFail($data['rule']);
         echo app(PickingReplenishments::class)->plan($actor, $rule, $data['key'])->id;
     }
 } catch (ValidationException $error) {
-    if ($command !== 'wave' || $error->getMessage() !== 'El carro aún tiene una oleada abierta en esta nave.') {
-        throw $error;
-    }
-    echo 'carro-ocupado';
+    echo match ([$command, $error->getMessage()]) {
+        ['wave', 'El carro aún tiene una oleada abierta en esta nave.'] => 'carro-ocupado',
+        ['authorization', 'La partida no tiene suficientes unidades elegibles y libres.'],
+        ['authorization', 'La matrícula debe estar libre y reservarse con todo su contenido.'] => 'existencia-reservada',
+        default => throw $error,
+    };
 }

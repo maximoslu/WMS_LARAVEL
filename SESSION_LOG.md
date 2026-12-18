@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 18/12/2026 · U11.3–U11.7 · Hilo 1
+
+Administración / TRABAJO. Continuación 1bdeca3 en codex/ubika-u11-avanzado-hilo1, con el perfil central de Hilo 6 8b55c555. Reposición automática con PDA, cross-docking de unidades admitidas y reserva enlazada, seis plantillas con versiones fijas por pedido y verificación B2B/FBA por destinatario. Delivery ficticio conserva 9.000 solicitadas y expide 10.000 en dos palés. El cruce de tamaños 5.000 + 4.700 y los perfiles exacto y mixto quedaron ensayados. Main 997556d y Forge 86145444, ajenos de TRABAJO preservados y CASA sin cotejo. El siguiente paso para Hilo 3 es validar el cruce con su cuarto corte 608c691 en laboratorio. [Pruebas, capturas y límites operativos](docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md#continuación-u113u117--18122026--hilo-1).
+
 ## 18/12/2026 · U11 · Oleadas y reposición · Hilo 1
 
 Administración / TRABAJO. Candidata `codex/ubika-u11-avanzado-hilo1`, código `984ed4c17fa83bd84630a455933f7b7b11335010` sobre el tercer corte `b8a2384`. Chrome acreditó cubetas de 12, 6 y 4 unidades en tres trabajos de packing, 2 faltantes del primer pedido y una reposición de 13 con delta cero. Laravel 1.288/11.910 con una omisión prevista, MySQL 38/782, concurrencia 2/9, Vite 82, Node 44, Pint y diff conformes. Operativa de laboratorio U11.1–U11.2, reposición U11.3 parcial y U11.4–U11.7 pendientes. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos conservados. CASA pendiente de cotejo. Próxima acción, revisar el delta y realizar la aceptación física en laboratorio. [Pruebas y capturas](docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md).

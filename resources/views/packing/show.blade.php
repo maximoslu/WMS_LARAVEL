@@ -14,7 +14,9 @@
         <p class="notice">{{ array_sum($guided->handoff['quantities']) }} uds. preparadas en esta tanda · {{ array_sum($guided->handoff['pending']) }} uds. pendientes en el comprobante de picking</p>
     @endif
     @unless($enabled)<p class="notice">Estación deshabilitada. El historial sigue disponible.</p>@endunless
-    @php($editable = $enabled && $job->state === 'pending')
+    @php
+        $editable = $enabled && $job->state === 'pending';
+    @endphp
     <div class="grid">
         <section class="card">
             <h2>Verificar artículos y cantidades</h2>
@@ -59,6 +61,30 @@
                     <div class="entry"><div><strong>{{ $types[$parcel->packaging] }} · {{ array_sum(json_decode($parcel->contents, true)) }} uds.</strong>
                         <p><code>{{ $parcel->code }}</code></p><small>{{ $parcel->weight_g }} g · {{ $parcel->length_mm }} × {{ $parcel->width_mm }} × {{ $parcel->height_mm }} mm</small></div>
                         <div><a href="{{ route('packing.label', [$job->id, $parcel->id]) }}" target="_blank" rel="noopener">Imprimir o reimprimir etiqueta interna</a>
+                        @if($recipientPolicy)
+                            @php
+                                $verified = $recipientChecks->get($parcel->id);
+                            @endphp
+                            @if($verified)
+                                <p>{{ strtoupper($recipientPolicy['rules']['channel']) }} · {{ $verified->customer_label }} verificada</p>
+                            @elseif($job->state !== 'handed')
+                                <details><summary>Verificar etiqueta {{ strtoupper($recipientPolicy['rules']['channel']) }}</summary>
+                                    <form method="post" action="{{ route('packing.recipients.verify', [$job->id, $parcel->id]) }}">
+                                        @csrf
+                                        <p>{{ $recipientPolicy['recipient']->name }} · {{ $recipientPolicy['recipient']->address }}</p>
+                                        <label>Código interno leído <input name="internal_code" autocomplete="off" maxlength="120" required></label>
+                                        <label>Etiqueta del destinatario leída <input name="label" autocomplete="off" maxlength="120" required></label>
+                                        <label>Embalaje <select name="packaging">@foreach($types as $value => $name)
+                                            <option value="{{ $value }}" @selected($value === $parcel->packaging)>{{ $name }}</option>
+                                        @endforeach</select></label>
+                                        @foreach(['weight_g' => 'Peso (g)', 'length_mm' => 'Largo (mm)', 'width_mm' => 'Ancho (mm)', 'height_mm' => 'Alto (mm)'] as $name => $label)
+                                            <label>{{ $label }} <input name="{{ $name }}" type="number" inputmode="numeric" min="1" value="{{ $parcel->{$name} }}" required></label>
+                                        @endforeach
+                                        <button>Registrar comprobación</button>
+                                    </form>
+                                </details>
+                            @endif
+                        @endif
                         @if($parcel->evidence_mime)<p><a href="{{ route('packing.evidence', [$job->id, $parcel->id]) }}">Ver evidencia</a></p>@endif
                         @if($editable)<form method="post" action="{{ route('packing.void', [$job->id, $parcel->id]) }}">@csrf<button class="subtle">Anular bulto</button></form>@endif</div>
                     </div>

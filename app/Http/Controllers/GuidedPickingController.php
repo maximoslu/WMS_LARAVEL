@@ -6,10 +6,12 @@ use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
+use App\Models\OrderProcessVersion;
 use App\Models\PickingReplenishment;
 use App\Models\PickingReplenishmentRule;
 use App\Models\PickingWave;
@@ -21,6 +23,7 @@ use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\GuidedPickingQueue;
 use App\Services\Stock\GuidedPickingReplan;
+use App\Services\Stock\OrderProcesses;
 use App\Services\Stock\PackingStation;
 use App\Services\Stock\PickingReplenishments;
 use App\Services\Stock\PickingWaves;
@@ -59,12 +62,16 @@ final class GuidedPickingController extends Controller
         if (PickingReplenishments::enabled()) {
             $stages['replenishment'] = 'Reposición';
         }
+        if (OrderProcesses::enabled()) {
+            $stages['processes'] = 'Procesos';
+        }
         $stage = $request->input('stage', 'all');
         abort_unless(is_string($stage) && isset($stages[$stage]), 404);
         $orders = $runs = $operators = collect();
         $waves = $waveLocations = collect();
         $replenishmentRules = $replenishmentItems = $replenishmentLocations = $replenishmentHistory = $replenishmentReceipts = collect();
         $receiptJob = null;
+        $versions = $dockOrders = $dockLinks = $receiptsByItem = collect();
         $proposal = null;
         $alternativeRun = null;
         $workload = collect();
@@ -100,7 +107,7 @@ final class GuidedPickingController extends Controller
                 $replenishmentItems = Item::query()->where('client_id', $client->id)->where('active', true)
                     ->where('merchandise_management_mode', 'units')->orderBy('sku')->get();
                 $rules = PickingReplenishmentRule::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id);
-                $replenishmentRules = (clone $rules)->with(['picking.warehouse', 'reserve.warehouse', 'item', 'open.batch'])
+                $replenishmentRules = (clone $rules)->with(['picking.warehouse', 'reserve.warehouse', 'item', 'open.batch', 'open.operator'])
                     ->orderBy('id')->paginate(15)->withQueryString();
                 if ($request->filled('receipts_for')) {
                     $receiptJob = $replenishmentRules->getCollection()->pluck('open')->filter()->firstWhere('id', $request->integer('receipts_for'));
@@ -110,6 +117,22 @@ final class GuidedPickingController extends Controller
                 }
                 $replenishmentHistory = PickingReplenishment::query()->whereIn('rule_id', $rules->select('id'))
                     ->whereNotNull('closed_at')->with('rule.item')->latest('closed_at')->limit(10)->get();
+            }
+
+            if ($stage === 'processes') {
+                $versions = OrderProcessVersion::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)
+                    ->orderBy('template')->orderByDesc('version')->get();
+                $dockOrders = MerchandiseRequest::query()->where('client_id', $client->id)->where('status', MerchandiseRequest::STATUS_PENDING)
+                    ->whereIn('id', DB::table('order_process_assignments')->whereIn('order_process_version_id', $versions->where('template', 'crossdock')->pluck('id'))
+                        ->select('merchandise_request_id'))
+                    ->whereNotIn('id', GuidedPickingRun::query()->whereNull('cancelled_at')->select('merchandise_request_id'))
+                    ->with('lines')->orderBy('requested_date')->limit(20)->get();
+                $dockLines = $dockOrders->pluck('lines')->flatten(1);
+                $dockLinks = DB::table('cross_dock_links')->whereIn('merchandise_request_line_id', $dockLines->pluck('id'))
+                    ->get()->keyBy('merchandise_request_line_id');
+                $receiptsByItem = InventoryMovement::query()->where('client_id', $client->id)->where('to_warehouse_id', $warehouse->id)
+                    ->whereIn('item_id', $dockLines->pluck('item_id'))->where('movement_type', InventoryMovement::RECEIPT)
+                    ->where('units_delta', '>', 0)->latest('id')->limit(250)->get()->groupBy('item_id');
             }
 
             $latest = DB::table('guided_pickings')->whereNull('cancelled_at')->selectRaw('MAX(id)')->groupBy('merchandise_request_id');
@@ -162,7 +185,7 @@ final class GuidedPickingController extends Controller
         }
 
         return view('picking.index', compact('scopes', 'scope', 'client', 'warehouse', 'orders', 'runs', 'operators', 'stages', 'stage', 'proposal', 'alternativeRun', 'workload', 'operatorFilter', 'historyOrder', 'riskCount', 'waves', 'waveLocations',
-            'replenishmentRules', 'replenishmentItems', 'replenishmentLocations', 'replenishmentHistory', 'replenishmentReceipts', 'receiptJob') + [
+            'replenishmentRules', 'replenishmentItems', 'replenishmentLocations', 'replenishmentHistory', 'replenishmentReceipts', 'receiptJob', 'versions', 'dockOrders', 'dockLinks', 'receiptsByItem') + [
                 'navigationSections' => WmsNavigation::sectionsForUser($actor),
                 'packingEnabled' => $client && $warehouse && $packing->profile($client->id, $warehouse->id)?->enabled,
             ]);

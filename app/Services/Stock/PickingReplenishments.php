@@ -22,7 +22,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class PickingReplenishments
 {
@@ -58,9 +60,15 @@ final class PickingReplenishments
         $reserve = (int) $data['reserve_location_id'];
         $picking = (int) $data['picking_location_id'];
         $itemId = (int) $data['item_id'];
+        $operator = isset($data['operator_id']) ? (int) $data['operator_id'] : null;
+        $automatic = (bool) ($data['automatic'] ?? false);
+        $this->check(! $automatic || $operator !== null, 'Indica el operario de la reposición automática.');
+        if ($operator !== null) {
+            $this->assertOperator($operator, $client, $warehouse);
+        }
         abort_unless($this->locations($warehouse)->whereIn('id', [$reserve, $picking])->count() === 2, 404);
 
-        DB::transaction(function () use ($client, $warehouse, $actor, $reserve, $picking, $itemId, $data): void {
+        DB::transaction(function () use ($client, $warehouse, $actor, $reserve, $picking, $itemId, $operator, $automatic, $data): void {
             // The item row also serializes concurrent creation before the rule exists.
             $item = Item::query()->where('client_id', $client)->where('active', true)
                 ->where('merchandise_management_mode', 'units')->lockForUpdate()->findOrFail($itemId);
@@ -74,6 +82,7 @@ final class PickingReplenishments
             $rule->fill([
                 'reserve_location_id' => $reserve, 'picking_location_id' => $picking,
                 'minimum_units' => (int) $data['minimum_units'], 'maximum_units' => (int) $data['maximum_units'],
+                'managed_by' => $actor->id, 'operator_id' => $operator, 'automatic' => $automatic,
             ]);
             if ($rule->isDirty()) {
                 $before = $rule->getOriginal();
@@ -132,10 +141,15 @@ final class PickingReplenishments
                     ->sortBy(fn ($batch) => $rotation->priority($batch))->first();
                 $this->check($source !== null, 'No hay una partida de unidades sueltas disponible para la reposición.');
 
+                if ($rule->operator_id !== null) {
+                    $this->assertOperator($rule->operator_id, $rule->client_id, $rule->warehouse_id);
+                }
+
                 // Route and calculation are retained even if the rule changes after closure.
                 return PickingReplenishment::query()->create([
                     'rule_id' => $rule->id, 'stock_pallet_id' => $source->id, 'created_by' => $actor->id,
                     'operation_key' => $key, 'quantity_units' => min($need, $availability[$source->id]['available']),
+                    'operator_id' => $rule->operator_id,
                     'assessment' => [
                         'origin_id' => $rule->reserve_location_id, 'destination_id' => $rule->picking_location_id,
                         'physical_units' => $physical, 'free_units' => $free, 'demand_units' => $demand,
@@ -147,6 +161,55 @@ final class PickingReplenishments
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El identificador ya pertenece a otro cálculo de reposición.');
         }
+    }
+
+    public function automatic(): int
+    {
+        if (! self::enabled()) {
+            return 0;
+        }
+
+        $count = 0;
+        foreach (PickingReplenishmentRule::query()->where('automatic', true)->whereNotNull('operator_id')
+            ->whereNotNull('managed_by')->whereDoesntHave('open')->lazyById() as $rule) {
+            $actor = User::query()->find($rule->managed_by);
+            if ($actor === null) {
+                continue;
+            }
+
+            try {
+                $key = (string) Str::uuid();
+                $job = $this->plan($actor, $rule, $key);
+                $count += (int) ($job->operation_key === $key);
+            } catch (ValidationException) {
+                // There may be no deficit, usable reserve stock or authorized operator at this check.
+            } catch (HttpExceptionInterface $error) {
+                if (! in_array($error->getStatusCode(), [403, 404, 409], true)) {
+                    throw $error;
+                }
+            }
+        }
+
+        return $count;
+    }
+
+    public function assign(User $user, PickingReplenishment $job, int $operator): void
+    {
+        $rule = $job->rule;
+        $actor = $this->authorize($user, $rule->client_id, $rule->warehouse_id);
+        $this->assertOperator($operator, $rule->client_id, $rule->warehouse_id);
+        DB::transaction(function () use ($rule, $job, $operator, $actor): void {
+            $rule->newQuery()->lockForUpdate()->findOrFail($rule->id);
+            $job = $job->newQuery()->lockForUpdate()->findOrFail($job->id);
+            abort_if($job->closed_at || $job->started_at, 409, 'El relevo requiere conciliar la reposición física.');
+            if ($job->operator_id !== $operator) {
+                $before = $job->operator_id;
+                $job->update(['operator_id' => $operator]);
+                $this->audit->record('picking_replenishment_assigned', 'stock', 'Reposición asignada a un operario.',
+                    auditable: $job, user: $actor, clientId: $rule->client_id, oldValues: ['operator_id' => $before],
+                    newValues: ['operator_id' => $operator]);
+            }
+        }, 3);
     }
 
     public function receipts(User $user, PickingReplenishment $job): Collection
@@ -166,12 +229,12 @@ final class PickingReplenishments
             ->latest('id')->limit(10)->get();
     }
 
-    public function close(User $user, PickingReplenishment $job, ?int $movementId, ?string $reason): void
+    public function close(User $user, PickingReplenishment $job, ?int $movementId, ?string $reason, bool $verifiedAtOrigin = false): void
     {
         $rule = $job->rule;
         $actor = $this->authorize($user, $rule->client_id, $rule->warehouse_id);
 
-        DB::transaction(function () use ($actor, $rule, $job, $movementId, $reason): void {
+        DB::transaction(function () use ($actor, $rule, $job, $movementId, $reason, $verifiedAtOrigin): void {
             $rule = PickingReplenishmentRule::query()->lockForUpdate()->findOrFail($rule->id);
             $job = PickingReplenishment::query()->lockForUpdate()->findOrFail($job->id);
             if ($job->closed_at) {
@@ -179,6 +242,8 @@ final class PickingReplenishments
 
                 return;
             }
+            abort_if($job->started_at && $movementId === null && (! $verifiedAtOrigin || ! $job->incident_reason), 409,
+                'Verifica físicamente el retorno a origen o vincula el comprobante del traslado.');
             if ($movementId !== null) {
                 $movement = InventoryMovement::query()->lockForUpdate()->findOrFail($movementId);
                 abort_unless($movement->client_id === $rule->client_id && $movement->item_id === $rule->item_id
@@ -194,6 +259,13 @@ final class PickingReplenishments
             }
             $job->update(['closed_at' => now(), 'closed_by' => $actor->id, 'inventory_movement_id' => $movementId, 'cancellation_reason' => $reason]);
         }, 3);
+    }
+
+    private function assertOperator(int $operator, int $client, int $warehouse): void
+    {
+        $user = User::query()->with('role')->find($operator);
+        $this->check($user?->hasRole(Role::ALMACEN) && $this->access->allows($user, $client, $warehouse),
+            'El operario debe estar habilitado para ese cliente y nave.');
     }
 
     private function authorize(User $user, int $clientId, int $warehouseId): User

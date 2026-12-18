@@ -73,7 +73,7 @@ final class ClientLogisticsProfileTest extends TestCase
     {
         $this->withoutVite();
         $client = Client::factory()->create(['merchandise_management_mode' => MerchandiseManagementMode::Units]);
-        $role = Role::factory()->create(['slug' => Role::ADMINISTRACION]);
+        $role = Role::factory()->create(['slug' => Role::ADMINISTRACION, 'level' => Role::defaultLevelFor(Role::ADMINISTRACION)]);
         $admin = User::factory()->for($role)->create(['client_id' => null]);
         $other = User::factory()->for($role)->create(['client_id' => Client::factory()->create()->id]);
         $payload = ['name' => $client->name, 'code' => $client->code, 'active' => true];
@@ -103,7 +103,7 @@ final class ClientLogisticsProfileTest extends TestCase
         $item = Item::factory()->for($client)->create(['units_per_pallet' => 5000]);
         $warehouse = Warehouse::factory()->for($client)->create();
         $location = Location::factory()->for($warehouse)->create();
-        $role = Role::factory()->create(['slug' => Role::ADMINISTRACION]);
+        $role = Role::factory()->create(['slug' => Role::ADMINISTRACION, 'level' => Role::defaultLevelFor(Role::ADMINISTRACION)]);
         $staff = User::factory()->for($role)->create(['client_id' => null]);
         OperationalTaskScope::query()->create([
             'user_id' => $staff->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
@@ -127,8 +127,8 @@ final class ClientLogisticsProfileTest extends TestCase
             'reason' => 'Entrega completa pactada', 'operation_key' => (string) Str::uuid(),
         ];
         $url = route('merchandise-requests.logistics-preparation.store', $order);
-        $this->actingAs($staff)->post($url, array_replace($authorization, ['pallet_codes' => $one->code]))
-            ->assertSessionHasErrors('pallet_codes');
+        $this->actingAs($staff)->postJson($url, array_replace($authorization, ['pallet_codes' => $one->code]))
+            ->assertUnprocessable()->assertJsonValidationErrors('pallet_codes');
         $this->assertNull($line->fresh()->logistics_authorization);
         $this->assertSame(0, StockReservation::count());
         $this->post($url, $authorization)->assertSessionHasNoErrors();

@@ -32,3 +32,45 @@
 En un MySQL ficticio, aplicar las migraciones aditivas y activar las opciones `WMS_PICKING_LABORATORY`, `WMS_PICKING_WAVES_LABORATORY` y `WMS_PICKING_REPLENISHMENT_LABORATORY` únicamente en el proceso de laboratorio. Las dos opciones nuevas vienen desactivadas. Abrir **Preparación guiada → Oleadas** o **Reposición**. Las pruebas `PickingWavesTest`, `PickingReplenishmentsTest` y `AdvancedPickingConcurrencyTest` contienen los datos sintéticos y las comprobaciones del ensayo.
 
 Aplicar DEC-001 antes de recuperar la rama en CASA o TRABAJO. Cotejar el origen, `main`, Forge y los pendientes locales. Aplicar DEC-002 para conservar los trabajos ajenos y registrar el próximo resultado. Con DEC-003, reutilizar la evidencia del tercer corte y ensayar solo el delta afectado. Primera acción para Hilo 3, cotejar el delta desde `b8a2384`, reproducir el recorrido con lector físico en laboratorio y mantener pendientes los criterios de la tabla. El avance formal sigue en 29/91. GitHub `main` en `5f85a0a` y Forge `85939083` se cotejaron en lectura. Candidata para laboratorio.
+
+
+## Continuación administrativa · 18/12/2026 07:23 Madrid · Hilo 1
+
+TRABAJO, rama aislada sincronizada en 1bdeca3. GitHub main 5f85a0a y Forge 85939083 cotejados directamente. Principal 39d4212 con ajenos preservados. CASA sin cotejo. El informe vivo registra el punto de partida. U11.1 y U11.2 ya cuentan con evidencia. Empieza la continuación U11.3–U11.7 y la aplicación de reglas por cliente. El contrato de configuración se ha solicitado al Hilo 6. Primero se validará el laboratorio y la ejecución PDA de la reposición. Decisión de continuidad. Aplicar DEC-001, recuperar la rama sin sustituir cambios ajenos y cotejar GitHub y Forge. Aplicar DEC-002, actualizar este informe y el expediente en cada control y publicar solo código validado. Aplicar DEC-003, reutilizar la evidencia anterior y repetir pruebas únicamente para el delta afectado.
+
+
+
+## Continuación U11.3–U11.7 · 18/12/2026 · Hilo 1
+
+Base de la continuación 1bdeca31430036004b4cda31d33a400b62e6685e, de laboratorio sobre el tercer corte b8a2384. Adopta el contrato publicado por Hilo 6 en 8b55c555e8cc27ccb3efa84dbe9497312c8ef6f9. El perfil central sigue siendo la fuente de la regla comercial. El único registro de autorización es logistics_authorization de la línea original.
+
+| Tarea | Estado y evidencia |
+| --- | --- |
+| U11.1 | Validación de laboratorio conservada. Oleada por corte, cliente, nave y zona con capacidad del carro y cubeta identificada por pedido. |
+| U11.2 | Validación de laboratorio conservada. Clasificación y consolidación por pedido, con control de faltantes. Queda el ensayo físico del relevo de zona con lector. |
+| U11.3 | Reglas de reserva y picking por artículo, mínimos y máximos, planificación periódica por demanda y prioridad. Asignación directa a operario y ejecución PDA con recuperación, incidencia física y comprobante. Una reposición para dos pedidos. Chrome a 390 px confirmó 13 unidades con el comprobante 2. El traslado registra delta cero. |
+| U11.4 | Entrada aplicada y admitida, reserva de esa partida, tarea de picking, packing, manifiesto firmado y expedición del mismo lote. El recorrido acreditado abarca unidades sueltas sin series ni matrículas, una entrada vinculada por línea y cobertura del pedido antes de liberar la tarea. |
+| U11.5 | Versiones por cliente y nave para estándar, oleadas, zonas, caducidad, serie y cross-docking. El pedido conserva la versión asignada al cambiar o publicar otras versiones. |
+| U11.6 | Editor con secuencia validada de calidad, verificación, consolidación, pesaje, packing y manifiesto. El comprobante se liga a la carga y se invalida si la carga cambia. |
+| U11.7 | Administración fija la regla de embalaje, peso, medidas y prefijo por destinatario y nave. Packing coteja el código interno con la etiqueta del destinatario, congela las reglas al verificar el primer bulto y exige cotejar todos los bultos antes de la entrega y salida. Se imprime el comprobante de la etiqueta externa verificada. El formato de etiqueta a presentar lo aporta el destinatario. Queda su validación física con etiquetas definitivas. |
+
+### Regla comercial y conciliación
+
+- Delivery ficticio, 9.000 solicitadas y 10.000 autorizadas y expedidas mediante dos matrículas de 5.000. La demanda original permanece. Se reservan 10.000 sin mover stock. La expedición aplica un solo descuento en stock y deja 5.000 de las 15.000 iniciales.
+- Otro ensayo usa palés físicos de 5.000 y 4.700. Se autorizan, reservan y expiden 9.700. El límite de diferencia procede del perfil y la autorización conserva operador, motivo, versión y matrículas.
+- Dos clientes ficticios conservan 9.000 expedidas, uno por unidades exactas y otro con un palé de 5.000 más un pico de 4.000. El cliente histórico sin regla sigue por su circuito habitual. La autorización anterior al movimiento es explícita. Los palés autorizados con serie quedan en su circuito específico y fuera del ensayo comercial.
+- El cross-docking acreditó una entrada de seis y una salida de seis unidades de DOCK-1. Picking y packing añaden comprobantes sin descontar stock. Los reintentos conservan una reserva, un vínculo y un cotejo de etiqueta.
+- [Ficha de cantidades Delivery](evidencias/u11-hilo1/u11-delivery-autorizacion.jpg), [editor de procesos](evidencias/u11-hilo1/u11-procesos.jpg), [PDA a 390 px](evidencias/u11-hilo1/u11-reposicion-pda-390.jpg) y [comprobante PDA](evidencias/u11-hilo1/u11-reposicion-pda-comprobante.jpg).
+
+### Relevo técnico
+
+La candidata se prueba en el laboratorio exclusivo de TRABAJO. Las cuatro migraciones del tramo propio y la migración del perfil compartido son aditivas. Las opciones de reposición y procesos arrancan desactivadas. El cierre de este tramo no cambia el avance formal de 29/91. GitHub main 997556d11d110c66f8d6fdd7e3eaebb74eefdfe6 y Forge 86145444 se cotejaron después de su actualización por el contraste móvil. Principal TRABAJO 39d4212 con ajenos preservados. La carpeta de CASA no estuvo accesible. Primera acción para Hilo 3 y el otro equipo, recuperar este SHA en un worktree aislado, cotejar el cuarto corte y el hotfix de main, validar el cruce y ensayar con lector físico y etiquetas de cada destinatario.
+
+
+
+### Evidencias de cierre
+
+- Suite Laravel en SQLite, 1.298 pruebas, 12.096 aserciones y una omisión prevista heredada. Foco final, 6 pruebas y 143 aserciones en SQLite y MySQL por motor.
+- MySQL 8.4 aislado, 117 pruebas y 1.605 aserciones en regresión de picking, albaranes, perfiles, lotes y packing. Foco adicional de 88 pruebas y 801 aserciones. Tres carreras y 15 aserciones, incluido el rechazo de la segunda reserva de una misma matrícula. Pruebas sobre bases ficticias, con migraciones aditivas.
+- Vite 82 módulos, JavaScript 44 pruebas, Pint y diff conformes. Chrome cotejó el editor, la reposición a 390 px y la ficha con 10.000 expedidas. PHP y MySQL de este laboratorio quedaron detenidos. Los datos ficticios del ensayo permanecen en su laboratorio.
+- Para reproducir, recuperar el SHA en un worktree, aplicar las migraciones a una base ficticia y habilitar únicamente en la sesión de laboratorio las opciones previas de picking/reposición y WMS_ORDER_PROCESS_LABORATORY. Las pruebas CrossDockingTest, OrderProcessVersionTest, PdaPickingReplenishmentTest y CommercialHandlingTest fijan los pasos y sus resultados esperados.

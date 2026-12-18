@@ -11,5 +11,12 @@
     <p>{{ $parcel->length_mm }} × {{ $parcel->width_mm }} × {{ $parcel->height_mm }} mm</p>
     {!! \App\Support\Stock\LogisticBarcode::packingSvg($parcel->code) !!}
     <p><code>{{ $parcel->code }}</code></p>
+    @if($recipientCheck)
+        @php
+            $snapshot = json_decode($recipientCheck->snapshot, true);
+        @endphp
+        <p>{{ strtoupper($snapshot['channel']) }} · {{ $snapshot['recipient'] }}</p>
+        <p>Etiqueta de destinatario verificada <code>{{ $recipientCheck->customer_label }}</code></p>
+    @endif
 </article>
 </html>

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClientDeliveryRecipient;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\GuidedDispatchPreparation;
+use App\Services\Stock\PackingRecipientChecks;
 use App\Services\Stock\PackingStation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -33,7 +35,16 @@ final class PackingController extends Controller
             ->orderByDesc('j.id')->paginate(24, ['j.*'])->withQueryString() : null;
         $orders = $jobs ? MerchandiseRequest::query()->whereKey($jobs->getCollection()->pluck('merchandise_request_id')->all())->get()->keyBy('id') : collect();
 
-        return response()->view('packing.index', compact('scopes', 'scope', 'profile', 'jobs', 'orders'))->header('Cache-Control', 'private, no-store');
+        $recipients = $scope && $actor->canAccessRole(Role::ADMINISTRACION) && PackingRecipientChecks::enabled()
+            ? ClientDeliveryRecipient::query()->where('client_id', $scope->client_id)->orderBy('name')->get()
+            : collect();
+        $recipientRules = $recipients->isNotEmpty()
+            ? DB::table('packing_recipient_rules')->where('warehouse_id', $scope->id)
+                ->whereIn('client_delivery_recipient_id', $recipients->modelKeys())->get()->keyBy('client_delivery_recipient_id')
+            : collect();
+
+        return response()->view('packing.index', compact('scopes', 'scope', 'profile', 'jobs', 'orders', 'recipients', 'recipientRules'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function configure(Request $request, int $warehouse)
@@ -51,15 +62,53 @@ final class PackingController extends Controller
         return to_route('packing.index', ['warehouse' => $warehouse])->with('packing_status', 'Configuración guardada.');
     }
 
-    public function show(Request $request, int $job)
+    public function configureRecipient(Request $request, Warehouse $warehouse, PackingRecipientChecks $checks)
+    {
+        $data = $request->validate([
+            'recipient_id' => ['required', 'integer', 'min:1'],
+            'channel' => ['required', Rule::in(['b2b', 'fba'])],
+            'label_prefix' => ['required', 'string', 'max:32', 'regex:/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/'],
+            'packaging' => ['sometimes', 'array'], 'packaging.*' => ['distinct', Rule::in(array_keys(PackingStation::PACKAGING))],
+            'maximum' => ['sometimes', 'array:weight_g,length_mm,width_mm,height_mm'],
+            'maximum.*' => ['nullable', 'integer', 'between:1,10000000'],
+        ]);
+        $checks->configure($request->user(), $warehouse, (int) $data['recipient_id'], [
+            'channel' => $data['channel'], 'label_prefix' => strtoupper($data['label_prefix']),
+            'packaging' => $data['packaging'] ?? [], 'maximum' => array_filter($data['maximum'] ?? []),
+        ]);
+
+        return to_route('packing.index', ['warehouse' => $warehouse->id])->with('packing_status', 'Regla de destinatario guardada.');
+    }
+
+    public function verifyRecipient(Request $request, int $job, int $parcel, PackingRecipientChecks $checks)
+    {
+        $data = $request->validate([
+            'internal_code' => ['required', 'string', 'max:120'], 'label' => ['required', 'string', 'max:120'],
+            'packaging' => ['required', Rule::in(array_keys(PackingStation::PACKAGING))],
+            'weight_g' => ['required', 'integer', 'between:1,10000000'],
+            'length_mm' => ['required', 'integer', 'between:1,12000'], 'width_mm' => ['required', 'integer', 'between:1,12000'],
+            'height_mm' => ['required', 'integer', 'between:1,12000'],
+        ]);
+        $checks->verify($request->user(), $job, $parcel, $data);
+
+        return to_route('packing.show', $job)->with('packing_status', 'Etiqueta y medidas cotejadas.');
+    }
+
+    public function show(Request $request, int $job, PackingRecipientChecks $checks)
     {
         $record = $this->packing->job($request->user(), $job);
         $order = MerchandiseRequest::query()->findOrFail($record->merchandise_request_id);
 
+        $parcels = $this->packing->parcels($job);
+        $recipientPolicy = $checks->policy($order, $record);
+
         return response()->view('packing.show', [
+            'recipientPolicy' => $recipientPolicy,
+            'recipientChecks' => $recipientPolicy ? DB::table('packing_recipient_checks')
+                ->whereIn('packing_parcel_id', array_column($parcels, 'id'))->get()->keyBy('packing_parcel_id') : collect(),
             'job' => $record, 'order' => $order, 'warehouse' => Warehouse::findOrFail($record->warehouse_id),
             'lines' => $this->packing->decode($record->lines), 'remaining' => $this->packing->remaining($record),
-            'parcels' => $this->packing->parcels($job), 'types' => PackingStation::PACKAGING,
+            'parcels' => $parcels, 'types' => PackingStation::PACKAGING,
             'guided' => $this->packing->guidedPreparation($record),
             'canReopen' => $this->access->actor($request->user())->canAccessRole(Role::ADMINISTRACION),
             'enabled' => $this->packing->profile($record->client_id, $record->warehouse_id)?->enabled,
@@ -125,7 +174,9 @@ final class PackingController extends Controller
         $order = MerchandiseRequest::query()->findOrFail($record->merchandise_request_id);
 
         return response()->view('packing.label', ['parcel' => $box, 'order' => $order, 'job' => $record,
-            'type' => PackingStation::PACKAGING[$box->packaging]])->header('Cache-Control', 'private, no-store');
+            'type' => PackingStation::PACKAGING[$box->packaging],
+            'recipientCheck' => DB::table('packing_recipient_checks')->where('packing_parcel_id', $parcel)->first(),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function void(Request $request, int $job, int $parcel)

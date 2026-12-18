@@ -171,6 +171,7 @@ final class PackingStation
             } else {
                 abort_unless(in_array($job->state, ['packed', 'handed'], true), 409, 'Confirma el packing antes de entregar a expedición.');
                 abort_unless($job->goods_dispatch_id === null, 409, 'Los bultos ya tienen otro albarán.');
+                app(PackingRecipientChecks::class)->guardHandoff($job);
                 $guidedDispatch = $this->guidedPreparation($job)?->goods_dispatch_id;
                 if ($guidedDispatch !== null) {
                     abort_unless($dispatch === null || $dispatch === (int) $guidedDispatch, 409, 'El albarán debe corresponder al comprobante de picking.');

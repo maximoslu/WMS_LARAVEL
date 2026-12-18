@@ -17,6 +17,7 @@ use App\Services\Inventory\InventoryMovementService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\OrderProcesses;
 use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
@@ -454,6 +455,7 @@ class GoodsDispatchWorkflowService
 
                 if ($lockedDispatch->sent_at === null && in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
                     app(DispatchManifestWorkflow::class)->guardDeparture($lockedDispatch, $manifestId);
+                    app(OrderProcesses::class)->guardDeparture($lockedDispatch);
                     VehicleType::requireForClient($lockedDispatch->client, $lockedDispatch->vehicle_type);
                     TransportMode::requireComplete($lockedDispatch);
                 }

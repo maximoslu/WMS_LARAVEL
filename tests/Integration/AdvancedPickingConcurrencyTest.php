@@ -2,10 +2,16 @@
 
 namespace Tests\Integration;
 
+use App\Models\MerchandiseRequest;
+use App\Models\OperationalTaskScope;
 use App\Models\PickingReplenishment;
 use App\Models\PickingReplenishmentRule;
 use App\Models\PickingWave;
+use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
+use App\Services\Logistics\PalletPreparationAuthorization;
+use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\PickingReplenishments;
 use App\Services\Stock\PickingWaves;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +59,38 @@ class AdvancedPickingConcurrencyTest extends TestCase
         $this->assertSame((string) $job->id, $result);
         $this->assertSame(13, $job->quantity_units);
         $this->assertSame(30, $stock[0]->fresh()->quantity_units);
+    }
+
+    public function test_two_orders_cannot_authorize_the_same_physical_pallet(): void
+    {
+        ['admin' => $admin, 'client' => $client, 'scope' => $scope, 'first' => $location] = PickingWaveFixture::make();
+        $secondAdmin = User::factory()->withRole($admin->role)->create();
+        OperationalTaskScope::query()->create($scope + ['user_id' => $secondAdmin->id, 'enabled' => true]);
+        $client->update(['logistics_preparation' => ['rule' => 'round_up', 'allow_fractioning' => false, 'max_difference_units' => 1000]]);
+        $item = $client->items()->create(['sku' => 'PAL-RACE', 'description' => 'Palé ficticio', 'active' => true,
+            'units_per_pallet' => 5000, 'merchandise_management_mode' => 'pallets']);
+        $batch = StockPallet::factory()->for($item)->for($location)->create([
+            'units_per_pallet' => 5000, 'full_pallets' => 1, 'quantity_units' => 5000, 'warehouse_pallets' => 1,
+            'peak_1' => 0, 'peak_2' => 0, 'peaks_count' => 0,
+        ]);
+        $code = app(LogisticUnits::class)->issue($batch, 0, [], (string) Str::uuid(), $admin)->code;
+        [$first, $second] = collect(range(1, 2))->map(function () use ($client, $item) {
+            $order = MerchandiseRequest::factory()->for($client)->create();
+
+            return $order->lines()->create(['item_id' => $item->id, 'line_type' => 'pallet', 'units_per_pallet' => 5000,
+                'requested_pallets' => 0, 'requested_units' => 4500, 'required_units' => 4500]);
+        });
+        $result = $this->race($secondAdmin, 'authorization', [
+            'order' => $second->merchandise_request_id, 'line' => $second->id, 'warehouse' => $scope['warehouse_id'],
+            'code' => $code, 'key' => (string) Str::uuid(),
+        ], 'stock_pallets', fn () => app(PalletPreparationAuthorization::class)->authorize($admin,
+            MerchandiseRequest::query()->findOrFail($first->merchandise_request_id), $first->id, $scope['warehouse_id'],
+            [$code], 'Palé entero pactado', (string) Str::uuid()));
+        $this->assertSame('existencia-reservada', $result);
+        $hold = StockReservation::query()->active()->where('stock_pallet_id', $batch->id)->sole();
+        $this->assertSame($first->id, $hold->merchandise_request_line_id);
+        $this->assertSame(5000, $hold->remaining_units);
+        $this->assertNull($second->fresh()->logistics_authorization);
     }
 
     private function race(User $actor, string $command, array $data, string $table, callable $first): string

@@ -195,10 +195,10 @@ final class StockReservations
     ): void {
         $authorization = $line->sourceRequestLine?->logistics_authorization;
         if ($authorization !== null && $physicalUnits > 0) {
-            $approvedCodes = array_column($authorization['pallets'], 'code');
-            $factor = $authorization['profile']['merchandise']['units_per_pallet'];
-            if (array_diff($logisticCodes, $approvedCodes) !== []
-                || $physicalUnits !== count(array_unique($logisticCodes)) * $factor) {
+            $approved = collect($authorization['pallets'])->where('stock_pallet_id', $batch->id)->keyBy('code');
+            $selected = $approved->only(array_unique($logisticCodes));
+            if ($selected->count() !== count($logisticCodes)
+                || $physicalUnits !== $selected->sum(fn ($pallet) => $pallet['quantity_units'] ?? $authorization['profile']['merchandise']['units_per_pallet'])) {
                 $this->invalid('La salida debe usar los palés completos de la autorización logística.');
             }
         }
@@ -560,7 +560,7 @@ final class StockReservations
         $alreadyShipped = GoodsDispatchLine::query()->where('source_request_line_id', $line->id)
             ->whereHas('dispatch', fn ($query) => $query->whereNotNull('stock_applied_at'))
             ->with('allocations')->get()->sum(fn (GoodsDispatchLine $dispatchLine): int => $dispatchLine->loadedUnitsTotal());
-        if ($quantity + $alreadyReserved + $alreadyShipped > ($line->requiredUnits() ?? $line->requestedUnitsTotal())) {
+        if ($quantity + $alreadyReserved + $alreadyShipped > $line->fulfillmentTargetUnits()) {
             $this->invalid('La reserva supera la cantidad solicitada en la línea.');
         }
     }

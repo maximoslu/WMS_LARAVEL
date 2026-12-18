@@ -4,6 +4,7 @@ use App\Http\Middleware\IntegrationLabEnabled;
 use App\Services\ClientPortal\PortalReports;
 use App\Services\Integrations\IntegrationQueue;
 use App\Services\Stock\InventoryCountScheduler;
+use App\Services\Stock\PickingReplenishments;
 use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Inspiring;
@@ -51,6 +52,12 @@ Artisan::command('wms:inventory-counts:picking-shortages', function (PickingShor
 })->purpose('Genera recuentos desde faltantes de picking confirmados');
 
 Schedule::command('wms:inventory-counts:picking-shortages')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('wms:picking-replenishments:plan', function (PickingReplenishments $replenishments): void {
+    $this->info($replenishments->automatic().' reposiciones planificadas.');
+})->purpose('Planifica reposiciones de picking para las rutas automáticas habilitadas');
+
+Schedule::command('wms:picking-replenishments:plan')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('wms:portal-reports:generate', function (PortalReports $reports): void {
     $this->info('Informes generados: '.$reports->generateDue());

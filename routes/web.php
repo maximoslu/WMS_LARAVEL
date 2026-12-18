@@ -42,11 +42,13 @@ use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
+use App\Http\Controllers\OrderProcessController;
 use App\Http\Controllers\PackingController;
 use App\Http\Controllers\Pda\PdaDispatchLoadingController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PdaInventoryCountController;
+use App\Http\Controllers\PdaPickingReplenishmentController;
 use App\Http\Controllers\PickingReplenishmentController;
 use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\PortalCaseController;
@@ -143,6 +145,9 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
     Route::post('/deca/acceso-choferes', [DecaDriverController::class, 'saveSettings'])->middleware('throttle:5,1')->name('deca.driver.save');
 });
 
+Route::post('/gestion/expediciones/{goodsDispatch}/proceso', [OrderProcessController::class, 'check'])
+    ->whereNumber('goodsDispatch')->middleware(['auth', 'minimum.role:'.Role::ALMACEN])->name('dispatches.process.check');
+
 Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::get('/', [PdaTaskController::class, 'page'])->name('terminal');
     Route::prefix('carga')->name('dispatch-loading.')->group(function (): void {
@@ -153,6 +158,9 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     });
     Route::post('/entrar', [PdaIdentityController::class, 'login'])->name('login');
     Route::post('/salir', [PdaIdentityController::class, 'logout'])->name('logout');
+    Route::get('/reposiciones', [PdaPickingReplenishmentController::class, 'index'])->name('replenishments.index');
+    Route::get('/reposiciones/{job}', [PdaPickingReplenishmentController::class, 'show'])->whereNumber('job')->name('replenishments.show');
+    Route::post('/reposiciones/{job}', [PdaPickingReplenishmentController::class, 'execute'])->whereNumber('job')->name('replenishments.execute');
     Route::get('/recuentos', [PdaInventoryCountController::class, 'index'])->name('inventory.index');
     Route::get('/recuentos/{count}', [PdaInventoryCountController::class, 'show'])->whereNumber('count')->name('inventory.show');
     Route::post('/recuentos/{count}/lineas/{line}', [PdaInventoryCountController::class, 'read'])
@@ -183,8 +191,13 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
         Route::post('/', [GuidedPickingController::class, 'store'])->name('store');
         Route::post('/oleadas', [GuidedPickingController::class, 'createWave'])->name('waves.store');
         Route::get('/oleadas/{wave}/etiquetas', [GuidedPickingController::class, 'waveLabels'])->whereNumber('wave')->name('waves.labels');
+        Route::post('/procesos', [OrderProcessController::class, 'publish'])->name('processes.publish');
+        Route::post('/procesos/asignar', [OrderProcessController::class, 'assign'])->name('processes.assign');
+        Route::post('/procesos/cross-dock/{order}/entrada', [OrderProcessController::class, 'link'])->whereNumber('order')->name('processes.crossdock.link');
+        Route::post('/procesos/cross-dock/{order}/preparar', [OrderProcessController::class, 'release'])->whereNumber('order')->name('processes.crossdock.release');
         Route::post('/reposicion', [PickingReplenishmentController::class, 'store'])->name('replenishment.store');
         Route::post('/reposicion/{rule}/plan', [PickingReplenishmentController::class, 'plan'])->whereNumber('rule')->name('replenishment.plan');
+        Route::post('/reposicion/{job}/asignar', [PickingReplenishmentController::class, 'assign'])->whereNumber('job')->name('replenishment.assign');
         Route::post('/reposicion/{job}/cierre', [PickingReplenishmentController::class, 'close'])->whereNumber('job')->name('replenishment.close');
         Route::post('/{run}/packing', [GuidedPickingController::class, 'pack'])->whereNumber('run')->name('pack');
         Route::post('/{run}', [GuidedPickingController::class, 'manage'])->whereNumber('run')->name('manage');
@@ -218,6 +231,10 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('minimum.role:'.Role::ALMACEN)->prefix('gestion/packing')->name('packing.')->group(function (): void {
         Route::get('/', [PackingController::class, 'index'])->name('index');
         Route::post('/configuracion/{warehouse}', [PackingController::class, 'configure'])->whereNumber('warehouse')->name('configure');
+        Route::post('/configuracion/{warehouse}/destinatarios', [PackingController::class, 'configureRecipient'])
+            ->middleware('minimum.role:'.Role::ADMINISTRACION)->whereNumber('warehouse')->name('recipients.configure');
+        Route::post('/{job}/bultos/{parcel}/verificar-etiqueta', [PackingController::class, 'verifyRecipient'])
+            ->whereNumber(['job', 'parcel'])->name('recipients.verify');
         Route::get('/{job}', [PackingController::class, 'show'])->whereNumber('job')->name('show');
         Route::post('/{job}/bultos', [PackingController::class, 'add'])->whereNumber('job')->name('add');
         Route::post('/{job}/estado', [PackingController::class, 'advance'])->whereNumber('job')->name('advance');

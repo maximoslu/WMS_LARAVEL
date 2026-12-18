@@ -47,6 +47,9 @@
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
                 <a class="pda-button pda-button--secondary" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
+                @if (\App\Services\Stock\PickingReplenishments::enabled())
+                    <a class="pda-button pda-button--secondary" href="{{ route('pda.replenishments.index') }}">Reposiciones de picking</a>
+                @endif
                 <div class="pda-pagination" data-pda-queue-controls hidden>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false">Preparación</button>

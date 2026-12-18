@@ -17,7 +17,10 @@ use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
+use App\Services\OperationalTasks\TaskAccess;
+use App\Services\Stock\CommercialHandling;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\OrderProcesses;
 use App\Services\Stock\StockRotation;
 use App\Support\OperationalTable;
 use App\Support\Stock\StockVariantCatalog;
@@ -309,6 +312,7 @@ class GoodsDispatchController extends Controller
                 return $lockedRequest->openDispatch;
             }
 
+            app(CommercialHandling::class)->guardPreparation($lockedRequest);
             $pendingLines = $fulfillmentService->pendingLinesForNextDispatch($lockedRequest);
 
             if ($pendingLines->isEmpty()) {
@@ -335,6 +339,22 @@ class GoodsDispatchController extends Controller
                 /** @var MerchandiseRequestLine $line */
                 $line = $pendingLine['request_line'];
                 $pendingUnits = (int) $pendingLine['pending_units'];
+                $handling = $line->logistics_authorization;
+                if (isset($handling['pallets'][0]['quantity_units'])) {
+                    foreach (collect($handling['pallets'])->groupBy('stock_pallet_id') as $batchId => $allocations) {
+                        $planned = $allocations->first();
+                        $pallets = $allocations->count();
+                        $dispatch->lines()->create([
+                            'item_id' => $line->item_id, 'stock_pallet_id' => $batchId, 'line_type' => WmsLineType::PALLET,
+                            'sku' => $line->item?->sku ?? $line->sku, 'description' => $line->item?->description ?? $line->description,
+                            'lot' => StockPallet::query()->whereKey($batchId)->value('lot'), 'destination_location' => $line->destination_location,
+                            'units_per_pallet' => $planned['quantity_units'], 'pallets' => $pallets, 'requested_pallets' => $pallets,
+                            'requested_units' => $allocations->sum('quantity_units'), 'source_request_line_id' => $line->id, 'notes' => $line->notes,
+                        ]);
+                    }
+
+                    continue;
+                }
                 $requestedPallets = 0;
                 $requestedPeaks = 0;
 
@@ -380,7 +400,8 @@ class GoodsDispatchController extends Controller
 
         $notificationService->notifyStatusChanged($merchandiseRequest, MerchandiseRequest::STATUS_PENDING);
 
-        if ($request->boolean('return_to_request')) {
+        $hasAuthorizedPallets = $merchandiseRequest->lines()->whereNotNull('logistics_authorization')->exists();
+        if ($request->boolean('return_to_request') && ! $hasAuthorizedPallets) {
             return redirect()
                 ->route('dispatches.requests.show', $merchandiseRequest)
                 ->with('status', 'Salida preparada. Confirma ahora la carga real.');
@@ -408,8 +429,19 @@ class GoodsDispatchController extends Controller
             'lines.sourceRequestLine',
         ]);
 
+        $processes = app(OrderProcesses::class);
+        $orderProcess = $goodsDispatch->merchandise_request_id && $processes::enabled()
+            ? $processes->assignment($goodsDispatch->merchandise_request_id) : null;
+        if ($orderProcess && ! app(TaskAccess::class)->allows(
+            $request->user(), $orderProcess->client_id, $orderProcess->warehouse_id
+        )) {
+            $orderProcess = null;
+        }
+
         return view('dispatches.show', [
             'dispatch' => $goodsDispatch,
+            'orderProcess' => $orderProcess,
+            'processChecklist' => $orderProcess ? $processes->checklist($goodsDispatch, $orderProcess) : null,
             'unitStockOptionsByItem' => $this->stockOptionsByItem(
                 $goodsDispatch->client_id,
                 $goodsDispatch->lines->where('line_type', WmsLineType::UNIT)->pluck('item_id'),

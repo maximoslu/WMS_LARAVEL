@@ -93,6 +93,7 @@ final class GuidedPicking
 
             if ($from === null) {
                 self::assertOrderEditable($orderId);
+                app(CommercialHandling::class)->guardPreparation($order);
             }
             $states = $from ? [...self::pendingStates(), MerchandiseRequest::STATUS_PARTIALLY_FULFILLED] : self::pendingStates();
             abort_unless($order->client->stock_reservations_enabled_at !== null && ! $order->client->allowsUnitStockDeficit()
@@ -193,6 +194,9 @@ final class GuidedPicking
             ->whereNotNull('stock_pallet_id')->whereNull('reconciled_at')->get(['order_line_id', 'stock_pallet_id'])->groupBy('order_line_id');
 
         foreach ($order->lines()->with('item')->orderBy('id')->get() as $line) {
+            if ($line->logistics_authorization !== null) {
+                $this->invalid('Prepara los palés autorizados desde el albarán ordinario del pedido.');
+            }
             $remaining = $pending === null ? $line->requestedUnitsTotal() : ($pending[$line->id] ?? 0);
             if ($remaining <= 0) {
                 continue;

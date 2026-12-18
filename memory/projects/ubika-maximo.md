@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 18/12/2026 · U11.3–U11.7 · Hilo 1
+
+Administración / TRABAJO. Rama aislada codex/ubika-u11-avanzado-hilo1. El perfil central de Hilo 6 8b55c555 controla la regla y su tolerancia comercial. La autorización de línea registra cantidades reales y matrículas, conserva la demanda original y aplica los movimientos únicamente durante la salida. U11.3–U11.7 cuentan con recorridos de laboratorio, incluidos PDA y conciliación de Delivery. Cross-docking ensayado para unidades sueltas con una entrada por línea. Faltan aceptación con lector, etiquetas definitivas y cruce del cuarto corte 608c691 por Hilo 3. Main 997556d, Forge 86145444, avance formal 29/91. [Estado, pruebas y capturas](../../docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md#continuación-u113u117--18122026--hilo-1).
+
 ## 18/12/2026 · U11 · Oleadas y reposición · Hilo 1
 
 Administración / TRABAJO. Candidata `codex/ubika-u11-avanzado-hilo1`, código `984ed4c17fa83bd84630a455933f7b7b11335010` sobre el tercer corte `b8a2384`. Chrome acreditó cubetas de 12, 6 y 4 unidades en tres trabajos de packing, 2 faltantes del primer pedido y una reposición de 13 con delta cero. Laravel 1.288/11.910 con una omisión prevista, MySQL 38/782, concurrencia 2/9, Vite 82, Node 44, Pint y diff conformes. Operativa de laboratorio U11.1–U11.2, reposición U11.3 parcial y U11.4–U11.7 pendientes. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos conservados. CASA pendiente de cotejo. Próxima acción, revisar el delta y realizar la aceptación física en laboratorio. [Pruebas, capturas y relevo](../../docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md).
