@@ -1,4 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
+
+## 18/12/2026 · U14.1–U14.4 · Formación y productividad · Hilo 4
+
+Administración / TRABAJO. Candidata de laboratorio `codex/ubika-u14-formacion-hilo4` desde `b8a2384`. Chrome completó cinco prácticas de palés con una corrección guiada e importó 24 unidades ficticias. Cero altas operativas ni movimientos. Supervisión por cliente y nave, incidencias e indicadores por actividad con objetivos optativos. Foco 3/83 por motor SQLite y MySQL. Suite SQLite 1.288/11.846, una omisión ya presente en la base. Vite 83, Pint y diff conformes. GitHub main `5f85a0a` y Forge `85939083` cotejados en lectura. Próxima acción, cruzar en laboratorio el perfil de Hilo 6 `8b55c55` y comprobar los cierres de productividad en la base conjunta. [Informe, recorrido y capturas](docs/research/UBIKA_U14_FORMACION_HILO4.md).
+
 ## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
 
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).

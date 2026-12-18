@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/u01.css', 'resources/css/pda-terminal.css', 'resources/js/pda-terminal.js', 'resources/css/dispatch-manifests.css'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/u01.css', 'resources/css/pda-terminal.css', 'resources/js/pda-terminal.js', 'resources/css/dispatch-manifests.css', 'resources/css/training.css'],
             refresh: true,
         }),
         tailwindcss(),

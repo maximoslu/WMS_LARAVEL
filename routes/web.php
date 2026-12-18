@@ -75,12 +75,15 @@ use App\Http\Controllers\Traceability\StockAlertController;
 use App\Http\Controllers\Traceability\TraceabilityDashboardController;
 use App\Http\Controllers\Traceability\TraceabilityReportController;
 use App\Http\Controllers\Traceability\UserActivityController;
+use App\Http\Controllers\TrainingController;
+use App\Http\Controllers\TrainingSetupController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\IntegrationLabEnabled;
 use App\Http\Middleware\TrackUserActivity;
+use App\Http\Middleware\TrainingLabEnabled;
 use App\Models\Role;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Support\Facades\Auth;
@@ -93,6 +96,25 @@ Route::prefix('gestion/integraciones')->name('integration-admin.')
         Route::post('/conexiones', 'store')->name('store');
         Route::post('/conexiones/{connection}/revocar', 'revoke')->whereNumber('connection')->name('revoke');
         Route::post('/operaciones/{operation}/reintentar', 'retry')->whereNumber('operation')->name('retry');
+    });
+
+Route::prefix('formacion')->name('training.')
+    ->middleware([TrainingLabEnabled::class, 'auth'])->group(function (): void {
+        Route::get('/', [TrainingController::class, 'index'])->name('index');
+        Route::get('/asistente', [TrainingSetupController::class, 'edit'])->name('setup');
+        Route::post('/asistente', [TrainingSetupController::class, 'store'])->name('setup.store');
+        Route::get('/{workspace}/supervision', [TrainingController::class, 'supervise'])
+            ->whereNumber('workspace')->name('supervise');
+        Route::post('/{workspace}/objetivos', [TrainingController::class, 'goal'])
+            ->whereNumber('workspace')->name('goal');
+        Route::post('/{workspace}/previsualizar', [TrainingSetupController::class, 'preview'])
+            ->whereNumber('workspace')->middleware('throttle:10,1')->name('preview');
+        Route::post('/{workspace}/importar', [TrainingSetupController::class, 'apply'])
+            ->whereNumber('workspace')->name('apply');
+        Route::get('/{workspace}/practicas/{lesson}', [TrainingController::class, 'lesson'])
+            ->whereNumber('workspace')->name('lesson');
+        Route::post('/{workspace}/practicas/{lesson}', [TrainingController::class, 'respond'])
+            ->whereNumber('workspace')->middleware('throttle:30,1')->name('respond');
     });
 
 Route::get('/', function () {
@@ -129,6 +151,8 @@ Route::prefix('deca-choferes')->name('driver.')->group(function (): void {
     Route::get('/', [DecaDriverController::class, 'login'])->name('login');
     Route::post('/', [DecaDriverController::class, 'authenticate'])->middleware('throttle:5,1')->name('authenticate');
     Route::middleware(EnsureDecaDriverAccess::class)->group(function (): void {
+        Route::view('/guia-formacion', 'training.driver')
+            ->middleware(TrainingLabEnabled::class)->name('training-guide');
         Route::post('/salir', [DecaDriverController::class, 'logout'])->name('logout');
         Route::get('/rapido', [DecaDriverController::class, 'index'])->name('quick');
         Route::get('/rapido/{template}', [DecaDriverController::class, 'create'])->name('create');
