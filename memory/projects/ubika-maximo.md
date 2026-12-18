@@ -1,5 +1,10 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 18/12/2026 · U15.2 y U15.3 técnica · Carga y recuperación · Hilo 4
+
+Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quinto corte `0bce6d8`. Cuatro operarios procesaron 480 peticiones con 800 artículos, 8.000 partidas y 1.200 pedidos ficticios. Stock pasó de 139 a 37 consultas por petición, con los mismos permisos efectivos. Restauración sintética de 126 migraciones, 800.000 unidades y una evidencia privada. Un pedido y un webhook recuperados sin duplicidades. Suite SQLite 1.335/12.865 con una omisión heredada, foco 58/1.324 por motor, regresiones 11/238 por motor, Node 20, Vite 88, Pint y diff conformes. GitHub main `997556d` y Forge `86145444` cotejados en lectura. Hilo 6 mantiene la aceptación de Administración/portal y Hilo 3 conserva el respaldo real. [Matriz técnica, resultados y relevo](../../docs/research/UBIKA_U15_VALIDACION_HILO4.md).
+
+
 ## 18/12/2026 · U11.3–U11.7 · Hilo 1
 
 Administración / TRABAJO. Rama aislada codex/ubika-u11-avanzado-hilo1. El perfil central de Hilo 6 8b55c555 controla la regla y su tolerancia comercial. La autorización de línea registra cantidades reales y matrículas, conserva la demanda original y aplica los movimientos únicamente durante la salida. U11.3–U11.7 cuentan con recorridos de laboratorio, incluidos PDA y conciliación de Delivery. Cross-docking ensayado para unidades sueltas con una entrada por línea. Faltan aceptación con lector, etiquetas definitivas y cruce del cuarto corte 608c691 por Hilo 3. Main 997556d, Forge 86145444, avance formal 29/91. [Estado, pruebas y capturas](../../docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md#continuación-u113u117--18122026--hilo-1).

@@ -20,6 +20,7 @@ $containerU15 = 'maximo-h4-u15-races'
 if ($Scenario -eq 'integraciones') {
     $containerU15 = 'maximo-h4-u15-lab'
     $env:WMS_U10_CONCURRENCY_DB = '1'
+    $env:WMS_INTEGRATIONS_LAB_ENABLED = 'true'
 } else {
     $labelU15 = docker inspect --format '{{index .Config.Labels "maximo.wms.lab"}} {{.State.Running}}' $containerU15
     $bindingU15 = docker port $containerU15 '3306/tcp'

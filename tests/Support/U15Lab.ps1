@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('sqlite', 'load', 'restored', 'focus', 'race', 'history')]
+    [ValidateSet('sqlite', 'load', 'restored', 'focus', 'race')]
     [string] $Mode = 'sqlite'
 )
 
@@ -19,7 +19,7 @@ $env:APP_KEY = ([xml](Get-Content phpunit.xml -Raw)).phpunit.php.env.Where({ $_.
 $env:APP_ENV = 'testing'
 $env:APP_DEBUG = 'false'
 $env:APP_URL = 'http://127.0.0.1:18775'
-$env:WMS_INTEGRATIONS_LAB_ENABLED = 'true'
+$env:WMS_INTEGRATIONS_LAB_ENABLED = if ($Mode -in @('load', 'restored')) { 'true' } else { 'false' }
 $env:DECA_DISPATCH_ENABLED = 'false'
 $env:MAIL_MAILER = 'array'
 $env:QUEUE_CONNECTION = 'sync'

@@ -11,6 +11,7 @@ use App\Services\Integrations\IntegrationQueue;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ $root = dirname(__DIR__, 2);
 $database = getenv('DB_DATABASE');
 if (getenv('APP_ENV') !== 'testing' || getenv('DB_CONNECTION') !== 'mysql'
     || getenv('DB_HOST') !== '127.0.0.1' || getenv('DB_PORT') !== '33715' || getenv('DB_URL')
-    || ! in_array($database, ['wms_h4_u15_load', 'wms_h4_u15_restored'], true)
+    || ! preg_match('/\Awms_h4_u15_(?:load|restored(?:_[a-z0-9]{1,12})?)\z/', (string) $database)
     || is_file($root.'/.env') || is_file($root.'/bootstrap/cache/config.php')) {
     fwrite(STDERR, "Se requiere U15Lab.ps1 y su esquema ficticio.\n");
     exit(2);
@@ -105,7 +106,8 @@ function seedLoad(): void
                 ]);
                 DB::table('merchandise_request_lines')->insert([
                     'merchandise_request_id' => $order, 'item_id' => $item,
-                    'requested_units' => 10, 'units_per_pallet' => 100, 'created_at' => $now, 'updated_at' => $now,
+                    'requested_pallets' => 0, 'requested_units' => 10, 'units_per_pallet' => 100,
+                    'created_at' => $now, 'updated_at' => $now,
                 ]);
             }
         }
@@ -154,7 +156,7 @@ function snapshot(): array
         'document_sha256' => hash('sha256', Storage::disk('local')->get('u15-evidencias/control.txt'))];
 }
 
-function runWorker(int $actorId): void
+function runWorker(int $actorId, int $repetitions): void
 {
     $actor = User::query()->findOrFail($actorId);
     $item = DB::table('items')->where('client_id', $actor->client_id)->orderBy('id')->first();
@@ -163,18 +165,23 @@ function runWorker(int $actorId): void
         'api.catalogo' => ['/api/v1/items?limit=40', $api, 'data'],
         'api.existencias' => ["/api/v1/stock/$item->id", $api, 'units'],
         'api.pedidos' => ['/api/v1/orders?limit=40', $api, 'data'],
-        'web.stock' => ['/stock', [], $item->sku],
+        'web.stock' => ['/stock', [], 'Stock actual'],
         'web.busqueda' => ['/stock?search='.urlencode($item->sku), [], $item->sku],
         'web.pedidos' => [route('merchandise-requests.index', absolute: false), [], 'LAB-'],
     ];
     $samples = [];
+    $queries = 0;
+    DB::listen(static function (QueryExecuted $event) use (&$queries): void {
+        $queries++;
+    });
     $kernel = app(HttpKernel::class);
-    foreach (range(0, 20) as $iteration) {
+    foreach (range(0, $repetitions) as $iteration) {
         foreach ($targets as $name => [$path, $headers, $expected]) {
             if ($headers === []) {
                 Auth::guard('web')->setUser($actor);
             }
             $request = Request::create('http://127.0.0.1:18775'.$path, server: $headers);
+            $queries = 0;
             $start = hrtime(true);
             $response = $kernel->handle($request);
             $body = $response->getContent();
@@ -184,7 +191,7 @@ function runWorker(int $actorId): void
                 $ok = is_string($body) && ($headers === []
                     ? str_contains($body, $expected)
                     : array_key_exists($expected, json_decode($body, true) ?? []));
-                $samples[$name][] = [$milliseconds, $response->getStatusCode(), $ok];
+                $samples[$name][] = [$milliseconds, $response->getStatusCode(), $ok, $queries];
             }
         }
     }
@@ -192,7 +199,7 @@ function runWorker(int $actorId): void
     echo json_encode(['samples' => $samples, 'peak_php_bytes' => memory_get_peak_usage(true)], JSON_THROW_ON_ERROR);
 }
 
-function profile(string $root): void
+function profile(string $root, int $repetitions): void
 {
     $operators = User::query()->where('name', 'like', 'LAB U15 operario %')->orderBy('id')->pluck('id');
     if ($operators->count() !== 4) {
@@ -201,7 +208,13 @@ function profile(string $root): void
     $workers = [];
     $started = hrtime(true);
     foreach ($operators as $operator) {
-        $worker = new Process([PHP_BINARY, __FILE__, 'worker', (string) $operator], $root, timeout: 180);
+        $compiled = storage_path('framework/u15-views-'.$operator);
+        if (! is_dir($compiled) && ! mkdir($compiled, 0777, true) && ! is_dir($compiled)) {
+            throw new RuntimeException('No se pudo aislar la caché Blade del operario '.$operator);
+        }
+        $worker = new Process([PHP_BINARY, __FILE__, 'worker', (string) $operator, (string) $repetitions], $root, [
+            'VIEW_COMPILED_PATH' => $compiled,
+        ], timeout: 300);
         $worker->start();
         $workers[] = $worker;
     }
@@ -240,6 +253,7 @@ function profile(string $root): void
         }
         $summary[$name] = [
             'n' => $count, 'errors' => $errors,
+            'queries_min' => min(array_column($samples, 3)), 'queries_max' => max(array_column($samples, 3)),
             'p50_ms' => round($times[(int) ceil($count * 0.50) - 1], 2),
             'p95_ms' => round($times[(int) ceil($count * 0.95) - 1], 2),
             'max_ms' => round(max($times), 2),
@@ -259,7 +273,7 @@ match ($argv[1] ?? null) {
     'seed' => seedLoad(),
     'snapshot' => print json_encode(snapshot(), JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR).PHP_EOL,
     'assert-recovered' => assertRecovered(),
-    'profile' => profile($root),
-    'worker' => runWorker((int) $argv[2]),
+    'profile' => profile($root, max(1, min(20, (int) ($argv[2] ?? 20)))),
+    'worker' => runWorker((int) $argv[2], (int) $argv[3]),
     default => throw new InvalidArgumentException('Usa seed, snapshot o profile'),
 };
