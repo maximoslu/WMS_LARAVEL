@@ -44,6 +44,13 @@ final class OrderProcessVersionTest extends TestCase
         $make = fn ($step, $load) => ['step' => $step, 'load' => $load, 'evidence' => 'Lectura física de laboratorio'];
         $load = $processes->checklist($dispatch, $assignment)['load'];
         $this->postJson($url, $make('weighing', $load) + ['weight_g' => 1300])->assertConflict();
+        $unconfirmed = $dispatch->lines()->create([
+            'item_id' => $line->item_id, 'line_type' => 'unit', 'sku' => $entry->sku, 'description' => $entry->description,
+            'requested_units' => 1, 'pallets' => 0,
+        ]);
+        $partialFingerprint = $processes->checklist($dispatch, $assignment)['load'];
+        $this->postJson($url, $make('verification', $partialFingerprint))->assertUnprocessable();
+        $unconfirmed->delete();
         $this->post($url, $make('verification', $load))->assertRedirect()->assertSessionHasNoErrors();
         $entry->update(['loaded_partial_units' => 7]);
         $this->postJson($url, $make('weighing', $load) + ['weight_g' => 1300])->assertConflict();

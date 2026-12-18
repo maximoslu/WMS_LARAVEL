@@ -2,6 +2,8 @@
 
 namespace Tests\Integration;
 
+use App\Models\GoodsReceipt;
+use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\PickingReplenishment;
@@ -10,8 +12,11 @@ use App\Models\PickingWave;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
+use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\Logistics\PalletPreparationAuthorization;
+use App\Services\Stock\CrossDocking;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\OrderProcesses;
 use App\Services\Stock\PickingReplenishments;
 use App\Services\Stock\PickingWaves;
 use Illuminate\Support\Facades\DB;
@@ -25,9 +30,10 @@ class AdvancedPickingConcurrencyTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (DB::getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'wms_u11_race'
-            || config('database.connections.mysql.host') !== '127.0.0.1'
-            || (int) config('database.connections.mysql.port') !== 33691 || config('database.connections.mysql.url')) {
+        if (DB::getDriverName() !== 'mysql' || config('database.connections.mysql.host') !== '127.0.0.1'
+            || config('database.connections.mysql.url') || ! in_array([
+                (int) config('database.connections.mysql.port'), DB::connection()->getDatabaseName(),
+            ], [[33691, 'wms_u11_race'], [33692, 'wms_u11c_race_v2']], true)) {
             $this->markTestSkipped('Necesita el MySQL ficticio de concurrencia U11.');
         }
 
@@ -91,6 +97,43 @@ class AdvancedPickingConcurrencyTest extends TestCase
         $this->assertSame($first->id, $hold->merchandise_request_line_id);
         $this->assertSame(5000, $hold->remaining_units);
         $this->assertNull($second->fresh()->logistics_authorization);
+    }
+
+    public function test_two_orders_cannot_commit_more_than_one_receipt_movement(): void
+    {
+        config(['wms.order_process_laboratory' => true]);
+        ['admin' => $admin, 'client' => $client, 'scope' => $scope, 'first' => $location] = PickingWaveFixture::make();
+        $secondAdmin = User::factory()->withRole($admin->role)->create();
+        OperationalTaskScope::query()->create($scope + ['user_id' => $secondAdmin->id, 'enabled' => true]);
+        $item = $client->items()->create(['sku' => 'DOCK-RACE', 'description' => 'Tránsito simultáneo', 'active' => true,
+            'units_per_pallet' => 1, 'merchandise_management_mode' => 'units']);
+        $receipt = GoodsReceipt::factory()->for($client)->create(['status' => GoodsReceipt::STATUS_CONFIRMED, 'received_at' => today()]);
+        $receipt->lines()->create(['item_id' => $item->id, 'location_id' => $location->id, 'sku' => $item->sku,
+            'description' => $item->description, 'lot' => 'DOCK-RACE', 'quantity_units' => 100, 'units_per_pallet' => 0,
+            'pallet_count' => 0, 'pico_units' => 0]);
+        DB::transaction(function () use ($receipt, $admin): void {
+            app(GoodsReceiptStockApplicationService::class)->apply($receipt, $admin, (string) Str::uuid());
+            $receipt->update(['stock_applied_at' => now(), 'stock_applied_by' => $admin->id]);
+        });
+        $movement = InventoryMovement::query()->where('source_id', $receipt->id)->where('movement_type', InventoryMovement::RECEIPT)->sole();
+        $processes = app(OrderProcesses::class);
+        $version = $processes->publish($admin, $scope['client_id'], $scope['warehouse_id'], 'crossdock', []);
+        [$first, $second] = collect(range(1, 2))->map(function () use ($client, $item, $processes, $version, $admin) {
+            $order = MerchandiseRequest::factory()->for($client)->create();
+            $processes->assign($admin, $version, $order->id);
+
+            return $order->lines()->create(['item_id' => $item->id, 'line_type' => 'unit', 'units_per_pallet' => 0,
+                'requested_pallets' => 0, 'requested_units' => 75]);
+        });
+        $result = $this->race($secondAdmin, 'crossdock', [
+            'order' => $second->merchandise_request_id, 'line' => $second->id,
+            'movement' => $movement->id, 'key' => (string) Str::uuid(),
+        ], 'inventory_movements', fn () => app(CrossDocking::class)->link($admin,
+            $first->merchandise_request_id, $first->id, $movement->id, 75, (string) Str::uuid()));
+        $this->assertSame('entrada-reservada', $result);
+        $this->assertSame(75, (int) DB::table('cross_dock_links')->where('receipt_movement_id', $movement->id)->sum('quantity_units'));
+        $this->assertSame(75, StockReservation::query()->active()->where('stock_pallet_id', $movement->stock_pallet_id)->sole()->remaining_units);
+        $this->assertSame(100, StockPallet::query()->findOrFail($movement->stock_pallet_id)->quantity_units);
     }
 
     private function race(User $actor, string $command, array $data, string $table, callable $first): string

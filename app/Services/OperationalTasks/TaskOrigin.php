@@ -5,6 +5,7 @@ namespace App\Services\OperationalTasks;
 use App\Models\BillingServiceWork;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
+use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
@@ -53,7 +54,8 @@ final class TaskOrigin
         }
 
         if ($origin instanceof MerchandiseRequest) {
-            abort_unless(GuidedPicking::enabled() && in_array($origin->status, GuidedPicking::pendingStates(), true), 409,
+            abort_unless(GuidedPicking::enabled() && (in_array($origin->status, GuidedPicking::pendingStates(), true)
+                || $this->isPartialPickingContinuation($origin, $task)), 409,
                 'El pedido ya no está disponible para preparación.');
 
             return $origin;
@@ -76,6 +78,23 @@ final class TaskOrigin
         }
 
         return $origin;
+    }
+
+    private function isPartialPickingContinuation(MerchandiseRequest $order, OperationalTask $task): bool
+    {
+        if ($order->status !== MerchandiseRequest::STATUS_PARTIALLY_FULFILLED || $order->remainder_closed_at !== null) {
+            return false;
+        }
+
+        $latest = GuidedPickingRun::query()->where('merchandise_request_id', $order->id)
+            ->whereNull('cancelled_at')->latest('id')->first();
+        if (! $latest || (int) $latest->task->warehouse_id !== (int) $task->warehouse_id) {
+            return false;
+        }
+
+        return $task->exists
+            ? $latest->operational_task_id === $task->id && $latest->continued_from_id !== null && $latest->handed_off_at === null
+            : $latest->handed_off_at !== null && ! empty($latest->handoff['pending']);
     }
 
     public function validateStep(Model $origin, OperationalTask $task, OperationalTaskStep $step): void

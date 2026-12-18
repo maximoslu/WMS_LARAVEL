@@ -13,6 +13,9 @@ Administración / TRABAJO. Aceptación funcional sobre el quinto corte 0bce6d8 e
 
 Administración / TRABAJO. Candidata `codex/ubika-cierre-economico-hilo2`, código `5d07a8f2dc846b85ea90e74eb0350ab734f192b8` sobre el quinto corte `0bce6d8`. Cargo de embalaje solo con tarifa explícita y entrega acreditada. Intercambio neutral y conciliación con PDF externo. Retorno físico sin nuevo cargo automático de recepción, abono trazable y previsión con demanda parcialmente servida. Atlas conserva 34 operaciones, 30 días y 139,49 €. Main `997556d` y Forge `86145444` cotejados directamente. El emisor fiscal efectivo y las fuentes de costes y valoración requieren acreditación. Desde CASA, recuperar solo la rama económica en worktree independiente, conservar pendientes y coordinar el cruce con Hilo 3. [Informe y contrato](docs/research/UBIKA_U09_FACTURACION_HILO2.md).
 
+## 18/12/2026 · Continuidad de logística avanzada · Hilo 1
+
+Administración / TRABAJO. Delta U11 sobre el quinto corte 0bce6d8 confirmado por Hilo 3. Cross-docking vincula varias recepciones a una línea, distingue el saldo de llegada y conserva los palés identificados y sus series al expedir por tandas. La continuación parcial completa la validación del origen de la tarea. Reposición cuenta stock bloqueado en el máximo, procesos exigen la carga completa y packing muestra los requisitos del destinatario. Main 997556d, último Forge acreditado 86145444. [Informe y relevo](docs/research/UBIKA_U11_CONTINUIDAD_HILO1.md).
 
 
 ## 18/12/2026 · U13.1–U13.2 · Cuadro de mando de Dirección · Hilo 2

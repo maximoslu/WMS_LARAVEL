@@ -122,14 +122,18 @@ final class GuidedPickingController extends Controller
             if ($stage === 'processes') {
                 $versions = OrderProcessVersion::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)
                     ->orderBy('template')->orderByDesc('version')->get();
-                $dockOrders = MerchandiseRequest::query()->where('client_id', $client->id)->where('status', MerchandiseRequest::STATUS_PENDING)
+                $dockOrders = MerchandiseRequest::query()->where('client_id', $client->id)
+                    ->whereIn('status', [MerchandiseRequest::STATUS_PENDING, MerchandiseRequest::STATUS_PARTIALLY_FULFILLED])
+                    ->whereNull('remainder_closed_at')
                     ->whereIn('id', DB::table('order_process_assignments')->whereIn('order_process_version_id', $versions->where('template', 'crossdock')->pluck('id'))
                         ->select('merchandise_request_id'))
-                    ->whereNotIn('id', GuidedPickingRun::query()->whereNull('cancelled_at')->select('merchandise_request_id'))
-                    ->with('lines')->orderBy('requested_date')->limit(20)->get();
+                    ->whereNotIn('id', GuidedPickingRun::query()->whereNull('cancelled_at')->whereNull('handed_off_at')->select('merchandise_request_id'))
+                    ->with(['lines', 'goodsDispatches.lines.allocations'])->orderBy('requested_date')->limit(20)->get();
                 $dockLines = $dockOrders->pluck('lines')->flatten(1);
-                $dockLinks = DB::table('cross_dock_links')->whereIn('merchandise_request_line_id', $dockLines->pluck('id'))
-                    ->get()->keyBy('merchandise_request_line_id');
+                $dockLinks = DB::table('cross_dock_links as link')->join('stock_reservations as reserve', 'reserve.id', '=', 'link.stock_reservation_id')
+                    ->join('inventory_movements as entry', 'entry.id', '=', 'link.receipt_movement_id')
+                    ->whereIn('link.merchandise_request_line_id', $dockLines->pluck('id'))
+                    ->get(['link.*', 'entry.lot', 'reserve.remaining_units'])->groupBy('merchandise_request_line_id');
                 $receiptsByItem = InventoryMovement::query()->where('client_id', $client->id)->where('to_warehouse_id', $warehouse->id)
                     ->whereIn('item_id', $dockLines->pluck('item_id'))->where('movement_type', InventoryMovement::RECEIPT)
                     ->where('units_delta', '>', 0)->latest('id')->limit(250)->get()->groupBy('item_id');

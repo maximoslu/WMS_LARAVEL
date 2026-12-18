@@ -306,6 +306,9 @@ class GoodsDispatchController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
             GuidedPicking::assertOrderEditable($lockedRequest->id);
+            if (app(OrderProcesses::class)->assignment($lockedRequest->id)?->template === 'crossdock') {
+                throw ValidationException::withMessages(['dispatch' => 'Prepara esta salida mediante las recepciones vinculadas de cross-docking.']);
+            }
             $lockedRequest->load(['lines.item', 'lines.stockPallet', 'openDispatch', 'goodsDispatches.lines.allocations']);
 
             if ($lockedRequest->openDispatch !== null) {

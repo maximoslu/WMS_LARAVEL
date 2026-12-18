@@ -131,7 +131,7 @@ final class StockAvailability
 
             $selected = $loads->where('line_id', $lineId);
             $codes = $selected->pluck('codes')->flatten()->all();
-            $serials = $selected->pluck('serials')->flatten()->map(mb_strtoupper(...))->all();
+            $serials = $selected->pluck('serials')->flatten()->map(fn (string $number) => mb_strtoupper($number))->all();
 
             $identified = $lineHolds->sum(fn (StockReservation $entry): int => match (true) {
                 $entry->logistic_unit_id !== null => in_array($entry->logisticUnit?->code, $codes, true) ? $entry->remaining_units : 0,

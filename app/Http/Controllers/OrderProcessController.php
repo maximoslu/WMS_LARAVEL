@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GoodsDispatch;
+use App\Models\LogisticUnit;
 use App\Models\OrderProcessVersion;
 use App\Services\Stock\CrossDocking;
 use App\Services\Stock\OrderProcesses;
@@ -38,8 +39,14 @@ final class OrderProcessController extends Controller
 
     public function link(Request $request, int $order): RedirectResponse
     {
-        $data = $request->validate(['line_id' => ['required', 'integer', 'min:1'], 'movement_id' => ['required', 'integer', 'min:1']]);
-        $this->crossDocking->link($request->user(), $order, (int) $data['line_id'], (int) $data['movement_id']);
+        $data = $request->validate([
+            'line_id' => ['required', 'integer', 'min:1'], 'movement_id' => ['required', 'integer', 'min:1'],
+            'quantity_units' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
+            'operation_key' => ['required_with:quantity_units,pallet_code', 'nullable', 'uuid'],
+            'pallet_code' => ['nullable', 'string', 'max:40', 'regex:/\A'.LogisticUnit::CODE_PATTERN.'\z/i'],
+        ]);
+        $this->crossDocking->link($request->user(), $order, (int) $data['line_id'], (int) $data['movement_id'],
+            isset($data['quantity_units']) ? (int) $data['quantity_units'] : null, $data['operation_key'] ?? null, $data['pallet_code'] ?? null);
         $profile = $this->processes->assignment($order);
 
         return $this->board($profile->client_id, $profile->warehouse_id)->with('status', 'Entrada vinculada y mercancía reservada.');

@@ -144,7 +144,11 @@ final class OrderProcesses
 
             return $batches->every(fn ($batch) => $batch?->location?->warehouse_id === $assignment->warehouse_id);
         }), 'Coteja todas las partidas de la carga con la nave de la versión asignada.');
-        $this->check($this->checklist($dispatch, $assignment)['next'] === null, 'Completa el proceso de la versión asignada antes de expedir.');
+        $checklist = $this->checklist($dispatch, $assignment);
+        $this->check($checklist['next'] === null, 'Completa el proceso de la versión asignada antes de expedir.');
+        foreach ($checklist['checks'] as $step => $proof) {
+            $this->verifyStep($step, $dispatch, $assignment, ['weight_g' => $proof->weight_g]);
+        }
         if (in_array($assignment->template, ['expiry', 'serial'], true)) {
             $lines = $dispatch->lines()->with(['allocations.stockPallet.location', 'stockPallet.location'])->get();
             foreach ($lines->filter(fn ($line) => $line->loadedUnitsTotal() > 0) as $line) {
@@ -163,7 +167,7 @@ final class OrderProcesses
 
     private function verifyStep(string $step, GoodsDispatch $dispatch, object $assignment, array $data): void
     {
-        $this->check($dispatch->lines()->whereNotNull('confirmed_at')->exists(), 'Confirma la carga antes de revisar su proceso.');
+        $this->check($dispatch->hasConfirmedLoading(), 'Confirma todas las líneas de la carga antes de revisar su proceso.');
         $valid = match ($step) {
             'weighing' => (int) ($data['weight_g'] ?? 0) > 0,
             'consolidation' => PickingWaveOrder::query()->whereHas('picking', fn ($query) => $query->where('goods_dispatch_id', $dispatch->id)

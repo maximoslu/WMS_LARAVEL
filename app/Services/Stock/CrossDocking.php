@@ -7,13 +7,17 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
+use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Support\Stock\StockPhysicalComposition;
 use App\Support\WmsLineType;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -27,19 +31,29 @@ final class CrossDocking
         private readonly GuidedPicking $picking,
     ) {}
 
-    public function link(User $user, int $orderId, int $lineId, int $movementId): int
+    public function link(User $user, int $orderId, int $lineId, int $movementId, ?int $quantity = null, ?string $key = null, ?string $code = null): int
     {
-        return DB::transaction(function () use ($user, $orderId, $lineId, $movementId): int {
+        $key = $key !== null ? strtolower($key) : null;
+        $code = filled($code) ? strtoupper(trim($code)) : null;
+
+        return DB::transaction(function () use ($user, $orderId, $lineId, $movementId, $quantity, $key, $code): int {
             [$actor, $order, $profile] = $this->scope($user, $orderId);
-            $previous = DB::table('cross_dock_links')->where('merchandise_request_line_id', $lineId)->first();
+            $line = $order->lines()->lockForUpdate()->findOrFail($lineId);
+            $previous = DB::table('cross_dock_links as link')->join('stock_reservations as reserve', 'reserve.id', '=', 'link.stock_reservation_id')
+                ->leftJoin('logistic_units as unit', 'unit.id', '=', 'reserve.logistic_unit_id')
+                ->when($key, fn ($query) => $query->where('link.operation_key', $key), fn ($query) => $query->where('link.merchandise_request_line_id', $lineId)->where('link.receipt_movement_id', $movementId)->whereNull('link.operation_key'))
+                ->first(['link.*', 'unit.code as pallet_code']);
             if ($previous) {
-                abort_unless($order->lines()->whereKey($lineId)->exists() && $previous->receipt_movement_id === $movementId, 409);
+                abort_unless($previous->merchandise_request_line_id === $lineId && $previous->receipt_movement_id === $movementId
+                    && ($quantity === null || $previous->quantity_units === $quantity) && $previous->pallet_code === $code, 409);
 
                 return $previous->id;
             }
-            $this->check($order->status === MerchandiseRequest::STATUS_PENDING && ! GuidedPicking::activeForOrder($order->id)
-                && ! $order->goodsDispatches()->exists(), 'Vincula la entrada antes de iniciar la preparación.');
-            $line = $order->lines()->findOrFail($lineId);
+
+            $latest = self::readyForNextBatch($order, $profile->warehouse_id);
+            if ($latest) {
+                app(GuidedPickingReplan::class)->protectAndRelease($order, $latest, $this->picking->history($orderId), $actor);
+            }
             $movement = InventoryMovement::query()->where('client_id', $order->client_id)
                 ->where('to_warehouse_id', $profile->warehouse_id)->where('movement_type', InventoryMovement::RECEIPT)
                 ->where('source_type', (new GoodsReceipt)->getMorphClass())
@@ -52,39 +66,93 @@ final class CrossDocking
                 ->whereNotIn('location_id', DB::table('pilot_location_write_guards')->select('location_id'))
                 ->lockForUpdate()->findOrFail($movement->stock_pallet_id);
             $batch->assertOutsideReceiptQuarantine('movement_id');
-            $quantity = $line->requestedUnitsTotal();
-            $linked = DB::table('cross_dock_links')->where('receipt_movement_id', $movementId)->lockForUpdate()->get(['quantity_units']);
-            $this->check($quantity > 0 && $line->lineType() === WmsLineType::UNIT && $batch->canSplitLooseUnits() && ! $batch->serial_tracked
-                && $batch->logisticUnits()->inStock()->doesntExist() && $movement->lot === $batch->lot
-                && (int) $receiptLine->item_id === (int) $line->item_id && $movement->units_delta >= $quantity + $linked->sum('quantity_units'),
-                'La entrada no cubre la demanda con unidades sueltas del mismo artículo y lote.');
-            $reservation = $this->reservations->revise($order, $line->id, $batch->id, $quantity, (string) Str::uuid(), $actor,
-                reason: 'Cross-docking de la entrada '.$receipt->receipt_number);
+            $this->check($movement->lot === $batch->lot && (int) $receiptLine->item_id === (int) $line->item_id
+                && $line->logistics_authorization === null && $this->reservations->matchesBatch($line, $batch),
+                'El artículo y el lote deben corresponder al pedido y a la recepción admitida.');
+
+            $committed = DB::table('cross_dock_links')->where('receipt_movement_id', $movementId)
+                ->orderBy('id')->lockForUpdate()->get(['quantity_units'])->sum('quantity_units');
+            [$received, $size, $pallet] = $this->receiptCapacity($line, $movement, $batch, $receipt, $code);
+            $holds = StockReservation::query()->where('merchandise_request_line_id', $lineId)->active()->orderBy('id')->lockForUpdate()->get();
+            $linkedHolds = DB::table('cross_dock_links')->where('merchandise_request_line_id', $lineId)->pluck('stock_reservation_id');
+            $this->check($holds->whereNotIn('id', $linkedHolds)->isEmpty(), 'Libera las reservas ordinarias de la línea antes de vincular la entrada.');
+            $active = $holds->sum('remaining_units');
+            $covered = ($latest ? $line->fulfillmentTargetUnits() - ($latest->handoff['pending'][$lineId] ?? 0) : 0) + $active;
+            $outstanding = min($line->fulfillmentTargetUnits() - $covered, $received - $committed);
+            $units = $quantity ?? ($pallet ? $size : intdiv(max(0, $outstanding), $size) * $size);
+            $this->check($units > 0 && $units <= $outstanding && $units % $size === 0 && (! $pallet || $units === $size),
+                'La cantidad supera el saldo del pedido o de la entrada, o fracciona un palé completo.');
+            $serials = $pallet?->contents['pieces'][0]['serials'] ?? [];
+            if ($batch->serial_tracked) {
+                $knownSerials = $movement->metadata['serial_numbers'] ?? [];
+                $this->check($pallet && count($serials) === $units && array_diff($serials, $knownSerials) === [],
+                    'Las series del palé deben corresponder a las series consignadas en su recepción.');
+            }
+            $reservation = $this->reservations->revise($order, $lineId, $batch->id, $units, $key ?? (string) Str::uuid(), $actor,
+                logisticUnitId: $pallet?->id, serials: $serials, reason: 'Cross-docking de la entrada '.$receipt->receipt_number, continuation: $latest);
 
             return DB::table('cross_dock_links')->insertGetId([
-                'merchandise_request_line_id' => $line->id, 'receipt_movement_id' => $movement->id, 'stock_reservation_id' => $reservation->id,
-                'quantity_units' => $quantity, 'created_by' => $actor->id, 'created_at' => now(),
+                'merchandise_request_line_id' => $lineId, 'receipt_movement_id' => $movementId, 'stock_reservation_id' => $reservation->id,
+                'quantity_units' => $units, 'operation_key' => $key, 'created_by' => $actor->id, 'created_at' => now(),
             ]);
         }, 3);
+    }
+
+    /** @return array{int, int, ?LogisticUnit} */
+    private function receiptCapacity(MerchandiseRequestLine $line, InventoryMovement $movement, StockPallet $batch, GoodsReceipt $receipt, ?string $code): array
+    {
+        $units = $batch->logisticUnits()->inStock()->orderBy('id')->lockForUpdate()->get();
+        if ($line->lineType() === WmsLineType::UNIT) {
+            $this->check($code === null && $batch->canSplitLooseUnits() && $units->isEmpty(),
+                'Selecciona una entrada de unidades sueltas para esta línea.');
+
+            return [(int) $movement->units_delta, 1, null];
+        }
+
+        $size = max(1, (int) $batch->units_per_pallet);
+        $composition = StockPhysicalComposition::fromStockPallet($batch);
+        $this->check($line->isPalletLine() && (int) $line->units_per_pallet === $size && $composition->fullPallets > 0,
+            'Selecciona una entrada del mismo formato de palé completo que la línea.');
+        $pallet = $code !== null ? $units->firstWhere('code', $code) : null;
+        if ($units->isNotEmpty() || $code !== null) {
+            $fromSingleReceipt = InventoryMovement::query()->where('stock_pallet_id', $batch->id)
+                ->where('units_delta', '>', 0)->whereKeyNot($movement->id)->doesntExist();
+            $this->check($pallet && $pallet->kind === 'pallet' && $pallet->quantity() === $size && $batch->goods_receipt_id === $receipt->id
+                && (int) $movement->units_before === 0 && $fromSingleReceipt
+                && count($pallet->contents['pieces']) === 1 && (int) $pallet->contents['pieces'][0]['slot'] === 0,
+                'Indica una matrícula completa atribuible a esta recepción. Revisa las entradas mezcladas en la misma partida.');
+        }
+
+        return [min((int) $movement->units_delta, (int) $movement->full_pallets_delta * $size), $size, $pallet];
+    }
+
+    public static function readyForNextBatch(MerchandiseRequest $order, int $warehouse): ?GuidedPickingRun
+    {
+        $latest = GuidedPickingRun::query()->where('merchandise_request_id', $order->id)
+            ->whereNull('cancelled_at')->latest('id')->lockForUpdate()->first();
+        if (! $latest) {
+            abort_unless($order->status === MerchandiseRequest::STATUS_PENDING && ! $order->goodsDispatches()->exists(), 409,
+                'Vincula la entrada antes de iniciar la preparación.');
+
+            return null;
+        }
+
+        abort_unless($latest->handed_off_at && ! empty($latest->handoff['pending']) && $latest->task->warehouse_id === $warehouse
+            && (! $latest->handoff['quantities'] || GoodsDispatch::query()->whereKey($latest->goods_dispatch_id)->whereNotNull('stock_applied_at')
+                ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])->exists()), 409,
+            'Primero concilia y expide la tanda anterior de cross-docking.');
+
+        return $latest;
     }
 
     public function release(User $user, int $orderId, int $operator, string $key): GuidedPickingRun
     {
         return DB::transaction(function () use ($user, $orderId, $operator, $key): GuidedPickingRun {
             [$actor, $order, $profile] = $this->scope($user, $orderId);
-            if (GuidedPickingRun::query()->where('preparation_uuid', strtolower($key))->exists()) {
-                return $this->picking->create($actor, $order->id, $profile->warehouse_id, $operator, $key);
-            }
-            $lines = $order->lines()->get();
-            $links = DB::table('cross_dock_links as link')->join('stock_reservations as reserve', 'reserve.id', '=', 'link.stock_reservation_id')
-                ->whereIn('link.merchandise_request_line_id', $lines->modelKeys())->get()->keyBy('merchandise_request_line_id');
-            $this->check($lines->isNotEmpty() && $lines->every(function (MerchandiseRequestLine $line) use ($links): bool {
-                $link = $links->get($line->id);
+            $previous = GuidedPickingRun::query()->with('previous')->where('preparation_uuid', strtolower($key))->first();
+            $from = $previous ? $previous->previous : self::readyForNextBatch($order, $profile->warehouse_id);
 
-                return $link && $link->quantity_units === $line->requestedUnitsTotal() && $link->remaining_units === $link->quantity_units;
-            }), 'Todas las líneas del pedido deben quedar cubiertas por su entrada vinculada.');
-
-            return $this->picking->create($actor, $order->id, $profile->warehouse_id, $operator, $key);
+            return $this->picking->create($actor, $orderId, $profile->warehouse_id, $operator, $key, $from);
         }, 3);
     }
 
@@ -94,16 +162,33 @@ final class CrossDocking
             ->whereHas('task', fn ($query) => $query->where('warehouse_id', $warehouse))
             ->whereNotNull('handed_off_at')->whereNull('cancelled_at')->first();
         $this->check($picking !== null, 'Expide desde el comprobante de la preparación de cross-docking.');
-        $links = DB::table('cross_dock_links')->whereIn('merchandise_request_line_id',
-            MerchandiseRequestLine::query()->where('merchandise_request_id', $dispatch->merchandise_request_id)->select('id'))
-            ->get()->keyBy('merchandise_request_line_id');
-        $allocations = collect($picking->handoff['allocations'] ?? [])->groupBy('line_id');
-        $this->check($links->isNotEmpty() && $allocations->count() === $links->count() && $allocations->every(function ($lines, $id) use ($links): bool {
+        $allocations = collect($picking->handoff['allocations'] ?? []);
+        $links = DB::table('cross_dock_links as link')->join('stock_reservations as reserve', 'reserve.id', '=', 'link.stock_reservation_id')
+            ->where('reserve.merchandise_request_id', $dispatch->merchandise_request_id)
+            ->whereIn('link.stock_reservation_id', $allocations->pluck('reservation_id'))
+            ->get(['link.*', 'reserve.stock_pallet_id', 'reserve.remaining_units'])->keyBy('stock_reservation_id');
+        $this->check($allocations->isNotEmpty() && $allocations->groupBy('reservation_id')->every(function (Collection $rows, $id) use ($links): bool {
             $link = $links->get($id);
+            $units = $rows->sum('quantity_units');
 
-            return $link && (int) $lines->sum('quantity_units') === $link->quantity_units
-                && $lines->every(fn ($line) => (int) $line['reservation_id'] === $link->stock_reservation_id);
+            return $link && $units > 0 && $units <= min($link->quantity_units, $link->remaining_units)
+                && $rows->every(fn ($row) => $row['line_id'] === $link->merchandise_request_line_id && $row['batch_id'] === $link->stock_pallet_id);
         }), 'El comprobante debe corresponder a las cantidades y reservas de la entrada vinculada.');
+
+        $dispatch->loadMissing('lines.allocations');
+        $actual = $dispatch->lines->flatMap(fn ($line) => $line->allocations->map(fn ($allocation) => [
+            'line_id' => $line->source_request_line_id, 'batch_id' => $allocation->stock_pallet_id, 'quantity_units' => $allocation->loadedUnits(),
+            'codes' => $allocation->logistic_unit_codes ?? [], 'serials' => $allocation->serial_numbers ?? [],
+        ]))->filter(fn ($row) => $row['quantity_units'] > 0);
+        $verified = $allocations->map(fn ($row) => $row + ['codes' => array_values(array_filter([$row['logistic_unit']]))]);
+        $totals = fn (Collection $rows) => $rows->groupBy(fn ($row) => $row['line_id'].':'.$row['batch_id'])
+            ->map(fn (Collection $group) => [
+                'units' => (int) $group->sum('quantity_units'),
+                'codes' => $group->pluck('codes')->flatten()->sort(SORT_STRING)->values()->all(),
+                'serials' => $group->pluck('serials')->flatten()->sort(SORT_STRING)->values()->all(),
+            ])->sortKeys()->all();
+        $this->check($totals($actual) === $totals($verified),
+            'El albarán debe conservar las partidas, cantidades, matrículas y series verificadas de esta tanda.');
     }
 
     private function scope(User $user, int $orderId): array

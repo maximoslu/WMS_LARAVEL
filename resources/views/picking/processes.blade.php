@@ -52,17 +52,34 @@
     @forelse ($dockOrders as $dock)
         <article class="surface-card compact-card grid gap-2 p-4">
             <h3 class="font-semibold">{{ $dock->referenceCode() }}</h3>
+            @php
+                $outgoing = $dock->goodsDispatches->filter(fn ($dispatch) => $dispatch->hasStockApplied()
+                    && in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true))
+                    ->flatMap(fn ($dispatch) => $dispatch->lines)->groupBy('source_request_line_id');
+                $ready = false;
+            @endphp
             @foreach ($dock->lines as $line)
                 @php
-                    $link = $dockLinks->get($line->id);
+                    $links = $dockLinks->get($line->id, collect());
+                    $served = $outgoing->get($line->id, collect())->sum(fn ($row) => $row->loadedUnitsTotal());
+                    $reserved = (int) $links->sum('remaining_units');
+                    $pending = max(0, $line->fulfillmentTargetUnits() - $served - $reserved);
+                    $ready = $ready || $reserved > 0;
                 @endphp
-                <p>{{ $line->sku }} · {{ $line->requestedUnitsTotal() }} uds.
-                    @if ($link) · Entrada {{ $link->receipt_movement_id }} vinculada @endif
-                </p>
-                @unless ($link)
+                <p>{{ $line->sku }} · {{ $line->fulfillmentTargetUnits() }} uds. solicitadas · {{ $served }} expedidas ·
+                    {{ $reserved }} reservadas · <strong>{{ $pending }} uds. pendientes de entrada</strong></p>
+                @if($links->isNotEmpty())
+                    <ul>
+                        @foreach($links as $link)
+                            <li>Entrada {{ $link->receipt_movement_id }} · Lote {{ $link->lot ?: 'Sin lote' }} · {{ $link->quantity_units }} uds. vinculadas</li>
+                        @endforeach
+                    </ul>
+                @endif
+                @if($pending > 0)
                     <form method="post" class="inline-actions" action="{{ route('picking.processes.crossdock.link', $dock) }}">
                         @csrf
                         <input type="hidden" name="line_id" value="{{ $line->id }}">
+                        <input type="hidden" name="operation_key" value="{{ Str::uuid() }}">
                         <label>Entrada contabilizada
                             <select class="auth-input" name="movement_id" required>
                                 <option value="">Selecciona la partida de entrada</option>
@@ -71,11 +88,15 @@
                                 @endforeach
                             </select>
                         </label>
+                        <label>Unidades a reservar <input class="auth-input" name="quantity_units" type="number" inputmode="numeric" min="1" max="{{ $pending }}" required></label>
+                        @if($line->isPalletLine())
+                            <label>Matrícula si está identificada <input class="auth-input" name="pallet_code" autocomplete="off" maxlength="40"></label>
+                        @endif
                         <button class="button-secondary">Vincular y reservar</button>
                     </form>
-                @endunless
+                @endif
             @endforeach
-            @if ($dock->lines->every(fn ($line) => $dockLinks->has($line->id)))
+            @if ($ready)
                 <form method="post" class="inline-actions" action="{{ route('picking.processes.crossdock.release', $dock) }}">
                     @csrf
                     <input type="hidden" name="operation_key" value="{{ Str::uuid() }}">
