@@ -796,6 +796,7 @@ Route::middleware('auth')->group(function (): void {
     Route::prefix('operaciones-diarias/preliquidacion')->name('logistics-billing.')
         ->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
             Route::get('/', [LogisticsBillingController::class, 'index'])->name('index');
+            Route::get('/incidencias', [LogisticsBillingController::class, 'incidents'])->name('incidents');
             Route::post('/actualizar', [LogisticsBillingController::class, 'refresh'])->name('refresh');
             Route::post('/servicios', [LogisticsBillingController::class, 'addService'])->name('services');
             Route::post('/tarifas', [LogisticsBillingController::class, 'addRate'])->name('rates');
