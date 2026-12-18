@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CarrierDeliveryController;
+use App\Http\Controllers\ClientBillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
 use App\Http\Controllers\ClientPortalActivityController;
@@ -338,6 +339,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/equipo', [PortalTeamController::class, 'index'])->name('team.index');
         Route::post('/equipo', [PortalTeamController::class, 'store'])->middleware('throttle:10,1')->name('team.store');
         Route::put('/equipo/{memberId}', [PortalTeamController::class, 'update'])->whereNumber('memberId')->middleware('throttle:12,1')->name('team.update');
+        Route::prefix('facturacion')->name('billing.')->middleware('can:client-portal.billing')->group(function (): void {
+            Route::get('/', [ClientBillingController::class, 'index'])->name('index');
+            Route::get('/liquidacion/{month}', [ClientBillingController::class, 'liquidation'])->where('month', '[0-9]{4}-[0-9]{2}')->name('liquidation');
+            Route::get('/facturas/{publicId}/pdf', [ClientBillingController::class, 'pdf'])->whereUuid('publicId')->name('pdf');
+            Route::post('/estimar', [ClientBillingController::class, 'estimate'])->middleware('throttle:30,1')->name('estimate');
+        });
         Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
         Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
         Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
@@ -700,6 +707,13 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/extras', [LogisticsBillingController::class, 'addExtra'])->name('extras');
             Route::post('/consolidar', [LogisticsBillingController::class, 'close'])->name('close');
             Route::get('/exportar', [LogisticsBillingController::class, 'export'])->name('export');
+            Route::post('/corregir', [LogisticsBillingController::class, 'correctDraft'])->name('correct');
+            Route::post('/ajustes', [LogisticsBillingController::class, 'adjust'])->name('adjustments');
+            Route::post('/externo', [LogisticsBillingController::class, 'external'])->name('external');
+            Route::post('/compartir', [LogisticsBillingController::class, 'share'])->name('share');
+            Route::post('/tareas', [LogisticsBillingController::class, 'createWork'])->name('work.create');
+            Route::post('/tareas/{id}/revisar', [LogisticsBillingController::class, 'approveWork'])->whereNumber('id')->name('work.approve');
+            Route::post('/simular', [LogisticsBillingController::class, 'simulate'])->name('simulate');
         });
 
     Route::get('/operaciones-diarias', [DailyOperationController::class, 'index'])

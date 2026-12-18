@@ -50,3 +50,42 @@ Código probado `af77d85c0e47836d81f9f5fa86688686df1eb842`. Base conjunta exacta
 DEC-001. TRABAJO en el worktree `C:/Users/jorge/.codex/worktrees/ubika-u09-facturacion-hilo2/WMS_LARAVEL`, derivado de `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. La carpeta principal sigue en `39d4212`, a 143 commits de main con seis modificaciones versionadas y diez entradas sin seguimiento preservadas. CASA sin verificación directa. Rama U09 publicada y candidata packing `48a51bf9b45df82afba762456c991def8de3e007` preservada. GitHub main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y [Forge 85939083 Deployed](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) cotejados directamente. La entrega queda en su rama de desarrollo.
 
 Relevo. DEC-001, identifica CASA o TRABAJO, coteja cambios, remoto, rama, HEAD, main y Forge y preserva los trabajos ajenos. DEC-002, recupera `codex/ubika-u09-facturacion-hilo2` desde origin en un worktree limpio, lee este informe y registra el nuevo control. DEC-003, repite el mes Atlas 3PL con importes sintéticos sobre la candidata conjunta que indique Hilo 3. Incorpora solo el tramo U09 sobre la base `70b793c`. Mantén las preliquidaciones históricas y registra la siguiente decisión sobre ajustes posteriores al cierre y reglas de ocupación antes de cualquier uso comercial.
+
+## Cruce del 18/12/2026 · Hilo 2
+
+DEC-001. TRABAJO, worktree de U09 con origen en C:/DEV/WMS_LARAVEL_PORTATIL/.git. Hilo 3 confirmó 91c69555ae579383c8bed78e35fabb125dfacd74. La fusión conservó ambas entradas de SESSION_LOG.md y memoria. El nuevo parámetro de operario de GuidedPicking::confirm exigió adecuar el fixture, sin cambios de cantidades ni tarifas. Atlas SQLite y MySQL 2/68 por motor, 34 operaciones, 30 días y 139,49 €. Main 5f85a0a y Forge 85939083 cotejados directamente en la vista de despliegues.
+
+DEC-002. Se publica primero el [contrato para Hilo 6](UBIKA_U09_CONTRATO_PORTAL.md). Siguiente acción, implementar ajustes, tareas de extras y conciliación externa de laboratorio, probar el visor y estimador multicliente y registrar resultados. DEC-003. Rama propia y laboratorio. Se conserva el programa externo como emisor fiscal.
+
+## Alcance del cierre del 18/12/2026
+
+| Tarea | Evidencia y decisión |
+| --- | --- |
+| U09.1 | Recepción confirmada, medición diaria de almacenaje, comprobante por tanda de preparación y salida efectiva. Un cargo por origen, con unidades alternativas acreditadas y extras explícitos. |
+| U09.2 | Alta del parte sobre una tarea operativa de cliente y nave, asignación/confirmación/cierre por el circuito existente y revisión de Administración de la cantidad o tiempo y su evidencia. Se conserva el extra manual y el enlace voluntario a Operaciones diarias. Hilo 1 confirmó que U11 carece de un parte facturable definido y que sus movimientos internos no se deben cobrar por inferencia. |
+| U09.3 | Tarifas por cliente y servicio, versión por fecha, mínimo, incremento, recargo y céntimo exacto. Almacenaje medido por palés de apertura más entradas del día, reutilizando la medida histórica. Máximo o media requieren una regla contractual distinta. |
+| U09.4 | Conciliación mensual, incidencias, reintentos, corrección o anulación de extras en borrador y ajuste posterior por diferencia con tarifa histórica. El ajuste conserva el cargo original y exige la última cuantía conciliada. |
+| U09.5 | CSV de revisión, simulador de Administración y estimador de portal. El cliente consulta las liquidaciones y documentos compartidos. El permiso delegado `billing` queda pactado con Hilo 6 para su registro de rutas. La bandera `WMS_CLIENT_BILLING_ENABLED` está deshabilitada por omisión. |
+| U09.6 | Conciliación en laboratorio con una factura ya emitida por un emisor ficticio. Se cotejan base, impuesto, total, serie, número, vencimiento, cobrado, rectificación vinculada y PDF de origen. Se conserva la huella del archivo, se rechazan duplicados y la visibilidad al cliente requiere una acción separada. Pendiente certificar la entrega y retorno con la edición del emisor que use MAXIMO. |
+
+## Contrato de conciliación externa
+
+Exportar un período consolidado, entregar el desglose al programa emisor y registrar la referencia del documento que este devuelve o emite. El importe neto externo debe igualar exactamente la preliquidación. Una diferencia se revisa antes de compartir. U09 conserva el PDF como adjunto privado y el importe cobrado importado como dato de conciliación. Series, fiscalidad, rectificaciones formales, cobros y registros fiscales permanecen bajo la responsabilidad del emisor. El WMS conserva un vínculo entre un período y un documento conciliado. Un documento rectificativo puede vincular el original del mismo cliente.
+
+La AEAT describe la generación y custodia o remisión de registros por el sistema informático que expide la factura. El proveedor publica posibilidades de integración para sus ediciones en la nube. Quedan por acreditar la edición, licencia, modalidad aplicable e interfaz habilitada de MAXIMO con un entorno de prueba de su emisor. [AEAT · Requisitos del SIF](https://sede.agenciatributaria.gob.es/Sede/iva/sistemas-informaticos-facturacion-verifactu/preguntas-frecuentes/cuestiones-generales-objeto.html) · [Software DELSOL · API publicada](https://www.sdelsol.com/api/)
+
+## Evidencias del segundo corte
+
+Atlas conservó 34 operaciones, 30 días y 139,49 €. El único cambio del fixture fue enviar el operario exigido por `GuidedPicking::confirm`. La prueba visual añadió una factura externa ficticia de 168,78 €, una corrección posterior de 10,31 € y una estimación de 1,50 € para 12 unidades de preparación. El ajuste vive en diciembre. El cierre de noviembre conserva 139,49 €. En una copia separada, se registró además un abono de 41,25 € que dejó diciembre en −30,94 €, con el reintento sin duplicado.
+
+[Atlas sin variación](evidencias/u09-cierre-hilo2/atlas-13949.jpg) · [Conciliación externa](evidencias/u09-cierre-hilo2/conciliacion-externa.jpg) · [Ajuste posterior](evidencias/u09-cierre-hilo2/ajuste-posterior.jpg) · [Portal](evidencias/u09-cierre-hilo2/portal-facturacion.jpg) · [Estimador](evidencias/u09-cierre-hilo2/estimador-portal.jpg) · [Portal a 390 px](evidencias/u09-cierre-hilo2/portal-390.jpg).
+
+## Cierre de laboratorio · 18/12/2026 06:40 Madrid
+
+Administración / TRABAJO / Hilo 2. Candidata `codex/ubika-u09-facturacion-hilo2`. Ancestro original `70b793cfb742cc725f619135613cae7002fc7a5a`, entrega anterior `63d456d4b63318b36b06f20fe883cc51bb7692e8` y base confirmada por Hilo 3 `91c69555ae579383c8bed78e35fabb125dfacd74`. Código funcional `6571e75ed01570936cfad786fec7e26404f98a20` y candidato visual validado `5c867b85415bd88236b53869e3cc619bb5858a1e`. El corte añadió conflictos solo en SESSION_LOG.md y memoria. Las entradas de ambas ramas se conservaron.
+
+La suite Laravel SQLite contabilizó 1.269 casos, 11.402 aserciones y una omisión prevista del contrato simulado de recuento en picking al estar instalada su tabla real. Los demás casos terminaron sin fallos. Foco de Atlas y cierre U09 4/134 por motor en SQLite y MySQL. Carrera MySQL 1/5. Chrome 1440 y 390 px, Vite 82 módulos, Pint de archivos PHP modificados y git diff conformes. Migración aditiva `2026_12_18_060000_complete_logistics_billing.php` probada en ambos motores. Atlas mantuvo 34 operaciones, 30 días y 139,49 €. El contenedor MySQL y el servidor de navegador propios quedaron detenidos.
+
+DEC-001. Worktree `C:/Users/jorge/.codex/worktrees/ubika-u09-facturacion-hilo2/WMS_LARAVEL`, origen `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. Principal TRABAJO en `39d4212` a 143 commits de main con seis modificaciones versionadas y diez entradas sin seguimiento preservadas. Arneses y bases sintéticas locales en storage/logs del worktree. CASA sin verificación directa. GitHub main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y [Forge 85939083 Desplegado](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) cotejados directamente. El cambio está publicado solo en la rama de desarrollo.
+
+DEC-002/003. Desde CASA, conservar cambios locales, hacer fetch y recuperar la rama en un worktree limpio. Hilo 3 puede incorporar el delta U09 desde `91c6955` a su candidata de laboratorio y repetir Atlas, un ajuste y la descarga de un PDF compartido. Hilo 6 confirmó que su rama consume los controladores y el gate de `6571e75`. Antes de promover, falta acreditar la edición de facturación externa que usa MAXIMO y su circuito de ida y vuelta en un entorno de prueba.

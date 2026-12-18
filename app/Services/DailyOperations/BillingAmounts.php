@@ -20,9 +20,9 @@ final class BillingAmounts
 
     public static function format(int $value, int $scale): string
     {
-        $digits = str_pad((string) $value, $scale + 1, '0', STR_PAD_LEFT);
+        $digits = str_pad((string) abs($value), $scale + 1, '0', STR_PAD_LEFT);
 
-        return substr($digits, 0, -$scale).','.substr($digits, -$scale);
+        return ($value < 0 ? '-' : '').substr($digits, 0, -$scale).','.substr($digits, -$scale);
     }
 
     public static function charge(int $measured, object $rate): array

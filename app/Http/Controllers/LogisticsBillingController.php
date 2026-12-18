@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BillingServiceWork;
 use App\Models\Client;
+use App\Services\DailyOperations\BillingAdjustments;
 use App\Services\DailyOperations\BillingAmounts;
+use App\Services\DailyOperations\BillingDocuments;
+use App\Services\DailyOperations\BillingEstimate;
 use App\Services\DailyOperations\BillingSources;
+use App\Services\DailyOperations\BillingWork;
 use App\Services\DailyOperations\LogisticsBilling;
+use App\Services\OperationalTasks\TaskAccess;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +24,7 @@ final class LogisticsBillingController extends Controller
 {
     public function __construct(private readonly LogisticsBilling $billing) {}
 
-    public function index(Request $request)
+    public function index(Request $request, TaskAccess $access)
     {
         $filter = $request->validate(['client_id' => ['nullable', 'integer', 'min:1'], 'month' => ['nullable', 'date_format:Y-m']]);
         $clients = $this->clients($request)->where(fn ($query) => $query->where('active', true)
@@ -26,13 +32,29 @@ final class LogisticsBillingController extends Controller
         $client = isset($filter['client_id']) ? $this->clients($request)->findOrFail($filter['client_id']) : $clients->first();
         $month = $filter['month'] ?? today()->subMonthNoOverflow()->format('Y-m');
         $services = DB::table('billing_services')->orderBy('id')->get();
+        $period = $client ? $this->billing->preview($client, $month.'-01') : null;
+        $storedPeriod = $client && $period['closed'] ? DB::table('billing_periods')->where('client_id', $client->id)
+            ->where('month', $month.'-01')->first(['id', 'shared_at']) : null;
+        $external = $storedPeriod ? DB::table('billing_external_documents')->where('billing_period_id', $storedPeriod->id)
+            ->first(['public_id', 'issuer', 'series', 'number', 'total_cents', 'paid_cents', 'shared_at']) : null;
+        $actor = $request->user();
+        $warehouses = $client ? DB::table('warehouses')->where('active', true)
+            ->where(fn ($query) => $query->whereNull('client_id')->orWhere('client_id', $client->id))->orderBy('name')->get()
+            ->filter(fn ($row) => $access->allows($actor, $client->id, $row->id)) : collect();
+        $works = $client ? DB::table('billing_service_works as w')->join('operational_tasks as t', 't.source_id', '=', 'w.id')
+            ->where('t.source_type', BillingServiceWork::SOURCE)->where('w.client_id', $client->id)
+            ->whereIn('w.warehouse_id', $warehouses->pluck('id'))->orderByDesc('w.id')->limit(40)
+            ->get(['w.id', 'w.reference', 'w.warehouse_id', 't.id as task_id', 't.status', 't.closed_at']) : collect();
+        $workCharges = $client ? DB::table('billing_operations')->where('client_id', $client->id)
+            ->whereIn('source_key', $works->map(fn ($work) => 'work:'.$work->id))->pluck('id', 'source_key') : collect();
 
         return response()->view('daily-operations.billing', [
             'clients' => $clients, 'client' => $client, 'month' => $month, 'units' => BillingSources::UNITS, 'services' => $services,
             'rateUnits' => BillingSources::SOURCE_UNITS,
             'catalogAdmin' => $request->user()->client_id === null,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
-            'period' => $client ? $this->billing->preview($client, $month.'-01') : null,
+            'period' => $period, 'storedPeriod' => $storedPeriod, 'external' => $external,
+            'warehouses' => $warehouses, 'works' => $works, 'workCharges' => $workCharges,
             'rates' => $client ? DB::table('billing_rates')->where('client_id', $client->id)
                 ->orderBy('billing_service_id')->orderByDesc('valid_from')->get()->groupBy('billing_service_id') : collect(),
         ])->header('Cache-Control', 'private, no-store');
@@ -100,6 +122,101 @@ final class LogisticsBillingController extends Controller
         return $this->backToPeriod($client, Carbon::parse($data['performed_on'])->format('Y-m'), 'Servicio adicional registrado.');
     }
 
+    public function correctDraft(Request $request): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate([
+            'operation_id' => ['required', 'integer', 'min:1'], 'operation_key' => ['required', 'uuid'],
+            'quantity' => ['required', 'string', 'max:12'], 'expected_quantity' => ['required', 'string', 'max:12'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+        $this->billing->correctDraft($client, $month.'-01', $data, $request->user());
+
+        return $this->backToPeriod($client, $month, 'Cargo manual corregido con auditoría.');
+    }
+
+    public function adjust(Request $request, BillingAdjustments $adjustments): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate([
+            'operation_id' => ['required', 'integer', 'min:1'], 'operation_key' => ['required', 'uuid'],
+            'quantity' => ['required', 'string', 'max:12'], 'expected_amount' => ['required', 'string', 'max:12'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+        $data['expected_cents'] = BillingAmounts::parse($data['expected_amount'], 2, 'expected_amount');
+        $adjustments->register($client, $month.'-01', $data, $request->user());
+
+        return $this->backToPeriod($client, $month, 'Ajuste registrado. Se conserva el período original.');
+    }
+
+    public function external(Request $request, BillingDocuments $documents): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate([
+            'issuer' => ['required', 'string', 'max:90'], 'external_key' => ['required', 'string', 'max:100'],
+            'series' => ['required', 'string', 'max:32'], 'number' => ['required', 'string', 'max:48'],
+            'issued_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'due_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:issued_on'],
+            'rectifies' => ['nullable', 'uuid'], 'pdf' => ['required', 'file', 'mimetypes:application/pdf', 'max:2048'],
+            ...array_fill_keys(['net', 'tax', 'total', 'paid'], ['required', 'string', 'max:12']),
+        ]);
+        foreach (['net', 'tax', 'total', 'paid'] as $field) {
+            $value = $data[$field];
+            $negative = $field !== 'paid' && str_starts_with($value, '-');
+            $data[$field.'_cents'] = BillingAmounts::parse($negative ? substr($value, 1) : $value, 2, $field) * ($negative ? -1 : 1);
+        }
+        $documents->register($client, $month.'-01', $data, $request->file('pdf')->get(), $request->user());
+
+        return $this->backToPeriod($client, $month, 'Documento externo conciliado.');
+    }
+
+    public function share(Request $request, BillingDocuments $documents): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate(['document' => ['required', Rule::in(['period', 'invoice'])], 'visible' => ['required', 'boolean']]);
+        $documents->share($client, $month.'-01', $data['document'] === 'invoice', $request->boolean('visible'), $request->user());
+
+        return $this->backToPeriod($client, $month, 'Visibilidad de portal actualizada.');
+    }
+
+    public function createWork(Request $request, BillingWork $work): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate([
+            'service_id' => ['required', 'integer', 'min:1'], 'warehouse_id' => ['required', 'integer', 'min:1'],
+            'operation_key' => ['required', 'uuid'], 'reference' => ['required', 'string', 'max:160'],
+            'instruction' => ['required', 'string', 'max:240'],
+        ]);
+        $work->create($client, $data, $request->user());
+
+        return $this->backToPeriod($client, $month, 'Tarea creada en el panel operativo.');
+    }
+
+    public function approveWork(Request $request, int $id, BillingWork $work): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate(['quantity' => ['required', 'string', 'max:12'], 'evidence' => ['required', 'string', 'max:1000']]);
+        $work->approve($client, $id, $data, $request->user());
+
+        return $this->backToPeriod($client, $month, 'Ejecución revisada y registrada para facturación.');
+    }
+
+    public function simulate(Request $request, BillingEstimate $estimate): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'], 'service_code' => ['required', 'regex:/\A[A-Z0-9_-]{2,32}\z/'],
+            'unit' => ['required', Rule::in(array_keys(BillingSources::UNITS))], 'quantity' => ['required', 'string', 'max:12'],
+        ]);
+        $quote = $estimate->calculate($client, $data['date'], [[
+            'service_code' => $data['service_code'], 'unit' => $data['unit'],
+            'quantity_milli' => BillingAmounts::parse($data['quantity'], 3, 'quantity'),
+        ]]);
+
+        return to_route('logistics-billing.index', ['client_id' => $client->id, 'month' => $month])
+            ->with('billing_simulation', ['client' => $client->id, 'quote' => $quote]);
+    }
+
     public function export(Request $request): StreamedResponse
     {
         [$client, $month] = $this->selection($request);
@@ -114,8 +231,8 @@ final class LogisticsBillingController extends Controller
             foreach ($period['rows'] as $row) {
                 fputcsv($out, [$client->id, $month, $row['date'], $this->csvText($row['service']),
                     $row['source'], $this->csvText($row['reference']), BillingSources::UNITS[$row['unit']],
-                    BillingAmounts::format($row['measured'], 3), BillingAmounts::format($row['quantity'], 3),
-                    BillingAmounts::format($row['price'], 4), BillingAmounts::format($row['surcharge'], 2),
+                    $row['measured'] === null ? '' : BillingAmounts::format($row['measured'], 3), $row['quantity'] === null ? '' : BillingAmounts::format($row['quantity'], 3),
+                    $row['price'] === null ? '' : BillingAmounts::format($row['price'], 4), $row['surcharge'] === null ? '' : BillingAmounts::format($row['surcharge'], 2),
                     BillingAmounts::format($row['cents'], 2)], ';', '"', '');
             }
             fputcsv($out, [$client->id, $month, '', 'Total preliquidación', '', '', '', '', '', '', '', BillingAmounts::format($period['total'], 2)], ';', '"', '');

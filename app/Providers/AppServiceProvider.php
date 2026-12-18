@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Services\DailyOperations\ClientBilling;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractorInterface;
 use App\Services\GoodsReceipts\OpenAiGoodsReceiptExtractor;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,6 +24,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('client-portal.billing', [ClientBilling::class, 'allows']);
+
         View::composer('layouts.dashboard', function ($view): void {
             $user = auth()->user();
 

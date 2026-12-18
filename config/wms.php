@@ -12,6 +12,8 @@ return [
     'picking_laboratory' => env('WMS_PICKING_LABORATORY', false),
     'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
 
+    'client_billing_enabled' => env('WMS_CLIENT_BILLING_ENABLED', false),
+
     'pda_guided_receipts' => env('WMS_PDA_GUIDED_RECEIPTS', false),
 
     'stock_imports' => [
