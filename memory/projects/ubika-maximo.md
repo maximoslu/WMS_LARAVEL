@@ -720,3 +720,7 @@ Administración / TRABAJO. Hilo 4 `d180106` y Hilo 5 `7fa7ad7` cruzados en el wo
 ## 18/12/2026 · Hilo 3 · Quinto corte y resultados U15
 
 Administración / TRABAJO. Quinto corte con Hilos 4 `d180106`, 5 `7fa7ad7`, 6 `7a6250d`, 2 `a856d3d` y continuidad U11 del Hilo 1 `a7dbc99`. Suite SQLite 1.343 casos y 13.057 aserciones, una omisión heredada, cero fallos. MySQL 117/1.685 y recorrido NIMBO 1/43, conserva 141 físicas y deja como hechos automáticos 162 de recepción y 24 de expedición. Cross-docking exacto 3+3 acreditado. Ciclo MySQL 90 → 128 → 90 → 128 preservó los once conjuntos de datos históricos. Vite 89, Pint 43 y diff conformes. Maestro 29 formales, 45 de laboratorio, 16 parciales y 1 pendiente. 90 tramos integrados. Main 997556d, Forge 86145444 en lectura. Retomar con DEC-001/002/003 sobre la rama del quinto corte. Producción espera respaldo U00 actualizado, restauración real, ventana y autorización. La aceptación física y externa permanece abierta.
+
+## 18/12/2026 · OM-001 · Hilo 5
+
+Administración / TRABAJO, Hilo 5. OM-001 repitió los cruces sobre `6335b3f21c4d6239acb10f08eab0e39e9f7167bf`. Foco 20/346 por motor, NIMBO 1/43 en MySQL, Vite 89, diff documental. Cross-docking 3+3, NIMBO 141 físicas y 117 disponibles, recepción 162 y salida 24 como únicas fuentes automáticas, plano 2D/3D y escenario de capacidad con seis tablas intactas. Checklist U15.4 listo para medición en campo. Piloto, aceptación física y calibración U13.6 pendientes. Main `997556d`, Forge `86145444`. [Expediente propio](../../docs/research/UBIKA_OM001_OPERATIVA_HILO5.md).
