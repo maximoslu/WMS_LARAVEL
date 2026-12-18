@@ -51,3 +51,17 @@ La **promoción WMS continúa NO-GO**. Respaldo actualizado, restauración real,
 ## Relevo DEC-001, DEC-002 y DEC-003
 
 Desde CASA, cotejar carpeta, origin, rama, HEAD, ajenos, GitHub y Forge, y recuperar la punta publicada en worktree independiente. En TRABAJO mantener el principal y recoger resultados por UUID y turno. Primero revisar el P0 y el plan de parche sin ejecutarlo sin autorización. Consultar orden OM-003, expediente de partida, SESSION_LOG.md, memoria y maestro de 91 tareas antes de integrar. Conservar ámbito, permisos, Delivery, excepción TI-AUTOMOTIVE y flujos clásicos.
+
+## Plan de publicación WMS separado del parche
+
+Se conserva el despliegue actual mientras producción esté en **NO-GO**. El mantenimiento de PHP sólo cambia la rama 8.4 de servidor en su ventana. El despliegue WMS exige decisión separada después de acreditar backup U00 y restauración en recinto autorizado, mapa de afectados, ventana exclusiva, candidato de laboratorio y configuración por ámbito. La ventana propuesta 19/12 20:30–22:00 Madrid continúa sin autorización.
+
+| Etapa | Control y responsable |
+| --- | --- |
+| Antes de autorizar | Hilo Maestro coteja que el SHA aprobado contiene los deltas necesarios, el diff de 38 migraciones respecto de `997556d`, orden y reversibilidad. IT confirma método de recuperación y mantenimiento. Administración acredita copia y restauración con U00 y acuerda con Almacén admisión, cola y criterios de parada. |
+| Antes de publicar | Dirección da autorización expresa. Cotejar SHA GitHub/Forge, plan de migraciones, visibilidad de los dos sitios, configuración tradicional, alcances y ausencia de trabajos incompatibles. Mantener módulos avanzados apagados. No promover con deriva de código, esquema, entorno, copia o ventana. |
+| Despliegue autorizado | Push e integración ordinarios a través de GitHub y Forge, con la mecánica aprobada del sitio y compilación del SHA fijado. Registrar tiempo, migraciones previstas y aplicadas, release activo, salud y errores. La rama de preparación no activa Forge. |
+| Smoke posterior | Verificar `/up` 200, login y lectura protegida de Stock/pedidos/albaranes con acceso autorizado. Cotejar que las puertas de Admin/cliente mantienen su ámbito, que el portal y rutas de nuevo flujo dependen de la configuración aprobada y que los activos cargan. Confirmar worker, colas, cron y logs. En producción, evitar escrituras ficticias o pasos de PDA que alteren inventario. |
+| Recuperación | Ante salud, esquema, permisos, saldos, activos o cola anómalos, detener la ampliación. Si el release anterior es compatible, volver al código anterior preservando el esquema aditivo; validar salud y circuito clásico. Si hubo escrituras del flujo nuevo, suspender el ámbito y conciliar antes de reabrir. No forzar reversión de UUID/vínculos cross-dock ni registros PACKING. Restauración integral separada con evaluación de operaciones posteriores a la copia. |
+
+[Inventario de migraciones y guardas](UBIKA_CORTE5_MIGRACIONES.md) · [Retorno acreditado al código anterior con esquema 128](UBIKA_HILO_MAESTRO_OM001.md#sexto-corte-técnico-validado) · [Condiciones verificables U00](UBIKA_OM002_U00_TECNICA_HILO4.md)
