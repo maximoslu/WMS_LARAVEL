@@ -16,4 +16,10 @@
 
 [Copia real del 11/12](UBIKA_U00_I04_COPIA_REAL_2026-12-11.md) · [Restauración real del 11/12](UBIKA_U00_I04_RESTAURACION_2026-12-11.md) · [Recuperación sintética OM-002](UBIKA_OM002_U00_TECNICA_HILO4.md) · [U00 y controles P0 en OM-004](UBIKA_HILO_MAESTRO_OM004.md#p0--ventana-separada-para-php-84)
 
+## Aviso de promoción · Dependencias
+
+Composer 2.11.4 verificado por SHA-256, `composer audit --locked` con configuración desechable y sin plugins, scripts ni instalación. Packagist informó **40 avisos en 12 paquetes**. De ellos, 39 en 11 paquetes de ejecución y uno en Pint de desarrollo. Comprobar como prioridad los ocho avisos altos en `guzzlehttp/guzzle`, `symfony/http-foundation`, `symfony/http-kernel` y `symfony/mime`. El comparativo del lock confirma que estas versiones ya figuran en main. El hallazgo acredita versiones marcadas por el registro; quedan por acreditar versión efectiva, alcance de cada aviso y resolución de actualización. npm informó 0 avisos en su auditoría del lock. [Descargas y huellas de Composer](https://getcomposer.org/download/) · [Registro de avisos de Packagist](https://packagist.org/apidoc#list-security-advisories)
+
+**NO GO de promoción.** Hilo Maestro y el propietario de dependencias deben acordar el delta y su foco de regresión o documentar la resolución de aplicabilidad. El lock de release y el entorno de despliegue no han cambiado en este hilo. El parche PHP de P0 conserva su propia autorización y controles.
+
 **Continuación DEC-001/002/003.** Recuperar este punto en worktree exclusivo y cotejar código, ajenos, main y Forge por relevo. Completar comandos y superficie de release en este expediente. Conservar código y pruebas si la revisión no acredita una regresión. Ninguna orden de ejecución real con este documento.
