@@ -7,6 +7,7 @@ use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
@@ -51,7 +52,8 @@ DB::transaction(function (): void {
         $item = Item::factory()->for($client)->create([
             'sku' => 'LAB-ITEM-'.$alias, 'units_per_pallet' => 0, 'merchandise_management_mode' => 'units',
         ]);
-        $receipt = GoodsReceipt::factory()->for($client)->create([
+        $supplier = Supplier::factory()->for($client)->create();
+        $receipt = GoodsReceipt::factory()->for($client)->for($supplier)->create([
             'receipt_number' => 'LAB-ENT-'.$alias, 'received_at' => '2026-12-01', 'created_by' => $admin->id,
         ]);
         $receipt->lines()->create([
@@ -69,7 +71,7 @@ DB::transaction(function (): void {
         app(StockReservations::class)->revise($order, $line->id, $batch->id, 2, (string) Str::uuid(), $admin);
 
         if ($alias === 'TIAUTO') {
-            StockPallet::factory()->for($item)->create([
+            StockPallet::factory()->for($client)->for($item)->create([
                 'location_id' => $location->id, 'lot' => 'LAB-NEGATIVO-HISTORICO',
                 'quantity_units' => -3, 'units_per_pallet' => 0, 'full_pallets' => 0,
                 'warehouse_pallets' => 0, 'peaks_count' => 0, 'peak_1' => 0,
