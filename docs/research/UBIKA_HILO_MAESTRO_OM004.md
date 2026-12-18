@@ -32,7 +32,7 @@ No se actualizó PHP ni se inició copia, acceso temporal, pausa, piloto, main o
 
 ## Coordinación funcional
 
-Los cinco turnos están en marcha sobre la misma base, cada uno en su worktree y MySQL de loopback. Hilo 7 permanece reservado.
+Los cinco turnos entregaron sobre la misma base, cada uno en su worktree y MySQL de loopback. Hilo 7 permanece reservado.
 
 | Hilo | Encargo | Rama | Turno | Puerto |
 | --- | --- | --- | --- | --- |
@@ -42,4 +42,130 @@ Los cinco turnos están en marcha sobre la misma base, cada uno en su worktree y
 | 5 | Bandeja de Almacén/PDA | `codex/ubika-om004-bandeja-almacen-hilo5` | `01a28a37-172c-73d2-9f5c-606a670a2996` | 33775 |
 | 6 | Resumen de configuración y seguimiento | `codex/ubika-om004-configuracion-clientes-hilo6` | `01a28a37-15e7-7763-8584-cd0cdf65e070` | 33776 |
 
-Operación y Almacén reutilizan los estados nativos y el identificador de tarea con URL autorizada. Las bandejas son de lectura. Administración conserva las puertas nativas y los perfiles tradicionales. Economía separa estimación de importes acreditados. Portabilidad sintética usa ámbitos de titular y no comparte datos de terceros. Maestro integra rutas y navegación, verifica diffs, focos, suite, build y compatibilidad y consolida maestro de 91 tareas sin cambiar estados por mejoras adicionales.
+Operación y Almacén reutilizan los estados nativos y el identificador de tarea con URL autorizada. Las bandejas son de lectura. Administración conserva las puertas nativas y los perfiles tradicionales. Economía separa estimación de importes acreditados. Portabilidad sintética usa ámbitos de titular y no comparte datos de terceros. El Maestro conserva rutas y navegación, prepara la validación conjunta y mantiene los estados de las 91 tareas.
+
+## Noveno corte · entregas integradas
+
+Los cinco deltas son ancestros de `0fdedb32bb004b509d054bc47e1c51e92434344c`, SHA del árbol de aplicación probado. El commit de cierre consolida la evidencia y la continuidad. Motor GPT-6.2 Sol, razonamiento alto, verificados en los metadatos de Codex.
+
+| Hilo | Resultado y evidencia de su propietario |
+| --- | --- |
+| 1 | Preparación guiada → Excepciones, con filtros por cliente, nave y tipo. Distingue faltantes sin conciliar, bloqueos y pasos físicos sin asignación, entradas por vincular y matrículas ambiguas con evidencia persistida. Enlaces al pedido, tarea, Inventario y Procesos. SQLite y MySQL 35/986 por motor. [Entrega fcf2cda](https://github.com/maximoslu/WMS_LARAVEL/blob/fcf2cda74c8552f8b929ae99dc9e829b857a4db8/docs/research/UBIKA_OM004_EXCEPCIONES_HILO1.md) |
+| 2 | Preliquidación → Incidencias, con tarifas o mediciones pendientes y servicios por revisar. Filtra por cliente, mes y tipo, enlaza orígenes autorizados y exporta el CSV filtrado. Las estimaciones conservan su circuito separado. SQLite y MySQL 5/160 por motor. [Entrega fd26af7](https://github.com/maximoslu/WMS_LARAVEL/blob/fd26af73297725dec78d269021df1a0c01907d14/docs/research/UBIKA_OM004_ECONOMIA_HILO2.md) |
+| 4 | Checklist independiente de P0 y arnés U15.3 de portabilidad por titular. ZIP con manifiesto y SHA-256, aislamiento de terceros, rechazo de documentos alterados y restauración en recinto sintético de 24 unidades, 9 reservadas, lote, matrícula, serie y cuatro documentos. SQLite 7/47 y MySQL 7/40 en Hilo 4. Quedan la entrega real, custodia y alcance comercial. [Entrega 543b813](https://github.com/maximoslu/WMS_LARAVEL/blob/543b813c95a8bfd64adbe3abd65f0a354c1c3a7a/docs/research/UBIKA_OM004_TECNICA_PORTABILIDAD_HILO4.md) |
+| 5 | Panel de turno con pendientes y excepciones, filtro por nave, orden nativo y retorno con filtros y página. PDA con excepciones de su sesión, regreso al filtro y foco y descarte de respuestas obsoletas. SQLite y MySQL 48/1.399 por motor, Node 46 y Vite 89 en el hilo. [Entrega 6b89941](https://github.com/maximoslu/WMS_LARAVEL/blob/6b8994136d684d216833c369760e8224fc823b51/docs/research/UBIKA_OM004_BANDEJA_ALMACEN_HILO5.md) |
+| 6 | Vista previa al crear o editar cliente, con modalidad, rotación, dependencias y aviso de incompatibilidad. Seguimiento del titular con pedidos activos y hasta tres expediciones de pedidos propios mediante rutas nativas. SQLite y MySQL 29/625 por motor. Chrome Administración/Trabajo comprobó escritorio, móvil, aviso dinámico y apertura del pedido. [Entrega cc41f35](https://github.com/maximoslu/WMS_LARAVEL/blob/cc41f35771784059c334f6b61a64fd944e7cee93/docs/research/UBIKA_OM004_CONFIGURACION_CLIENTES_HILO6.md) |
+
+Desde `/laboratorio/recorrido`, Administración puede abrir Excepciones de preparación, Incidencias de preliquidación, Configuración logística de cliente y las dos colas del turno. Se conserva la autorización del laboratorio. El foco de navegación verifica los cinco enlaces y respuestas 200 con Administración, 403 para el cliente y 404 con el laboratorio desactivado. Los enlaces de portal se mantienen bajo la sesión titular autorizada. [Ficha de cliente en Chrome](evidencias/om004-clientes-hilo6/ficha-escritorio.jpg) · [Seguimiento en Chrome móvil](evidencias/om004-clientes-hilo6/seguimiento-movil.jpg)
+
+El cruce automático de `routes/web.php` conservó ambos bloques y sus roles, sin conflictos manuales. Hilo 7 permaneció reservado. Las pruebas visuales propias de los hilos acreditan Clientes/Portal. Preparación, Economía y Almacén cuentan con comprobaciones conjuntas HTTP/HTML y focos del propietario. La homologación física, el piloto, U00 real y la publicación WMS siguen pendientes.
+
+## Verificación conjunta y relevo
+
+- Laravel SQLite en cuatro bloques sin solape. **1.364 casos y 13.548 aserciones**, con cero fallos y una omisión prevista del contrato aislado de faltantes cuando ya está instalada la tabla integrada.
+- MySQL 8.4.13 propio en loopback. **53 pruebas y 1.276 aserciones**, con cero fallos u omisiones. Incluyó las tres bandejas, navegación, perfiles, portal, Delivery, circuitos habituales y cross-docking. En el preflight faltaba el manifiesto de Vite en este worktree nuevo. Se compiló la aplicación y se ejecutó el foco final sobre el árbol integrado.
+- Portabilidad U15.3 fuera de la configuración habitual de PHPUnit. Repetición propia en SQLite **7/47**. MySQL aislado **7/40** acreditado por Hilo 4 en el recinto previsto por el arnés.
+- Node **46/46**, Vite **89 módulos**, Pint en **18 archivos PHP** y diff completo conformes. Las capturas son de Chrome con los datos ficticios del Hilo 6. El Maestro cotejó las capturas y verificó navegación, roles y HTTP en el corte conjunto.
+- **Cero migraciones OM-004**. Se conservan las **38** del corte anterior respecto de main. No se modificaron los motores de stock y reservas, la excepción temporal de TI-AUTOMOTIVE ni la activación de perfiles. MySQL propio detenido. Worktree aislado. Los resultados desglosados y bases sintéticas permanecen en TRABAJO. El principal mantiene `39d4212`, seis cambios versionados y 3.865 archivos ajenos sin seguimiento. CASA no es accesible para cotejo.
+
+**Decisión P0.** Franja 20:30–21:15 Madrid reservada con autorización condicional de Jorge, quien reiteró que deben verificarse los tres requisitos. Almacén debe confirmar baja actividad y ausencia de trabajos incompatibles. IT debe identificar al operador, acreditar el acceso de recuperación y aportar un resguardo restaurable para ambos sitios. La intervención permanece sin ejecutar. U00 real y promoción WMS siguen **NO-GO** hasta su autorización y acreditación independiente. No hubo respaldo, pausa, reinicio, cambios de paquetes, main ni despliegue. Los pendientes físicos, la aceptación de Almacén y la homologación externa siguen abiertos.
+
+**Primer paso en CASA.** Aplicar DEC-001, cotejar carpeta, origin, rama, HEAD, ajenos, GitHub y Forge. Recuperar la punta publicada de `codex/ubika-om004-corte9-hilo-maestro` en worktree independiente. Mantener DEC-002 de continuidad y DEC-003 de evidencia. Usar este expediente, el maestro vigente y las referencias P0. Dirección conserva la decisión en la ventana PHP. La siguiente acción de Almacén e IT es acreditar los tres controles antes de abrirla.
+
+## Matriz de las 91 tareas
+
+**29 cerradas formalmente (31,87 %), 47 construidas y validadas en laboratorio (51,65 %), 14 parciales (15,38 %) y 1 pendiente (1,10 %)**. La integración es un indicador independiente de **90/91 (98,90 %)**, incluidos los 14 tramos parciales. Las nuevas pantallas y el arnés de portabilidad mejoran el corte. Los criterios originales abiertos conservan su estado, incluido el tramo de U15.3 que exige recuperación real.
+
+| Tarea | Estado | Integrada en la candidata |
+|---|---|---|
+| U00.1 | Cerrada formalmente | Sí |
+| U00.2 | Cerrada formalmente | Sí |
+| U00.3 | Cerrada formalmente | Sí |
+| U00.4 | Cerrada formalmente | Sí |
+| U00.5 | Cerrada formalmente | Sí |
+| U01.1 | Cerrada formalmente | Sí |
+| U01.2 | Cerrada formalmente | Sí |
+| U01.3 | Cerrada formalmente | Sí |
+| U01.4 | Cerrada formalmente | Sí |
+| U01.5 | Cerrada formalmente | Sí |
+| U02.1 | Cerrada formalmente | Sí |
+| U02.2 | Cerrada formalmente | Sí |
+| U02.3 | Cerrada formalmente | Sí |
+| U02.4 | Cerrada formalmente | Sí |
+| U02.5 | Parcialmente construida | Sí, tramo parcial |
+| U03.1 | Cerrada formalmente | Sí |
+| U03.2 | Cerrada formalmente | Sí |
+| U03.3 | Cerrada formalmente | Sí |
+| U03.4 | Cerrada formalmente | Sí |
+| U03.5 | Cerrada formalmente | Sí |
+| U03.6 | Cerrada formalmente | Sí |
+| U04.1 | Cerrada formalmente | Sí |
+| U04.2 | Cerrada formalmente | Sí |
+| U04.3 | Cerrada formalmente | Sí |
+| U04.4 | Cerrada formalmente | Sí |
+| U04.5 | Cerrada formalmente | Sí |
+| U04.6 | Cerrada formalmente | Sí |
+| U05.1 | Cerrada formalmente | Sí |
+| U05.2 | Cerrada formalmente | Sí |
+| U05.3 | Cerrada formalmente | Sí |
+| U05.4 | Construida y validada en laboratorio | Sí |
+| U05.5 | Construida y validada en laboratorio | Sí |
+| U06.1 | Construida y validada en laboratorio | Sí |
+| U06.2 | Construida y validada en laboratorio | Sí |
+| U06.3 | Construida y validada en laboratorio | Sí |
+| U06.4 | Construida y validada en laboratorio | Sí |
+| U06.5 | Parcialmente construida | Sí, tramo parcial |
+| U06.6 | Construida y validada en laboratorio | Sí |
+| U06.7 | Parcialmente construida | Sí, tramo parcial |
+| U07.1 | Construida y validada en laboratorio | Sí |
+| U07.2 | Construida y validada en laboratorio | Sí |
+| U07.3 | Construida y validada en laboratorio | Sí |
+| U07.4 | Construida y validada en laboratorio | Sí |
+| U07.5 | Construida y validada en laboratorio | Sí |
+| U07.6 | Construida y validada en laboratorio | Sí |
+| U08.1 | Construida y validada en laboratorio | Sí |
+| U08.2 | Construida y validada en laboratorio | Sí |
+| U08.3 | Construida y validada en laboratorio | Sí |
+| U08.4 | Construida y validada en laboratorio | Sí |
+| U08.5 | Construida y validada en laboratorio | Sí |
+| U08.6 | Construida y validada en laboratorio | Sí |
+| U09.1 | Construida y validada en laboratorio | Sí |
+| U09.2 | Construida y validada en laboratorio | Sí |
+| U09.3 | Construida y validada en laboratorio | Sí |
+| U09.4 | Construida y validada en laboratorio | Sí |
+| U09.5 | Construida y validada en laboratorio | Sí |
+| U09.6 | Parcialmente construida | Sí, tramo parcial |
+| U10.1 | Parcialmente construida | Sí, tramo parcial |
+| U10.2 | Construida y validada en laboratorio | Sí |
+| U10.3 | Parcialmente construida | Sí, tramo parcial |
+| U10.4 | Parcialmente construida | Sí, tramo parcial |
+| U10.5 | Parcialmente construida | Sí, tramo parcial |
+| U10.6 | Parcialmente construida | Sí, tramo parcial |
+| U11.1 | Construida y validada en laboratorio | Sí |
+| U11.2 | Construida y validada en laboratorio | Sí |
+| U11.3 | Construida y validada en laboratorio | Sí |
+| U11.4 | Construida y validada en laboratorio | Sí |
+| U11.5 | Construida y validada en laboratorio | Sí |
+| U11.6 | Construida y validada en laboratorio | Sí |
+| U11.7 | Construida y validada en laboratorio | Sí |
+| U12.1 | Construida y validada en laboratorio | Sí |
+| U12.2 | Construida y validada en laboratorio | Sí |
+| U12.3 | Construida y validada en laboratorio | Sí |
+| U12.4 | Construida y validada en laboratorio | Sí |
+| U12.5 | Construida y validada en laboratorio | Sí |
+| U12.6 | Parcialmente construida | Sí, tramo parcial |
+| U13.1 | Parcialmente construida | Sí, tramo parcial |
+| U13.2 | Construida y validada en laboratorio | Sí |
+| U13.3 | Construida y validada en laboratorio | Sí |
+| U13.4 | Construida y validada en laboratorio | Sí |
+| U13.5 | Construida y validada en laboratorio | Sí |
+| U13.6 | Parcialmente construida | Sí, tramo parcial |
+| U14.1 | Construida y validada en laboratorio | Sí |
+| U14.2 | Construida y validada en laboratorio | Sí |
+| U14.3 | Construida y validada en laboratorio | Sí |
+| U14.4 | Construida y validada en laboratorio | Sí |
+| U15.1 | Parcialmente construida | Sí, tramo parcial |
+| U15.2 | Construida y validada en laboratorio | Sí |
+| U15.3 | Parcialmente construida | Sí, tramo parcial |
+| U15.4 | Pendiente | No |
+| U15.5 | Construida y validada en laboratorio | Sí |
