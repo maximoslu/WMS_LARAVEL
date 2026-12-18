@@ -7843,3 +7843,7 @@ MySQL focal amplio 28/831, con una aserción de orden repetida tras corregirla. 
 ## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
 
 Administración / TRABAJO. Rama `codex/ubika-u09-facturacion-hilo2`, código `af77d85` sobre base Hilo 3 `70b793c`. Catálogo, tarifas versionadas, actividad conciliada por origen, extras documentados, revisión, cierre y CSV. Atlas 3PL ficticio, 34 operaciones, 30 días y 139,49 €. SQLite focal 2/68, MySQL 3/80, carrera 1/5, Laravel 1.253/10.901, Chrome, Vite 81, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Tramo U09.1–U09.4 y CSV de U09.5, con ajustes, tareas de extras y emisión fiscal pendientes. Publicación de laboratorio. Desde CASA, DEC-001/002/003 y recuperación en worktree limpio para el cotejo conjunto de Hilo 3.
+
+## 18/12/2026 06:40 Madrid · U09 · Ajustes, portal y conciliación · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-u09-facturacion-hilo2` desde `91c6955`. Atlas 34/30/139,49 € en ambos motores. Tareas de extras en el motor operativo, corrección auditada, liquidación consolidada, CSV, simulador, estimador y PDF externo conciliado y compartido. Código `6571e75`, vistas `5c867b8`. Laravel 1.269/11.402 con una omisión prevista, foco 4/134 por motor, carrera MySQL 1/5, Chrome, Vite 82, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Sin integración en main, despliegue ni emisión fiscal. Sigue pendiente acreditar el emisor externo de MAXIMO. DEC-001/002/003. Desde CASA, recuperar la rama en worktree limpio y cotejar el delta desde `91c6955`.
