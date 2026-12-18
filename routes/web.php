@@ -54,6 +54,7 @@ use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PdaInventoryCountController;
 use App\Http\Controllers\PdaPickingReplenishmentController;
+use App\Http\Controllers\PickingExceptionsController;
 use App\Http\Controllers\PickingReplenishmentController;
 use App\Http\Controllers\PilotRetirementController;
 use App\Http\Controllers\PortalCaseController;
@@ -229,6 +230,7 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->prefix('gesti
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/preparacion-guiada')->name('picking.')->group(function (): void {
         Route::get('/', [GuidedPickingController::class, 'index'])->name('index');
+        Route::get('/excepciones', PickingExceptionsController::class)->name('exceptions.index');
         Route::post('/', [GuidedPickingController::class, 'store'])->name('store');
         Route::post('/oleadas', [GuidedPickingController::class, 'createWave'])->name('waves.store');
         Route::get('/oleadas/{wave}/etiquetas', [GuidedPickingController::class, 'waveLabels'])->whereNumber('wave')->name('waves.labels');
