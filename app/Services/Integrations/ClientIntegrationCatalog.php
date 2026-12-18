@@ -29,7 +29,7 @@ final class ClientIntegrationCatalog
         abort_unless(IntegrationLabEnabled::enabled(), 404);
 
         return IntegrationConnection::query()->where('client_id', $authorizedClientId)
-            ->withCount('variants')->orderBy('name')->orderBy('id')->get()->map(fn (IntegrationConnection $connection): array => [
+            ->with(['client', 'actor.role'])->withCount('variants')->orderBy('name')->orderBy('id')->get()->map(fn (IntegrationConnection $connection): array => [
                 'id' => $connection->id,
                 'name' => $connection->name,
                 'provider' => $connection->provider,
@@ -44,6 +44,9 @@ final class ClientIntegrationCatalog
                 'last_synced_at' => $connection->last_synced_at?->toISOString(),
                 'expires_at' => $connection->expires_at->toISOString(),
                 'revoked' => $connection->revoked_at !== null,
+                'availability' => match ($connection->availability()) {
+                    'active' => 'active', 'expired' => 'expired', 'revoked' => 'revoked', default => 'unavailable',
+                },
             ])->all();
     }
 

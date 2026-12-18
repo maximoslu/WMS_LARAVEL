@@ -11,6 +11,8 @@ use App\Models\IntegrationOperation;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\ReturnCase;
+use App\Models\Warehouse;
+use App\Services\Integrations\IntegrationDomainRequests;
 use App\Services\Integrations\IntegrationQueue;
 use App\Services\Integrations\IntegrationStock;
 use App\Support\WmsLineType;
@@ -88,6 +90,65 @@ final class IntegrationApiController extends Controller
         );
 
         return $this->queued($operation);
+    }
+
+    public function warehouses(Request $request, IntegrationDomainRequests $domain): JsonResponse
+    {
+        $scope = $domain->warehouses($this->connection($request))->select(['id', 'code', 'name']);
+
+        return $this->page($request, $scope, fn (Warehouse $warehouse): array => $warehouse->only(['id', 'code', 'name']));
+    }
+
+    public function returnOptions(Request $request, int $dispatch, IntegrationDomainRequests $domain): JsonResponse
+    {
+        $filter = $request->validate(['after_id' => ['sometimes', 'integer', 'min:0'], 'limit' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+
+        return response()->json($domain->returnOptions($this->connection($request), $dispatch, (int) ($filter['after_id'] ?? 0), (int) ($filter['limit'] ?? 50)));
+    }
+
+    public function submitReceiptNotice(Request $request, IntegrationQueue $queue): JsonResponse
+    {
+        $data = $request->validate([
+            'client_id' => ['missing'],
+            'external_id' => ['required', 'string', self::IDENTIFIER],
+            'warehouse_id' => ['required', 'integer', 'min:1'],
+            'expected_on' => ['nullable', 'date_format:Y-m-d'],
+            'lines' => ['required', 'array', 'list', 'min:1', 'max:100'],
+            'lines.*' => ['required', 'array:item_id,expected_units'],
+            'lines.*.item_id' => ['required', 'integer', 'min:1', 'distinct'],
+            'lines.*.expected_units' => ['required', 'integer', 'min:1', 'max:2147483647'],
+        ]);
+        $lines = collect($data['lines'])->map(fn (array $line): array => [
+            'item_id' => (int) $line['item_id'], 'expected_units' => (int) $line['expected_units'],
+        ])->sortBy('item_id')->values()->all();
+
+        return $this->queued($queue->enqueue(
+            $this->connection($request), IntegrationOperation::RECEIPT_NOTICE, $this->key($request), strtolower($data['external_id']),
+            ['warehouse_id' => (int) $data['warehouse_id'], 'expected_on' => $data['expected_on'] ?? null, 'lines' => $lines],
+        ));
+    }
+
+    public function submitReturnRequest(Request $request, IntegrationQueue $queue): JsonResponse
+    {
+        $data = $request->validate([
+            'client_id' => ['missing'],
+            'external_id' => ['required', 'string', self::IDENTIFIER],
+            'warehouse_id' => ['required', 'integer', 'min:1'],
+            'dispatch_id' => ['required', 'integer', 'min:1'],
+            'reason' => ['required', 'string', 'max:1000'],
+            'lines' => ['required', 'array', 'list', 'min:1', 'max:100'],
+            'lines.*' => ['required', 'array:movement_id,quantity'],
+            'lines.*.movement_id' => ['required', 'integer', 'min:1', 'distinct'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
+        ]);
+        $lines = collect($data['lines'])->map(fn (array $line): array => [
+            'movement_id' => (int) $line['movement_id'], 'quantity' => (int) $line['quantity'],
+        ])->sortBy('movement_id')->values()->all();
+
+        return $this->queued($queue->enqueue(
+            $this->connection($request), IntegrationOperation::RETURN_REQUEST, $this->key($request), strtolower($data['external_id']),
+            ['warehouse_id' => (int) $data['warehouse_id'], 'dispatch_id' => (int) $data['dispatch_id'], 'reason' => $data['reason'], 'lines' => $lines],
+        ));
     }
 
     public function shipments(Request $request): JsonResponse

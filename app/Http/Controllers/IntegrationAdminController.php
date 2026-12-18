@@ -29,7 +29,9 @@ final class IntegrationAdminController extends Controller
         'transport.write' => 'Simular transporte',
         'buyer.grants' => 'Emitir acceso de comprador por pedido',
         'receipts.read' => 'Consultar entradas',
+        'receipts.write' => 'Registrar avisos de entrada',
         'returns.read' => 'Consultar devoluciones',
+        'returns.write' => 'Registrar solicitudes de devolución',
         'changes.read' => 'Consultar cambios incrementales',
         'shop.manage' => 'Gestionar tienda de laboratorio',
         'connections.read' => 'Consultar, por cliente, el catálogo de conexiones',
@@ -52,7 +54,7 @@ final class IntegrationAdminController extends Controller
             ->latest('id')->paginate(25)->withQueryString();
 
         return view('integrations.index', [
-            'connections' => $connections->with('client')->orderBy('name')->get(),
+            'connections' => $connections->with(['client', 'actor.role'])->orderBy('name')->get(),
             'clients' => Client::query()->where('active', true)
                 ->when($request->user()->client_id, fn (Builder $query, int $id) => $query->whereKey($id))->orderBy('name')->get(),
             'selected' => $selected, 'counts' => $counts, 'operations' => $operations,

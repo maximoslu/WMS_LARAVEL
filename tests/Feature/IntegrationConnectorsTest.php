@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
+use App\Models\InboundNotice;
 use App\Models\IntegrationCarrierLabel;
 use App\Models\IntegrationConnection;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\ReturnCase;
@@ -20,7 +22,9 @@ use App\Services\Integrations\IntegrationReconciliation;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Tests\Support\ReturnFixture;
 use Tests\TestCase;
 
 class IntegrationConnectorsTest extends TestCase
@@ -164,6 +168,130 @@ class IntegrationConnectorsTest extends TestCase
         $this->assertNotSame($tracking, $returnTracking);
         $this->assertSame(2, IntegrationCarrierLabel::query()->count());
         $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_enterprise_receipt_notices_and_return_requests_are_scoped_idempotent_and_do_not_apply_stock(): void
+    {
+        $fixture = ReturnFixture::make();
+        $this->client = $fixture['client'];
+        $this->actor = $fixture['admin'];
+        [$connection, $headers] = $this->connection(['receipts.write', 'returns.write', 'returns.read']);
+        [, $reader] = $this->connection(['receipts.read', 'returns.read']);
+        $otherClient = Client::factory()->create();
+        [, $foreign] = $this->connection(['receipts.write', 'returns.write'], client: $otherClient);
+
+        $queue = app(IntegrationQueue::class);
+        $receipt = [
+            'external_id' => 'ASN-001', 'warehouse_id' => $fixture['warehouse']->id, 'expected_on' => '2027-01-03',
+            'lines' => [['item_id' => $fixture['item']->id, 'expected_units' => 12]],
+        ];
+        $this->postJson('/api/v1/receipts', $receipt, $reader)->assertForbidden();
+        $this->postJson('/api/v1/receipts', $receipt + ['client_id' => $otherClient->id], $headers)->assertUnprocessable();
+        $noticeOperation = $this->postJson('/api/v1/receipts', $receipt, $headers)->assertAccepted()->json('id');
+        $this->postJson('/api/v1/receipts', $receipt, $headers)->assertAccepted()->assertJsonPath('id', $noticeOperation);
+        $this->postJson('/api/v1/receipts', [...$receipt, 'expected_on' => '2027-01-04'], $headers)->assertConflict();
+        $this->getJson('/api/v1/operations/'.$noticeOperation, $foreign)->assertNotFound();
+
+        $outside = Warehouse::factory()->for($this->client)->create(['active' => true]);
+        $this->getJson('/api/v1/warehouses', $reader)->assertForbidden();
+        $this->getJson('/api/v1/warehouses', $headers)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $fixture['warehouse']->id);
+        $this->getJson('/api/v1/warehouses', $foreign)->assertOk()->assertJsonCount(0, 'data');
+        $wrongWarehouse = $this->postJson('/api/v1/receipts', [...$receipt, 'warehouse_id' => $outside->id, 'external_id' => 'ASN-002'],
+            [...$headers, 'Idempotency-Key' => 'asn-outside'])->assertAccepted()->json('id');
+        $this->assertSame(2, $queue->work(10, $connection->id));
+        $notice = InboundNotice::query()->sole();
+        $this->assertSame($this->client->id, $notice->client_id);
+        $this->assertSame(12, $notice->lines()->sole()->expected_units);
+        $this->postJson('/api/v1/receipts', $receipt, $headers)->assertOk()
+            ->assertJsonPath('result.notice_reference', $notice->referenceCode());
+        $this->getJson('/api/v1/operations/'.$wrongWarehouse, $headers)->assertOk()
+            ->assertJsonPath('status', 'failed')->assertJsonPath('error', 'scope_unavailable');
+
+        $options = '/api/v1/shipments/'.$fixture['dispatch']->id.'/return-options';
+        $this->getJson($options, $headers)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.movement_id', $fixture['original']->id)->assertJsonPath('data.0.requestable_units', 8);
+        $this->getJson($options, $foreign)->assertNotFound();
+        $this->getJson($options, $reader)->assertForbidden();
+
+        $returned = [
+            'external_id' => 'RMA-001', 'warehouse_id' => $fixture['warehouse']->id, 'dispatch_id' => $fixture['dispatch']->id,
+            'reason' => 'Parte ficticio de devolución', 'lines' => [['movement_id' => $fixture['original']->id, 'quantity' => 3]],
+        ];
+        $returnOperation = $this->postJson('/api/v1/returns', $returned, $headers)->assertAccepted()->json('id');
+        $this->postJson('/api/v1/returns', [...$returned, 'reason' => 'Otro motivo'], $headers)->assertConflict();
+        $this->assertSame(1, $queue->work(10, $connection->id));
+        $case = ReturnCase::query()->sole();
+        $this->assertSame('requested', $case->state);
+        $this->assertNull($case->authorized_at);
+        $this->assertSame(3, $case->lines()->sole()->expected_units);
+        $this->postJson('/api/v1/returns', $returned, $headers)->assertOk()->assertJsonPath('id', $returnOperation)
+            ->assertJsonPath('result.return_reference', $case->public_id);
+        $this->getJson('/api/v1/returns', $reader)->assertOk()->assertJsonPath('data.0.reference', $case->public_id);
+        $this->getJson($options, $headers)->assertOk()->assertJsonPath('data.0.requestable_units', 5);
+
+        $excess = $this->postJson('/api/v1/returns', [...$returned, 'external_id' => 'RMA-002',
+            'lines' => [['movement_id' => $fixture['original']->id, 'quantity' => 6]]],
+            [...$headers, 'Idempotency-Key' => 'rma-excess'])->assertAccepted()->json('id');
+        $this->assertSame(1, $queue->work(10, $connection->id));
+        $this->getJson('/api/v1/operations/'.$excess, $headers)->assertOk()->assertJsonPath('error', 'invalid_return_request');
+        $this->assertDatabaseCount('return_cases', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertSame(1, InventoryMovement::query()->count());
+        $this->assertSame(4, $fixture['stock']->fresh()->quantity_units);
+
+        $this->postJson('/api/v1/receipts', [...$receipt, 'external_id' => 'ASN-003'],
+            [...$headers, 'Idempotency-Key' => 'asn-revoked'])->assertAccepted();
+        $connection->update(['revoked_at' => now()]);
+        $this->assertSame(1, $queue->work(10, $connection->id));
+        $this->assertDatabaseHas('integration_operations', ['external_id' => 'asn-003', 'last_error' => 'connection_unavailable']);
+        $this->assertDatabaseCount('inbound_notices', 1);
+        $this->postJson('/api/v1/returns', $returned, $headers)->assertUnauthorized();
+
+        config(['integrations.lab_enabled' => false]);
+        $this->postJson('/api/v1/receipts', $receipt, $headers)->assertNotFound();
+    }
+
+    public function test_portal_shows_connection_availability_without_disclosing_the_issuer_or_expanding_permissions(): void
+    {
+        $this->withoutVite();
+        config(['wms.portal_extensions.integrations.enabled' => true]);
+        [$shop] = $this->connection(['shop.manage'], provider: 'shop_lab');
+        $customerRole = Role::query()->where('slug', Role::CLIENTE)->firstOrFail();
+        $holder = User::factory()->withRole($customerRole)->for($this->client)->create();
+        $delegate = User::factory()->withRole($customerRole)->for($this->client)->create(['portal_permissions' => ['integrations']]);
+        $other = User::factory()->withRole($customerRole)->for(Client::factory())->create();
+        $detail = route('client-portal.integrations.show', $shop);
+        $update = route('client-portal.integrations.update', $shop);
+
+        $this->actingAs($holder)->get($detail)->assertOk()->assertSee('Guardar preferencias');
+        $this->actingAs($delegate)->get($detail)->assertOk()->assertDontSee('Guardar preferencias');
+        $this->put($update, ['store_name' => 'Cambio delegado', 'sync_enabled' => true])->assertForbidden();
+        $this->actingAs($other)->get($detail)->assertNotFound();
+
+        $shop->update(['expires_at' => now()->subSecond()]);
+        $this->actingAs($holder)->get($detail)->assertOk()->assertSee('Caducada')->assertDontSee('Guardar preferencias');
+        $shop->update(['expires_at' => now()->addDay()]);
+        $this->actor->update(['active' => false]);
+        $this->get($detail)->assertOk()->assertSee('No disponible')
+            ->assertDontSee('Emisor sin acceso')->assertDontSee('Guardar preferencias');
+        $this->put($update, ['store_name' => 'Cambio titular', 'sync_enabled' => false])->assertConflict();
+    }
+
+    public function test_documented_api_methods_match_the_versioned_routes(): void
+    {
+        $spec = json_decode(file_get_contents(base_path('docs/research/UBIKA_U10_API_V1.openapi.json')), true, flags: JSON_THROW_ON_ERROR);
+        $documented = collect($spec['paths'])->flatMap(fn (array $operations, string $path) => array_map(
+            fn (string $method): string => strtoupper($method).' '.$path,
+            array_keys($operations),
+        ))->sort()->values()->all();
+        $registered = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/'))
+            ->flatMap(fn ($route) => array_map(
+                fn (string $method): string => $method.' '.Str::after($route->uri(), 'api/v1'),
+                array_diff($route->methods(), ['HEAD']),
+            ))->sort()->values()->all();
+
+        $this->assertSame($registered, $documented);
     }
 
     private function connection(array $scopes, string $provider = 'erp_lab', bool $failure = false, ?Client $client = null): array

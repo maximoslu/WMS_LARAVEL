@@ -5,7 +5,11 @@
 @section('integration-content')
     @php
         $states = ['pending' => 'Pendientes', 'succeeded' => 'Procesadas', 'failed' => 'Fallidas'];
-        $kinds = ['order' => 'Pedido externo', 'webhook' => 'Evento firmado', 'transport_label' => 'Etiqueta simulada', 'transport_cancel' => 'Anulación simulada', 'transport_return' => 'Etiqueta de devolución', 'shop_change' => 'Cambio de tienda', 'shop_cancel' => 'Anulación de tienda'];
+        $connectionStates = [
+            'active' => 'Disponible', 'revoked' => 'Revocada', 'expired' => 'Caducada',
+            'client_inactive' => 'Cliente inactivo', 'issuer_unavailable' => 'Emisor sin acceso',
+        ];
+        $kinds = ['receipt_notice' => 'Aviso de entrada', 'return_request' => 'Solicitud de devolución', 'order' => 'Pedido externo', 'webhook' => 'Evento firmado', 'transport_label' => 'Etiqueta simulada', 'transport_cancel' => 'Anulación simulada', 'transport_return' => 'Etiqueta de devolución', 'shop_change' => 'Cambio de tienda', 'shop_cancel' => 'Anulación de tienda'];
         $errorLabels = [
             'connector_timeout' => 'Tiempo de espera simulado', 'temporary_error' => 'Fallo temporal de proceso',
             'invalid_order_lines' => 'Líneas rechazadas por el WMS', 'shipment_unavailable' => 'Expedición no disponible',
@@ -14,6 +18,9 @@
             'revision_outdated' => 'Revisión de tienda obsoleta', 'return_unavailable' => 'Devolución no autorizada',
             'label_on_other_connection' => 'Etiqueta de otra conexión', 'label_cancelled' => 'Etiqueta anulada',
             'label_unavailable' => 'Etiqueta no disponible', 'shipment_already_sent' => 'La expedición ya se ha enviado',
+            'scope_unavailable' => 'Cliente, nave o expedición fuera del ámbito vigente',
+            'invalid_receipt_notice' => 'Aviso rechazado por las reglas de entrada',
+            'invalid_return_request' => 'Solicitud rechazada por las reglas de devolución',
         ];
     @endphp
     <section class="manifest-card">
@@ -52,6 +59,10 @@
                                     {{ $errorLabels[$operation->last_error] ?? $operation->last_error }}
                                 @elseif (isset($operation->result['reference']))
                                     <a href="{{ route('merchandise-requests.show', $operation->order_id) }}">{{ $operation->result['reference'] }}</a>
+                                @elseif (isset($operation->result['notice_reference']))
+                                    {{ $operation->result['notice_reference'] }}
+                                @elseif (isset($operation->result['return_reference']))
+                                    {{ $operation->result['return_reference'] }}
                                 @elseif (isset($operation->result['tracking']))
                                     {{ $operation->result['tracking'] }}
                                 @elseif (isset($operation->result['http_status']))
@@ -82,12 +93,15 @@
             <h2>Conexiones</h2>
             <div class="manifest-table-wrap">
                 <table class="manifest-table">
-                    <thead><tr><th>Conexión</th><th>Caducidad o revocación</th><th>Acción</th></tr></thead>
+                    <thead><tr><th>Conexión</th><th>Disponibilidad y caducidad</th><th>Acción</th></tr></thead>
                     <tbody>
                         @forelse ($connections as $connection)
                             <tr>
                                 <td><strong>{{ $connection->name }}</strong><br>{{ $connection->client->name }}<br>{{ $providers[$connection->provider]['name'] }} @if($connection->store_code) · {{ $connection->store_code }} @endif<br>{{ collect($connection->scopes)->map(fn ($scope) => $permissions[$scope])->join(' · ') }}</td>
-                                <td>{{ $connection->revoked_at ? 'Revocada · '.$connection->revoked_at->format('d/m/Y') : $connection->expires_at->format('d/m/Y') }}</td>
+                                <td>
+                                    {{ $connectionStates[$connection->availability()] }}
+                                    <br>{{ ($connection->revoked_at ?? $connection->expires_at)->timezone('Europe/Madrid')->format('d/m/Y H:i') }}
+                                </td>
                                 <td>
                                     @unless ($connection->revoked_at)
                                         <form method="POST" action="{{ route('integration-admin.revoke', $connection) }}">

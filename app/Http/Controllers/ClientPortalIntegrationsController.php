@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Services\Integrations\ClientIntegrationCatalog;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,8 +25,8 @@ final class ClientPortalIntegrationsController extends Controller
         return view('client.portal.integrations.show', [
             'connection' => $store,
             'orders' => $catalog->orderSync($actor->client_id, $connection),
-            'canConfigure' => $actor->portal_permissions === null && $store['provider'] === 'shop_lab' && ! $store['revoked']
-                && CarbonImmutable::parse($store['expires_at'])->isFuture(),
+            'canConfigure' => $actor->portal_permissions === null && $store['provider'] === 'shop_lab'
+                && $store['availability'] === 'active',
         ]);
     }
 

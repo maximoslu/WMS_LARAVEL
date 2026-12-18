@@ -10,7 +10,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware([IntegrationLabEnabled::class, 'throttle:120,1'])->group(function (): void {
     Route::get('/receipts', [IntegrationCatalogController::class, 'receipts'])->middleware(AuthenticateIntegration::class.':receipts.read');
+    Route::post('/receipts', [IntegrationApiController::class, 'submitReceiptNotice'])->middleware(AuthenticateIntegration::class.':receipts.write');
     Route::get('/returns', [IntegrationCatalogController::class, 'returns'])->middleware(AuthenticateIntegration::class.':returns.read');
+    Route::post('/returns', [IntegrationApiController::class, 'submitReturnRequest'])->middleware(AuthenticateIntegration::class.':returns.write');
+    Route::get('/warehouses', [IntegrationApiController::class, 'warehouses'])->middleware(AuthenticateIntegration::class.':receipts.write,returns.write');
+    Route::get('/shipments/{dispatch}/return-options', [IntegrationApiController::class, 'returnOptions'])
+        ->whereNumber('dispatch')->middleware(AuthenticateIntegration::class.':returns.write');
     Route::get('/changes', [IntegrationCatalogController::class, 'changes'])->middleware(AuthenticateIntegration::class.':changes.read');
     Route::get('/connections', [IntegrationCatalogController::class, 'connections'])->middleware(AuthenticateIntegration::class.':connections.read');
     Route::prefix('shop')->middleware(AuthenticateIntegration::class.':shop.manage')->controller(IntegrationShopController::class)->group(function (): void {
@@ -46,6 +51,6 @@ Route::prefix('v1')->middleware([IntegrationLabEnabled::class, 'throttle:120,1']
     Route::get('/shipments/{dispatch}/lab-tracking', [IntegrationApiController::class, 'tracking'])
         ->whereNumber('dispatch')->middleware(AuthenticateIntegration::class.':transport.write');
     Route::get('/operations/{operation}', [IntegrationApiController::class, 'operation'])
-        ->whereNumber('operation')->middleware(AuthenticateIntegration::class.':orders.write,transport.write,webhooks.read');
+        ->whereNumber('operation')->middleware(AuthenticateIntegration::class.':orders.write,transport.write,webhooks.read,receipts.write,returns.write');
     Route::get('/lab-events', [IntegrationApiController::class, 'events'])->middleware(AuthenticateIntegration::class.':webhooks.read');
 });
