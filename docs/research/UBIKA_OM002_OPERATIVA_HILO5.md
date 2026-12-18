@@ -83,9 +83,11 @@ $pruebas = @(
     'tests/Feature/CapacityPlanningTest.php'
     'tests/Feature/PackingStationTest.php'
 )
-php vendor/bin/phpunit @pruebas --display-skipped
-node --test tests/Unit/js/*.test.js
 npm run build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+php vendor/bin/phpunit @pruebas --display-skipped
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+node --test tests/Unit/js/*.test.js
 ```
 
 **Estado al cierre.** El piloto de U15.4 queda preparado y sin firma. La toma de jornadas, las tolerancias operativas y la validación del ajuste de U13.6 quedan abiertas. Main GitHub `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6`. Forge `86145444` según el cotejo directo de Hilo Maestro. La lectura propia se omitió por falta de un vínculo estable al perfil Chrome autorizado. CASA no es accesible en esta sesión. El laboratorio y sus artefactos ignorados quedan locales a TRABAJO. [Despliegue cotejado por Hilo Maestro](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86145444)
