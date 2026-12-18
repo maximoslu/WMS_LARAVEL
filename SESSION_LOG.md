@@ -7977,3 +7977,8 @@ Administración / TRABAJO. Orden direccion/om002 a9185e9, leída con Chrome Admi
 ## 18/12/2026 · Hilo Maestro · Cierre OM-002
 
 Administración / TRABAJO. Séptimo corte desde 89d27e3, con los cinco deltas en 2a39e17. Cross-docking preserva las reservas de recepciones, admite picos y series de origen comprobable, rechaza ambigüedad y ajusta la proyección a packing. Pruebas SQLite 1.353/13.300, una omisión, foco MySQL 54/1.581, JavaScript 44, Vite 89, Pint y diff conformes. Sin migraciones nuevas o revisadas. U00 sintética verificó exportación y restauración con SQL y archivos, sin datos reales. U11.4 validada en laboratorio. Maestro 29 formales, 47 laboratorio, 14 parciales y 1 pendiente. 90/91 integradas. Chrome Administración / Trabajo confirmado por Jorge; main 997556d, Forge 86145444 cotejados directamente al cierre. DEC-001/002/003 para recuperar el mismo corte en CASA sin mover su principal. Producción espera respaldo/recuperación U00 reales, aceptación y autorización de promoción. Expediente docs/research/UBIKA_HILO_MAESTRO_OM002.md.
+
+
+## 18/12/2026 18:15 Madrid · OM-003 · Punto de control Hilo Maestro
+
+Administración / TRABAJO. Orden direccion/om003 9f2d03e, Chrome Administración (distintivo Trabajo). Octavo corte desde 2fe438e. Cinco turnos registrados. P0: Forge 86145444 / main 997556d, PHP 8.4.28 CLI/FPM y APT candidato 8.4.29 confirmados en lectura. Node 22.22.3 fuera del aviso CVE-2026-143945. Jorge avisado. Ventana de parche y respaldo sujetos a autorización y separados de promoción WMS. Worktree aislado, CASA no verificable. Expediente docs/research/UBIKA_HILO_MAESTRO_OM003.md.
