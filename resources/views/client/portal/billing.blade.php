@@ -7,24 +7,24 @@
 @php
     use App\Services\DailyOperations\BillingAmounts;
 @endphp
-<div class="wms-list-page">
-    <section class="surface-card compact-card">
-        <a href="{{ route('dashboard') }}">← Mi portal</a>
+<div class="client-portal">
+    <a class="portal-row-action" href="{{ route('dashboard') }}">← Mi portal</a>
+    <section class="portal-panel">
         <h1>Facturación logística</h1>
         @if ($errors->any())<ul role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
     </section>
-    <section class="surface-card compact-card">
-        <h2>Facturas compartidas</h2>
+    <section class="portal-panel">
+        <header class="portal-panel-head"><h2>Facturas compartidas</h2></header>
         @forelse($invoices as $invoice)
-            <p><a href="{{ route('client-portal.billing.pdf', $invoice['public_id']) }}">{{ $invoice['series'] }}/{{ $invoice['number'] }} · Descargar PDF</a>
+            <p><a class="portal-row-action" href="{{ route('client-portal.billing.pdf', $invoice['public_id']) }}">{{ $invoice['series'] }}/{{ $invoice['number'] }} · Descargar PDF</a>
                 · {{ $invoice['issued_on'] }} · {{ BillingAmounts::format($invoice['total_cents'], 2) }} €
                 @if($invoice['rectifies']) · Rectifica {{ $invoice['rectifies'] }} @endif</p>
         @empty <p>Aún no hay facturas compartidas.</p> @endforelse
     </section>
-    <section class="surface-card compact-card">
-        <h2>Liquidaciones compartidas</h2>
+    <section class="portal-panel">
+        <header class="portal-panel-head"><h2>Liquidaciones compartidas</h2></header>
         @forelse($liquidations as $period)
-            <p><a href="{{ route('client-portal.billing.liquidation', $period['month']) }}">{{ $period['month'] }}</a> · {{ BillingAmounts::format($period['total_cents'], 2) }} €</p>
+            <p><a class="portal-row-action" href="{{ route('client-portal.billing.liquidation', $period['month']) }}">{{ $period['month'] }}</a> · {{ BillingAmounts::format($period['total_cents'], 2) }} €</p>
         @empty <p>Aún no hay preliquidaciones compartidas.</p> @endforelse
         @if ($selected)
             <h3>Actividad de {{ $selected['month'] }}</h3>
@@ -40,32 +40,32 @@
         @endif
     </section>
     @if($services !== [])
-        <section class="surface-card compact-card">
-            <h2>Estimador de costes</h2>
+        <section class="portal-panel">
+            <header class="portal-panel-head"><h2>Estimador de costes</h2></header>
             <p>Calcula un escenario con las tarifas vigentes en la fecha elegida.</p>
-            <form method="post" action="{{ route('client-portal.billing.estimate') }}">
+            <form method="post" class="portal-form" action="{{ route('client-portal.billing.estimate') }}">
                 @csrf
-                <label>Fecha <input type="date" name="date" value="{{ old('date', $quote['date'] ?? today()->toDateString()) }}" required></label>
+                <label>Fecha <input class="auth-input" type="date" name="date" value="{{ old('date', $quote['date'] ?? today()->toDateString()) }}" required></label>
                 @foreach(range(0, 3) as $index)
-                    <fieldset style="border:0;padding:.5rem 0;display:flex;flex-wrap:wrap;gap:.6rem">
+                    <fieldset style="border:0;padding:.5rem 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:.6rem">
                         <legend>Servicio {{ $index + 1 }}</legend>
-                        <label>Servicio <select name="items[{{ $index }}][service_code]" @required($index === 0)>
+                        <label>Servicio <select class="auth-input" name="items[{{ $index }}][service_code]" @required($index === 0)>
                             <option value="">Seleccionar</option>
                             @foreach($services as $service)<option value="{{ $service['code'] }}" @selected(old('items.'.$index.'.service_code', $quote['rows'][$index]['service_code'] ?? '') === $service['code'])>{{ $service['name'] }}</option>@endforeach
                         </select></label>
-                        <label>Unidad <select name="items[{{ $index }}][unit]">@foreach($units as $id => $label)
+                        <label>Unidad <select class="auth-input" name="items[{{ $index }}][unit]">@foreach($units as $id => $label)
                             <option value="{{ $id }}" @selected(old('items.'.$index.'.unit', $quote['rows'][$index]['unit'] ?? '') === $id)>{{ $label }}</option>
                         @endforeach</select></label>
-                        <label>Cantidad <input name="items[{{ $index }}][quantity]" maxlength="12" inputmode="decimal" @required($index === 0)
+                        <label>Cantidad <input class="auth-input" name="items[{{ $index }}][quantity]" maxlength="12" inputmode="decimal" @required($index === 0)
                             value="{{ old('items.'.$index.'.quantity', isset($quote['rows'][$index]) ? BillingAmounts::format($quote['rows'][$index]['quantity_milli'], 3) : '') }}"></label>
                     </fieldset>
                 @endforeach
-                <button class="button-primary">Estimar coste</button>
+                <div class="portal-form-actions"><button class="portal-button">Estimar coste</button></div>
             </form>
         </section>
     @endif
     @if($quote)
-        <section class="surface-card compact-card" aria-label="Resultado de la estimación">
+        <section class="portal-panel" aria-label="Resultado de la estimación">
                 <ul role="status">@foreach($quote['rows'] as $row)
                     <li>{{ collect($services)->firstWhere('code', $row['service_code'])['name'] ?? $row['service_code'] }} ·
                         {{ $row['issue'] ?? BillingAmounts::format((int) $row['cents'], 2).' €' }}</li>

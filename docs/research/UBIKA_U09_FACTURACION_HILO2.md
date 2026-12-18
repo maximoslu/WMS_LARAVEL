@@ -53,6 +53,29 @@ Relevo. DEC-001, identifica CASA o TRABAJO, coteja cambios, remoto, rama, HEAD, 
 
 ## Cruce del 18/12/2026 · Hilo 2
 
-DEC-001. TRABAJO, worktree de U09 con origen en C:/DEV/WMS_LARAVEL_PORTATIL/.git. Hilo 3 confirmó 91c69555ae579383c8bed78e35fabb125dfacd74. La fusión conservó ambas entradas de SESSION_LOG.md y memoria. El nuevo parámetro de operario de GuidedPicking::confirm exigió adecuar el fixture, sin cambios de cantidades ni tarifas. Atlas SQLite 2/68, 34 operaciones, 30 días y 139,49 €. MySQL en comprobación independiente. Main 5f85a0a y Forge último acreditado 85939083. Consulta HTTP directa redirigida a autenticación.
+DEC-001. TRABAJO, worktree de U09 con origen en C:/DEV/WMS_LARAVEL_PORTATIL/.git. Hilo 3 confirmó 91c69555ae579383c8bed78e35fabb125dfacd74. La fusión conservó ambas entradas de SESSION_LOG.md y memoria. El nuevo parámetro de operario de GuidedPicking::confirm exigió adecuar el fixture, sin cambios de cantidades ni tarifas. Atlas SQLite y MySQL 2/68 por motor, 34 operaciones, 30 días y 139,49 €. Main 5f85a0a y Forge 85939083 cotejados directamente en la vista de despliegues.
 
 DEC-002. Se publica primero el [contrato para Hilo 6](UBIKA_U09_CONTRATO_PORTAL.md). Siguiente acción, implementar ajustes, tareas de extras y conciliación externa de laboratorio, probar el visor y estimador multicliente y registrar resultados. DEC-003. Rama propia y laboratorio. Se conserva el programa externo como emisor fiscal.
+
+## Alcance del cierre del 18/12/2026
+
+| Tarea | Evidencia y decisión |
+| --- | --- |
+| U09.1 | Recepción confirmada, medición diaria de almacenaje, comprobante por tanda de preparación y salida efectiva. Un cargo por origen, con unidades alternativas acreditadas y extras explícitos. |
+| U09.2 | Alta del parte sobre una tarea operativa de cliente y nave, asignación/confirmación/cierre por el circuito existente y revisión de Administración de la cantidad o tiempo y su evidencia. Se conserva el extra manual y el enlace voluntario a Operaciones diarias. Hilo 1 confirmó que U11 carece de un parte facturable definido y que sus movimientos internos no se deben cobrar por inferencia. |
+| U09.3 | Tarifas por cliente y servicio, versión por fecha, mínimo, incremento, recargo y céntimo exacto. Almacenaje medido por palés de apertura más entradas del día, reutilizando la medida histórica. Máximo o media requieren una regla contractual distinta. |
+| U09.4 | Conciliación mensual, incidencias, reintentos, corrección o anulación de extras en borrador y ajuste posterior por diferencia con tarifa histórica. El ajuste conserva el cargo original y exige la última cuantía conciliada. |
+| U09.5 | CSV de revisión, simulador de Administración y estimador de portal. El cliente consulta las liquidaciones y documentos compartidos. El permiso delegado `billing` queda pactado con Hilo 6 para su registro de rutas. La bandera `WMS_CLIENT_BILLING_ENABLED` está deshabilitada por omisión. |
+| U09.6 | Conciliación en laboratorio con una factura ya emitida por un emisor ficticio. Se cotejan base, impuesto, total, serie, número, vencimiento, cobrado, rectificación vinculada y PDF de origen. Se conserva la huella del archivo, se rechazan duplicados y la visibilidad al cliente requiere una acción separada. Pendiente certificar la entrega y retorno con la edición del emisor que use MAXIMO. |
+
+## Contrato de conciliación externa
+
+Exportar un período consolidado, entregar el desglose al programa emisor y registrar la referencia del documento que este devuelve o emite. El importe neto externo debe igualar exactamente la preliquidación. Una diferencia se revisa antes de compartir. U09 conserva el PDF como adjunto privado y el importe cobrado importado como dato de conciliación. Series, fiscalidad, rectificaciones formales, cobros y registros fiscales permanecen bajo la responsabilidad del emisor. El WMS conserva un vínculo entre un período y un documento conciliado. Un documento rectificativo puede vincular el original del mismo cliente.
+
+La AEAT describe la generación y custodia o remisión de registros por el sistema informático que expide la factura. El proveedor publica posibilidades de integración para sus ediciones en la nube. Quedan por acreditar la edición, licencia, modalidad aplicable e interfaz habilitada de MAXIMO con un entorno de prueba de su emisor. [AEAT · Requisitos del SIF](https://sede.agenciatributaria.gob.es/Sede/iva/sistemas-informaticos-facturacion-verifactu/preguntas-frecuentes/cuestiones-generales-objeto.html) · [Software DELSOL · API publicada](https://www.sdelsol.com/api/)
+
+## Evidencias del segundo corte
+
+Atlas conservó 34 operaciones, 30 días y 139,49 €. El único cambio del fixture fue enviar el operario exigido por `GuidedPicking::confirm`. La prueba visual añadió una factura externa ficticia de 168,78 €, una corrección posterior de 10,31 € y una estimación de 1,50 € para 12 unidades de preparación. El ajuste vive en diciembre. El cierre de noviembre conserva 139,49 €. En una copia separada, se registró además un abono de 41,25 € que dejó diciembre en −30,94 €, con el reintento sin duplicado.
+
+[Atlas sin variación](evidencias/u09-cierre-hilo2/atlas-13949.jpg) · [Conciliación externa](evidencias/u09-cierre-hilo2/conciliacion-externa.jpg) · [Ajuste posterior](evidencias/u09-cierre-hilo2/ajuste-posterior.jpg) · [Portal](evidencias/u09-cierre-hilo2/portal-facturacion.jpg) · [Estimador](evidencias/u09-cierre-hilo2/estimador-portal.jpg) · [Portal a 390 px](evidencias/u09-cierre-hilo2/portal-390.jpg).
