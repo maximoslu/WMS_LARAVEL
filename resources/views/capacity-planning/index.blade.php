@@ -52,7 +52,7 @@
                     <label><input type="checkbox" name="allow_future_scope" value="1" @checked(old('allow_future_scope'))> Suponer habilitación futura del cliente nuevo en naves compartidas</label>
                     <label><input type="checkbox" name="mix_lots" value="1" @checked(old('mix_lots'))> Permitir mezcla de lotes del mismo cliente en un hueco</label>
                 </div>
-                <p id="cp-profile-status" role="status">Con un artículo del WMS se usa su equivalencia registrada. Las medidas introducidas aquí son supuestos del escenario.</p>
+                <p id="cp-profile-status" role="status">El perfil logístico del WMS aporta modo y equivalencia cuando existen. Las medidas del palé, lotes y mezcla son supuestos del escenario.</p>
             </section>
 
             <section class="cp-panel">

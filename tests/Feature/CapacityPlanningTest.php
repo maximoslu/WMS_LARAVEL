@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\CapacityScenario;
 use App\Models\Client;
+use App\Models\DispatchManifest;
+use App\Models\DispatchTransportService;
+use App\Models\GoodsDispatch;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
@@ -139,7 +142,10 @@ final class CapacityPlanningTest extends TestCase
     public function test_registered_item_supplies_mode_and_equivalence(): void
     {
         $client = Client::factory()->create(['active' => true]);
-        $item = Item::factory()->for($client)->create(['active' => true, 'merchandise_management_mode' => 'units', 'units_per_pallet' => 27]);
+        $item = Item::factory()->for($client)->create([
+            'active' => true, 'merchandise_management_mode' => 'units', 'units_per_pallet' => 27,
+            'catalog' => ['length_mm' => 250, 'height_mm' => 300],
+        ]);
         $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
         $this->location($warehouse, 250);
         $actor = $this->user(Role::SUPERADMIN);
@@ -153,13 +159,18 @@ final class CapacityPlanningTest extends TestCase
         $this->assertSame(27, $profile['units_per_pallet']);
         $this->assertSame('wms_item', $profile['equivalence_source']);
         $this->assertSame($item->sku, $profile['item_sku']);
+        $this->assertSame(1, $profile['logistics_profile']['schema_version']);
+        $this->assertSame(250, $profile['logistics_profile']['article_measurements']['length_mm']);
+        $this->assertSame(1200, $profile['length_mm']);
+        $this->assertSame(64, strlen($profile['logistics_profile']['version']));
     }
 
     public function test_history_uses_exact_non_reversed_days(): void
     {
         $client = Client::factory()->create();
         $site = Warehouse::factory()->create();
-        $start = today()->subDays(10);
+        $madridStart = today('Europe/Madrid')->subDays(10);
+        $start = $madridStart->copy()->utc();
         $create = function (string $type, int $quantity, int $offset, ?int $reversal = null) use ($client, $site, $start) {
             $id = Str::uuid();
 
@@ -175,7 +186,25 @@ final class CapacityPlanningTest extends TestCase
             $create(InventoryMovement::DISPATCH, -3, $offset);
             if ($offset === 5) {
                 $create(InventoryMovement::REVERSAL, -8, $offset, $inbound->id);
+            } elseif ($offset === 0) {
+                $create(InventoryMovement::REVERSAL, -8, 15, $inbound->id);
             }
+        }
+
+        $actor = $this->user(Role::SUPERADMIN);
+        $service = DispatchTransportService::query()->create([
+            'client_id' => $client->id, 'warehouse_id' => $site->id, 'mode' => 'own', 'service' => 'Ensayo',
+            'zone' => 'Ficticia', 'timezone' => 'Europe/Madrid', 'cutoff_time' => '10:00', 'working_days' => [1], 'holidays' => [],
+        ]);
+        $cutoff = $start->copy()->addHours(10);
+        $manifest = DispatchManifest::query()->create([
+            'transport_service_id' => $service->id, 'client_id' => $client->id, 'warehouse_id' => $site->id,
+            'departure_date' => $madridStart, 'cutoff_at' => $cutoff, 'vehicle_type' => 'van',
+            'vehicle_plate' => 'FIC', 'created_by' => $actor->id,
+        ]);
+        foreach ([-30, 30] as $minutes) {
+            $dispatch = GoodsDispatch::factory()->for($client)->create(['sent_at' => $cutoff->copy()->addMinutes($minutes)]);
+            $manifest->shipments()->create(['goods_dispatch_id' => $dispatch->id, 'assigned_by' => $actor->id, 'previous_transport' => []]);
         }
 
         $observed = app(ObservedOperations::class)->compare($site, [
@@ -183,6 +212,9 @@ final class CapacityPlanningTest extends TestCase
         ]);
         $this->assertSame('observed', $observed['state']);
         $this->assertSame(5, $observed['days']);
+        $this->assertSame(2, $observed['shipments_with_cutoff']);
+        $this->assertSame(1, $observed['shipments_after_cutoff']);
+        $this->assertSame($madridStart->toDateString(), $observed['samples'][0]['date']);
         $this->assertSame(2.0, $observed['mae_receipts']);
         $this->assertSame(1.0, $observed['mae_shipments']);
         $this->assertSame('prospect', app(ObservedOperations::class)->compare($site, [])['state']);

@@ -634,3 +634,8 @@ Administración / TRABAJO. Rama `codex/ubika-u09-facturacion-hilo2`, código `af
 ## 18/12/2026 · Base conjunta U05–U10 · Administración / TRABAJO · Hilo 3
 
 La rama `codex/ubika-integracion-u05-u10-corte3-hilo3` consolida picking, inventarios, devoluciones, portal, preliquidación e integraciones sobre `91c6955`, que ya contiene la expedición actualizada. Preserva el cruce 126 + 9 con los UUID y albaranes separados. Evidencia propia SQLite 1.285 casos/11.763 aserciones con una omisión prevista y foco 18/615 por motor, seis migraciones aditivas verificadas. Avance formal 29/91, con 19 de laboratorio, 13 parciales y 30 pendientes. Integración independiente 61/91. CASA debe aplicar DEC-001/002/003 y cotejar la rama antes de usarla como base de un encargo propio. Respaldo suspendido. [Resumen, navegación y nueve capturas](../../docs/research/UBIKA_CORTE3_RESUMEN_EJECUTIVO.md).
+
+
+## 18/12/2026 · U13.3–U13.6 · Hilo 5
+
+Simulación de capacidad y recursos sobre b8a2384. Hilo 2 U13.1–2 y Hilo 6 perfil 8b55c555. Comparación y escenario 2D/3D por nave, ocupación WMS, contrastes observados y rutas declaradas independientes de la distancia de plano. Caso 200 palés y pico 310, Norte 272 y Sur 96 condicionadas. Foco 7/67 en SQLite y MySQL. Siguiente acción en CASA: verificar una nave medida con Almacén y calibrar con jornada operativa. [Informe](../../docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).

@@ -151,7 +151,10 @@
                     @if ($site['history']['state'] === 'prospect')
                         <p>Sin histórico propio de un cliente nuevo. La proyección usa los flujos declarados.</p>
                     @else
-                        <p>{{ $site['history']['days'] }} jornadas con entradas y salidas trazadas en la ventana de treinta días.</p>
+                        <p>{{ $site['history']['days'] }} jornadas con entradas y salidas trazadas en la ventana de treinta días, calendario de Madrid.</p>
+                        @if ($site['history']['shipments_with_cutoff'] ?? 0)
+                            <p>{{ $site['history']['shipments_after_cutoff'] }} de {{ $site['history']['shipments_with_cutoff'] }} expediciones observadas salieron después del corte en esta nave.</p>
+                        @endif
                         @if ($site['history']['state'] === 'observed')
                             <p>Error absoluto medio en {{ $unitLabel }} por jornada. Entradas {{ $site['history']['mae_receipts'] }} · Salidas {{ $site['history']['mae_shipments'] }}.</p>
                         @else
@@ -170,7 +173,13 @@
             <dl class="cp-facts">
                 <div><dt>Modo de mercancía</dt><dd>{{ $unitLabel }} · {{ ['scenario' => 'supuesto', 'wms_item' => 'artículo WMS', 'wms_client' => 'cliente WMS'][$input['profile_source']] }}</dd></div>
                 <div><dt>Equivalencia</dt><dd>{{ $input['units_per_pallet'] }} uds. por palé o recipiente · {{ $input['equivalence_source'] === 'wms_item' ? 'artículo WMS' : 'supuesto' }}</dd></div>
-                <div><dt>Medidas de carga</dt><dd>{{ $input['length_mm'] }} × {{ $input['width_mm'] }} × {{ $input['height_mm'] }} mm · supuesto</dd></div>
+                <div><dt>Medidas del palé o recipiente</dt><dd>{{ $input['length_mm'] }} × {{ $input['width_mm'] }} × {{ $input['height_mm'] }} mm · supuesto</dd></div>
+                @if (isset($input['logistics_profile']))
+                    <div><dt>Perfil logístico vigente al simular</dt><dd>Contrato v{{ $input['logistics_profile']['schema_version'] }} · revisión {{ substr($input['logistics_profile']['version'], 0, 10) }}</dd></div>
+                    @if (count($input['logistics_profile']['article_measurements']))
+                        <div><dt>Artículo de catálogo</dt><dd>{{ collect($input['logistics_profile']['article_measurements'])->map(fn ($value, $key) => (['length_mm' => 'largo', 'width_mm' => 'ancho', 'height_mm' => 'alto', 'gross_weight_kg' => 'peso bruto'][$key]).' '.$value.(str_ends_with($key, '_mm') ? ' mm' : ' kg'))->join(' · ') }}</dd></div>
+                    @endif
+                @endif
                 <div><dt>Flujos por jornada</dt><dd>{{ $input['receipts'] }} entradas, {{ $input['shipments'] }} salidas · supuesto</dd></div>
                 <div><dt>Personal y equipos</dt><dd>{{ $input['workers'] }} operarios, {{ $input['equipment'] }} equipos, {{ $input['shift_minutes'] }} min por turno · supuesto</dd></div>
             </dl>

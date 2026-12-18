@@ -66,7 +66,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | U10 | API, webhooks y conexiones | U03, U05–U08; U09 para facturas | 6–10 + conectores | 0 / 6 | Pendiente |
 | U11 | Oleadas, zonas, reposición y flujos | U04–U07 | 8–14 | 0 / 7 | Pendiente |
 | U12 | Plano 2D, almacén 3D y replay | U03–U06 y plano real | 8–14 | 0 / 6 | Pendiente |
-| U13 | Dirección y simulación | U09, U11, U12 e histórico válido | 12–20 | 0 / 6 | Pendiente |
+| U13 | Dirección y simulación | U09, U11, U12 e histórico válido | 12–20 | 0 / 6 | U13.3–U13.6 con candidata de laboratorio. U13.1–U13.2 en Hilo 2. Falta aceptación y calibración operativa |
 | U14 | Gamificación y puesta en marcha guiada | U04, U08, U11 | 4–7 | 0 / 4 | Pendiente |
 | U15 | Validación integral y extensión | Entregas aplicables anteriores | 3–6 | 0 / 5 | Pendiente |
 | **Total** | **16 entregas** | — | **102–176** | **5 / 91** | **86 tareas pendientes. Mantenimiento aparte** |
@@ -451,6 +451,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 ## U13 · Dirección y planificación
 
 **Resultado:** medir servicio y costes, y comparar escenarios de trabajo con supuestos visibles.
+
+Hilo 5. Candidata de simulación comercial con perfil logístico WMS, ocupación acreditada, demanda, turnos, colas, distribuciones 2D/3D y contraste histórico. Caso ficticio de 200 palés comparado entre dos naves. El modelo señala explícitamente medidas, restricciones y supuestos. Quedan aceptación con un plano medido y calibración con jornadas operativas. [Informe y capturas](docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
 
 - [ ] **U13.1.** Ampliar indicadores: cumplimiento de cortes y plazos, errores, incidencias, productividad por tarea, ocupación, mermas y coste de servir por cliente.
 - [ ] **U13.2.** Integrar la previsión existente con reservas, demanda y reposición; mostrar confianza y calidad del histórico. Separar valor de mercancía de clientes y capital propio de MAXIMO.

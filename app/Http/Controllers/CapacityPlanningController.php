@@ -10,6 +10,7 @@ use App\Models\WarehousePlanRevision;
 use App\Services\CapacityPlanning\CapacityProjection;
 use App\Services\CapacityPlanning\ObservedOperations;
 use App\Services\CapacityPlanning\WarehouseCapacity;
+use App\Services\Logistics\ClientLogisticsProfile;
 use App\Services\WarehouseVisual\VisualAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,10 @@ use Illuminate\View\View;
 
 final class CapacityPlanningController extends Controller
 {
-    public function __construct(private readonly VisualAccess $access) {}
+    public function __construct(
+        private readonly VisualAccess $access,
+        private readonly ClientLogisticsProfile $profiles,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -159,23 +163,28 @@ final class CapacityPlanningController extends Controller
 
         $client = $this->clients($actor)->findOrFail($data['client_id']);
         $data['client_name'] = $client->name;
-        $data['profile_source'] = 'wms_client';
         $item = empty($data['item_id']) ? null : Item::query()->where('client_id', $client->id)->where('active', true)->findOrFail($data['item_id']);
+        $profile = $this->profiles->resolve($client, $item);
+        $merchandise = $profile['merchandise'];
+        $mode = $merchandise['mode'];
+        if ($mode !== 'units_and_pallets' && $mode !== $data['mode']) {
+            throw ValidationException::withMessages(['mode' => 'El modo de entrada debe coincidir con el perfil logístico del WMS.']);
+        }
+        $data['profile_source'] = $merchandise['source'] === 'item' ? 'wms_item' : 'wms_client';
+        $data['logistics_profile'] = [
+            'schema_version' => $profile['schema_version'],
+            'version' => $profile['version'],
+            'sources' => $profile['sources'],
+            'article_measurements' => $merchandise['article_measurements'],
+            'presentations' => $merchandise['presentations'],
+            'rotation_policy' => $profile['traceability']['rotation_policy'],
+        ];
         if ($item !== null) {
             $data['item_sku'] = $item->sku;
-            $data['profile_source'] = 'wms_item';
-            if ($item->units_per_pallet > 0) {
-                $data['units_per_pallet'] = $item->units_per_pallet;
-                $data['equivalence_source'] = 'wms_item';
-            }
         }
-
-        $mode = $item?->effectiveMerchandiseManagementMode() ?? $client->merchandise_management_mode;
-        if ($mode !== null && $mode->value !== 'units_and_pallets' && $mode->value !== $data['mode']) {
-            throw ValidationException::withMessages(['mode' => 'El modo de entrada debe coincidir con el perfil registrado.']);
-        }
-        if ($mode === null) {
-            $data['profile_source'] = 'scenario';
+        if ($merchandise['units_per_pallet'] > 0) {
+            $data['units_per_pallet'] = $merchandise['units_per_pallet'];
+            $data['equivalence_source'] = 'wms_item';
         }
 
         return $data;
