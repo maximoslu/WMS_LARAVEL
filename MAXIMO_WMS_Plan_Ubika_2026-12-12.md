@@ -480,6 +480,8 @@ Hilo 5. Candidata de simulación comercial con perfil logístico WMS, ocupación
 
 **Resultado:** cerrar la evolución completa con evidencia operativa y recuperación comprobada.
 
+**Ensayo operativo del Hilo 5 · 18/12/2026.** U15.1 tiene los nueve recorridos sintéticos comprobados sobre el quinto corte, con trazabilidad de NIMBO y conciliación independiente de perfiles de oleada, reposición, packing, manifiesto, cross-docking y preliquidación. U15.4 dispone de una matriz por ámbito, requisitos físicos, responsables y conciliación antes y después. Sigue pendiente el ensayo físico con los clientes y naves autorizados y la calibración U13.6 con jornadas reales. [Informe y capturas](docs/research/UBIKA_U15_OPERATIVA_HILO5.md).
+
 - [ ] **U15.1.** Ejecutar recorridos integrales por los perfiles y clientes activos: entrada, ubicación, reserva, preparación, carga, devolución, ajuste y facturación.
 - [ ] **U15.2.** Probar carga y concurrencia con volúmenes representativos, reconexión de PDA, doble lectura, reintento de integración y trabajos programados. Corregir los límites que afecten al uso previsto.
 - [ ] **U15.3.** Verificar permisos de extremo a extremo, 2FA, revocación, exportación completa de datos y documentos, copias y restauración en entorno aislado. La seguridad y los backups ya se trabajan desde U00; aquí se valida el conjunto.

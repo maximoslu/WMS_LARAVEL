@@ -101,3 +101,43 @@ Rama `codex/ubika-u15-operativa-hilo5`, desde el SHA del quinto corte. MySQL 8.4
 
 **Reanudación.** DEC-001, identifica CASA o TRABAJO por ruta y remoto, conserva todos los pendientes, coteja GitHub y Forge en lectura y abre un worktree limpio de `codex/ubika-u15-operativa-hilo5` sobre el quinto corte publicado. DEC-002, tras cada avance significativo y antes de pruebas prolongadas, actualiza este informe, SESSION_LOG.md, memoria y resumen compartido, y publica un punto seguro con SHA, pruebas, limitaciones y siguiente acción. Continúa por el ensayo MySQL vacío, la carga de demo, los nueve recorridos y la aceptación del piloto aún física. Conserva la operativa tradicional y el límite de scope del Hilo 5.
 Punto de control de las 16:49 de Madrid. Carga, recorrido, cinco capturas y reproducciones de cruce en el worktree de Hilo 5. Código y capturas aún locales. MySQL foco 73/1.757, conciliación 1/43 y concurrencia de devoluciones 3/17. Límite cross-docking SQLite 1/8. Se esperan los resultados finales de la suite completa y Vite independiente antes de publicar código.
+
+## Verificación y cierre · 18/12/2026 Madrid
+
+| Control | Resultado |
+| --- | --- |
+| Suite Laravel, SQLite en memoria, cuatro grupos del mismo conjunto de 134 archivos | 1.334 casos, 12.855 aserciones, cero fallos. Una omisión prevista de la tabla simulada de faltantes, porque el corte incorpora su productor real. |
+| Foco en MySQL 8.4.13 propio, esquema de pruebas aparte | 73 casos, 1.757 aserciones. |
+| Conciliación de la demo MySQL con HTTP y fuentes U09 | 1 caso, 43 aserciones. Ambos seeders rechazaron repetir la carga sobre la demo poblada y el balance se conservó. |
+| Carrera de devoluciones en MySQL 8.4.13 independiente | 3 casos, 17 aserciones. Impide doble reincorporación y conserva un solo albarán al repetir. |
+| Límite de dos entradas cross-docking | 1 caso, 8 aserciones en SQLite sobre el quinto corte, más el recorrido positivo del foco MySQL. |
+| Vite en el worktree, dependencias locales independientes | 88 módulos compilados. |
+| Pint y diff | Pint sobre los tres archivos PHP del delta. Revisión de `git diff --check` y alcance contra la base. |
+
+El foco de 73 casos pasó a `php vendor/bin/phpunit` estos archivos de una sola vez. La demostración y la carrera usan sus comandos y esquemas específicos.
+
+```text
+tests/Feature/GuidedPdaReceiptTest.php
+tests/Feature/StockPutawayTest.php
+tests/Feature/StockReservationTest.php
+tests/Feature/AutomaticUnitDispatchLoadingTest.php
+tests/Feature/GuidedPickingTest.php
+tests/Feature/PickingWavesTest.php
+tests/Feature/PackingStationTest.php
+tests/Feature/DispatchManifestTest.php
+tests/Feature/MixedReturnTest.php
+tests/Feature/BlindInventoryCountTest.php
+tests/Feature/PdaPickingReplenishmentTest.php
+tests/Feature/CrossDockingTest.php
+tests/Feature/WarehouseVisualTest.php
+tests/Feature/CapacityPlanningTest.php
+tests/Feature/LogisticsBillingTest.php
+tests/Feature/ShiftBoardTest.php
+tests/Feature/TrainingLabTest.php
+```
+
+**Estado Git y Forge.** Base de código escogida por Hilo 3 `0bce6d86e1946e6de5775f3e0cc43893ec62a526`. Su rama también publicó `e1b1afc7e270867e7aa4b6e185b96d52b10690c8`, con cambios de documentación de recuperación y sesión. La presente rama conserva la base validada. GitHub main `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6` y Forge `86145444` cotejados en lectura. El checkout principal de TRABAJO queda en `39d4212aa38f457ef4b88ab3c1904c1e709c2ef0`, con seis cambios versionados y 3.865 archivos ajenos sin seguimiento. La base de datos sintética, sus archivos privados y los artefactos de Vite son locales al laboratorio de TRABAJO. CASA no es accesible desde esta sesión.
+
+**Relevo.** DEC-001, identifica CASA o TRABAJO por ruta, origen y Git común, conserva todos los pendientes, coteja GitHub y Forge en lectura y recupera `codex/ubika-u15-operativa-hilo5` en un worktree limpio. DEC-002, tras cada avance significativo y antes de pruebas prolongadas, actualiza este informe, SESSION_LOG.md, la memoria y el resumen compartido, y publica un punto seguro con SHA, pruebas, limitaciones y próxima acción. Hilo 3 puede cotejar primero los dos cruces en laboratorio: repetir NIMBO con el delta económico de Hilo 2 y repetir el caso cross-docking 3+3 sobre el futuro delta de Hilo 1. Almacén conserva pendiente el piloto físico con aprobación independiente y la toma de jornadas autorizadas para U13.6. Mantener el circuito tradicional durante la preparación.
+
+[Historial de Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86145444) · [Rama de desarrollo](https://github.com/maximoslu/WMS_LARAVEL/tree/codex/ubika-u15-operativa-hilo5)
