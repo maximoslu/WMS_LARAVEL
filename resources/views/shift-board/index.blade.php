@@ -22,6 +22,11 @@
     $statusMessage = request()->hasSession() ? request()->session()->get('shift_board_status') : null;
 
     $generatedMadrid = $generatedAt->copy()->setTimezone('Europe/Madrid');
+    $queue = $filters['queue'] ?? 'all';
+    $boardContext = $filters + array_filter([
+        'page' => $tasks->currentPage() > 1 ? $tasks->currentPage() : null,
+        'workload_page' => $workload->currentPage() > 1 ? $workload->currentPage() : null,
+    ]);
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -124,6 +129,8 @@
         }
 
         .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: .35rem 1rem; flex-wrap: wrap; }
+        .queue-nav { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 0 .85rem; }
+        .queue-nav a[aria-current="page"] { background: #16495a; border-color: #16495a; color: #fff; }
         h2 { margin: 0; letter-spacing: -.024em; font-size: 1.35rem; line-height: 1.2; }
         .section-head p, .note { margin: 0; color: var(--muted); font-size: .86rem; }
         .metrics {
@@ -337,7 +344,10 @@
 
         <section class="panel filters" aria-labelledby="filtros-titulo">
             <h2 id="filtros-titulo">Filtros</h2>
-            <form class="filter-form" method="get" action="{{ url()->current() }}">
+            <form class="filter-form" method="get" action="{{ url()->current() }}#tareas">
+                @if ($queue !== 'all')
+                    <input type="hidden" name="queue" value="{{ $queue }}">
+                @endif
                 @foreach ($filterFields as $field => [$label, $placeholder])
                     <div class="field">
                         <label for="filter-{{ $field }}">{{ $label }}</label>
@@ -351,16 +361,25 @@
                 @endforeach
                 <div class="filter-actions">
                     <button class="button" type="submit">Aplicar</button>
-                    <a class="button" href="{{ url()->current() }}">Limpiar</a>
+                    <a class="button" href="{{ url()->query(url()->current(), $queue === 'all' ? [] : ['queue' => $queue]) }}#tareas">Limpiar</a>
                 </div>
             </form>
         </section>
 
         <section class="panel" id="tareas" aria-labelledby="tareas-titulo">
             <div class="panel-head section-head">
-                <h2 id="tareas-titulo">Tareas del turno</h2>
+                <h2 id="tareas-titulo">{{ $queue === 'all' ? 'Tareas del turno' : ($queue === 'open' ? 'Tareas pendientes de cierre' : 'Excepciones del turno') }}</h2>
                 <p>{{ $tasks->total() === 1 ? '1 tarea' : $tasks->total().' tareas' }}</p>
             </div>
+            <nav class="queue-nav" aria-label="Bandeja de tareas">
+                @foreach (\App\Services\ShiftBoard\ShiftBoard::QUEUES as $mode => $label)
+                    @php($queueFilters = ['queue' => $mode] + \Illuminate\Support\Arr::except($filters, ['state', 'assignment']))
+                    <a class="button" href="{{ url()->query(url()->current(), $queueFilters) }}#tareas" @if ($queue === $mode) aria-current="page" @endif>{{ $label }}</a>
+                @endforeach
+            </nav>
+            @if ($queue === 'exceptions')
+                <p class="note">Tareas bloqueadas o con una asignación vencida.</p>
+            @endif
 
             @if ($tasks->isEmpty())
                 <p class="empty">No hay tareas en esta página.</p>
@@ -407,7 +426,7 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <a href="{{ route('shift-board.assignment', ['task' => $task['id']]) }}"
+                                        <a href="{{ route('shift-board.assignment', ['task' => $task['id']] + ($boardContext === [] ? [] : ['board' => $boardContext])) }}"
                                             aria-label="{{ $task['can_assign'] ? 'Gestionar la asignación' : 'Consultar la asignación' }} de la tarea {{ $task['id'] }}">
                                             {{ $task['can_assign'] ? 'Gestionar' : 'Consultar' }}
                                         </a>
