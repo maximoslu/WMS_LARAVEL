@@ -73,3 +73,21 @@ body.brand-body.app-shell-body.u01-shell .ops-nav-section.is-active-section .ops
     body.brand-body.app-shell-body.u01-shell .wms-list-metrics > div { min-height: 65px; padding: .6rem; }
     body.brand-body.app-shell-body.u01-shell .wms-list-metrics dd { margin: .25rem 0 0; }
 }
+
+
+/* The mobile navigation surface is light. Keep the active and hover colors on their dark backgrounds. */
+@media (width < 1024px) {
+    body.brand-body.app-shell-body.u01-shell .app-drawer-nav .ops-nav-summary,
+    body.brand-body.app-shell-body.u01-shell .app-drawer-nav .ops-nav-section.is-active-section .ops-nav-summary strong,
+    body.brand-body.app-shell-body.u01-shell .app-drawer-nav .ops-nav-link:not(.is-active, :hover) {
+        color: var(--u01-ink);
+    }
+
+    body.brand-body.app-shell-body.u01-shell .app-drawer-nav .ops-nav-link :is(.module-link-icon, .ops-link-arrow) {
+        color: inherit;
+    }
+
+    body.brand-body.app-shell-body.u01-shell :where(.app-drawer-nav) .ops-nav-section-marker {
+        background: var(--u01-muted);
+    }
+}
