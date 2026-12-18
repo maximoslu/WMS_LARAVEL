@@ -144,3 +144,30 @@ Se prepara el catálogo de extensiones para el titular y el delegado. El equipo 
 El código U09 6571e75 se incorporó mediante linaje común 91c6955 a la candidata U08 en 546a27b. Se preservan las rutas, gate, cálculo, documentos y vistas de Hilo 2. El acceso visible utiliza la navegación común anterior, con WMS_CLIENT_BILLING_ENABLED, ruta instalada y gate, incluido el permiso delegado billing. Foco integrado SQLite 11/282 conforme. En Chrome la delegada de Atlas consultó LAB/006, liquidación de noviembre por 28,13 € y estimación por 28,13 € para el escenario ficticio. Litoral consultó LAB/007 y recibió 404 con el enlace al PDF de Atlas. [Captura de facturación y estimador](evidencias/u08-portal-hilo6/u086-facturacion-delegada.jpg).
 
 DEC-001/002. Primera acción exacta. Recuperar el consumidor U10 guardado en el worktree propio después de incorporar el SHA funcional publicado de Hilo 4. Probar catálogo y sincronización, delegación de solo lectura y comprador por operación con devolución idempotente y seguimiento. MySQL U09 y validación general posteriores a este punto. Candidata fuera de main y Forge.
+
+## 18/12/2026 06:46 Madrid · U08.3 y U08.6 funcionales en laboratorio
+
+Administración / TRABAJO. Candidata aislada sobre 0e43168. Consume U09 código 6571e75 y presentación 5c867b8, y U10 funcional 1059bd762401b497243c158816a684261f917261. La base conjunta 91c6955 es ancestro de las dependencias integradas. GitHub main 5f85a0a y Forge 85939083 Deployed se comprobaron directamente. No se integró main ni se activaron conexiones externas.
+
+| Tarea | Estado individual |
+| --- | --- |
+| U08.1 | Validada en laboratorio. Inicio por cliente, stock según permiso, pedidos, llegadas, incidencias, devoluciones y movimientos. |
+| U08.2 | Validada en laboratorio. Destinatarios, pedidos, Excel con duplicados y errores por fila, avisos con líneas, seguimiento y documentos. |
+| U08.3 | Validada para titular y comprador ficticio. El comprador consulta una sola operación, solicita devolución de su expedición y sigue su propio registro. Administración vincula un expediente U07 existente y el portal lee el estado que tiene ese expediente. |
+| U08.4 | Validada en laboratorio. Casos y adjuntos privados, historial, notificaciones e informes bajo demanda y periódicos. |
+| U08.5 | Validada en laboratorio. Equipo delegado y 2FA optativa. El permiso de facturación y el permiso de consulta de tiendas se asignan explícitamente cuando el módulo está disponible. |
+| U08.6 | Validada en laboratorio. Facturas conciliadas y documentos compartidos, liquidaciones y actividad, estimación con tarifas por empresa y fecha. Catálogo de tiendas de laboratorio, contrato aplicable, configuración de titular y sincronización de pedidos. |
+
+**Contratos y permisos.** ClientBilling de U09 determina el cliente desde la cuenta y aplica conciliación y compartición para documentos y liquidaciones. Un delegado con billing consulta facturación y estimación. U10 devuelve el catálogo y estado por conexión autorizada, y admite al titular cambiar nombre y sincronización simulada. BuyerOperationAccess revalida el código por operación y capacidad. BuyerOperations autoriza lectura, solicitud e historial. BuyerReturnReview enlaza el expediente y U07 gobierna la autorización y posteriores decisiones. El código se entrega al formulario por POST, queda cifrado en sesión y se valida cada vez. La emisión y revocación verificadas pertenecen a la simulación U10.
+
+**Recorrido en Chrome.** La delegada de Atlas consultó factura LAB/006 y estimó 28,13 €. Litoral consultó LAB/007 y recibió 404 con el PDF ajeno. Atlas renombró su tienda simulada y consultó el contrato u10-shop-v1 y atlas-web-0006 como Procesado. Litoral vio su tienda y obtuvo 404 al acceder a la de Atlas. El comprador de Atlas presentó un código limitado a atlas-web-0006, solicitó la devolución de SAL-000002 y vio Pendiente de revisión. Después del enlace y autorización por Administración en el laboratorio, vio Autorizada. Variación de inventario, cero movimientos. El segundo código abrió litoral-web-0006 sin acceso a la compra ni a la solicitud anterior.
+
+[Tienda de Atlas en escritorio](evidencias/u08-portal-hilo6/u086-tienda-atlas-escritorio.jpg) · [Delegada de facturación](evidencias/u08-portal-hilo6/u086-facturacion-delegada.jpg) · [Litoral en móvil](evidencias/u08-portal-hilo6/u086-facturacion-litoral-movil.jpg) · [Solicitud del comprador](evidencias/u08-portal-hilo6/u086-comprador-pendiente-movil.jpg) · [Seguimiento autorizado en móvil](evidencias/u08-portal-hilo6/u086-comprador-autorizada-movil.jpg).
+
+**Pruebas previas al cierre.** Focos SQLite y MySQL aislado 23 pruebas y 646 aserciones por motor. Vite compiló 82 módulos. Recorrido navegador acreditado con cuentas, expediciones y documentos ficticios. Suite general y pruebas de carrera MySQL en comprobación independiente.
+
+> DEC-001. Identifica equipo y Git común, comprueba los pendientes, remoto, rama, SHA, GitHub y Forge de solo lectura. Lee el relevo, sesión, memoria y plan. Preserva el trabajo ajeno y utiliza solo los servicios de laboratorio.
+>
+> DEC-002. Versiona este informe vivo y registra fecha de Madrid, alcance, resultados y pasos restantes. Publica el punto probado en la rama propia, preserva los trabajos ajenos y evita repetir controles acreditados. Si se interrumpe, registra el punto exacto y los cambios exclusivamente locales.
+>
+> Primera acción para CASA. Recupera la punta de codex/ubika-u08-portal-hilo6 en un worktree limpio. Coteja su linaje con Hilo 3 y repite el cruce solo donde cambie la base, con una factura compartida por cliente y dos códigos de comprador de operaciones distintas. Mantén fuera de main y Forge el resultado hasta autorización y aceptación conjunta.

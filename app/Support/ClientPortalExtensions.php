@@ -37,6 +37,7 @@ final class ClientPortalExtensions
         $enabled = isset($module['enabled_config']) ? config($module['enabled_config']) : ($module['enabled'] ?? false);
 
         return $enabled === true
+            && (! isset($module['requires_config']) || config($module['requires_config']) === true)
             && isset($module['label'], $module['route'], $module['ability'])
             && Route::has($module['route']);
     }

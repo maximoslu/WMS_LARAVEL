@@ -14,6 +14,15 @@ final class PortalExtensionAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_disabled_buyer_portal_has_no_public_access_page(): void
+    {
+        config(['wms.buyer_portal_enabled' => false, 'integrations.lab_enabled' => true]);
+
+        $this->get(route('buyer-portal.access'))->assertNotFound();
+        $this->get(route('buyer-portal.operation'))->assertNotFound();
+        $this->post(route('buyer-portal.authenticate'), ['buyer_access_code' => 'ficticio'])->assertNotFound();
+    }
+
     public function test_integration_routes_and_links_require_an_installed_enabled_module_and_explicit_delegation(): void
     {
         $this->withoutVite();
@@ -25,7 +34,11 @@ final class PortalExtensionAccessTest extends TestCase
         $restricted = User::factory()->withRole($role)->for($atlas)->create(['portal_permissions' => ['reports']]);
         $remote = User::factory()->withRole($role)->for(Client::factory())->create();
         $routeName = 'client-portal.integrations.u08-test';
-        config(['wms.portal_extensions.integrations.route' => $routeName, 'wms.portal_extensions.integrations.enabled' => true]);
+        config([
+            'integrations.lab_enabled' => true,
+            'wms.portal_extensions.integrations.route' => $routeName,
+            'wms.portal_extensions.integrations.enabled' => true,
+        ]);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk()->assertDontSee('Tiendas e integraciones');
 
         Route::get('/fixture-u08-integrations', fn () => 'Ruta instalada')

@@ -288,6 +288,8 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 **Cierre:** contar no modifica existencias sin autorización; reintegro único; bloqueo efectivo hasta decisión; todo ajuste y destino conserva su evidencia.
 
 ## U08 · Portal del cliente y atención
+**Control del 18/12/2026 · Hilo 6.** U08.3 añade el acceso del comprador por código de una sola operación, la solicitud asociada a una expedición propia y el seguimiento por vínculo administrativo a U07. U08.6 consume U09 para facturas, documentos, liquidaciones, servicios, actividad y estimación, y U10 para tiendas, contrato, configuración autorizada y estado de pedidos. El titular configura la simulación de su tienda y el delegado autorizado consulta. Las casillas conservan el estado de cierre formal hasta revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
 
 **Control del 17/12/2026 · Hilo 6.** Candidata aislada de TRABAJO. U08.1 y U08.2 mantienen el recorrido acreditado y muestran el nuevo recuento de devoluciones del cliente. U08.3 añade solicitud y conformidad mediante Hilo 5 y revisión de adjuntos que Administración comparte en una conversación vinculada. El portal del comprador final queda sujeto al alcance de U10 y a un contrato de identidad y autorización para esa operación. U08.4 incorpora atención por caso, informes inmediatos y programados con entrega privada en la cuenta destinataria. U08.5 añade delegación restringida y 2FA optativa para oficina y portal. U08.6 reserva las extensiones a rutas instaladas con autorización explícita. Las casillas conservan el estado de cierre formal hasta la revisión e integración autorizadas. [Evidencia y relevo U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
