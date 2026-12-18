@@ -335,8 +335,33 @@ function initialise() {
         ++state.requests.activity;
     }
 
+    function resetWarehouseView() {
+        state.map = null;
+        state.draft = null;
+        state.locations = new Map();
+        state.filter = false;
+        state.geometryPending = false;
+        state.placing = false;
+        state.distance = null;
+        ++state.requests.compare;
+        resetActivity();
+        options(byId('client'), [], 'Todos');
+        options(byId('location'), [], 'Selecciona un hueco');
+        options(scenario, [], 'Plano vigente');
+        options(version, [], 'Última');
+        byId('site-note').textContent = '';
+        byId('metrics').replaceChildren();
+        byId('comparison').textContent = '';
+        byId('distance').textContent = '';
+        byId('editor').hidden = true;
+        status('', false, 'editor-status');
+        featureForm.elements.feature.value = '';
+        selectOptions();
+        selectLocation(null);
+    }
+
     async function loadActivity() {
-        if (!warehouse.value) return;
+        if (!state.map) return;
         const id = ++state.requests.activity;
         try {
             const data = await request('/' + warehouse.value + '/actividad', {
@@ -486,6 +511,7 @@ function initialise() {
     });
     byId('discard').addEventListener('click', () => loadMap());
     byId('measure').addEventListener('click', () => {
+        if (!state.draft) return;
         state.distance = [];
         byId('distance').textContent = 'Selecciona dos huecos en el plano.';
         byId('canvas').scrollIntoView({ block: 'nearest' });
@@ -496,12 +522,7 @@ function initialise() {
         for (const input of filters.elements) {
             if (input.name) input.value = '';
         }
-        scenario.value = '';
-        version.value = '';
-        state.selection = null;
-        ++state.requests.detail;
-        byId('detail').replaceChildren(node('p', 'Selecciona un hueco del plano para consultar su mercancía.'));
-        resetActivity();
+        resetWarehouseView();
         loadMap({ resetView: true }).then(() => {
             compareWarehouses();
             if (mode.value === 'heat') loadActivity();

@@ -23,3 +23,36 @@ El cambio local invalida fichas y comparaciones pendientes y retira plano, resum
 | Entrega de turno con etiqueta o acuse pendiente | Operario, Jefatura y Sistemas usan lector, impresora, soporte de etiqueta y dos terminales del ámbito autorizado. Reutilizar los pasos 2 a 6 y el acta de OM-002. | Detener una lectura ajena, una etiqueta no verificable, un acuse incierto o un desequilibrio de saldo. El relevo identifica UUID, ubicación, lote o matrícula, documento, saldo previo y responsable. Conciliar antes de repetir una acción física. |
 
 Los lectores, impresoras, etiquetas, dimensiones y rutas reales siguen pendientes de ensayo. La aceptación y la activación requieren decisiones separadas de Dirección. [Guion OM-002](UBIKA_OM002_OPERATIVA_HILO5.md#guion-de-campo--u154)
+
+## Cierre de laboratorio
+
+| Control | Resultado |
+| --- | --- |
+| Regresión de cambio de nave | Los dos casos fallaron al ejecutar el JavaScript de `2fe438e`. La prueba controla tanto la respuesta de error como el cambio completado. Con el cambio local, el plano queda vacío durante la carga y tras el error, y la única distancia mostrada es la calculada entre huecos de la nave cargada. |
+| Node | 46 pruebas, cero fallos, cero omisiones. Incluye la regresión del plano y los componentes de lectura, cámara simulada y recuperación de PDA. |
+| Laravel con SQLite en memoria | 61 casos, 893 aserciones, cero fallos. |
+| Mismo foco con MySQL 8.4.13 propio | 61 casos, 893 aserciones, cero fallos en `wms_om003_hilo5_test`, iniciado sin tablas. |
+| Vite y diff | Vite compiló 89 módulos del delta final. Diff conforme. Se acreditó igualdad del código PHP, rutas, esquema, CSS fuente y locks frente a la base. |
+
+El foco HTTP cubre permisos y referencias del buscador, selección de ubicación y ficha del almacén visual, PDA por dispositivo y cliente, recuperación de acuses, emisión y consulta de matrículas, generación de etiquetas y capacidad. Las pruebas usan datos ficticios. El cambio de nave se ejecutó en el módulo JavaScript real con un DOM de prueba. No se realizó una nueva sesión de Chrome ni un recorrido con hardware físico.
+
+```powershell
+$pruebas = @(
+    'tests/Feature/GlobalSearchTest.php'
+    'tests/Feature/MerchandiseLabelTest.php'
+    'tests/Feature/LogisticUnitsTest.php'
+    'tests/Feature/PdaIdentityTest.php'
+    'tests/Feature/PdaTerminalTest.php'
+    'tests/Feature/WarehouseVisualTest.php'
+    'tests/Feature/CapacityPlanningTest.php'
+)
+npm run build
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+node --test tests/Unit/js/*.test.js
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+php vendor/bin/phpunit @pruebas --display-skipped
+```
+
+**Archivos del delta.** [Control del plano](../../resources/js/warehouse-visual/index.js), [regresión JavaScript](../../tests/Unit/js/warehouse-visual.test.js) y este expediente. Las pruebas arrancaron con variables de ensayo, sin `.env` real. El laboratorio MySQL dedicado queda detenido y los artefactos ignorados permanecen en TRABAJO. Laravel se ejercitó a través de su kernel HTTP de pruebas. Los puertos 19465 y 5215 no se usaron. El principal conserva sus cambios ajenos.
+
+**Relevo.** DEC-001, recuperar desde CASA la rama publicada en un worktree limpio después de cotejar equipo, Git, pendientes, GitHub y Forge. El acceso a CASA no se pudo verificar desde TRABAJO. DEC-002, tras cada avance significativo y antes de pruebas prolongadas, publicar el punto de control con SHA, pruebas, límites y próxima acción en el expediente del responsable. Hilo Maestro integra el delta en su candidata, ejecuta la suite conjunta y coteja el cambio con la ventana de Chrome autorizada si está disponible. Antes del piloto, Almacén y Sistemas deben ensayar el corte de conexión con equipos y etiquetas del ámbito, documentar medidas con Instalaciones y obtener la decisión de Dirección. Forge sigue referenciado en `997556d`, despliegue `86145444`, según lectura de Hilo Maestro.
