@@ -1,4 +1,8 @@
 # Registro de sesiones — WMS_LARAVEL
+
+## 18/12/2026 · U11 · Oleadas y reposición · Hilo 1
+
+Administración / TRABAJO. Candidata `codex/ubika-u11-avanzado-hilo1`, código `984ed4c17fa83bd84630a455933f7b7b11335010` sobre el tercer corte `b8a2384`. Chrome acreditó cubetas de 12, 6 y 4 unidades en tres trabajos de packing, 2 faltantes del primer pedido y una reposición de 13 con delta cero. Laravel 1.288/11.910 con una omisión prevista, MySQL 38/782, concurrencia 2/9, Vite 82, Node 44, Pint y diff conformes. Operativa de laboratorio U11.1–U11.2, reposición U11.3 parcial y U11.4–U11.7 pendientes. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos conservados. CASA pendiente de cotejo. Próxima acción, revisar el delta y realizar la aceptación física en laboratorio. [Pruebas y capturas](docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md).
 ## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
 
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
