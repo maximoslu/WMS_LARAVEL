@@ -36,11 +36,21 @@ final class IntegrationDomainRequests
 
     public function returnOptions(IntegrationConnection $connection, int $dispatchId, int $after, int $limit): array
     {
-        $dispatch = GoodsDispatch::query()->where('client_id', $connection->client_id)
-            ->whereNotNull('stock_applied_at')->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])->findOrFail($dispatchId);
+        $shipments = GoodsDispatch::query();
+        $warehouses = $this->warehouses($connection)->select('id');
+        $originWarehouse = DB::raw('COALESCE(from_warehouse_id, warehouse_id)');
+        $tracedOrigin = InventoryMovement::query()->selectRaw('1')
+            ->where('client_id', $connection->client_id)
+            ->where('source_type', $shipments->getModel()->getMorphClass())
+            ->whereColumn('source_id', 'goods_dispatches.id')
+            ->where('movement_type', InventoryMovement::DISPATCH)
+            ->whereIn($originWarehouse, $warehouses);
+
+        $dispatch = $shipments->where('client_id', $connection->client_id)
+            ->whereNotNull('stock_applied_at')->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
+            ->whereExists($tracedOrigin)->findOrFail($dispatchId);
         $rows = $this->stock->eligibleMovements($dispatch)->where('id', '>', $after)
-            ->whereIn(DB::raw('COALESCE(from_warehouse_id, warehouse_id)'), $this->warehouses($connection)->select('id'))
-            ->limit($limit + 1)->get();
+            ->whereIn($originWarehouse, $warehouses)->limit($limit + 1)->get();
         $page = $rows->take($limit);
         $available = $this->stock->requestableUnits($page);
 

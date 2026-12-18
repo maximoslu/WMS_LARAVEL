@@ -10,6 +10,7 @@ use App\Models\IntegrationCarrierLabel;
 use App\Models\IntegrationConnection;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\ReturnCase;
 use App\Models\Role;
@@ -19,6 +20,7 @@ use App\Models\Warehouse;
 use App\Services\Integrations\ClientIntegrationCatalog;
 use App\Services\Integrations\IntegrationQueue;
 use App\Services\Integrations\IntegrationReconciliation;
+use App\Services\Inventory\InventoryMovementService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -250,6 +252,34 @@ class IntegrationConnectorsTest extends TestCase
 
         config(['integrations.lab_enabled' => false]);
         $this->postJson('/api/v1/receipts', $receipt, $headers)->assertNotFound();
+    }
+
+    public function test_return_options_require_a_traced_origin_in_the_issuers_warehouse_scope(): void
+    {
+        $fixture = ReturnFixture::make();
+        $this->client = $fixture['client'];
+        $this->actor = $fixture['admin'];
+        [, $headers] = $this->connection(['returns.write']);
+        $outside = Warehouse::factory()->for($this->client)->create(['active' => true]);
+        $location = Location::factory()->for($outside)->create();
+        $batch = StockPallet::factory()->for($fixture['item'])->for($location)->create(['quantity_units' => 4]);
+        $outsideDispatch = GoodsDispatch::factory()->for($this->client)->create([
+            'status' => GoodsDispatch::STATUS_SENT, 'sent_at' => now(), 'stock_applied_at' => now(),
+        ]);
+
+        $ledger = app(InventoryMovementService::class);
+        $after = $ledger->snapshot($batch);
+        $ledger->record(array_replace($after, ['units' => 12]), $after, InventoryMovement::DISPATCH,
+            (string) Str::uuid(), (string) Str::uuid(), source: $outsideDispatch, user: $this->actor);
+        $path = '/api/v1/shipments/';
+        $this->getJson($path.$outsideDispatch->id.'/return-options', $headers)->assertNotFound();
+
+        $after = $ledger->snapshot($fixture['stock']);
+        $ledger->record($after, array_replace($after, ['units' => 12]), InventoryMovement::REVERSAL,
+            (string) Str::uuid(), (string) Str::uuid(), source: $fixture['dispatch'], user: $this->actor,
+            reversalOfId: $fixture['original']->id);
+        $this->getJson($path.$fixture['dispatch']->id.'/return-options', $headers)->assertOk()
+            ->assertExactJson(['data' => [], 'next_after_id' => null]);
     }
 
     public function test_portal_shows_connection_availability_without_disclosing_the_issuer_or_expanding_permissions(): void
