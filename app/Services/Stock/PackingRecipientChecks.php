@@ -66,6 +66,27 @@ final class PackingRecipientChecks
         return ['recipient' => $recipients->sole(), 'rules' => json_decode($matches->sole()->rules, true, flags: JSON_THROW_ON_ERROR)];
     }
 
+    public function preview(MerchandiseRequest $order, object $job, object $parcel): array
+    {
+        $policy = $this->policy($order, $job);
+        abort_unless($policy, 404);
+
+        return $policy + $this->physicalEvaluation($parcel, $policy['rules']);
+    }
+
+    private function physicalEvaluation(object $parcel, array $rules): array
+    {
+        $limits = $rules['maximum'] ?? [];
+        $checks = [];
+        foreach (['weight_g', 'width_mm', 'length_mm', 'height_mm'] as $field) {
+            $value = (int) $parcel->{$field};
+            $maximum = $limits[$field] ?? null;
+            $checks[$field] = ['value' => $value, 'maximum' => $maximum, 'valid' => $value > 0 && ($maximum === null || $value <= $maximum)];
+        }
+
+        return ['checks' => $checks, 'packaging_valid' => empty($rules['packaging']) || in_array($parcel->packaging, $rules['packaging'], true)];
+    }
+
     public function verify(User $user, int $jobId, int $parcelId, array $data): object
     {
         try {
@@ -97,12 +118,10 @@ final class PackingRecipientChecks
                 $this->check(preg_match('/\A[A-Z0-9][A-Z0-9 ._\-\/]{0,119}\z/D', $label) === 1
                     && $label !== $parcel->code && str_starts_with($label, strtoupper($rules['label_prefix'] ?? '')),
                     'La etiqueta del destinatario no coincide con su regla.');
-                $this->check(empty($rules['packaging']) || in_array($parcel->packaging, $rules['packaging'], true),
-                    'El tipo de embalaje no está autorizado para este destinatario.');
-                foreach (['weight_g', 'width_mm', 'length_mm', 'height_mm'] as $field) {
-                    $this->check($parcel->{$field} > 0 && $parcel->{$field} <= ($rules['maximum'][$field] ?? PHP_INT_MAX),
-                        'El peso o las medidas no cumplen el límite autorizado.');
-                }
+                $physical = $this->physicalEvaluation($parcel, $rules);
+                $this->check($physical['packaging_valid'], 'El tipo de embalaje no está autorizado para este destinatario.');
+                $this->check(collect($physical['checks'])->every(fn ($measurement) => $measurement['valid']),
+                    'El peso o las medidas no cumplen el límite autorizado.');
                 $id = DB::table('packing_recipient_checks')->insertGetId([
                     'packing_parcel_id' => $parcelId, 'client_id' => $job->client_id, 'client_delivery_recipient_id' => $recipient->id,
                     'customer_label' => $label, 'checked_by' => $actor->id, 'profile_fingerprint' => $fingerprint,

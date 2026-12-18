@@ -62,6 +62,7 @@
                         <p><code>{{ $parcel->code }}</code></p><small>{{ $parcel->weight_g }} g · {{ $parcel->length_mm }} × {{ $parcel->width_mm }} × {{ $parcel->height_mm }} mm</small></div>
                         <div><a href="{{ route('packing.label', [$job->id, $parcel->id]) }}" target="_blank" rel="noopener">Imprimir o reimprimir etiqueta interna</a>
                         @if($recipientPolicy)
+                            <p><a href="{{ route('packing.label', [$job->id, $parcel->id, 'preview' => 1]) }}" target="_blank" rel="noopener">Previsualizar requisitos del destinatario</a></p>
                             @php
                                 $verified = $recipientChecks->get($parcel->id);
                             @endphp

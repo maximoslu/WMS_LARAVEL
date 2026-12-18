@@ -100,8 +100,16 @@ final class GuidedPicking
                 && in_array($order->status, $states, true) && $order->remainder_closed_at === null
                 && ($from || ! $order->goodsDispatches()->where('status', '<>', GoodsDispatch::STATUS_CANCELLED)->exists()),
                 409, 'El pedido no está disponible para preparación guiada en este laboratorio.');
-            $latest = GuidedPickingRun::query()->where('merchandise_request_id', $orderId)
-                ->whereNull('cancelled_at')->latest('id')->lockForUpdate()->first();
+            $process = app(OrderProcesses::class)->assignment($orderId);
+            $crossDock = $process?->template === 'crossdock';
+            if ($crossDock) {
+                abort_unless(OrderProcesses::enabled() && $process->warehouse_id === $warehouseId, 404);
+                abort_unless(app(PackingStation::class)->profile($order->client_id, $warehouseId)?->enabled, 409,
+                    'Habilita packing en esta nave antes de emitir una instrucción de cross-docking.');
+            }
+            $latest = $crossDock ? CrossDocking::readyForNextBatch($order, $warehouseId)
+                : GuidedPickingRun::query()->where('merchandise_request_id', $orderId)
+                    ->whereNull('cancelled_at')->latest('id')->lockForUpdate()->first();
             abort_unless($latest?->id === $from?->id, 409, 'Actualiza el pedido y revisa la última preparación.');
             $remaining = $latest?->handoff['pending'] ?? [];
             abort_if($latest && (! $latest->handed_off_at || $remaining === []
@@ -111,8 +119,8 @@ final class GuidedPicking
             if ($latest) {
                 $replan->protectAndRelease($order, $latest, $history, $actor);
             }
-            $plans = $this->plan($order, $warehouseId, $latest ? $remaining : null, $history);
-            $alternatives = $latest ? $replan->reserveAlternatives($order, $latest, $plans, $actor) : [];
+            $plans = $this->plan($order, $warehouseId, $latest ? $remaining : null, $history, $crossDock);
+            $alternatives = $latest && ! $crossDock ? $replan->reserveAlternatives($order, $latest, $plans, $actor) : [];
             if ($alternatives !== []) {
                 $plans = $this->plan($order, $warehouseId, $remaining, $history);
                 foreach ($alternatives as $hold => $quantity) {
@@ -164,12 +172,13 @@ final class GuidedPicking
             ->where('merchandise_request_id', $orderId)->whereNotNull('handed_off_at')->whereNull('cancelled_at'))->get();
     }
 
-    private function plan(MerchandiseRequest $order, int $warehouse, ?array $pending, Collection $history): Collection
+    private function plan(MerchandiseRequest $order, int $warehouse, ?array $pending, Collection $history, bool $crossDock = false): Collection
     {
         $pickedByReservation = $history->where('picked_units', '>', 0)->groupBy('stock_reservation_id');
         $preservedHolds = $history->pluck('stock_reservation_id')->filter()->unique()->values();
         $usable = fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now())->orWhereIn('id', $preservedHolds);
         $reserved = StockReservation::query()->active()->where('merchandise_request_id', $order->id)
+            ->when($crossDock, fn ($query) => $query->whereIn('id', DB::table('cross_dock_links')->select('stock_reservation_id')))
             ->where($usable)->orderBy('id')->get();
         $batches = StockPallet::query()->with(['item', 'location.warehouse'])->where('client_id', $order->client_id)
             ->whereHas('location', fn ($query) => $query->where('warehouse_id', $warehouse)->where('active', true))
@@ -197,7 +206,8 @@ final class GuidedPicking
             if ($line->logistics_authorization !== null) {
                 $this->invalid('Prepara los palés autorizados desde el albarán ordinario del pedido.');
             }
-            $remaining = $pending === null ? $line->requestedUnitsTotal() : ($pending[$line->id] ?? 0);
+            $target = $crossDock ? $line->fulfillmentTargetUnits() : $line->requestedUnitsTotal();
+            $remaining = $pending === null ? $target : ($pending[$line->id] ?? 0);
             if ($remaining <= 0) {
                 continue;
             }
@@ -231,7 +241,7 @@ final class GuidedPicking
                 if ($hold->logistic_unit_id !== null && (! $unit || (int) $unit->stock_pallet_id !== (int) $batch->id)) {
                     continue;
                 }
-                $alreadyPicked = $pickedByReservation->get($hold->id, collect());
+                $alreadyPicked = $crossDock ? collect() : $pickedByReservation->get($hold->id, collect());
                 $quantity = intdiv(min($remaining, max(0, $hold->remaining_units - $alreadyPicked->sum('picked_units'))), $size) * $size;
                 $pickedSerials = $alreadyPicked->flatMap(fn ($row) => $row->observation['serials'] ?? [])->all();
                 $serials = array_values(array_diff($hold->serials ?? [], $pickedSerials));
@@ -272,7 +282,7 @@ final class GuidedPicking
                 ]);
                 $remaining -= $quantity;
             }
-            if ($remaining > 0) {
+            if ($remaining > 0 && ! $crossDock) {
                 $plans->push([
                     'merchandise_request_line_id' => $line->id, 'stock_reservation_id' => null,
                     'stock_pallet_id' => null, 'planned_units' => $remaining, 'plan' => $base,
@@ -409,6 +419,13 @@ final class GuidedPicking
             if ($short > 0) {
                 $pending[$id] = ($pending[$id] ?? 0) + $short;
             }
+        }
+
+        if (app(OrderProcesses::class)->assignment($run->merchandise_request_id)?->template === 'crossdock') {
+            $demand = $run->previous ? $run->previous->handoff['pending'] : $run->order->lines()->get()
+                ->mapWithKeys(fn ($line) => [$line->id => $line->fulfillmentTargetUnits()])->all();
+            $pending = collect($demand)->map(fn (int $units, int $lineId) => $units - ($quantities[$lineId] ?? 0))
+                ->filter(fn (int $units) => $units > 0)->all();
         }
 
         $handoff = [

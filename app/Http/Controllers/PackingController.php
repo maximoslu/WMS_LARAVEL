@@ -167,11 +167,17 @@ final class PackingController extends Controller
         return to_route('packing.show', $job)->with('packing_status', 'Packing reabierto. Revisa los bultos antes de confirmar de nuevo.');
     }
 
-    public function label(Request $request, int $job, int $parcel)
+    public function label(Request $request, int $job, int $parcel, PackingRecipientChecks $checks)
     {
         $record = $this->packing->job($request->user(), $job);
         $box = DB::table('packing_parcels')->where('packing_job_id', $job)->where('id', $parcel)->whereNull('voided_at')->firstOrFail();
         $order = MerchandiseRequest::query()->findOrFail($record->merchandise_request_id);
+
+        if ($request->boolean('preview')) {
+            return response()->view('packing.recipient-preview', ['parcel' => $box, 'order' => $order, 'job' => $record,
+                'type' => PackingStation::PACKAGING[$box->packaging], 'preview' => $checks->preview($order, $record, $box),
+            ])->header('Cache-Control', 'private, no-store');
+        }
 
         return response()->view('packing.label', ['parcel' => $box, 'order' => $order, 'job' => $record,
             'type' => PackingStation::PACKAGING[$box->packaging],

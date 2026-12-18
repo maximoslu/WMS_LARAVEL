@@ -94,6 +94,15 @@ final class CrossDockingTest extends TestCase
         $this->postJson(route('packing.advance', $job->id), ['action' => 'handoff'])
             ->assertUnprocessable()->assertJsonValidationErrors('label');
         $parcel = DB::table('packing_parcels')->where('packing_job_id', $job->id)->sole();
+        $preview = route('packing.label', [$job->id, $parcel->id, 'preview' => 1]);
+        $this->get($preview)->assertOk()->assertSee('Previsualización FBA')->assertSee('LAB-FBA-')
+            ->assertSee('1200 g')->assertSee('1300 g')->assertSee('Muestra de comprobación interna');
+        $this->assertDatabaseCount('packing_recipient_checks', 0);
+        $this->actingAs($admin)->post($checkConfig, array_replace($rules, ['channel' => 'b2b', 'label_prefix' => 'LAB-B2B-',
+            'maximum' => ['weight_g' => 1100]]))->assertSessionHasNoErrors();
+        $this->actingAs($operator)->get($preview)->assertOk()->assertSee('Previsualización B2B')->assertSee('Fuera de regla');
+        $this->actingAs($admin)->post($checkConfig, $rules)->assertSessionHasNoErrors();
+        $this->actingAs($operator);
         $checks = route('packing.recipients.verify', [$job->id, $parcel->id]);
         $reading = ['internal_code' => $parcel->code, 'label' => 'LAB-FBA-100', 'packaging' => 'box', 'weight_g' => 1200,
             'width_mm' => 200, 'length_mm' => 400, 'height_mm' => 180];

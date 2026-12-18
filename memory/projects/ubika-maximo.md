@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 18/12/2026 · Continuidad de logística avanzada · Hilo 1
+
+Administración / TRABAJO. Rama codex/ubika-u11-continuacion-hilo1 sobre quinto corte 0bce6d8. Cross-docking controla el máximo por movimiento de entrada y reserva por partida, incluido el caso de varias recepciones bajo un mismo lote. La PDA continúa tras expedición parcial con una nueva tarea. La vista B2B/FBA usa la misma regla del cotejo y conserva la aceptación física pendiente. Para el relevo, recuperar la rama en un worktree y ejecutar los cruces desde laboratorio aislado. [Pruebas, límites y expediente](../../docs/research/UBIKA_U11_CONTINUIDAD_HILO1.md).
+
 ## 18/12/2026 · U11.3–U11.7 · Hilo 1
 
 Administración / TRABAJO. Rama aislada codex/ubika-u11-avanzado-hilo1. El perfil central de Hilo 6 8b55c555 controla la regla y su tolerancia comercial. La autorización de línea registra cantidades reales y matrículas, conserva la demanda original y aplica los movimientos únicamente durante la salida. U11.3–U11.7 cuentan con recorridos de laboratorio, incluidos PDA y conciliación de Delivery. Cross-docking ensayado para unidades sueltas con una entrada por línea. Faltan aceptación con lector, etiquetas definitivas y cruce del cuarto corte 608c691 por Hilo 3. Main 997556d, Forge 86145444, avance formal 29/91. [Estado, pruebas y capturas](../../docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md#continuación-u113u117--18122026--hilo-1).

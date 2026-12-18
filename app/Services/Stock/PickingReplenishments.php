@@ -114,13 +114,13 @@ final class PickingReplenishments
                 }
                 abort_unless($rule->item->active && $rule->item->merchandise_management_mode?->value === 'units'
                     && $this->locations($rule->warehouse_id)->whereIn('id', [$rule->reserve_location_id, $rule->picking_location_id])->count() === 2, 409);
-                $batches = StockPallet::query()->where('client_id', $rule->client_id)->where('item_id', $rule->item_id)
+                $physicalBatches = StockPallet::query()->where('client_id', $rule->client_id)->where('item_id', $rule->item_id)
                     ->where('active', true)->whereIn('location_id', [$rule->reserve_location_id, $rule->picking_location_id])
-                    ->where(fn ($query) => $query->whereNull('blocked_reason')->orWhere('blocked_reason', 'not like', ReceiptQuarantineCase::BATCH_MARKER.'%'))
                     ->with(['item', 'logisticUnits' => fn ($query) => $query->inStock()])->get();
+                $physical = (int) $physicalBatches->where('location_id', $rule->picking_location_id)->sum('quantity_units');
+                $batches = $physicalBatches->reject(fn ($batch) => str_starts_with((string) $batch->blocked_reason, ReceiptQuarantineCase::BATCH_MARKER));
                 $availability = $this->availability->forBatches($batches);
                 $forward = $batches->where('location_id', $rule->picking_location_id);
-                $physical = (int) $forward->sum('quantity_units');
                 $free = (int) $forward->sum(fn ($batch) => $availability[$batch->id]['available']);
                 $holds = StockReservation::query()->active()->whereIn('stock_pallet_id', $batches->where('location_id', $rule->reserve_location_id)->pluck('id'))
                     ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))

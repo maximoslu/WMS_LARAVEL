@@ -93,6 +93,10 @@ final class StockReservations
             if ($line->logistics_authorization !== null && $reservation->exists && $quantity !== $before) {
                 $this->invalid('La reserva está vinculada a una autorización logística de palés completos.');
             }
+            if ($continuation === null && $reservation->exists && $quantity !== $before
+                && DB::table('cross_dock_links')->where('stock_reservation_id', $reservation->id)->exists()) {
+                $this->invalid('La reserva procede de una entrada de cross-docking. Concilia la tanda para modificarla.');
+            }
             if ($continuation !== null) {
                 abort_unless((int) $batch->location?->warehouse_id === (int) $continuation->task->warehouse_id, 404);
             }

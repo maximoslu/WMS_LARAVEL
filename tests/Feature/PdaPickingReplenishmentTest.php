@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\InventoryMovement;
 use App\Models\PdaSession;
 use App\Models\PickingReplenishment;
+use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Services\Pda\PdaIdentity;
@@ -71,5 +72,24 @@ final class PdaPickingReplenishmentTest extends TestCase
         $this->assertSame(17, $stock[0]->fresh()->quantity_units);
         $this->assertSame(13, (int) StockPallet::query()->where('location_id', $destination->id)->sum('quantity_units'));
         $this->assertSame($reserved, (int) StockReservation::query()->sum('remaining_units'));
+    }
+
+    public function test_the_destination_maximum_counts_quarantined_stock_without_creating_a_task(): void
+    {
+        $this->withoutVite();
+        config(['wms.picking_laboratory' => true, 'wms.picking_replenishment_laboratory' => true]);
+        ['admin' => $admin, 'operator' => $operator, 'scope' => $scope, 'first' => $origin, 'station' => $destination, 'stock' => $stock] = PickingWaveFixture::make();
+        StockPallet::factory()->for($stock[0]->item)->for($destination)->create([
+            'lot' => 'CUARENTENA-REP', 'quantity_units' => 20, 'units_per_pallet' => 0, 'full_pallets' => 0,
+            'peaks_count' => 0, 'peak_1' => 0, 'blocked_reason' => ReceiptQuarantineCase::BATCH_MARKER.'laboratorio',
+            'active' => true, 'status' => StockPallet::STATUS_BLOCKED,
+        ]);
+        $this->actingAs($admin)->post(route('picking.replenishment.store'), $scope + [
+            'item_id' => $stock[0]->item_id, 'reserve_location_id' => $origin->id, 'picking_location_id' => $destination->id,
+            'minimum_units' => 4, 'maximum_units' => 20, 'automatic' => 1, 'operator_id' => $operator->id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->artisan('wms:picking-replenishments:plan')->expectsOutput('0 reposiciones planificadas.')->assertSuccessful();
+        $this->assertDatabaseCount('picking_replenishments', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 }
