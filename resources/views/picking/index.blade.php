@@ -57,6 +57,12 @@
             @endforeach
         </nav>
 
+        @if ($stage === 'waves')
+            @include('picking.waves')
+        @elseif ($stage === 'replenishment')
+            @include('picking.replenishment')
+        @endif
+
         @if ($historyOrder === null && $operatorFilter === null && in_array($stage, ['all', 'pending', 'risk'], true))
         <section class="surface-card ops-section-card grid gap-4">
             <h2 class="ops-page-title">Pedidos pendientes</h2>
@@ -104,7 +110,7 @@
         </section>
         @endif
 
-        @if ($stage !== 'pending')
+        @if (! in_array($stage, ['pending', 'waves', 'replenishment'], true))
         <section class="surface-card ops-section-card grid gap-4">
             <h2 class="ops-page-title">{{ $historyOrder === null ? 'Preparaciones y entregas' : 'Tandas del pedido' }}</h2>
             @if ($operatorFilter !== null)

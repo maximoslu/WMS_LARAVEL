@@ -6,9 +6,13 @@ use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
+use App\Models\Item;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
+use App\Models\PickingReplenishment;
+use App\Models\PickingReplenishmentRule;
+use App\Models\PickingWave;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -18,6 +22,9 @@ use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\GuidedPickingQueue;
 use App\Services\Stock\GuidedPickingReplan;
 use App\Services\Stock\PackingStation;
+use App\Services\Stock\PickingReplenishments;
+use App\Services\Stock\PickingWaves;
+use App\Support\WmsLineType;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,9 +53,18 @@ final class GuidedPickingController extends Controller
         abort_if($scope !== null && (! is_string($scope) || ! $scopes->has($scope)), 404);
         [$client, $warehouse] = $scopes->get($scope, [null, null]);
         $stages = ['all' => 'Todos', 'pending' => 'Pendientes', 'working' => 'En preparación', 'prepared' => 'Preparados', 'incident' => 'Con incidencias', 'risk' => 'En riesgo'];
+        if (PickingWaves::enabled()) {
+            $stages['waves'] = 'Oleadas';
+        }
+        if (PickingReplenishments::enabled()) {
+            $stages['replenishment'] = 'Reposición';
+        }
         $stage = $request->input('stage', 'all');
         abort_unless(is_string($stage) && isset($stages[$stage]), 404);
         $orders = $runs = $operators = collect();
+        $waves = $waveLocations = collect();
+        $replenishmentRules = $replenishmentItems = $replenishmentLocations = $replenishmentHistory = $replenishmentReceipts = collect();
+        $receiptJob = null;
         $proposal = null;
         $alternativeRun = null;
         $workload = collect();
@@ -65,10 +81,36 @@ final class GuidedPickingController extends Controller
             [$duePending, $dueValues] = $queue->dueCondition('merchandise_requests');
             $unassignedRisk = (clone $orders)->whereRaw("($duePending)", $dueValues)->count();
             $orders = $orders->when($stage === 'risk', fn ($query) => $query->whereRaw("($duePending)", $dueValues))
+                ->when($stage === 'waves', fn ($query) => $query->whereNotNull('requested_date')
+                    ->whereDoesntHave('lines', fn ($lines) => $lines->where('line_type', '<>', WmsLineType::UNIT)))
                 ->orderByRaw('CASE WHEN service_level = ? OR requested_date < ? THEN 0 ELSE 1 END',
                     [MerchandiseRequestServiceLevel::SAME_DAY->value, today()->addDay()->toDateString()])
                 ->orderByRaw('CASE WHEN requested_date IS NULL THEN 1 ELSE 0 END')->orderBy('requested_date')
                 ->oldest('id')->paginate(20, pageName: 'pending_page')->withQueryString();
+
+            if ($stage === 'waves') {
+                $waveLocations = app(PickingWaves::class)->locations($warehouse->id);
+                $waves = PickingWave::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)
+                    ->with(['consolidationLocation.warehouse', 'orders.latestEvent', 'orders.picking.order', 'orders.picking.lines', 'orders.picking.task.assignedTo'])
+                    ->latest('id')->paginate(10, pageName: 'waves_page')->withQueryString();
+            }
+
+            if ($stage === 'replenishment') {
+                $replenishmentLocations = app(PickingReplenishments::class)->locations($warehouse->id);
+                $replenishmentItems = Item::query()->where('client_id', $client->id)->where('active', true)
+                    ->where('merchandise_management_mode', 'units')->orderBy('sku')->get();
+                $rules = PickingReplenishmentRule::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id);
+                $replenishmentRules = (clone $rules)->with(['picking.warehouse', 'reserve.warehouse', 'item', 'open.batch'])
+                    ->orderBy('id')->paginate(15)->withQueryString();
+                if ($request->filled('receipts_for')) {
+                    $receiptJob = $replenishmentRules->getCollection()->pluck('open')->filter()->firstWhere('id', $request->integer('receipts_for'));
+                    if ($receiptJob) {
+                        $replenishmentReceipts = app(PickingReplenishments::class)->receipts($actor, $receiptJob);
+                    }
+                }
+                $replenishmentHistory = PickingReplenishment::query()->whereIn('rule_id', $rules->select('id'))
+                    ->whereNotNull('closed_at')->with('rule.item')->latest('closed_at')->limit(10)->get();
+            }
 
             $latest = DB::table('guided_pickings')->whereNull('cancelled_at')->selectRaw('MAX(id)')->groupBy('merchandise_request_id');
             $reportsShortage = fn ($query) => $query->whereColumn('picked_units', '<', 'planned_units');
@@ -119,10 +161,11 @@ final class GuidedPickingController extends Controller
             abort(404);
         }
 
-        return view('picking.index', compact('scopes', 'scope', 'client', 'warehouse', 'orders', 'runs', 'operators', 'stages', 'stage', 'proposal', 'alternativeRun', 'workload', 'operatorFilter', 'historyOrder', 'riskCount') + [
-            'navigationSections' => WmsNavigation::sectionsForUser($actor),
-            'packingEnabled' => $client && $warehouse && $packing->profile($client->id, $warehouse->id)?->enabled,
-        ]);
+        return view('picking.index', compact('scopes', 'scope', 'client', 'warehouse', 'orders', 'runs', 'operators', 'stages', 'stage', 'proposal', 'alternativeRun', 'workload', 'operatorFilter', 'historyOrder', 'riskCount', 'waves', 'waveLocations',
+            'replenishmentRules', 'replenishmentItems', 'replenishmentLocations', 'replenishmentHistory', 'replenishmentReceipts', 'receiptJob') + [
+                'navigationSections' => WmsNavigation::sectionsForUser($actor),
+                'packingEnabled' => $client && $warehouse && $packing->profile($client->id, $warehouse->id)?->enabled,
+            ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -136,6 +179,37 @@ final class GuidedPickingController extends Controller
 
         return to_route('picking.index', ['scope' => $run->task->client_id.':'.$run->task->warehouse_id])
             ->with('status', 'Preparación asignada. Ya está disponible en la PDA.');
+    }
+
+    public function createWave(Request $request, PickingWaves $waves): RedirectResponse
+    {
+        abort_unless(PickingWaves::enabled(), 404);
+        $data = $request->validate([
+            'client_id' => ['required', 'integer', 'min:1'],
+            'warehouse_id' => ['required', 'integer', 'min:1'],
+            'operator_id' => ['required', 'integer', 'min:1'],
+            'operation_key' => ['required', 'uuid'],
+            'cutoff_date' => ['required', 'date_format:Y-m-d'],
+            'starting_zone' => ['required', 'string', 'max:120'],
+            'consolidation_location_id' => ['required', 'integer', 'min:1'],
+            'cart' => ['required', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9-]{0,31}\z/'],
+            'capacity' => ['required', 'integer', 'min:1', 'max:20'],
+            'order_ids' => ['required', 'array', 'min:1', 'max:20'],
+            'order_ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+        $wave = $waves->create($request->user(), $data);
+
+        return to_route('picking.index', ['scope' => $wave->client_id.':'.$wave->warehouse_id, 'stage' => 'waves'])
+            ->with('status', 'Oleada '.$wave->id.' asignada. Identifica las cubetas antes de iniciar la preparación.');
+    }
+
+    public function waveLabels(Request $request, PickingWave $wave): View
+    {
+        abort_unless(PickingWaves::enabled(), 404);
+        $actor = $this->access->actor($request->user());
+        abort_unless($this->access->allows($actor, $wave->client_id, $wave->warehouse_id), 404);
+
+        return view('picking.wave-labels', ['wave' => $wave->load('orders.picking.order')]);
     }
 
     public function pack(Request $request, GuidedPickingRun $run, PackingStation $packing): RedirectResponse

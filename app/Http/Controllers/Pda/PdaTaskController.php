@@ -20,6 +20,7 @@ use App\Services\Pda\PdaIdentity;
 use App\Services\Pda\PdaReceipt;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\GuidedPickingQueue;
+use App\Services\Stock\PickingWaves;
 use App\Services\Stock\StockPutaway;
 use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
@@ -103,6 +104,7 @@ class PdaTaskController extends Controller
         return $this->json([
             'task' => $record->only(['id', 'kind', 'status', 'version', 'source_type', 'source_id']),
             'assignment' => $identity,
+            'wave' => app(PickingWaves::class)->instruction($record, $step),
             'step' => $step === null ? null : $this->stepDetails($record, $step, $context['user'], $identity['status'] === 'current'),
             'confirmed' => $record->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
             'total' => $record->steps->count(),
@@ -138,6 +140,25 @@ class PdaTaskController extends Controller
             $this->task($context, $task);
 
             return ['assignment' => $this->commands->renew($context['user'], $task, $data['assignment_id'], $context['session_hash'])];
+        }, 3));
+    }
+
+    public function wave(Request $request, int $task, PickingWaves $waves): JsonResponse
+    {
+        $data = $request->validate([
+            'operation_key' => ['required', 'uuid'],
+            'assignment_id' => ['required', 'uuid'],
+            'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
+            'tote' => ['required', 'string', 'max:48'],
+            'location' => ['required', 'string', 'max:120'],
+            'order_reference' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        return $this->json(DB::transaction(function () use ($request, $task, $data, $waves): array {
+            $context = $this->identity->context($request, lock: true);
+            $record = $this->task($context, $task, lock: true);
+
+            return $waves->record($record, $context['user'], $context['session_hash'], $data);
         }, 3));
     }
 

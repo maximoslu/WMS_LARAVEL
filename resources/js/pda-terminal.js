@@ -300,11 +300,21 @@ function setupTerminal(root) {
         } else if (current && running && step.kind === 'physical' && step.status === 'pending' && !step.putaway) {
             primaryAction = ['start_step', 'Iniciar paso'];
         }
+        const wave = activeTask.wave;
+        const needsWave = current && running && Boolean(wave?.required);
+        if (needsWave) {
+            primaryAction = null;
+            show('facts', false);
+            show('instruction', false);
+        } else {
+            show('instruction', Boolean(step));
+        }
+        renderWave(wave, needsWave);
         show('primary', Boolean(primaryAction));
         text('primary', primaryAction?.[1]);
         const putaway = current && running ? step?.putaway : null;
         const picking = ready ? step.picking : null;
-        show('step-form', Boolean(ready || putaway));
+        show('step-form', !needsWave && Boolean(ready || putaway));
         show('incident', current && ['in_progress', 'paused'].includes(task.status));
         node('incident').open = false;
         const proof = node('step-form').elements.evidence;
@@ -333,10 +343,31 @@ function setupTerminal(root) {
         show('scan-optional', !isReceipt && !scan.required);
         proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
-            if (picking) node(picking.booked ? 'picking-location' : 'picking-shortage').focus({preventScroll: true});
+            if (needsWave && !node('wave-form').hidden) node('wave-form').elements.tote.focus({preventScroll: true});
+            else if (picking) node(picking.booked ? 'picking-location' : 'picking-shortage').focus({preventScroll: true});
             else if (needsCode) scan.focus({preventScroll: true});
             else node('task-heading').focus();
         }
+    }
+
+    function renderWave(wave, needsWave) {
+        show('wave', Boolean(wave));
+        show('wave-form', needsWave && wave.required !== 'unavailable');
+        if (!wave) return;
+        const form = node('wave-form');
+        const consolidation = wave.required === 'consolidation';
+        text('wave-heading', 'Oleada ' + wave.id + ' · Carro ' + wave.cart);
+        text('wave-tote', 'Cubeta ' + wave.tote + ' · Pedido ' + wave.order);
+        const instruction = {
+            zone: 'Lleva la cubeta a ' + wave.location_label + ' · ' + wave.zone + '. Lee la cubeta y la ubicación.',
+            consolidation: 'Consolida en ' + wave.location_label + '. ' + wave.prepared_units
+                + ' preparadas · ' + wave.pending_units + ' faltantes. Lee la cubeta, el puesto y el pedido.',
+            unavailable: 'Ubicación u oleada fuera de servicio. Mantén la cubeta bajo custodia y avisa a Administración.',
+        };
+        text('wave-instruction', needsWave ? instruction[wave.required] : '');
+        form.reset();
+        show('wave-order-row', consolidation);
+        form.elements.order_reference.required = consolidation;
     }
 
     function renderPicking(picking) {
@@ -442,6 +473,9 @@ function setupTerminal(root) {
                 } else if (error.status === 422 && record.body.putaway) {
                     notice(error.message);
                     text('putaway-decision', error.message);
+                } else if (error.status === 422 && record.body.tote) {
+                    notice(error.message);
+                    node('wave-form').elements.tote.focus();
                 } else if (error.status === 422 && record.body.receipt_lines) {
                     notice(error.message);
                     text('receipt-status', error.message);
@@ -620,7 +654,47 @@ function setupTerminal(root) {
         if (action === 'acquire') send(task.id, 'asignacion', {version: task.version});
         else command(action, action === 'start_step' ? {step_id: step.id} : {});
     });
+    const waveForm = node('wave-form');
+    const waveInputs = ['tote', 'location', 'order_reference'].map(name => waveForm.elements[name]);
+    for (const [index, input] of waveInputs.entries()) {
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const next = waveInputs.slice(index + 1).find(field => !field.closest('label').hidden);
+            (next ?? waveForm.querySelector('button')).focus();
+        });
+    }
+    function waveCode(raw, field) {
+        const scan = confirmationInput(raw, decodeBarcode);
+        return (field === 'location' ? scan.observations?.location : null) ?? scan.code ?? '';
+    }
+    waveForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!activeTask || working || pending || waveForm.hidden) return;
+        const {task, assignment} = activeTask;
+        try {
+            const readings = Object.fromEntries(waveInputs.filter(input => !input.closest('label').hidden)
+                .map(input => [input.name, waveCode(input.value.trim(), input.name)]));
+            send(task.id, 'oleada', {version: task.version, assignment_id: assignment.id, ...readings});
+        } catch (error) {
+            notice(error.message);
+        }
+    });
     root.addEventListener('pda:scan', event => {
+        if (!waveForm.hidden && !working && !pending) {
+            try {
+                const input = waveInputs.includes(document.activeElement) ? document.activeElement
+                    : waveInputs.find(field => !field.closest('label').hidden && !field.value);
+                if (!input) return;
+                input.value = waveCode(event.detail.raw, input.name);
+                const next = waveInputs.slice(waveInputs.indexOf(input) + 1).find(field => !field.closest('label').hidden);
+                (next ?? waveForm.querySelector('button')).focus();
+            } catch (error) {
+                notice(error.message);
+            }
+            return;
+        }
+
         if (!node('picking').hidden && !working && !pending && document.activeElement?.dataset.pickingCode) {
             document.activeElement.value = event.detail.raw;
             advancePickingInput(document.activeElement);

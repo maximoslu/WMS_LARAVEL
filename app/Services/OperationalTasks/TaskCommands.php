@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\PackingStation;
+use App\Services\Stock\PickingWaves;
 use App\Services\Stock\StockPutaway;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -253,6 +254,9 @@ final class TaskCommands
                 $before = ['status' => $task->status, 'assignee_id' => $task->assignee_id, 'version' => $task->version];
                 $steps = $task->steps()->lockForUpdate()->get();
                 $task->setRelation('steps', $steps);
+                if ($isPicking && in_array($action, ['start_step', 'close'], true)) {
+                    app(PickingWaves::class)->assertAllowed($task, $action);
+                }
                 $step = null;
                 $confirmation = null;
                 $putawayResult = [];
@@ -272,6 +276,9 @@ final class TaskCommands
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
                     [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations);
+                    if ($isPicking && $action === 'confirm_step' && $step->kind === 'physical') {
+                        app(PickingWaves::class)->releaseCart($task);
+                    }
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
                     if ($isPicking && $action === 'close') {
