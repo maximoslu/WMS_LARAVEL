@@ -36,6 +36,12 @@ El primer ensayo encontró un tercer cliente aleatorio creado por la fábrica de
 
 El recorrido combinado usó inicialmente la clase de captura de Hilo 1 por el PDO limitado del fixture. Tras publicarse `fcf0ed7`, se repitieron sólo las dos capturas y la comparación con la CLI definitiva y los mismos contenedores. Ambas capturas fueron idénticas byte por byte a las del recorrido cifrado, con salida 0 y resumen `{}`. Se eliminaron del worktree las copias temporales del comparador y volvieron a detenerse los servicios propios.
 
+### Cotejo final del SHA integrado · 22:35 Madrid
+
+Se ejecutó una vez el comando con `-Round OM008 -WithStockReconciliation` sobre el SHA exacto `fbe4d721484dd8f5d029fa592391e7a118a91aff` del Git común de TRABAJO. El lock coincidía con el laboratorio propio. El origen y el destino usaron red `none`. Pasaron huellas de filas, estructura, SQL, NDJSON y ambos discos. La conciliación devolvió 0 en **25 tablas y 24 filas**. Coincidieron 128 migraciones, 24 unidades, 9 reservadas, dos movimientos y tres documentos. Salud 200, PDF propios 200/200 y cruzados 403/403.
+
+Cifrado **35.044 bytes**, SQL 276.718 bytes y artefactos locales 1.398.984 bytes. Preparación 63,42 s, recorrido desde captura a validación **26,82 s**, importación 4,48 s. Medidas de laboratorio. La ejecución terminó en código 0, se detuvieron los contenedores propios y el worktree volvió limpio a su rama. GitHub mostraba `1200a12f` como punta de la rama del Maestro al cotejar, ancestro del SHA local ensayado. Esta actualización publica únicamente el comprobante agregado.
+
 ## Auditoría defensiva inicial
 
 Composer 2.11.4 verificado, con y sin desarrollo, **0 avisos** sobre el lock integrado. npm, **0 avisos**. Cotejo del árbol versionado por patrones de claves privadas y tokens reconocibles, **0 coincidencias**, con perfil de prueba y de ejemplo como únicos `.env*` versionados. El cotejo cubre el árbol Git y esos patrones. No consulta configuración del servidor ni el historial completo. SQLite de puertas clásicas, 2FA, revocación y documentos **50/282**. Pint del fixture y diff conformes.
