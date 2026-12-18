@@ -71,6 +71,12 @@
                         <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
                     </a>
 
+                    @if (\App\Http\Middleware\TrainingLabEnabled::enabled() && $user->active)
+                        <a href="{{ route('training.index') }}" class="ops-nav-link{{ request()->routeIs('training.*') ? ' is-active' : '' }}" @if(request()->routeIs('training.*')) aria-current="page" @endif>
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Formación</strong></span>
+                        </a>
+                    @endif
+
                     @if (\App\Http\Middleware\IntegrationLabEnabled::enabled() && $user->active && collect($navigationSections)->pluck('children')->collapse()->contains('key', 'usuarios'))
                         <a href="{{ route('integration-admin.index') }}" class="ops-nav-link{{ request()->routeIs('integration-admin.*') ? ' is-active' : '' }}" @if(request()->routeIs('integration-admin.*')) aria-current="page" @endif>
                             <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Integraciones</strong></span>
