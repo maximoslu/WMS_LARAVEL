@@ -6,6 +6,8 @@ use App\Models\Client;
 use App\Models\IntegrationConnection;
 use App\Models\IntegrationOperation;
 use App\Services\Audit\AuditLogService;
+use App\Services\Integrations\BuyerReturnReview;
+use App\Services\Integrations\ClientIntegrationCatalog;
 use App\Services\Integrations\IntegrationQueue;
 use App\Support\WmsNavigation;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +27,12 @@ final class IntegrationAdminController extends Controller
         'orders.write' => 'Registrar pedidos',
         'shipments.read' => 'Consultar expediciones',
         'transport.write' => 'Simular transporte',
+        'buyer.grants' => 'Emitir acceso de comprador por pedido',
+        'receipts.read' => 'Consultar entradas',
+        'returns.read' => 'Consultar devoluciones',
+        'changes.read' => 'Consultar cambios incrementales',
+        'shop.manage' => 'Gestionar tienda de laboratorio',
+        'connections.read' => 'Consultar, por cliente, el catálogo de conexiones',
         'webhooks.read' => 'Recibir y consultar eventos',
     ];
 
@@ -48,7 +56,7 @@ final class IntegrationAdminController extends Controller
             'clients' => Client::query()->where('active', true)
                 ->when($request->user()->client_id, fn (Builder $query, int $id) => $query->whereKey($id))->orderBy('name')->get(),
             'selected' => $selected, 'counts' => $counts, 'operations' => $operations,
-            'permissions' => self::PERMISSIONS, 'filter' => $filter,
+            'permissions' => self::PERMISSIONS, 'filter' => $filter, 'providers' => ClientIntegrationCatalog::PROVIDERS,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -57,12 +65,21 @@ final class IntegrationAdminController extends Controller
     {
         $user = $request->user();
         abort_unless($user->active, 403);
+        if (is_string($request->input('store_code'))) {
+            $request->merge(['store_code' => strtolower($request->input('store_code'))]);
+        }
+
         $data = $request->validate([
             'client_id' => ['required', 'integer', Rule::exists('clients', 'id')->where('active', true)],
             'name' => ['required', 'string', 'max:100'],
             'scopes' => ['required', 'array', 'min:1'],
             'scopes.*' => ['required', 'distinct', Rule::in(IntegrationConnection::SCOPES)],
             'simulate_failure' => ['sometimes', 'boolean'],
+            'provider' => ['sometimes', Rule::in(array_keys(ClientIntegrationCatalog::PROVIDERS))],
+            'store_code' => ['required_if:provider,shop_lab', 'prohibited_unless:provider,shop_lab', 'nullable', 'string',
+                'regex:/\A[a-z0-9._-]{1,80}\z/',
+                Rule::unique('integration_connections')->where('client_id', $request->integer('client_id'))],
+            'sync_enabled' => ['sometimes', 'boolean', 'prohibited_unless:provider,shop_lab'],
         ]);
         abort_unless($user->client_id === null || (int) $user->client_id === (int) $data['client_id'], 403);
 
@@ -70,7 +87,7 @@ final class IntegrationAdminController extends Controller
         $secret = in_array('webhooks.read', $data['scopes'], true) ? bin2hex(random_bytes(32)) : null;
         $connection = DB::transaction(function () use ($audit, $user, $data, $token, $secret): IntegrationConnection {
             $connection = IntegrationConnection::query()->create([
-                ...$data, 'actor_id' => $user->id, 'token_hash' => hash('sha256', $token),
+                ...$data, 'store_name' => isset($data['store_code']) ? $data['name'] : null, 'actor_id' => $user->id, 'token_hash' => hash('sha256', $token),
                 'webhook_secret' => $secret, 'expires_at' => now()->addDays(30),
             ]);
             $audit->record(
@@ -126,6 +143,17 @@ final class IntegrationAdminController extends Controller
 
         return $retried ? back()->with('status', 'Operación devuelta a la cola.')
             : back()->withErrors(['retry' => 'Esta operación no admite otro reintento.']);
+    }
+
+    public function linkBuyerReturn(Request $request, BuyerReturnReview $review): RedirectResponse
+    {
+        $data = $request->validate([
+            'buyer_reference' => ['required', 'uuid'],
+            'case_reference' => ['required', 'uuid'],
+        ]);
+        $review->linkExistingCase($request->user(), $data['buyer_reference'], $data['case_reference']);
+
+        return back()->with('status', 'Solicitud vinculada al expediente de devolución.');
     }
 
     private function connections(Request $request): Builder

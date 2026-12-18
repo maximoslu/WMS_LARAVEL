@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Deca\DispatchDecaService;
+use App\Services\Integrations\IntegrationEvents;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
 use Illuminate\Support\Facades\DB;
@@ -250,6 +251,7 @@ final class DispatchManifestWorkflow
 
         $shipment->update(['delivered_at' => now(), 'delivered_to' => $name, 'delivered_by' => $actor->id]);
         $this->record('delivered', 'Recepción de la expedición registrada.', $shipment->manifest, $dispatch, $actor, $source);
+        app(IntegrationEvents::class)->recordShipmentChange($dispatch, $shipment->delivered_at->toISOString());
     }
 
     // Existing loading and shipping take the dispatch row lock before these checks.

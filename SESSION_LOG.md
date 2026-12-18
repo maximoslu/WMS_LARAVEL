@@ -4,6 +4,11 @@
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 
+## 18/12/2026 · Segundo corte U10 y comprador por operación · Hilo 4
+
+Administración / TRABAJO. Candidata codex/ubika-u10-corte2-hilo4 sobre 91c6955. Cruce del delta propio de 83a960c desde 70b793c. Comprador acotado al pedido, vínculo autorizado U07, tiendas, cambios incrementales y transporte simulado con recuperación de respuesta ambigua. HTTP y Chrome acreditan 12 unidades expedidas, saldo y tienda de 60 a 48, un pedido y una solicitud, y cinco operaciones procesadas. SQLite/MySQL 7/224 por motor, dos carreras MySQL 2/24, suite Laravel 1.272/11.490 con una omisión, Vite 82, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción Hilo 3, cruzar exclusivamente U10. Hilo 6 consume el contrato de identidad y tiendas en laboratorio. [Informe](docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
+
 ## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
 
 Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`, SHA `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. SOL-000001 ficticio, 126 + 9 en dos comprobantes tras reasignar, con cero movimientos. El consumidor de Hilo 5 `6f024eb` creó un recuento en MySQL y el reintento creó cero. Acuse idempotente con 0bf0ad0 tras recuento coincidente. Suite SQLite 1.238/10.529, MySQL 48/683 y carreras 3/24. Main `5f85a0a` y Forge `85939083` cotejados. Principal `39d4212` con pendientes ajenos preservados, CASA sin acceso directo. Próxima acción, cruzar ambos comprobantes por separado con packing U06.3 y ensayar el recuento con diferencia. [Evidencia](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#evidencia-de-continuación).

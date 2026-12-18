@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Enums\MerchandiseRequestServiceLevel;
 use App\Models\DispatchManifestShipment;
 use App\Models\GoodsDispatch;
+use App\Models\IntegrationCarrierLabel;
 use App\Models\IntegrationConnection;
 use App\Models\IntegrationOperation;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
-use App\Models\StockPallet;
+use App\Models\ReturnCase;
 use App\Services\Integrations\IntegrationQueue;
-use App\Services\Stock\StockAvailability;
+use App\Services\Integrations\IntegrationStock;
 use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -31,20 +32,11 @@ final class IntegrationApiController extends Controller
         return $this->page($request, $items, fn (Item $item): array => $item->toArray());
     }
 
-    public function stock(Request $request, int $item, StockAvailability $availability): JsonResponse
+    public function stock(Request $request, int $item, IntegrationStock $stock): JsonResponse
     {
-        $client = $this->connection($request)->client_id;
-        Item::query()->where('client_id', $client)->findOrFail($item);
-        $totals = ['registered' => 0, 'available' => 0, 'reserved' => 0, 'blocked' => 0];
-        StockPallet::query()->where('client_id', $client)->where('item_id', $item)->official()->with('item')
-            ->chunkById(100, function ($batches) use ($availability, &$totals): void {
-                $values = $availability->forBatches($batches);
-                foreach ($totals as $field => $total) {
-                    $totals[$field] = $total + (int) $values->sum($field);
-                }
-            });
+        $item = Item::query()->where('client_id', $this->connection($request)->client_id)->findOrFail($item);
 
-        return response()->json(['item_id' => $item, 'units' => $totals]);
+        return response()->json(['item_id' => $item->id, 'units' => $stock->forItem($item)]);
     }
 
     public function orders(Request $request): JsonResponse
@@ -67,6 +59,8 @@ final class IntegrationApiController extends Controller
 
     public function submit(Request $request, IntegrationQueue $queue): JsonResponse
     {
+        abort_if($this->connection($request)->provider === 'shop_lab', 409, 'Usa el contrato de pedidos de tienda.');
+
         $data = $request->validate([
             'client_id' => ['missing'],
             'external_id' => ['required', 'string', self::IDENTIFIER],
@@ -118,17 +112,43 @@ final class IntegrationApiController extends Controller
         return $this->queued($operation);
     }
 
+    public function cancelLabel(Request $request, int $dispatch, IntegrationQueue $queue): JsonResponse
+    {
+        $connection = $this->connection($request);
+        GoodsDispatch::query()->where('client_id', $connection->client_id)->findOrFail($dispatch);
+
+        return $this->queued($queue->enqueue($connection, IntegrationOperation::LABEL_CANCEL, $this->key($request),
+            (string) $dispatch, ['dispatch_id' => $dispatch]));
+    }
+
+    public function returnLabel(Request $request, int $dispatch, IntegrationQueue $queue): JsonResponse
+    {
+        $connection = $this->connection($request);
+        GoodsDispatch::query()->where('client_id', $connection->client_id)->findOrFail($dispatch);
+        $data = $request->validate(['return_reference' => ['required', 'uuid']]);
+        $reference = strtolower($data['return_reference']);
+
+        return $this->queued($queue->enqueue($connection, IntegrationOperation::RETURN_LABEL, $this->key($request), $reference,
+            ['dispatch_id' => $dispatch, 'return_reference' => $reference]));
+    }
+
     public function tracking(Request $request, int $dispatch): JsonResponse
     {
         $connection = $this->connection($request);
         $shipment = GoodsDispatch::query()->where('client_id', $connection->client_id)->findOrFail($dispatch);
-        $label = $connection->operations()->where('kind', IntegrationOperation::LABEL)
-            ->where('external_id', (string) $dispatch)->where('status', IntegrationOperation::SUCCEEDED)->firstOrFail();
+        $filters = $request->validate(['return_reference' => ['sometimes', 'uuid']]);
+        $returnId = isset($filters['return_reference'])
+            ? ReturnCase::query()->where('client_id', $connection->client_id)->where('goods_dispatch_id', $dispatch)
+                ->where('public_id', $filters['return_reference'])->firstOrFail()->id
+            : null;
+        $label = IntegrationCarrierLabel::query()->where('connection_id', $connection->id)->where('goods_dispatch_id', $dispatch)
+            ->where('target_key', $returnId === null ? 'outbound' : 'return-'.$returnId)->firstOrFail();
         $delivery = DispatchManifestShipment::query()->where('goods_dispatch_id', $dispatch)->whereNotNull('delivered_at')->latest('delivered_at')->first();
         $shipment->setAttribute('manifest_delivery_at', $delivery?->delivered_at);
 
         return response()->json([
-            'provider' => 'maximo_lab', 'simulated' => true, 'tracking' => $label->result['tracking'],
+            'provider' => 'maximo_lab', 'simulated' => true, 'tracking' => $label->tracking,
+            'label_status' => $label->cancelled_at ? 'cancelled' : 'active',
             ...$this->shipmentData($shipment),
         ]);
     }

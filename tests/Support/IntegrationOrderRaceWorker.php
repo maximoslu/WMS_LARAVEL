@@ -28,6 +28,11 @@ if (! is_file($gate)) {
     exit(3);
 }
 
+if ($action === 'carrier') {
+    echo $queue->work(1, (int) $connectionId);
+    exit;
+}
+
 if ($action === 'work') {
     echo $queue->work(1);
     exit;

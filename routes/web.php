@@ -91,6 +91,7 @@ Route::prefix('gestion/integraciones')->name('integration-admin.')
     ->middleware([IntegrationLabEnabled::class, 'auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->controller(IntegrationAdminController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
+        Route::post('/solicitudes-comprador/vincular', 'linkBuyerReturn')->name('buyer-return.link');
         Route::post('/conexiones', 'store')->name('store');
         Route::post('/conexiones/{connection}/revocar', 'revoke')->whereNumber('connection')->name('revoke');
         Route::post('/operaciones/{operation}/reintentar', 'retry')->whereNumber('operation')->name('retry');
