@@ -3,9 +3,12 @@
 namespace App\Services\MerchandiseRequests;
 
 use App\Models\MerchandiseRequest;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Stock\GuidedPicking;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class MerchandiseRequestCreationService
 {
@@ -33,23 +36,7 @@ final class MerchandiseRequestCreationService
                 'notes' => $attributes['notes'] ?? null,
             ]);
 
-            foreach ($lines as $line) {
-                $order->lines()->create([
-                    'item_id' => $line['item_id'],
-                    'stock_pallet_id' => $line['stock_pallet_id'],
-                    'line_type' => $line['line_type'],
-                    'stock_peak_index' => $line['stock_peak_index'],
-                    'lot' => $line['lot'],
-                    'destination_location' => $line['destination_location'] ?? null,
-                    'units_per_pallet' => $line['units_per_pallet'],
-                    'units_per_peak' => $line['units_per_peak'],
-                    'requested_pallets' => $line['requested_pallets'],
-                    'requested_peaks' => $line['requested_peaks'],
-                    'requested_units' => $line['requested_units'],
-                    'required_units' => $line['required_units'] ?? null,
-                    'fill_truck' => $line['fill_truck'] ?? false,
-                ]);
-            }
+            $this->persistLines($order, $lines);
 
             $this->audit->record(
                 event: $draft ? 'merchandise_request_draft_saved' : 'merchandise_request_created',
@@ -74,5 +61,48 @@ final class MerchandiseRequestCreationService
 
             return $order;
         });
+    }
+
+    public function replacePending(MerchandiseRequest $order, User $actor, array $attributes, array $lines): void
+    {
+        DB::transaction(function () use ($order, $actor, $attributes, $lines): void {
+            $locked = MerchandiseRequest::query()->lockForUpdate()->findOrFail($order->id);
+            if ($locked->status !== MerchandiseRequest::STATUS_PENDING || $locked->goodsDispatches()->exists()
+                || GuidedPicking::activeForOrder($locked->id)
+                || StockReservation::query()->where('merchandise_request_id', $locked->id)->exists()) {
+                throw ValidationException::withMessages(['order_state' => 'El pedido ya tiene preparación o reservas.']);
+            }
+
+            $locked->lines()->delete();
+            $this->persistLines($locked, $lines);
+            $locked->update(['service_level' => $attributes['service_level'], 'notes' => $attributes['notes']]);
+            $locked->touch();
+            $this->audit->record(
+                event: 'merchandise_request_external_change', module: 'merchandise_requests',
+                description: 'Pedido actualizado por la tienda antes de su preparación.', auditable: $locked,
+                user: $actor, clientId: $locked->client_id, newValues: ['line_count' => count($lines)], source: 'integration',
+            );
+        }, 3);
+    }
+
+    private function persistLines(MerchandiseRequest $order, array $lines): void
+    {
+        foreach ($lines as $line) {
+            $order->lines()->create([
+                'item_id' => $line['item_id'],
+                'stock_pallet_id' => $line['stock_pallet_id'],
+                'line_type' => $line['line_type'],
+                'stock_peak_index' => $line['stock_peak_index'],
+                'lot' => $line['lot'],
+                'destination_location' => $line['destination_location'] ?? null,
+                'units_per_pallet' => $line['units_per_pallet'],
+                'units_per_peak' => $line['units_per_peak'],
+                'requested_pallets' => $line['requested_pallets'],
+                'requested_peaks' => $line['requested_peaks'],
+                'requested_units' => $line['requested_units'],
+                'required_units' => $line['required_units'] ?? null,
+                'fill_truck' => $line['fill_truck'] ?? false,
+            ]);
+        }
     }
 }

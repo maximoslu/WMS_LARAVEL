@@ -3,7 +3,6 @@
 namespace App\Services\Integrations;
 
 use App\Http\Middleware\IntegrationLabEnabled;
-use App\Models\GoodsDispatch;
 use App\Models\IntegrationConnection;
 use App\Models\IntegrationOperation;
 use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
@@ -22,6 +21,8 @@ final class IntegrationQueue
         private readonly StockLinePayloadResolver $lineResolver,
         private readonly IntegrationEvents $events,
         private readonly SimulatedConnector $simulator,
+        private readonly ShopOrderChanges $shopOrders,
+        private readonly SimulatedCarrier $carrier,
     ) {}
 
     public function enqueue(IntegrationConnection $connection, string $kind, string $key, string $externalId, array $payload): IntegrationOperation
@@ -56,10 +57,11 @@ final class IntegrationQueue
         }, 3);
     }
 
-    public function work(int $limit): int
+    public function work(int $limit, ?int $connectionId = null): int
     {
         abort_unless(IntegrationLabEnabled::enabled(), 404);
         $ids = IntegrationOperation::query()->where('status', IntegrationOperation::PENDING)
+            ->when($connectionId !== null, fn ($query) => $query->where('connection_id', $connectionId))
             ->where('available_at', '<=', now())->orderBy('available_at')->orderBy('id')->limit($limit)->pluck('id');
 
         return $ids->sum(fn (int $id): int => (int) $this->process($id));
@@ -129,27 +131,32 @@ final class IntegrationQueue
             return [null, 'connection_unavailable'];
         }
 
-        if ($operation->kind !== IntegrationOperation::ORDER && $connection->simulate_failure && $operation->attempts === 1) {
+        $shopOperation = in_array($operation->kind, [IntegrationOperation::SHOP_CHANGE, IntegrationOperation::SHOP_CANCEL], true)
+            || ($operation->payload['channel'] ?? null) === 'shop_lab';
+        if ($shopOperation && ($connection->provider !== 'shop_lab' || ! $connection->permits('shop.manage'))) {
+            return [null, 'connection_unavailable'];
+        }
+
+        if ($operation->kind === IntegrationOperation::WEBHOOK
+            && $connection->simulate_failure && $operation->attempts === 1) {
             return [null, 'connector_timeout'];
         }
 
         return match ($operation->kind) {
+            IntegrationOperation::SHOP_CHANGE, IntegrationOperation::SHOP_CANCEL => $this->shopOrders->execute($operation, $this->resolveLines(...)),
             IntegrationOperation::ORDER => [$this->createOrder($operation), null],
             IntegrationOperation::WEBHOOK => $this->deliverEvent($operation),
-            IntegrationOperation::LABEL => $this->simulateLabel($operation),
+            IntegrationOperation::LABEL, IntegrationOperation::LABEL_CANCEL, IntegrationOperation::RETURN_LABEL => $this->carrier->execute($operation),
         };
     }
 
     private function createOrder(IntegrationOperation $operation): array
     {
         $connection = $operation->connection;
-        $resolved = $this->lineResolver->resolve($connection->client_id, $operation->payload['lines'], true, true, forOrder: true);
-        if ($resolved['errors'] !== [] || $resolved['lines'] === []) {
-            throw ValidationException::withMessages($resolved['errors'] ?: ['lines' => ['Se necesita una línea válida.']]);
-        }
+        $lines = $this->resolveLines($connection->client_id, $operation->payload['lines']);
 
         $order = $this->orders->create(
-            $connection->client_id, $connection->actor, $operation->payload, $resolved['lines'],
+            $connection->client_id, $connection->actor, $operation->payload, $lines,
             auditSource: 'integration',
             auditContext: ['integration_id' => $connection->id, 'external_id' => $operation->external_id],
         );
@@ -160,21 +167,20 @@ final class IntegrationQueue
         return $result;
     }
 
+    private function resolveLines(int $client, array $lines): array
+    {
+        $resolved = $this->lineResolver->resolve($client, $lines, true, true, forOrder: true);
+        if ($resolved['errors'] !== [] || $resolved['lines'] === []) {
+            throw ValidationException::withMessages($resolved['errors'] ?: ['lines' => ['Se necesita una línea válida.']]);
+        }
+
+        return $resolved['lines'];
+    }
+
     private function deliverEvent(IntegrationOperation $operation): array
     {
         $delivery = $this->simulator->deliverEvent($operation);
 
         return $delivery['http_status'] === 202 ? [$delivery, null] : [null, 'webhook_rejected'];
-    }
-
-    private function simulateLabel(IntegrationOperation $operation): array
-    {
-        $dispatch = GoodsDispatch::query()->where('client_id', $operation->connection->client_id)
-            ->whereNotIn('status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_CANCELLED])
-            ->find($operation->payload['dispatch_id']);
-
-        return $dispatch === null
-            ? [null, 'shipment_unavailable']
-            : [$this->simulator->label($dispatch, $operation->connection_id), null];
     }
 }

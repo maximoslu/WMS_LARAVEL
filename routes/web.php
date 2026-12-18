@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\BuyerPortalController;
 use App\Http\Controllers\CarrierDeliveryController;
 use App\Http\Controllers\ClientBillingController;
 use App\Http\Controllers\ClientController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\ClientGoodsReceiptDocumentController;
 use App\Http\Controllers\ClientPortalActivityController;
 use App\Http\Controllers\ClientPortalCommunicationsController;
 use App\Http\Controllers\ClientPortalInboundController;
+use App\Http\Controllers\ClientPortalIntegrationsController;
 use App\Http\Controllers\ClientPortalOrderImportController;
 use App\Http\Controllers\ClientPortalRecipientController;
 use App\Http\Controllers\ClientPortalReturnsController;
@@ -78,11 +80,13 @@ use App\Http\Controllers\Traceability\TraceabilityReportController;
 use App\Http\Controllers\Traceability\UserActivityController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
+use App\Http\Middleware\EnsureBuyerPortalAvailable;
 use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\IntegrationLabEnabled;
 use App\Http\Middleware\TrackUserActivity;
 use App\Models\Role;
+use App\Services\Integrations\ClientIntegrationCatalog;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -91,6 +95,7 @@ Route::prefix('gestion/integraciones')->name('integration-admin.')
     ->middleware([IntegrationLabEnabled::class, 'auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->controller(IntegrationAdminController::class)->group(function (): void {
         Route::get('/', 'index')->name('index');
+        Route::post('/solicitudes-comprador/vincular', 'linkBuyerReturn')->name('buyer-return.link');
         Route::post('/conexiones', 'store')->name('store');
         Route::post('/conexiones/{connection}/revocar', 'revoke')->whereNumber('connection')->name('revoke');
         Route::post('/operaciones/{operation}/reintentar', 'retry')->whereNumber('operation')->name('retry');
@@ -116,6 +121,14 @@ Route::middleware('guest')->group(function (): void {
 
     Route::get('/solicitar-acceso', [AccessRequestController::class, 'create'])->name('access-requests.create');
     Route::post('/solicitar-acceso', [AccessRequestController::class, 'store'])->name('access-requests.store');
+});
+
+Route::middleware([EnsureBuyerPortalAvailable::class, 'guest'])->prefix('mi-compra')->name('buyer-portal.')->group(function (): void {
+    Route::get('/', [BuyerPortalController::class, 'access'])->name('access');
+    Route::post('/acceso', [BuyerPortalController::class, 'authenticate'])->middleware('throttle:6,1')->name('authenticate');
+    Route::get('/operacion', [BuyerPortalController::class, 'operation'])->name('operation');
+    Route::post('/devoluciones', [BuyerPortalController::class, 'requestReturn'])->middleware('throttle:10,1')->name('returns.store');
+    Route::post('/salir', [BuyerPortalController::class, 'logout'])->name('logout');
 });
 
 Route::get('/documentos/entradas/{goodsReceipt}/descargar', [ClientGoodsReceiptDocumentController::class, 'downloadSigned'])
@@ -325,6 +338,15 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
+        if (class_exists(ClientIntegrationCatalog::class) && method_exists(ClientIntegrationCatalog::class, 'orderSync')) {
+            Route::middleware([IntegrationLabEnabled::class, 'can:client-portal.integrations'])
+                ->prefix('integraciones')->name('integrations.')->group(function (): void {
+                    Route::get('/', [ClientPortalIntegrationsController::class, 'index'])->name('index');
+                    Route::get('/{connection}', [ClientPortalIntegrationsController::class, 'show'])->whereNumber('connection')->name('show');
+                    Route::put('/{connection}', [ClientPortalIntegrationsController::class, 'update'])->whereNumber('connection')->name('update');
+                });
+        }
+
         Route::view('/inicio', 'client.portal.delegate')->name('delegate');
         Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
         Route::post('/atencion', [PortalCaseController::class, 'store'])->middleware('throttle:12,1')->name('cases.store');

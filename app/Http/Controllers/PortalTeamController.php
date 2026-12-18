@@ -26,7 +26,7 @@ final class PortalTeamController extends Controller
             'staff' => $request->routeIs('portal-admin.*'),
             'members' => $client->users()->whereHas('role', fn ($query) => $query->where('slug', Role::CLIENTE))
                 ->orderBy('name')->paginate(25),
-            'actions' => RestrictPortalDelegates::ACTIONS,
+            'actions' => RestrictPortalDelegates::actions(),
         ]);
     }
 
@@ -150,6 +150,11 @@ final class PortalTeamController extends Controller
 
     private function permissionRules(): array
     {
-        return ['actions' => ['required', 'array', 'min:1', 'max:3'], 'actions.*' => ['required', 'distinct', Rule::in(array_keys(RestrictPortalDelegates::ACTIONS))]];
+        $actions = RestrictPortalDelegates::actions();
+
+        return [
+            'actions' => ['required', 'array', 'min:1', 'max:'.count($actions)],
+            'actions.*' => ['required', 'distinct', Rule::in(array_keys($actions))],
+        ];
     }
 }

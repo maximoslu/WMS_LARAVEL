@@ -164,20 +164,11 @@
                 @if (auth()->user()->portal_team_manager)
                     <a href="{{ route('client-portal.team.index') }}"><span class="portal-icon"><x-module-icon name="clients" /></span> Equipo del cliente <span aria-hidden="true">→</span></a>
                 @endif
-                @can('client-portal.billing')
-                    <a href="{{ route('client-portal.billing.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Facturación y estimador <span aria-hidden="true">→</span></a>
-                @endcan
                 <a href="{{ route('client-portal.activity.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Informes y servicio <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.returns.index') }}"><span class="portal-icon"><x-module-icon name="receipts" /></span> Devoluciones <span aria-hidden="true">→</span></a>
             </div>
 
-            @if ($portal['extensions'] !== [])
-                <div class="portal-links">
-                    @foreach ($portal['extensions'] as $module)
-                        <a href="{{ route($module['route']) }}">{{ $module['label'] }} <span aria-hidden="true">→</span></a>
-                    @endforeach
-                </div>
-            @endif
+            @include('client.portal.extension-links', ['extensions' => $portal['extensions']])
 
             <details class="portal-panel portal-today">
                 <summary>Indicadores operativos de Hoy</summary>

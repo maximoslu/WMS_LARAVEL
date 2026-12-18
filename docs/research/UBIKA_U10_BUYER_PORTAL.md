@@ -1,0 +1,21 @@
+# U10 · Contrato de comprador por operación y portal
+
+La API de laboratorio emite un Bearer independiente de la credencial de tienda. Una identidad opaca del proveedor queda asociada al pedido externo de esa conexión. El emisor debe haber comprobado previamente la identidad del comprador en su canal de confianza. El identificador de pedido y la dirección de correo por sí solos carecen de valor de autenticación.
+
+- `POST /api/v1/orders/by-external/{external}/buyer-access` requiere `buyer.grants` y un pedido creado por esa conexión. Acepta `buyer_reference` opaca, `expires_in_hours` entre 1 y 168 y `can_request_return` explícito, desactivado por defecto. Devuelve el token una única vez. Rotar para la misma identidad invalida el anterior. Cambiar la identidad vinculada devuelve 409.
+- `DELETE` en la misma ruta revoca el acceso. La caducidad, rotación, revocación del acceso o de la conexión e inactividad del emisor invalidan el Bearer. No se debe incluir el token en enlaces, registro ni parámetros de URL.
+- `GET /api/v1/buyer/operation` devuelve referencia externa, estado visible, artículos del pedido, cantidades compradas, expediciones enviadas o entregadas y la capacidad de solicitar devolución. Su respuesta excluye IDs de cliente, inventario, pedidos ajenos, costes, destinatarios y direcciones.
+- `GET /api/v1/buyer/return-requests` requiere permiso de actuación y lista solicitudes de la identidad y el pedido en curso. `POST` en la misma ruta acepta `shipment_reference`, `reason` (`damaged`, `wrong_item`, `other`) y `comment` opcional. Enviar UUID estable en `Idempotency-Key`. Devuelve 202 con referencia pública y estado `pending_review`; un reenvío idéntico recupera la misma referencia.
+- Administración revisa la solicitud y puede vincular el expediente U07 de la misma expedición y cliente mediante el flujo autorizado. El registro del comprador no confirma un RMA, no crea mercancía y no ejecuta movimientos. Al vincular un expediente válido se muestra sólo su estado visible. El comprador carece de identidad de titular y de permisos internos de devolución.
+
+## Consumo PHP por Hilo 6
+
+`BuyerOperationAccess::withAuthorized(string $token, string $ability, Closure $use): mixed` revalida el Bearer en transacción y entrega `BuyerOperationContext` al callback, con `clientId`, `orderId`, `buyerGrantId`, `externalOrder` y `canRequestReturn`. Use `BuyerOperationAccess::READ` para `BuyerOperations::summary($context)` y `BuyerOperationAccess::RETURNS` para `BuyerOperations::returnRequests($context)` o `BuyerOperations::requestReturn($context, $uuid, $data)`. Mantenga el callback acotado a la misma transacción, sin llamadas externas. En caso de 401 invalide el estado de sesión de comprador. Los endpoints y el servicio exigen la bandera de laboratorio.
+
+## Vinculación administrativa U07
+
+`BuyerReturnReview::linkExistingCase(User $reviewer, string $buyerReference, string $caseReference): void` vincula la solicitud existente con un expediente que Administración ya creó mediante U07. El panel de Integraciones ejecuta este servicio mediante `POST /gestion/integraciones/solicitudes-comprador/vincular` con los UUID `buyer_reference` y `case_reference`. Se exige Administración habilitada para cliente y nave, coincidencia de expedición y cliente, y un único vínculo. Repetir el mismo vínculo es idempotente. El progreso que consulta el comprador procede del estado real de U07; la vinculación no lo modifica.
+
+## Catálogo del titular y delegado U08
+
+`ClientIntegrationCatalog::connections(int $authorizedClientId): array` devuelve id, nombre, proveedor, contrato, validación de laboratorio, tienda, sincronización, variantes, revocación y caducidad. `orderSync(int $authorizedClientId, int $connectionId): array` devuelve hasta 50 entradas con `external_id`, `kind`, `status` y `updated_at`; una conexión de otro cliente queda fuera del ámbito. El consumidor del portal valida la capacidad explícita antes de llamar. `configureStore(User $holder, int $connectionId, array $input): void` valida titular activo sin permisos delegados, tienda propia y los campos `store_name` y `sync_enabled`. El delegado consulta. Los cambios de proveedor, identidad de tienda y credenciales se gestionan en Administración.

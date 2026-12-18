@@ -13,7 +13,19 @@ class IntegrationOperation extends Model
 
     public const LABEL = 'transport_label';
 
-    public const SCOPES = [self::ORDER => 'orders.write', self::WEBHOOK => 'webhooks.read', self::LABEL => 'transport.write'];
+    public const SHOP_CHANGE = 'shop_change';
+
+    public const SHOP_CANCEL = 'shop_cancel';
+
+    public const LABEL_CANCEL = 'transport_cancel';
+
+    public const RETURN_LABEL = 'transport_return';
+
+    public const SCOPES = [
+        self::ORDER => 'orders.write', self::WEBHOOK => 'webhooks.read', self::LABEL => 'transport.write',
+        self::LABEL_CANCEL => 'transport.write', self::RETURN_LABEL => 'transport.write',
+        self::SHOP_CHANGE => 'orders.write', self::SHOP_CANCEL => 'orders.write',
+    ];
 
     public const PENDING = 'pending';
 

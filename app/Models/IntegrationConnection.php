@@ -8,9 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class IntegrationConnection extends Model
 {
-    public const SCOPES = ['items.read', 'stock.read', 'orders.read', 'orders.write', 'shipments.read', 'transport.write', 'webhooks.read'];
+    public const SCOPES = ['items.read', 'stock.read', 'orders.read', 'orders.write', 'shipments.read', 'transport.write', 'webhooks.read', 'buyer.grants', 'receipts.read', 'returns.read', 'changes.read', 'shop.manage', 'connections.read'];
 
-    protected $fillable = ['client_id', 'actor_id', 'name', 'token_hash', 'scopes', 'webhook_secret', 'simulate_failure', 'expires_at', 'revoked_at'];
+    protected $attributes = ['provider' => 'erp_lab', 'sync_enabled' => false];
+
+    protected $fillable = ['client_id', 'actor_id', 'name', 'token_hash', 'scopes', 'webhook_secret', 'simulate_failure', 'expires_at', 'revoked_at', 'provider', 'store_code', 'store_name', 'sync_enabled', 'last_synced_at'];
 
     protected $hidden = ['token_hash', 'webhook_secret'];
 
@@ -20,6 +22,8 @@ class IntegrationConnection extends Model
             'scopes' => 'array',
             'webhook_secret' => 'encrypted',
             'simulate_failure' => 'boolean',
+            'sync_enabled' => 'boolean',
+            'last_synced_at' => 'datetime',
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
@@ -38,6 +42,16 @@ class IntegrationConnection extends Model
     public function operations(): HasMany
     {
         return $this->hasMany(IntegrationOperation::class, 'connection_id');
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(IntegrationShopVariant::class, 'connection_id');
+    }
+
+    public function changes(): HasMany
+    {
+        return $this->hasMany(IntegrationChange::class, 'connection_id');
     }
 
     public function permits(string $scope): bool

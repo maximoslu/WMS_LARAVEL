@@ -5,11 +5,15 @@
 @section('integration-content')
     @php
         $states = ['pending' => 'Pendientes', 'succeeded' => 'Procesadas', 'failed' => 'Fallidas'];
-        $kinds = ['order' => 'Pedido externo', 'webhook' => 'Evento firmado', 'transport_label' => 'Etiqueta simulada'];
+        $kinds = ['order' => 'Pedido externo', 'webhook' => 'Evento firmado', 'transport_label' => 'Etiqueta simulada', 'transport_cancel' => 'Anulación simulada', 'transport_return' => 'Etiqueta de devolución', 'shop_change' => 'Cambio de tienda', 'shop_cancel' => 'Anulación de tienda'];
         $errorLabels = [
             'connector_timeout' => 'Tiempo de espera simulado', 'temporary_error' => 'Fallo temporal de proceso',
             'invalid_order_lines' => 'Líneas rechazadas por el WMS', 'shipment_unavailable' => 'Expedición no disponible',
             'connection_unavailable' => 'Conexión inactiva', 'webhook_rejected' => 'Firma rechazada por el receptor',
+            'order_unavailable' => 'Pedido externo no disponible', 'order_locked' => 'El pedido ya tiene preparación o reservas',
+            'revision_outdated' => 'Revisión de tienda obsoleta', 'return_unavailable' => 'Devolución no autorizada',
+            'label_on_other_connection' => 'Etiqueta de otra conexión', 'label_cancelled' => 'Etiqueta anulada',
+            'label_unavailable' => 'Etiqueta no disponible', 'shipment_already_sent' => 'La expedición ya se ha enviado',
         ];
     @endphp
     <section class="manifest-card">
@@ -39,7 +43,7 @@
                 <tbody>
                     @forelse ($operations as $operation)
                         <tr>
-                            <td><strong>{{ $kinds[$operation->kind] }}</strong><br>{{ $operation->external_id ?? ($operation->payload['type'] ?? '') }} · #{{ $operation->id }}</td>
+                            <td><strong>{{ $kinds[$operation->kind] }}</strong><br>{{ $operation->payload['order'] ?? $operation->external_id ?? ($operation->payload['type'] ?? '') }} · #{{ $operation->id }}</td>
                             <td>{{ $operation->connection->client->name }}<br>{{ $operation->connection->name }}</td>
                             <td>{{ ['pending' => 'Pendiente', 'succeeded' => 'Procesada', 'failed' => 'Fallida'][$operation->status] }}</td>
                             <td>{{ $operation->attempts }}</td>
@@ -82,7 +86,7 @@
                     <tbody>
                         @forelse ($connections as $connection)
                             <tr>
-                                <td><strong>{{ $connection->name }}</strong><br>{{ $connection->client->name }}<br>{{ collect($connection->scopes)->map(fn ($scope) => $permissions[$scope])->join(' · ') }}</td>
+                                <td><strong>{{ $connection->name }}</strong><br>{{ $connection->client->name }}<br>{{ $providers[$connection->provider]['name'] }} @if($connection->store_code) · {{ $connection->store_code }} @endif<br>{{ collect($connection->scopes)->map(fn ($scope) => $permissions[$scope])->join(' · ') }}</td>
                                 <td>{{ $connection->revoked_at ? 'Revocada · '.$connection->revoked_at->format('d/m/Y') : $connection->expires_at->format('d/m/Y') }}</td>
                                 <td>
                                     @unless ($connection->revoked_at)
@@ -112,6 +116,14 @@
                         <option value="{{ $client->id }}" @selected((int) old('client_id') === $client->id)>{{ $client->name }}</option>
                     @endforeach
                 </select></p>
+                <p><label for="integration-provider">Contrato</label><br><select id="integration-provider" name="provider" required>
+                    @foreach ($providers as $provider => $contract)
+                        <option value="{{ $provider }}" @selected(old('provider') === $provider)>{{ $contract['name'] }}</option>
+                    @endforeach
+                </select></p>
+                <p><label for="integration-store-code">Identificador de tienda</label><br><input id="integration-store-code" name="store_code"
+                    value="{{ old('store_code') }}" maxlength="80" placeholder="Sólo para el contrato de tienda"></p>
+                <p><label><input type="checkbox" name="sync_enabled" value="1" @checked(old('sync_enabled'))> Conciliar disponibilidad de la tienda periódicamente</label></p>
                 <fieldset>
                     <legend>Permisos</legend>
                     @foreach ($permissions as $scope => $label)
@@ -123,4 +135,16 @@
             </form>
         </section>
     </div>
+
+    <section class="manifest-card">
+        <h2>Vincular una solicitud de comprador a una devolución</h2>
+        <form class="manifest-filters" method="POST" action="{{ route('integration-admin.buyer-return.link') }}">
+            @csrf
+            <label for="buyer-reference">Referencia de la solicitud</label>
+            <input id="buyer-reference" name="buyer_reference" maxlength="36" required>
+            <label for="case-reference">Referencia del expediente</label>
+            <input id="case-reference" name="case_reference" maxlength="36" required>
+            <button type="submit" class="manifest-button">Vincular</button>
+        </form>
+    </section>
 @endsection

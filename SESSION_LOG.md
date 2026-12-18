@@ -1,4 +1,8 @@
 # Registro de sesiones — WMS_LARAVEL
+## 18/12/2026 · U08.3 y U08.6 · Portal comprador, facturación y tiendas · Hilo 6
+
+Administración / TRABAJO. Candidata aislada sobre 0e43168. Código 0fbf3c6. Contratos publicados U09 6571e75/5c867b8 y U10 1059bd7. Suite SQLite 1.293 conformes y una omisión prevista, 12.011 aserciones. Focos SQLite y MySQL 23/646 por motor, carreras U10 2/24, Vite 82, Pint y diff. Chrome acreditó titular, delegada, segundo cliente y comprador, con autorización real de U07 y cero movimientos adicionales. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción desde CASA, recuperar rama U08 y cotejar su linaje con Hilo 3. [Informe, capturas y controles](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
 ## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
 
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
@@ -7,6 +11,10 @@ Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solici
 ## 17/12/2026 · U06 · Productividad de picking · Hilo 1
 
 Administración / TRABAJO. Continuación desde `8e88ab95d49c8cb02799a80fb877c8a807133a11`. Chrome acreditó la carga por operario, la cola a 390 px, confirmación por matrícula y por Enter, y el historial de 126 + 9. El consumidor de packing `48a51bf` conservó dos UUID sin duplicar unidades ni mover existencias. El consumidor de inventario `f42e340` abrió un único recuento para cinco unidades no localizadas en B-07. Laravel/SQLite 1.239 pruebas y 10.558 aserciones. MySQL 50/715 y tres carreras 3/24. JavaScript 44, Vite 80, Pint y diff conformes. Hilo 3 conserva el corte conjunto publicado en 692ee23, código `32908ac`. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos preservados. [Evidencia y siguiente acción](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#productividad-operativa-y-prueba-de-las-dos-tandas).
+## 18/12/2026 · Segundo corte U10 y comprador por operación · Hilo 4
+
+Administración / TRABAJO. Candidata codex/ubika-u10-corte2-hilo4 sobre 91c6955. Cruce del delta propio de 83a960c desde 70b793c. Comprador acotado al pedido, vínculo autorizado U07, tiendas, cambios incrementales y transporte simulado con recuperación de respuesta ambigua. HTTP y Chrome acreditan 12 unidades expedidas, saldo y tienda de 60 a 48, un pedido y una solicitud, y cinco operaciones procesadas. SQLite/MySQL 7/224 por motor, dos carreras MySQL 2/24, suite Laravel 1.272/11.490 con una omisión, Vite 82, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción Hilo 3, cruzar exclusivamente U10. Hilo 6 consume el contrato de identidad y tiendas en laboratorio. [Informe](docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
 
 ## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
 
@@ -7851,6 +7859,9 @@ Excel, aviso con líneas, informes y centro implementados en Hilo 6; control int
 
 Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con el contrato de consulta de Hilo 5 en 551c06b como ancestro. Laravel 1.256/10.838, MySQL 16/414, Vite 81, Pint y diff conformes. Chrome acreditó dos borradores, aviso de 144 unidades y rechazo de expediente ajeno. Main 5f85a0a / Forge 85939083. Alta de devoluciones por cliente, 2FA y permisos delegados pendientes. [Informe, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
+## 17/12/2026 16:13 Madrid · U08.3–U08.5 · Hilo 6
+
+Administración / TRABAJO. Primer foco de atención, informes y seguridad 4/90 en SQLite. Pendiente el cruce con alta de devoluciones de Hilo 5. [Control](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 ## 17/12/2026 · Administración / TRABAJO · Hilo 3 · Segundo corte U05–U08
 
 Rama `codex/ubika-integracion-u05-u08-corte2-hilo3`, cinco referencias publicadas recuperadas sobre `70b793c`. Dos tandas 126 + 9, albaranes independientes, 135 unidades descontadas una vez y un recuento por faltante real. Migración 101 → 105, fila histórica 137 intacta. Once capturas reales de Chrome, Vite 82, Pint y diff. Suite SQLite 1.265/11.205 en seis lotes con seis casos anteriores a Vite repetidos y conformes, una aserción de orden reparada y foco SQLite definitivo 2/252. El caso simulado omitido conserva su contrato y el nuevo foco valida el productor y consumidor reales. [Informe y relevo](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3). Main `5f85a0a` / Forge `85939083`. El resumen de 91 tareas separa los avances de U09 y U10 de sus futuros cruces.

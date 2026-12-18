@@ -3,6 +3,10 @@
 ## 17/12/2026 · U06 · Productividad de picking · Hilo 1
 
 Administración / TRABAJO. Continuación desde `8e88ab95d49c8cb02799a80fb877c8a807133a11`. Chrome acreditó la carga por operario, la cola a 390 px, confirmación por matrícula y por Enter, y el historial de 126 + 9. El consumidor de packing `48a51bf` conservó dos UUID sin duplicar unidades ni mover existencias. El consumidor de inventario `f42e340` abrió un único recuento para cinco unidades no localizadas en B-07. Laravel/SQLite 1.239 pruebas y 10.558 aserciones. MySQL 50/715 y tres carreras 3/24. JavaScript 44, Vite 80, Pint y diff conformes. Hilo 3 conserva el corte conjunto publicado en 692ee23, código `32908ac`. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos preservados. [Evidencia y siguiente acción](../../docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#productividad-operativa-y-prueba-de-las-dos-tandas).
+## 18/12/2026 · Segundo corte U10 y comprador por operación · Hilo 4
+
+Administración / TRABAJO. Candidata codex/ubika-u10-corte2-hilo4 sobre 91c6955. Cruce del delta propio de 83a960c desde 70b793c. Comprador acotado al pedido, vínculo autorizado U07, tiendas, cambios incrementales y transporte simulado con recuperación de respuesta ambigua. HTTP y Chrome acreditan 12 unidades expedidas, saldo y tienda de 60 a 48, un pedido y una solicitud, y cinco operaciones procesadas. SQLite/MySQL 7/224 por motor, dos carreras MySQL 2/24, suite Laravel 1.272/11.490 con una omisión, Vite 82, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción Hilo 3, cruzar exclusivamente U10. Hilo 6 consume el contrato de identidad y tiendas en laboratorio. [Informe](../../docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
 
 ## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
 
@@ -11,6 +15,7 @@ Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`,
 ## 17/12/2026 · API y conectores U10 · HILO 4
 
 Administración / TRABAJO. Candidata de laboratorio en codex/ubika-u10-integraciones-hilo4 sobre 70b793c, código validado a3305c9. API v1 por cliente y permiso, alta idempotente por el circuito existente, cola y panel, eventos firmados y transporte simulado. Chrome y HTTP: 12 unidades de 60 a 48 por expedición; dos eventos y etiqueta recuperados al segundo intento. SQLite 10/251, MySQL 3/98 y carrera 1/16, suite 1.254/10.929, Vite 81, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados. La U06 6e101e8 sigue en su rama y se cotejará al cruzar el siguiente SHA conjunto. [Informe](../../docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
 
 ## 17/12/2026 · U06.1 y U06.2 · Hilo 1
 
@@ -607,6 +612,12 @@ Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en
 
 Primera versión operativa de laboratorio en codex/ubika-u07-inventarios-hilo5, código funcional 0bf0ad0 sobre a872fee. La recepción física no cambia saldo hasta inspección y autorización. Se conserva el albarán de entrada, la cuarentena y el libro de movimientos. Vinculación por expedición y partida con límite acumulado e idempotencia. Hilo 1 acreditó faltante con ubicación frente a falta de reserva sin ubicación, y acuse administrativo único. Hilo 6 dispone de ClientReturns para lectura de cliente. Hilo 3 recibió el contrato de stock. Quedan aceptación física e integración autorizada. [Registro U07 y capturas](../../docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
 
+Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.256/10.838, MySQL 16/414. La rama U08 ya contiene el contrato de lectura 551c06b de Hilo 5. Alta pública de devoluciones, conversaciones con adjuntos, automatización, 2FA y permisos delegados pendientes. Desde CASA, recuperar la punta publicada y el [registro con capturas y relevo](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+U08.3–U08.5 en laboratorio de TRABAJO. Consulta el [control de atención, informes, equipo y doble factor](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
+Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+**17/12/2026 · Portal U08 · Hilo 6.** TRABAJO añade el alta y la conformidad de devoluciones mediante 138cf5e y f42e340 de Hilo 5, conversaciones y evidencia explícitamente compartida, informes privados y periódicos, delegaciones con permisos limitados y 2FA por usuario. El comprador final espera contrato U10; facturas, estimador, tiendas y contratos se habilitan cuando exista una ruta instalada y autorizada. Siguiente acción desde CASA: recuperar la punta publicada y cotejar su alcance con Hilo 3 en un worktree limpio. [Validaciones, evidencias y relevo U08](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
 Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, consulta separada por cliente y comunicaciones públicas. La escritura desde portal sigue pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.256/10.838, MySQL 16/414. La rama U08 ya contiene el contrato de lectura 551c06b de Hilo 5. Alta pública de devoluciones, conversaciones con adjuntos, automatización, 2FA y permisos delegados pendientes. Desde CASA, recuperar la punta publicada y el [registro con capturas y relevo](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).
@@ -637,3 +648,4 @@ La rama `codex/ubika-integracion-u05-u10-corte3-hilo3` consolida picking, invent
 ## 18/12/2026 06:40 Madrid · U09 · Ajustes, portal y conciliación · Hilo 2
 
 Administración / TRABAJO. Candidata `codex/ubika-u09-facturacion-hilo2` desde `91c6955`. Atlas 34/30/139,49 € en ambos motores. Tareas de extras en el motor operativo, corrección auditada, liquidación consolidada, CSV, simulador, estimador y PDF externo conciliado y compartido. Código `6571e75`, vistas `5c867b8`. Laravel 1.269/11.402 con una omisión prevista, foco 4/134 por motor, carrera MySQL 1/5, Chrome, Vite 82, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Sin integración en main, despliegue ni emisión fiscal. Sigue pendiente acreditar el emisor externo de MAXIMO. DEC-001/002/003. Desde CASA, recuperar la rama en worktree limpio y cotejar el delta desde `91c6955`.
+**18/12/2026 · Cierre de laboratorio U08.3 y U08.6 · Hilo 6.** El portal consume facturación U09 y el catálogo, sincronización e identidad de comprador U10. Comprador limitado a una operación, alta de solicitud idempotente y seguimiento por vínculo administrativo a U07. Titular configura su tienda simulada y el delegado autorizado consulta. Dos clientes ficticios, flujos y documentos aislados. Candidata fuera de main y Forge. [Pruebas, capturas y relevo](../../docs/research/UBIKA_U08_PORTAL_HILO6.md).

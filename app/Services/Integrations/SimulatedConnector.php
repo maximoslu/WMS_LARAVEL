@@ -2,7 +2,6 @@
 
 namespace App\Services\Integrations;
 
-use App\Models\GoodsDispatch;
 use App\Models\IntegrationOperation;
 
 final class SimulatedConnector
@@ -37,18 +36,5 @@ final class SimulatedConnector
         }
 
         return 202;
-    }
-
-    public function label(GoodsDispatch $dispatch, int $connectionId): array
-    {
-        $tracking = "LAB-{$connectionId}-{$dispatch->id}";
-
-        return [
-            'provider' => 'maximo_lab',
-            'simulated' => true,
-            'dispatch_id' => $dispatch->id,
-            'tracking' => $tracking,
-            'label_text' => "SIMULACIÓN · NO VÁLIDA PARA TRANSPORTE\n{$tracking}\n{$dispatch->dispatchNumber()}",
-        ];
     }
 }

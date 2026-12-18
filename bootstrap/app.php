@@ -32,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['code', 'recovery_code']);
+        $exceptions->dontFlash(['buyer_access_code', 'code', 'recovery_code']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/v1/*') || $request->routeIs('global-search.index') || $request->expectsJson()
         );

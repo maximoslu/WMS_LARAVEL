@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 final class IntegrationEvents
 {
-    public function recordShipmentChange(GoodsDispatch $dispatch): void
+    public function recordShipmentChange(GoodsDispatch $dispatch, ?string $deliveredAt = null): void
     {
         if (! IntegrationLabEnabled::enabled()) {
             return;
@@ -25,11 +25,12 @@ final class IntegrationEvents
             ->get();
 
         foreach ($connections as $connection) {
-            $this->record($connection, 'shipment.status_changed', [
+            $this->record($connection, $deliveredAt === null ? 'shipment.status_changed' : 'shipment.delivered', [
                 'dispatch_id' => $dispatch->id,
                 'reference' => $dispatch->dispatchNumber(),
                 'order_id' => $dispatch->merchandise_request_id,
                 'status' => $dispatch->status,
+                'delivered_at' => $deliveredAt,
             ]);
         }
     }

@@ -15,6 +15,7 @@
             <a class="portal-button" href="{{ route('notifications.index') }}">Notificaciones</a>
         </div>
     </section>
+    @include('client.portal.extension-links', ['extensions' => \App\Support\ClientPortalExtensions::forUser(auth()->user())])
     <section class="portal-panel">@include('client.portal.preference-form')</section>
 </div>
 @endsection
