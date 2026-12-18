@@ -7921,3 +7921,6 @@ Cierre de contraste integrado. Hilo 7 publicó el CSS `997556d`, aplicado en la 
 ## 18/12/2026 16:29 Madrid · Quinto corte Ubika · Hilo 3
 
 Administración / TRABAJO. Rama `codex/ubika-integracion-u00-u14-corte5-hilo3` sobre `608c691`. Fusiones U11 `6578c37`, U13 `011c3a0` y `0f89523`, y U14 `17e77d6`. El conflicto de Delivery conserva nivel nativo, 422 JSON y expedición. Se conservaron rutas, Vite, contratos y documentación. SQLite 1.334/12.855 con una omisión prevista, foco SQLite/MySQL 33/859 por motor, Vite 88, Pint 69 y diff. MySQL 90 a 126, reversión y reaplicación con histórico sintético intacto y corrección de la FK PDA anterior al retiro del índice. Main `997556d` y Forge `86145444` cotejados directamente. Respaldo U00 suspendido, U15 pendiente. Desde CASA, aplicar DEC-001/002/003 y recuperar la rama en un worktree limpio. [Expediente, matriz y propuesta de fin de semana](docs/research/UBIKA_CORTE5_PUBLICACION.md).
+
+
+Control de recuperación del quinto corte. El código productivo `997556d` pasó siete regresiones y 186 aserciones sobre el esquema actualizado 126 en otro checkout y otro esquema MySQL aislado. La prueba no cambia el avance formal ni la condición U00.
