@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Client;
+use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InboundNotice;
 use App\Models\InventoryMovement;
@@ -60,6 +61,54 @@ final class ClientPortalTest extends TestCase
             $this->get(route('client-goods-receipts.index', ['search' => $other['sku']]))
                 ->assertOk()->assertDontSee($other['receipt']->receipt_number);
         }
+    }
+
+    public function test_recent_dispatches_follow_sent_orders_and_preserve_holder_only_access(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $other = Client::factory()->create();
+        $holder = $this->clientUser($client);
+        $order = MerchandiseRequest::factory()->for($client)->create(['status' => MerchandiseRequest::STATUS_SENT]);
+        $foreignOrder = MerchandiseRequest::factory()->for($other)->create(['status' => MerchandiseRequest::STATUS_SENT]);
+
+        $dispatches = GoodsDispatch::factory()->count(4)->for($client)->for($order)
+            ->state(['status' => GoodsDispatch::STATUS_SENT])->sequence(
+                ['sent_at' => '2026-12-10 10:00:00'],
+                ['sent_at' => '2026-12-11 10:00:00'],
+                ['sent_at' => '2026-12-12 10:00:00'],
+                ['sent_at' => '2026-12-13 10:00:00', 'status' => GoodsDispatch::STATUS_COMPLETED],
+            )->create();
+        $draft = GoodsDispatch::factory()->for($client)->for($order)->create();
+        $foreign = GoodsDispatch::factory()->for($other)->for($foreignOrder)->create([
+            'status' => GoodsDispatch::STATUS_SENT, 'sent_at' => '2026-12-14 10:00:00',
+        ]);
+        $mislinked = GoodsDispatch::factory()->for($client)->for($foreignOrder)->create([
+            'status' => GoodsDispatch::STATUS_SENT, 'sent_at' => '2026-12-15 10:00:00',
+        ]);
+
+        $this->actingAs($holder)->get(route('dashboard', ['client_id' => $other->id]))
+            ->assertOk()
+            ->assertSee('Seguimiento de pedidos')
+            ->assertSeeInOrder($dispatches->slice(1)->reverse()->map->dispatchNumber()->values()->all())
+            ->assertSee(route('merchandise-requests.show', $order))
+            ->assertDontSee($dispatches->first()->dispatchNumber())
+            ->assertDontSee($draft->dispatchNumber())
+            ->assertDontSee($foreign->dispatchNumber())
+            ->assertDontSee($mislinked->dispatchNumber());
+
+        $this->actingAs($this->clientUser($other))->get(route('dashboard'))
+            ->assertOk()->assertSee($foreign->dispatchNumber())->assertDontSee($dispatches->last()->dispatchNumber());
+        $this->get(route('merchandise-requests.show', $order))->assertForbidden();
+
+        $delegate = $this->clientUser($client);
+        $delegate->update(['portal_permissions' => ['returns']]);
+        $this->actingAs($delegate)->get(route('dashboard'))->assertRedirect(route('client-portal.delegate'));
+        $this->get(route('client-portal.delegate'))->assertOk()
+            ->assertDontSee('Seguimiento de pedidos')->assertDontSee($dispatches->last()->dispatchNumber());
+        $this->get(route('merchandise-requests.show', $order))->assertForbidden();
+        $this->get(route('client-goods-receipts.dispatches.download', $dispatches->last()))->assertForbidden();
     }
 
     public function test_recipient_operations_and_order_prefill_are_scoped_and_preserve_saved_addresses(): void

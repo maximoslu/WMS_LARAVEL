@@ -102,7 +102,11 @@ final class ClientLogisticsProfileTest extends TestCase
 
         $this->actingAs($admin)->get(route('clients.create'))
             ->assertOk()
+            ->assertSee('Vista previa al guardar')
             ->assertSee('Operativa actual')
+            ->assertSee('Por palés')
+            ->assertSee('Sin activar para el cliente.')
+            ->assertSee('El correo del pedido va sin ese adjunto.')
             ->assertSee('Módulos y dependencias')
             ->assertViewHas('logisticsCapabilities', fn (array $modules): bool => $modules['traditional']
                 && ! $modules['stock_reservations'] && ! $modules['waves_available']);
@@ -134,8 +138,13 @@ final class ClientLogisticsProfileTest extends TestCase
             ->assertSessionMissing('_old_input.code');
         $this->assertSame('U15-TRAD', $client->fresh()->code);
 
+        $this->get($edit)->assertOk()
+            ->assertSee('data-client-summary="mode">Por unidades', false)
+            ->assertSee('data-client-summary="rule">Redondeo superior autorizado', false)
+            ->assertSee('Una regla de palés no es compatible con un cliente exclusivamente por unidades.');
+
         config(['wms.picking_laboratory' => true, 'wms.picking_waves_laboratory' => true]);
-        $this->get(route('clients.edit', $client))
+        $this->get($edit)
             ->assertOk()
             ->assertSee('Disponible en laboratorio')
             ->assertViewHas('logisticsCapabilities', fn (array $modules): bool => $modules['waves_available']

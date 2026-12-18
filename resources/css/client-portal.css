@@ -83,6 +83,8 @@
 
 .portal-panel { padding: .92rem 1rem; }
 .portal-panel h1 { margin: 0 0 .4rem; font-size: 1.65rem; font-weight: 800; }
+#portal-orders { scroll-margin-block-start: 5.25rem; }
+.portal-order-group { font-size: .9rem; font-weight: 800; margin: .65rem 0 .3rem; }
 .portal-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem .85rem; margin-bottom: .45rem; }
 .portal-panel-head h2 { font-size: 1.13rem; font-weight: 800; letter-spacing: -.028em; }
 .portal-panel-head a, .portal-row-action { color: var(--portal-accent); font-weight: 800; font-size: .8rem; }
@@ -113,6 +115,7 @@
 @media (max-width: 760px) {
     .portal-hero { align-items: start; flex-direction: column; gap: 1rem; }
     .portal-grid { grid-template-columns: 1fr; }
+    #portal-orders { scroll-margin-block-start: 11.25rem; }
 }
 
 @media (max-width: 480px) {

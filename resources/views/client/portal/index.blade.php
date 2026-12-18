@@ -45,7 +45,7 @@
                         <small>Referencias y partidas</small>
                     @endif
                 </a>
-                <a class="portal-metric" href="{{ route('merchandise-requests.index') }}">
+                <a class="portal-metric" href="#portal-orders">
                     <span class="portal-icon"><x-module-icon name="orders" /></span>
                     <span class="portal-metric-label">Pedidos activos</span>
                     <strong>{{ $portal['orderCount'] }}</strong>
@@ -74,10 +74,11 @@
             <div class="portal-grid">
                 <section class="portal-panel" aria-labelledby="portal-orders">
                     <header class="portal-panel-head">
-                        <h2 id="portal-orders">Pedidos activos</h2>
+                        <h2 id="portal-orders">Seguimiento de pedidos</h2>
                         <a href="{{ route('merchandise-requests.index') }}">Todos los pedidos <span aria-hidden="true">→</span></a>
                     </header>
-                    <ul class="portal-list">
+                    <h3 class="portal-order-group" id="portal-active-orders">Pedidos activos</h3>
+                    <ul class="portal-list" aria-labelledby="portal-active-orders">
                         @forelse ($portal['orders'] as $order)
                             <li>
                                 <a class="portal-list-title" href="{{ route('merchandise-requests.show', $order) }}">
@@ -90,6 +91,21 @@
                             </li>
                         @empty
                             <li class="portal-empty">No tienes pedidos activos.</li>
+                        @endforelse
+                    </ul>
+
+                    <h3 class="portal-order-group" id="portal-recent-dispatches">Expediciones recientes</h3>
+                    <ul class="portal-list" aria-labelledby="portal-recent-dispatches">
+                        @forelse ($portal['recentDispatches'] as $dispatch)
+                            <li>
+                                <a class="portal-list-title" href="{{ route('merchandise-requests.show', $dispatch->merchandiseRequest) }}">
+                                    <strong>{{ $dispatch->merchandiseRequest->referenceCode() }} · {{ $dispatch->dispatchNumber() }}</strong>
+                                    <small>{{ $dispatch->sent_at->timezone('Europe/Madrid')->format('d/m/Y · H:i') }}</small>
+                                </a>
+                                <span class="portal-status">{{ $dispatch->statusLabel() }}</span>
+                            </li>
+                        @empty
+                            <li class="portal-empty">Todavía no hay expediciones de pedidos para mostrar.</li>
                         @endforelse
                     </ul>
                 </section>
