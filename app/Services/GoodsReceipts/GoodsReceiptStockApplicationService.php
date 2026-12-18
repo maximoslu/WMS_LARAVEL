@@ -44,10 +44,15 @@ class GoodsReceiptStockApplicationService
         ]);
 
         $holds = $this->quarantine->pendingForApply($receipt, $user);
-        $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt, $newReceipt, $holds): StockBatchIdentity {
+        $returnQuarantine = $holds->isNotEmpty() && $receipt->returnLine()->exists();
+        $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt, $newReceipt, $holds, $returnQuarantine): StockBatchIdentity {
             $item = $this->resolveItem($receipt, $line);
             if ($newReceipt) {
-                ShelfLife::validate($item->catalog['shelf_life'] ?? [], $line->shelf_life, $receipt->received_at?->toDateString() ?? today()->toDateString());
+                $policy = $item->catalog['shelf_life'] ?? [];
+                if ($returnQuarantine && $holds->has($line->id)) {
+                    unset($policy['expiry_min_days'], $policy['best_before_min_days']);
+                }
+                ShelfLife::validate($policy, $line->shelf_life, $receipt->received_at?->toDateString() ?? today()->toDateString());
             }
             $serialCount = count($line->serial_numbers ?? []);
             $serialMode = $item->catalog['shelf_life']['serial'] ?? 'off';

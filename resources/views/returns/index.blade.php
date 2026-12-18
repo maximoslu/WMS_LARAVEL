@@ -40,7 +40,9 @@
                                     @if ($case->external_reference) <small class="block">{{ $case->external_reference }}</small> @endif</td>
                                 <td>{{ $case->client?->name ?? 'Propietario por identificar' }}<small class="block">{{ $case->warehouse->name }}</small></td>
                                 <td>{{ $case->dispatch?->dispatchNumber() ?? 'Sin vincular' }}</td>
-                                <td>{{ \App\Models\ReturnCase::STATES[$case->state] }}</td>
+                                <td>{{ \App\Models\ReturnCase::STATES[$case->state] }}
+                                    @if ($quality && $case->state === 'closed') <small class="block">Retención abierta</small> @endif
+                                </td>
                                 <td>{{ $case->awaiting_count }} de {{ $case->lines_count }}</td>
                             </tr>
                         @empty

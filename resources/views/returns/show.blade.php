@@ -44,6 +44,9 @@
                     @if ($manager && $case->dispatch && ! $case->authorized_at)
                         <form class="flex flex-wrap items-end gap-3" method="post" action="{{ route('returns.act', [$case, 'authorize']) }}">
                             @csrf @include('returns.key') @include('returns.reason')
+                            @unless ($case->requires_client_decision)
+                                <label class="flex gap-2 items-center"><input type="checkbox" name="requires_client_decision" value="1"><span>Exigir conformidad del cliente</span></label>
+                            @endunless
                             <button class="button-primary">Autorizar devolución</button>
                             @unless ($case->arrived_at)
                                 <button class="button-secondary" formaction="{{ route('returns.act', [$case, 'decline']) }}">Denegar</button>
@@ -98,7 +101,7 @@
             <h3 class="text-lg font-semibold">Seguimiento y comunicaciones</h3>
             @if ($manager)
                 <div class="grid gap-3 mt-3">
-                    @if ($case->requires_client_decision && $open)
+                    @if ($case->requires_client_decision && ($open || $case->lines->contains('state', 'held')))
                         <form class="flex flex-wrap gap-3 items-end" method="post" action="{{ route('returns.act', [$case, 'client_decision']) }}">
                             @csrf @include('returns.key')
                             <label class="auth-field"><span>Decisión del cliente</span><select class="auth-input" name="outcome"><option value="approved">Conforme</option><option value="declined">No conforme</option></select></label>
@@ -116,17 +119,23 @@
                         <form class="flex flex-wrap gap-3 items-end" method="post" action="{{ route('returns.act', [$case, 'close']) }}">
                             @csrf @include('returns.key') @include('returns.reason', ['reasonLabel' => 'Cierre e incidencias conciliadas'])
                             <button class="button-primary">Cerrar expediente</button>
+                            @if ($case->lines->contains('state', 'held'))
+                                <p class="wms-list-subtitle">Las retenciones seguirán abiertas en el panel de calidad.</p>
+                            @endif
                         </form>
                     @endif
                 </div>
             @endif
-            @php($captions = ['authorize' => 'Autorización', 'decline' => 'Denegación', 'identify' => 'Identificación', 'arrive' => 'Llegada', 'add_line' => 'Línea añadida', 'link_line' => 'Partida vinculada', 'receive' => 'Recepción física', 'inspect' => 'Inspección', 'decide' => 'Decisión de destino', 'communicate' => 'Comunicación', 'client_decision' => 'Decisión del cliente', 'close' => 'Resolución'])
+            @php($captions = ['requested' => 'Solicitud desde el portal', 'authorize' => 'Autorización', 'decline' => 'Denegación', 'identify' => 'Identificación', 'arrive' => 'Llegada', 'add_line' => 'Línea añadida', 'link_line' => 'Partida vinculada', 'receive' => 'Recepción física', 'split' => 'Línea separada', 'inspect' => 'Inspección', 'decide' => 'Decisión de destino', 'communicate' => 'Comunicación', 'client_decision' => 'Decisión del cliente', 'close' => 'Resolución'])
             <ul class="grid gap-2 mt-4">
                 <li class="border-b pb-2"><strong>Apertura</strong> · {{ $case->created_at->format('d/m/Y H:i') }} · {{ $case->reason }}</li>
                 @foreach ($case->events as $event)
                     <li class="border-b pb-2"><strong>{{ $captions[$event->action] }}</strong> · {{ $event->created_at->format('d/m/Y H:i') }} · {{ $event->user?->name ?? 'Usuario no disponible' }}
                         @if ($event->visibility === 'client') · Visible para el cliente @endif
                         @if ($event->message)<p>{{ $event->message }}</p>@endif
+                        @if ($event->action === 'split')
+                            <p>Línea #{{ $event->details['split_line_id'] }} · {{ $event->details['split_expected'] }} esperadas · {{ $event->details['split_received'] ?? 'pendiente de recepción' }}</p>
+                        @endif
                     </li>
                 @endforeach
             </ul>

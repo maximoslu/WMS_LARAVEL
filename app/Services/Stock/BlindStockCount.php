@@ -71,7 +71,8 @@ class BlindStockCount
             }
 
             $batches = StockPallet::query()->where('client_id', $client->id)->where('active', true)
-                ->where('quantity_units', '>', 0)->whereIn('location_id', $locations->keys())
+                ->where('quantity_units', $origin === 'shortage' && isset($scope['shortage_stock_pallet_id']) ? '>=' : '>', 0)
+                ->whereIn('location_id', $locations->keys())
                 ->when(filled($scope['abc'] ?? null), fn (Builder $query) => $query->whereHas('item', fn (Builder $item) => $item->where('inventory_abc', $scope['abc'])))
                 ->when($origin === 'shortage', fn (Builder $query) => $query->whereHas('item', fn (Builder $item) => $item->where('sku', $scope['sku'])))
                 ->when(isset($scope['shortage_location_id']), fn (Builder $query) => $query->where('location_id', $scope['shortage_location_id']))

@@ -108,3 +108,85 @@ Administración / TRABAJO. Hilo 5, GPT-6.2-sol con razonamiento alto. Worktree a
 ### Cruce de consulta con Hilo 6 · 17/12/2026
 
 Verificado en GitHub que la rama codex/ubika-u08-portal-hilo6 publicó 4ca2e2216fb99ba111af27e571364e2115f44b59 e incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados y comunicaciones públicas para Atlas y Litoral, con respuesta 404 al intentar abrir un expediente ajeno. Suite Laravel 1.256/10.838, foco MySQL 16/414 y Chrome, según su informe. La solicitud desde el portal sigue pendiente del contrato de escritura. Siguiente acción desde CASA tras DEC-001 y DEC-002. Fijar ambos SHA y cotejar aislamiento, documentos y expedición en la candidata conjunta de Hilo 3. Mantener el ensayo físico de cuarentena y liberación como pendiente de Almacén. [Informe y capturas U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+17/12/2026 16:02 Madrid
+
+### Control inicial · Terminación U07
+
+Administración / TRABAJO. Rama codex/ubika-u07-inventarios-hilo5, base 114190dfd3b0d87704d0d31ac78642b36e59b7ba sincronizada. Hilo 6 4ca2e22 ya consulta devoluciones. Hilo 1 8e88ab9 acredita el productor de faltantes y el cruce previo. Main 5f85a0a y Forge 85939083 según último relevo, acceso directo redirigido a autenticación. Principal TRABAJO 39d4212 con seis cambios versionados ajenos y demás pendientes preservados. CASA sin verificación directa. PHP habilita SQLite y MySQL, dependencias presentes y worktree sin .env.
+
+Prioridad inmediata. Publicar en ClientReturns requestOptions y request con titular autenticado, expedición trazada, una nave de origen por solicitud, límite acumulado e idempotencia. Confirmar recorrido mixto por línea, alcance de matrículas y casos pendientes de conciliación de faltantes. Pruebas iniciales de este tramo pendientes.
+
+> DEC-001. Identifica el equipo por su carpeta y verifica origen del checkout, referencias, pendientes ajenos, GitHub y Forge. Lee AGENTS.md y el último relevo de ambas áreas.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Actualiza este informe, memoria, registro de sesión y resumen compartido después de avances significativos y antes de pruebas prolongadas. Publica controles seguros del Hilo 5 sin integrar main ni desplegar. Si se interrumpe, registra pruebas, pendientes y primera acción verificable. Primera acción exacta. Recuperar la punta de Hilo 5 y verificar el contrato de alta con el caso sintético antes de conectar U08.
+
+
+### Contrato de alta para Hilo 6
+
+- App\Services\Returns\ClientReturns::requestOptions(User $actor, int $dispatchId): array. Devuelve dispatch_id, expedition, order y lines con movement_id, warehouse_id, warehouse, sku, lot, shipped_units y requestable_units. Busca la expedición propia contabilizada y partidas físicas vigentes con nave de origen activa.
+- App\Services\Returns\ClientReturns::request(User $actor, int $dispatchId, array $lines, string $reason, string $operationKey, ?string $externalReference = null): array. Cada línea exige movement_id y quantity (unidades enteras positivas). Hasta 100 partidas distintas, de una sola nave de origen. Devuelve la proyección de detail del expediente, inicialmente requested. La clave UUID del formulario se conserva en reintentos. Actor, cliente, expedición y contenido quedan vinculados en la transacción. Un cuerpo diferente con la misma clave produce 409. Expedición ajena o no expedida produce 404. Rol ajeno o cliente inactivo produce 403. Líneas inválidas y exceso producen errores de validación.
+- El cupo restante descuenta ingresos anteriores y cantidades comprometidas por expedientes abiertos. Una denegación libera su cupo. La solicitud registra una actuación visible al cliente y queda pendiente de autorización, sin generar albarán ni movimientos. SQLite focal 3 pruebas y 23 aserciones. La migración es aditiva sobre return_cases.
+
+17/12/2026 16:15 Madrid
+
+### Control antes de la validación final
+
+Alta publicada en 138cf5e y entregada al Hilo 6. SQLite y MySQL focal, 3 pruebas y 23 aserciones por motor. En el worktree se completaron separación de cantidades, cierre con retención activa, verificación de matrícula histórica, picos declarados y nuevo recuento para un faltante cuya foto quedó obsoleta. Validaciones focales, capturas, carrera de dos clientes concurrentes y suite en curso. El estado probado de alta sigue recuperable en su SHA independiente.
+
+> DEC-001. Coteja la rama aislada de TRABAJO, la base publicada, Github main y Forge sin alterar ajenos.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Antes de continuar nuevas funciones, revisa los logs u07-final-focus, u07-final-mysql y suite-u07-cierre en storage/logs. Registra el resultado exacto, publica el control y acredita el caso mixto antes de comunicar el cierre a Hilo 3. Conserva los SHA de alta y consumidor como puntos recuperables.
+
+
+### Decisión del cliente, recepción mixta y recuento de recuperación
+
+ClientReturns::respond(User $actor, string $publicId, string $outcome, string $reason, string $operationKey): array registra approved o declined de forma idempotente y devuelve detail. El campo aditivo can_decide indica que Administración exigió la decisión al autorizar, que existe recepción y que hay una línea inspeccionada o retenida. El portal registra la respuesta y la reincorporación sigue bajo autorización de Administración.
+
+Almacén puede separar una línea esperada para recibir en tandas, o separar las unidades ya recibidas antes de inspeccionar para aplicar distintos destinos. La separación conserva totales y registra la línea de origen y su hija. Un expediente puede cerrarse con un destino de cuarentena ya contabilizado. La retención sigue visible en Calidad y se reinspecciona, libera o rechaza desde el historial del mismo expediente.
+
+Se comprueban series de expedición, composición de palés y hasta diez picos declarados con cantidad exacta. La matrícula expedida puede acreditar un retorno íntegro de su bulto. Una matrícula activa o una unidad cuya trazabilidad de expedición no se puede demostrar no se reutiliza. La matrícula histórica expedida conserva su estado. Queda fuera el ajuste físico de matrículas activas en recuento ciego y la reasignación de una etiqueta histórica a stock devuelto. Las fechas caducadas identificables pueden entrar bloqueadas y requieren resolución de calidad para su retirada.
+
+Los faltantes conservan un cursor por referencia. Administración puede repetir un recuento cerrado que quedó obsoleto y conserva ambas sesiones. Una partida activa de cantidad cero puede contarse si es la partida exacta registrada por picking en la misma ubicación. El acuse exige la lectura vigente de la sesión vinculada y no altera el saldo. Si falta ubicación o la partida ya no está en ese ámbito, queda pendiente de conciliación.
+
+Foco SQLite final de este control, 8 pruebas y 141 aserciones. Se corrigió el valor de palés completos para albaranes históricos de unidades sueltas y se repitió el foco. Suite, MySQL y Chrome en curso.
+
+
+### Caso mixto comprobado en Chrome y SQLite
+
+Cliente Ficticio Retorno, expediente DEV-1, referencia RMA-MIXTO-U07 y SAL-000001. El contrato de alta recibió la solicitud de 6 unidades de las 8 expedidas. Almacén registró 5, y la separación dejó una línea de 2/2 conformes y otra de 4 esperadas, 3 recibidas y 1 faltante. Administración reincorporó 2 y retuvo 3 en la ubicación de cuarentena acreditada. El expediente quedó resuelto con la retención abierta en Calidad. El libro registró −8, +2 y +3, con un albarán por línea aprobada. Saldo tras la expedición 4 disponibles. Saldo final 6 disponibles y 3 bloqueadas. La prueba focal liberó después la partida a una ubicación distinta con delta de unidades cero y conservó los dos albaranes.
+
+- [Solicitud desde portal en el WMS](evidencias/u07-cierre-hilo5/01-solicitud-portal.jpg)
+- [Inspecciones y diferencia](evidencias/u07-cierre-hilo5/02-inspecciones-y-diferencia.jpg)
+- [Expediente resuelto con retención](evidencias/u07-cierre-hilo5/03-devolucion-resuelta-con-retencion.jpg)
+- [Retención activa en el panel de calidad](evidencias/u07-cierre-hilo5/04-cuarentena-sigue-en-calidad.jpg)
+
+### Alcance individual respecto al maestro
+
+| Entrega | Alcance de la candidata |
+| --- | --- |
+| U07.1 | Conteo ciego PDA, recuento por segundo operario, comparación y aprobación, con rechazo de foto obsoleta. Las diferencias que exigen intervenir matrículas activas, series o una composición compleja siguen en su circuito específico. |
+| U07.2 | Ciclos por zona/ABC y consumo automático de faltantes localizados con acuse autorizado. Admite repetir una foto obsoleta y contar una partida activa de cero unidades en el ámbito exacto. Los faltantes sin ubicación o sin partida activa trazable se conservan para revisión. |
+| U07.3 | Inspección, evidencia privada, defecto, clasificación, responsable y destino autorizado. Reprocesado mediante reinspección, merma auditada, liberación o rechazo desde el expediente. |
+| U07.4 | Alta interna o por cliente del portal, expedición original, autorización, llegada avisada o imprevista, custodia sin propietario y recepciones por tramos. |
+| U07.5 | Diferencias esperadas y reales, reincorporación tras inspección con lote, fechas, series y medidas de palés/picos. Cuarentena nativa y tope acumulado por movimiento de expedición. La matrícula expedida íntegra se puede acreditar, conservando su estado histórico. |
+| U07.6 | Historial, comunicaciones visibles según ámbito, decisión de cliente por contrato y enlaces a pedido y albaranes. Hilo 6 verificó la consulta y recibió los contratos de alta y respuesta para su interfaz. |
+
+El caso cubre AC16 en laboratorio. El ensayo físico de Almacén y la integración autorizada conservan su propio control.
+
+17/12/2026 16:32 Madrid
+
+### Cierre de laboratorio y relevo para integración
+
+Administración / TRABAJO, Hilo 5. GPT-6.2-sol con razonamiento alto. Worktree aislado de C:/DEV/WMS_LARAVEL_PORTATIL/.git. Base 114190dfd3b0d87704d0d31ac78642b36e59b7ba, alta probada 138cf5e y código funcional f42e340127128ff42019d7db55aeb8c9f2d93590.
+
+- SQLite Laravel completo 1.255 pruebas y 10.786 aserciones en cuatro bloques sin solapamiento. Foco final 8 pruebas y 141 aserciones. Vite 80 módulos, Pint de PHP tocado y diff conformes.
+- MySQL 8.4.13 aislado. Alta inicial 3/23. Foco final de devoluciones, portal y cuarentena 18 pruebas y 430 aserciones. Código final, 3 carreras y 17 aserciones en reintento de decisión, dos expedientes sobre una expedición y dos solicitudes del portal por el mismo cupo. Ensayos directos con 10 comprobaciones de devolución mixta y 10 de reconteo obsoleto sobre fuente sintética. Migración limpia aplicada. El primer foco detectó un valor nulo para palés completos en líneas de unidades sueltas. Se corrigió a cero y se repitieron los controles.
+- Hilo 1 verificó también f42e340 en su MySQL con PICK-SHORT-9 real de PDA, cinco unidades en B-07. Un recuento sobre la partida y ubicación exactas, cero duplicados al reintentar y cero movimientos. La fila sin ubicación permanece sin recuento automático. Hilo 6 recibió la clave de alta en 138cf5e y la respuesta autenticada en f42e340. El archivado de evidencia de inspección permanece interno. Hilo 3 recibió ambos contratos, código y capturas.
+- GitHub main 5f85a0a y Forge 85939083 según el último relevo acreditado. Acceso directo a Forge redirigido a autenticación. La publicación se limitó a codex/ubika-u07-inventarios-hilo5. Principal de TRABAJO 39d4212 con seis cambios versionados ajenos y otros pendientes preservados. CASA sin verificación directa. Solo en TRABAJO quedan ignorados los logs, arneses y el SQLite ficticio de capturas bajo storage/logs.
+
+> DEC-001. Identifica CASA por D:\dev\WMS_LARAVEL y TRABAJO por C:\DEV\WMS_LARAVEL_PORTATIL. En un checkout aislado, confirma el origen. Lee AGENTS.md, SESSION_LOG.md, el plan, la memoria y ambos relevos. Preserva pendientes, actualiza referencias y coteja la base publicada, GitHub y Forge. Comprueba el entorno aislado antes de probar.
+>
+> DEC-002. Preserva capacidad de guardar y relevar. Registra avances, archivos, decisiones, pruebas, pendientes y primera acción en resumen compartido, SESSION_LOG.md, memoria e informe. Publica controles seguros en la rama antes de pruebas prolongadas. Ante interrupción, detén cambios en punto seguro, documenta Git y la ruta exacta de lo local, conserva trabajos ajenos y deja un prompt autónomo con verificación y relevo. Mantén fuera de main y Forge los cambios de laboratorio hasta el siguiente encargo.
+>
+> Primera acción de CASA. Recupera el SHA final de Hilo 5, coteja la revisión U08 que conecta el alta y respuesta, y verifica la candidata del Hilo 3 sin duplicar ancestros. Con Almacén, ensaya una devolución mixta con etiqueta y lector físicos. Verifica un único ingreso por línea, evidencia privada y liberación con delta cero. Conserva explícitamente pendientes las diferencias de matrículas activas y las devoluciones sin origen fiable.

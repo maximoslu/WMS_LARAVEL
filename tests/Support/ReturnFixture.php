@@ -8,6 +8,7 @@ use App\Models\GoodsDispatch;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
@@ -21,7 +22,7 @@ use Illuminate\Support\Str;
 
 final class ReturnFixture
 {
-    public static function make(bool $serial = false): array
+    public static function make(bool $serial = false, ?string $label = null): array
     {
         (new RoleSeeder)->run();
         $roles = Role::query()->get()->keyBy('slug');
@@ -50,12 +51,22 @@ final class ReturnFixture
             'quantity_units' => $serial ? 0 : 4, 'lot' => 'LOTE-DEV', 'units_per_pallet' => 0, 'active' => true,
             'serial_tracked' => $serial, 'shelf_life' => $serial ? ['expiry' => today()->addYear()->toDateString()] : null,
         ]);
+        if ($label !== null) {
+            LogisticUnit::query()->create([
+                'code' => $label, 'client_id' => $client->id, 'stock_pallet_id' => $stock->id, 'status' => LogisticUnit::DISPATCHED,
+                'kind' => 'bundle', 'contents' => ['pieces' => [['slot' => 1, 'quantity' => 3, 'serials' => []], ['slot' => 2, 'quantity' => 5, 'serials' => []]]],
+                'operation_key' => (string) Str::uuid(), 'operation_index' => 0, 'operation_fingerprint' => str_repeat('f', 64),
+            ]);
+        }
         $ledger = app(InventoryMovementService::class);
         $after = $ledger->snapshot($stock);
         $original = $ledger->record(
             before: array_replace($after, ['units' => $after['units'] + 8]), after: $after, movementType: InventoryMovement::DISPATCH,
             idempotencyKey: (string) Str::uuid(), correlationId: (string) Str::uuid(), source: $dispatch, user: $admin,
-            metadata: $serial ? ['stock_serials' => array_map(fn ($i) => ['number' => 'SER-'.$i, 'goods_receipt_line_id' => 1], range(1, 8))] : [],
+            metadata: [
+                ...($serial ? ['stock_serials' => array_map(fn ($i) => ['number' => 'SER-'.$i, 'goods_receipt_line_id' => 1], range(1, 8))] : []),
+                ...($label ? ['logistic_unit_codes' => [$label]] : []),
+            ],
         );
 
         return compact('client', 'admin', 'operator', 'customer', 'warehouse', 'location', 'destination', 'item', 'order', 'dispatch', 'stock', 'original');
@@ -74,7 +85,7 @@ final class ReturnFixture
         return ['operation_key' => (string) Str::uuid()];
     }
 
-    public static function inspected(array $fixture, int $units): array
+    public static function inspected(array $fixture, int $units, ?int $expected = null): array
     {
         $workflow = app(ReturnWorkflow::class);
         $admin = $fixture['admin'];
@@ -82,7 +93,7 @@ final class ReturnFixture
         $reason = ['reason' => 'Comprobación de laboratorio'];
         $workflow->execute($admin, $case, 'authorize', self::key() + $reason);
         $workflow->execute($fixture['operator'], $case, 'arrive', self::key() + $reason);
-        $workflow->execute($fixture['operator'], $case, 'add_line', self::key() + ['movement_id' => $fixture['original']->id, 'expected' => $units]);
+        $workflow->execute($fixture['operator'], $case, 'add_line', self::key() + ['movement_id' => $fixture['original']->id, 'expected' => $expected ?? $units]);
         $line = $case->lines()->sole();
         $workflow->execute($fixture['operator'], $case, 'receive', self::key() + $reason + ['line_id' => $line->id, 'received' => $units]);
         $workflow->execute($fixture['operator'], $case, 'inspect', self::key() + $reason + ['line_id' => $line->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV']);

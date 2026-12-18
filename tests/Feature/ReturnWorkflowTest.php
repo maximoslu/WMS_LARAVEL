@@ -169,7 +169,7 @@ class ReturnWorkflowTest extends TestCase
     {
         $f = Fixture::make();
         [$first, $part] = Fixture::inspected($f, 6);
-        [$second, $over] = Fixture::inspected($f, 3);
+        [$second, $over] = Fixture::inspected($f, 3, expected: 2);
         $fields = ['outcome' => 'accept', 'location_id' => $f['destination']->id, 'reason' => 'Conciliación'];
         $this->action($first, 'decide', $f['admin'], $fields + ['line_id' => $part->id]);
         $this->actingAs($f['admin'])->post(route('returns.act', [$second, 'decide']), Fixture::key() + $fields + ['line_id' => $over->id])
