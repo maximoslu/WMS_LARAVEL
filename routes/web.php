@@ -523,12 +523,15 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{warehouse}', [WarehouseVisualController::class, 'map'])->whereNumber('warehouse')->name('map');
         Route::get('/{warehouse}/ubicaciones/{location}', [WarehouseVisualController::class, 'detail'])->whereNumber(['warehouse', 'location'])->name('detail');
         Route::get('/{warehouse}/actividad', [WarehouseVisualController::class, 'activity'])->whereNumber('warehouse')->name('activity');
+        Route::post('/{warehouse}/planos/validar', [WarehouseVisualController::class, 'previewImport'])->whereNumber('warehouse')->name('preview-import');
         Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->name('store');
     });
     Route::prefix('planificacion-capacidad')->name('capacity-planning.')->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
         Route::get('/', [CapacityPlanningController::class, 'index'])->name('index');
         Route::post('/', [CapacityPlanningController::class, 'store'])->name('store');
         Route::get('/clientes/{client}/articulos', [CapacityPlanningController::class, 'items'])->whereNumber('client')->name('items');
+        Route::get('/{scenario}/calibracion/{warehouse}/plantilla', [CapacityPlanningController::class, 'calibrationTemplate'])->whereNumber(['scenario', 'warehouse'])->name('calibration.template');
+        Route::post('/{scenario}/calibracion/{warehouse}', [CapacityPlanningController::class, 'calibrate'])->whereNumber(['scenario', 'warehouse'])->name('calibration.compare');
         Route::get('/{scenario}', [CapacityPlanningController::class, 'show'])->whereNumber('scenario')->name('show');
     });
     Route::get('/stock/exportar/{format}', [StockController::class, 'export'])

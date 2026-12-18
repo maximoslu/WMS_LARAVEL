@@ -14,6 +14,7 @@ use App\Services\WarehouseVisual\VisualInventory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 final class WarehouseVisualController extends Controller
@@ -130,6 +131,42 @@ final class WarehouseVisualController extends Controller
 
             return response()->json(['version' => $revision->version, 'scenario' => $scenario], 201);
         }, 3);
+    }
+
+    public function previewImport(Request $request, int $warehouse, PlanGeometry $geometry): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $site = $this->access->warehouses($actor)->findOrFail($warehouse);
+        abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+        $data = $request->validate([
+            'warehouse_code' => 'required|string',
+            'unit' => 'required|in:mm',
+            'geometry' => 'required|array:width,depth,height,source,features',
+            'geometry.features' => 'present|array|list|max:2500',
+            'geometry.features.*' => 'required|array:type,label,location_code,x,y,z,width,depth,height',
+            'geometry.features.*.location_code' => 'nullable|string|max:100|required_if:geometry.features.*.type,slot|prohibited_unless:geometry.features.*.type,slot',
+        ]);
+        if ($data['warehouse_code'] !== $site->code) {
+            throw ValidationException::withMessages(['warehouse_code' => 'El fichero pertenece a otra nave.']);
+        }
+
+        $locations = $site->locations()->pluck('id', 'code');
+        $plan = $data['geometry'];
+        foreach ($plan['features'] as $index => &$feature) {
+            $code = $feature['location_code'] ?? null;
+            if ($code !== null) {
+                if (! $locations->has($code)) {
+                    throw ValidationException::withMessages([
+                        'geometry.features.'.$index.'.location_code' => 'Elemento '.($index + 1).': el código de ubicación no pertenece a esta nave.',
+                    ]);
+                }
+                $feature['location_id'] = $locations[$code];
+            }
+            unset($feature['location_code']);
+        }
+        unset($feature);
+
+        return response()->json(['geometry' => $geometry->validate($plan, $locations->values()->all())]);
     }
 
     private function actor(Request $request): User

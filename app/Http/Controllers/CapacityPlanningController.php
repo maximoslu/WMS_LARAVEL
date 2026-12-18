@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\Item;
 use App\Models\User;
 use App\Models\WarehousePlanRevision;
+use App\Services\CapacityPlanning\CapacityCalibration;
 use App\Services\CapacityPlanning\CapacityProjection;
 use App\Services\CapacityPlanning\ObservedOperations;
 use App\Services\CapacityPlanning\WarehouseCapacity;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CapacityPlanningController extends Controller
 {
@@ -148,6 +150,48 @@ final class CapacityPlanningController extends Controller
             ->latest('id')->limit(30)->get(['id', 'name', 'created_at']);
 
         return view('capacity-planning.show', ['scenario' => $record, 'compare' => $compare, 'history' => $history]);
+    }
+
+    public function calibrationTemplate(Request $request, int $scenario, int $warehouse): StreamedResponse
+    {
+        $record = $this->scenario($this->actor($request), $scenario);
+        $site = $this->calibrationSite($record, $warehouse);
+
+        return response()->streamDownload(function () use ($record, $site): void {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, CapacityCalibration::HEADER, separator: ';', escape: '');
+            foreach ($site['days'] as $day) {
+                fputcsv($file, [$record->id, $site['warehouse_id'], $day['date'], '', '', ''], separator: ';', escape: '');
+            }
+            fclose($file);
+        }, "calibracion-$scenario-$warehouse.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function calibrate(Request $request, int $scenario, int $warehouse, CapacityCalibration $calibration): View
+    {
+        $record = $this->scenario($this->actor($request), $scenario);
+        $site = $this->calibrationSite($record, $warehouse);
+        $validated = $request->validate([
+            'sample' => 'required|file|max:128',
+            'source' => 'required|in:synthetic,observed',
+        ]);
+        $file = fopen($validated['sample']->getPathname(), 'r');
+        abort_if($file === false, 422, 'No se pudo leer la muestra CSV.');
+        try {
+            $report = $calibration->compare($record, $site, $file, $validated['source']);
+        } finally {
+            fclose($file);
+        }
+
+        return view('capacity-planning.calibration', ['scenario' => $record, 'site' => $site, 'report' => $report]);
+    }
+
+    private function calibrationSite(CapacityScenario $record, int $warehouse): array
+    {
+        $site = collect($record->projection)->firstWhere('warehouse_id', $warehouse);
+        abort_if($site === null, 404);
+
+        return $site;
     }
 
     private function scenario(User $actor, int $id): CapacityScenario

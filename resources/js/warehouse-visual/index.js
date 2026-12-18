@@ -40,13 +40,14 @@ function initialise() {
     const scenario = byId('scenario');
     const level = byId('level');
     const dimensionsForm = byId('dimensions');
+    const importForm = byId('import-form');
     const featureForm = byId('feature');
     const saveForm = byId('save-form');
     const playbackForm = byId('activity-form');
     const range = byId('time');
     const scene = new WarehouseScene(byId('canvas'), onPick);
     const state = {
-        map: null, draft: null, activity: null, selection: null, filter: false, geometryPending: false,
+        map: null, draft: null, activity: null, selection: null, filter: false, geometryPending: false, imported: false,
         placing: false, distance: null, requests: { map: 0, detail: 0, activity: 0, compare: 0 },
     };
     const mode = byId('layer');
@@ -93,6 +94,9 @@ function initialise() {
             state.map = data;
             state.draft = structuredClone(data.geometry);
             state.geometryPending = false;
+            state.imported = false;
+            saveForm.elements.new_scenario.required = false;
+            importForm.reset();
             state.filter = Object.values(filterValues).some((value) => value.trim());
             state.locations = new Map(data.locations.map((location) => [location.id, location]));
             options(byId('client'), data.clients.map(({ id, name }) => [id, name]), 'Todos', filterValues.client);
@@ -341,6 +345,9 @@ function initialise() {
         state.locations = new Map();
         state.filter = false;
         state.geometryPending = false;
+        state.imported = false;
+        saveForm.elements.new_scenario.required = false;
+        importForm.reset();
         state.placing = false;
         state.distance = null;
         ++state.requests.compare;
@@ -438,6 +445,66 @@ function initialise() {
         return state.geometryPending && !window.confirm('Hay cambios de geometría sin guardar. ¿Descartar el borrador?');
     }
 
+    byId('export-plan').addEventListener('click', () => {
+        if (!state.map) return;
+        const draft = state.draft ?? { width: null, depth: null, height: null, source: '', features: [] };
+        const plan = {
+            warehouse_code: state.map.warehouse.code, unit: 'mm',
+            geometry: { ...draft, features: draft.features.map(({ location_id, ...entry }) => ({
+                ...entry, location_code: state.locations.get(location_id)?.code ?? null,
+            })) },
+        };
+        const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + '\n'], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'plano-' + state.map.warehouse.code.replace(/[^\w-]/g, '_') + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+    });
+
+    importForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const file = importForm.elements.plan.files[0];
+        if (!file || !state.map) return;
+        if (file.size > 2 * 1024 * 1024) {
+            status('Selecciona un JSON de hasta 2 MiB.', true, 'editor-status');
+            return;
+        }
+        const view = state.requests.map;
+        const button = importForm.querySelector('button[type=submit]');
+        button.disabled = true;
+        try {
+            const text = await file.text();
+            if (view !== state.requests.map) return;
+            let body;
+            try {
+                body = JSON.parse(text);
+            } catch {
+                throw new Error('El fichero no contiene un plano JSON válido.');
+            }
+            if (!body || typeof body !== 'object' || Array.isArray(body)) {
+                throw new Error('Usa el formato de la plantilla del plano.');
+            }
+            const result = await request('/' + warehouse.value + '/planos/validar', { body });
+            if (view !== state.requests.map || discardNeeded()) return;
+            state.draft = result.geometry;
+            state.geometryPending = true;
+            state.imported = true;
+            saveForm.elements.new_scenario.required = true;
+            featureForm.elements.feature.value = '';
+            selectOptions();
+            renderEditor();
+            renderStage();
+            scene.fit();
+            status('Plano validado. Indica un nombre nuevo si quieres guardar el escenario.', false, 'editor-status');
+            saveForm.elements.new_scenario.focus();
+        } catch (error) {
+            if (view === state.requests.map) status(error.message, true, 'editor-status');
+        } finally {
+            button.disabled = false;
+        }
+    });
+
     dimensionsForm.addEventListener('submit', (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(dimensionsForm));
@@ -491,11 +558,17 @@ function initialise() {
         event.preventDefault();
         if (!state.draft) return;
         const newScenario = saveForm.elements.new_scenario.value.trim();
+        if (state.imported && !newScenario) {
+            status('Indica un nombre nuevo para guardar el plano importado como escenario.', true, 'editor-status');
+            return;
+        }
+        const view = state.requests.map;
         const body = { geometry: state.draft, scenario: newScenario || state.map.scenario, version: newScenario ? 0 : state.map.version };
         const button = saveForm.querySelector('button[type=submit]');
         button.disabled = true;
         try {
             const result = await request('/' + warehouse.value + '/planos', { body });
+            if (view !== state.requests.map) return;
             state.geometryPending = false;
             if (newScenario) scenario.add(new Option(newScenario, newScenario));
             scenario.value = result.scenario;
@@ -504,7 +577,7 @@ function initialise() {
             await loadMap({ resetView: true });
             status('Versión ' + result.version + ' guardada.', false, 'editor-status');
         } catch (error) {
-            status(error.message, true, 'editor-status');
+            if (view === state.requests.map) status(error.message, true, 'editor-status');
         } finally {
             button.disabled = false;
         }
