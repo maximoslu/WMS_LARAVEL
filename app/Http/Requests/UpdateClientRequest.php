@@ -19,6 +19,11 @@ class UpdateClientRequest extends FormRequest
             && ($actor->client_id === null || (int) $actor->client_id === $this->route('client')->id);
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->mergeIfMissing(['code' => $this->input('client_code')]);
+    }
+
     public function rules(): array
     {
         /** @var Client $client */

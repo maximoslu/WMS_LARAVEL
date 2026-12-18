@@ -4,6 +4,9 @@
 
 Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quinto corte `0bce6d8`. Cuatro operarios procesaron 480 peticiones con 800 artículos, 8.000 partidas y 1.200 pedidos ficticios. Stock pasó de 139 a 37 consultas por petición, con los mismos permisos efectivos. Restauración sintética de 126 migraciones, 800.000 unidades y una evidencia privada. Un pedido y un webhook recuperados sin duplicidades. Suite SQLite 1.335/12.865 con una omisión heredada, foco 58/1.324 por motor, regresiones 11/238 por motor, Node 20, Vite 88, Pint y diff conformes. GitHub main `997556d` y Forge `86145444` cotejados en lectura. Hilo 6 mantiene la aceptación de Administración/portal y Hilo 3 conserva el respaldo real. [Matriz técnica, resultados y relevo](../../docs/research/UBIKA_U15_VALIDACION_HILO4.md).
 
+## 18/12/2026 · U15.1 / U15.3 y preparación de U15.5 · Hilo 6
+
+Administración / TRABAJO. Aceptación funcional sobre el quinto corte 0bce6d8 en codex/ubika-u15-aceptacion-hilo6. Ficha logística con módulos y dependencias, código de cliente conservado tras validaciones y matriz U15.5. Siete perfiles y Delivery 9.000→10.000, 9.000→9.700 y 9.000 exactas. Chrome acreditó titular, delegada, segundo cliente y comprador, con PDF ajeno 404. Suite Laravel 1.335/12.884 con una omisión prevista, foco final SQLite/MySQL 33/402 por motor, Vite 89, Pint y diff conformes. Forge 86145444 en main 997556d. Siguiente acción desde CASA, recuperar rama aislada y cotejar el delta con Hilo 3. La restauración y la homologación física siguen pendientes de sus ventanas. [Informe, matriz y capturas](../../docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
 
 ## 18/12/2026 · U11.3–U11.7 · Hilo 1
 

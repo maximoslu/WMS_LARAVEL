@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\MerchandiseManagementMode;
 use App\Enums\StockRotationPolicy;
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
@@ -93,6 +94,57 @@ final class ClientLogisticsProfileTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'client_updated', 'client_id' => $client->id]);
     }
 
+    public function test_client_form_distinguishes_legacy_defaults_and_laboratory_modules(): void
+    {
+        $this->withoutVite();
+        $role = Role::factory()->create(['slug' => Role::ADMINISTRACION, 'level' => Role::defaultLevelFor(Role::ADMINISTRACION)]);
+        $admin = User::factory()->for($role)->create(['client_id' => null]);
+
+        $this->actingAs($admin)->get(route('clients.create'))
+            ->assertOk()
+            ->assertSee('Operativa actual')
+            ->assertSee('Módulos y dependencias')
+            ->assertViewHas('logisticsCapabilities', fn (array $modules): bool => $modules['traditional']
+                && ! $modules['stock_reservations'] && ! $modules['waves_available']);
+
+        $payload = [
+            'name' => 'Cliente tradicional de aceptación', 'client_code' => 'U15-TRAD',
+            'active' => true, 'merchandise_management_mode' => 'units',
+        ];
+        $invalid = ['logistics_preparation' => ['rule' => 'round_up', 'allow_fractioning' => false, 'max_difference_units' => 1000]];
+        $this->from(route('clients.create'))->post(route('clients.store'), $payload + $invalid)
+            ->assertRedirect(route('clients.create'))
+            ->assertSessionHasErrors('logistics_preparation.rule')
+            ->assertSessionHasInput('client_code', 'U15-TRAD')
+            ->assertSessionMissing('_old_input.code');
+
+        $this->post(route('clients.store'), $payload + [
+            'logistics_preparation' => ['rule' => 'legacy', 'allow_fractioning' => false],
+        ])->assertRedirect(route('clients.index'))->assertSessionHasNoErrors();
+
+        $client = Client::query()->where('code', 'U15-TRAD')->sole();
+        $this->assertNull($client->logistics_preparation);
+        $this->assertNull($client->stock_reservations_enabled_at);
+
+        $edit = route('clients.edit', $client);
+        $this->from($edit)->put(route('clients.update', $client), array_replace($payload, ['client_code' => 'U15-TRAD-EDIT']) + $invalid)
+            ->assertRedirect($edit)
+            ->assertSessionHasErrors('logistics_preparation.rule')
+            ->assertSessionHasInput('client_code', 'U15-TRAD-EDIT')
+            ->assertSessionMissing('_old_input.code');
+        $this->assertSame('U15-TRAD', $client->fresh()->code);
+
+        config(['wms.picking_laboratory' => true, 'wms.picking_waves_laboratory' => true]);
+        $this->get(route('clients.edit', $client))
+            ->assertOk()
+            ->assertSee('Disponible en laboratorio')
+            ->assertViewHas('logisticsCapabilities', fn (array $modules): bool => $modules['waves_available']
+                && ! $modules['stock_reservations']);
+
+        $outside = User::factory()->for($role)->for(Client::factory())->create();
+        $this->actingAs($outside)->get(route('clients.edit', $client))->assertForbidden();
+    }
+
     public function test_delivery_authorizes_reserves_and_dispatches_two_approved_pallets(): void
     {
         $client = Client::factory()->create([
@@ -137,6 +189,11 @@ final class ClientLogisticsProfileTest extends TestCase
         $this->assertSame(9000, $snapshot['requested_units']);
         $this->assertSame(10000, $snapshot['authorized_units']);
         $this->assertSame(2, $snapshot['whole_pallets']);
+        $authorized = AuditLog::query()->where('event', 'logistics_preparation_authorized')
+            ->where('client_id', $client->id)->sole();
+        $this->assertSame($staff->id, $authorized->user_id);
+        $this->assertSame('Entrega completa pactada', $authorized->new_values['reason']);
+        $this->assertSame(1000, $authorized->new_values['difference_units']);
         $this->assertSame(10000, (int) StockReservation::query()->active()->sum('remaining_units'));
         $this->assertSame(10000, (int) $batch->fresh()->quantity_units);
         $this->assertSame(0, $service->dispatchedUnits($line));
