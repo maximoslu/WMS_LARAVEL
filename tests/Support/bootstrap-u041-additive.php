@@ -25,6 +25,7 @@ if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || getenv('DB_SOCKET') |
         || (getenv('DB_PORT') === '33688' && in_array($database, ['wms_joint2_tests', 'wms_joint2_pick'], true))
         || (getenv('DB_PORT') === '33708' && in_array($database, ['wms_joint3_tests', 'wms_joint3_focus'], true))
         || (getenv('DB_PORT') === '33709' && in_array($database, ['wms_joint4_tests', 'wms_joint4_focus'], true))
+        || (getenv('DB_PORT') === '33710' && in_array($database, ['wms_joint5_tests', 'wms_joint5_focus'], true))
         || (getenv('DB_PORT') === '33655' && in_array($database, ['wms_u05i_h2', 'wms_u05i_h2_race', 'wms_u05i_h2_additive'], true))
     ))
 )) {

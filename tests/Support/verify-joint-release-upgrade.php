@@ -15,15 +15,23 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 $root = dirname(__DIR__, 2);
+[$schema, $expectedMigrations, $archivePath] = match (getenv('DB_PORT')) {
+    '33709' => ['wms_joint4_release_upgrade', 120, 'storage/logs/corte4-main-migrations/database/migrations'],
+    '33710' => ['wms_joint5_release_upgrade_final', 126, 'storage/logs/corte5-main-migrations/database/migrations'],
+    default => [null, 0, null],
+};
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || is_file($root.'/.env')
     || getenv('DB_CONNECTION') !== 'mysql' || getenv('DB_HOST') !== '127.0.0.1'
-    || getenv('DB_PORT') !== '33709' || getenv('DB_DATABASE') !== 'wms_joint4_release_upgrade'
+    || $schema === null || getenv('DB_DATABASE') !== $schema
     || getenv('DB_URL') || getenv('DB_SOCKET')) {
     throw new RuntimeException('Este ensayo exige el esquema MySQL aislado de actualización.');
 }
 
 require $root.'/vendor/autoload.php';
 $app = require $root.'/bootstrap/app.php';
+if ($app->configurationIsCached()) {
+    throw new RuntimeException('Este ensayo exige configuración sin compilar.');
+}
 $artisan = $app->make(Kernel::class);
 $artisan->bootstrap();
 
@@ -34,7 +42,7 @@ $run = function (string $command, array $params = []) use ($artisan): void {
         throw new RuntimeException($command.' falló.');
     }
 };
-$run('migrate', ['--path' => 'storage/logs/corte4-main-migrations/database/migrations']);
+$run('migrate', ['--path' => $archivePath]);
 $beforeCount = DB::table('migrations')->count();
 if ($beforeCount !== 90 || Client::query()->exists()) {
     throw new RuntimeException('El punto de partida debe contener solo el esquema limpio de main.');
@@ -89,7 +97,7 @@ $snapshot = static function () use ($columns): array {
 $before = $snapshot();
 $run('migrate');
 $afterCount = DB::table('migrations')->count();
-if ($afterCount !== 120 || $before !== $snapshot()
+if ($afterCount !== $expectedMigrations || $before !== $snapshot()
     || (int) DB::table('stock_pallets')->sum('quantity_units') !== 959
     || (int) DB::table('stock_reservations')->sum('remaining_units') !== 77
     || DB::table('clients')->whereNotNull('logistics_preparation')->exists()
@@ -98,13 +106,13 @@ if ($afterCount !== 120 || $before !== $snapshot()
     throw new RuntimeException('El histórico sintético ha cambiado o hay migraciones sin aplicar.');
 }
 
-echo 'Actualización: 90 → 120; siete perfiles; 959 unidades, 77 reservadas, cero movimientos y 11 tablas históricas idénticas.'.PHP_EOL;
+echo 'Actualización: 90 → '.$expectedMigrations.'; siete perfiles; 959 unidades, 77 reservadas, cero movimientos y 11 tablas históricas idénticas.'.PHP_EOL;
 $run('migrate:rollback');
 if (DB::table('migrations')->count() !== 90 || $before !== $snapshot()) {
     throw new RuntimeException('La reversión en esquema desechable ha cambiado el histórico.');
 }
 $run('migrate');
-if (DB::table('migrations')->count() !== 120 || $before !== $snapshot()) {
+if (DB::table('migrations')->count() !== $expectedMigrations || $before !== $snapshot()) {
     throw new RuntimeException('Fallo al volver a aplicar el corte.');
 }
 echo 'Reversión y reaplicación conformes sobre el esquema sintético previo a la activación.'.PHP_EOL;

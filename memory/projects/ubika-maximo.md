@@ -684,3 +684,8 @@ El cuarto corte incorpora sólo el CSS móvil de Hilo 7 `997556d`, validado en l
 ## 18/12/2026 · U13.3–U13.6 · Hilo 5
 
 Simulación de capacidad y recursos sobre b8a2384. Hilo 2 U13.1–2 y Hilo 6 perfil 8b55c555. Comparación y escenario 2D/3D por nave, ocupación WMS, contrastes observados y rutas declaradas independientes de la distancia de plano. Caso 200 palés y pico 310, Norte 272 y Sur 96 condicionadas. Laravel 1.292/11.830 con una omisión prevista. Foco 7/70 en SQLite y MySQL. Main 997556d y Forge 86145444 cotejados en lectura. Siguiente acción en CASA: verificar una nave medida con Almacén y calibrar con jornada operativa. [Informe](../../docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
+
+
+## 18/12/2026 · Quinto corte U00–U14 · Hilo 3
+
+Rama `codex/ubika-integracion-u00-u14-corte5-hilo3` sobre `608c691`, incorpora U11, U13.1–6 y U14. SQLite 1.334/12.855, foco 33/859 por motor, MySQL 90→126→90→126 y siete perfiles históricos preservados. Main `997556d` / Forge `86145444` cotejados. Avance formal 29/91; 44 de laboratorio, 13 parciales, cinco pendientes y 86 integradas. Desde CASA recuperar rama/SHA verificado con DEC-001/002/003 y validar los tramos U15 aplicables. Ventana U00 pendiente. [Expediente y plan](../../docs/research/UBIKA_CORTE5_PUBLICACION.md).

@@ -31,8 +31,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('picking_replenishments', function (Blueprint $table): void {
+            $table->dropForeign(['operator_id']);
             $table->dropIndex('picking_replenishments_operator_status');
-            $table->dropConstrainedForeignId('operator_id');
+            $table->dropColumn('operator_id');
             $table->dropConstrainedForeignId('pda_device_id');
             $table->dropColumn(['started_at', 'start_key', 'confirmation_key', 'start_reading', 'confirmation_reading', 'physical_fingerprint', 'incident_reason']);
         });

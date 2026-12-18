@@ -220,17 +220,17 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 18/12/2026 · Cuarto corte U05–U12 en laboratorio
+## Control vigente · 18/12/2026 · Quinto corte U00–U14 en laboratorio
 
 | Estado individual | Tareas | Porcentaje |
 |---|---:|---:|
 | Cerrada formalmente | 29 | 31,87 % |
-| Construida y validada en laboratorio | 32 | 35,16 % |
-| Parcialmente construida | 11 | 12,09 % |
-| Pendiente | 19 | 20,88 % |
+| Construida y validada en laboratorio | 44 | 48,35 % |
+| Parcialmente construida | 13 | 14,29 % |
+| Pendiente | 5 | 5,49 % |
 | **Total** | **91** | **100 %** |
 
-**Integración conjunta · 72 de 91 (79,12 %)**, incluidos 11 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U09.6 contiene conciliación de un PDF exterior ficticio y depende del emisor fiscal. U10 conserva conectores simulados. U11.1–U11.2 fueron probadas con oleadas unitarias y quedan pendientes los ensayos físicos y el relevo entre operarios. U12.6 integra escenarios, comparación y distancia geométrica, con rutas transitables pendientes. [Expediente del cuarto corte](docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md).
+**Integración conjunta · 86 de 91 (94,51 %)**, incluidos 13 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 queda parcial por el límite de una entrada por línea, unidades sueltas y ausencia de un ensayo con series y matrículas. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15 conserva cinco tareas pendientes de aceptación específica; las regresiones del corte sirven de antecedente. [Expediente del quinto corte](docs/research/UBIKA_CORTE5_PUBLICACION.md).
 
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|
@@ -299,27 +299,27 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U10.6 | Parcialmente construida | Sí, tramo parcial |
 | U11.1 | Construida y validada en laboratorio | Sí |
 | U11.2 | Construida y validada en laboratorio | Sí |
-| U11.3 | Parcialmente construida | Sí, tramo parcial |
-| U11.4 | Pendiente | No |
-| U11.5 | Pendiente | No |
-| U11.6 | Pendiente | No |
-| U11.7 | Pendiente | No |
+| U11.3 | Construida y validada en laboratorio | Sí |
+| U11.4 | Parcialmente construida | Sí, tramo parcial |
+| U11.5 | Construida y validada en laboratorio | Sí |
+| U11.6 | Construida y validada en laboratorio | Sí |
+| U11.7 | Construida y validada en laboratorio | Sí |
 | U12.1 | Construida y validada en laboratorio | Sí |
 | U12.2 | Construida y validada en laboratorio | Sí |
 | U12.3 | Construida y validada en laboratorio | Sí |
 | U12.4 | Construida y validada en laboratorio | Sí |
 | U12.5 | Construida y validada en laboratorio | Sí |
 | U12.6 | Parcialmente construida | Sí, tramo parcial |
-| U13.1 | Candidata de laboratorio Hilo 2 | No |
-| U13.2 | Candidata de laboratorio Hilo 2 | No |
-| U13.3 | Pendiente | No |
-| U13.4 | Pendiente | No |
-| U13.5 | Pendiente | No |
-| U13.6 | Pendiente | No |
-| U14.1 | Pendiente | No |
-| U14.2 | Pendiente | No |
-| U14.3 | Pendiente | No |
-| U14.4 | Pendiente | No |
+| U13.1 | Parcialmente construida | Sí, tramo parcial |
+| U13.2 | Construida y validada en laboratorio | Sí |
+| U13.3 | Construida y validada en laboratorio | Sí |
+| U13.4 | Construida y validada en laboratorio | Sí |
+| U13.5 | Construida y validada en laboratorio | Sí |
+| U13.6 | Parcialmente construida | Sí, tramo parcial |
+| U14.1 | Construida y validada en laboratorio | Sí |
+| U14.2 | Construida y validada en laboratorio | Sí |
+| U14.3 | Construida y validada en laboratorio | Sí |
+| U14.4 | Construida y validada en laboratorio | Sí |
 | U15.1 | Pendiente | No |
 | U15.2 | Pendiente | No |
 | U15.3 | Pendiente | No |
