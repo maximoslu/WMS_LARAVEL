@@ -55,6 +55,7 @@
                    href="{{ route('picking.index', ['scope' => $scope, 'stage' => $key]) }}"
                    @if ($key === $stage) aria-current="page" @endif>{{ $stageLabel }}</a>
             @endforeach
+            <a class="button-secondary" href="{{ route('picking.exceptions.index', ['scope' => $scope]) }}">Excepciones</a>
         </nav>
 
         @if ($stage === 'waves')
