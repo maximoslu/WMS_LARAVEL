@@ -1,0 +1,64 @@
+.cp {
+    --cp-text: #173044;
+    --cp-muted: #526a7c;
+    --cp-accent: #087c76;
+    --cp-line: #d6e3eb;
+    color: var(--cp-text);
+    display: grid;
+    gap: 14px;
+    container-type: inline-size;
+}
+.cp [hidden] {display: none !important}
+.cp-heading h1 {font-size: clamp(1.7rem,3cqw,2.4rem);font-weight: 780;letter-spacing: -.042em;line-height: 1.12;margin: 0 0 5px}
+.cp h2 {font-size: 1.02rem;font-weight: 750;margin: 0 0 8px}
+.cp p {font-size: .82rem;color: var(--cp-muted);margin: 4px 0}
+.cp-form,.cp-paired {display: grid;gap: 14px}
+.cp-panel {background: #fff;border: 1px solid var(--cp-line);border-radius: 12px;padding: 12px 14px;min-width: 0;box-shadow: 0 2px 6px #173a4f09}
+.cp-fields {display: grid;grid-template-columns: repeat(auto-fit,minmax(140px,1fr));gap: 8px 10px;margin: 10px 0}
+.cp label {display: grid;gap: 4px;font-size: .75rem;font-weight: 660;color: #365367}
+.cp .cp-wide {grid-column: span 2}
+.cp :is(input:not([type=checkbox]),select,button,.cp-primary) {
+    border: 1px solid #c5d5e0;border-radius: 7px;background: #fff;color: var(--cp-text);
+    min-height: 34px;padding: 5px 8px;max-width: 100%;font-size: .8rem
+}
+.cp :is(button,.cp-primary) {cursor: pointer;font-weight: 670;white-space: nowrap}
+.cp .cp-primary,.cp button[aria-pressed=true] {background: #0b625f;color: #fff;border-color: #0b625f;text-decoration: none}
+.cp .cp-primary {display: inline-flex;align-items: center}
+.cp :focus-visible {outline: 2px solid #0da89d;outline-offset: 3px}
+.cp-split,.cp .cp-inline,.cp-checks {display: flex;align-items: center;gap: 8px;flex-wrap: wrap}
+.cp-split {justify-content: space-between}
+.cp + .cp,.cp-checks {margin: 7px 0}
+.cp-checks label {display: flex;align-items: center}
+.cp-sites {display: grid;grid-template-columns: repeat(auto-fit,minmax(230px,1fr));gap: 9px;margin: 9px 0}
+.cp-sites > div {border: 1px solid var(--cp-line);border-radius: 6px;padding: 7px;display: grid;gap: 6px}
+.cp-sites small,.cp-table small,.cp-history span {color: var(--cp-muted);font-weight: 500}
+.cp-history {padding-left: 18px;font-size: .83rem}
+.cp-history a {text-decoration: underline;color: #0b625f}
+.cp-table-wrap {overflow: auto;max-height: 450px}
+.cp-table {border-collapse: collapse;width: 100%;font-size: .78rem;font-variant-numeric: tabular-nums}
+.cp-table :is(th,td) {border-bottom: 1px solid #e4edf2;padding: 7px 9px;white-space: nowrap;text-align: right}
+.cp-table thead th {color: #365367;background: #edf4f8;position: sticky;top: 0}
+.cp-table :is(th:first-child,td:first-child) {text-align: left}
+.cp-table small {display: block;margin-top: 2px}
+.cp-risk {color: #ad2935;font-weight: 760}
+.cp-visual .cp-split {margin-bottom: 8px}
+.cp-map {display: grid;grid-template-columns: minmax(0,1fr) minmax(235px,27%);overflow: hidden;border-radius: 8px;border: 1px solid var(--cp-line)}
+.cp-stage {position: relative;background: #0f2233;height: clamp(335px,48vh,525px)}
+#cp-canvas {width: 100%;height: 100%;display: block;touch-action: none;cursor: grab}
+.cp-controls {position: absolute;display: grid;gap: 4px;right: 9px;top: 10px}
+.cp .cp-controls button {width: 30px;min-height: 29px;padding: 0;background: #18384b;color: #e1f1f8;border-color: #496474;font-size: 1rem}
+.cp-map-detail {display: grid;align-content: start;gap: 8px;background: #f7fbfd;padding: 12px;min-width: 0;font-size: .82rem}
+.cp-map-detail button {justify-self: start}
+.cp-slot-title {font-weight: 760;font-size: 1.05rem}
+.cp-legend {display: flex;flex-wrap: wrap;gap: 6px 12px;padding-top: 7px;font-size: .77rem}
+.cp-legend span:nth-child(1) {color: #086c62}
+.cp-legend span:nth-child(2) {color: #335c95}
+.cp-legend span:nth-child(3) {color: #ab4650}
+.cp-legend span:nth-child(4) {color: #5d6774}
+.cp-reasons {display: flex;gap: 5px;flex-wrap: wrap;margin: 8px 0 0;padding: 0;list-style: none}
+.cp-reasons li {background: #eef4f7;border-radius: 5px;padding: 4px 6px;font-size: .75rem}
+.cp-facts {display: flex;flex-wrap: wrap;gap: 7px 20px;font-size: .78rem}
+.cp-facts dt,.cp summary {font-weight: 700}
+.cp-facts dd {margin: 3px 0}
+@container (min-width: 900px) {.cp-paired {grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr)} .cp-paired > :last-child {grid-column: 1/-1}}
+@container (max-width: 675px) {.cp-map {grid-template-columns: 1fr} .cp .cp-wide {grid-column: span 1}}

@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CapacityPlanningController;
 use App\Http\Controllers\CarrierDeliveryController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
@@ -428,6 +429,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/stock', [StockController::class, 'index'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('stock.index');
+    Route::prefix('planificacion-capacidad')->name('capacity-planning.')->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+        Route::get('/', [CapacityPlanningController::class, 'index'])->name('index');
+        Route::post('/', [CapacityPlanningController::class, 'store'])->name('store');
+        Route::get('/clientes/{client}/articulos', [CapacityPlanningController::class, 'items'])->whereNumber('client')->name('items');
+        Route::get('/{scenario}', [CapacityPlanningController::class, 'show'])->whereNumber('scenario')->name('show');
+    });
     Route::get('/stock/exportar/{format}', [StockController::class, 'export'])
         ->whereIn('format', ['xlsx', 'csv', 'pdf'])
         ->middleware('minimum.role:'.Role::CLIENTE)
