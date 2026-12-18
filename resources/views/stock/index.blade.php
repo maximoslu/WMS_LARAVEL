@@ -24,6 +24,7 @@
 
             <div class="ops-page-actions page-actions-compact action-buttons ops-toolbar-links">
                 @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN))
+                    <a href="{{ route('warehouse-visual.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Almacén visual</a>
                     <a href="{{ route('traceability.alerts.index', ['client_id' => $exportClientId]) }}" class="button-secondary compact-button btn-compact wms-action-secondary">Alertas de stock</a>
                 @endif
                 @if (auth()->user()->canAccessRole(\App\Models\Role::ALMACEN))

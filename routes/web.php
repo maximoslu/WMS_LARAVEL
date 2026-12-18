@@ -82,6 +82,7 @@ use App\Http\Controllers\Traceability\UserActivityController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Middleware\EnsureBuyerPortalAvailable;
+use App\Http\Controllers\WarehouseVisualController;
 use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\IntegrationLabEnabled;
@@ -464,6 +465,13 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/stock', [StockController::class, 'index'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('stock.index');
+    Route::prefix('almacen-visual')->name('warehouse-visual.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [WarehouseVisualController::class, 'index'])->name('index');
+        Route::get('/{warehouse}', [WarehouseVisualController::class, 'map'])->whereNumber('warehouse')->name('map');
+        Route::get('/{warehouse}/ubicaciones/{location}', [WarehouseVisualController::class, 'detail'])->whereNumber(['warehouse', 'location'])->name('detail');
+        Route::get('/{warehouse}/actividad', [WarehouseVisualController::class, 'activity'])->whereNumber('warehouse')->name('activity');
+        Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->name('store');
+    });
     Route::get('/stock/exportar/{format}', [StockController::class, 'export'])
         ->whereIn('format', ['xlsx', 'csv', 'pdf'])
         ->middleware('minimum.role:'.Role::CLIENTE)

@@ -65,7 +65,7 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | U09 | Servicios, tarifas y facturación | U03, U05–U08 | 12–20 | 0 / 6 | Pendiente |
 | U10 | API, webhooks y conexiones | U03, U05–U08; U09 para facturas | 6–10 + conectores | 0 / 6 | Pendiente |
 | U11 | Oleadas, zonas, reposición y flujos | U04–U07 | 8–14 | 0 / 7 | Pendiente |
-| U12 | Plano 2D, almacén 3D y replay | U03–U06 y plano real | 8–14 | 0 / 6 | Pendiente |
+| U12 | Plano 2D, almacén 3D y replay | U03–U06 y plano real | 8–14 | 0 / 6 | Candidata visual de laboratorio. Pendientes geometría real, aceptación e integración |
 | U13 | Dirección y simulación | U09, U11, U12 e histórico válido | 12–20 | 0 / 6 | Pendiente |
 | U14 | Gamificación y puesta en marcha guiada | U04, U08, U11 | 4–7 | 0 / 4 | Pendiente |
 | U15 | Validación integral y extensión | Entregas aplicables anteriores | 3–6 | 0 / 5 | Pendiente |
@@ -440,6 +440,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 ## U12 · Nave 2D, 3D, calor y repetición del día
 
 **Resultado:** navegar por una representación de la nave vinculada a existencias y actividad.
+
+Hilo 5. Candidata de laboratorio con editor métrico versionado, plano 2D, visor 3D, ocupación WMS, mapa térmico, actividad registrada y escenarios. Chrome acredita la correspondencia A-03-01 entre plano, ficha y Stock en una nave ficticia. La distancia ortogonal prepara el análisis de recorridos. Quedan pendientes el plano medido de una nave real y la validación de recorridos. [Informe y capturas](docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
 
 - [ ] **U12.1.** Levantar o importar medidas, pasillos, estanterías, niveles, huecos, muelles y zonas. Asociar coordenadas a las ubicaciones reales y versionar el plano.
 - [ ] **U12.2.** Crear plano 2D con ocupación, filtros, búsqueda y ficha del hueco; separar geometría, capacidad y existencia.
