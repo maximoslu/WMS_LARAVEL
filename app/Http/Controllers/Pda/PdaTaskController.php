@@ -70,17 +70,23 @@ class PdaTaskController extends Controller
         $context = $this->identity->context($request);
         $picking = GuidedPicking::enabled();
         $filter = $request->input('queue', 'all');
-        abort_unless($filter === 'all' || ($picking && $filter === 'picking'), 404);
+        abort_unless(in_array($filter, ['all', 'exceptions'], true) || ($picking && $filter === 'picking'), 404);
+        $at = now()->startOfSecond();
         $tasks = OperationalTask::query()->where('operational_tasks.client_id', $context['client_id'])
             ->where('operational_tasks.warehouse_id', $context['warehouse_id'])
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', StockPutaway::SOURCE))
             ->when(! $picking, fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', GuidedPicking::SOURCE))
             ->when($filter === 'picking', fn (Builder $query) => $query->where('operational_tasks.source_type', GuidedPicking::SOURCE))
+            ->when($filter === 'exceptions', fn (Builder $query) => $query->where(fn (Builder $exceptions) => $exceptions
+                ->where('operational_tasks.status', OperationalTask::INCIDENT)
+                ->orWhere(fn (Builder $expired) => $expired->whereNotNull('operational_tasks.assignment_id')
+                    ->where('operational_tasks.assignment_expires_at', '<=', $at))))
             ->where('operational_tasks.status', '<>', OperationalTask::CLOSED)
             ->where(fn (Builder $query) => $query->where('operational_tasks.assignee_id', $context['user']->id)
                 ->orWhere(fn (Builder $free) => $free->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING)))
             ->select(['operational_tasks.id', 'operational_tasks.kind', 'operational_tasks.priority', 'operational_tasks.status',
                 'operational_tasks.version', 'operational_tasks.source_type', 'operational_tasks.source_id', 'operational_tasks.assignee_id'])
+            ->selectRaw('CASE WHEN operational_tasks.assignment_id IS NOT NULL AND operational_tasks.assignment_expires_at <= ? THEN 1 ELSE 0 END AS assignment_expired', [$at])
             ->orderBy('operational_tasks.priority');
 
         $extra = [];

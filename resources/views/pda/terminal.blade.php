@@ -50,9 +50,10 @@
                 @if (\App\Services\Stock\PickingReplenishments::enabled())
                     <a class="pda-button pda-button--secondary" href="{{ route('pda.replenishments.index') }}">Reposiciones de picking</a>
                 @endif
-                <div class="pda-pagination" data-pda-queue-controls hidden>
+                <div class="pda-pagination pda-queue-controls" role="group" aria-label="Bandeja de la nave">
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
-                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false">Preparación</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-exceptions aria-pressed="false">Excepciones</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false" hidden>Preparación</button>
                 </div>
                 <p class="pda-help" data-pda-queue-workload hidden></p>
                 <div class="pda-list" data-pda-tasks></div>

@@ -33,6 +33,8 @@ function setupTerminal(root) {
     let session;
     let currentPage = 1;
     let queueMode = 'all';
+    let viewRequest = 0;
+    const queueModes = ['all', 'exceptions', 'picking'];
     let heartbeat;
     let primaryAction;
     let working = false;
@@ -100,6 +102,9 @@ function setupTerminal(root) {
     }
 
     function signedOut(message = '') {
+        viewRequest++;
+        currentPage = 1;
+        queueMode = 'all';
         session = null;
         activeTask = null;
         guidedReceipt.set(null);
@@ -147,7 +152,8 @@ function setupTerminal(root) {
         return JSON.stringify([session?.operator_id, session?.device_id, session?.client_id, session?.warehouse_id]);
     }
 
-    async function loadQueue(page = currentPage, focus = false) {
+    async function loadQueue(page = currentPage, focus = false, focusTask = null) {
+        const requestNumber = ++viewRequest;
         clearTimeout(heartbeat);
         activeTask = null;
         guidedReceipt.set(null);
@@ -155,20 +161,29 @@ function setupTerminal(root) {
         show('detail', false);
         show('queue', true);
         const mode = queueMode;
-        const queue = await request(api + '/tareas?page=' + page + '&queue=' + mode);
-        if (mode !== queueMode) return;
+        const list = node('tasks');
+        list.replaceChildren();
+        show('pager', false);
+        for (const name of queueModes) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
+        let queue;
+        try {
+            queue = await request(api + '/tareas?page=' + page + '&queue=' + mode);
+        } catch (error) {
+            if (requestNumber !== viewRequest) return;
+            throw error;
+        }
+        if (requestNumber !== viewRequest) return;
+        if (page > queue.last_page) return loadQueue(queue.last_page, focus, focusTask);
         currentPage = queue.current_page;
         const load = queue.picking_workload;
-        show('queue-controls', Boolean(load));
-        show('queue-workload', Boolean(load));
+        show('queue-picking', Boolean(load));
+        show('queue-workload', Boolean(load) && mode !== 'exceptions');
         if (load) {
             const assigned = load.tasks === 1 ? ' tarea de preparación asignada' : ' tareas de preparación asignadas';
             text('queue-workload', load.tasks + assigned + ' · ' + load.units
                 + ' uds. por comprobar' + (load.at_risk ? ' · ' + load.at_risk + ' en riesgo' : ''));
-            for (const name of ['all', 'picking']) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
         }
-        const list = node('tasks');
-        list.replaceChildren();
+        let returnTo = node('queue-heading');
         let group = '';
         for (const task of queue.data) {
             if (task.source_type === 'picking' && load) {
@@ -194,29 +209,41 @@ function setupTerminal(root) {
             const title = document.createElement('strong');
             title.textContent = taskReference(task);
             const subtitle = document.createElement('span');
-            subtitle.textContent = ['Tarea ' + task.id, priorities[task.priority] ?? 'Normal', task.picking_location].filter(Boolean).join(' · ');
+            subtitle.textContent = ['Tarea ' + task.id, priorities[task.priority] ?? 'Normal', task.picking_location,
+                task.assignment_expired ? 'Asignación vencida' : null,
+                task.assignee_id === null ? 'Tomar tarea' : null].filter(Boolean).join(' · ');
             const label = document.createElement('span');
             label.className = 'pda-tag';
             label.textContent = statusLabels[task.status] ?? task.status;
             summary.append(title, subtitle);
             button.append(summary, label);
             list.append(button);
+            if (task.id === focusTask) returnTo = button;
         }
         if (!queue.data.length) {
             const empty = document.createElement('p');
             empty.className = 'pda-empty';
-            empty.textContent = 'No hay tareas disponibles en esta nave.';
+            empty.textContent = mode === 'exceptions' ? 'No hay tareas con incidencias ni asignaciones vencidas en esta nave.'
+                : 'No hay tareas disponibles en esta nave.';
             list.append(empty);
         }
         show('pager', queue.last_page > 1);
         text('page-label', currentPage + ' / ' + queue.last_page);
         node('prev').disabled = page <= 1;
         node('next').disabled = page >= queue.last_page;
-        if (focus) node('queue-heading').focus();
+        if (focus) returnTo.focus();
     }
 
     async function loadTask(id, focus = false) {
-        const snapshot = await request(api + '/tareas/' + id);
+        const requestNumber = ++viewRequest;
+        let snapshot;
+        try {
+            snapshot = await request(api + '/tareas/' + id);
+        } catch (error) {
+            if (requestNumber !== viewRequest) return;
+            throw error;
+        }
+        if (requestNumber !== viewRequest) return;
         activeTask = snapshot;
         renderTask(focus);
         scheduleHeartbeat();
@@ -453,7 +480,7 @@ function setupTerminal(root) {
             }
             remember(null);
             notice('');
-            if (record.body.action === 'release') await loadQueue(1, true);
+            if (record.body.action === 'release') await loadQueue(currentPage, true, record.task);
             else await loadTask(record.task, true);
             if (record.body.action === 'review_receipt') notice('Recepción registrada y pendiente de autorización en Entradas.', false, true);
         } catch (error) {
@@ -601,7 +628,7 @@ function setupTerminal(root) {
             notice('No se pudo consultar el comprobante. La acción sigue pendiente.', true);
         } else if (pending && error.status === 404) {
             remember(null);
-            loadQueue(1, true).then(() => notice('La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.')).catch(errorMessage);
+            loadQueue(currentPage, true).then(() => notice('La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.')).catch(errorMessage);
         } else {
             errorMessage(error);
         }
@@ -633,7 +660,7 @@ function setupTerminal(root) {
             errorMessage(error);
         }
     });
-    for (const mode of ['all', 'picking']) {
+    for (const mode of queueModes) {
         node('queue-' + mode).addEventListener('click', () => {
             if (working || queueMode === mode) return;
             queueMode = mode;
@@ -816,7 +843,7 @@ function setupTerminal(root) {
         event.preventDefault();
         command('incident', {reason: event.currentTarget.elements.reason.value.trim()});
     });
-    node('back').addEventListener('click', () => { if (!working) loadQueue(1, true).catch(errorMessage); });
+    node('back').addEventListener('click', () => { if (!working) loadQueue(currentPage, true, activeTask?.task.id).catch(errorMessage); });
     node('refresh').addEventListener('click', updateFromServer);
     node('refresh-task').addEventListener('click', updateFromServer);
     node('prev').addEventListener('click', () => loadQueue(currentPage - 1).catch(errorMessage));

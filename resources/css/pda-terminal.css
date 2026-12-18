@@ -63,6 +63,8 @@
 .pda-task-row span { display: block; font-size: .8rem; color: var(--pda-muted); }
 .pda-task-row .pda-tag, .pda-tag { display: inline-flex; background: #e5f1f1; color: #174e53; padding: 5px 8px; border-radius: 6px; font-size: .78rem; font-weight: 750; }
 .pda-pagination { margin-top: 12px; }
+.pda-queue-controls { flex-wrap: wrap; justify-content: flex-start; margin-bottom: 12px; }
+.pda-queue-controls [aria-pressed="true"] { background: var(--pda-ink); color: #fff; }
 .pda-instruction { margin: 12px 0; font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
 .pda-facts { margin: 0; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pda-facts div { min-width: 0; border-top: 1px solid #d5e0e3; padding: 8px 0; overflow-wrap: anywhere; }
