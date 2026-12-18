@@ -616,6 +616,12 @@ class MerchandiseRequestController extends Controller
                         ]);
                     }
 
+                    if ($line->logistics_authorization !== null) {
+                        throw ValidationException::withMessages([
+                            "lines.{$rowKey}.quantity" => 'Esta línea conserva una autorización logística registrada.',
+                        ]);
+                    }
+
                     $dispatchLine = $dispatchLines->get($line->id);
                     $remove = (bool) ($linePayload['remove'] ?? false);
                     $quantity = (int) ($linePayload['quantity'] ?? 0);

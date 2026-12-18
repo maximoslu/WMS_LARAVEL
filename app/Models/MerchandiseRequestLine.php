@@ -49,6 +49,7 @@ class MerchandiseRequestLine extends Model
             'prepared_pallets' => 'integer',
             'prepared_peaks' => 'integer',
             'prepared_units' => 'integer',
+            'logistics_authorization' => 'array',
         ];
     }
 
