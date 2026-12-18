@@ -97,7 +97,7 @@ final class ExecutiveDashboardTest extends TestCase
         $this->assertSame(25, $locations->viewData('data')['occupancy']['units']);
         $this->assertSame(25, $locations->viewData('detailRows')->sole()->measure);
         $this->get(route('executive.index', $filters + ['item_id' => $item->id, 'lead_days' => 5]))
-            ->assertOk()->assertSee('Confianza Insuficiente')->assertSee('capital propio');
+            ->assertOk()->assertSee('Confianza Insuficiente')->assertSee('Capital propio de MAXIMO');
     }
 
     public function test_finance_keeps_stages_distinct_and_permissions_apply_to_dashboard_detail_and_csv(): void

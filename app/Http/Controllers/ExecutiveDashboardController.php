@@ -48,7 +48,7 @@ final class ExecutiveDashboardController extends Controller
             : collect();
         $selected = isset($filters['item_id']) ? Item::query()->where('client_id', $scope->clientId)->where('active', true)
             ->findOrFail($filters['item_id']) : null;
-        $projection = $selected ? $forecast->forecast($selected, leadTimeDays: (int) ($filters['lead_days'] ?? 0)) : null;
+        $projection = $selected ? $forecast->forecast($selected, leadTimeDays: (int) ($filters['lead_days'] ?? 0), safetyStockUnits: (int) ($filters['safety_units'] ?? 0)) : null;
         $query = $filters['detail'] ?? null;
 
         return response()->view('executive.index', [
@@ -111,6 +111,7 @@ final class ExecutiveDashboardController extends Controller
             'from' => ['nullable', 'date_format:Y-m'], 'to' => ['nullable', 'date_format:Y-m'],
             'detail' => ['nullable', Rule::in(array_keys(self::DETAILS))], 'item_id' => ['nullable', 'integer', 'min:1'],
             'lead_days' => ['nullable', 'integer', 'min:0', 'max:90'],
+            'safety_units' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
         if ($actor->client_id !== null && isset($data['client_id'])) {
             abort_unless((int) $actor->client_id === (int) $data['client_id'], 404);
@@ -133,7 +134,7 @@ final class ExecutiveDashboardController extends Controller
         $scope = new ExecutiveScope($client, $warehouse, $from, $until);
         $filters = array_filter([
             'client_id' => $client, 'warehouse_id' => $warehouse, 'from' => $from->format('Y-m'), 'to' => $until->subMonth()->format('Y-m'),
-            'item_id' => $data['item_id'] ?? null, 'lead_days' => $data['lead_days'] ?? null, 'detail' => $data['detail'] ?? null,
+            'item_id' => $data['item_id'] ?? null, 'lead_days' => $data['lead_days'] ?? null, 'safety_units' => $data['safety_units'] ?? null, 'detail' => $data['detail'] ?? null,
         ], fn ($value) => $value !== null);
 
         return [$scope, $filters, $clients, $warehouses];

@@ -95,3 +95,26 @@ DEC-002/003. Desde CASA, conservar cambios locales, hacer fetch y recuperar la r
 DEC-001. Administración / TRABAJO. Worktree aislado `C:/Users/jorge/.codex/worktrees/ubika-cierre-economico-hilo2/WMS_LARAVEL`, Git común de `C:/DEV/WMS_LARAVEL_PORTATIL`. Base conjunta `0bce6d86e1946e6de5775f3e0cc43893ec62a526` publicada por Hilo 3. Incluye U09 `7679c6b`, U11 `6578c37` y U13 `011c3a0`. GitHub main `997556d` y Forge `86145444` cotejados directamente. CASA sin verificación directa. MySQL propio de laboratorio en loopback 33728.
 
 DEC-002/003. Hallazgos iniciales. Packing solo se usaba hasta ahora como unidad de expedición. Ya existe la tarea de extras y su revisión, que también sirve para actuaciones personalizadas contratadas. Los expedientes citan Software DELSOL como referencia técnica y no acreditan el proveedor, edición ni formato real de MAXIMO. El siguiente paso es probar el intercambio neutral con un emisor ficticio y el recorrido operativo. Mantener el principal y las dos candidatas de origen, usar solo el delta de este cierre y publicar únicamente tras validarlo.
+
+### Fuentes y exclusiones
+
+| Servicio | Hecho y clave |
+| --- | --- |
+| Recepción | Entrada confirmada, `receipt:<id>`. La reintegración de una devolución U07 queda vinculada al expediente y se excluye del cargo automático de recepción. Una manipulación contratada de la devolución se registra como extra revisado. |
+| Almacenaje | Medición diaria acreditada, `storage:<id>`. Se conserva la fórmula de palés de apertura más entradas del día. |
+| Preparación | Comprobante de tanda cerrada, `picking:<id>`, por unidades o movimiento. |
+| Embalaje | Trabajo confirmado y entregado, `packing:<id>`, con bultos activos o un movimiento por tanda. Se captura únicamente si existe una tarifa del cliente con inicio anterior o igual a la fecha del hecho. La migración solo añade el servicio al catálogo. |
+| Expedición | Albarán enviado o completado, `dispatch:<id>`, con sus unidades acreditadas. Cuando ambos servicios están contratados, el cargo de embalaje remunera el trabajo y el de expedición remunera la salida. |
+| Personalizados U11 | Parte único revisado de `BillingWork` o cargo explícito de Administración con evidencia. Las oleadas, los traslados y las comprobaciones intermedias no generan un extra. |
+
+Cada movimiento económico conserva el origen y se serializa por cliente. Se aplica la última tarifa vigente en la fecha del hecho, con mínimo, incremento, recargo y céntimo exacto. Los estados de borrador conservan las incidencias de importe pendiente. El cierre se conserva. Los ajustes posteriores aplican la tarifa histórica y guardan la diferencia y el motivo.
+
+### Intercambio neutral y homologación
+
+`logistics-billing.exchange` descarga la liquidación consolidada `maximo.billing-settlement.v1`, en EUR y con importes en céntimos. La salida contiene ámbito, período, referencias, cantidades, precios y la huella de la liquidación. Sirve de entrada al adaptador del emisor. `logistics-billing.exchange.import` recibe un JSON `maximo.billing-reconciliation.v1` y el PDF por separado. Campos de retorno obligatorios `format`, `exchange_id`, `currency`, `issuer`, `external_key`, `series`, `number`, `issued_on`, `net_cents`, `tax_cents`, `total_cents` y `paid_cents`. Admite `due_on` y `rectifies` opcionales. La huella debe corresponder al mismo ámbito y cierre. `BillingDocuments` valida importes, conserva PDF y auditoría, rechaza duplicados y mantiene la compartición como acto explícito.
+
+Pendiente de Dirección acreditar el producto y edición efectivos, formato y transporte admitidos, mapeo de identificadores y líneas, tratamiento de impuestos, rectificaciones y cobros, y un ejemplo de ida y vuelta en su entorno de prueba. Hasta entonces este JSON es un contrato interno de intercambio. El portal conserva `ClientBilling`, la compartición y el permiso `billing`.
+
+### Dirección y simulación
+
+La previsión utiliza el saldo pendiente del circuito de cumplimiento también para pedidos parcialmente servidos, cuenta una vez las reservas activas y excluye las salidas revertidas del histórico. La reposición orientativa usa demanda descubierta, consumo estimado, plazo y stock de seguridad indicados. Se muestran por separado valor de mercancía de clientes y capital propio de MAXIMO. Las cifras de conciliación U09 no acreditan ingresos contables, costes ni márgenes. `WarehouseCapacity::snapshot()` sigue a cargo del Hilo 5. Para proyectar coste de servir faltarían costes horarios, costes de equipo y criterios de imputación aprobados por cliente y período.
