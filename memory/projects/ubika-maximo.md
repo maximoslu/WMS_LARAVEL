@@ -1,5 +1,10 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 18/12/2026 · Perfil logístico por cliente · Hilo 6
+
+Administración / TRABAJO. Candidata aislada sobre b8a2384. Lector central y autorización comercial de palés publicados en codex/perfil-logistico-cliente-hilo6, código 8b55c555. Delivery ficticio conserva 9.000 solicitadas y 10.000 autorizadas y expedidas. Chrome acreditó alta y edición. Foco en SQLite y MySQL aislado 22/186 por motor. Suite Laravel 1.289/11.809, con una omisión prevista. Vite 82, Pint y diff conformes. Corte de Hilo 3 con el código incluido en 4956832. Forge 85939083 cotejado en main 5f85a0a. Hilos 1, 3, 4 y 5 recibieron el contrato. Hilo 1 confirma su adopción en U11. [Contrato, resultados y relevo](../../docs/research/PERFIL_LOGISTICO_CLIENTE_HILO6.md).
+
+
 ## 17/12/2026 · U06 · Productividad de picking · Hilo 1
 
 Administración / TRABAJO. Continuación desde `8e88ab95d49c8cb02799a80fb877c8a807133a11`. Chrome acreditó la carga por operario, la cola a 390 px, confirmación por matrícula y por Enter, y el historial de 126 + 9. El consumidor de packing `48a51bf` conservó dos UUID sin duplicar unidades ni mover existencias. El consumidor de inventario `f42e340` abrió un único recuento para cinco unidades no localizadas en B-07. Laravel/SQLite 1.239 pruebas y 10.558 aserciones. MySQL 50/715 y tres carreras 3/24. JavaScript 44, Vite 80, Pint y diff conformes. Hilo 3 conserva el corte conjunto publicado en 692ee23, código `32908ac`. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos preservados. [Evidencia y siguiente acción](../../docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#productividad-operativa-y-prueba-de-las-dos-tandas).

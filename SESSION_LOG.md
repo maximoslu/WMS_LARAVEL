@@ -1,4 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
+
+## 18/12/2026 · Perfil logístico por cliente · Hilo 6
+
+Administración / TRABAJO. Candidata aislada sobre b8a2384. Lector central y autorización comercial de palés publicados en codex/perfil-logistico-cliente-hilo6, código 8b55c555. Delivery ficticio conserva 9.000 solicitadas y 10.000 autorizadas y expedidas. Chrome acreditó alta y edición. Foco en SQLite y MySQL aislado 22/186 por motor. Suite Laravel 1.289/11.809, con una omisión prevista. Vite 82, Pint y diff conformes. Corte de Hilo 3 con el código incluido en 4956832. Forge 85939083 cotejado en main 5f85a0a. Hilos 1, 3, 4 y 5 recibieron el contrato. Hilo 1 confirma su adopción en U11. [Contrato, resultados y relevo](docs/research/PERFIL_LOGISTICO_CLIENTE_HILO6.md).
+
 ## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
 
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).

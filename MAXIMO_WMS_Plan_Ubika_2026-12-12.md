@@ -1,5 +1,10 @@
 # MAXIMO WMS · Plan maestro Ubika
 
+## Entrega transversal · Perfil logístico por cliente · 18/12/2026
+
+Contrato de lectura y autorización publicado por Hilo 6 en codex/perfil-logistico-cliente-hilo6 sobre b8a2384, código 8b55c555. Cliente y artículo conservan su modalidad efectiva, y el pedido autorizado conserva la versión y sus cantidades. Hilo 1 consume el contrato en su rama U11. Pendientes el cruce conjunto de expedición y oleadas, los perfiles B2B/FBA y las capacidades sin fuente acreditada. [Matriz de laboratorio y relevo](docs/research/PERFIL_LOGISTICO_CLIENTE_HILO6.md).
+
+
 ## Avance vigente · U04.2 · 15/12/2026
 
 22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
