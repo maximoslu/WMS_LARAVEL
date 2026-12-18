@@ -29,3 +29,35 @@ Producción permanece **NO-GO**. La ventana propuesta 19/12 20:30–22:00 Madrid
 ## Relevo DEC-001, DEC-002 y DEC-003
 
 Desde CASA, cotejar carpeta, origin, rama, HEAD, ajenos, GitHub y Forge. Recuperar la punta exacta de `codex/ubika-om002-corte7-hilo-maestro` en worktree independiente. En TRABAJO conservar el principal y recoger resultados por UUID y turno. Antes de continuar consultar orden OM-002, expediente de partida, SESSION_LOG.md, memoria y maestro de 91 tareas. Incorporar sólo los deltas verificados. Respaldo real, promoción y aceptación física permanecen separados.
+
+## Revisión de las quince tareas parciales y el piloto
+
+| Tarea | Trabajo que puede hacerse en OM-002 | Dependencia para cerrar el criterio |
+| --- | --- | --- |
+| U02.5 | Comprobar buscador, estados vacíos y ruta de resolución en laboratorio. | Volumen representativo autorizado, métricas y objetivo de respuesta acordado. |
+| U06.5 | Reutilizar contrato y simulador de etiqueta/trazabilidad de U10. | Transportista elegido, contrato, etiquetado verificable y ensayo con el proveedor. |
+| U06.7 | Mantener pruebas de cortes y riesgo sin envíos externos. | Datos de cortes, destinatarios y canales autorizados; aceptar avisos por ámbito. |
+| U09.6 | Validar intercambio neutral, conciliación y referencias con fixtures. | Emisor, edición, contrato, requisitos fiscales y homologación externa. |
+| U10.1 | API v1, OpenAPI, lecturas de entradas/devoluciones y controles ya ejercitados. Comprobar regresión si un delta toca estos contratos. | Aceptar cobertura, límites y credenciales revocables con el primer consumidor en su recinto. |
+| U10.3 | Preservar el ciclo simulado extremo a extremo. | Dirección elige el primer conector y autoriza el ensayo contra el servicio real. |
+| U10.4 | Preservar acuse ambiguo, reintento y conciliación en transporte simulado. | Credenciales, condiciones de etiqueta, anulación, retorno y cargos con transportista. |
+| U10.5 | Preservar revisión creciente, cancelación y reconciliación de stock de tienda. | Marketplace elegido, datos de catálogo y homologación técnica y operativa. |
+| U10.6 | Reutilizar contrato ERP y la conciliación contable neutral. | Mapeo y transporte del ERP/emisor, custodia de credenciales y prueba autorizada. |
+| U11.4 | Tratar picos, series sueltas y atribución inequívoca sólo con datos verificables. | Recepciones con identidad física ambigua quedan en revisión y la operativa física requiere aceptación de Almacén. |
+| U12.6 | Reutilizar visor y escenarios de geometría ficticia. | Planos certificados, zonas y rutas transitables; validar tiempos y distancias reales. |
+| U13.1 | Mantener indicadores y fuentes conocidas sin ampliar supuestos. | Costes horarios, equipos, imputación y valor acreditado para calcular el coste de servir. |
+| U13.6 | Guion, muestra mínima de jornadas y métricas de calibración. | Jornadas comparables completas, demanda, esperas, recursos y trayectos medidos. |
+| U15.1 | Completar cruces reproducibles de operación, economía, perfiles y demo. | Aceptación física por cliente/nave y homologación de integraciones aplicables. |
+| U15.3 | Ensayo sintético de exportación, permisos, cobertura e integridad de la restauración. | Acreditar respaldo real y restauración en recinto autorizado; confirmar alcance de exportación integral. |
+| U15.4 (pendiente) | Hoja de ejecución, preparación de equipos, controles de inventario y reglas de parada. | Dirección y Almacén autorizan el piloto, lo ejecutan, concilian y firman por ámbito. |
+
+[Maestro de las 91 tareas](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md) · [API v1 documentada](UBIKA_U10_API_V1.md) · [Condiciones de activación](UBIKA_CORTE4_PUBLICACION_SEGURA.md)
+
+## Puertas de publicación y decisiones de Dirección
+
+1. **U00.** Nombrar operador de Administración y responsable de restauración, confirmar acceso temporal mínimo, destino corporativo privado con cuota y permisos, custodia verificada en privado y recinto autorizado. Ratificar la franja propuesta con Almacén para obtener y comprobar el respaldo. El ensayo del 11/12 acredita 70 s de pausa y 7 s de importación SQL para aquella copia. La pausa operativa propuesta es de hasta cinco minutos. Estas mediciones no estiman el volumen ni los tiempos de la próxima copia real.
+2. **Restauración.** Autorizarla por separado en un recinto aprobado. Mantener aislamiento de salidas, correo e integraciones, comprobar esquema, saldos y archivos y documentar tiempos reales sin dejar datos en el repositorio. Validar hashes y evidencias antes de solicitar la promoción.
+3. **Promoción.** Autorizarla por separado sobre un SHA fijo con las regresiones acreditadas. Preservar el esquema al volver al código anterior si ya hay escrituras avanzadas; mantener en pausa el ámbito afectado y conciliar. Retorno físico, borrado de datos y reversión del esquema se deciden con sus condiciones explícitas.
+4. **Aceptación operativa y contratos.** Nombrar cliente/nave piloto y responsables de Almacén y Administración que firman. Confirmar equipos, etiquetas, ubicaciones, calibración e hipótesis comerciales. Decidir qué manipulación y custodia de retornos se contratan y quién acredita el emisor o proveedor cuando corresponda. Ningún módulo se habilita automáticamente.
+
+[Expediente U00 de partida](UBIKA_HILO_MAESTRO_OM001.md#preparación-de-la-ventana-u00-y-promoción)
