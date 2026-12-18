@@ -610,4 +610,4 @@ Administración / TRABAJO. `codex/ubika-integracion-u05-u08-corte2-hilo3` desde 
 
 ## 18/12/2026 · U12 · Hilo 5
 
-Planos versionados y escenarios independientes sobre 91c6955. Datos de stock y capacidades existentes. Chrome coteja la ficha A-03-01 con Stock. Laravel 1.270/11.340 con una omisión prevista y foco 6/80 en ambos motores. Próxima acción en CASA: ensayar una nave medida con Almacén y cotejar el delta sobre b8a2384. Sin integración ni despliegue. [Informe](../../docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+Planos versionados y escenarios independientes sobre 91c6955. Datos de stock y capacidades existentes. Chrome coteja la ficha A-03-01 con Stock. Laravel 1.270/11.340 con una omisión prevista y foco 6/80 en ambos motores. Cruce con b8a2384 SQLite 9/89, MySQL 6/80, Vite 85. Próxima acción en CASA: ensayar una nave medida con Almacén y cotejar el delta sobre b8a2384. Sin integración ni despliegue. [Informe](../../docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
