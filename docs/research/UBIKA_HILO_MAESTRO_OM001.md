@@ -10,7 +10,7 @@ El quinto corte publicado `6335b3f21c4d6239acb10f08eab0e39e9f7167bf` ya contiene
 
 Los cinco encargos paralelos parten del mismo SHA publicado `6335b3f21c4d6239acb10f08eab0e39e9f7167bf`. Cada hilo usa worktree, rama, base MySQL y puertos propios. Hilo 7 permanece reservado para mantenimiento. Las decisiones de integración quedan en Hilo Maestro.
 
-| Hilo | UUID | Turno OM-001 | Cobertura | Entrega ya integrada | Rama nueva y puerto MySQL | Estado |
+| Hilo | UUID | Turno OM-001 | Cobertura | Entrega ya integrada | Rama nueva y puerto MySQL | Estado inicial |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 01a279ae-34f1-7ff1-9d9d-961c93e7029d | 01a289e9-f9bf-74d0-9673-3297e6741a78 | Continuidad U11, cross-docking y expedición | `a7dbc99ac77efcda673b4a3c4ad45820feaaa26e` | `codex/ubika-om001-logistica-hilo1` / 33741 | En curso |
 | 2 | 01a27a8e-02d8-7902-b64b-a3f990ba415b | 01a289e9-faee-7d62-9780-41601d21f870 | Facturación, retención y conciliación | `a856d3db1553f16d02214908cc2294da2e9bfef8` | `codex/ubika-om001-economia-hilo2` / 33742 | En curso |
@@ -69,3 +69,121 @@ Resultados directos de Hilo Maestro sobre el delta de reversión `f2dcaf02ebdbf7
 El ensayo MySQL 90 → 128 → 90 → 128 preservó los registros de once tablas históricas, con siete perfiles, 959 unidades físicas, 77 reservadas y cero movimientos. Las 38 migraciones respecto de main ya existían en el quinto corte. OM-001 refuerza el descenso de una sin añadir migraciones. Desde el código productivo exacto se acreditó el circuito clásico sobre 128, conservando el esquema. Las pruebas de migración se hicieron sólo con datos ficticios. [Inventario](UBIKA_CORTE5_MIGRACIONES.md)
 
 Evidencia independiente integrada de Hilo 4 `7820863896399c9fa7019d1222d068edca340deb`. Reporta 25/447 por motor, protección de varios vínculos y de PACKING cuando hay tarifa u operación y conservación de evidencia privada en traslado sintético. Se conserva la separación entre reversión de código, reversión de migraciones y restauración integral. [Informe técnico](UBIKA_OM001_TECNICA_HILO4.md)
+
+## Cierre OM-001 · sexto corte
+
+**Decisión.** Candidata conforme en laboratorio para revisión de Dirección. **NO-GO de producción** hasta acreditar respaldo U00 actualizado y restauración aislada, confirmar la ventana y autorizar expresamente la intervención. El piloto y la ampliación por clientes siguen sujetos a mediciones, equipos y firma de Almacén. GitHub main conserva `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6` y Forge muestra `86145444` en estado Deployed. [Forge en lectura](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86145444)
+
+El SHA conjunto que reunió código y las cinco evidencias es `506e002f2bb157033475b0cfb9a1c856ba8950ae`. El cierre publicado en esta rama añade el acta de validación y continuidad. El único cambio de aplicación de OM-001 es la guarda que conserva el UUID idempotente al revertir cross-docking. Los deltas de los cinco ejecutores son documentación y, en Hilo 6, dos capturas de laboratorio. No se repitió la suite global tras incorporarlos porque el código y los tests ya validados permanecen iguales.
+
+| Hilo | Turno que produjo la entrega | SHA del expediente integrado | Resultado y aceptación pendiente |
+| --- | --- | --- | --- |
+| 1 | `01a289ee-f7f1-7590-a15f-d10d4fdb6d17` | `d4167a76ed3086a5520c74f0f9d58e35c7e46e3b` | 9/185 por motor. 3+3, entradas por lote, dos salidas con matrícula y series y reposición idempotente. Quedan aceptación física, picos, series sueltas y origen ambiguo, y etiquetas definitivas. [Logística](UBIKA_OM001_LOGISTICA_HILO1.md) |
+| 2 | `01a289ee-f922-74f2-9ab6-e12065566b2b` | `f335821ac7056f59df78842e3410ce24f0a5e955` | 6/177 por motor y NIMBO MySQL 1/43. PACKING con tarifa y entrega, manipulación revisada y Atlas 34/30/139,49 €. Quedan contrato de custodia/manipulación y acreditación del emisor, formato, costes y fuentes. [Economía](UBIKA_OM001_ECONOMIA_HILO2.md) |
+| 4 | `01a289e9-fc1d-7663-b517-c5820b396ea6` | `7820863896399c9fa7019d1222d068edca340deb` | 25/447 por motor, protección de vínculos múltiples, PACKING referenciado y recuperación sintética con integridad. Queda recuperación real U00 y portabilidad integral. [Técnica](UBIKA_OM001_TECNICA_HILO4.md) |
+| 5 | `01a289ee-fa71-74f1-9c48-297bb7ef709c` | `e69c640d1e50ecefe018e0b46c9ca6490c111983` | 20/346 por motor y NIMBO MySQL 1/43. Chrome coteja plano 2D/3D y Stock; simulador conserva seis tablas sin cambios. Checklist con lectores, etiquetas, impresoras, medidas y responsables. Quedan piloto y jornadas reales U13.6. [Operativa](UBIKA_OM001_OPERATIVA_HILO5.md) |
+| 6 | `01a289ee-f6a7-7802-b949-801f1cf27bd9` | `e92b1e8978c9f1d505f8991b5e03f0408c9c18af` | 143/1.497 por motor, más 4/26 SQLite. Siete perfiles, alta/edición, Delivery, portal y matriz U15.5 completada. Quedan homologación y aceptación real. [Clientes y capturas](UBIKA_OM001_CLIENTES_HILO6.md) |
+
+NIMBO conserva 141 físicas, 10 reservadas y 117 disponibles. Las recepciones de devolución de 4 y 2 quedan fuera del cargo automático y mantienen su trazabilidad y retención física. La tarifa ficticia de manipulación se verificó sólo con un cargo tras el reintento. Los únicos hechos automáticos de recepción y expedición en el caso son 162 y 24. Delivery mantiene 9.000→10.000, 9.000→9.700 y 9.000 exactas en los perfiles que lo admiten. La selección insuficiente obtiene HTTP 422 sin reserva ni autorización. El albarán conserva auditoría y un único descuento al expedir. El alta tradicional probada en Chrome conserva «Operativa actual» y reservas desactivadas.
+
+**Avance vigente.** 29/91 cerradas formalmente (31,87 %), 46/91 validadas en laboratorio (50,55 %), 15/91 parciales (16,48 %) y 1/91 pendiente (1,10 %). **90/91 integradas (98,90 %)**, incluidos 15 tramos parciales. Avanza U15.5 al completarse el entregable matriz para el corte, que deja identificadas las validaciones externas. U15.4 sigue pendiente de ejecución física y autorización, con checklist preparado. U15.1 y U15.3 conservan pendientes de aceptación aplicable. [Maestro canónico](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md#control-vigente--18122026--sexto-corte-om-001-en-laboratorio)
+
+**Próxima acción y responsables.** Administración e IT acreditan permisos, recinto y destino corporativo. Jorge verifica la custodia en privado y decide con Almacén la ventana U00. Tras restaurar y conciliar una copia real, Dirección fija por separado el SHA y ventana de promoción. Almacén y Administración conservan las hojas del piloto y la decisión contractual sobre manipulación de retornos. En CASA, verificar carpeta, origin y pendientes, fijar la punta publicada y recuperar en worktree nuevo sin mover el checkout principal. En TRABAJO, el checkout principal conserva las seis modificaciones y 3.865 archivos ajenos sin seguimiento. La rama conjunta se recupera íntegramente desde GitHub. Esquemas, dependencias y registros sintéticos quedan locales. Trabajo exclusivo de CASA sin cotejo.
+
+### Matriz de las 91 tareas en el corte
+
+Transcripción de las 91 filas verificadas del maestro canónico en esta misma rama. La integración es un indicador independiente del estado.
+
+| Tarea | Estado | Integrada en la candidata |
+|---|---|---|
+| U00.1 | Cerrada formalmente | Sí |
+| U00.2 | Cerrada formalmente | Sí |
+| U00.3 | Cerrada formalmente | Sí |
+| U00.4 | Cerrada formalmente | Sí |
+| U00.5 | Cerrada formalmente | Sí |
+| U01.1 | Cerrada formalmente | Sí |
+| U01.2 | Cerrada formalmente | Sí |
+| U01.3 | Cerrada formalmente | Sí |
+| U01.4 | Cerrada formalmente | Sí |
+| U01.5 | Cerrada formalmente | Sí |
+| U02.1 | Cerrada formalmente | Sí |
+| U02.2 | Cerrada formalmente | Sí |
+| U02.3 | Cerrada formalmente | Sí |
+| U02.4 | Cerrada formalmente | Sí |
+| U02.5 | Parcialmente construida | Sí, tramo parcial |
+| U03.1 | Cerrada formalmente | Sí |
+| U03.2 | Cerrada formalmente | Sí |
+| U03.3 | Cerrada formalmente | Sí |
+| U03.4 | Cerrada formalmente | Sí |
+| U03.5 | Cerrada formalmente | Sí |
+| U03.6 | Cerrada formalmente | Sí |
+| U04.1 | Cerrada formalmente | Sí |
+| U04.2 | Cerrada formalmente | Sí |
+| U04.3 | Cerrada formalmente | Sí |
+| U04.4 | Cerrada formalmente | Sí |
+| U04.5 | Cerrada formalmente | Sí |
+| U04.6 | Cerrada formalmente | Sí |
+| U05.1 | Cerrada formalmente | Sí |
+| U05.2 | Cerrada formalmente | Sí |
+| U05.3 | Cerrada formalmente | Sí |
+| U05.4 | Construida y validada en laboratorio | Sí |
+| U05.5 | Construida y validada en laboratorio | Sí |
+| U06.1 | Construida y validada en laboratorio | Sí |
+| U06.2 | Construida y validada en laboratorio | Sí |
+| U06.3 | Construida y validada en laboratorio | Sí |
+| U06.4 | Construida y validada en laboratorio | Sí |
+| U06.5 | Parcialmente construida | Sí, tramo parcial |
+| U06.6 | Construida y validada en laboratorio | Sí |
+| U06.7 | Parcialmente construida | Sí, tramo parcial |
+| U07.1 | Construida y validada en laboratorio | Sí |
+| U07.2 | Construida y validada en laboratorio | Sí |
+| U07.3 | Construida y validada en laboratorio | Sí |
+| U07.4 | Construida y validada en laboratorio | Sí |
+| U07.5 | Construida y validada en laboratorio | Sí |
+| U07.6 | Construida y validada en laboratorio | Sí |
+| U08.1 | Construida y validada en laboratorio | Sí |
+| U08.2 | Construida y validada en laboratorio | Sí |
+| U08.3 | Construida y validada en laboratorio | Sí |
+| U08.4 | Construida y validada en laboratorio | Sí |
+| U08.5 | Construida y validada en laboratorio | Sí |
+| U08.6 | Construida y validada en laboratorio | Sí |
+| U09.1 | Construida y validada en laboratorio | Sí |
+| U09.2 | Construida y validada en laboratorio | Sí |
+| U09.3 | Construida y validada en laboratorio | Sí |
+| U09.4 | Construida y validada en laboratorio | Sí |
+| U09.5 | Construida y validada en laboratorio | Sí |
+| U09.6 | Parcialmente construida | Sí, tramo parcial |
+| U10.1 | Parcialmente construida | Sí, tramo parcial |
+| U10.2 | Construida y validada en laboratorio | Sí |
+| U10.3 | Parcialmente construida | Sí, tramo parcial |
+| U10.4 | Parcialmente construida | Sí, tramo parcial |
+| U10.5 | Parcialmente construida | Sí, tramo parcial |
+| U10.6 | Parcialmente construida | Sí, tramo parcial |
+| U11.1 | Construida y validada en laboratorio | Sí |
+| U11.2 | Construida y validada en laboratorio | Sí |
+| U11.3 | Construida y validada en laboratorio | Sí |
+| U11.4 | Parcialmente construida | Sí, tramo parcial |
+| U11.5 | Construida y validada en laboratorio | Sí |
+| U11.6 | Construida y validada en laboratorio | Sí |
+| U11.7 | Construida y validada en laboratorio | Sí |
+| U12.1 | Construida y validada en laboratorio | Sí |
+| U12.2 | Construida y validada en laboratorio | Sí |
+| U12.3 | Construida y validada en laboratorio | Sí |
+| U12.4 | Construida y validada en laboratorio | Sí |
+| U12.5 | Construida y validada en laboratorio | Sí |
+| U12.6 | Parcialmente construida | Sí, tramo parcial |
+| U13.1 | Parcialmente construida | Sí, tramo parcial |
+| U13.2 | Construida y validada en laboratorio | Sí |
+| U13.3 | Construida y validada en laboratorio | Sí |
+| U13.4 | Construida y validada en laboratorio | Sí |
+| U13.5 | Construida y validada en laboratorio | Sí |
+| U13.6 | Parcialmente construida | Sí, tramo parcial |
+| U14.1 | Construida y validada en laboratorio | Sí |
+| U14.2 | Construida y validada en laboratorio | Sí |
+| U14.3 | Construida y validada en laboratorio | Sí |
+| U14.4 | Construida y validada en laboratorio | Sí |
+| U15.1 | Parcialmente construida | Sí, tramo parcial |
+| U15.2 | Construida y validada en laboratorio | Sí |
+| U15.3 | Parcialmente construida | Sí, tramo parcial |
+| U15.4 | Pendiente | No |
+| U15.5 | Construida y validada en laboratorio | Sí |
