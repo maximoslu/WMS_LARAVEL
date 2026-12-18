@@ -290,7 +290,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U09.3 | Construida y validada en laboratorio | Sí |
 | U09.4 | Construida y validada en laboratorio | Sí |
 | U09.5 | Construida y validada en laboratorio | Sí |
-| U09.6 | Parcialmente construida | Sí, tramo parcial |
+| U09.6 | Intercambio neutral probado. Pendiente homologar el emisor | Sí, tramo parcial |
 | U10.1 | Parcialmente construida | Sí, tramo parcial |
 | U10.2 | Construida y validada en laboratorio | Sí |
 | U10.3 | Parcialmente construida | Sí, tramo parcial |
@@ -310,7 +310,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U12.4 | Construida y validada en laboratorio | Sí |
 | U12.5 | Construida y validada en laboratorio | Sí |
 | U12.6 | Parcialmente construida | Sí, tramo parcial |
-| U13.1 | Parcialmente construida | Sí, tramo parcial |
+| U13.1 | Indicadores en laboratorio. Costes acreditados pendientes | Sí, tramo parcial |
 | U13.2 | Construida y validada en laboratorio | Sí |
 | U13.3 | Construida y validada en laboratorio | Sí |
 | U13.4 | Construida y validada en laboratorio | Sí |
@@ -320,7 +320,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U14.2 | Construida y validada en laboratorio | Sí |
 | U14.3 | Construida y validada en laboratorio | Sí |
 | U14.4 | Construida y validada en laboratorio | Sí |
-| U15.1 | Pendiente | No |
+| U15.1 | Candidata económica Hilo 2. Aceptación integral pendiente | No |
 | U15.2 | Pendiente | No |
 | U15.3 | Pendiente | No |
 | U15.4 | Pendiente | No |

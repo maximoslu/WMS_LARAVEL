@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 $root = dirname(__DIR__, 2);
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_CONNECTION') !== 'mysql'
-    || getenv('DB_HOST') !== '127.0.0.1' || getenv('DB_PORT') !== '33694' || getenv('DB_DATABASE') !== 'wms_billing_h2_race'
+    || getenv('DB_HOST') !== '127.0.0.1'
+    || ! in_array(getenv('DB_DATABASE').':'.getenv('DB_PORT'), ['wms_billing_h2_race:33694', 'wms_economy_h2:33728'], true)
     || getenv('DB_URL') || getenv('DB_SOCKET') || file_exists($root.'/.env') || file_exists($root.'/bootstrap/cache/config.php')) {
     throw new RuntimeException('Este ensayo exige el MySQL ficticio de U09.');
 }

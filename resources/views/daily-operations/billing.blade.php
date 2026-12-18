@@ -56,6 +56,7 @@
                 <h2>{{ $period['closed'] ? 'Preliquidación consolidada' : 'Borrador del período' }}</h2>
                 @if ($period['closed'])
                     <a class="bill-button" href="{{ route('logistics-billing.export', ['client_id' => $client->id, 'month' => $month]) }}">Exportar CSV</a>
+                    <a class="bill-button" href="{{ route('logistics-billing.exchange', ['client_id' => $client->id, 'month' => $month]) }}">Descargar intercambio JSON</a>
                 @else
                     <form action="{{ route('logistics-billing.refresh') }}" method="post">
                         @csrf
@@ -65,6 +66,16 @@
                 @endif
             </div>
             @if ($period['closed'])
+                <details>
+                    <summary>Importar respuesta del emisor</summary>
+                    <form class="billing-fields" action="{{ route('logistics-billing.exchange.import') }}" method="post" enctype="multipart/form-data">
+                        @csrf
+                        @include('daily-operations.billing-scope')
+                        <label>Respuesta JSON <input type="file" name="response" accept=".json,application/json" required></label>
+                        <label>PDF externo <input type="file" name="pdf" accept="application/pdf" required></label>
+                        <button>Conciliar respuesta</button>
+                    </form>
+                </details>
                 <p>Revisada por {{ $period['reviewed_by'] }} · {{ $period['reviewed_at'] }}. {{ $period['review_note'] }}</p>
             @endif
             <dl class="bill-metrics">

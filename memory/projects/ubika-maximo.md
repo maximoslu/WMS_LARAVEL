@@ -8,6 +8,12 @@ Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quin
 
 Administración / TRABAJO. Aceptación funcional sobre el quinto corte 0bce6d8 en codex/ubika-u15-aceptacion-hilo6. Ficha logística con módulos y dependencias, código de cliente conservado tras validaciones y matriz U15.5. Siete perfiles y Delivery 9.000→10.000, 9.000→9.700 y 9.000 exactas. Chrome acreditó titular, delegada, segundo cliente y comprador, con PDF ajeno 404. Suite Laravel 1.335/12.884 con una omisión prevista, foco final SQLite/MySQL 33/402 por motor, Vite 89, Pint y diff conformes. Forge 86145444 en main 997556d. Siguiente acción desde CASA, recuperar rama aislada y cotejar el delta con Hilo 3. La restauración y la homologación física siguen pendientes de sus ventanas. [Informe, matriz y capturas](../../docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
 
+
+## 18/12/2026 · Cierre económico U09, U13.1–U13.2 y U15.1 · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-cierre-economico-hilo2`, código `5d07a8f2dc846b85ea90e74eb0350ab734f192b8` sobre el quinto corte `0bce6d8`. Cargo de embalaje solo con tarifa explícita y entrega acreditada. Intercambio neutral y conciliación con PDF externo. Retorno físico sin nuevo cargo automático de recepción, abono trazable y previsión con demanda parcialmente servida. Atlas conserva 34 operaciones, 30 días y 139,49 €. Main `997556d` y Forge `86145444` cotejados directamente. El emisor fiscal efectivo y las fuentes de costes y valoración requieren acreditación. Desde CASA, recuperar solo la rama económica en worktree independiente, conservar pendientes y coordinar el cruce con Hilo 3. [Informe y contrato](../../docs/research/UBIKA_U09_FACTURACION_HILO2.md).
+
+
 ## 18/12/2026 · U11.3–U11.7 · Hilo 1
 
 Administración / TRABAJO. Rama aislada codex/ubika-u11-avanzado-hilo1. El perfil central de Hilo 6 8b55c555 controla la regla y su tolerancia comercial. La autorización de línea registra cantidades reales y matrículas, conserva la demanda original y aplica los movimientos únicamente durante la salida. U11.3–U11.7 cuentan con recorridos de laboratorio, incluidos PDA y conciliación de Delivery. Cross-docking ensayado para unidades sueltas con una entrada por línea. Faltan aceptación con lector, etiquetas definitivas y cruce del cuarto corte 608c691 por Hilo 3. Main 997556d, Forge 86145444, avance formal 29/91. [Estado, pruebas y capturas](../../docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md#continuación-u113u117--18122026--hilo-1).

@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\DailyOperationDay;
+use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\Item;
@@ -20,10 +21,10 @@ final class LogisticsBillingFixture
 {
     public const MONTH = '2026-11';
 
-    public static function make(): array
+    public static function make(?callable $depart = null): array
     {
         config(['wms.picking_laboratory' => true]);
-        $data = Carbon::withTestNow('2026-11-18 10:00:00', function (): array {
+        $data = Carbon::withTestNow('2026-11-18 10:00:00', function () use ($depart): array {
             $data = GuidedPickingFixture::make();
             ['client' => $client, 'admin' => $admin, 'order' => $order, 'warehouse' => $warehouse, 'operator' => $operator,
                 'scope' => $scope, 'records' => $records] = $data;
@@ -55,9 +56,13 @@ final class LogisticsBillingFixture
             $packing->add($operator, $job, $measures, $quantities, (string) Str::uuid(), null);
             $packing->advance($operator, $job, 'confirm');
             $packing->advance($operator, $job, 'handoff');
-            // Finalized dispatch document in this synthetic billing example.
             $dispatch = $run->fresh()->goods_dispatch_id;
-            DB::table('goods_dispatches')->where('id', $dispatch)->update(['status' => 'sent', 'sent_at' => '2026-11-30 15:00:00']);
+            if ($depart !== null) {
+                $depart($data, GoodsDispatch::query()->findOrFail($dispatch));
+            } else {
+                // Preserve the original Atlas billing fixture and its historical daily measures.
+                DB::table('goods_dispatches')->where('id', $dispatch)->update(['status' => 'sent', 'sent_at' => '2026-11-30 15:00:00']);
+            }
 
             return $data + compact('run', 'dispatch');
         });

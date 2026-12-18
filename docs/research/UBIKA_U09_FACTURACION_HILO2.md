@@ -89,3 +89,40 @@ La suite Laravel SQLite contabilizó 1.269 casos, 11.402 aserciones y una omisi�
 DEC-001. Worktree `C:/Users/jorge/.codex/worktrees/ubika-u09-facturacion-hilo2/WMS_LARAVEL`, origen `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. Principal TRABAJO en `39d4212` a 143 commits de main con seis modificaciones versionadas y diez entradas sin seguimiento preservadas. Arneses y bases sintéticas locales en storage/logs del worktree. CASA sin verificación directa. GitHub main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y [Forge 85939083 Desplegado](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/85939083) cotejados directamente. El cambio está publicado solo en la rama de desarrollo.
 
 DEC-002/003. Desde CASA, conservar cambios locales, hacer fetch y recuperar la rama en un worktree limpio. Hilo 3 puede incorporar el delta U09 desde `91c6955` a su candidata de laboratorio y repetir Atlas, un ajuste y la descarga de un PDF compartido. Hilo 6 confirmó que su rama consume los controladores y el gate de `6571e75`. Antes de promover, falta acreditar la edición de facturación externa que usa MAXIMO y su circuito de ida y vuelta en un entorno de prueba.
+
+## Cierre económico U09, U13.1–U13.2 y U15.1 · 18/12/2026 · Hilo 2
+
+DEC-001. Administración / TRABAJO. Worktree aislado `C:/Users/jorge/.codex/worktrees/ubika-cierre-economico-hilo2/WMS_LARAVEL`, Git común de `C:/DEV/WMS_LARAVEL_PORTATIL`. Base conjunta `0bce6d86e1946e6de5775f3e0cc43893ec62a526` publicada por Hilo 3. Incluye U09 `7679c6b`, U11 `6578c37` y U13 `011c3a0`. GitHub main `997556d` y Forge `86145444` cotejados directamente. CASA sin verificación directa. MySQL propio de laboratorio en loopback 33728.
+
+DEC-002/003. Hallazgos iniciales. Packing solo se usaba hasta ahora como unidad de expedición. Ya existe la tarea de extras y su revisión, que también sirve para actuaciones personalizadas contratadas. Los expedientes citan Software DELSOL como referencia técnica y no acreditan el proveedor, edición ni formato real de MAXIMO. El siguiente paso es probar el intercambio neutral con un emisor ficticio y el recorrido operativo. Mantener el principal y las dos candidatas de origen, usar solo el delta de este cierre y publicar únicamente tras validarlo.
+
+### Fuentes y exclusiones
+
+| Servicio | Hecho y clave |
+| --- | --- |
+| Recepción | Entrada confirmada, `receipt:<id>`. La reintegración de una devolución U07 queda vinculada al expediente y se excluye del cargo automático de recepción. Una manipulación contratada de la devolución se registra como extra revisado. |
+| Almacenaje | Medición diaria acreditada, `storage:<id>`. Se conserva la fórmula de palés de apertura más entradas del día. |
+| Preparación | Comprobante de tanda cerrada, `picking:<id>`, por unidades o movimiento. |
+| Embalaje | Trabajo confirmado y entregado, `packing:<id>`, con bultos activos o un movimiento por tanda. Se captura únicamente si existe una tarifa del cliente con inicio anterior o igual a la fecha del hecho. La migración solo añade el servicio al catálogo. |
+| Expedición | Albarán enviado o completado, `dispatch:<id>`, con sus unidades acreditadas. Cuando ambos servicios están contratados, el cargo de embalaje remunera el trabajo y el de expedición remunera la salida. |
+| Personalizados U11 | Parte único revisado de `BillingWork` o cargo explícito de Administración con evidencia. Las oleadas, los traslados y las comprobaciones intermedias no generan un extra. |
+
+Cada movimiento económico conserva el origen y se serializa por cliente. Se aplica la última tarifa vigente en la fecha del hecho, con mínimo, incremento, recargo y céntimo exacto. Los estados de borrador conservan las incidencias de importe pendiente. El cierre se conserva. Los ajustes posteriores aplican la tarifa histórica y guardan la diferencia y el motivo.
+
+### Intercambio neutral y homologación
+
+`logistics-billing.exchange` descarga la liquidación consolidada `maximo.billing-settlement.v1`, en EUR y con importes en céntimos. La salida contiene ámbito, período, referencias, cantidades, precios y la huella de la liquidación. Sirve de entrada al adaptador del emisor. `logistics-billing.exchange.import` recibe un JSON `maximo.billing-reconciliation.v1` y el PDF por separado. Campos de retorno obligatorios `format`, `exchange_id`, `currency`, `issuer`, `external_key`, `series`, `number`, `issued_on`, `net_cents`, `tax_cents`, `total_cents` y `paid_cents`. Admite `due_on` y `rectifies` opcionales. La huella debe corresponder al mismo ámbito y cierre. `BillingDocuments` valida importes, conserva PDF y auditoría, rechaza duplicados y mantiene la compartición como acto explícito.
+
+Pendiente de Dirección acreditar el producto y edición efectivos, formato y transporte admitidos, mapeo de identificadores y líneas, tratamiento de impuestos, rectificaciones y cobros, y un ejemplo de ida y vuelta en su entorno de prueba. Hasta entonces este JSON es un contrato interno de intercambio. El portal conserva `ClientBilling`, la compartición y el permiso `billing`.
+
+### Dirección y simulación
+
+La previsión utiliza el saldo pendiente del circuito de cumplimiento también para pedidos parcialmente servidos, cuenta una vez las reservas activas y excluye las salidas revertidas del histórico. La reposición orientativa usa demanda descubierta, consumo estimado, plazo y stock de seguridad indicados. Se muestran por separado valor de mercancía de clientes y capital propio de MAXIMO. Las cifras de conciliación U09 no acreditan ingresos contables, costes ni márgenes. `WarehouseCapacity::snapshot()` sigue a cargo del Hilo 5. Para proyectar coste de servir faltarían costes horarios, costes de equipo y criterios de imputación aprobados por cliente y período.
+
+### Aceptación económica y cierre de candidata
+
+Código probado `5d07a8f2dc846b85ea90e74eb0350ab734f192b8` sobre el quinto corte `0bce6d86e1946e6de5775f3e0cc43893ec62a526`. El caso sintético registra 800 unidades de entrada, embarca 126 con manifiesto firmado y conserva 9 pendientes, de las que 3 siguen reservadas. Con la tarifa ficticia firmada de embalaje genera 35 orígenes, un cargo de embalaje de 4,13 € y una conciliación neutral. Repetir la expedición y la importación no duplica el descuento ni el documento. Una unidad de devolución vuelve a existencias y no origina otra recepción facturable. El acuerdo ficticio abona 3,40 € en diciembre sin cambiar el cierre de noviembre. La regresión Atlas conserva 34 operaciones, 30 días y 139,49 €. El ensayo de previsión muestra 14 unidades de demanda cubiertas por reservas, 6 sin cubrir y una sugerencia de 17 bajo los supuestos ficticios, descartando la salida revertida.
+
+Suite Laravel SQLite en cinco lotes sin solapamiento, 1.336 casos, 12.898 aserciones, cero fallos y una omisión prevista por la tabla real de faltantes. Foco económico SQLite 2/43. MySQL aislado 8/225 y carrera 1/8 con bloqueo observado de dos conexiones y un único cargo por cada origen. Migración de catálogo aditiva aplicada en ambos motores. Vite 88, Pint y diff conformes. No se repitió el cruce de Hilo 3. Forge 86145444 coincide con main 997556d. El principal de TRABAJO queda en 39d4212 con seis cambios versionados ajenos y 3.865 archivos sin seguimiento preservados. La base ficticia y los registros detallados permanecen en TRABAJO. CASA queda por cotejar.
+
+DEC-001. En CASA, verificar carpeta, origen, rama, HEAD, remoto y Forge antes de modificar. DEC-002. Recuperar `codex/ubika-cierre-economico-hilo2` en worktree independiente y coordinar con Hilo 3 solo el delta sobre `0bce6d8`. DEC-003. Reutilizar las pruebas de Atlas y exigir homologación con el emisor real, acreditación de costes y aceptación integral de perfiles antes de la activación. Mantener el avance formal de Ubika.

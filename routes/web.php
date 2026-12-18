@@ -802,6 +802,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/extras', [LogisticsBillingController::class, 'addExtra'])->name('extras');
             Route::post('/consolidar', [LogisticsBillingController::class, 'close'])->name('close');
             Route::get('/exportar', [LogisticsBillingController::class, 'export'])->name('export');
+            Route::get('/intercambio', [LogisticsBillingController::class, 'exchange'])->name('exchange');
+            Route::post('/intercambio/respuesta', [LogisticsBillingController::class, 'importExchange'])->name('exchange.import');
             Route::post('/corregir', [LogisticsBillingController::class, 'correctDraft'])->name('correct');
             Route::post('/ajustes', [LogisticsBillingController::class, 'adjust'])->name('adjustments');
             Route::post('/externo', [LogisticsBillingController::class, 'external'])->name('external');

@@ -8,6 +8,7 @@ use App\Services\DailyOperations\BillingAdjustments;
 use App\Services\DailyOperations\BillingAmounts;
 use App\Services\DailyOperations\BillingDocuments;
 use App\Services\DailyOperations\BillingEstimate;
+use App\Services\DailyOperations\BillingExchange;
 use App\Services\DailyOperations\BillingSources;
 use App\Services\DailyOperations\BillingWork;
 use App\Services\DailyOperations\LogisticsBilling;
@@ -215,6 +216,28 @@ final class LogisticsBillingController extends Controller
 
         return to_route('logistics-billing.index', ['client_id' => $client->id, 'month' => $month])
             ->with('billing_simulation', ['client' => $client->id, 'quote' => $quote]);
+    }
+
+    public function exchange(Request $request, BillingExchange $exchange): StreamedResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $payload = $exchange->export($client, $month.'-01');
+
+        return response()->streamDownload(static function () use ($payload): void {
+            echo json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        }, "intercambio-{$client->id}-{$month}.json", ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function importExchange(Request $request, BillingExchange $exchange): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $request->validate([
+            'response' => ['required', 'file', 'max:64'],
+            'pdf' => ['required', 'file', 'mimetypes:application/pdf', 'max:2048'],
+        ]);
+        $exchange->import($client, $month.'-01', $request->file('response')->get(), $request->file('pdf')->get(), $request->user());
+
+        return $this->backToPeriod($client, $month, 'Respuesta externa conciliada.');
     }
 
     public function export(Request $request): StreamedResponse

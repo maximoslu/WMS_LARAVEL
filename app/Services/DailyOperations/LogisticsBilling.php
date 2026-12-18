@@ -230,8 +230,10 @@ final class LogisticsBilling
     {
         $services = DB::table('billing_services')->whereIn('source', array_keys(BillingSources::SOURCE_UNITS))->pluck('id', 'source');
         $known = DB::table('billing_operations')->where('billing_period_id', $period->id)->get()->keyBy('source_key');
+        $packingFrom = DB::table('billing_rates')->where('client_id', $client->id)
+            ->where('billing_service_id', $services->get('packing'))->min('valid_from');
         $processed = [];
-        foreach ($this->sources->operations($client->id, $period->month) as [$source, $key, $date, $reference, $measurements]) {
+        foreach ($this->sources->operations($client->id, $period->month, $packingFrom) as [$source, $key, $date, $reference, $measurements]) {
             $processed[$key] = true;
             $previous = $known->get($key);
             $values = [
