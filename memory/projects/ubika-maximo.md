@@ -629,3 +629,8 @@ Cruce U07/U08 verificado. Hilo 6 publicó 4ca2e22 con 551c06b como ancestro, con
 ## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
 
 Administración / TRABAJO. Rama `codex/ubika-u09-facturacion-hilo2`, código `af77d85` sobre base Hilo 3 `70b793c`. Catálogo, tarifas versionadas, actividad conciliada por origen, extras documentados, revisión, cierre y CSV. Atlas 3PL ficticio, 34 operaciones, 30 días y 139,49 €. SQLite focal 2/68, MySQL 3/80, carrera 1/5, Laravel 1.253/10.901, Chrome, Vite 81, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Tramo U09.1–U09.4 y CSV de U09.5, con ajustes, tareas de extras y emisión fiscal pendientes. Publicación de laboratorio. Desde CASA, DEC-001/002/003 y recuperación en worktree limpio para el cotejo conjunto de Hilo 3.
+
+
+## 18/12/2026 · Base conjunta U05–U10 · Administración / TRABAJO · Hilo 3
+
+La rama `codex/ubika-integracion-u05-u10-corte3-hilo3` consolida picking, inventarios, devoluciones, portal, preliquidación e integraciones sobre `91c6955`, que ya contiene la expedición actualizada. Preserva el cruce 126 + 9 con los UUID y albaranes separados. Evidencia propia SQLite 1.285 casos/11.763 aserciones con una omisión prevista y foco 18/615 por motor, seis migraciones aditivas verificadas. Avance formal 29/91, con 19 de laboratorio, 13 parciales y 30 pendientes. Integración independiente 61/91. CASA debe aplicar DEC-001/002/003 y cotejar la rama antes de usarla como base de un encargo propio. Respaldo suspendido. [Resumen, navegación y nueve capturas](../../docs/research/UBIKA_CORTE3_RESUMEN_EJECUTIVO.md).

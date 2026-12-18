@@ -212,47 +212,129 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 - [x] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
 - [x] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
-- [ ] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
-- [ ] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
-- [ ] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
-- [ ] **U04.6.** Crear panel de turno con tareas pendientes, activas, bloqueadas y terminadas; asignación por capacidad/rol y prioridad. Incorporar proximidad cuando haya geometría fiable.
+- [x] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
+- [x] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
+- [x] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
+- [x] **U04.6.** Crear panel de turno con tareas pendientes, activas, bloqueadas y terminadas; asignación por capacidad/rol y prioridad. Incorporar proximidad cuando haya geometría fiable.
 
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 17/12/2026 · Segundo corte U05–U08 en laboratorio
+## Control vigente · 18/12/2026 · Tercer corte U05–U10 en laboratorio
 
-**91 tareas** · **29 cerradas formalmente (31,87 %)** · **17 construidas y validadas en laboratorio** · **14 parcialmente construidas** · **31 pendientes**. La última columna indica presencia en la candidata conjunta, incluidos los tramos parciales. Es una dimensión independiente del avance formal.
+| Estado individual | Tareas | Porcentaje |
+|---|---:|---:|
+| Cerrada formalmente | 29 | 31,87 % |
+| Construida y validada en laboratorio | 19 | 20,88 % |
+| Parcialmente construida | 13 | 14,29 % |
+| Pendiente | 30 | 32,97 % |
+| **Total** | **91** | **100 %** |
 
-| Entrega | Cerrada formalmente | Construida y validada en laboratorio | Parcialmente construida | Pendiente | Integración conjunta |
-|---|---|---|---|---|---|
-| U00 · 5 | U00.1–U00.5 | — | — | — | Base heredada |
-| U01 · 5 | U01.1–U01.5 | — | — | — | Base heredada |
-| U02 · 5 | U02.1–U02.4 | — | U02.5 | — | Base heredada, con aceptación operativa y medición real de U02.5 pendientes |
-| U03 · 6 | U03.1–U03.6 | — | — | — | Base heredada |
-| U04 · 6 | U04.1–U04.6 | — | — | — | Base heredada |
-| U05 · 5 | U05.1–U05.3 | U05.4–U05.5 | — | — | U05.1–U05.5, con medición física y autorización de activación pendientes en U05.4–U05.5 |
-| U06 · 7 | — | U06.1–U06.4, U06.6 | U06.5, U06.7 | — | U06.1–U06.7. U06.5 cubre etiqueta interna y U06.7 incorpora indicadores de corte y portal de entregas. Quedan conector, seguimiento y aviso al destinatario según configuración |
-| U07 · 6 | — | U07.1–U07.6 | — | — | U07.1–U07.6 con recuento, calidad y devoluciones. Pendiente aceptación operativa |
-| U08 · 6 | — | U08.1–U08.2 | U08.3–U08.4 | U08.5–U08.6 | U08.1–U08.4. Falta alta de devoluciones del cliente, atención con adjuntos e informes periódicos |
-| U09 · 6 | — | U09.1, U09.3 | U09.2, U09.4–U09.5 | U09.6 | Rama del Hilo 2 fuera del corte. Quedan control horario de extras, ajustes tras cierre, estimador y emisión fiscal |
-| U10 · 6 | — | — | U10.1–U10.6 | — | Rama del Hilo 4 fuera del corte. API inicial, cola, eventos y conectores simulados. Falta cobertura completa y conexión real |
-| U11 · 7 | — | — | — | U11.1–U11.7 | Fuera de este corte |
-| U12 · 6 | — | — | — | U12.1–U12.6 | Fuera de este corte |
-| U13 · 6 | — | — | — | U13.1–U13.6 | Fuera de este corte |
-| U14 · 4 | — | — | — | U14.1–U14.4 | Fuera de este corte |
-| U15 · 5 | — | — | — | U15.1–U15.5 | Fuera de este corte |
+**Integración conjunta · 61 de 91 (67,03 %)**, incluidos los tramos parciales. Es una medida independiente. Los porcentajes por estado están redondeados. Las 29 tareas cerradas mantienen su acreditación anterior.
 
-U09 y U10 recogen evidencias publicadas por sus responsables desde `70b793c`. Sus deltas siguen pendientes de cruce con esta candidata. [Cierre U09 · Hilo 2](https://github.com/maximoslu/WMS_LARAVEL/blob/63d456d4b63318b36b06f20fe883cc51bb7692e8/docs/research/UBIKA_U09_FACTURACION_HILO2.md) · [Cierre U10 · Hilo 4](https://github.com/maximoslu/WMS_LARAVEL/blob/83a960c7428e526d4edd2adcceeaf70469e852bc/docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+Quedan abiertas las capacidades físicas y el piloto U05.4–U05.5, el conector de transporte real y los avisos U06.5/U06.7, la identidad del comprador final U08.3, el acceso a módulos posteriores U08.6, el despacho de extras, los ajustes tras cierre, el estimador y la emisión fiscal U09, y la cobertura completa y los conectores reales U10. [Resumen ejecutivo y capturas](docs/research/UBIKA_CORTE3_RESUMEN_EJECUTIVO.md).
 
-El respaldo recuperable y una nueva ventana de Dirección siguen pendientes. Los indicadores y casillas de las entradas fechadas anteriores son controles históricos. [Recorrido, pruebas y capturas del segundo corte](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3).
+| Tarea | Estado | Integrada en la candidata |
+|---|---|---|
+| U00.1 | Cerrada formalmente | Sí |
+| U00.2 | Cerrada formalmente | Sí |
+| U00.3 | Cerrada formalmente | Sí |
+| U00.4 | Cerrada formalmente | Sí |
+| U00.5 | Cerrada formalmente | Sí |
+| U01.1 | Cerrada formalmente | Sí |
+| U01.2 | Cerrada formalmente | Sí |
+| U01.3 | Cerrada formalmente | Sí |
+| U01.4 | Cerrada formalmente | Sí |
+| U01.5 | Cerrada formalmente | Sí |
+| U02.1 | Cerrada formalmente | Sí |
+| U02.2 | Cerrada formalmente | Sí |
+| U02.3 | Cerrada formalmente | Sí |
+| U02.4 | Cerrada formalmente | Sí |
+| U02.5 | Parcialmente construida | Sí, tramo parcial |
+| U03.1 | Cerrada formalmente | Sí |
+| U03.2 | Cerrada formalmente | Sí |
+| U03.3 | Cerrada formalmente | Sí |
+| U03.4 | Cerrada formalmente | Sí |
+| U03.5 | Cerrada formalmente | Sí |
+| U03.6 | Cerrada formalmente | Sí |
+| U04.1 | Cerrada formalmente | Sí |
+| U04.2 | Cerrada formalmente | Sí |
+| U04.3 | Cerrada formalmente | Sí |
+| U04.4 | Cerrada formalmente | Sí |
+| U04.5 | Cerrada formalmente | Sí |
+| U04.6 | Cerrada formalmente | Sí |
+| U05.1 | Cerrada formalmente | Sí |
+| U05.2 | Cerrada formalmente | Sí |
+| U05.3 | Cerrada formalmente | Sí |
+| U05.4 | Construida y validada en laboratorio | Sí |
+| U05.5 | Construida y validada en laboratorio | Sí |
+| U06.1 | Construida y validada en laboratorio | Sí |
+| U06.2 | Construida y validada en laboratorio | Sí |
+| U06.3 | Construida y validada en laboratorio | Sí |
+| U06.4 | Construida y validada en laboratorio | Sí |
+| U06.5 | Parcialmente construida | Sí, tramo parcial |
+| U06.6 | Construida y validada en laboratorio | Sí |
+| U06.7 | Parcialmente construida | Sí, tramo parcial |
+| U07.1 | Construida y validada en laboratorio | Sí |
+| U07.2 | Construida y validada en laboratorio | Sí |
+| U07.3 | Construida y validada en laboratorio | Sí |
+| U07.4 | Construida y validada en laboratorio | Sí |
+| U07.5 | Construida y validada en laboratorio | Sí |
+| U07.6 | Construida y validada en laboratorio | Sí |
+| U08.1 | Construida y validada en laboratorio | Sí |
+| U08.2 | Construida y validada en laboratorio | Sí |
+| U08.3 | Parcialmente construida | Sí, tramo parcial |
+| U08.4 | Construida y validada en laboratorio | Sí |
+| U08.5 | Construida y validada en laboratorio | Sí |
+| U08.6 | Pendiente | No |
+| U09.1 | Construida y validada en laboratorio | Sí |
+| U09.2 | Parcialmente construida | Sí, tramo parcial |
+| U09.3 | Construida y validada en laboratorio | Sí |
+| U09.4 | Parcialmente construida | Sí, tramo parcial |
+| U09.5 | Parcialmente construida | Sí, tramo parcial |
+| U09.6 | Pendiente | No |
+| U10.1 | Parcialmente construida | Sí, tramo parcial |
+| U10.2 | Parcialmente construida | Sí, tramo parcial |
+| U10.3 | Parcialmente construida | Sí, tramo parcial |
+| U10.4 | Parcialmente construida | Sí, tramo parcial |
+| U10.5 | Parcialmente construida | Sí, tramo parcial |
+| U10.6 | Parcialmente construida | Sí, tramo parcial |
+| U11.1 | Pendiente | No |
+| U11.2 | Pendiente | No |
+| U11.3 | Pendiente | No |
+| U11.4 | Pendiente | No |
+| U11.5 | Pendiente | No |
+| U11.6 | Pendiente | No |
+| U11.7 | Pendiente | No |
+| U12.1 | Pendiente | No |
+| U12.2 | Pendiente | No |
+| U12.3 | Pendiente | No |
+| U12.4 | Pendiente | No |
+| U12.5 | Pendiente | No |
+| U12.6 | Pendiente | No |
+| U13.1 | Pendiente | No |
+| U13.2 | Pendiente | No |
+| U13.3 | Pendiente | No |
+| U13.4 | Pendiente | No |
+| U13.5 | Pendiente | No |
+| U13.6 | Pendiente | No |
+| U14.1 | Pendiente | No |
+| U14.2 | Pendiente | No |
+| U14.3 | Pendiente | No |
+| U14.4 | Pendiente | No |
+| U15.1 | Pendiente | No |
+| U15.2 | Pendiente | No |
+| U15.3 | Pendiente | No |
+| U15.4 | Pendiente | No |
+| U15.5 | Pendiente | No |
+
 ## U05 · Recepción y ubicación guiadas
 
 **Resultado:** desde el aviso de llegada hasta la mercancía admitida en su hueco.
 
-- [ ] **U05.1.** Añadir aviso previo de entrada, vinculable a booking y albarán; recibido contra esperado por línea, con parciales y excesos.
-- [ ] **U05.2.** Llevar la recepción a PDA: código, cantidad, lote, caducidad/serie exigida, fecha y responsable. Reutilizar importadores y revisión de propuestas de IA.
-- [ ] **U05.3.** Registrar daño, evidencia y cuarentena; separar cantidades admitidas y retenidas. El circuito básico de cuarentena existe antes de activar recepciones guiadas.
+- [x] **U05.1.** Añadir aviso previo de entrada, vinculable a booking y albarán; recibido contra esperado por línea, con parciales y excesos.
+- [x] **U05.2.** Llevar la recepción a PDA: código, cantidad, lote, caducidad/serie exigida, fecha y responsable. Reutilizar importadores y revisión de propuestas de IA.
+- [x] **U05.3.** Registrar daño, evidencia y cuarentena; separar cantidades admitidas y retenidas. El circuito básico de cuarentena existe antes de activar recepciones guiadas.
 - [ ] **U05.4.** Ampliar ubicaciones con tipo, capacidad, límites físicos y compatibilidad de familias. Proponer destino con reglas por cliente y motivo visible.
 - [ ] **U05.5.** Crear tarea de ubicación y validar producto/unidad logística y destino. Permitir desvío autorizado o liberación de tarea cuando no se pueda colocar.
 

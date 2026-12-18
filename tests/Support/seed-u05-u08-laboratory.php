@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Client;
 use App\Models\DispatchManifest;
 use App\Models\DispatchTransportService;
 use App\Models\GoodsDispatch;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\BlindInventoryFixture;
 use Tests\Support\GuidedPickingFixture;
+use Tests\Support\JointCutDemo;
 use Tests\Support\PutawayFixture;
 
 function closeDemoPicking(GuidedPicking $picking, GuidedPickingRun $run, User $operator, bool $short): array
@@ -76,8 +78,8 @@ function packDemoPicking(GuidedPickingRun $run, User $operator, User $admin, arr
 $root = dirname(__DIR__, 2);
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || is_file($root.'/.env')
     || getenv('WMS_PICKING_LABORATORY') !== 'true' || getenv('WMS_PUTAWAY_LABORATORY') !== 'true'
-    || getenv('DB_CONNECTION') !== 'mysql' || getenv('DB_HOST') !== '127.0.0.1' || getenv('DB_PORT') !== '33688'
-    || getenv('DB_DATABASE') !== 'wms_joint2_demo' || getenv('DB_URL') || getenv('DB_SOCKET')) {
+    || getenv('WMS_INTEGRATIONS_LAB_ENABLED') !== 'true' || getenv('DB_CONNECTION') !== 'mysql' || getenv('DB_HOST') !== '127.0.0.1' || getenv('DB_PORT') !== '33708'
+    || getenv('DB_DATABASE') !== 'wms_joint3_demo' || getenv('DB_URL') || getenv('DB_SOCKET')) {
     throw new RuntimeException('Este ejemplo exige el laboratorio MySQL desechable del Hilo 3.');
 }
 
@@ -100,7 +102,8 @@ if ($admin === null) {
             'operator' => $operator, 'order' => $order, 'records' => $records] = GuidedPickingFixture::make();
         $admin->update(['email' => $email]);
         $operator->update(['email' => 'transportista@conjunto-wms.test']);
-        User::factory()->for($client)->withRole(Role::query()->where('slug', Role::CLIENTE)->firstOrFail())->create([
+        $connection = JointCutDemo::connect($admin, $client);
+        $customer = User::factory()->for($client)->withRole(Role::query()->where('slug', Role::CLIENTE)->firstOrFail())->create([
             'name' => 'Cliente de ensayo', 'email' => 'cliente@conjunto-wms.test',
         ]);
 
@@ -173,6 +176,10 @@ if ($admin === null) {
             'classification' => 'conforming', 'lot' => 'LOTE-NUEVO',
         ]);
 
+        JointCutDemo::exerciseIntegration($connection, $firstDispatch, $records['LOTE-NUEVO']['stock']->item);
+        JointCutDemo::createPortalExample($customer, $admin, $case);
+        JointCutDemo::createBillingExample($admin);
+
         $inventory = BlindInventoryFixture::make();
         $inventory['client']->update(['name' => 'Inventario de ensayo']);
         $inventory['warehouse']->update(['name' => 'Nave de recuento']);
@@ -187,8 +194,11 @@ if ($admin === null) {
         echo 'Ubicación guiada: '.route('putaway-admin.task', $putaway['task'], false).PHP_EOL;
     });
 }
-$run = GuidedPickingRun::query()->whereNull('continued_from_id')->sole();
-$jobs = DB::table('packing_jobs')->orderBy('id')->get();
+$customer = User::query()->where('email', 'cliente@conjunto-wms.test')->sole();
+$run = GuidedPickingRun::query()->whereNull('continued_from_id')
+    ->whereHas('order', fn ($query) => $query->where('client_id', $customer->client_id))->sole();
+$jobs = DB::table('packing_jobs')->where('client_id', $customer->client_id)->orderBy('id')->get();
+$atlas = Client::query()->where('name', 'Atlas 3PL · Laboratorio')->sole();
 $manifests = DispatchManifest::query()->orderBy('id')->get();
 
 echo json_encode([
@@ -204,4 +214,9 @@ echo json_encode([
     'devolucion' => route('returns.show', ReturnCase::query()->sole(), false),
     'inventario' => route('stock.counts.show', StockInventorySession::query()->where('mode', 'blind')->sole(), false),
     'portal' => route('dashboard', [], false),
+    'equipo' => route('client-portal.team.index', [], false),
+    'comunicaciones' => route('client-portal.communications', [], false),
+    'informes' => route('client-portal.reports.index', [], false),
+    'facturacion' => route('logistics-billing.index', ['client_id' => $atlas->id, 'month' => '2026-11'], false),
+    'integraciones' => route('integration-admin.index', [], false),
 ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES).PHP_EOL;

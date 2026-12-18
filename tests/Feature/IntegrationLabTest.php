@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\IntegrationConnection;
 use App\Models\IntegrationOperation;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
@@ -13,12 +14,15 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\DailyOperations\LogisticsBilling;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\Integrations\IntegrationQueue;
+use App\Services\Returns\ClientReturns;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class IntegrationLabTest extends TestCase
@@ -111,6 +115,33 @@ class IntegrationLabTest extends TestCase
         $this->assertDatabaseCount('merchandise_requests', 1);
         $this->assertDatabaseCount('inventory_movements', 1);
         $this->getJson('/api/v1/stock/'.$item->id, $headers)->assertJsonPath('units.registered', 56);
+
+        $month = today()->startOfMonth()->toDateString();
+        $billing = app(LogisticsBilling::class);
+        $service = DB::table('billing_services')->where('code', 'DISPATCH')->sole();
+        $billing->addRate($this->client, $service, [
+            'unit' => 'unit', 'price' => '0,25', 'minimum' => '0', 'round_step' => '1',
+            'surcharge' => '0', 'valid_from' => $month,
+        ], $this->actor);
+        $billing->refresh($this->client, $month, $this->actor);
+        $billing->refresh($this->client, $month, $this->actor);
+        $charged = collect($billing->preview($this->client, $month)['rows'])->sole('source', 'dispatch:'.$dispatch->id);
+        $this->assertSame(300, $charged['cents']);
+        $this->assertSame($dispatch->dispatchNumber(), $charged['reference']);
+
+        $customer = User::factory()->for($this->client)->withRole(Role::query()->where('slug', Role::CLIENTE)->sole())->create();
+        $returns = app(ClientReturns::class);
+        $options = $returns->requestOptions($customer, $dispatch->id);
+        $movement = InventoryMovement::query()->sole();
+        $this->assertSame($movement->id, $options['lines'][0]['movement_id']);
+        $this->assertSame(12, $options['lines'][0]['requestable_units']);
+        $key = (string) Str::uuid();
+        $lines = [['movement_id' => $movement->id, 'quantity' => 2]];
+        $created = $returns->request($customer, $dispatch->id, $lines, 'Retorno ficticio de la API', $key);
+        $this->assertSame($created, $returns->request($customer, $dispatch->id, $lines, 'Retorno ficticio de la API', $key));
+        $this->assertDatabaseCount('return_cases', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertSame(48, $batch->fresh()->quantity_units);
     }
 
     public function test_scope_expiry_revocation_idempotency_conflicts_and_tenant_boundaries(): void

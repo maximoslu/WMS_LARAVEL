@@ -148,3 +148,32 @@ Desde CASA, aplicar DEC-001, identificar equipo y estado local, hacer fetch de `
 MySQL 8.4.13, foco de picking, packing, expedición, inventario, devoluciones y portal: **28 casos y 831 aserciones** en la pasada amplia. Los 27 casos restantes pasaron y el caso de los bultos reprodujo la misma comparación de orden. El foco definitivo pasó **2 pruebas y 252 aserciones** en un esquema MySQL exclusivo y vacío, con ambos albaranes y el recuento del faltante real. La prueba de contrato simulado de SQLite se conserva como alternativa cuando no existe la tabla del productor. El cruce de albaranes, recuento, devolución y acceso del cliente queda acreditado para laboratorio.
 
 Candidata apta como base de laboratorio para los tramos U09 y U10. Al comparar esas ramas con el corte, conservar su base común `70b793c` y cruzar únicamente sus deltas. Quedan fuera las iteraciones posteriores de picking, devoluciones y portal comunicadas por sus hilos.
+
+## Tercer corte U05–U10 · 18/12/2026 · Administración / TRABAJO · Hilo 3
+
+Candidata aislada `codex/ubika-integracion-u05-u10-corte3-hilo3` sobre `91c69555ae579383c8bed78e35fabb125dfacd74`. Git común `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. Principal local `39d4212`, sin commits exclusivos frente a main y con seis cambios versionados y demás pendientes preservados. CASA sin cotejo directo. GitHub main `5f85a0ad1ca80e5fb593cde2ab474a3879406e50` y último despliegue Forge `85939083` en estado Deployed, comprobado en lectura. Respaldo aplazado.
+
+| Entrega | Referencia remota cotejada | Relación |
+|---|---|---|
+| U06 Picking | `7b0a79fb56f180142e98ed759d8d885692dbb919` | La base contiene `8e88ab9` y el enlace previo de packing |
+| U07 Inventario y devoluciones | `5b9fe0f8b49b5c4e5d747d48f37fe5b177870e3c` | Su ancestro común con el Portal es `f42e340127128ff42019d7db55aeb8c9f2d93590` |
+| U08 Portal | `0e43168e53a3ed7d19f7bdf400fe9c9315890bbf` | Contiene `138cf5e` y `f42e340`; Hilo 5 también contiene ambos |
+| U09 Preliquidación | `63d456d4b63318b36b06f20fe883cc51bb7692e8` | Su delta parte de `70b793c` |
+| U10 API y simulación | `83a960c7428e526d4edd2adcceeaf70469e852bc` | Su delta parte de `70b793c`; expedición `6e101e8` ya está en la base conjunta |
+
+Se fusionaron U06–U08 antes de U09 y U10. Se conciliaron la cola de picking y el acceso a ambas tandas, los recuentos en la PDA, la generación de informes privados y el comando de integración simulada. Se mantuvieron ambos historiales en los conflictos de documentación. Se actualizó el actor requerido por la confirmación de picking en el escenario Atlas. La nueva prueba enlaza un pedido de API, su expedición, su preliquidación y la solicitud de devolución por el titular. Los Hilos 1 y 5 recibieron `91c6955` como base de trabajo. Los Hilos 2 y 4 recibieron el cotejo de base y deltas.
+
+### Reproducir el laboratorio
+
+Usar el procedimiento del primer corte con un worktree limpio de esta rama. Para el tercer corte usar el contenedor `wms-u05-u10-corte3-h3`, MySQL loopback `33708`, esquema desechable `wms_joint3_demo`, contraseña sintética `wms_joint3_lab`, servidor HTTP `19178` y `WMS_INTEGRATIONS_LAB_ENABLED=true`. Activar también las banderas de picking y ubicación de laboratorio, mantener `APP_ENV=testing`, correo en memoria y DECA deshabilitado. Compilar Vite antes de abrir o probar vistas. Ejecutar `php artisan migrate --force --env=testing` y `php tests/Support/seed-u05-u08-laboratory.php` para crear el escenario. La semilla imprime rutas y exige las condiciones aisladas. Los perfiles `admin`, `cliente`, `transportista` y `delegada` usan correos `@conjunto-wms.test` y la contraseña de fábrica `password`. Los datos ERP y las etiquetas son ficticios. La cuenta delegada sólo tiene acceso a informes.
+
+
+### Resultados del tercer corte y continuidad
+
+Laravel SQLite **1.285 casos, 11.763 aserciones, 0 fallos y 1 omitido**. El caso omitido usa una tabla simulada de faltantes. Con la tabla real integrada, el cruce 126 + 9 acredita un recuento en la partida exacta del faltante de 3, cero en el reintento y el faltante sin ubicación en revisión. Foco de integración **18 casos y 615 aserciones por motor**, tanto en SQLite como en MySQL 8.4.13. Vite **82 módulos**, Pint **109 archivos PHP del diff** y revisión del diff conformes.
+
+Actualización MySQL desde 105 migraciones hasta 111 con seis adiciones únicas. La prueba conservó sin cambios la partida histórica de 137 unidades y los cero movimientos. Una instalación limpia en MySQL aplicó las 111. El cruce del segundo albarán deja las reservas en cero y los movimientos de expedición en −135 sólo tras las dos salidas físicas. El cruce API–facturación–portal verifica una línea facturable y una devolución al repetir las operaciones, conservando el saldo disponible en 48 unidades tras la única salida de 12.
+
+[Resumen ejecutivo con nueve capturas](UBIKA_CORTE3_RESUMEN_EJECUTIVO.md). [Control individual de las 91 tareas](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md). La cuenta delegada de la demostración tiene acceso a informes por el permiso de su ámbito.
+
+**Prompt de continuidad.** DEC-001, identifica CASA o TRABAJO por carpeta y remoto antes de modificar archivos, conserva cambios ajenos, coteja GitHub y Forge y abre un worktree limpio. DEC-002, recupera el SHA publicado de `codex/ubika-integracion-u05-u10-corte3-hilo3`, conserva las evidencias, registra el avance y publica sólo la rama autorizada. DEC-003, mantiene la separación entre cierre formal, validación de laboratorio e integración. Área Administración, origen TRABAJO, Hilo 3. Usa el motor y razonamiento disponibles para verificar la base y reproducir punto de entrada, permisos y cruce nuevo en entorno aislado. Los Hilos 1 y 5 pueden partir de esta base para U11 y U12 conforme a sus autorizaciones, con ramas independientes. La ventana de respaldo sigue suspendida y cualquier publicación en producción queda pendiente de autorización específica.
