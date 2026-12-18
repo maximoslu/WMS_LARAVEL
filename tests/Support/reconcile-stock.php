@@ -21,18 +21,25 @@ function reconciliationConnection(): PDO
 
     $host = getenv('DB_HOST');
     $port = filter_var(getenv('DB_PORT'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+    $mysqlTransport = null;
     if ($driver === 'mysql' && $socket === '' && $host === '127.0.0.1' && $port !== false
         && preg_match('/^wms_om008_[a-z0-9_]+$/D', $database)) {
-        $user = (string) getenv('DB_USERNAME');
-        if ($user !== '') {
-            return new PDO("mysql:host=127.0.0.1;port=$port;dbname=$database;charset=utf8mb4", $user, (string) getenv('DB_PASSWORD'), [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_EMULATE_PREPARES => false,
-            ]);
-        }
+        $mysqlTransport = "host=127.0.0.1;port=$port";
+    } elseif ($driver === 'mysql' && $database === 'wms_om008_hilo4'
+        && in_array($host, ['localhost', '127.0.0.1'], true)
+        && in_array($socket, ['/om008-seed/mysql.sock', '/om002-socket/mysql.sock'], true)) {
+        $mysqlTransport = "unix_socket=$socket";
     }
 
-    throw new RuntimeException('El alcance debe ser una base OM-008 sintética, con MySQL en loopback o un archivo SQLite ya creado.');
+    $user = (string) getenv('DB_USERNAME');
+    if ($mysqlTransport !== null && $user !== '') {
+        return new PDO("mysql:$mysqlTransport;dbname=$database;charset=utf8mb4", $user, (string) getenv('DB_PASSWORD'), [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+    }
+
+    throw new RuntimeException('El alcance debe ser una base OM-008 sintética, con MySQL en loopback, un socket acordado de Hilo 4 o un archivo SQLite ya creado.');
 }
 
 function reconciliationOutput(string $path)
