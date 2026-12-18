@@ -124,6 +124,8 @@
             </span>
         </label>
 
+        <h2 class="ops-page-title page-title-compact">Perfil logístico</h2>
+
         <fieldset class="item-catalog-section">
             <legend>Modalidad de gestión de mercancía</legend>
             <label class="auth-field">
@@ -152,7 +154,8 @@
             </label>
         @endif
 
-        @if ($isEditing)
+        <fieldset class="item-catalog-section">
+            <legend>Trazabilidad</legend>
             <label class="auth-field">
                 <span>Rotación en preparaciones y expediciones</span>
                 <select name="stock_rotation_policy" class="auth-input">
@@ -162,7 +165,9 @@
                     @endforeach
                 </select>
             </label>
-        @endif
+        </fieldset>
+
+        @include('clients._logistics-preparation')
 
         <div class="item-form-actions action-buttons">
             <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'clients.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>

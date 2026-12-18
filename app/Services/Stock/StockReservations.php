@@ -90,6 +90,9 @@ final class StockReservations
             }
 
             $before = $reservation->remaining_units;
+            if ($line->logistics_authorization !== null && $reservation->exists && $quantity !== $before) {
+                $this->invalid('La reserva está vinculada a una autorización logística de palés completos.');
+            }
             if ($continuation !== null) {
                 abort_unless((int) $batch->location?->warehouse_id === (int) $continuation->task->warehouse_id, 404);
             }
@@ -190,6 +193,16 @@ final class StockReservations
         string $correlationId,
         string $leg,
     ): void {
+        $authorization = $line->sourceRequestLine?->logistics_authorization;
+        if ($authorization !== null && $physicalUnits > 0) {
+            $approvedCodes = array_column($authorization['pallets'], 'code');
+            $factor = $authorization['profile']['merchandise']['units_per_pallet'];
+            if (array_diff($logisticCodes, $approvedCodes) !== []
+                || $physicalUnits !== count(array_unique($logisticCodes)) * $factor) {
+                $this->invalid('La salida debe usar los palés completos de la autorización logística.');
+            }
+        }
+
         $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
             ->orderBy('id')->lockForUpdate()->get();
         if ($active->isEmpty() && $dispatch->client->stock_reservations_enabled_at === null) {
@@ -442,6 +455,9 @@ final class StockReservations
         }
 
         $first = $held->first();
+        if (MerchandiseRequestLine::query()->whereKey($first->merchandise_request_line_id)->whereNotNull('logistics_authorization')->exists()) {
+            $this->invalid('La autorización logística exige conservar las matrículas de los palés completos.');
+        }
         foreach ($held as $entry) {
             if (GuidedPicking::holdsReservation($entry->id)) {
                 $this->invalid('Concilia la preparación guiada antes de sustituir la matrícula reservada.');
