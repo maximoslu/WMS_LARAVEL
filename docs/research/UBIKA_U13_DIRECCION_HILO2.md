@@ -33,3 +33,9 @@ En Chrome, datos ficticios de septiembre a noviembre. 9.420 unidades recibidas, 
 - GitHub `main` y Forge coincidían en `997556d` y [86145444](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86145444). Las dos tareas figuran como candidatas de laboratorio.
 
 DEC-001. Desde CASA, cotejar carpeta, rama local, remotos y Forge, conservando pendientes. DEC-002. Recuperar la candidata U13 en worktree independiente y revisar el delta con Hilo 3. DEC-003. Reutilizar la aceptación de Atlas y los ensayos acreditados. Contrastar fuentes de costes y conciliación con Dirección antes de atribuir rentabilidad. Mantener la homologación fiscal y la calibración U13.3–U13.6 en sus expedientes.
+
+## Continuación económica sobre el quinto corte
+
+La demanda pendiente reutiliza `MerchandiseRequestFulfillmentService::summary()` e incluye pedidos parcialmente servidos. La previsión usa salidas exactas vigentes en el histórico, resta una vez las reservas del artículo y muestra la demanda cubierta y descubierta. La reposición orientativa se calcula con el consumo de referencia, el plazo supuesto y el stock de seguridad introducido. Con confianza insuficiente se muestra la limitación sin proponer una cantidad.
+
+El valor de mercancía de clientes y el capital propio de MAXIMO se informan por separado. Ambos requieren fuentes acreditadas. La capacidad y los escenarios del Hilo 5 conservan su propio contrato. Para presupuestar el coste de servir, la base de un escenario debe incluir período, cliente, nave, actividad, tiempo observado o supuesto, tarifa de recurso aprobada y criterio de reparto. Estas hipótesis no alimentan ingresos contables, costes reales ni márgenes. [Contrato económico y evidencias](UBIKA_U09_FACTURACION_HILO2.md).

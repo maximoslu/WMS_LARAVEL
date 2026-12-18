@@ -1,6 +1,12 @@
 # Registro de sesiones — WMS_LARAVEL
 
 
+## 18/12/2026 · Cierre económico U09, U13.1–U13.2 y U15.1 · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-cierre-economico-hilo2`, código `5d07a8f2dc846b85ea90e74eb0350ab734f192b8` sobre el quinto corte `0bce6d8`. Cargo de embalaje solo con tarifa explícita y entrega acreditada. Intercambio neutral y conciliación con PDF externo. Retorno físico sin nuevo cargo automático de recepción, abono trazable y previsión con demanda parcialmente servida. Atlas conserva 34 operaciones, 30 días y 139,49 €. Main `997556d` y Forge `86145444` cotejados directamente. El emisor fiscal efectivo y las fuentes de costes y valoración requieren acreditación. Desde CASA, recuperar solo la rama económica en worktree independiente, conservar pendientes y coordinar el cruce con Hilo 3. [Informe y contrato](docs/research/UBIKA_U09_FACTURACION_HILO2.md).
+
+
+
 ## 18/12/2026 · U13.1–U13.2 · Cuadro de mando de Dirección · Hilo 2
 
 Administración / TRABAJO. Candidata `codex/ubika-u13-direccion-hilo2`, código `55cdfab83403ff7db28ace009e00e434627bd61a` sobre el cuarto corte definitivo `608c691`, con U09 `7679c6b`. Actividad, productividad, plazos, ocupación registrada, mermas documentadas y previsión por artículo. Los importes de U09 se consultan por cliente y período con detalle. Costes, rentabilidad, ingresos contables y valor de mercancía carecen de fuente acreditada. Foco final SQLite 15/210 y MySQL 6/94, Chrome 1440/390, Vite 85 y Pint conformes. La suite general previa tuvo una omisión prevista y un fallo del fixture de Delivery corregido y repetido en la base definitiva. Atlas se conserva según la evidencia previa. U13.3–U13.6 y acreditación de capacidad corresponden al Hilo 5. Main y Forge se cotejaron en `997556d` y `86145444`. Desde CASA, recuperar la rama publicada en worktree independiente y coordinar con Hilo 3 el cruce del delta. [Pruebas, capturas y relevo](docs/research/UBIKA_U13_DIRECCION_HILO2.md).
