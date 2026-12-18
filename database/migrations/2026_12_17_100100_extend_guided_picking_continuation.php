@@ -58,6 +58,14 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MySQL can use the order lookup index to support the original foreign key.
+        if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)
+            && ! Schema::hasIndex('guided_pickings', ['merchandise_request_id'])) {
+            Schema::table('guided_pickings', function (Blueprint $table): void {
+                $table->index('merchandise_request_id', 'guided_pickings_merchandise_request_id_foreign');
+            });
+        }
+
         Schema::dropIfExists('guided_picking_shortages');
         Schema::table('guided_pickings', function (Blueprint $table): void {
             $table->dropConstrainedForeignId('continued_from_id');

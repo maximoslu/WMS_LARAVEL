@@ -7891,3 +7891,8 @@ Administración / TRABAJO. Rama aislada `codex/ubika-integracion-u05-u10-corte3-
 ## 18/12/2026 06:40 Madrid · U09 · Ajustes, portal y conciliación · Hilo 2
 
 Administración / TRABAJO. Candidata `codex/ubika-u09-facturacion-hilo2` desde `91c6955`. Atlas 34/30/139,49 € en ambos motores. Tareas de extras en el motor operativo, corrección auditada, liquidación consolidada, CSV, simulador, estimador y PDF externo conciliado y compartido. Código `6571e75`, vistas `5c867b8`. Laravel 1.269/11.402 con una omisión prevista, foco 4/134 por motor, carrera MySQL 1/5, Chrome, Vite 82, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Sin integración en main, despliegue ni emisión fiscal. Sigue pendiente acreditar el emisor externo de MAXIMO. DEC-001/002/003. Desde CASA, recuperar la rama en worktree limpio y cotejar el delta desde `91c6955`.
+
+
+## 18/12/2026 · Cuarto corte Ubika · Hilo 3
+
+Administración / TRABAJO. Rama aislada `codex/ubika-integracion-u05-u12-corte4-hilo3` desde `b8a2384`. U09 `7679c6b`, portal U08 `0313156` con U10 `1059bd7` como ancestro, U11 `1bdeca3`, U12 `614d5e1` y perfil logístico `8b55c55`. Regresión de siete perfiles y autorización Delivery 12/236 por motor. MySQL 90 a 120, reversión a 90 y reaplicación a 120 con 959 unidades, 77 reservadas, cero movimientos y once tablas históricas preservadas. Dos correcciones en reversión para sostener claves foráneas. Main `5f85a0a` y Forge `85939083` cotejados en lectura. Maestro 29 cerradas, 32 de laboratorio, 11 parciales, 19 pendientes y 72 integradas contando tramos parciales. Respaldo suspendido. [Expediente, capturas y pasos de recuperación](docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md).

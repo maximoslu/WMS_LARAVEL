@@ -14,6 +14,8 @@ use App\Models\ReturnCase;
 use App\Models\Role;
 use App\Models\StockInventorySession;
 use App\Models\User;
+use App\Models\Warehouse;
+use App\Models\WarehousePlanRevision;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\Returns\ReturnWorkflow;
@@ -78,8 +80,8 @@ function packDemoPicking(GuidedPickingRun $run, User $operator, User $admin, arr
 $root = dirname(__DIR__, 2);
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || is_file($root.'/.env')
     || getenv('WMS_PICKING_LABORATORY') !== 'true' || getenv('WMS_PUTAWAY_LABORATORY') !== 'true'
-    || getenv('WMS_INTEGRATIONS_LAB_ENABLED') !== 'true' || getenv('DB_CONNECTION') !== 'mysql' || getenv('DB_HOST') !== '127.0.0.1' || getenv('DB_PORT') !== '33708'
-    || getenv('DB_DATABASE') !== 'wms_joint3_demo' || getenv('DB_URL') || getenv('DB_SOCKET')) {
+    || getenv('WMS_INTEGRATIONS_LAB_ENABLED') !== 'true' || getenv('DB_CONNECTION') !== 'mysql' || getenv('DB_HOST') !== '127.0.0.1' || ! in_array(getenv('DB_PORT').'/'.getenv('DB_DATABASE'), ['33708/wms_joint3_demo', '33709/wms_joint4_demo'], true)
+    || getenv('DB_URL') || getenv('DB_SOCKET')) {
     throw new RuntimeException('Este ejemplo exige el laboratorio MySQL desechable del Hilo 3.');
 }
 
@@ -198,6 +200,10 @@ $customer = User::query()->where('email', 'cliente@conjunto-wms.test')->sole();
 $run = GuidedPickingRun::query()->whereNull('continued_from_id')
     ->whereHas('order', fn ($query) => $query->where('client_id', $customer->client_id))->sole();
 $jobs = DB::table('packing_jobs')->where('client_id', $customer->client_id)->orderBy('id')->get();
+if (getenv('DB_PORT') === '33709' && ! WarehousePlanRevision::query()->exists()) {
+    $actor = User::query()->where('email', 'admin@conjunto-wms.test')->sole();
+    JointCutDemo::createWarehousePlan($actor, Warehouse::query()->findOrFail($run->task->warehouse_id));
+}
 $atlas = Client::query()->where('name', 'Atlas 3PL · Laboratorio')->sole();
 $manifests = DispatchManifest::query()->orderBy('id')->get();
 

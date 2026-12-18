@@ -657,3 +657,8 @@ Administración / TRABAJO. Candidata `codex/ubika-u09-facturacion-hilo2` desde `
 ## 18/12/2026 · U12 · Hilo 5
 
 Planos versionados y escenarios independientes sobre 91c6955. Datos de stock y capacidades existentes. Chrome coteja la ficha A-03-01 con Stock. Laravel 1.270/11.340 con una omisión prevista y foco 6/80 en ambos motores. Cruce con b8a2384 SQLite 9/89, MySQL 6/80, Vite 85. Próxima acción en CASA: ensayar una nave medida con Almacén y cotejar el delta sobre b8a2384. Sin integración ni despliegue. [Informe](../../docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+
+
+## 18/12/2026 · Cuarto corte U05–U12 · Administración / TRABAJO · Hilo 3
+
+Rama `codex/ubika-integracion-u05-u12-corte4-hilo3` desde `b8a2384`. Portal con comprador y tienda, U09 ampliada, conectores U10 simulados, U11 oleadas/reposición, U12 almacén visual y primer perfil central compatible de Hilo 6. Dos columnas nulas conservan el circuito histórico. Foco de siete perfiles y Delivery 12/236 por motor y actualización/reversión MySQL 90 ↔ 120. Desde CASA, aplicar DEC-001/002/003 y recuperar en worktree independiente el SHA verificado de la rama. Mantener el respaldo U00 como condición de producción. [Expediente y plan de activación](../../docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md).

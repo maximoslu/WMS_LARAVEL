@@ -44,6 +44,14 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MySQL can replace the implicit foreign-key index with the composite unique index.
+        if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)
+            && ! Schema::hasIndex('integration_connections', ['client_id'])) {
+            Schema::table('integration_connections', function (Blueprint $table): void {
+                $table->index('client_id', 'integration_connections_client_id_foreign');
+            });
+        }
+
         Schema::dropIfExists('integration_changes');
         Schema::dropIfExists('integration_shop_variants');
         Schema::table('integration_connections', function (Blueprint $table): void {

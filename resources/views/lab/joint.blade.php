@@ -10,6 +10,7 @@
             @foreach ([
                 'Recepción' => 'goods-receipts.index',
                 'Stock' => 'stock.index',
+                'Almacén visual' => 'warehouse-visual.index',
                 'Ubicaciones' => 'locations.index',
                 'Preparación' => 'picking.index',
                 'Packing' => 'packing.index',
