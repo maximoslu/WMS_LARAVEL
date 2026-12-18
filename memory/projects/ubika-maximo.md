@@ -689,3 +689,7 @@ Simulación de capacidad y recursos sobre b8a2384. Hilo 2 U13.1–2 y Hilo 6 per
 ## 18/12/2026 · Quinto corte U00–U14 · Hilo 3
 
 Rama `codex/ubika-integracion-u00-u14-corte5-hilo3` sobre `608c691`, incorpora U11, U13.1–6 y U14. SQLite 1.334/12.855, foco 33/859 por motor, MySQL 90→126→90→126 y siete perfiles históricos preservados. Main `997556d` / Forge `86145444` cotejados. Avance formal 29/91; 44 de laboratorio, 13 parciales, cinco pendientes y 86 integradas. Desde CASA recuperar rama/SHA verificado con DEC-001/002/003 y validar los tramos U15 aplicables. Ventana U00 pendiente. [Expediente y plan](../../docs/research/UBIKA_CORTE5_PUBLICACION.md).
+
+## 18/12/2026 · U15 operativa y piloto
+
+Administración / TRABAJO. Hilo 5 sobre quinto corte `0bce6d86e1946e6de5775f3e0cc43893ec62a526`. Laboratorio NIMBO y DELTA validado en MySQL 8.4.13; foco 73/1.757, conciliación 1/43 y carrera de devoluciones 3/17. NIMBO 141 físicas, 10 reservadas, 12 bloqueadas y 2 retenidas. Chrome coteja plano 2D/3D y Stock, retorno y escenario. U15.1 conserva pendiente la aceptación física con clientes y naves reales. U15.4 tiene matriz y procedimiento preparados, con extensión real pendiente. Quinto corte rechaza 3+3 en cross-docking; dos entradas de devolución figuran como fuentes en el cruce U07/U09. Hilos 1 y 2 informados. Suite general de la rama en curso. [Informe vivo](../../docs/research/UBIKA_U15_OPERATIVA_HILO5.md).
