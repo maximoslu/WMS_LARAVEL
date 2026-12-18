@@ -68,8 +68,22 @@ return [
         ],
     ],
 
-    // U09/U10: módulos con enabled, label, route y una autorización comprobada en servidor.
-    'portal_extensions' => [],
+    'portal_extensions' => [
+        'billing' => [
+            'enabled_config' => 'wms.client_billing_enabled',
+            'label' => 'Facturación y estimador',
+            'route' => 'client-portal.billing.index',
+            'ability' => 'client-portal.billing',
+            'icon' => 'operations',
+        ],
+        'integrations' => [
+            'enabled' => (bool) env('WMS_PORTAL_INTEGRATIONS_ENABLED', false),
+            'label' => 'Tiendas e integraciones',
+            'route' => 'client-portal.integrations.index',
+            'ability' => 'client-portal.integrations',
+            'icon' => 'clients',
+        ],
+    ],
 
     'navigation_sections' => [
         [

@@ -134,3 +134,7 @@ En curso. U09 reserva ClientBilling para liquidaciones, facturas, documentos y e
 > DEC-001. Identifica equipo y Git común, revisa relevo, remoto, pendientes, SHA, GitHub y Forge, conserva cambios ajenos y comprueba el laboratorio.
 >
 > DEC-002. Versiona el informe vivo y sus avances, preserva el trabajo ajeno, actualiza resumen y memoria y publica puntos seguros con las pruebas que correspondan. Mantén fuera de main y Forge esta rama. Retoma desde el último SHA probado y evita reproducir contratos ausentes.
+
+## 18/12/2026 06:19 Madrid · Navegación y permisos U08.6
+
+Se prepara el catálogo de extensiones para el titular y el delegado. El equipo solo puede asignar permisos de módulos habilitados y con ruta instalada. La navegación del delegado respeta permisos explícitos. El primer foco Laravel SQLite y MySQL aislado 7/148 por motor, Vite 81, Pint y diff. El foco SQLite tras adaptar la bandera de U09 también 7/148. U09 publicó el contrato de consulta b74e77c, ruta client-portal.billing.index, gate client-portal.billing y WMS_CLIENT_BILLING_ENABLED apagada por omisión. U10 adelantó BuyerOperationAccess por operación y permisos order.read / returns.request. Primera acción DEC-001 y DEC-002. Esperar las referencias funcionales publicadas, incorporar únicamente en worktree de U08 y comprobar exposiciones y retornos. Borrador de comprador sin ruta pública y sin publicar mientras se verifica el contrato.

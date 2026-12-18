@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ClientPortalExtensions;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -14,6 +15,11 @@ final class RestrictPortalDelegates
         'reports' => 'Informes',
         'returns' => 'Consulta de devoluciones',
     ];
+
+    public static function actions(): array
+    {
+        return self::ACTIONS + ClientPortalExtensions::delegatedActions();
+    }
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -33,8 +39,9 @@ final class RestrictPortalDelegates
         }
 
         $name = $request->route()?->getName() ?? '';
+        $actions = self::actions();
         foreach ($actor->portal_permissions as $action) {
-            if (array_key_exists($action, self::ACTIONS) && Str::startsWith($name, "client-portal.$action.")) {
+            if (array_key_exists($action, $actions) && Str::startsWith($name, "client-portal.$action.")) {
                 return $next($request);
             }
         }
