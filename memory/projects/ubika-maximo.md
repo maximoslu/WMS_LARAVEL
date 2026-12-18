@@ -638,4 +638,4 @@ La rama `codex/ubika-integracion-u05-u10-corte3-hilo3` consolida picking, invent
 
 ## 18/12/2026 · U13.3–U13.6 · Hilo 5
 
-Simulación de capacidad y recursos sobre b8a2384. Hilo 2 U13.1–2 y Hilo 6 perfil 8b55c555. Comparación y escenario 2D/3D por nave, ocupación WMS, contrastes observados y rutas declaradas independientes de la distancia de plano. Caso 200 palés y pico 310, Norte 272 y Sur 96 condicionadas. Foco 7/67 en SQLite y MySQL. Siguiente acción en CASA: verificar una nave medida con Almacén y calibrar con jornada operativa. [Informe](../../docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
+Simulación de capacidad y recursos sobre b8a2384. Hilo 2 U13.1–2 y Hilo 6 perfil 8b55c555. Comparación y escenario 2D/3D por nave, ocupación WMS, contrastes observados y rutas declaradas independientes de la distancia de plano. Caso 200 palés y pico 310, Norte 272 y Sur 96 condicionadas. Foco 7/70 en SQLite y MySQL. Siguiente acción en CASA: verificar una nave medida con Almacén y calibrar con jornada operativa. [Informe](../../docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).

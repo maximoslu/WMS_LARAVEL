@@ -33,6 +33,7 @@
                             <option value="{{ $client->id }}" @selected(old('client_id') == $client->id)>{{ $client->name }}</option>
                         @endforeach
                     </select></label>
+                    <label>Buscar SKU exacto <input id="cp-sku" type="search" maxlength="100" placeholder="En el cliente seleccionado"></label>
                     <label>Artículo WMS <select name="item_id" id="cp-item" data-selected="{{ old('item_id') }}"><option value="">Sin artículo</option></select></label>
                     <label>Modo del escenario <select name="mode">
                         <option value="pallets" @selected(old('mode') !== 'units')>Palés completos</option>

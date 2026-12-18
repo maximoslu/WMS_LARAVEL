@@ -2,7 +2,7 @@
 
 ## 18/12/2026 · U13.3–U13.6 · Simulación de capacidad · HILO 5
 
-Administración / TRABAJO. Candidata sobre b8a2384, perfil transversal de Hilo 6 8b55c555 y contrato WarehouseCapacity comunicado a Hilo 2. Comparación de Norte y Sur con 200 palés, pico de 310, capacidad condicionada 272/96 y alternativa con 256. Chrome 2D/3D, foco SQLite/MySQL 7/67 y Vite 85. Pendientes calibración y aceptación operativa. [Informe y capturas](docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
+Administración / TRABAJO. Candidata sobre b8a2384, perfil transversal de Hilo 6 8b55c555 y contrato WarehouseCapacity comunicado a Hilo 2. Comparación de Norte y Sur con 200 palés, pico de 310, capacidad condicionada 272/96 y alternativa con 256. Chrome 2D/3D, foco SQLite/MySQL 7/70 y Vite 85. Pendientes calibración y aceptación operativa. [Informe y capturas](docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
 ## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
 
 Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).

@@ -150,7 +150,9 @@ final class CapacityPlanningTest extends TestCase
         $this->location($warehouse, 250);
         $actor = $this->user(Role::SUPERADMIN);
         $input = $this->payload([$warehouse->id]) + ['client_id' => $client->id, 'item_id' => $item->id];
-        $this->actingAs($actor)->postJson(route('capacity-planning.store'), $input)
+        $this->actingAs($actor)->getJson(route('capacity-planning.items', [$client, 'sku' => $item->sku]))
+            ->assertOk()->assertJsonPath('items.0.mode', 'units')->assertJsonPath('items.0.units_per_pallet', 27);
+        $this->postJson(route('capacity-planning.store'), $input)
             ->assertUnprocessable()->assertJsonValidationErrors('mode');
         $this->post(route('capacity-planning.store'), array_replace($input, ['mode' => 'units']))
             ->assertSessionHasNoErrors();

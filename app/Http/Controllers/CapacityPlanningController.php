@@ -45,9 +45,21 @@ final class CapacityPlanningController extends Controller
         $owner = $this->clients($this->actor($request))->findOrFail($client);
         $filter = $request->validate(['sku' => 'nullable|string|max:100']);
 
-        return Item::query()->where('client_id', $owner->id)->where('active', true)
+        $items = Item::query()->where('client_id', $owner->id)->where('active', true)
             ->when(filled($filter['sku'] ?? null), fn (Builder $query) => $query->where('sku', $filter['sku']))
-            ->orderBy('sku')->limit(100)->get(['id', 'sku', 'description'])->all();
+            ->orderBy('sku')->limit(100)->get();
+
+        return [
+            'client_mode' => $this->profiles->resolve($owner)['merchandise']['mode'],
+            'items' => $items->map(function (Item $item) use ($owner): array {
+                $profile = $this->profiles->resolve($owner, $item)['merchandise'];
+
+                return $item->only(['id', 'sku', 'description']) + [
+                    'mode' => $profile['mode'],
+                    'units_per_pallet' => $profile['units_per_pallet'],
+                ];
+            }),
+        ];
     }
 
     public function store(Request $request, WarehouseCapacity $capacity, CapacityProjection $engine, ObservedOperations $history): RedirectResponse

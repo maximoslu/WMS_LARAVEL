@@ -11,23 +11,49 @@ if (results) initMap();
 function initProfile() {
     const client = byId('client');
     const item = byId('item');
+    const sku = byId('sku');
+    const fields = form.querySelector('form').elements;
+    const status = byId('profile-status');
+    const initialHelp = status.textContent;
     let counter = 0;
+    let profile = null;
+
+    function applyProfile() {
+        if (!profile) return;
+        const entry = profile.items.find(({ id }) => String(id) === item.value);
+        const mode = entry?.mode ?? profile.client_mode;
+        if (mode === 'pallets' || mode === 'units') fields.mode.value = mode;
+        if (entry?.units_per_pallet > 0) fields.units_per_pallet.value = entry.units_per_pallet;
+    }
+
     async function readItems(selected) {
         const request = ++counter;
+        profile = null;
+        status.textContent = initialHelp;
         item.replaceChildren(new Option('Sin artículo', ''));
+        sku.disabled = !client.value;
         if (!client.value) return;
+        const url = new URL(form.dataset.itemsUrl + '/clientes/' + client.value + '/articulos');
+        if (sku.value.trim()) url.searchParams.set('sku', sku.value.trim());
         try {
-            const response = await fetch(form.dataset.itemsUrl + '/clientes/' + client.value + '/articulos', { headers: { Accept: 'application/json' } });
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error();
-            const options = await response.json();
+            const data = await response.json();
             if (request !== counter) return;
-            item.append(...options.map(({ id, sku, description }) => new Option(sku + ' · ' + (description ?? ''), id)));
-            if (selected) item.value = selected;
+            profile = data;
+            item.append(...data.items.map(({ id, sku, description }) => new Option(sku + ' · ' + (description ?? ''), id)));
+            if (selected && data.items.some(({ id }) => String(id) === selected)) item.value = selected;
+            if (sku.value.trim() && data.items.length === 1) item.value = String(data.items[0].id);
+            if (sku.value.trim() && !data.items.length) status.textContent = 'No se encontró ese SKU en el cliente seleccionado.';
+            applyProfile();
         } catch {
-            if (request === counter) byId('profile-status').textContent = 'No se pudieron consultar los artículos de ese cliente.';
+            if (request === counter) status.textContent = 'No se pudieron consultar los artículos de ese cliente.';
         }
     }
-    client.addEventListener('change', () => readItems());
+    client.addEventListener('change', () => { sku.value = ''; readItems(); });
+    sku.addEventListener('change', () => readItems(item.value));
+    sku.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); readItems(item.value); } });
+    item.addEventListener('change', applyProfile);
     readItems(item.dataset.selected);
 }
 
