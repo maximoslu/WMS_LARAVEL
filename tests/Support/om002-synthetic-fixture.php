@@ -26,7 +26,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Tests\Support\StockReconciliation;
 
 $root = dirname(__DIR__, 2);
 $action = $argv[1] ?? '';
@@ -37,12 +36,10 @@ $localOrigin = $schema === 'wms_om002_hilo4'
 $offlineOrigin = $offline && getenv('DB_HOST') === 'localhost'
     && getenv('DB_SOCKET') === '/om008-seed/mysql.sock' && getenv('LARAVEL_STORAGE_PATH') === '/om008-source-storage';
 $seed = $action === 'seed' && ($localOrigin || $offlineOrigin);
-$restoredSocket = getenv('DB_HOST') === 'localhost' && getenv('DB_SOCKET') === '/om002-socket/mysql.sock'
+$restore = $action === 'verify' && getenv('DB_HOST') === 'localhost' && getenv('DB_SOCKET') === '/om002-socket/mysql.sock'
     && getenv('LARAVEL_STORAGE_PATH') === '/om002-storage';
-$restore = $action === 'verify' && $restoredSocket;
-$capture = $action === 'capture-stock' && $offline && ($offlineOrigin || $restoredSocket);
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_CONNECTION') !== 'mysql'
-    || ! in_array($schema, ['wms_om002_hilo4', 'wms_om008_hilo4'], true) || getenv('DB_URL') || (! $seed && ! $restore && ! $capture)
+    || ! in_array($schema, ['wms_om002_hilo4', 'wms_om008_hilo4'], true) || getenv('DB_URL') || (! $seed && ! $restore)
     || is_file($root.'/.env') || is_file($root.'/bootstrap/cache/config.php')) {
     fwrite(STDERR, "Se requiere un laboratorio sintético autorizado.\n");
     exit(2);
@@ -225,17 +222,4 @@ function verifyRecovery(): void
     ], JSON_THROW_ON_ERROR).PHP_EOL;
 }
 
-if ($capture) {
-    $snapshot = '/om008-reconciliation/'.($offlineOrigin ? 'stock-reconciliation.ndjson' : 'after.ndjson');
-    $output = fopen($snapshot, 'xb');
-    requireLab($output !== false, 'El destino de la conciliación no está vacío o no es accesible');
-    try {
-        StockReconciliation::capture(DB::connection()->getPdo(), 'expanded', $output);
-    } finally {
-        fclose($output);
-    }
-} elseif ($seed) {
-    sourceFixture();
-} else {
-    verifyRecovery();
-}
+$action === 'seed' ? sourceFixture() : verifyRecovery();

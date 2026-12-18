@@ -230,7 +230,7 @@ try {
     $archiveMembers = @('database.sql','manifest.json')
     $stockHash = $null
     if ($WithStockReconciliation) {
-        Invoke-LabOfflinePhp -Socket $sourceSocket -Volume $sourceVolume -Mount '/om008-seed' -Storage $sourceStorage -InsideStorage '/om008-source-storage' -ReconciliationDirectory $stage -Arguments @($support,'capture-stock') | Out-Null
+        Invoke-LabOfflinePhp -Socket $sourceSocket -Volume $sourceVolume -Mount '/om008-seed' -Storage $sourceStorage -InsideStorage '/om008-source-storage' -ReconciliationDirectory $stage -Arguments @($comparator,'capture',"/om008-reconciliation/$stockFile",'expanded') | Out-Null
         $stockHash = (Get-FileHash -LiteralPath (Join-Path $stage $stockFile)).Hash
         $archiveMembers += $stockFile
     }
@@ -328,7 +328,7 @@ try {
             Socket=$targetSocket; Volume=$socketVolume; Mount='/om002-socket'
             Storage=$restored; InsideStorage='/om002-storage'; ReconciliationDirectory=$comparison
         }
-        Invoke-LabOfflinePhp @reconcile -Arguments @($support,'capture-stock') | Out-Null
+        Invoke-LabOfflinePhp @reconcile -Arguments @($comparator,'capture','/om008-reconciliation/after.ndjson','expanded') | Out-Null
         Invoke-LabOfflinePhp @reconcile -Arguments @($comparator,'compare','/om008-reconciliation/before.ndjson','/om008-reconciliation/after.ndjson') |
             Set-Content (Join-Path $comparison 'summary.json')
         $stockVerified = $true

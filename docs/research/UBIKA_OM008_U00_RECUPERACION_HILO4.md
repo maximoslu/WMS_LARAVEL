@@ -6,14 +6,14 @@
 
 Se reutiliza el arnés de OM-002. El perfil OM-008 debe restaurar el árbol actual de migraciones, SQL y ambos discos de un origen generado dentro del laboratorio. El exportador sólo dispondrá de la clave pública. MySQL y el verificador se ejecutarán sin red, con sockets propios. El puerto 33814 está reservado y libre. Manifiesto privado con SHA de código, SQL, filas, archivos y resumen; al expediente se trasladan sólo resultados agregados.
 
-**Interfaz con Hilo 1.** El perfil usa el esquema `wms_om008_hilo4` y los sockets `/om008-seed/mysql.sock` para el origen y `/om002-socket/mysql.sock` para el destino, en contenedores sin red ni publicación de puertos. Hilo 4 llama a `StockReconciliation::capture` en modo `expanded` usando el PDO ya confinado por el fixture. La CLI de Hilo 1 ejecuta `compare`; su captura por loopback queda intacta. Con `-WithStockReconciliation`, se cifra el NDJSON de origen junto al SQL y a los documentos, se verifica su SHA-256, se vuelve a capturar en el destino y se exige salida 0 del comparador. El detalle se conserva dentro del recinto. El arnés aplica además hash de filas completas, comparación del inventario de esquema y descargas con los permisos del WMS.
+**Interfaz con Hilo 1.** El perfil usa el esquema `wms_om008_hilo4` y los sockets `/om008-seed/mysql.sock` para el origen y `/om002-socket/mysql.sock` para el destino, en contenedores sin red ni publicación de puertos. La CLI de Hilo 1 ejecuta `capture … expanded` y `compare`. Con `-WithStockReconciliation`, se cifra el NDJSON de origen junto al SQL y a los documentos, se verifica su SHA-256, se vuelve a capturar en el destino y se exige salida 0 del comparador. El detalle se conserva dentro del recinto. El arnés aplica además hash de filas completas, comparación del inventario de esquema y descargas con los permisos del WMS.
 
 ```powershell
 pwsh -NoLogo -NoProfile -File tests/Support/Invoke-Om002SyntheticRecovery.ps1 -Round OM008
 pwsh -NoLogo -NoProfile -File tests/Support/Invoke-Om002SyntheticRecovery.ps1 -Round OM008 -WithStockReconciliation
 ```
 
-La segunda ejecución requiere los tres ficheros de soporte publicados por [Hilo 1 en `622109f`](https://github.com/maximoslu/WMS_LARAVEL/commit/622109fec46154dc554f2bd4284e4b924ccd97d2). Maestro los integra desde la rama de su propietario. El perfil OM-002 conserva su entrada original.
+La segunda ejecución requiere los tres ficheros de soporte publicados por [Hilo 1 en `fcf0ed7`](https://github.com/maximoslu/WMS_LARAVEL/commit/fcf0ed7a95b2111e6366f7fa5f10e6c7378cd527). Maestro los integra desde la rama de su propietario. El perfil OM-002 conserva su entrada original.
 
 ### Resultado
 
@@ -33,6 +33,8 @@ La segunda ejecución requiere los tres ficheros de soporte publicados por [Hilo
 **48,07 s** desde el inicio de captura hasta la validación. SQL 276.778 bytes, documentos 2.712 bytes, tar 305.152 bytes, cifrado 35.003 bytes. Artefactos locales 1.399.139 bytes y MySQL destino 239.022.080 bytes asignados, incluidos archivos internos. Son medidas de la muestra ficticia y no estiman cuota o tiempos reales. Los contenedores propios quedaron detenidos. El NDJSON, las identidades y el resto de artefactos quedan sólo en el recinto local.
 
 El primer ensayo encontró un tercer cliente aleatorio creado por la fábrica de proveedores. Se vinculó cada proveedor a su titular y se añadió el control de composición al preparar y verificar el conjunto. El ensayo repetido y el recorrido combinado pasaron. El cambio es exclusivo del laboratorio; no se modificaron aplicación, dependencias ni migraciones.
+
+El recorrido combinado usó inicialmente la clase de captura de Hilo 1 por el PDO limitado del fixture. Tras publicarse `fcf0ed7`, se repitieron sólo las dos capturas y la comparación con la CLI definitiva y los mismos contenedores. Ambas capturas fueron idénticas byte por byte a las del recorrido cifrado, con salida 0 y resumen `{}`. Se eliminaron del worktree las copias temporales del comparador y volvieron a detenerse los servicios propios.
 
 ## Auditoría defensiva inicial
 
