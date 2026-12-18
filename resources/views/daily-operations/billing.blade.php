@@ -35,6 +35,7 @@
                 @if ($period['closed'])
                     <a class="bill-button" href="{{ route('logistics-billing.export', ['client_id' => $client->id, 'month' => $month]) }}">Exportar CSV</a>
                     <a class="bill-button" href="{{ route('logistics-billing.exchange', ['client_id' => $client->id, 'month' => $month]) }}">Descargar intercambio JSON</a>
+                    <a class="bill-button" href="{{ route('logistics-billing.exchange.status', ['client_id' => $client->id, 'month' => $month]) }}">Descargar estado de conciliación</a>
                 @else
                     <form action="{{ route('logistics-billing.refresh') }}" method="post">
                         @csrf

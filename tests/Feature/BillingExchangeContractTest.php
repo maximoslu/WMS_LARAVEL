@@ -145,6 +145,81 @@ final class BillingExchangeContractTest extends TestCase
         $this->assertSame(1000, $this->billing->preview($client, '2026-11-01')['total']);
     }
 
+    public function test_later_payment_files_reconcile_once_and_leave_the_original_invoice_replayable(): void
+    {
+        $this->withoutVite();
+        $client = Client::factory()->create();
+        $anotherClient = Client::factory()->create();
+        $anotherAdmin = User::factory()->for($anotherClient)->withRole($this->admin->role)->create();
+        $warehouseUser = User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())->create();
+        $scope = ['client_id' => $client->id, 'month' => '2026-11'];
+        $statusUrl = route('logistics-billing.exchange.status', $scope);
+        $paymentUrl = route('logistics-billing.exchange.payment');
+        $billingUrl = route('logistics-billing.index', $scope);
+        $this->settle($client, '2026-11-01');
+        $this->actingAs($this->admin);
+        $state = fn () => json_decode($this->get($statusUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->streamedContent(), true, flags: JSON_THROW_ON_ERROR);
+        $initial = $state();
+        $this->assertSame('maximo.billing-reconciliation-status.v1', $initial['format']);
+        $this->assertSame('pending', $initial['state']);
+        $this->assertNull($initial['document']);
+        $invoice = ['paid_cents' => 100] + $this->response($this->export($scope), 'OM005-COBRO');
+        $this->upload($scope, $invoice)->assertRedirect();
+        $registered = $state();
+        $this->assertSame('reconciled', $registered['state']);
+        $this->assertSame(100, $registered['document']['paid_cents']);
+        $this->assertNull($registered['document']['payment_revision']);
+        $this->get($billingUrl)->assertOk()->assertSee($statusUrl)->assertSee($paymentUrl);
+
+        $payment = [
+            'format' => $registered['payment_format'], 'exchange_id' => $registered['exchange_id'], 'currency' => 'EUR',
+            'document_id' => $registered['document']['document_id'], 'operation_id' => (string) Str::uuid(),
+            'previous_operation_id' => null, 'expected_paid_cents' => 100, 'paid_cents' => 600,
+            'observed_on' => '2027-01-03', 'reference' => 'Apunte ficticio 01',
+        ];
+        $upload = fn (array $data) => $this->withHeader('Accept', 'application/json')->post($paymentUrl, $scope + [
+            'response' => UploadedFile::fake()->createWithContent('cobro.json', json_encode($data, JSON_THROW_ON_ERROR)),
+        ]);
+        $this->actingAs($warehouseUser)->get($statusUrl)->assertForbidden();
+        $upload($payment)->assertForbidden();
+        $this->actingAs($anotherAdmin)->get($statusUrl)->assertNotFound();
+        $upload($payment)->assertNotFound();
+
+        $this->actingAs($this->admin);
+        $upload(['exchange_id' => str_repeat('a', 64)] + $payment)->assertUnprocessable()->assertJsonValidationErrors('exchange_id');
+        $upload(['document_id' => (string) Str::uuid()] + $payment)->assertNotFound();
+        $upload(['paid_cents' => '600'] + $payment)->assertUnprocessable()->assertJsonValidationErrors('paid_cents');
+        $upload(['paid_cents' => 1211] + $payment)->assertUnprocessable()->assertJsonValidationErrors('paid_cents');
+        $upload(['observed_on' => '2027-01-01'] + $payment)->assertUnprocessable()->assertJsonValidationErrors('observed_on');
+        $upload(['unmapped_field' => 123] + $payment)->assertUnprocessable()->assertJsonValidationErrors('response');
+        $this->assertSame(100, $state()['document']['paid_cents']);
+
+        $upload($payment)->assertRedirect($billingUrl);
+        $upload($payment)->assertRedirect($billingUrl);
+        $upload(['reference' => 'Identificador cambiado'] + $payment)->assertConflict();
+        $update = [
+            'operation_id' => (string) Str::uuid(), 'previous_operation_id' => $payment['operation_id'],
+            'expected_paid_cents' => 600, 'paid_cents' => 1200, 'reference' => 'Apunte ficticio 02',
+        ] + $payment;
+        $upload(['previous_operation_id' => null] + $update)->assertConflict();
+        $upload($update)->assertRedirect();
+        $upload($payment)->assertRedirect();
+        $this->upload($scope, $invoice)->assertRedirect();
+        $this->upload($scope, ['paid_cents' => 1200] + $invoice)->assertConflict();
+
+        $final = $state();
+        $this->assertSame($initial['exchange_id'], $final['exchange_id']);
+        $this->assertSame($update['operation_id'], $final['document']['payment_revision']);
+        $this->assertSame(1200, $final['document']['paid_cents']);
+        $this->assertSame(1210, $final['document']['total_cents']);
+        $this->assertSame(hash('sha256', self::PDF), $final['document']['pdf_sha256']);
+        $this->assertSame($registered['document']['document_id'], $final['document']['document_id']);
+        $this->assertDatabaseCount('billing_external_documents', 1);
+        $this->assertSame(2, AuditLog::query()->where('event', 'billing.external_payment_reconciled')->count());
+        $this->assertSame(1, AuditLog::query()->where('event', 'billing.external_reconciled')->count());
+        $this->assertDatabaseHas('billing_external_documents', ['paid_cents' => 1200, 'shared_at' => null]);
+    }
+
     private function settle(Client $client, string $month): array
     {
         $this->billing->addRate($client, $this->service, [

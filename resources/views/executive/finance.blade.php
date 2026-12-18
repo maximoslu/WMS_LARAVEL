@@ -39,4 +39,32 @@
         <p><a href="{{ $drill('billing') }}">Conciliar con períodos y documentos de U09</a></p>
     @endif
     <p class="exec-sub"><strong>Ingresos reales contabilizados, costes operativos y margen por cliente · No disponible.</strong> Falta una fuente contable acreditada para el ámbito. Las estimaciones se consultan aparte en <a href="{{ route('logistics-billing.index', array_filter(['client_id' => $scope->clientId, 'month' => $filters['to']])).'#simular-tarifa' }}">el simulador de U09</a>.</p>
+    <details @if($errors->get('costs*')) open @endif>
+        <summary>Validar fichero de coste de servir</summary>
+        @if ($scope->clientId !== null && $scope->warehouseId === null && $filters['from'] === $filters['to'])
+            @php
+                $template = [
+                    'format' => \App\Services\Executive\ExecutiveCostValidation::FORMAT,
+                    'client_id' => $scope->clientId, 'month' => $filters['from'], 'currency' => 'EUR',
+                    'source_reference' => '', 'allocation_basis' => '',
+                    'lines' => [['source_line' => '', 'activity' => '', 'cost_cents' => null]],
+                ];
+            @endphp
+            <p>Indica la referencia de la fuente, el criterio de reparto y los importes imputados al cliente en céntimos enteros. La comprobación no guarda el fichero ni acredita el coste.</p>
+            <form class="exec-filters" method="post" enctype="multipart/form-data" action="{{ route('executive.costs.validate') }}">
+                @csrf
+                <input type="hidden" name="client_id" value="{{ $scope->clientId }}">
+                <input type="hidden" name="from" value="{{ $filters['from'] }}">
+                <input type="hidden" name="to" value="{{ $filters['to'] }}">
+                <label>Fichero JSON <input type="file" name="costs" accept="application/json,.json" required></label>
+                <button>Validar costes declarados</button>
+            </form>
+            <details>
+                <summary>Ver estructura del fichero</summary>
+                <pre style="overflow:auto">{{ json_encode($template, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) }}</pre>
+            </details>
+        @else
+            <p>Selecciona un cliente, un único mes y todas las naves.</p>
+        @endif
+    </details>
 </section>

@@ -276,11 +276,24 @@ final class LogisticsBillingController extends Controller
     public function exchange(Request $request, BillingExchange $exchange): StreamedResponse
     {
         [$client, $month] = $this->selection($request);
-        $payload = $exchange->export($client, $month.'-01');
 
-        return response()->streamDownload(static function () use ($payload): void {
-            echo json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-        }, "intercambio-{$client->id}-{$month}.json", ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store']);
+        return $this->downloadExchange($exchange->export($client, $month.'-01'), "intercambio-{$client->id}-{$month}.json");
+    }
+
+    public function exchangeStatus(Request $request, BillingExchange $exchange): StreamedResponse
+    {
+        [$client, $month] = $this->selection($request);
+
+        return $this->downloadExchange($exchange->status($client, $month.'-01'), "conciliacion-{$client->id}-{$month}.json");
+    }
+
+    public function importPayment(Request $request, BillingExchange $exchange): RedirectResponse
+    {
+        [$client, $month] = $this->selection($request);
+        $request->validate(['response' => ['required', 'file', 'max:64']]);
+        $exchange->importPayment($client, $month.'-01', $request->file('response')->get(), $request->user());
+
+        return $this->backToPeriod($client, $month, 'Cobro acumulado del emisor conciliado.');
     }
 
     public function importExchange(Request $request, BillingExchange $exchange): RedirectResponse
@@ -293,6 +306,13 @@ final class LogisticsBillingController extends Controller
         $exchange->import($client, $month.'-01', $request->file('response')->get(), $request->file('pdf')->get(), $request->user());
 
         return $this->backToPeriod($client, $month, 'Respuesta externa conciliada.');
+    }
+
+    private function downloadExchange(array $payload, string $filename): StreamedResponse
+    {
+        return response()->streamDownload(static function () use ($payload): void {
+            echo json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        }, $filename, ['Content-Type' => 'application/json', 'Cache-Control' => 'private, no-store']);
     }
 
     public function export(Request $request): StreamedResponse

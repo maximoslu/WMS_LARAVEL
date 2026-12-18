@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\Role;
 use App\Models\Warehouse;
 use App\Services\DailyOperations\BillingAmounts;
+use App\Services\Executive\ExecutiveCostValidation;
 use App\Services\Executive\ExecutiveFinance;
 use App\Services\Executive\ExecutiveOperations;
 use App\Services\Executive\ExecutiveScope;
@@ -56,6 +57,21 @@ final class ExecutiveDashboardController extends Controller
             'data' => $data, 'finance' => $finance, 'previous' => $previous, 'previousOps' => $this->ops->movementTotals($previous),
             'previousFinance' => $this->money->report($previous), 'items' => $items, 'selected' => $selected, 'projection' => $projection,
             'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $this->detail($scope, $query, $finance),
+            'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function validateCosts(Request $request, ExecutiveCostValidation $validation)
+    {
+        [$scope, $filters, $clients] = $this->selection($request);
+        if ($scope->clientId === null || $scope->warehouseId !== null || $filters['from'] !== $filters['to']) {
+            throw ValidationException::withMessages(['costs' => 'Selecciona un cliente, un único mes y todas las naves.']);
+        }
+        $request->validate(['costs' => ['required', 'file', 'max:64']]);
+        $costs = $validation->inspect($scope, $request->file('costs')->get());
+
+        return response()->view('executive.cost-validation', [
+            'costs' => $costs, 'filters' => $filters, 'client' => $clients->firstWhere('id', $scope->clientId),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ])->header('Cache-Control', 'private, no-store');
     }

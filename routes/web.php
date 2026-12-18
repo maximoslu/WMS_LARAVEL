@@ -274,6 +274,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('direccion/indicadores')->name('executive.')->group(function (): void {
         Route::get('/', [ExecutiveDashboardController::class, 'index'])->name('index');
         Route::get('/exportar', [ExecutiveDashboardController::class, 'export'])->name('export');
+        Route::post('/costes/validar', [ExecutiveDashboardController::class, 'validateCosts'])->name('costs.validate');
     });
 
     Route::middleware('minimum.role:'.Role::ALMACEN)->prefix('gestion/packing')->name('packing.')->group(function (): void {
@@ -806,7 +807,9 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/consolidar', [LogisticsBillingController::class, 'close'])->name('close');
             Route::get('/exportar', [LogisticsBillingController::class, 'export'])->name('export');
             Route::get('/intercambio', [LogisticsBillingController::class, 'exchange'])->name('exchange');
+            Route::get('/intercambio/estado', [LogisticsBillingController::class, 'exchangeStatus'])->name('exchange.status');
             Route::post('/intercambio/respuesta', [LogisticsBillingController::class, 'importExchange'])->name('exchange.import');
+            Route::post('/intercambio/cobro', [LogisticsBillingController::class, 'importPayment'])->name('exchange.payment');
             Route::post('/corregir', [LogisticsBillingController::class, 'correctDraft'])->name('correct');
             Route::post('/ajustes', [LogisticsBillingController::class, 'adjust'])->name('adjustments');
             Route::post('/externo', [LogisticsBillingController::class, 'external'])->name('external');
