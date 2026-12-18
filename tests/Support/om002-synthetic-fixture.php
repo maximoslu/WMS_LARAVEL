@@ -8,6 +8,7 @@ use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\DailyOperations\LogisticsBilling;
@@ -28,13 +29,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 $root = dirname(__DIR__, 2);
 $action = $argv[1] ?? '';
-$seed = $action === 'seed' && getenv('DB_HOST') === '127.0.0.1' && getenv('DB_PORT') === '33754' && ! getenv('DB_SOCKET');
+$schema = getenv('DB_DATABASE');
+$offline = $schema === 'wms_om008_hilo4';
+$localOrigin = $schema === 'wms_om002_hilo4'
+    && getenv('DB_HOST') === '127.0.0.1' && getenv('DB_PORT') === '33754' && ! getenv('DB_SOCKET');
+$offlineOrigin = $offline && getenv('DB_HOST') === 'localhost'
+    && getenv('DB_SOCKET') === '/om008-seed/mysql.sock' && getenv('LARAVEL_STORAGE_PATH') === '/om008-source-storage';
+$seed = $action === 'seed' && ($localOrigin || $offlineOrigin);
 $restore = $action === 'verify' && getenv('DB_HOST') === 'localhost' && getenv('DB_SOCKET') === '/om002-socket/mysql.sock'
     && getenv('LARAVEL_STORAGE_PATH') === '/om002-storage';
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_CONNECTION') !== 'mysql'
-    || getenv('DB_DATABASE') !== 'wms_om002_hilo4' || getenv('DB_URL') || (! $seed && ! $restore)
+    || ! in_array($schema, ['wms_om002_hilo4', 'wms_om008_hilo4'], true) || getenv('DB_URL') || (! $seed && ! $restore)
     || is_file($root.'/.env') || is_file($root.'/bootstrap/cache/config.php')) {
-    fwrite(STDERR, "Se requiere el laboratorio sintético de OM-002.\n");
+    fwrite(STDERR, "Se requiere un laboratorio sintético autorizado.\n");
+    exit(2);
+}
+if ($offline && (! is_readable('/proc/net/route') || count(file('/proc/net/route', FILE_SKIP_EMPTY_LINES)) !== 1)) {
+    fwrite(STDERR, "El verificador de OM-008 debe ejecutarse sin rutas de red.\n");
     exit(2);
 }
 
@@ -73,7 +84,8 @@ function createArrival(Client $client, Location $location, User $operator, strin
         'units_per_pallet' => 12,
         'merchandise_management_mode' => 'units',
     ]);
-    $receipt = GoodsReceipt::factory()->for($client)->create([
+    $supplier = Supplier::factory()->for($client)->create();
+    $receipt = GoodsReceipt::factory()->for($client)->for($supplier)->create([
         'receipt_number' => 'ENT-OM002-'.$code, 'received_at' => '2026-11-18', 'created_by' => $operator->id,
     ]);
     $receipt->lines()->create([
@@ -130,7 +142,9 @@ function sourceFixture(): void
     $billing->addRate($first, $rate, ['unit' => 'pallet', 'price' => '1', 'minimum' => '0', 'round_step' => '1', 'surcharge' => '0', 'valid_from' => '2026-11-01'], $admin);
     $billing->refresh($first, '2026-11-01', $admin);
 
-    echo json_encode(fixtureSummary(), JSON_THROW_ON_ERROR).PHP_EOL;
+    $summary = fixtureSummary();
+    requireExpectedHistory($summary);
+    echo json_encode($summary, JSON_THROW_ON_ERROR).PHP_EOL;
 }
 
 function fixtureSummary(): array
@@ -149,11 +163,17 @@ function fixtureSummary(): array
     ];
 }
 
+function requireExpectedHistory(array $summary): void
+{
+    requireLab($summary['clients'] === 2 && $summary['receipt_documents'] === 2 && $summary['movements'] === 2
+        && $summary['physical_units'] === 24 && $summary['reserved_units'] === 9 && $summary['billing_operations'] === 1,
+        'El conjunto sintético no coincide con los dos titulares y la historia esperada');
+}
+
 function verifyRecovery(): void
 {
     $summary = fixtureSummary();
-    requireLab($summary['clients'] === 2 && $summary['receipt_documents'] === 2 && $summary['movements'] === 2
-        && $summary['reserved_units'] > 0 && $summary['billing_operations'] > 0, 'Falta historia operativa del conjunto restaurado');
+    requireExpectedHistory($summary);
     requireLab(! config('integrations.lab_enabled') && ! config('training.enabled'), 'Arranque con un módulo de laboratorio activo');
     $connection = IntegrationConnection::query()->where('name', 'LAB-OM002')->sole();
     requireLab($connection->webhook_secret === TEST_WEBHOOK, 'No se pudo descifrar el campo ficticio con la clave separada de pruebas');
