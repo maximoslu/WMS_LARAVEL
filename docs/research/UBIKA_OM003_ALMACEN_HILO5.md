@@ -7,3 +7,19 @@
 Laboratorio MySQL 8.4 independiente en loopback 33765 y esquema `wms_om003_hilo5_test`. Los puertos 19465 y 5215 estaban libres. Al recorrer el código del plano se revisa el cambio de nave con respuesta demorada y con una medición a medias. La corrección y las pruebas propias quedan pendientes de reproducir el resultado. Este primer punto publica solo el expediente.
 
 **Continuación.** DEC-001, coteja equipo, Git común, remoto, pendientes, GitHub y Forge con el perfil autorizado, y recupera solo esta rama en un worktree limpio. DEC-002, tras cada avance significativo y antes de pruebas prolongadas, actualiza este expediente propio con fecha, SHA, archivos, pruebas, limitaciones y próxima acción, y publica un punto seguro. Continuar con el reensayo del cambio de nave y documentar las comprobaciones físicas aplicables. Dirección conserva la autorización del piloto y Hilo Maestro la integración.
+
+## Reproducción del defecto y control añadido al piloto
+
+A las 18:16 de Madrid, Node ejecutó el módulo real del plano con un DOM de prueba, un lienzo simulado y respuestas asíncronas controladas de dos naves ficticias. En la base, los dos casos fallaron. Al seleccionar Sur, la espera conservó el plano y el editor de Norte. Tras pulsar Medir y escoger un primer hueco de Norte, el primer hueco de Sur completó la medición y se mostraron **5 m en planta** entre naves. Son coordenadas sintéticas de la prueba.
+
+El cambio local invalida fichas y comparaciones pendientes y retira plano, resumen, selección, editor y medición al cambiar de nave. Si falla la carga, muestra el error y deja la vista vacía. Tras cargar Sur, dos huecos separados por 2 m mantienen la medición ortogonal dentro de Sur. Los dos casos dirigidos pasan. El código y la prueba se conservan locales mientras terminan el foco de Laravel, JavaScript y la compilación.
+
+### Prueba de parada que amplía el guion OM-002
+
+| Control | Material y responsable | Criterio observable |
+| --- | --- | --- |
+| Cambio de nave con respuesta demorada o fallida | Sistemas prepara el ensayo con una cuenta ficticia con acceso a ambas naves. Jefatura observa el selector, código de hueco y ficha de stock. | Al seleccionar Sur desaparecen el plano, la ficha y los controles de Norte. Ante fallo, queda un mensaje de error y ningún dato del plano anterior. Si aparece una ficha o geometría de otra nave, detener el tramo y registrar usuario de ensayo, hora, nave seleccionada y código mostrado. |
+| Medición interrumpida entre naves | Operario inicia Medir en una nave de ensayo. Cambia a la otra antes de escoger el segundo hueco. Instalaciones aporta la referencia si luego se quiere medir físicamente. | El segundo hueco no completa la medida anterior. Una medición nueva usa dos huecos de la nave cargada. La distancia de pantalla sigue siendo ortogonal en planta; una ruta requiere observación y autorización de Almacén. |
+| Entrega de turno con etiqueta o acuse pendiente | Operario, Jefatura y Sistemas usan lector, impresora, soporte de etiqueta y dos terminales del ámbito autorizado. Reutilizar los pasos 2 a 6 y el acta de OM-002. | Detener una lectura ajena, una etiqueta no verificable, un acuse incierto o un desequilibrio de saldo. El relevo identifica UUID, ubicación, lote o matrícula, documento, saldo previo y responsable. Conciliar antes de repetir una acción física. |
+
+Los lectores, impresoras, etiquetas, dimensiones y rutas reales siguen pendientes de ensayo. La aceptación y la activación requieren decisiones separadas de Dirección. [Guion OM-002](UBIKA_OM002_OPERATIVA_HILO5.md#guion-de-campo--u154)
