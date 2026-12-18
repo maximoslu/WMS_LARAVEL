@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { setImmediate } from 'node:timers/promises';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const moduleSource = await readFile(new URL('../../../resources/js/warehouse-visual/index.js', import.meta.url), 'utf8');
+// Exercise the real entry point without loading CSS or drawing a canvas in Node.
+const clientCode = moduleSource.replace(/^import [^\n]+\n/gm, '');
+
+class Element extends EventTarget {
+    value = '';
+    textContent = '';
+    children = [];
+    selectedIndex = 0;
+    style = {};
+    dataset = {};
+
+    replaceChildren(...children) { this.children = children; }
+    append(...children) { this.children.push(...children); }
+    scrollIntoView() {}
+    setAttribute() {}
+
+    get childElementCount() { return this.children.length; }
+}
+
+const formFields = (names) => Object.fromEntries(names.split(' ').map((name) => [name, new Element()]));
+const response = (data, ok = true) => ({ ok, json: async () => data });
+const slot = (id, x) => ({ type: 'slot', location_id: id, x, y: 0, z: 0, width: 1000, depth: 1000, height: 1500 });
+
+function map(id, name, features) {
+    return {
+        warehouse: {id, name},
+        geometry: { width: 10000, depth: 8000, height: 3000, source: name, features },
+        clients: [], scenarios: [], versions: [1], version: 1, scenario: '', can_configure: true,
+        locations: features.map(({location_id}) => ({id: location_id, code: 'FIC-' + location_id})),
+        occupancy: Object.fromEntries(features.map(({location_id}) => [location_id, {state: 'free', matches: true}])),
+    };
+}
+
+async function setup() {
+    const elements = new Map();
+    const element = (id) => {
+        if (!elements.has(id)) elements.set(id, new Element());
+        return elements.get(id);
+    };
+    element('warehouse').value = '1';
+    element('layer').value = 'state';
+    element('filters').elements = [];
+    element('dimensions').elements = formFields('width depth height source');
+    element('feature').elements = formFields('feature type label location_id x y z width depth height');
+
+    const north = map(1, 'Norte ficticia', [slot(11, 0)]);
+    const south = map(2, 'Sur ficticia', [slot(21, 5000), slot(22, 7000)]);
+    let finishSouth;
+    const pendingSouth = new Promise((resolve) => { finishSouth = resolve; });
+    let scene;
+    class Scene {
+        mode = '2d';
+        constructor(_canvas, pick) { this.pick = pick; scene = this; }
+        draw() {}
+        fit() {}
+    }
+
+    runInNewContext(clientCode, {
+        document: {
+            querySelector: () => ({dataset: { url: '/almacen-visual' }}),
+            getElementById: (id) => element(id.slice(3)),
+            createElement: () => new Element(),
+        },
+        window: { location: { href: 'http://wms.test/almacen-visual' } },
+        WarehouseScene: Scene,
+        stateColors: {},
+        Option: class { constructor(text, value) { this.text = text; this.value = value; } },
+        FormData: class { constructor() { return []; } },
+        structuredClone, URL, Intl, clearInterval,
+        fetch: async (url) => {
+            if (url.pathname === '/almacen-visual/1') return response(north);
+            if (url.pathname === '/almacen-visual/2') return pendingSouth;
+            return response({ message: 'Ficha omitida en este ensayo.' }, false);
+        },
+    });
+    await setImmediate();
+
+    function changeToSouth() {
+        element('warehouse').value = '2';
+        element('warehouse').dispatchEvent(new Event('change'));
+    }
+
+    return {element, scene, north, south, finishSouth, changeToSouth};
+}
+
+test('al cambiar de nave, una consulta fallida no deja a la vista el plano ni los controles de la anterior', async () => {
+    const {element, scene, finishSouth, changeToSouth} = await setup();
+    assert.equal(scene.geometry.source, 'Norte ficticia');
+    assert.equal(element('editor').hidden, false);
+    changeToSouth();
+    const loadingGeometry = scene.geometry;
+    const loadingEditorHidden = element('editor').hidden;
+
+    finishSouth(response({message: 'No se pudo cargar Sur.'}, false));
+    await setImmediate();
+    assert.equal(element('status').textContent, 'No se pudo cargar Sur.');
+    assert.equal(element('status').dataset.error, 'true');
+    assert.equal(scene.geometry, null);
+    assert.equal(element('editor').hidden, true);
+    assert.equal(element('metrics').children.length, 0);
+    assert.equal(element('location').children.length, 1);
+    assert.equal(loadingGeometry, null);
+    assert.equal(loadingEditorHidden, true);
+});
+
+test('la medición se cancela al cambiar de nave y solo calcula entre huecos de la nave cargada', async () => {
+    const {element, scene, north, south, finishSouth, changeToSouth} = await setup();
+    element('measure').dispatchEvent(new Event('click'));
+    scene.pick(north.geometry.features[0], null);
+    assert.equal(element('distance').textContent, 'Selecciona el segundo hueco.');
+
+    changeToSouth();
+    finishSouth(response(south));
+    await setImmediate();
+    assert.equal(scene.geometry.source, 'Sur ficticia');
+    scene.pick(south.geometry.features[0], null);
+    assert.equal(element('distance').textContent, '');
+
+    element('measure').dispatchEvent(new Event('click'));
+    south.geometry.features.forEach((feature) => scene.pick(feature, null));
+    assert.match(element('distance').textContent, /^2 m en planta/);
+});
