@@ -220,17 +220,17 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 18/12/2026 · Quinto corte U00–U15 en laboratorio
+## Control vigente · 18/12/2026 · Sexto corte OM-001 en laboratorio
 
 | Estado individual | Tareas | Porcentaje |
 |---|---:|---:|
 | Cerrada formalmente | 29 | 31,87 % |
-| Construida y validada en laboratorio | 45 | 49,45 % |
-| Parcialmente construida | 16 | 17,58 % |
+| Construida y validada en laboratorio | 46 | 50,55 % |
+| Parcialmente construida | 15 | 16,48 % |
 | Pendiente | 1 | 1,10 % |
 | **Total** | **91** | **100 %** |
 
-**Integración conjunta · 90 de 91 (98,90 %)**, incluidos 16 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés completos con matrícula y series y dos tandas. Los picos, las series sueltas, las matrículas de origen ambiguo y la aceptación física siguen pendientes. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 conserva la exportación integral y la recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 incorpora una matriz inicial con validaciones externas abiertas. [Expediente del quinto corte](docs/research/UBIKA_CORTE5_PUBLICACION.md).
+**Integración conjunta · 90 de 91 (98,90 %)**, incluidos 15 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés completos con matrícula y series y dos tandas. Los picos, las series sueltas, las matrículas de origen ambiguo y la aceptación física siguen pendientes. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 conserva la exportación integral y la recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 completa la matriz de similitud y estado del corte, con los pendientes externos señalados. [Expediente OM-001](docs/research/UBIKA_HILO_MAESTRO_OM001.md).
 
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|
@@ -324,7 +324,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U15.2 | Construida y validada en laboratorio | Sí |
 | U15.3 | Parcialmente construida | Sí, tramo parcial |
 | U15.4 | Pendiente | No |
-| U15.5 | Parcialmente construida | Sí, tramo parcial |
+| U15.5 | Construida y validada en laboratorio | Sí |
 
 ## U05 · Recepción y ubicación guiadas
 
