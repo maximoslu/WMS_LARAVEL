@@ -220,7 +220,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 18/12/2026 · Séptimo corte OM-002 en laboratorio
+## Control vigente · 18/12/2026 · Octavo corte OM-003 en laboratorio
 
 | Estado individual | Tareas | Porcentaje |
 |---|---:|---:|
@@ -230,7 +230,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | Pendiente | 1 | 1,10 % |
 | **Total** | **91** | **100 %** |
 
-**Integración conjunta · 90 de 91 (98,90 %)**, incluidos 14 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés, picos y series sueltas con procedencia comprobable. Los orígenes ambiguos se rechazan antes de mutar el stock o las reservas. Queda aceptación física por ámbito. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 acredita exportación y restauración integrales de una instancia sintética; quedan portabilidad completa por titular y recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 completa la matriz de similitud y estado del corte, con los pendientes externos señalados. [Expediente OM-002](docs/research/UBIKA_HILO_MAESTRO_OM002.md).
+**Integración conjunta · 90 de 91 (98,90 %)**, incluidos 14 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés, picos y series sueltas con procedencia comprobable. Los orígenes ambiguos se rechazan antes de mutar el stock o las reservas. Queda aceptación física por ámbito. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 acredita exportación y restauración integrales de una instancia sintética; quedan portabilidad completa por titular y recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 completa la matriz de similitud y estado del corte, con los pendientes externos señalados. El octavo corte corrige el contexto y la navegación del simulador económico y evita reutilizar el plano y la medición de una nave al seleccionar otra. Los estados individuales se mantienen. [Expediente OM-003](docs/research/UBIKA_HILO_MAESTRO_OM003.md).
 
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|

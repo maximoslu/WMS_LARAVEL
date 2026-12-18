@@ -747,3 +747,8 @@ Administración / TRABAJO. Séptimo corte desde 89d27e3, con los cinco deltas en
 ## 18/12/2026 18:15 Madrid · OM-003 · Punto de control Hilo Maestro
 
 Administración / TRABAJO. Orden direccion/om003 9f2d03e, Chrome Administración (distintivo Trabajo). Octavo corte desde 2fe438e. Cinco turnos registrados. P0: Forge 86145444 / main 997556d, PHP 8.4.28 CLI/FPM y APT candidato 8.4.29 confirmados en lectura. Node 22.22.3 fuera del aviso CVE-2026-143945. Jorge avisado. Ventana de parche y respaldo sujetos a autorización y separados de promoción WMS. Worktree aislado, CASA no verificable. Expediente docs/research/UBIKA_HILO_MAESTRO_OM003.md.
+
+
+## 18/12/2026 · Hilo Maestro · Cierre OM-003
+
+Administración / TRABAJO. Orden direccion/om003 9f2d03e, octavo corte aislado desde 2fe438e. Cinco entregas integradas. Simulador conserva y muestra el resultado con su contexto. El plano despeja nave y mediciones anteriores al cambiar de nave. Se fija un dato de prueba aleatorio del pedido por unidades. SQLite 1.354/13.322 con una omisión prevista, MySQL 109/1.436 más 1/61, Node 46, Vite 89, Pint y diff conformes. Cero migraciones nuevas y 38 frente a main. Chrome Administración / Trabajo y tres capturas del Hilo 6. Maestro 29 formales, 47 laboratorio, 14 parciales, 1 pendiente y 90/91 integradas. Main 997556d / Forge 86145444. PHP 8.4.28 CLI/FPM con 8.4.29 disponible. Node 22.22.3 fuera del aviso cotejado. Dirección debe decidir ventana de parche aparte. Publicación WMS NO-GO hasta U00 real, aceptación y ventana expresamente autorizada. Principal preservado, CASA no verificable. Recuperar la punta de codex/ubika-om003-corte8-hilo-maestro con DEC-001/002/003. Expediente docs/research/UBIKA_HILO_MAESTRO_OM003.md.
