@@ -156,7 +156,7 @@ final class PilotLocationProtectionTest extends TestCase
         ]));
         $intent->update(['operation_key' => null, 'writer_connection' => null]);
 
-        $otherWarehouse = Warehouse::factory()->for($client)->create();
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'PILOT-OTHER']);
         OperationalTaskScope::query()->create([
             'client_id' => $client->id, 'warehouse_id' => $otherWarehouse->id, 'user_id' => $actor->id, 'enabled' => true,
         ]);

@@ -8,6 +8,7 @@ use App\Models\DispatchTransportService;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
+use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
@@ -25,6 +26,7 @@ use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\PackingStation;
 use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockAvailability;
+use App\Services\Stock\StockReservations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,6 +60,58 @@ class GuidedPickingTest extends TestCase
             'operator_id' => $operator->id, 'operation_key' => (string) Str::uuid(),
         ])->assertNotFound();
         $this->assertDatabaseCount('guided_pickings', 0);
+    }
+
+    public function test_workload_and_personal_queue_use_next_zone_after_priority(): void
+    {
+        $this->withoutVite();
+        config(['wms.picking_laboratory' => true]);
+        ['admin' => $admin, 'client' => $client, 'warehouse' => $warehouse, 'scope' => $scope,
+            'operator' => $operator, 'records' => $records] = GuidedPickingFixture::make();
+        $other = User::factory()->withRole($operator->role)->create(['name' => 'Otro operario']);
+        OperationalTaskScope::query()->create($scope + ['user_id' => $other->id, 'enabled' => true]);
+        $picking = app(GuidedPicking::class);
+        $runs = [];
+        foreach ([
+            ['ZONA-B', 'B-05', 8, $operator, false], ['ZONA-A', 'A-03', 4, $operator, false],
+            ['ZONA-C', 'C-02', 6, $operator, true], ['ZONA-A', 'A-04', 5, $other, false],
+        ] as [$zone, $code, $quantity, $worker, $urgent]) {
+            $order = MerchandiseRequest::factory()->for($client)->create([
+                'requested_date' => $urgent ? today() : today()->addDays(2),
+                'service_level' => $urgent ? MerchandiseRequestServiceLevel::SAME_DAY : MerchandiseRequestServiceLevel::STANDARD_24H,
+            ]);
+            $line = $order->lines()->save($records['LOTE-NUEVO']['line']->replicate()->fill(['requested_units' => $quantity]));
+            $location = Location::factory()->for($warehouse)->create(['zone' => $zone, 'code' => $code, 'active' => true]);
+            $stock = StockPallet::factory()->for($line->item)->for($location)->create([
+                'lot' => 'LAB-'.$code, 'quantity_units' => $quantity, 'units_per_pallet' => 0, 'full_pallets' => 0, 'peaks_count' => 0, 'peak_1' => 0,
+            ]);
+            app(StockReservations::class)->revise($order, $line->id, $stock->id, $quantity, (string) Str::uuid(), $admin);
+            $runs[] = $picking->create($admin, $order->id, $warehouse->id, $worker->id, (string) Str::uuid());
+        }
+
+        $this->actingAs($admin)->get(route('picking.index', ['stage' => 'working', 'operator' => $operator->id]))
+            ->assertOk()->assertSee('3 tareas · 18 uds. por comprobar')
+            ->assertSeeInOrder(['ZONA-C', 'ZONA-A', 'ZONA-B'])->assertDontSee($runs[3]->order->referenceCode());
+        $this->get(route('picking.index', ['stage' => 'risk']))->assertOk()->assertSee($runs[2]->order->referenceCode())
+            ->assertDontSee($runs[0]->order->referenceCode());
+
+        $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
+        $device = $this->postJson(route('pda.devices.store'), $scope + ['label' => 'PDA Cola de ensayo'])
+            ->assertOk()->getCookie(PdaIdentity::DEVICE_COOKIE)->getValue();
+        $this->postJson(route('pda.pins.store'), $scope + [
+            'user_id' => $operator->id, 'pin' => '072915', 'pin_confirmation' => '072915',
+        ])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $session = $this->withCookie(PdaIdentity::DEVICE_COOKIE, $device)
+            ->postJson(route('pda.login'), ['email' => $operator->email, 'pin' => '072915'])
+            ->assertOk()->getCookie(PdaIdentity::SESSION_COOKIE)->getValue();
+
+        $this->withCookie(PdaIdentity::SESSION_COOKIE, $session)->getJson(route('pda.tasks.index', ['queue' => 'picking']))
+            ->assertOk()->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.id', $runs[2]->task->id)->assertJsonPath('data.0.picking_location', 'C-02')
+            ->assertJsonPath('data.1.id', $runs[1]->task->id)->assertJsonPath('data.2.id', $runs[0]->task->id)
+            ->assertJsonPath('picking_workload', ['tasks' => 3, 'units' => 18, 'at_risk' => 1]);
+        $this->getJson(route('pda.tasks.show', $runs[3]->task))->assertNotFound();
     }
 
     public function test_order_is_picked_on_the_pda_and_handed_off_with_shortages_without_stock_movements(): void
@@ -145,11 +199,18 @@ class GuidedPickingTest extends TestCase
             }
             $request = $payload($input + ['action' => 'confirm_step', 'observations' => $observations]);
             if ($index === 0) {
+                $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.picking.fast_label', true);
                 $this->postJson($route, array_replace($request, ['observations' => ['quantity_units' => 0, 'shortage' => 'Palé no localizado']]))
                     ->assertUnprocessable();
                 $this->postJson($route, array_replace($request, ['observations' => ['location' => 'OTRA'] + $observations]))
                     ->assertUnprocessable();
                 $this->assertNotSame(OperationalTaskStep::CONFIRMED, $step->fresh()->status);
+                $quick = collect($observations)->only(['quantity_units', 'location', 'logistic_unit'])->all();
+                $this->postJson($route, array_replace($request, ['observations' => ['logistic_unit' => 'WMS-INCORRECTA'] + $quick]))
+                    ->assertUnprocessable();
+                $this->postJson($route, array_replace($request, ['observations' => ['lot' => 'LOTE-AJENO'] + $quick]))
+                    ->assertUnprocessable();
+                $request['observations'] = $quick;
             }
             $receipt = $this->postJson($route, $request)->assertOk()
                 ->assertJsonPath('confirmation.quantity_units', $observations['quantity_units'])->json();
@@ -284,7 +345,9 @@ class GuidedPickingTest extends TestCase
         }
         $this->postJson($nextRoute, $nextPayload(['action' => 'close', 'assignment_id' => $nextAssignment]))->assertOk();
         $secondHandoff = app(GuidedPicking::class)->handoff($order->id, $warehouse->id, $round->preparation_uuid);
-        $this->assertSame(9, array_sum($secondHandoff['quantities']));
+        $this->assertSame([$records['LOTE-NUEVO']['line']->id => 9], $secondHandoff['quantities']);
+        $this->assertNotSame($handoff['preparation_uuid'], $secondHandoff['preparation_uuid']);
+        $this->assertSame($handoff, app(GuidedPicking::class)->handoff($order->id, $warehouse->id, $run->preparation_uuid));
         $this->assertSame([], $secondHandoff['pending']);
         $this->assertDatabaseCount('guided_picking_shortages', 2);
         $this->assertDatabaseCount('inventory_movements', 0);
@@ -385,5 +448,7 @@ class GuidedPickingTest extends TestCase
         $this->assertSame(-135, (int) InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sum('units_delta'));
         $this->assertDatabaseCount('inventory_movements', 6);
 
+        $this->get(route('picking.index', ['order' => $order->id]))->assertOk()
+            ->assertSeeInOrder([$run->preparation_uuid, $round->preparation_uuid]);
     }
 }

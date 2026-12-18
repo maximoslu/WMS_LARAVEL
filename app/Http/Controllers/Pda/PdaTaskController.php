@@ -19,6 +19,7 @@ use App\Services\Pda\PdaConfirmation;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Pda\PdaReceipt;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\GuidedPickingQueue;
 use App\Services\Stock\StockPutaway;
 use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
@@ -63,19 +64,32 @@ class PdaTaskController extends Controller
         ]);
     }
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, GuidedPickingQueue $queue): JsonResponse
     {
         $context = $this->identity->context($request);
-        $tasks = OperationalTask::query()->where('client_id', $context['client_id'])->where('warehouse_id', $context['warehouse_id'])
-            ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
-            ->when(! GuidedPicking::enabled(), fn (Builder $query) => $query->where('source_type', '<>', GuidedPicking::SOURCE))
-            ->where('status', '<>', OperationalTask::CLOSED)
-            ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
-                ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
-            ->orderBy('priority')->orderBy('created_at')->orderBy('id')
-            ->paginate(24, ['id', 'kind', 'priority', 'status', 'version', 'source_type', 'source_id', 'assignee_id']);
+        $picking = GuidedPicking::enabled();
+        $filter = $request->input('queue', 'all');
+        abort_unless($filter === 'all' || ($picking && $filter === 'picking'), 404);
+        $tasks = OperationalTask::query()->where('operational_tasks.client_id', $context['client_id'])
+            ->where('operational_tasks.warehouse_id', $context['warehouse_id'])
+            ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', StockPutaway::SOURCE))
+            ->when(! $picking, fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', GuidedPicking::SOURCE))
+            ->when($filter === 'picking', fn (Builder $query) => $query->where('operational_tasks.source_type', GuidedPicking::SOURCE))
+            ->where('operational_tasks.status', '<>', OperationalTask::CLOSED)
+            ->where(fn (Builder $query) => $query->where('operational_tasks.assignee_id', $context['user']->id)
+                ->orWhere(fn (Builder $free) => $free->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING)))
+            ->select(['operational_tasks.id', 'operational_tasks.kind', 'operational_tasks.priority', 'operational_tasks.status',
+                'operational_tasks.version', 'operational_tasks.source_type', 'operational_tasks.source_id', 'operational_tasks.assignee_id'])
+            ->orderBy('operational_tasks.priority');
 
-        return $this->json($tasks->toArray());
+        $extra = [];
+        if ($picking) {
+            $queue->byLocation($queue->withNextLocation($tasks, $context['client_id'], $context['warehouse_id'], 'operational_tasks'));
+            $extra['picking_workload'] = $queue->workload($context['client_id'], $context['warehouse_id'], $context['user']->id)
+                ->get($context['user']->id, ['tasks' => 0, 'units' => 0, 'at_risk' => 0]);
+        }
+
+        return $this->json($tasks->orderBy('operational_tasks.created_at')->orderBy('operational_tasks.id')->paginate(24)->toArray() + $extra);
     }
 
     public function show(Request $request, int $task): JsonResponse
@@ -278,6 +292,7 @@ class PdaTaskController extends Controller
                 'codes' => [], 'evidence' => [], 'picking' => [
                     'planned_units' => $line->planned_units, 'booked' => $line->stock_reservation_id !== null,
                     'logistic_unit' => $plan['logistic_unit'] ?? null, 'serials' => ! empty($plan['serials']),
+                    'fast_label' => $line->canConfirmByLabel(),
                     'lot' => ($plan['lot'] ?? LotNormalizer::NO_LOT) !== LotNormalizer::NO_LOT,
                 ],
             ];

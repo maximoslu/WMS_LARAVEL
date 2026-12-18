@@ -32,3 +32,14 @@ SOL-000001, ficticio. 135 solicitadas, 126 preparadas en cinco pasos y 9 pendien
 - [Propuesta](evidencias/u06-hilo1/continuacion-alternativas.jpg) · [PDA](evidencias/u06-hilo1/continuacion-pda.jpg) · [Preparados](evidencias/u06-hilo1/continuacion-preparados.jpg).
 
 Primera acción para CASA o TRABAJO. Recuperar la candidata aislada y ensayar ambas entregas por separado con U06.3 y el caso de recuento con diferencia con Hilo 5. Main y Forge se cotejaron en `5f85a0a` / `85939083`. Avance formal 29/91.
+
+## Productividad operativa y prueba de las dos tandas
+
+- **U06.1 y U06.2.** Cola personal ordenada por prioridad, zona y código de la siguiente ubicación, con selector de operario en Administración. El historial conserva ambos comprobantes, incluso cuando la última tanda ya está abierta o cerrada.
+- **U06.7, parte visual de preparación.** Carga y unidades por comprobar por operario. El indicador de riesgo refleja tareas con incidencia y pedidos que vencen hoy o ya vencieron. El servicio para hoy sin fecha explícita cuenta como riesgo mientras haya trabajo por resolver.
+- **PDA.** Con una matrícula completa reservada y sin series, se cotejan ubicación y matrícula y se confirma explícitamente la cantidad. El servidor conserva artículo, lote y reserva. En preparación unitaria, Enter en cantidad confirma tras las lecturas requeridas. Los pasos con series conservan sus cotejos.
+- **Cruce de packing.** En MySQL aislado, el consumidor de Hilo 2 `48a51bf` aceptó los comprobantes reales del pedido SOL-000001, por 126 y 9 unidades y saldo pendiente de 9 y 0. Dos trabajos por sus UUID originales tras repetir ambos mensajes. Un UUID reutilizado con otra cantidad devolvió 409. Stock y reservas intactos, cero movimientos. Hilo 3 publicó el corte conjunto 692ee23 con ambos albaranes, lectura y firma, y descuentos independientes de 126 y 9 al expedir. [Corte conjunto](https://github.com/maximoslu/WMS_LARAVEL/blob/692ee2399dcee9f8af6f4936c17ff6ca0ba33e20/docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#recorrido-del-segundo-corte).
+- **Cruce de inventario.** En la PDA se confirmaron 4 de 9 unidades en B-07. El consumidor de Hilo 5 `f42e340` abrió un único recuento por las 5 unidades faltantes de la partida exacta. La repetición creó cero recuentos y el faltante histórico sin ubicación se mantuvo en revisión.
+- [Cola de Administración](evidencias/u06-hilo1/productividad-panel.jpg) · [Historial 126 + 9](evidencias/u06-hilo1/productividad-tandas.jpg) · [Cola PDA](evidencias/u06-hilo1/productividad-cola-pda.jpg) · [Confirmación de matrícula](evidencias/u06-hilo1/productividad-matricula.jpg).
+
+- Laravel/SQLite 1.239 pruebas y 10.558 aserciones. MySQL 50/715 y tres carreras 3/24. JavaScript 44, Vite 80, Pint y diff conformes.

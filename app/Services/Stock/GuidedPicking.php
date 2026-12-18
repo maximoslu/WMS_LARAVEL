@@ -311,10 +311,14 @@ final class GuidedPicking
             $batch = $this->verifyReservation($task, $line, $quantity);
             $codes = $batch->item->codes()->where('client_id', $task->client_id)->pluck('value')
                 ->push($batch->item->sku)->all();
-            if (! in_array($observation['article'] ?? null, $codes, true)
+            $article = $observation['article'] ?? null;
+            $lot = $observation['lot'] ?? null;
+            $plate = $observation['logistic_unit'] ?? null;
+            $byLabel = $line->canConfirmByLabel() && ! $batch->serial_tracked && $plate === $plan['logistic_unit'];
+            if ((! ($byLabel && $article === null) && ! in_array($article, $codes, true))
                 || ($observation['location'] ?? null) !== $plan['location']
-                || ($plan['lot'] !== LotNormalizer::NO_LOT && ($observation['lot'] ?? null) !== $plan['lot'])
-                || ($observation['logistic_unit'] ?? null) !== $plan['logistic_unit']) {
+                || ($plan['lot'] !== LotNormalizer::NO_LOT && ! ($byLabel && $lot === null) && $lot !== $plan['lot'])
+                || $plate !== $plan['logistic_unit']) {
                 $this->invalid('La lectura de artículo, ubicación, lote o matrícula no coincide con la partida reservada.');
             }
             $serials = $observation['serials'] ?? [];
@@ -322,6 +326,9 @@ final class GuidedPicking
                 || count($serials) !== count(array_unique($serials))
                 || array_diff($serials, $plan['serials']) !== []) {
                 $this->invalid('Las series deben coincidir con la reserva y con la cantidad preparada.');
+            }
+            if ($byLabel) {
+                $observation += ['article' => $batch->item->sku, 'lot' => $batch->lot];
             }
         }
 
