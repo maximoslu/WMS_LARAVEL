@@ -302,6 +302,11 @@ class StockPallet extends Model
         return $this->hasMany(LogisticUnit::class);
     }
 
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(StockReservation::class);
+    }
+
     /**
      * @return list<string>
      */

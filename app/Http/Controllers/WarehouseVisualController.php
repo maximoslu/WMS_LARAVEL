@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Location;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Models\WarehousePlanRevision;
+use App\Services\Locations\Eligibility\LocationAccreditation;
+use App\Services\WarehouseVisual\PlanGeometry;
+use App\Services\WarehouseVisual\VisualAccess;
+use App\Services\WarehouseVisual\VisualActivity;
+use App\Services\WarehouseVisual\VisualInventory;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+final class WarehouseVisualController extends Controller
+{
+    public function __construct(
+        private readonly VisualAccess $access,
+        private readonly VisualInventory $inventory,
+        private readonly LocationAccreditation $accreditation,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $actor = $this->actor($request);
+        $warehouses = $this->access->warehouses($actor)->orderBy('name')->get(['id', 'code', 'name']);
+
+        return view('warehouse-visual.index', ['warehouses' => $warehouses]);
+    }
+
+    public function map(Request $request, int $warehouse): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $site = $this->access->warehouses($actor)->findOrFail($warehouse);
+        $filters = $request->validate([
+            'client' => 'nullable|integer|min:1',
+            'sku' => 'nullable|string|max:100',
+            'lot' => 'nullable|string|max:100',
+            'label' => 'nullable|string|max:100',
+            'abc' => 'nullable|in:A,B,C',
+            'scenario' => 'nullable|string|max:64',
+            'version' => 'nullable|integer|min:1',
+        ]);
+        $scenario = $filters['scenario'] ?? '';
+        $revisions = WarehousePlanRevision::query()->where('warehouse_id', $site->id);
+        $versions = (clone $revisions)->where('scenario', $scenario)->orderByDesc('version')->pluck('version');
+        $plans = (clone $revisions)->where('scenario', $scenario)->orderByDesc('version');
+        $plan = isset($filters['version']) ? $plans->where('version', $filters['version'])->firstOrFail() : $plans->first();
+        abort_if($scenario !== '' && $plan === null, 404);
+        $locations = $this->inventory->locations($site);
+
+        return response()->json([
+            'warehouse' => $site->only(['id', 'code', 'name']),
+            'clients' => $this->access->clients($actor, $site)->orderBy('name')->get(['id', 'name']),
+            'locations' => $locations,
+            'occupancy' => (object) $this->inventory->occupancy($actor, $site, $locations, $filters),
+            'geometry' => $plan?->geometry,
+            'scenario' => $scenario,
+            'scenarios' => (clone $revisions)->where('scenario', '<>', '')->distinct()->orderBy('scenario')->pluck('scenario'),
+            'version' => $plan?->version ?? 0,
+            'versions' => $versions,
+            'created_at' => $plan?->created_at?->toIso8601String(),
+            'can_configure' => $this->accreditation->canConfigure($actor, $site),
+        ]);
+    }
+
+    public function detail(Request $request, int $warehouse, int $location): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $site = $this->access->warehouses($actor)->findOrFail($warehouse);
+        $entry = $site->locations()->findOrFail($location);
+        $request->validate(['page' => 'nullable|integer|min:1|max:1000']);
+
+        return response()->json($this->inventory->detail($actor, $site, $entry));
+    }
+
+    public function activity(Request $request, int $warehouse, VisualActivity $activity): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $site = $this->access->warehouses($actor)->findOrFail($warehouse);
+        $filters = $request->validate([
+            'from' => 'nullable|date_format:Y-m-d',
+            'until' => 'nullable|date_format:Y-m-d',
+            'abc' => 'nullable|in:A,B,C',
+            'metric' => 'nullable|in:events,units',
+        ]);
+
+        return response()->json($activity->data($actor, $site, $filters));
+    }
+
+    public function store(Request $request, int $warehouse, PlanGeometry $geometry): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $site = $this->access->warehouses($actor)->findOrFail($warehouse);
+        abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+        $data = $request->validate([
+            'scenario' => 'nullable|string|max:64',
+            'version' => 'required|integer|min:0',
+            'geometry' => 'required|array',
+        ]);
+        $scenario = trim($data['scenario'] ?? '');
+
+        return DB::transaction(function () use ($actor, $site, $scenario, $geometry, $data): JsonResponse {
+            $site = Warehouse::query()->where('active', true)->lockForUpdate()->findOrFail($site->id);
+            abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+            $latest = (int) WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', $scenario)->max('version');
+            abort_if((int) $data['version'] !== $latest, 409, 'El plano cambió. Abre la versión vigente antes de guardar.');
+            $validated = $geometry->validate($data['geometry'], Location::query()->where('warehouse_id', $site->id)->pluck('id')->all());
+            $revision = WarehousePlanRevision::query()->create([
+                'warehouse_id' => $site->id,
+                'scenario' => $scenario,
+                'version' => $latest + 1,
+                'created_by' => $actor->id,
+                'geometry' => $validated,
+            ]);
+
+            return response()->json(['version' => $revision->version, 'scenario' => $scenario], 201);
+        }, 3);
+    }
+
+    private function actor(Request $request): User
+    {
+        $actor = $request->user();
+        abort_unless($actor?->active, 403);
+
+        return $actor;
+    }
+}

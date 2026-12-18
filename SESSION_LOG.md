@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 18/12/2026 · U12 · Almacén visual · HILO 5
+
+Administración / TRABAJO. Rama aislada sobre 91c6955. Geometría versionada, plano 2D y 3D, datos WMS, permisos y actividad. SQLite focal 5/74, MySQL y revisión visual en curso. [Informe](docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+
 ## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
 
 Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`, SHA `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. SOL-000001 ficticio, 126 + 9 en dos comprobantes tras reasignar, con cero movimientos. El consumidor de Hilo 5 `6f024eb` creó un recuento en MySQL y el reintento creó cero. Acuse idempotente con 0bf0ad0 tras recuento coincidente. Suite SQLite 1.238/10.529, MySQL 48/683 y carreras 3/24. Main `5f85a0a` y Forge `85939083` cotejados. Principal `39d4212` con pendientes ajenos preservados, CASA sin acceso directo. Próxima acción, cruzar ambos comprobantes por separado con packing U06.3 y ensayar el recuento con diferencia. [Evidencia](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#evidencia-de-continuación).

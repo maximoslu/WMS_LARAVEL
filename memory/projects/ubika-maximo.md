@@ -606,3 +606,8 @@ Cierre de autoservicio U08.2 y avances U08.3/U08.4. Código 1899ab1, Laravel 1.2
 ## 17/12/2026 · Hilo 3 · Segundo corte U05–U08
 
 Administración / TRABAJO. `codex/ubika-integracion-u05-u08-corte2-hilo3` desde `70b793cfb742cc725f619135613cae7002fc7a5a`. Continúa picking 126 + 9 con dos UUID, dos trabajos y dos albaranes. Integra packing con entrega auditada, expedición y transporte, inventarios, devoluciones y portal. Actualización 101 → 105 con saldo histórico conservado. [Expediente, capturas y pruebas](../../docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3). Plan: 29 formales, 17 laboratorio, 14 parciales, 31 pendientes. U09 `63d456d` y U10 `83a960c` acreditadas parcialmente por sus hilos, fuera de esta integración. Main `5f85a0a`, Forge `85939083`. Desde CASA aplicar DEC-001/002/003 y recuperar la candidata exacta. La ventana de respaldo sigue suspendida.
+
+
+## 18/12/2026 · U12 · Hilo 5
+
+Planos versionados y escenarios independientes sobre 91c6955. Datos de stock y capacidades existentes. SQLite focal 5/74. Próxima acción, terminar MySQL y validar la ficha A-03-01 en Chrome y Stock. [Informe](../../docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
