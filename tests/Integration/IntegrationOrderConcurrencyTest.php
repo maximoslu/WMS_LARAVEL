@@ -3,6 +3,8 @@
 namespace Tests\Integration;
 
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\IntegrationCarrierLabel;
 use App\Models\IntegrationConnection;
 use App\Models\IntegrationOperation;
 use App\Models\Item;
@@ -10,6 +12,7 @@ use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\Integrations\IntegrationQueue;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,13 +21,19 @@ use Tests\TestCase;
 
 class IntegrationOrderConcurrencyTest extends TestCase
 {
-    public function test_two_ingress_workers_and_two_queue_workers_produce_one_order(): void
+    protected function setUp(): void
     {
+        parent::setUp();
+
         if (env('WMS_U10_CONCURRENCY_DB') !== '1' || ! app()->environment('testing')
             || DB::getDriverName() !== 'mysql' || ! str_ends_with(DB::getDatabaseName(), '_u10_race')) {
             $this->markTestSkipped('Requires a dedicated migrated MySQL database ending in _u10_race.');
         }
 
+    }
+
+    public function test_two_ingress_workers_and_two_queue_workers_produce_one_order(): void
+    {
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create();
         $actor = User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->firstOrFail())->create();
@@ -51,7 +60,32 @@ class IntegrationOrderConcurrencyTest extends TestCase
         $this->assertSame(0, DB::table('inventory_movements')->where('client_id', $client->id)->count());
     }
 
-    private function runPair(string $action, int $connection, int $item): array
+    public function test_two_transport_connections_race_for_one_outbound_label(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $actor = User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->firstOrFail())->create();
+        $dispatch = GoodsDispatch::factory()->for($client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
+        $connections = collect(['A', 'B'])->map(fn (string $code) => IntegrationConnection::query()->create([
+            'client_id' => $client->id, 'actor_id' => $actor->id, 'name' => 'Carrier lab '.$code,
+            'token_hash' => hash('sha256', random_bytes(32)), 'scopes' => ['transport.write'], 'expires_at' => now()->addDay(),
+        ]));
+        foreach ($connections as $connection) {
+            app(IntegrationQueue::class)->enqueue($connection, IntegrationOperation::LABEL, 'transport-race', (string) $dispatch->id,
+                ['dispatch_id' => $dispatch->id]);
+        }
+
+        $this->assertSame([1, 1], $this->runPair('carrier', $connections[0]->id, 0, $connections[1]->id));
+        $label = IntegrationCarrierLabel::query()->where('goods_dispatch_id', $dispatch->id)->sole();
+        $winner = IntegrationOperation::query()->where('connection_id', $label->connection_id)->sole();
+        $other = IntegrationOperation::query()->whereIn('connection_id', $connections->pluck('id'))
+            ->where('connection_id', '!=', $label->connection_id)->sole();
+        $this->assertSame(IntegrationOperation::SUCCEEDED, $winner->status);
+        $this->assertSame(IntegrationOperation::FAILED, $other->status);
+        $this->assertSame('label_on_other_connection', $other->last_error);
+    }
+
+    private function runPair(string $action, int $connection, int $item, ?int $secondConnection = null): array
     {
         $gate = sys_get_temp_dir().DIRECTORY_SEPARATOR.'u10-'.Str::uuid();
         $workers = [];
@@ -59,7 +93,7 @@ class IntegrationOrderConcurrencyTest extends TestCase
             foreach ([0, 1] as $index) {
                 $worker = new Process([
                     PHP_BINARY, base_path('tests/Support/IntegrationOrderRaceWorker.php'),
-                    $action, (string) $connection, (string) $item, $gate, (string) $index,
+                    $action, (string) ($index === 0 ? $connection : ($secondConnection ?? $connection)), (string) $item, $gate, (string) $index,
                 ], base_path());
                 $workers[] = $worker;
                 $worker->setTimeout(100);
