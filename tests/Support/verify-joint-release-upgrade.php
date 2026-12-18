@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Schema;
 $root = dirname(__DIR__, 2);
 [$schema, $expectedMigrations, $archivePath] = match (getenv('DB_PORT')) {
     '33709' => ['wms_joint4_release_upgrade', 120, 'storage/logs/corte4-main-migrations/database/migrations'],
-    '33710' => ['wms_joint5_release_upgrade_final', 126, 'storage/logs/corte5-main-migrations/database/migrations'],
+    '33710' => ['wms_joint5_release_upgrade_u15', 128, 'storage/logs/corte5-main-migrations/database/migrations'],
     default => [null, 0, null],
 };
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || is_file($root.'/.env')

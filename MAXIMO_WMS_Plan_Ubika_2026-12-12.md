@@ -220,17 +220,17 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 18/12/2026 · Quinto corte U00–U14 en laboratorio
+## Control vigente · 18/12/2026 · Quinto corte U00–U15 en laboratorio
 
 | Estado individual | Tareas | Porcentaje |
 |---|---:|---:|
 | Cerrada formalmente | 29 | 31,87 % |
-| Construida y validada en laboratorio | 44 | 48,35 % |
-| Parcialmente construida | 13 | 14,29 % |
-| Pendiente | 5 | 5,49 % |
+| Construida y validada en laboratorio | 45 | 49,45 % |
+| Parcialmente construida | 16 | 17,58 % |
+| Pendiente | 1 | 1,10 % |
 | **Total** | **91** | **100 %** |
 
-**Integración conjunta · 86 de 91 (94,51 %)**, incluidos 13 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 queda parcial por el límite de una entrada por línea, unidades sueltas y ausencia de un ensayo con series y matrículas. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15 conserva cinco tareas pendientes de aceptación específica; las regresiones del corte sirven de antecedente. [Expediente del quinto corte](docs/research/UBIKA_CORTE5_PUBLICACION.md).
+**Integración conjunta · 90 de 91 (98,90 %)**, incluidos 16 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés completos con matrícula y series y dos tandas. Los picos, las series sueltas, las matrículas de origen ambiguo y la aceptación física siguen pendientes. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 conserva la exportación integral y la recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 incorpora una matriz inicial con validaciones externas abiertas. [Expediente del quinto corte](docs/research/UBIKA_CORTE5_PUBLICACION.md).
 
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|
@@ -290,7 +290,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U09.3 | Construida y validada en laboratorio | Sí |
 | U09.4 | Construida y validada en laboratorio | Sí |
 | U09.5 | Construida y validada en laboratorio | Sí |
-| U09.6 | Intercambio neutral probado. Pendiente homologar el emisor | Sí, tramo parcial |
+| U09.6 | Parcialmente construida | Sí, tramo parcial |
 | U10.1 | Parcialmente construida | Sí, tramo parcial |
 | U10.2 | Construida y validada en laboratorio | Sí |
 | U10.3 | Parcialmente construida | Sí, tramo parcial |
@@ -310,7 +310,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U12.4 | Construida y validada en laboratorio | Sí |
 | U12.5 | Construida y validada en laboratorio | Sí |
 | U12.6 | Parcialmente construida | Sí, tramo parcial |
-| U13.1 | Indicadores en laboratorio. Costes acreditados pendientes | Sí, tramo parcial |
+| U13.1 | Parcialmente construida | Sí, tramo parcial |
 | U13.2 | Construida y validada en laboratorio | Sí |
 | U13.3 | Construida y validada en laboratorio | Sí |
 | U13.4 | Construida y validada en laboratorio | Sí |
@@ -320,11 +320,11 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 | U14.2 | Construida y validada en laboratorio | Sí |
 | U14.3 | Construida y validada en laboratorio | Sí |
 | U14.4 | Construida y validada en laboratorio | Sí |
-| U15.1 | Candidata económica Hilo 2. Aceptación integral pendiente | No |
-| U15.2 | Pendiente | No |
-| U15.3 | Pendiente | No |
+| U15.1 | Parcialmente construida | Sí, tramo parcial |
+| U15.2 | Construida y validada en laboratorio | Sí |
+| U15.3 | Parcialmente construida | Sí, tramo parcial |
 | U15.4 | Pendiente | No |
-| U15.5 | Pendiente | No |
+| U15.5 | Parcialmente construida | Sí, tramo parcial |
 
 ## U05 · Recepción y ubicación guiadas
 

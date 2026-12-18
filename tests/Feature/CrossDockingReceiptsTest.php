@@ -33,13 +33,17 @@ final class CrossDockingReceiptsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public static function receiptLots(): array
+    public static function partialReceipts(): array
     {
-        return ['partidas separadas' => ['DOCK-B'], 'misma partida' => ['DOCK-A']];
+        return [
+            'partidas separadas' => ['DOCK-B', 100, 60, 45],
+            'misma partida' => ['DOCK-A', 100, 60, 45],
+            'dos entradas exactas de tres' => ['DOCK-A', 6, 3, 3],
+        ];
     }
 
-    #[DataProvider('receiptLots')]
-    public function test_two_partial_receipts_cover_the_same_line_without_reserving_another_orders_share(string $secondLot): void
+    #[DataProvider('partialReceipts')]
+    public function test_two_partial_receipts_cover_the_same_line_without_reserving_another_orders_share(string $secondLot, int $requested, int $firstUnits, int $secondUnits): void
     {
         $this->withoutVite();
         config(['wms.picking_laboratory' => true, 'wms.order_process_laboratory' => true]);
@@ -50,30 +54,31 @@ final class CrossDockingReceiptsTest extends TestCase
         $version = $processes->publish($admin, $client->id, $warehouse->id, 'crossdock', []);
         $order = MerchandiseRequest::factory()->for($client)->create();
         $otherOrder = MerchandiseRequest::factory()->for($client)->create();
+        $remaining = $requested - $firstUnits;
         foreach ([$order, $otherOrder] as $pending) {
             $processes->assign($admin, $version, $pending->id);
             $pending->lines()->create(['item_id' => $item->id, 'sku' => $item->sku, 'line_type' => 'unit',
-                'requested_units' => $pending->is($order) ? 100 : 15, 'requested_pallets' => 0, 'units_per_pallet' => 0]);
+                'requested_units' => $pending->is($order) ? $requested : 15, 'requested_pallets' => 0, 'units_per_pallet' => 0]);
         }
         $this->actingAs($admin)->postJson(route('dispatches.requests.generate', $order))->assertUnprocessable();
-        $first = $this->receive($item, $location, $admin, 'DOCK-A', 60);
+        $first = $this->receive($item, $location, $admin, 'DOCK-A', $firstUnits);
         $line = $order->lines()->sole();
         $link = route('picking.processes.crossdock.link', $order);
-        $payload = ['line_id' => $line->id, 'movement_id' => $first->id, 'quantity_units' => 60, 'operation_key' => (string) Str::uuid()];
+        $payload = ['line_id' => $line->id, 'movement_id' => $first->id, 'quantity_units' => $firstUnits, 'operation_key' => (string) Str::uuid()];
         $this->actingAs($admin)->post($link, $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($link, $payload)->assertRedirect()->assertSessionHasNoErrors();
-        $this->postJson($link, array_replace($payload, ['quantity_units' => 59]))->assertConflict();
+        $this->postJson($link, array_replace($payload, ['quantity_units' => $firstUnits - 1]))->assertConflict();
         $this->get(route('picking.index', ['scope' => $client->id.':'.$warehouse->id, 'stage' => 'processes']))
-            ->assertOk()->assertSee('40 uds. pendientes de entrada');
+            ->assertOk()->assertSee($remaining.' uds. pendientes de entrada');
         $this->postJson(route('picking.processes.crossdock.link', $otherOrder), [
             'line_id' => $otherOrder->lines()->sole()->id, 'movement_id' => $first->id,
             'quantity_units' => 1, 'operation_key' => (string) Str::uuid(),
         ])->assertUnprocessable();
-        $second = $this->receive($item, $location, $admin, $secondLot, 45);
+        $second = $this->receive($item, $location, $admin, $secondLot, $secondUnits);
         $this->assertSame($secondLot === 'DOCK-A', $first->stock_pallet_id === $second->stock_pallet_id);
-        $this->postJson($link, ['quantity_units' => 41, 'movement_id' => $second->id, 'operation_key' => (string) Str::uuid()] + $payload)
+        $this->postJson($link, ['quantity_units' => $remaining + 1, 'movement_id' => $second->id, 'operation_key' => (string) Str::uuid()] + $payload)
             ->assertUnprocessable();
-        $this->post($link, ['quantity_units' => 40, 'movement_id' => $second->id, 'operation_key' => (string) Str::uuid()] + $payload)
+        $this->post($link, ['quantity_units' => $remaining, 'movement_id' => $second->id, 'operation_key' => (string) Str::uuid()] + $payload)
             ->assertRedirect()->assertSessionHasNoErrors();
         $release = route('picking.processes.crossdock.release', $order);
         $command = ['operator_id' => $operator->id, 'operation_key' => (string) Str::uuid()];
@@ -81,10 +86,10 @@ final class CrossDockingReceiptsTest extends TestCase
         $this->post(route('packing.configure', $warehouse), ['enabled' => true])->assertSessionHasNoErrors();
         $this->post($release, $command)->assertRedirect()->assertSessionHasNoErrors();
         $run = GuidedPickingRun::query()->where('merchandise_request_id', $order->id)->sole();
-        $this->assertEqualsCanonicalizing([60, 40], $run->lines()->pluck('planned_units')->all());
+        $this->assertEqualsCanonicalizing([$firstUnits, $remaining], $run->lines()->pluck('planned_units')->all());
         $this->assertEqualsCanonicalizing(['DOCK-A', $secondLot], $run->lines->map(fn ($line) => $line->plan['lot'])->all());
-        $this->assertSame(100, (int) StockReservation::query()->where('merchandise_request_line_id', $line->id)->active()->sum('remaining_units'));
-        $this->assertSame(105, (int) StockPallet::query()->where('item_id', $item->id)->sum('quantity_units'));
+        $this->assertSame($requested, (int) StockReservation::query()->where('merchandise_request_line_id', $line->id)->active()->sum('remaining_units'));
+        $this->assertSame($firstUnits + $secondUnits, (int) StockPallet::query()->where('item_id', $item->id)->sum('quantity_units'));
         $this->assertDatabaseCount('inventory_movements', 2);
     }
 

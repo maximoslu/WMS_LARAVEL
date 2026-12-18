@@ -1,6 +1,6 @@
 # Migraciones del quinto corte
 
-## 36 adiciones respecto de main 997556d
+## 38 adiciones respecto de main 997556d
 
 - `2026_12_16_100000_create_location_capacity_settings.php`
 - `2026_12_16_110000_create_stock_putaways.php`
@@ -37,15 +37,25 @@
 - `2026_12_18_095000_create_cross_dock_links.php`
 - `2026_12_18_101000_create_packing_recipient_checks.php`
 - `2026_12_18_110000_add_client_logistics_profiles.php`
+- `2026_12_18_111000_allow_partial_cross_dock_receipts.php`
 - `2026_12_18_143000_create_training_workspaces.php`
+- `2026_12_18_160000_add_packing_billing_service.php`
 
-## Seis adiciones respecto del cuarto corte 608c691
+## Ocho adiciones respecto del cuarto corte 608c691
 
 - `2026_12_18_073000_create_capacity_scenarios.php`
 - `2026_12_18_093000_add_pda_execution_to_picking_replenishments.php`
 - `2026_12_18_094000_create_order_process_versions.php`
 - `2026_12_18_095000_create_cross_dock_links.php`
 - `2026_12_18_101000_create_packing_recipient_checks.php`
+- `2026_12_18_111000_allow_partial_cross_dock_receipts.php`
 - `2026_12_18_143000_create_training_workspaces.php`
+- `2026_12_18_160000_add_packing_billing_service.php`
 
 La reversión de la migración PDA de reposición elimina la clave foránea de operario antes de retirar el índice compuesto. El ensayo se limita al esquema aislado previo a la activación. En producción, usar el plan de recuperación publicado.
+
+
+## Adiciones al incorporar los resultados U15
+
+- Cross-docking amplía el índice de los vínculos de recepción, añade un UUID de operación anulable y conserva los registros anteriores. El descenso a un solo vínculo por línea falla explícitamente si existen líneas con más de una recepción. Si ya hay actividad, el retorno se planifica conservando el esquema y suspendiendo el circuito afectado hasta conciliar.
+- El catálogo incorpora PACKING sin crear tarifas, cargos ni activaciones. La reversión se bloquea cuando la fila tiene una tarifa u operación asociada. Antes de promover, que Administración compruebe por lectura cualquier colisión de código con un servicio creado previamente. El caso NIMBO ensayó la aplicación, reversión y reaplicación del catálogo sobre esquema 126, con stock, movimientos, reservas y registros económicos de laboratorio conservados.
