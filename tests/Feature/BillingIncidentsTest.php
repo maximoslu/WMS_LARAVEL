@@ -98,8 +98,8 @@ final class BillingIncidentsTest extends TestCase
         $admin = $this->actor(Role::ADMINISTRACION, $client);
         $operator = $this->actor(Role::ALMACEN, $client);
         $otherAdmin = $this->actor(Role::SUPERADMIN);
-        $warehouse = Warehouse::factory()->for($client)->create(['name' => 'Nave de ensayo habilitada']);
-        $otherWarehouse = Warehouse::factory()->for($client)->create(['name' => 'Nave de ensayo reservada']);
+        $warehouse = Warehouse::factory()->for($client)->create(['code' => 'OM004-VISIBLE', 'name' => 'Nave de ensayo habilitada']);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'OM004-RESERVADA', 'name' => 'Nave de ensayo reservada']);
         foreach ([$admin, $operator] as $actor) {
             OperationalTaskScope::query()->create([
                 'user_id' => $actor->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
