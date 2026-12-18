@@ -1,0 +1,33 @@
+# MAXIMO WMS · Hilo Maestro · OM-001
+
+## Punto de control inicial
+
+18/12/2026 17:10 Madrid · Administración · TRABAJO. Hilo Maestro `codex/ubika-om001-corte6-hilo-maestro`. Equipo identificado por `C:/DEV/WMS_LARAVEL_PORTATIL` y origin `maximoslu/WMS_LARAVEL`. Git común `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. Checkout principal `main` en `39d4212`, 144 commits por detrás de GitHub, seis cambios versionados y 3.865 archivos ajenos sin seguimiento. CASA no es accesible. Worktree del sexto corte `C:/Users/jorge/.codex/worktrees/ubika-om001-corte6-hilo-maestro/WMS_LARAVEL`. Se preservaron el principal y los worktrees de los demás hilos.
+
+El quinto corte publicado `6335b3f21c4d6239acb10f08eab0e39e9f7167bf` ya contiene las cinco entregas de la orden. `e1b1afc` es un antecesor. Se verificaron las puntas remotas, la ascendencia y los árboles. El parche móvil de producción tiene el mismo cambio en `8b60907` y no se reaplicó. GitHub main `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6` coincide con Forge `86145444` **Deployed** observado en lectura. El aviso de comando personalizado sigue visible. [Historial de Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments)
+
+## Registro de coordinación
+
+Los cinco encargos paralelos parten del mismo SHA publicado `6335b3f21c4d6239acb10f08eab0e39e9f7167bf`. Cada hilo usa worktree, rama, base MySQL y puertos propios. Hilo 7 permanece reservado para mantenimiento. Las decisiones de integración quedan en Hilo Maestro.
+
+| Hilo | UUID | Turno OM-001 | Cobertura | Entrega ya integrada | Rama nueva y puerto MySQL | Estado |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 01a279ae-34f1-7ff1-9d9d-961c93e7029d | 01a289e9-f9bf-74d0-9673-3297e6741a78 | Continuidad U11, cross-docking y expedición | `a7dbc99ac77efcda673b4a3c4ad45820feaaa26e` | `codex/ubika-om001-logistica-hilo1` / 33741 | En curso |
+| 2 | 01a27a8e-02d8-7902-b64b-a3f990ba415b | 01a289e9-faee-7d62-9780-41601d21f870 | Facturación, retención y conciliación | `a856d3db1553f16d02214908cc2294da2e9bfef8` | `codex/ubika-om001-economia-hilo2` / 33742 | En curso |
+| 4 | 01a27aa1-199d-7503-a501-6f4e53335d9d | 01a289e9-fc1d-7663-b517-c5820b396ea6 | Migraciones, concurrencia, permisos y recuperación | `d18010606d6dac11a40c076407945d1a902c66c2` | `codex/ubika-om001-tecnica-hilo4` / 33744 | En curso |
+| 5 | 01a28335-0ef5-7110-9efb-dc8bf9a6ceca | 01a289e9-f711-7cf1-86b3-52570222c8f6 | Cruces NIMBO y piloto físico | `7fa7ad7b29914dfef42dbd6a36b5e4486a29075a` | `codex/ubika-om001-operativa-hilo5` / 33745 | En curso |
+| 6 | 01a28335-83c4-7a70-969c-37bc5648b823 | 01a289e9-f885-7c20-84bd-ebedd56de794 | Siete perfiles, Administración, portal y matriz U15.5 | `7a6250d2b603e3c4f246b2dc4bf6b2a1db5f9c25` | `codex/ubika-om001-clientes-hilo6` / 33746 | En curso |
+
+## Evidencia reutilizada y avance
+
+El quinto corte registra 1.343 casos SQLite y 13.057 aserciones, una omisión prevista, foco MySQL 117/1.685 y recorrido NIMBO 1/43. Cross-docking exacto 3+3, Vite 89, Pint de 43 archivos del delta y ciclo histórico 90 → 128 → 90 → 128. No se repiten matrices completas de cada propietario. [Expediente previo](UBIKA_CORTE5_PUBLICACION.md)
+
+El [maestro de las 91 tareas](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md) acredita 29 cerradas formalmente (31,87 %), 45 validadas en laboratorio (49,45 %), 16 parciales (17,58 %) y 1 pendiente (1,10 %). La integración de 90 (98,90 %) es independiente e incluye los tramos parciales.
+
+## Condiciones de publicación
+
+El [expediente U00 y procedimiento de recuperación](UBIKA_CORTE5_PUBLICACION.md#preparación-del-respaldo-y-la-ventana) conserva la última restauración real del 11/12/2026 y el procedimiento. La ventana propuesta para el sábado 19/12 de 20:30 a 22:00 Madrid está pendiente de autorización, con pausa máxima propuesta de cinco minutos. Quedan operador autorizado y permisos temporales, validación de cuota y permisos en el destino cifrado corporativo, custodia privada de la clave, recinto aislado autorizado y autorización expresa de Dirección tras acreditar una restauración real actualizada. La candidatura avanza en laboratorio. El respaldo real y producción están bloqueados.
+
+## Relevo DEC-001, DEC-002 y DEC-003
+
+En CASA, identificar `D:/dev/WMS_LARAVEL` y su origin, conservar cambios ajenos y cotejar GitHub y Forge. Recuperar la punta exacta de `codex/ubika-om001-corte6-hilo-maestro` en worktree independiente y consultar los cinco resultados por UUID y turno. En TRABAJO, continuar desde el worktree de Hilo Maestro. Antes de decidir un cruce, comparar ancestros y diffs; sólo se promueven cambios pendientes y validados. Preservar todos los flujos tradicionales, banderas desactivadas por defecto y excepción TI-AUTOMOTIVE. Mantener el estado de cada hilo, evidencia, pruebas y próxima acción en este expediente, sesión, memoria y resumen compartidos. Sin promoción a main ni intervención real en producción.
