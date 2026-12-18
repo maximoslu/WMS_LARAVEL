@@ -26,8 +26,23 @@ El [maestro de las 91 tareas](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md) acredit
 
 ## Condiciones de publicación
 
-El [expediente U00 y procedimiento de recuperación](UBIKA_CORTE5_PUBLICACION.md#preparación-del-respaldo-y-la-ventana) conserva la última restauración real del 11/12/2026 y el procedimiento. La ventana propuesta para el sábado 19/12 de 20:30 a 22:00 Madrid está pendiente de autorización, con pausa máxima propuesta de cinco minutos. Quedan operador autorizado y permisos temporales, validación de cuota y permisos en el destino cifrado corporativo, custodia privada de la clave, recinto aislado autorizado y autorización expresa de Dirección tras acreditar una restauración real actualizada. La candidatura avanza en laboratorio. El respaldo real y producción están bloqueados.
+El [expediente U00 y procedimiento de recuperación](UBIKA_CORTE5_PUBLICACION.md#propuesta-de-fin-de-semana--u00-y-promoción) conserva la última restauración real del 11/12/2026 y el procedimiento. La ventana propuesta para el sábado 19/12 de 20:30 a 22:00 Madrid está pendiente de autorización, con pausa máxima propuesta de cinco minutos. Quedan operador autorizado y permisos temporales, validación de cuota y permisos en el destino cifrado corporativo, custodia privada de la clave, recinto aislado autorizado y autorización expresa de Dirección tras acreditar una restauración real actualizada. La candidatura avanza en laboratorio. El respaldo real y producción están bloqueados.
 
 ## Relevo DEC-001, DEC-002 y DEC-003
 
 En CASA, identificar `D:/dev/WMS_LARAVEL` y su origin, conservar cambios ajenos y cotejar GitHub y Forge. Recuperar la punta exacta de `codex/ubika-om001-corte6-hilo-maestro` en worktree independiente y consultar los cinco resultados por UUID y turno. En TRABAJO, continuar desde el worktree de Hilo Maestro. Antes de decidir un cruce, comparar ancestros y diffs; sólo se promueven cambios pendientes y validados. Preservar todos los flujos tradicionales, banderas desactivadas por defecto y excepción TI-AUTOMOTIVE. Mantener el estado de cada hilo, evidencia, pruebas y próxima acción en este expediente, sesión, memoria y resumen compartidos. Sin promoción a main ni intervención real en producción.
+
+## Control de recuperación en curso
+
+Hilo Maestro revisó la reversión de cross-docking. La versión de partida protege las líneas con múltiples recepciones, pero todavía puede perder la clave idempotente de una sola recepción vinculada. El cambio del sexto corte debe bloquear también la retirada de un UUID operativo. Reutiliza el laboratorio del Hilo Maestro con MySQL en loopback 33710 y esquema de retorno `wms_om001_recovery`. Validar el código productivo `997556d` sobre el esquema 128 sin ejecutar `down` sobre datos. Vite 89 y JavaScript 44/44 ya conformes en el nuevo worktree.
+
+### Pruebas de recuperación y seguimiento
+
+La prueba nueva reprodujo en SQLite la pérdida de un UUID cuando sólo había una recepción vinculada. La guarda pasa en SQLite y MySQL, con 5 casos y 105 aserciones por motor en el foco de cross-docking. El frente de aplicación de la migración y el resto de rutas quedan iguales. El código productivo exacto 997556d pasó los siete perfiles clásicos sobre la base de esquema 128 sin revertir migraciones (7 casos y 186 aserciones). La comprobación de rutas avanzadas pertenece a la candidata actual: la versión productiva no incluye la ruta de facturación del portal.
+
+Los cuatro hilos siguientes respondieron inicialmente que esperaban confirmación directa. Se cotejó el texto de Dirección y se remitió una aclaración del mismo alcance. Hilo 4 continuó su turno técnico original.
+
+- Hilo 1, turno de aclaración `01a289ee-f7f1-7590-a15f-d10d4fdb6d17` tras `01a289e9-f9bf-74d0-9673-3297e6741a78`.
+- Hilo 2, turno de aclaración `01a289ee-f922-74f2-9ab6-e12065566b2b` tras `01a289e9-faee-7d62-9780-41601d21f870`.
+- Hilo 5, turno de aclaración `01a289ee-fa71-74f1-9c48-297bb7ef709c` tras `01a289e9-f711-7cf1-86b3-52570222c8f6`.
+- Hilo 6, turno de aclaración `01a289ee-f6a7-7802-b949-801f1cf27bd9` tras `01a289e9-f885-7c20-84bd-ebedd56de794`.

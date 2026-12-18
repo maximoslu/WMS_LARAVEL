@@ -25,6 +25,10 @@ return new class extends Migration
             throw new RuntimeException('Hay líneas con varias recepciones vinculadas. La reversión perdería su trazabilidad.');
         }
 
+        if (DB::table('cross_dock_links')->whereNotNull('operation_key')->exists()) {
+            throw new RuntimeException('Hay claves de operación de recepciones vinculadas. Conserva el esquema para permitir los reintentos.');
+        }
+
         Schema::table('cross_dock_links', function (Blueprint $table): void {
             $table->unique('merchandise_request_line_id');
         });
