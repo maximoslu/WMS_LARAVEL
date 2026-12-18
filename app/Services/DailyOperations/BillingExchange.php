@@ -15,6 +15,10 @@ final class BillingExchange
 
     private const RESPONSE_FORMAT = 'maximo.billing-reconciliation.v1';
 
+    private const STATUS_FORMAT = 'maximo.billing-reconciliation-status.v1';
+
+    private const PAYMENT_FORMAT = 'maximo.billing-payment.v1';
+
     public function __construct(private readonly BillingDocuments $documents) {}
 
     public function export(Client $client, string $month): array
@@ -49,14 +53,7 @@ final class BillingExchange
 
     public function import(Client $client, string $month, string $json, string $pdf, User $actor): void
     {
-        try {
-            $data = json_decode($json, true, 6, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw ValidationException::withMessages(['response' => 'La respuesta debe ser un JSON válido.']);
-        }
-        if (! is_array($data)) {
-            throw ValidationException::withMessages(['response' => 'La respuesta debe contener un objeto JSON.']);
-        }
+        $data = $this->decode($json);
         $data = Validator::make($data, [
             'format' => ['required', Rule::in([self::RESPONSE_FORMAT])],
             'exchange_id' => ['required', 'regex:/\A[a-f0-9]{64}\z/'],
@@ -72,12 +69,74 @@ final class BillingExchange
             ...array_fill_keys(['net_cents', 'tax_cents', 'total_cents'], ['required', 'integer:strict', 'between:-999999999999,999999999999']),
         ])->validate();
 
+        $period = $this->matchingPeriod($client, $month, $data['exchange_id']);
+        $this->documents->register($client, $month, $data, $pdf, $actor);
+    }
+
+    public function status(Client $client, string $month): array
+    {
         $period = $this->documents->closedPeriod($client, $month);
-        if (! hash_equals($this->exchangeId($period), $data['exchange_id'])) {
+        $document = $this->documents->reconciliationState($client, $period);
+        $net = json_decode($period->snapshot, true, flags: JSON_THROW_ON_ERROR)['total'];
+        $state = match (true) {
+            $document === null => 'pending',
+            $document['net_cents'] !== $net || $document['total_cents'] !== $document['net_cents'] + $document['tax_cents'] => 'mismatch',
+            default => 'reconciled',
+        };
+
+        return [
+            'format' => self::STATUS_FORMAT, 'payment_format' => self::PAYMENT_FORMAT, 'state' => $state,
+            'exchange_id' => $this->exchangeId($period), 'client_id' => $client->id, 'month' => substr($month, 0, 7),
+            'currency' => 'EUR', 'settlement_net_cents' => $net, 'document' => $document,
+        ];
+    }
+
+    public function importPayment(Client $client, string $month, string $json, User $actor): void
+    {
+        $rules = [
+            'format' => ['required', Rule::in([self::PAYMENT_FORMAT])],
+            'exchange_id' => ['required', 'regex:/\A[a-f0-9]{64}\z/'],
+            'currency' => ['required', Rule::in(['EUR'])],
+            'document_id' => ['required', 'uuid'], 'operation_id' => ['required', 'uuid'],
+            'previous_operation_id' => ['present', 'nullable', 'uuid'],
+            'expected_paid_cents' => ['required', 'integer:strict', 'between:0,999999999999'],
+            'paid_cents' => ['required', 'integer:strict', 'between:0,999999999999'],
+            'observed_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'reference' => ['required', 'string', 'max:160'],
+        ];
+        $data = $this->decode($json);
+        if (array_diff_key($data, $rules) !== []) {
+            throw ValidationException::withMessages(['response' => 'El fichero contiene campos ajenos al contrato de cobro.']);
+        }
+        $data = Validator::make($data, $rules)->validate();
+        $data['previous_operation_id'] = isset($data['previous_operation_id']) ? strtolower($data['previous_operation_id']) : null;
+        $data['document_id'] = strtolower($data['document_id']);
+        $period = $this->matchingPeriod($client, $month, $data['exchange_id']);
+        $this->documents->recordPayment($client, $period, $data, $actor);
+    }
+
+    private function decode(string $json): array
+    {
+        try {
+            $data = json_decode($json, true, 6, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw ValidationException::withMessages(['response' => 'La respuesta debe ser un JSON válido.']);
+        }
+        if (! is_array($data) || array_is_list($data)) {
+            throw ValidationException::withMessages(['response' => 'La respuesta debe contener un objeto JSON.']);
+        }
+
+        return $data;
+    }
+
+    private function matchingPeriod(Client $client, string $month, string $exchangeId): object
+    {
+        $period = $this->documents->closedPeriod($client, $month);
+        if (! hash_equals($this->exchangeId($period), $exchangeId)) {
             throw ValidationException::withMessages(['exchange_id' => 'La respuesta corresponde a otra preliquidación.']);
         }
 
-        $this->documents->register($client, $month, $data, $pdf, $actor);
+        return $period;
     }
 
     private function exchangeId(object $period): string

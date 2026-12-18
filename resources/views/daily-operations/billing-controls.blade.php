@@ -64,6 +64,16 @@
             </form>
             @if($external)
                 <p>{{ $external->issuer }} · {{ $external->series }}/{{ $external->number }} · {{ \App\Services\DailyOperations\BillingAmounts::format($external->total_cents, 2) }} € · Cobrado {{ \App\Services\DailyOperations\BillingAmounts::format($external->paid_cents, 2) }} €</p>
+                <details>
+                    <summary>Importar cobro acumulado del emisor</summary>
+                    <p>Usa el estado de conciliación para preparar un fichero <code>maximo.billing-payment.v1</code> con la revisión vigente y la referencia de origen.</p>
+                    <form method="post" enctype="multipart/form-data" action="{{ route('logistics-billing.exchange.payment') }}">
+                        @csrf
+                        @include('daily-operations.billing-scope')
+                        <label>Fichero de cobro JSON <input type="file" name="response" accept="application/json,.json" required></label>
+                        <button>Conciliar cobro informado</button>
+                    </form>
+                </details>
                 <form method="post" action="{{ route('logistics-billing.share') }}">
                     @csrf
                     @include('daily-operations.billing-scope')
