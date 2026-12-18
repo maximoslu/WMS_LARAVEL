@@ -242,6 +242,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 
 **Resultado:** navegar por una representación de la nave vinculada a existencias y actividad.
 
+Candidata de laboratorio del Hilo 5 con 2D/3D, ocupación registrada, ficha de hueco y actividad sobre nave ficticia. La aceptación en nave medida y las rutas transitables siguen pendientes. [Alcance y pruebas](UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+
 - [ ] **U12.1.** Levantar o importar medidas, pasillos, estanterías, niveles, huecos, muelles y zonas. Asociar coordenadas a las ubicaciones reales y versionar el plano.
 - [ ] **U12.2.** Crear plano 2D con ocupación, filtros, búsqueda y ficha del hueco; separar geometría, capacidad y existencia.
 - [ ] **U12.3.** Añadir vista 3D con giro, zoom, selección y capas. Reutilizar los mismos datos del plano y ofrecer alternativa ligera en dispositivos limitados.

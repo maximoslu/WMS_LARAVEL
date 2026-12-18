@@ -53,16 +53,17 @@ final class VisualActivity
             }
         }
 
-        $tasks = OperationalTaskStep::query()->from('operational_task_steps as step')
+        $taskEvidence = OperationalTaskStep::query()->from('operational_task_steps as step')
             ->join('inventory_movements as move', 'move.id', '=', 'step.evidence_id')
             ->join('operational_tasks as task', 'task.id', '=', 'step.operational_task_id')
             ->where('step.evidence_type', 'inventory_movement')->where('step.status', OperationalTaskStep::CONFIRMED)
             ->whereColumn('move.client_id', 'task.client_id')
             ->whereIn('task.id', $this->tasks->visible($actor)->where('warehouse_id', $warehouse->id)->select('id'))
             ->where('step.confirmed_at', '>=', $from)->where('step.confirmed_at', '<', $end)
-            ->orderByDesc('step.confirmed_at')->orderByDesc('step.id')
-            ->get(['step.operational_task_id', 'step.confirmed_at', 'move.to_location_id', 'move.location_id', 'move.from_location_id'])
-            ->unique('operational_task_id')->take(20)
+            ->select(['step.operational_task_id', 'step.confirmed_at', 'move.to_location_id', 'move.location_id', 'move.from_location_id'])
+            ->selectRaw('row_number() over (partition by step.operational_task_id order by step.confirmed_at desc, step.id desc) as evidence_rank');
+        $tasks = OperationalTaskStep::query()->fromSub($taskEvidence, 'known_task_locations')
+            ->where('evidence_rank', 1)->orderByDesc('confirmed_at')->orderByDesc('operational_task_id')->limit(20)->get()
             ->map(function (OperationalTaskStep $step) use ($local): array {
                 $location = $step->to_location_id ?? $step->location_id ?? $step->from_location_id;
 

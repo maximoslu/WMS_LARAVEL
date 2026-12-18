@@ -28,7 +28,7 @@ final class VisualAccess
     public function clients(User $actor, Warehouse $warehouse): Builder
     {
         return Client::query()
-            ->when($warehouse->client_id !== null, fn (Builder $query) => $query->whereKey($warehouse->client_id))
+            ->when(! $this->unrestricted($actor) && $warehouse->client_id !== null, fn (Builder $query) => $query->whereKey($warehouse->client_id))
             ->when(! $this->unrestricted($actor), fn (Builder $query) => $query->whereIn('id',
                 $this->scopes($actor)->where('warehouse_id', $warehouse->id)->select('client_id')
             ));

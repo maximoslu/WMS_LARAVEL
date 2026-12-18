@@ -103,7 +103,7 @@ final class WarehouseVisualDemoSeeder extends Seeder
                     }
                     $item = $items[($column + $row + $level + 1) % 3];
                     $amount = $code === 'A-03-01' ? 120 : 36 + $t * 12 + $level * 18;
-                    $batch = StockPallet::factory()->for($item)->for($location)->create([
+                    $batch = StockPallet::factory()->for($item->client)->for($item)->for($location)->create([
                         'lot' => $code === 'A-03-01' ? 'AT-DIC-042' : 'DEMO-'.($row + 1).($column + 1),
                         'quantity_units' => $amount, 'units_per_pallet' => $code === 'A-03-01' ? 120 : 0, 'peak_1' => 0, 'active' => true,
                         'status' => $t === 7 ? StockPallet::STATUS_BLOCKED : StockPallet::STATUS_AVAILABLE,

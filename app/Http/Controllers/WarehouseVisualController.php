@@ -27,7 +27,9 @@ final class WarehouseVisualController extends Controller
     public function index(Request $request): View
     {
         $actor = $this->actor($request);
-        $warehouses = $this->access->warehouses($actor)->orderBy('name')->get(['id', 'code', 'name']);
+        $warehouses = $this->access->warehouses($actor)
+            ->orderByRaw('exists (select 1 from warehouse_plan_revisions where warehouse_id = warehouses.id and scenario = ?) desc', [''])
+            ->orderBy('name')->get(['id', 'code', 'name']);
 
         return view('warehouse-visual.index', ['warehouses' => $warehouses]);
     }
@@ -52,12 +54,14 @@ final class WarehouseVisualController extends Controller
         $plan = isset($filters['version']) ? $plans->where('version', $filters['version'])->firstOrFail() : $plans->first();
         abort_if($scenario !== '' && $plan === null, 404);
         $locations = $this->inventory->locations($site);
+        $occupancy = $this->inventory->occupancy($actor, $site, $locations, $filters);
+        $clientsWithStock = collect($occupancy)->pluck('clients')->flatten()->unique()->all();
 
         return response()->json([
             'warehouse' => $site->only(['id', 'code', 'name']),
-            'clients' => $this->access->clients($actor, $site)->orderBy('name')->get(['id', 'name']),
+            'clients' => $this->access->clients($actor, $site)->whereKey($clientsWithStock)->orderBy('name')->get(['id', 'name']),
             'locations' => $locations,
-            'occupancy' => (object) $this->inventory->occupancy($actor, $site, $locations, $filters),
+            'occupancy' => (object) $occupancy,
             'geometry' => $plan?->geometry,
             'scenario' => $scenario,
             'scenarios' => (clone $revisions)->where('scenario', '<>', '')->distinct()->orderBy('scenario')->pluck('scenario'),
@@ -75,7 +79,13 @@ final class WarehouseVisualController extends Controller
         $entry = $site->locations()->findOrFail($location);
         $request->validate(['page' => 'nullable|integer|min:1|max:1000']);
 
-        return response()->json($this->inventory->detail($actor, $site, $entry));
+        $detail = DB::transaction(function () use ($actor, $site, $entry): array {
+            $occupancy = $this->inventory->occupancy($actor, $site, $entry->newCollection([$entry]));
+
+            return $this->inventory->detail($actor, $site, $entry) + ['occupancy' => $occupancy[$entry->id]];
+        });
+
+        return response()->json($detail);
     }
 
     public function activity(Request $request, int $warehouse, VisualActivity $activity): JsonResponse

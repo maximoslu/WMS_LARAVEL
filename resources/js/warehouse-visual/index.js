@@ -112,7 +112,7 @@ function initialise() {
                 ? 'Escenario «' + data.scenario + '» · existencias actuales de la nave'
                 : (source ?? 'Nave pendiente de levantamiento o importación de medidas.');
             const matched = Object.values(data.occupancy).filter((entry) => entry.matches).length;
-            status((state.filter ? matched + ' ubicaciones coincidentes. ' : '') +
+            status((state.filter ? matched + (matched === 1 ? ' ubicación coincidente. ' : ' ubicaciones coincidentes. ') : '') +
                 (unplaced ? unplaced + ' ubicaciones sin coordenadas. Se pueden consultar en la ficha.' : ''));
             if (state.selection) selectLocation(state.selection);
         } catch (error) {
@@ -221,8 +221,7 @@ function initialise() {
         }
     }
 
-    function renderDetail(box, { location, batches, stock_url: stockUrl, page, more }) {
-        const info = state.map.occupancy[location.id];
+    function renderDetail(box, { location, batches, stock_url: stockUrl, page, more, occupancy: info }) {
         const feature = state.draft?.features.find(({ location_id }) => location_id === location.id);
         const title = node('div', null, 'wv-detail-title');
         title.append(node('strong', location.code), node('span', labels[info.state], 'wv-badge'));

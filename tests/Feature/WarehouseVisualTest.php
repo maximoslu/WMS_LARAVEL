@@ -47,6 +47,17 @@ final class WarehouseVisualTest extends TestCase
             ->assertCreated()->assertJsonPath('version', 1);
     }
 
+    public function test_selector_starts_with_a_mapped_warehouse_and_keeps_unmapped_sites_available(): void
+    {
+        $unmapped = Warehouse::factory()->create(['name' => 'Anexa']);
+        $mapped = Warehouse::factory()->create(['name' => 'Central']);
+        $this->withoutVite()->actingAs($this->user(Role::SUPERADMIN));
+        $this->postJson(route('warehouse-visual.store', $mapped), ['version' => 0, 'geometry' => $this->geometry([])])->assertCreated();
+
+        $this->get(route('warehouse-visual.index'))->assertOk()->assertSee('Plano de almacén')
+            ->assertViewHas('warehouses', fn ($warehouses) => $warehouses->modelKeys() === [$mapped->id, $unmapped->id]);
+    }
+
     public function test_revision_conflict_and_scenarios_preserve_live_geometry(): void
     {
         $warehouse = Warehouse::factory()->create();
@@ -115,6 +126,7 @@ final class WarehouseVisualTest extends TestCase
         $this->getJson(route('warehouse-visual.detail', [$warehouse, $locations['occupied']]))
             ->assertOk()->assertJsonPath('batches.0.units', 120)->assertJsonPath('batches.0.labels.0', $label)
             ->assertJsonPath('batches.0.lot', 'FIC-LOTE')
+            ->assertJsonPath('occupancy.units', 120)->assertJsonPath('occupancy.reserved', 0)
             ->assertJsonPath('stock_url', route('stock.index', ['location_id' => $locations['occupied']->id], false));
         $this->stock($item, $locations['occupied'], ['quantity_units' => 30, 'lot' => 'NUEVO-LOTE']);
         $this->getJson($url)->assertOk()->assertJsonPath('occupancy.'.$locations['occupied']->id.'.occupation', 75);

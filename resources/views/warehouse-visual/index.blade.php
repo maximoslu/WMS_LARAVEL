@@ -8,7 +8,7 @@
 @endpush
 
 @section('content')
-    <main class="warehouse-visual" data-warehouse-visual data-url="{{ route('warehouse-visual.index') }}" data-token="{{ csrf_token() }}">
+    <div class="warehouse-visual" data-warehouse-visual data-url="{{ route('warehouse-visual.index') }}" data-token="{{ csrf_token() }}">
         <x-breadcrumbs :items="[['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'], ['label' => 'Stock', 'href' => route('stock.index')], ['label' => 'Almacén visual']]" />
 
         <header class="wv-heading">
@@ -151,5 +151,5 @@
                 </section>
             </details>
         </div>
-    </main>
+    </div>
 @endsection

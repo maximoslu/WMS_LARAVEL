@@ -2,7 +2,7 @@
 
 ## 18/12/2026 · U12 · Almacén visual · HILO 5
 
-Administración / TRABAJO. Rama aislada sobre 91c6955. Geometría versionada, plano 2D y 3D, datos WMS, permisos y actividad. SQLite focal 5/74, MySQL y revisión visual en curso. [Informe](docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+Administración / TRABAJO. Rama aislada sobre 91c6955. Geometría versionada, plano 2D y 3D, datos WMS, permisos y actividad. Chrome verificó A-03-01, 120 unidades, 36 reservadas y 84 disponibles en Stock. Laravel 1.270/11.340 con una omisión prevista, foco final 6/80 en SQLite y MySQL, Vite 85, Pint y diff. Cruce con b8a2384 en laboratorio separado. [Informe](docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
 
 ## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
 
