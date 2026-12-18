@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Booking;
 use App\Models\MerchandiseRequest;
+use App\Models\ReturnCase;
 use App\Models\User;
 use App\Support\Stock\StockOverviewBuilder;
 use Carbon\CarbonImmutable;
@@ -47,6 +48,9 @@ final class ClientPortalDashboard
                 'date_from' => $today->toDateString(),
                 'date_to' => $end->toDateString(),
             ]),
+            'pendingReturns' => ReturnCase::query()->where('client_id', $client->id)
+                ->whereIn('state', ['requested', 'authorized', 'inspection'])->count(),
+            'extensions' => ClientPortalExtensions::forUser($user),
             'incidentCount' => (clone $incidents)->count(),
             'incidents' => $incidents->latest('received_at')->latest('id')->limit(3)
                 ->get(['id', 'receipt_number', 'incident_notes', 'received_at']),

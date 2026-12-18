@@ -9,8 +9,12 @@
         <section class="portal-panel">
             <h1>Devoluciones</h1>
             <p>Consulta las devoluciones registradas para tu empresa y sus comunicaciones.</p>
-            <p>La solicitud desde el portal está pendiente de habilitación.</p>
-            <a class="portal-button" href="{{ route('client-portal.communications') }}">Ver incidencias y comunicaciones</a>
+            @if (auth()->user()->portal_permissions === null)
+                <a class="portal-button" href="{{ route('client-portal.return-request.create') }}">Solicitar devolución</a>
+            @endif
+            @if (auth()->user()->portal_permissions === null)
+                <a class="portal-button" href="{{ route('client-portal.communications') }}">Ver incidencias y comunicaciones</a>
+            @endif
         </section>
 
         <section class="portal-panel" aria-labelledby="returns-title">

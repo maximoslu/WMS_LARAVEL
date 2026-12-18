@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccessRequestController;
 use App\Http\Controllers\AjaxSearchController;
 use App\Http\Controllers\AuditController;
+use App\Http\Controllers\Auth\AccountTwoFactorController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -44,6 +45,9 @@ use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PdaInventoryCountController;
 use App\Http\Controllers\PilotRetirementController;
+use App\Http\Controllers\PortalCaseController;
+use App\Http\Controllers\PortalReportController;
+use App\Http\Controllers\PortalTeamController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PutawayPilotController;
 use App\Http\Controllers\ReceiptQuarantineController;
@@ -86,6 +90,10 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+    Route::get('/login/verificacion', [AccountTwoFactorController::class, 'challenge'])->name('login.two-factor');
+    Route::post('/login/verificacion', [AccountTwoFactorController::class, 'verify'])->middleware('throttle:6,1')->name('login.two-factor.verify');
+    Route::get('/equipo/invitacion/{token}', [PortalTeamController::class, 'invitation'])->where('token', '[A-Za-z0-9]{64}')->name('portal-invitation.show');
+    Route::post('/equipo/invitacion/{token}', [PortalTeamController::class, 'accept'])->where('token', '[A-Za-z0-9]{64}')->middleware('throttle:6,1')->name('portal-invitation.accept');
 
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])->name('password.email');
@@ -304,11 +312,28 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
+        Route::view('/inicio', 'client.portal.delegate')->name('delegate');
+        Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
+        Route::post('/atencion', [PortalCaseController::class, 'store'])->middleware('throttle:12,1')->name('cases.store');
+        Route::get('/atencion/{case}', [PortalCaseController::class, 'show'])->whereUuid('case')->name('cases.show');
+        Route::post('/atencion/{case}', [PortalCaseController::class, 'reply'])->whereUuid('case')->middleware('throttle:20,1')->name('cases.reply');
+        Route::get('/atencion/{case}/adjuntos/{message}', [PortalCaseController::class, 'download'])->whereUuid('case')->whereNumber('message')->name('cases.download');
+        Route::get('/informes-privados', [PortalReportController::class, 'index'])->name('reports.index');
+        Route::post('/informes-privados', [PortalReportController::class, 'generate'])->middleware('throttle:6,1')->name('reports.generate');
+        Route::put('/informes-privados/programacion', [PortalReportController::class, 'schedule'])->name('reports.schedule');
+        Route::get('/informes-privados/{report}', [PortalReportController::class, 'download'])->whereUuid('report')->name('reports.download');
+        Route::put('/preferencias', [PortalReportController::class, 'preferences'])->name('preferences');
+        Route::get('/equipo', [PortalTeamController::class, 'index'])->name('team.index');
+        Route::post('/equipo', [PortalTeamController::class, 'store'])->middleware('throttle:10,1')->name('team.store');
+        Route::put('/equipo/{memberId}', [PortalTeamController::class, 'update'])->whereNumber('memberId')->middleware('throttle:12,1')->name('team.update');
         Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
         Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
         Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
         Route::get('/devoluciones', [ClientPortalReturnsController::class, 'index'])->name('returns.index');
+        Route::get('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'create'])->name('return-request.create');
+        Route::post('/devoluciones/solicitar', [ClientPortalReturnsController::class, 'store'])->middleware('throttle:10,1')->name('return-request.store');
         Route::get('/devoluciones/{publicId}', [ClientPortalReturnsController::class, 'show'])->whereUuid('publicId')->name('returns.show');
+        Route::post('/devoluciones/{publicId}/decision', [ClientPortalReturnsController::class, 'respond'])->whereUuid('publicId')->middleware('throttle:10,1')->name('return-request.respond');
         Route::get('/avisos-entrada', [ClientPortalInboundController::class, 'index'])->name('inbound.index');
         Route::get('/avisos-entrada/nuevo', [ClientPortalInboundController::class, 'create'])->name('inbound.create');
         Route::post('/avisos-entrada', [ClientPortalInboundController::class, 'store'])->name('inbound.store');
@@ -318,6 +343,15 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])->name('orders.confirm');
         Route::resource('destinatarios', ClientPortalRecipientController::class)
             ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
+    });
+    Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('gestion/portal')->name('portal-admin.')->group(function (): void {
+        Route::get('/atencion', [PortalCaseController::class, 'index'])->name('cases.index');
+        Route::get('/atencion/{case}', [PortalCaseController::class, 'show'])->whereUuid('case')->name('cases.show');
+        Route::post('/atencion/{case}', [PortalCaseController::class, 'reply'])->whereUuid('case')->name('cases.reply');
+        Route::get('/atencion/{case}/adjuntos/{message}', [PortalCaseController::class, 'download'])->whereUuid('case')->whereNumber('message')->name('cases.download');
+        Route::get('/equipo/{client}', [PortalTeamController::class, 'index'])->whereNumber('client')->name('team.index');
+        Route::post('/equipo/{client}', [PortalTeamController::class, 'store'])->whereNumber('client')->name('team.store');
+        Route::put('/equipo/miembros/{memberId}/{client}', [PortalTeamController::class, 'update'])->whereNumber(['memberId', 'client'])->name('team.update');
     });
     Route::get('/deca', DecaController::class)
         ->middleware('minimum.role:'.Role::ALMACEN)
@@ -343,6 +377,10 @@ Route::middleware('auth')->group(function (): void {
         ->name('google-calendar.oauth.disconnect');
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
     Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/perfil/seguridad', [AccountTwoFactorController::class, 'settings'])->name('profile.security.index');
+    Route::post('/perfil/seguridad/inscribir', [AccountTwoFactorController::class, 'start'])->middleware('throttle:6,1')->name('profile.security.start');
+    Route::post('/perfil/seguridad/confirmar', [AccountTwoFactorController::class, 'enable'])->middleware('throttle:6,1')->name('profile.security.enable');
+    Route::post('/perfil/seguridad/revocar', [AccountTwoFactorController::class, 'disable'])->middleware('throttle:6,1')->name('profile.security.disable');
     Route::put('/perfil', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/perfil/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
     Route::get('/notificaciones', [NotificationController::class, 'index'])

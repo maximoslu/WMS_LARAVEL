@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\ClientPortal\PortalReports;
 use App\Services\Stock\InventoryCountScheduler;
 use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockReservations;
@@ -48,3 +49,8 @@ Artisan::command('wms:inventory-counts:picking-shortages', function (PickingShor
 })->purpose('Genera recuentos desde faltantes de picking confirmados');
 
 Schedule::command('wms:inventory-counts:picking-shortages')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('wms:portal-reports:generate', function (PortalReports $reports): void {
+    $this->info('Informes generados: '.$reports->generateDue());
+});
+Schedule::command('wms:portal-reports:generate')->everyFifteenMinutes()->withoutOverlapping();

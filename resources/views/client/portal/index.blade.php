@@ -57,6 +57,12 @@
                     <strong>{{ $portal['arrivalCount'] }}</strong>
                     <small>{{ $portal['arrivalPeriod'] }} · Citas confirmadas</small>
                 </a>
+                <a class="portal-metric" href="{{ route('client-portal.returns.index') }}">
+                    <span class="portal-icon"><x-module-icon name="receipts" /></span>
+                    <span class="portal-metric-label">Devoluciones pendientes</span>
+                    <strong>{{ $portal['pendingReturns'] }}</strong>
+                    <small>Solicitadas, autorizadas o en inspección</small>
+                </a>
                 <a class="portal-metric" href="#portal-incidents">
                     <span class="portal-icon portal-icon--amber"><x-module-icon name="notifications" /></span>
                     <span class="portal-metric-label">Incidencias en entradas</span>
@@ -153,9 +159,22 @@
                 <a href="{{ route('client-portal.recipients.index') }}"><span class="portal-icon"><x-module-icon name="clients" /></span> Destinatarios de entrega <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.orders.index') }}"><span class="portal-icon"><x-module-icon name="orders" /></span> Importar pedidos en Excel <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.communications') }}"><span class="portal-icon"><x-module-icon name="notifications" /></span> Incidencias y comunicaciones <span aria-hidden="true">→</span></a>
+                <a href="{{ route('client-portal.cases.index') }}"><span class="portal-icon"><x-module-icon name="notifications" /></span> Atención y solicitudes <span aria-hidden="true">→</span></a>
+                <a href="{{ route('client-portal.reports.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Informes privados y programación <span aria-hidden="true">→</span></a>
+                @if (auth()->user()->portal_team_manager)
+                    <a href="{{ route('client-portal.team.index') }}"><span class="portal-icon"><x-module-icon name="clients" /></span> Equipo del cliente <span aria-hidden="true">→</span></a>
+                @endif
                 <a href="{{ route('client-portal.activity.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Informes y servicio <span aria-hidden="true">→</span></a>
                 <a href="{{ route('client-portal.returns.index') }}"><span class="portal-icon"><x-module-icon name="receipts" /></span> Devoluciones <span aria-hidden="true">→</span></a>
             </div>
+
+            @if ($portal['extensions'] !== [])
+                <div class="portal-links">
+                    @foreach ($portal['extensions'] as $module)
+                        <a href="{{ route($module['route']) }}">{{ $module['label'] }} <span aria-hidden="true">→</span></a>
+                    @endforeach
+                </div>
+            @endif
 
             <details class="portal-panel portal-today">
                 <summary>Indicadores operativos de Hoy</summary>

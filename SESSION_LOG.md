@@ -1,4 +1,8 @@
 # Registro de sesiones — WMS_LARAVEL
+## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
+
+Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
 
 ## 17/12/2026 · U06 · Productividad de picking · Hilo 1
 
@@ -7847,3 +7851,7 @@ Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con 
 Rama `codex/ubika-integracion-u05-u08-corte2-hilo3`, cinco referencias publicadas recuperadas sobre `70b793c`. Dos tandas 126 + 9, albaranes independientes, 135 unidades descontadas una vez y un recuento por faltante real. Migración 101 → 105, fila histórica 137 intacta. Once capturas reales de Chrome, Vite 82, Pint y diff. Suite SQLite 1.265/11.205 en seis lotes con seis casos anteriores a Vite repetidos y conformes, una aserción de orden reparada y foco SQLite definitivo 2/252. El caso simulado omitido conserva su contrato y el nuevo foco valida el productor y consumidor reales. [Informe y relevo](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3). Main `5f85a0a` / Forge `85939083`. El resumen de 91 tareas separa los avances de U09 y U10 de sus futuros cruces.
 
 MySQL focal amplio 28/831, con una aserción de orden repetida tras corregirla. El foco final SQLite y MySQL pasó 2/252 en cada motor, incluida la fuente real de faltantes. Estado y evidencia visual permanecen enlazados en el expediente del segundo corte.
+
+## 17/12/2026 16:13 Madrid · U08.3–U08.5 · Hilo 6
+
+Administración / TRABAJO. Primer foco de atención, informes y seguridad 4/90 en SQLite. Pendiente el cruce con alta de devoluciones de Hilo 5. [Control](docs/research/UBIKA_U08_PORTAL_HILO6.md).
