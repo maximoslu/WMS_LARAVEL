@@ -478,6 +478,8 @@ Hilo 5. Candidata de simulación comercial con perfil logístico WMS, ocupación
 
 ## U15 · Consolidación y extensión
 
+**Aceptación funcional de Administración y portal, 18/12/2026.** Hilo 6 validó siete perfiles de laboratorio, conciliación Delivery y ámbito de titular, delegado y comprador sobre el quinto corte 0bce6d8. U15.1 y U15.3 siguen abiertas para las verificaciones conjuntas, de restauración y de producción que correspondan. U15.5 dispone de una primera matriz con el estado productivo separado de la candidata, datos pendientes y validaciones externas. [Informe, matriz y capturas](docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
+
 **Resultado:** cerrar la evolución completa con evidencia operativa y recuperación comprobada.
 
 - [ ] **U15.1.** Ejecutar recorridos integrales por los perfiles y clientes activos: entrada, ubicación, reserva, preparación, carga, devolución, ajuste y facturación.

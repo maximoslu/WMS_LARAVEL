@@ -15,6 +15,11 @@ class StoreClientRequest extends FormRequest
         return $this->user()?->canAccessRole(Role::ADMINISTRACION) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->mergeIfMissing(['code' => $this->input('client_code')]);
+    }
+
     public function rules(): array
     {
         return [

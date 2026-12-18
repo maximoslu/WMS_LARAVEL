@@ -1,5 +1,6 @@
 @php
     $isEditing = $client->exists;
+    $clientCode = old('client_code', $client->code);
     $breadcrumbs = [
         ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
         ['label' => 'Gestión'],
@@ -14,7 +15,11 @@
         <div class="app-copy">
             <span class="status-chip small-badge badge-compact">{{ $isEditing ? 'Edición' : 'Alta' }}</span>
             <h2 class="ops-page-title page-title-compact">{{ $isEditing ? 'Editar cliente' : 'Nuevo cliente' }}</h2>
-            <p>Gestiona el maestro de cliente y su dirección de entrega para expediciones y albaranes.</p>
+            <p>Configura la ficha del cliente, su perfil logístico y la dirección que se utiliza en expediciones y albaranes.</p>
+            <nav aria-label="Secciones de la ficha" class="action-buttons">
+                <a class="button-secondary compact-button btn-compact" href="#perfil-logistico">Perfil logístico</a>
+                <a class="button-secondary compact-button btn-compact" href="#modulos-logisticos">Módulos y dependencias</a>
+            </nav>
         </div>
     </div>
 
@@ -35,7 +40,7 @@
 
             <label class="auth-field">
                 <span>Código</span>
-                <input type="text" name="code" value="{{ old('code', $client->code) }}" class="auth-input" maxlength="60" required>
+                <input type="text" name="client_code" value="{{ is_string($clientCode) ? $clientCode : '' }}" class="auth-input" maxlength="60" required>
                 @error('code')
                     <small class="form-error">{{ $message }}</small>
                 @enderror
@@ -124,7 +129,7 @@
             </span>
         </label>
 
-        <h2 class="ops-page-title page-title-compact">Perfil logístico</h2>
+        <h2 class="ops-page-title page-title-compact" id="perfil-logistico">Perfil logístico</h2>
 
         <fieldset class="item-catalog-section">
             <legend>Modalidad de gestión de mercancía</legend>
@@ -168,6 +173,7 @@
         </fieldset>
 
         @include('clients._logistics-preparation')
+        @include('clients._logistics-modules')
 
         <div class="item-form-actions action-buttons">
             <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'clients.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>

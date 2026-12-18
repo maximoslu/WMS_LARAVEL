@@ -16,6 +16,10 @@ use App\Models\ClientReceiptEmailRecipient;
 use App\Models\ClientStockAlertEmailRecipient;
 use App\Models\Role;
 use App\Services\Audit\AuditLogService;
+use App\Services\Logistics\ClientLogisticsProfile;
+use App\Services\Stock\OrderProcesses;
+use App\Services\Stock\PickingWaves;
+use App\Services\Stock\PutawayPilot;
 use App\Support\OperationalTable;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
@@ -63,13 +67,13 @@ class ClientController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, ClientLogisticsProfile $logistics): View
     {
+        $client = new Client(['active' => true, 'delivery_country' => 'Espana']);
+
         return view('clients.create', [
-            'client' => new Client([
-                'active' => true,
-                'delivery_country' => 'Espana',
-            ]),
+            'client' => $client,
+            'logisticsCapabilities' => $this->logisticsCapabilities($client, $logistics),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -100,12 +104,13 @@ class ClientController extends Controller
             ->with('status', 'Cliente creado correctamente.');
     }
 
-    public function edit(Request $request, Client $client): View
+    public function edit(Request $request, Client $client, ClientLogisticsProfile $logistics): View
     {
         abort_if($request->user()->client_id !== null && (int) $request->user()->client_id !== $client->id, 403);
 
         return view('clients.edit', [
             'client' => $client,
+            'logisticsCapabilities' => $this->logisticsCapabilities($client, $logistics),
             'receiptEmailRecipients' => $client->receiptEmailRecipients()->orderBy('email')->get(),
             'dispatchEmailRecipients' => $client->dispatchEmailRecipients()->orderBy('email')->get(),
             'preparationEmailRecipients' => $client->preparationEmailRecipients()->orderBy('email')->get(),
@@ -278,6 +283,15 @@ class ClientController extends Controller
             ->with('status', $client->active
                 ? 'Cliente activado correctamente.'
                 : 'Cliente desactivado correctamente.');
+    }
+
+    private function logisticsCapabilities(Client $client, ClientLogisticsProfile $logistics): array
+    {
+        return $logistics->resolve($client)['capabilities'] + [
+            'putaway' => app(PutawayPilot::class)->enabled(),
+            'waves_available' => PickingWaves::enabled(),
+            'order_processes' => OrderProcesses::enabled(),
+        ];
     }
 
     private function preparation(array $validated, Client $client): array

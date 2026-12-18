@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 18/12/2026 · U15.1 / U15.3 y preparación de U15.5 · Hilo 6
+
+Administración / TRABAJO. Aceptación funcional sobre el quinto corte 0bce6d8 en codex/ubika-u15-aceptacion-hilo6. Ficha logística con módulos y dependencias, código de cliente conservado tras validaciones y matriz U15.5. Siete perfiles y Delivery 9.000→10.000, 9.000→9.700 y 9.000 exactas. Chrome acreditó titular, delegada, segundo cliente y comprador, con PDF ajeno 404. Suite Laravel 1.335/12.884 con una omisión prevista, foco final SQLite/MySQL 33/402 por motor, Vite 89, Pint y diff conformes. Forge 86145444 en main 997556d. Siguiente acción desde CASA, recuperar rama aislada y cotejar el delta con Hilo 3. La restauración y la homologación física siguen pendientes de sus ventanas. [Informe, matriz y capturas](docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
+
 
 ## 18/12/2026 · U13.1–U13.2 · Cuadro de mando de Dirección · Hilo 2
 
