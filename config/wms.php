@@ -9,7 +9,10 @@ return [
     'google_booking_calendar_embed_url' => env('GOOGLE_BOOKING_CALENDAR_EMBED_URL'),
 
     'putaway_laboratory' => env('WMS_PUTAWAY_LABORATORY', false),
+    'picking_laboratory' => env('WMS_PICKING_LABORATORY', false),
     'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
+
+    'client_billing_enabled' => env('WMS_CLIENT_BILLING_ENABLED', false),
 
     'pda_guided_receipts' => env('WMS_PDA_GUIDED_RECEIPTS', false),
 
@@ -485,6 +488,18 @@ return [
             'summary' => 'Operaciones diarias existentes.',
             'minimum_role' => 'cliente',
             'children' => [
+                [
+                    'key' => 'preliquidacion-logistica',
+                    'route' => 'logistics-billing.index',
+                    'path' => '/operaciones-diarias/preliquidacion',
+                    'title' => 'Preliquidación logística',
+                    'icon' => 'operations',
+                    'summary' => 'Tarifas y actividad mensual revisada por cliente.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Administración',
+                    'status' => 'ready',
+                    'active_patterns' => ['logistics-billing.*'],
+                ],
                 [
                     'key' => 'operaciones-diarias',
                     'route' => 'daily-operations.index',

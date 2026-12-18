@@ -9,6 +9,8 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\CarrierDeliveryController;
+use App\Http\Controllers\ClientBillingController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientGoodsReceiptDocumentController;
 use App\Http\Controllers\ClientPortalActivityController;
@@ -22,20 +24,25 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecaController;
 use App\Http\Controllers\DecaDriverController;
 use App\Http\Controllers\DeliveryNoteManagementController;
+use App\Http\Controllers\DispatchManifestController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\GoogleCalendarOAuthController;
+use App\Http\Controllers\GuidedPickingController;
 use App\Http\Controllers\InboundNoticeController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LocationCapacityController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\LogisticsBillingController;
 use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperationalTaskController;
+use App\Http\Controllers\PackingController;
+use App\Http\Controllers\Pda\PdaDispatchLoadingController;
 use App\Http\Controllers\Pda\PdaIdentityController;
 use App\Http\Controllers\Pda\PdaTaskController;
 use App\Http\Controllers\PdaInventoryCountController;
@@ -74,6 +81,7 @@ use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\TrackUserActivity;
 use App\Models\Role;
+use App\Services\Stock\GuidedPicking;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -125,6 +133,12 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->group(functio
 
 Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::get('/', [PdaTaskController::class, 'page'])->name('terminal');
+    Route::prefix('carga')->name('dispatch-loading.')->group(function (): void {
+        Route::get('/', [PdaDispatchLoadingController::class, 'index'])->name('index');
+        Route::get('/{manifest}', [PdaDispatchLoadingController::class, 'show'])->whereNumber('manifest')->name('show');
+        Route::post('/{manifest}/lectura', [PdaDispatchLoadingController::class, 'scan'])->whereNumber('manifest')->name('scan');
+        Route::post('/{manifest}/firma', [PdaDispatchLoadingController::class, 'sign'])->whereNumber('manifest')->name('sign');
+    });
     Route::post('/entrar', [PdaIdentityController::class, 'login'])->name('login');
     Route::post('/salir', [PdaIdentityController::class, 'logout'])->name('logout');
     Route::get('/recuentos', [PdaInventoryCountController::class, 'index'])->name('inventory.index');
@@ -151,6 +165,14 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])->prefix('gesti
 });
 
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
+    ->prefix('gestion/preparacion-guiada')->name('picking.')->group(function (): void {
+        Route::get('/', [GuidedPickingController::class, 'index'])->name('index');
+        Route::post('/', [GuidedPickingController::class, 'store'])->name('store');
+        Route::post('/{run}/packing', [GuidedPickingController::class, 'pack'])->whereNumber('run')->name('pack');
+        Route::post('/{run}', [GuidedPickingController::class, 'manage'])->whereNumber('run')->name('manage');
+    });
+
+Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/panel-turno')->name('shift-board.')->group(function (): void {
         Route::get('/', ShiftBoardController::class)->name('index');
         Route::get('/{task}/asignacion', [ShiftBoardController::class, 'assignment'])->whereNumber('task')->name('assignment');
@@ -174,6 +196,18 @@ Route::middleware(['auth', 'minimum.role:'.Role::ALMACEN])->prefix('gestion/ubic
     });
 
 Route::middleware('auth')->group(function (): void {
+
+    Route::middleware('minimum.role:'.Role::ALMACEN)->prefix('gestion/packing')->name('packing.')->group(function (): void {
+        Route::get('/', [PackingController::class, 'index'])->name('index');
+        Route::post('/configuracion/{warehouse}', [PackingController::class, 'configure'])->whereNumber('warehouse')->name('configure');
+        Route::get('/{job}', [PackingController::class, 'show'])->whereNumber('job')->name('show');
+        Route::post('/{job}/bultos', [PackingController::class, 'add'])->whereNumber('job')->name('add');
+        Route::post('/{job}/estado', [PackingController::class, 'advance'])->whereNumber('job')->name('advance');
+        Route::post('/{job}/corregir', [PackingController::class, 'reopen'])->whereNumber('job')->name('reopen');
+        Route::post('/{job}/bultos/{parcel}/anular', [PackingController::class, 'void'])->whereNumber(['job', 'parcel'])->name('void');
+        Route::get('/{job}/bultos/{parcel}/etiqueta', [PackingController::class, 'label'])->whereNumber(['job', 'parcel'])->name('label');
+        Route::get('/{job}/bultos/{parcel}/evidencia', [PackingController::class, 'evidence'])->whereNumber(['job', 'parcel'])->name('evidence');
+    });
 
     Route::prefix('gestion/tareas-operativas')->name('operational-tasks.')->group(function (): void {
         Route::get('/', [OperationalTaskController::class, 'index'])
@@ -271,6 +305,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/ajax/suppliers', [AjaxSearchController::class, 'suppliers'])
         ->name('ajax.suppliers');
 
+    Route::get('/laboratorio/recorrido', function () {
+        abort_unless(GuidedPicking::enabled(), 404);
+
+        return view('lab.joint');
+    })->middleware('minimum.role:'.Role::ADMINISTRACION)->name('lab.joint');
+
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
@@ -288,6 +328,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/equipo', [PortalTeamController::class, 'index'])->name('team.index');
         Route::post('/equipo', [PortalTeamController::class, 'store'])->middleware('throttle:10,1')->name('team.store');
         Route::put('/equipo/{memberId}', [PortalTeamController::class, 'update'])->whereNumber('memberId')->middleware('throttle:12,1')->name('team.update');
+        Route::prefix('facturacion')->name('billing.')->middleware('can:client-portal.billing')->group(function (): void {
+            Route::get('/', [ClientBillingController::class, 'index'])->name('index');
+            Route::get('/liquidacion/{month}', [ClientBillingController::class, 'liquidation'])->where('month', '[0-9]{4}-[0-9]{2}')->name('liquidation');
+            Route::get('/facturas/{publicId}/pdf', [ClientBillingController::class, 'pdf'])->whereUuid('publicId')->name('pdf');
+            Route::post('/estimar', [ClientBillingController::class, 'estimate'])->middleware('throttle:30,1')->name('estimate');
+        });
         Route::get('/informes', [ClientPortalActivityController::class, 'index'])->name('activity.index');
         Route::get('/informes/movimientos', [ClientPortalActivityController::class, 'movements'])->name('activity.movements');
         Route::get('/comunicaciones', ClientPortalCommunicationsController::class)->name('communications');
@@ -641,6 +687,24 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('client-goods-receipts.download');
 
+    Route::prefix('operaciones-diarias/preliquidacion')->name('logistics-billing.')
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+            Route::get('/', [LogisticsBillingController::class, 'index'])->name('index');
+            Route::post('/actualizar', [LogisticsBillingController::class, 'refresh'])->name('refresh');
+            Route::post('/servicios', [LogisticsBillingController::class, 'addService'])->name('services');
+            Route::post('/tarifas', [LogisticsBillingController::class, 'addRate'])->name('rates');
+            Route::post('/extras', [LogisticsBillingController::class, 'addExtra'])->name('extras');
+            Route::post('/consolidar', [LogisticsBillingController::class, 'close'])->name('close');
+            Route::get('/exportar', [LogisticsBillingController::class, 'export'])->name('export');
+            Route::post('/corregir', [LogisticsBillingController::class, 'correctDraft'])->name('correct');
+            Route::post('/ajustes', [LogisticsBillingController::class, 'adjust'])->name('adjustments');
+            Route::post('/externo', [LogisticsBillingController::class, 'external'])->name('external');
+            Route::post('/compartir', [LogisticsBillingController::class, 'share'])->name('share');
+            Route::post('/tareas', [LogisticsBillingController::class, 'createWork'])->name('work.create');
+            Route::post('/tareas/{id}/revisar', [LogisticsBillingController::class, 'approveWork'])->whereNumber('id')->name('work.approve');
+            Route::post('/simular', [LogisticsBillingController::class, 'simulate'])->name('simulate');
+        });
+
     Route::get('/operaciones-diarias', [DailyOperationController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('daily-operations.index');
@@ -700,6 +764,28 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/salidas/crear', [GoodsDispatchController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('dispatches.create');
+    Route::prefix('transportista/entregas')->name('carrier-deliveries.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [CarrierDeliveryController::class, 'index'])->name('index');
+        Route::get('/{shipment}', [CarrierDeliveryController::class, 'show'])->whereNumber('shipment')->name('show');
+        Route::post('/{shipment}/firma', [CarrierDeliveryController::class, 'deliver'])->whereNumber('shipment')->name('deliver');
+        Route::post('/{shipment}/incidencia', [CarrierDeliveryController::class, 'incident'])->whereNumber('shipment')->name('incident');
+    });
+    Route::prefix('salidas/expediciones')->name('dispatch-manifests.')
+        ->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+            Route::get('/', [DispatchManifestController::class, 'index'])->name('index');
+            Route::get('/{manifest}', [DispatchManifestController::class, 'show'])->whereNumber('manifest')->name('show');
+            Route::middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+                Route::post('/servicios', [DispatchManifestController::class, 'createService'])->name('services.store');
+                Route::post('/', [DispatchManifestController::class, 'createManifest'])->name('store');
+                Route::post('/{manifest}/salidas', [DispatchManifestController::class, 'assign'])->whereNumber('manifest')->name('assign');
+                Route::post('/{manifest}/salidas/{dispatch}/reasignar', [DispatchManifestController::class, 'reassign'])->whereNumber(['manifest', 'dispatch'])->name('reassign');
+                Route::post('/{manifest}/salidas/{dispatch}/transportista', [DispatchManifestController::class, 'carrier'])->whereNumber(['manifest', 'dispatch'])->name('carrier');
+                Route::delete('/{manifest}/salidas/{dispatch}', [DispatchManifestController::class, 'unassign'])->whereNumber(['manifest', 'dispatch'])->name('unassign');
+                Route::post('/{manifest}/firma', [DispatchManifestController::class, 'sign'])->whereNumber('manifest')->name('sign');
+                Route::post('/{manifest}/salidas/{dispatch}/expedir', [DispatchManifestController::class, 'depart'])->whereNumber(['manifest', 'dispatch'])->name('depart');
+                Route::post('/{manifest}/salidas/{dispatch}/entrega', [DispatchManifestController::class, 'deliver'])->whereNumber(['manifest', 'dispatch'])->name('deliver');
+            });
+        });
     Route::get('/salidas/word-ti-auto', [TiAutoWordDispatchImportController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('dispatches.ti-auto-word.create');

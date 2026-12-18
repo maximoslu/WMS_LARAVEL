@@ -7,6 +7,7 @@ use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockReservations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -87,6 +88,9 @@ class MerchandiseRequestCancellationService
 
     public function blockingReason(MerchandiseRequest $request): ?string
     {
+        if (GuidedPicking::activeForOrder($request->id)) {
+            return 'Concilia la preparación guiada antes de cancelar el pedido.';
+        }
         if (! in_array($request->status, [
             MerchandiseRequest::STATUS_PENDING,
             MerchandiseRequest::STATUS_PREPARING,

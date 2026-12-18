@@ -1,0 +1,135 @@
+.manifest-workbench, .manifest-pda {
+    --manifest-ink: #122835;
+    --manifest-muted: #52636f;
+    --manifest-border: #d7e2e8;
+    --manifest-accent: #006d72;
+    color: var(--manifest-ink);
+    display: grid;
+    gap: 1rem;
+    margin-inline: auto;
+    max-width: 88rem;
+}
+
+.manifest-hero {
+    align-items: center;
+    background: #103540;
+    border-radius: 1rem;
+    color: #fff;
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    padding: clamp(1.25rem, 3.2vw, 2.5rem);
+}
+
+.manifest-hero h1 {
+    font-size: clamp(1.65rem, 4vw, 2.7rem);
+    font-weight: 750;
+    letter-spacing: -.035em;
+    line-height: 1.12;
+    margin: .2rem 0 .45rem;
+}
+
+.manifest-hero h1 small { font-size: .6em; }
+.manifest-hero p { color: #d9e8ea; margin: 0; }
+.manifest-hero .manifest-label {
+    color: #b7e5df;
+    font-size: .72rem;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.manifest-grid, .manifest-summary { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manifest-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.manifest-card {
+    background: #fff;
+    border: 1px solid var(--manifest-border);
+    border-radius: .85rem;
+    padding: clamp(1rem, 2vw, 1.5rem);
+}
+.manifest-card h2 { font-size: 1.16rem; font-weight: 750; margin: 0 0 .55rem; }
+.manifest-card p { margin: .3rem 0; }
+.manifest-muted, .manifest-table small, .manifest-service small { color: var(--manifest-muted); }
+.manifest-number { font-size: 1.65rem; font-weight: 750; }
+.manifest-card progress { accent-color: var(--manifest-accent); margin-block: .5rem; width: 100%; }
+.manifest-filters { align-items: end; display: flex; flex-wrap: wrap; gap: .75rem; }
+.manifest-filters select { flex: 1 1 14rem; }
+.manifest-card label, .manifest-pda label { font-weight: 650; }
+.manifest-card input:not([type="checkbox"]), .manifest-card select, .manifest-card textarea {
+    background: #fff;
+    border: 1px solid #aebfc8;
+    border-radius: .4rem;
+    color: var(--manifest-ink);
+    font: inherit;
+    min-height: 2.6rem;
+    padding: .45rem .6rem;
+    width: 100%;
+}
+.manifest-card label > input:not([type="checkbox"]), .manifest-card label > select, .manifest-card label > textarea {
+    display: block;
+    margin-top: .2rem;
+}
+.manifest-form, .manifest-pda-form { display: grid; gap: .85rem; margin-top: .85rem; }
+.manifest-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manifest-days, .manifest-span { grid-column: 1 / -1; }
+.manifest-days { border: 0; margin: 0; padding: 0; }
+.manifest-days legend { font-weight: 650; }
+.manifest-days label { display: inline-flex; gap: .25rem; margin-right: .55rem; }
+.manifest-check { align-items: start; display: flex; gap: .5rem; margin-block: .6rem; }
+.manifest-check input { flex-shrink: 0; margin-top: .2em; }
+.manifest-button {
+    align-items: center;
+    background: var(--manifest-accent);
+    border: 1px solid transparent;
+    border-radius: .5rem;
+    color: #fff;
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    font-weight: 700;
+    justify-content: center;
+    line-height: 1.2;
+    min-height: 2.7rem;
+    padding: .5rem .85rem;
+    text-align: center;
+    text-decoration: none;
+}
+.manifest-button:disabled { cursor: default; opacity: .52; }
+.manifest-button--light, .manifest-button--secondary { background: #f0f7f7; border-color: #bed6d8; color: #12434a; }
+.manifest-workbench :focus-visible, .manifest-pda :focus-visible { outline: 3px solid #a64900; outline-offset: 3px; }
+.manifest-table-wrap { overflow-x: auto; }
+.manifest-table { border-collapse: collapse; margin-block: .75rem; text-align: left; width: 100%; }
+.manifest-table th { background: #f1f6f7; color: #39525d; font-size: .8rem; }
+.manifest-table th, .manifest-table td { border-bottom: 1px solid var(--manifest-border); padding: .62rem .7rem; }
+.manifest-table td { vertical-align: top; }
+.manifest-table a, .manifest-pda-list a { color: #005b62; font-weight: 700; }
+.manifest-table td small, .manifest-service small, .manifest-pda-list small { display: block; }
+.manifest-table details { margin-top: .35rem; }
+.manifest-table summary { cursor: pointer; }
+.manifest-pill {
+    background: #e7f3f2;
+    border-radius: 2rem;
+    color: #184f52;
+    display: inline-block;
+    font-size: .77rem;
+    font-weight: 700;
+    padding: .25rem .55rem;
+}
+.manifest-message { background: #e5f6ef; border: 1px solid #a5d6c6; border-radius: .65rem; color: #154b38; margin: 0; padding: .85rem 1rem; }
+.manifest-message--error, .manifest-risk { color: #862921; }
+.manifest-message--error { background: #fef1ec; border-color: #efd0c6; list-style: none; }
+.manifest-risk { font-weight: 700; }
+.manifest-pda-body { background: #eaf2f3; font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
+.manifest-pda { max-width: 34rem; padding: .75rem; }
+.manifest-pda input:not([type="checkbox"]) { box-sizing: border-box; font-size: 1.1rem; min-height: 3rem; }
+.manifest-pda-list { list-style: none; margin: 0; padding: 0; }
+.manifest-pda-list li { align-items: baseline; border-bottom: 1px solid var(--manifest-border); display: flex; gap: .5rem; justify-content: space-between; padding: .7rem 0; }
+.manifest-pda-form label + input { margin-top: -.5rem; }
+@media (max-width: 57rem) {
+    .manifest-grid, .manifest-summary { grid-template-columns: 1fr; }
+}
+@media (max-width: 32rem) {
+    .manifest-form { grid-template-columns: 1fr; }
+    .manifest-hero { align-items: start; padding: 1rem; }
+    .manifest-hero .manifest-button { font-size: .85rem; }
+}

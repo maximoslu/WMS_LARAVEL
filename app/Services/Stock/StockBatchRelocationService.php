@@ -44,6 +44,7 @@ class StockBatchRelocationService
         }
 
         $stockPallet->assertOutsideReceiptQuarantine($destinationErrorKey);
+        GuidedPicking::assertBatchRelocatable($stockPallet->id, $destinationErrorKey);
 
         $destinationIdentity = $this->destinationIdentity($stockPallet, $destination);
         $collisions = $this->batchIdentities->getAfterLock($destinationIdentity)
@@ -99,6 +100,7 @@ class StockBatchRelocationService
             ]);
         }
 
+        GuidedPicking::assertBatchRelocatable($stockPallet->id, 'allocations');
         $loose = $stockPallet->canSplitLooseUnits();
         $requestedPallets = collect($allocations)->sum('pallets');
         $requestedUnits = collect($allocations)->sum('units');

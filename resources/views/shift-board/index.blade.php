@@ -297,6 +297,7 @@
         <header class="hero">
             <div>
                 <h1>Panel de turno</h1>
+                <p><a href="{{ route('packing.index') }}">Abrir estación de packing</a></p>
                 <p>Consulta de tareas, incidencias y carga de trabajo por responsable.</p>
             </div>
             <div class="timestamp">

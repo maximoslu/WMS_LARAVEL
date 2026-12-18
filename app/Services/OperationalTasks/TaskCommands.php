@@ -8,6 +8,8 @@ use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PackingStation;
 use App\Services\Stock\StockPutaway;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -207,7 +209,9 @@ final class TaskCommands
                 $this->access->view($actor, $task, lock: true);
                 $this->authorizeAction($actor, $task, $action);
                 $isPutaway = $task->source_type === StockPutaway::SOURCE;
-                abort_if($isPutaway && ! $this->putaway->enabled(), 404);
+                $isPicking = $task->source_type === GuidedPicking::SOURCE;
+                abort_if(($isPutaway && ! $this->putaway->enabled()) || ($isPicking && ! GuidedPicking::enabled()), 404);
+                abort_if($isPicking && in_array($action, ['review_receipt', 'reconcile_step'], true), 422);
                 abort_if(! $isPutaway && ($putaway !== [] || in_array($action, ['redirect_putaway', 'close_putaway'], true)), 422);
                 abort_if($isPutaway && $action === 'review_receipt', 422);
                 $managed = $actor->canAccessRole(Role::ADMINISTRACION)
@@ -267,12 +271,19 @@ final class TaskCommands
                     abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
-                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations);
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
+                    if ($isPicking && $action === 'close') {
+                        $putawayResult = ['picking_handoff' => app(GuidedPicking::class)->finish($task, $key)];
+                    }
                 }
                 $task->version++;
                 $task->save();
+
+                if (isset($putawayResult['picking_handoff'])) {
+                    app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
+                }
 
                 return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult);
             }, 3);
@@ -360,7 +371,7 @@ final class TaskCommands
         $task->closed_at = now();
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash): array
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash, array $observations): array
     {
         $isPutaway = $task->source_type === StockPutaway::SOURCE;
         if ($isPutaway) {
@@ -383,6 +394,12 @@ final class TaskCommands
                 $this->putaway->issue($task, $putaway);
             }
             $step->status = OperationalTask::IN_PROGRESS;
+        } elseif ($task->source_type === GuidedPicking::SOURCE) {
+            abort_unless($validateConfirmation !== null && $evidenceId === null
+                && ($step->kind === 'check' || $step->status === OperationalTask::IN_PROGRESS), 409, 'Inicia y confirma el paso desde la PDA.');
+            $this->origins->validateStep($origin, $task, $step);
+            $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations, $actor);
+            $this->confirmStep($step, $actor, ['type' => 'picking', 'id' => $confirmation['picking_line_id']]);
         } else {
             if ($isPutaway) {
                 abort_unless($step->status === OperationalTask::IN_PROGRESS, 409, 'Obtén primero la instrucción física.');

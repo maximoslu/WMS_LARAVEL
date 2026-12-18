@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
+use App\Models\GuidedPickingLine;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
@@ -17,7 +18,10 @@ use App\Services\OperationalTasks\TaskOrigin;
 use App\Services\Pda\PdaConfirmation;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Pda\PdaReceipt;
+use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockPutaway;
+use App\Support\Stock\LotNormalizer;
+use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -64,6 +68,7 @@ class PdaTaskController extends Controller
         $context = $this->identity->context($request);
         $tasks = OperationalTask::query()->where('client_id', $context['client_id'])->where('warehouse_id', $context['warehouse_id'])
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
+            ->when(! GuidedPicking::enabled(), fn (Builder $query) => $query->where('source_type', '<>', GuidedPicking::SOURCE))
             ->where('status', '<>', OperationalTask::CLOSED)
             ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
                 ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
@@ -88,6 +93,9 @@ class PdaTaskController extends Controller
             'confirmed' => $record->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
             'total' => $record->steps->count(),
             'physical_uncertain' => $step?->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS,
+            'picking_has_cargo' => $step === null && $record->source_type === GuidedPicking::SOURCE
+                ? GuidedPickingLine::query()->whereHas('picking', fn ($query) => $query->where('operational_task_id', $record->id))
+                    ->where('picked_units', '>', 0)->exists() : null,
             'closure_outcome' => $closedPutaway ? $record->events()->where('action', 'close_putaway')->latest('id')->first()?->result['closure'] : null,
         ]);
     }
@@ -130,11 +138,14 @@ class PdaTaskController extends Controller
             'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step,review_receipt'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],
             'code' => ['nullable', 'string', 'max:120', 'prohibited_unless:action,confirm_step'],
-            'observations' => ['prohibited_unless:action,confirm_step', 'array:article,location,lot,quantity_units,logistic_unit'],
+            'observations' => ['prohibited_unless:action,confirm_step', 'array:article,location,lot,quantity_units,logistic_unit,serials,shortage'],
             'observations.article' => ['sometimes', 'required', 'string', 'max:120'],
             'observations.location' => ['sometimes', 'required', 'string', 'max:120'],
             'observations.lot' => ['sometimes', 'required', 'string', 'max:120'],
-            'observations.quantity_units' => ['sometimes', 'required', 'integer', 'min:1', 'max:4294967294'],
+            'observations.quantity_units' => ['sometimes', 'required', 'integer', 'min:0', 'max:4294967294'],
+            'observations.shortage' => ['sometimes', 'required', 'string', 'max:1000'],
+            'observations.serials' => ['sometimes', 'array', 'list', 'max:5000'],
+            'observations.serials.*' => ['required', 'string', 'max:120', 'distinct:strict'],
             'observations.logistic_unit' => ['sometimes', 'required', 'string', 'max:120'],
             'receipt_lines' => ['prohibited_unless:action,confirm_step,review_receipt', 'sometimes', 'required', 'array', 'list'],
             'receipt_lines.*' => ['required', 'array:id,article,quantity,lot,expiry,best_before,serials,condition'],
@@ -155,6 +166,9 @@ class PdaTaskController extends Controller
         if (isset($observations['quantity_units'])) {
             $observations['quantity_units'] = (int) $observations['quantity_units'];
         }
+        if (isset($observations['serials'])) {
+            sort($observations['serials'], SORT_STRING);
+        }
         ksort($observations);
         $data['observations'] = $observations;
         if (isset($data['receipt_lines'])) {
@@ -172,7 +186,12 @@ class PdaTaskController extends Controller
 
         return $this->json(DB::transaction(function () use ($request, $task, $data, $code, $observations): array {
             $context = $this->identity->context($request, lock: true);
-            $this->task($context, $task, lock: true);
+            $record = $this->task($context, $task, lock: true);
+            if ($record->source_type === GuidedPicking::SOURCE && $data['action'] === 'confirm_step') {
+                abort_unless($code === null && ! isset($data['receipt_lines']) && ! isset($data['evidence_id']), 422);
+            } else {
+                abort_if(isset($observations['shortage']) || isset($observations['serials']) || ($observations['quantity_units'] ?? 1) === 0, 422);
+            }
             $validate = in_array($data['action'], ['confirm_step', 'review_receipt'], true)
                 ? function (Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId) use ($context, $data, $code, $observations): array {
                     if ($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step)) {
@@ -236,6 +255,7 @@ class PdaTaskController extends Controller
     {
         return OperationalTask::query()->where('client_id', $context['client_id'])->where('warehouse_id', $context['warehouse_id'])
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
+            ->when(! GuidedPicking::enabled(), fn (Builder $query) => $query->where('source_type', '<>', GuidedPicking::SOURCE))
             ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
                 ->when($allowUnassigned, fn (Builder $owner) => $owner
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING))))
@@ -246,6 +266,23 @@ class PdaTaskController extends Controller
     {
         $origin = $this->origins->resolve($task);
         $this->origins->validateStep($origin, $task, $step);
+        if ($task->source_type === GuidedPicking::SOURCE) {
+            $line = app(GuidedPicking::class)->step($task, $step);
+            $plan = $line->plan;
+
+            return [
+                'id' => $step->id, 'instruction' => $step->instruction, 'kind' => $step->kind, 'status' => $step->status,
+                'sku' => $plan['sku'], 'description' => $plan['description'],
+                'quantity' => $line->planned_units.' uds. · '.WmsLineType::label($plan['mode']),
+                'locations' => isset($plan['location_label']) ? [['location' => $plan['location_label'], 'lot' => $plan['lot']]] : [],
+                'codes' => [], 'evidence' => [], 'picking' => [
+                    'planned_units' => $line->planned_units, 'booked' => $line->stock_reservation_id !== null,
+                    'logistic_unit' => $plan['logistic_unit'] ?? null, 'serials' => ! empty($plan['serials']),
+                    'lot' => ($plan['lot'] ?? LotNormalizer::NO_LOT) !== LotNormalizer::NO_LOT,
+                ],
+            ];
+        }
+
         $detail = [
             'id' => $step->id, 'instruction' => $step->instruction, 'kind' => $step->kind, 'status' => $step->status,
             'sku' => null, 'description' => null, 'quantity' => null, 'locations' => [], 'codes' => [],
