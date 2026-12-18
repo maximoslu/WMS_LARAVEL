@@ -215,7 +215,10 @@ final class LogisticsBillingController extends Controller
         ]]);
 
         return to_route('logistics-billing.index', ['client_id' => $client->id, 'month' => $month])
-            ->with('billing_simulation', ['client' => $client->id, 'quote' => $quote]);
+            ->withFragment('simular-tarifa')
+            ->with('billing_simulation', [
+                'client' => $client->id, 'month' => $month, 'quantity' => $data['quantity'], 'quote' => $quote,
+            ]);
     }
 
     public function exchange(Request $request, BillingExchange $exchange): StreamedResponse
