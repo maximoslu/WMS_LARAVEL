@@ -6,6 +6,8 @@ Administración, TRABAJO. Base documental `f1d3fac3c6a86c4130220b5268c4765dc7fe8
 
 Configurar `APP_ENV=testing` y `DB_CONNECTION` por variables de proceso. MySQL admite `DB_HOST=127.0.0.1`, `DB_PORT`, un esquema de laboratorio `wms_om008_*` y usuario/contraseña del recinto. SQLite abre en sólo lectura un archivo existente denominado `wms_om008_*.sqlite`. La captura usa PDO directamente y prescinde del arranque de Laravel. MySQL lee bajo una transacción `REPEATABLE READ`, `WITH CONSISTENT SNAPSHOT, READ ONLY`. SQLite lee dentro de una transacción del archivo abierto en modo de sólo lectura.
 
+Para el recinto sin red de Hilo 4, configurar `DB_CONNECTION=mysql`, `DB_DATABASE=wms_om008_hilo4`, `DB_HOST=localhost` (o `127.0.0.1`) y `DB_SOCKET` con la ruta exacta del montaje, `/om008-seed/mysql.sock` o `/om002-socket/mysql.sock`. PDO conecta por ese socket sin usar `DB_PORT`. Las demás combinaciones de socket quedan fuera de alcance.
+
 ```text
 php tests/Support/reconcile-stock.php capture <antes.ndjson> classic
 php tests/Support/reconcile-stock.php capture <despues.ndjson> classic
