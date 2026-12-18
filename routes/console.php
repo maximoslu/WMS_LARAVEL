@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\IntegrationLabEnabled;
 use App\Services\ClientPortal\PortalReports;
+use App\Services\Integrations\IntegrationQueue;
 use App\Services\Stock\InventoryCountScheduler;
 use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockReservations;
@@ -54,3 +56,15 @@ Artisan::command('wms:portal-reports:generate', function (PortalReports $reports
     $this->info('Informes generados: '.$reports->generateDue());
 });
 Schedule::command('wms:portal-reports:generate')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('integrations:work {--limit=25}', function (IntegrationQueue $queue): int {
+    if (! IntegrationLabEnabled::enabled()) {
+        $this->error('El laboratorio de integraciones está desactivado.');
+
+        return 1;
+    }
+
+    $this->info($queue->work(max(1, min(100, (int) $this->option('limit')))).' operaciones procesadas.');
+
+    return 0;
+})->purpose('Procesa operaciones de integración de laboratorio con vencimiento cumplido');
