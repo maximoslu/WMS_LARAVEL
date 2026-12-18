@@ -1,6 +1,10 @@
 @php
     $isEditing = $client->exists;
     $clientCode = old('client_code', $client->code);
+    $modeValue = old('merchandise_management_mode', $client->merchandise_management_mode?->value ?? 'pallets');
+    $rotationValue = old('stock_rotation_policy', $client->stock_rotation_policy?->value);
+    $preparationRule = old('logistics_preparation.rule', $client->logistics_preparation['rule'] ?? 'legacy');
+    $incompatiblePreparation = 'Selecciona una regla sin palés completos para un cliente exclusivamente por unidades.';
     $breadcrumbs = [
         ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
         ['label' => 'Gestión'],
@@ -23,11 +27,13 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ $isEditing ? route('clients.update', $client) : route('clients.store') }}" class="item-form">
+    <form method="POST" action="{{ $isEditing ? route('clients.update', $client) : route('clients.store') }}" class="item-form" data-client-logistics-form>
         @csrf
         @if ($isEditing)
             @method('PUT')
         @endif
+
+        @include('clients._logistics-preview')
 
         <div class="item-form-grid">
             <label class="auth-field">
@@ -137,7 +143,7 @@
                 <span>Modalidad predeterminada</span>
                 <select name="merchandise_management_mode" class="auth-input" required>
                     @foreach (\App\Enums\MerchandiseManagementMode::cases() as $mode)
-                        <option value="{{ $mode->value }}" @selected(old('merchandise_management_mode', $client->merchandise_management_mode?->value ?? 'pallets') === $mode->value)>{{ $mode->label() }}</option>
+                        <option value="{{ $mode->value }}" @selected($modeValue === $mode->value)>{{ $mode->label() }}</option>
                     @endforeach
                 </select>
                 @error('merchandise_management_mode')
@@ -166,7 +172,7 @@
                 <select name="stock_rotation_policy" class="auth-input">
                     <option value="">Operativa actual</option>
                     @foreach (\App\Enums\StockRotationPolicy::cases() as $policy)
-                        <option value="{{ $policy->value }}" @selected(old('stock_rotation_policy', $client->stock_rotation_policy?->value) === $policy->value)>{{ $policy->label() }}</option>
+                        <option value="{{ $policy->value }}" @selected($rotationValue === $policy->value)>{{ $policy->label() }}</option>
                     @endforeach
                 </select>
             </label>

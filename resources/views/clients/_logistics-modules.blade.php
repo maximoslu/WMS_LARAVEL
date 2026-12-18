@@ -17,7 +17,7 @@
 
 <fieldset class="item-catalog-section" id="modulos-logisticos">
     <legend>Módulos y dependencias</legend>
-    <p class="helper-text">La disponibilidad del entorno y las autorizaciones de cliente, nave y usuario se comprueban por separado.</p>
+    <p class="helper-text">La tabla muestra el estado guardado y la disponibilidad del entorno. Las autorizaciones de cliente, nave y usuario se comprueban por separado.</p>
     <dl class="item-form-grid">
         @foreach ($modules as [$name, $status, $dependency])
             <div class="auth-field">

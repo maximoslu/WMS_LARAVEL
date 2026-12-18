@@ -1,15 +1,16 @@
-<fieldset class="item-catalog-section" data-client-preparation>
+<fieldset class="item-catalog-section">
     <legend>Reglas de preparación</legend>
     <p class="helper-text" id="client-preparation-rules">Operativa actual conserva el circuito anterior. Las reglas de palé requieren equivalencia por artículo y palés completos. Redondeo y autorización manual exigen indicar la diferencia máxima.</p>
     <div class="item-form-grid">
         <label class="auth-field">
             <span>Regla comercial</span>
             <select name="logistics_preparation[rule]" class="auth-input" aria-describedby="client-preparation-rules" required>
-                <option value="legacy" @selected(old('logistics_preparation.rule', $client->logistics_preparation['rule'] ?? 'legacy') === 'legacy')>Operativa actual</option>
+                <option value="legacy" @selected($preparationRule === 'legacy')>Operativa actual</option>
                 @foreach (\App\Services\Logistics\ClientLogisticsProfile::RULES as $value => $label)
-                    <option value="{{ $value }}" @selected(old('logistics_preparation.rule', $client->logistics_preparation['rule'] ?? null) === $value)>{{ $label }}</option>
+                    <option value="{{ $value }}" @selected($preparationRule === $value)>{{ $label }}</option>
                 @endforeach
             </select>
+            <small id="client-preparation-warning" class="form-error" data-client-preparation-warning hidden>{{ $incompatiblePreparation }}</small>
             @error('logistics_preparation.rule') <small class="form-error">{{ $message }}</small> @enderror
         </label>
         <label class="auth-field">
