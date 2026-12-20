@@ -17357,7 +17357,11 @@ body.brand-body.app-shell-body .labels-quick-actions {
     }
 }
 
-/* Navegación permanente en escritorio; el drawer se conserva en móvil. */
+body.brand-body.app-shell-body .app-desktop-menu-toggle {
+    display: none;
+}
+
+/* La preferencia de escritorio es independiente del menú móvil. */
 @media (min-width: 1024px) {
     body.brand-body.app-shell-body {
         --desktop-nav-width: 252px;
@@ -17380,6 +17384,21 @@ body.brand-body.app-shell-body .labels-quick-actions {
         transform: none;
         transition: none;
         z-index: 55;
+    }
+
+    body.brand-body.app-shell-body[data-drawer-bound="true"] .app-desktop-menu-toggle {
+        display: inline-flex;
+        flex: 0 0 auto;
+        min-height: 36px;
+        padding: 0.35rem 0.6rem;
+    }
+
+    body.brand-body.app-shell-body.desktop-menu-collapsed {
+        --desktop-nav-width: 0px;
+    }
+
+    body.brand-body.app-shell-body.desktop-menu-collapsed .app-drawer {
+        display: none;
     }
 
     body.brand-body.app-shell-body .app-drawer-panel {

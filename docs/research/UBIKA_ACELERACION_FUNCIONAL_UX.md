@@ -9,3 +9,7 @@ La rama codex/ubika-aceleracion-ux parte de Transporte 0592a1f4ba69675b5a232d53d
 Siguiente control: capturar Stock y los recorridos de navegación del árbol inicial en Chrome/MySQL de laboratorio antes de comparar el modo de escritorio plegado. Los datos serán ficticios. Aún no hay cambios de producto, imágenes ni resultados de este corte.
 
 Reanudar con DEC-001, identificando CASA/TRABAJO, origen, rama, HEAD, cambios, main remoto y Forge. Aplicar DEC-002 con checkpoints publicados y cambios ajenos preservados. Aplicar DEC-003 en laboratorio aislado y conservar esta rama fuera de main y Forge.
+
+## Control previo a las pruebas · 20/12/2026 Madrid
+
+Línea base medida en 14 combinaciones de Administración y Almacén en Chrome real sobre MySQL, con cliente sin acceso a Expediciones. El comparador conserva los enlaces y reutiliza los mismos datos, roles, tamaños y URLs. Ya está implementado el plegado opcional de escritorio y el recuerdo local del estado de las secciones. El estado móvil sigue separado. Se ha preparado el arnés de regresión; aún faltan matriz posterior, foco MySQL, suite, build y diff final. No hay migraciones.

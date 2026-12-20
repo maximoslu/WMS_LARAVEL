@@ -19,6 +19,7 @@ const setupAppDrawer = () => {
     const backdrop = document.querySelector('[data-drawer-backdrop]');
     const toggles = document.querySelectorAll('[data-drawer-toggle]');
     const closers = document.querySelectorAll('[data-drawer-close]');
+    const desktopToggle = document.querySelector('[data-drawer-desktop]');
 
     if (!drawer) {
         return;
@@ -26,6 +27,15 @@ const setupAppDrawer = () => {
 
     const desktop = window.matchMedia('(min-width: 1024px)');
     const sections = drawer.querySelectorAll('.ops-nav-section');
+    const desktopPreference = 'maximo.navigation.desktop-collapsed.v1';
+    const sectionPreference = 'maximo.navigation.closed-sections.v1';
+    let collapsed = false;
+    let closedSections = new Set();
+    try {
+        collapsed = localStorage.getItem(desktopPreference) === 'true';
+        const saved = JSON.parse(localStorage.getItem(sectionPreference) ?? '[]');
+        if (Array.isArray(saved)) closedSections = new Set(saved);
+    } catch { /* Navigation still works with browser storage disabled. */ }
 
     let returnFocus = null;
     const syncState = (isOpen) => {
@@ -34,8 +44,9 @@ const setupAppDrawer = () => {
         if (isOpen && !wasOpen) returnFocus = document.activeElement;
         body.classList.toggle('drawer-open', isOpen);
         drawer.classList.toggle('is-open', isOpen);
-        drawer.setAttribute('aria-hidden', desktop.matches || isOpen ? 'false' : 'true');
-        drawer.inert = !desktop.matches && !isOpen;
+        const visible = desktop.matches ? !collapsed : isOpen;
+        drawer.setAttribute('aria-hidden', String(!visible));
+        drawer.inert = !visible;
 
         if (backdrop) {
             backdrop.hidden = !isOpen;
@@ -49,6 +60,32 @@ const setupAppDrawer = () => {
     };
 
     const closeDrawer = () => syncState(false);
+    const syncDesktop = () => {
+        body.classList.toggle('desktop-menu-collapsed', desktop.matches && collapsed);
+        const label = collapsed ? 'Mostrar menú lateral' : 'Ocultar menú lateral';
+        desktopToggle?.setAttribute('aria-expanded', String(!collapsed));
+        desktopToggle?.setAttribute('aria-label', label);
+        desktopToggle?.setAttribute('title', label);
+    };
+
+    desktopToggle?.addEventListener('click', () => {
+        collapsed = !collapsed;
+        try { localStorage.setItem(desktopPreference, String(collapsed)); }
+        catch { /* Keep the preference for this page. */ }
+        syncDesktop();
+        closeDrawer();
+    });
+
+    sections.forEach((section) => {
+        section.querySelector('summary')?.addEventListener('click', () => {
+            const key = section.dataset.navigationSection;
+            if (!desktop.matches || !key) return;
+            if (section.open) closedSections.add(key);
+            else closedSections.delete(key);
+            try { localStorage.setItem(sectionPreference, JSON.stringify([...closedSections])); }
+            catch { /* Keep the preference for this page. */ }
+        });
+    });
 
     toggles.forEach((toggle) => {
         toggle.addEventListener('click', () => {
@@ -77,10 +114,17 @@ const setupAppDrawer = () => {
     });
 
     const syncViewport = () => {
+        const hadDrawerFocus = drawer.contains(document.activeElement);
         sections.forEach((section) => {
-            section.open = desktop.matches || section.classList.contains('is-active-section');
+            section.open = section.classList.contains('is-active-section')
+                || (desktop.matches && !closedSections.has(section.dataset.navigationSection));
         });
+        syncDesktop();
         closeDrawer();
+        if (hadDrawerFocus && drawer.inert) {
+            const visibleToggle = desktop.matches ? desktopToggle : toggles[0];
+            visibleToggle?.focus();
+        }
     };
 
     desktop.addEventListener('change', syncViewport);
