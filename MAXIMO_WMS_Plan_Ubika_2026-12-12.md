@@ -4,15 +4,17 @@
 
 MAXIMO adopta de Ubika las capacidades que necesita su operación. Dirección deja fuera los conectores con agencias externas y tramita las devoluciones de mercancía mediante Entradas desde cliente. En 2027 Transportes Monge definirá su modelo operativo y en 2028 se prevé la integración progresiva con WMS. La decisión actual prevalece sobre el catálogo y los criterios históricos. [Tareas afectadas, comparativa y hoja de ruta](docs/research/UBIKA_ALCANCE_TRANSPORTES_MONGE.md).
 
-| Indicador | Histórico, 91 tareas | Alcance vigente, 85 tareas |
-| --- | ---: | ---: |
-| Cierres formales | 29 · 31,87 % | 29 · 34,12 % |
-| Construidas y validadas en laboratorio | 47 · 51,65 % | 43 · 50,59 % |
-| Parcialmente construidas | 14 · 15,38 % | 12 · 14,12 % |
-| Pendientes | 1 · 1,10 % | 1 · 1,18 % |
-| Integración conjunta, incluidos tramos parciales | 90 · 98,90 % | 84 · 98,82 % |
+Factusol continúa como sistema oficial de facturación. La emisión fiscal desde MAXIMO WMS queda fuera del alcance (`U09.6`). La futura prefacturación de servicios e importes por cliente queda aplazada hasta nueva orden (`U09.1–U09.5`). El código económico existente se conserva con los automatismos, cargos y emisión desactivados. Los circuitos de DECA y de documentación se mantienen en el alcance vigente. La parte de Dirección de U13 conserva su alcance operativo, con datos económicos ligados únicamente a las fuentes existentes que Dirección autorice.
 
-Se mantienen las 91 tareas originales. La medición actual excluye una tarea fuera de alcance (`U10.4`), una aplazada (`U06.5`) y cuatro sustituidas por Entradas desde cliente (`U07.4`, `U07.5`, `U07.6`, `U08.3`). El numerador de cierre formal sigue en 29. Las tareas mixtas que conservan trabajo vigente permanecen en el denominador con sus criterios ajustados y su estado histórico de madurez.
+| Indicador | Histórico, 91 tareas | Alcance vigente, 79 tareas |
+| --- | ---: | ---: |
+| Cierres formales | 29 · 31,87 % | 29 · 36,71 % |
+| Construidas y validadas en laboratorio | 47 · 51,65 % | 38 · 48,10 % |
+| Parcialmente construidas | 14 · 15,38 % | 11 · 13,92 % |
+| Pendientes | 1 · 1,10 % | 1 · 1,27 % |
+| Integración conjunta, incluidos tramos parciales | 90 · 98,90 % | 78 · 98,73 % |
+
+Se mantienen las 91 tareas y sus estados históricos. La medición vigente excluye los conectores (`U10.4`), aplaza Monge (`U06.5`) y la prefacturación (`U09.1–U09.5`), registra la emisión fiscal como cubierta por Factusol (`U09.6`) y sustituye por Entradas desde cliente las tareas `U07.4`, `U07.5`, `U07.6` y `U08.3`. El numerador de cierre formal sigue en 29. Las tareas mixtas que conservan trabajo vigente permanecen en el denominador con sus criterios ajustados y su estado histórico de madurez.
 
 ### Aceleración funcional · 20/12/2026
 
@@ -22,7 +24,7 @@ Se mantienen las 91 tareas originales. La medición actual excluye una tarea fue
 | U06.4, U06.6 y U06.7 | Cruce de documentos de Almacén y Transporte en rama independiente. Conservar los estados históricos y la separación de Transportes Monge 2028. |
 | U04.4–U04.5, U05.2 y U15.4 | Recuperación de la PDA en un corte específico tras confirmar la operación. El lector, el dispositivo y la aceptación del turno siguen pendientes. |
 | U08.1, U08.2, U08.4 y U08.6 | Piloto de portal acotado y constancia de recepciones propias. La designación del cliente y la autorización de piloto siguen pendientes. |
-| U09.1–U09.6, U13.1–U13.2 | Procedimiento para una preliquidación en sombra, conciliación de fuentes, costes y cierre revisado. Continúan pendientes el acuerdo de tarifas y la homologación del emisor. |
+| U09.1–U09.6, U13.1–U13.2 | Se conserva la evidencia técnica económica histórica. Factusol emite la facturación oficial y cualquier desarrollo de prefacturación se aplaza. El cierre de esta orden no activa cargos ni automatismos. |
 
 Las evidencias mejoran tareas con estado previo y no introducen cierres, cambios de alcance ni nuevos numeradores de integración. [Expediente, capturas y ramas de trabajo](docs/research/UBIKA_ACELERACION_FUNCIONAL_UX.md).
 
@@ -423,6 +425,8 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 **Cierre:** recorridos de al menos dos clientes probados sin cruces de datos; un usuario delegado solo ve sus permisos; adjuntos y exportaciones mantienen el aislamiento.
 
 ## U09 · Servicios, tarifas y facturación 3PL
+
+**Decisión vigente.** Se conserva este alcance histórico. Las tareas U09.1–U09.5 quedan aplazadas. Factusol sigue como sistema oficial de facturación y sustituye el objetivo de emisión fiscal de U09.6 dentro de WMS. Los automatismos y cargos permanecen inactivos. La prefacturación futura se autorizará en un encargo propio.
 
 **Resultado:** cada importe se explica mediante una tarifa y una actividad verificable.
 

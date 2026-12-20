@@ -395,7 +395,7 @@ final class DispatchManifestTest extends TestCase
     {
         $dispatch = GoodsDispatch::factory()->for($this->client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
         $item = Item::factory()->for($this->client)->create(['units_per_pallet' => 10]);
-        $location = Location::factory()->for($this->warehouse)->create();
+        $location = Location::factory()->for($this->warehouse)->create(['code' => 'LAB-SAL-'.$dispatch->id]);
         $batch = StockPallet::factory()->for($item)->for($this->client)->for($location)->create([
             'lot' => 'LAB-U06', 'units_per_pallet' => 10, 'quantity_units' => 30, 'peak_1' => 0,
         ]);
