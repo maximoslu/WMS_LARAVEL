@@ -17,6 +17,7 @@ return [
     'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
 
     'client_portal_self_service_enabled' => (bool) env('WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED', false),
+    'client_portal_self_service_pilot_only' => (bool) env('WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY', false),
 
     'client_billing_enabled' => env('WMS_CLIENT_BILLING_ENABLED', false),
 

@@ -968,6 +968,9 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/clientes/{client}', [ClientController::class, 'update'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('clients.update');
+    Route::patch('/clientes/{client}/piloto-portal', [ClientController::class, 'updatePortalPilot'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('clients.portal-pilot.update');
     Route::patch('/clientes/{client}/activar-desactivar', [ClientController::class, 'toggleActive'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('clients.toggle-active');

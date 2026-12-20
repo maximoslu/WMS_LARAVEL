@@ -1,7 +1,7 @@
 @extends('layouts.dashboard')
 @section('title', 'Acceso de equipo | MAXIMO WMS')
 @section('content')
-@php($selfService = \App\Http\Middleware\EnsureClientPortalSelfService::enabled())
+@php($selfService = \App\Http\Middleware\EnsureClientPortalSelfService::allowsClient(auth()->user()->client))
 <div class="client-portal">
     <section class="portal-panel">
         <h1>{{ auth()->user()->client->name }}</h1>

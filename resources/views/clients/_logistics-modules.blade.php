@@ -10,7 +10,7 @@
         ['Packing y requisitos B2B/FBA', 'Configuración por nave', 'Packing requiere perfil activo para cliente y nave. Los controles B2B/FBA dependen también del destinatario y del entorno de procesos.'],
         ['Procesos, cross-docking y calidad', $environmentLabel($logisticsCapabilities['order_processes']), 'Los procesos U11 requieren plantilla publicada para cliente y nave. Cross-docking enlaza unidades de una entrada aplicada.'],
         ['Portal', $logisticsCapabilities['portal'] ? 'Disponible con permisos' : 'Cliente inactivo', 'Pedidos, citas, existencias y documentos del titular.'],
-        ['Autoservicio del cliente', \App\Http\Middleware\EnsureClientPortalSelfService::enabled() ? 'Disponible con permisos' : 'Desactivado en este entorno',
+        ['Autoservicio del cliente', \App\Http\Middleware\EnsureClientPortalSelfService::allowsClient($client) ? 'Disponible con permisos' : 'Desactivado en este entorno',
             'Incluye avisos de entrada, Excel, atención, devoluciones, informes y equipo.'],
         ['Facturación en el portal', $logisticsCapabilities['billing_portal'] ? 'Disponible con permisos' : 'Desactivada en este entorno', 'Se muestran las facturas y liquidaciones compartidas. Los delegados requieren permiso de facturación.'],
         ['Integraciones simuladas', $environmentLabel($logisticsCapabilities['integrations_lab']), 'Requieren conexión del cliente y permisos explícitos.'],

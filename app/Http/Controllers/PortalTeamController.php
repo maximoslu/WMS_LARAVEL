@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Http\Middleware\RestrictPortalDelegates;
 use App\Models\Client;
 use App\Models\Role;
@@ -110,6 +111,10 @@ final class PortalTeamController extends Controller
             $invitation = $this->lookup($token)->lockForUpdate()->firstOrFail();
             abort_unless($invitation->user_id === $member->id && $member->portal_permissions !== null
                 && $member->hasRole(Role::CLIENTE) && $member->client?->active && ! $member->active, 404);
+            if (EnsureClientPortalSelfService::pilotMode()) {
+                $client = Client::query()->lockForUpdate()->find($member->client_id);
+                abort_unless(EnsureClientPortalSelfService::allowsClient($client), 404);
+            }
 
             $member->forceFill(['password' => $data['password'], 'active' => true])->save();
             DB::table('portal_team_invitations')->where('id', $invitation->id)->delete();
@@ -123,7 +128,8 @@ final class PortalTeamController extends Controller
         $actor = $request->user();
         if ($request->routeIs('portal-admin.*')) {
             abort_unless($actor->active && $actor->canAccessRole(Role::ADMINISTRACION)
-                && $client?->active && ($actor->client_id === null || $actor->client_id === $client->id), 404);
+                && EnsureClientPortalSelfService::allowsClient($client)
+                && ($actor->client_id === null || $actor->client_id === $client->id), 404);
 
             return $client;
         }
@@ -145,7 +151,11 @@ final class PortalTeamController extends Controller
 
     private function lookup(string $token)
     {
-        return DB::table('portal_team_invitations')->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now());
+        return DB::table('portal_team_invitations')
+            ->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now())
+            ->when(EnsureClientPortalSelfService::pilotMode(), fn ($query) => $query->whereIn('user_id',
+                User::query()->select('id')->whereHas('client', fn ($client) => $client->where('active', true)
+                    ->where('portal_self_service_pilot_enabled', true))));
     }
 
     private function permissionRules(): array

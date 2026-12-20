@@ -24,7 +24,7 @@ final class ClientPortalDashboard
             return [];
         }
 
-        $selfService = EnsureClientPortalSelfService::enabled();
+        $selfService = EnsureClientPortalSelfService::allowsClient($client);
         $end = $today->addDays(6);
         $orders = TodayDashboard::ordersFor($user)->whereIn('status', [
             MerchandiseRequest::STATUS_PENDING,
