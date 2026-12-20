@@ -65,6 +65,14 @@ function setupTerminal(root) {
         show('recover', retry);
     }
 
+    function showPendingRefresh(focus = true) {
+        show('detail', false);
+        show('queue', false);
+        notice('Acción guardada. Consulta el estado para actualizar la tarea.', false, true);
+        show('recover', true);
+        if (focus) node('recover').focus();
+    }
+
     function connection() {
         const online = navigator.onLine;
         text('connection', online ? 'En línea' : 'Sin conexión');
@@ -475,16 +483,20 @@ function setupTerminal(root) {
                 return;
             }
             const result = await request(record.url, 'POST', record.body);
-            if (hasReceipt(record) && !matchesStepReceipt(result, record)) {
-                throw new Error('La respuesta no acredita el resultado del paso.');
+            if (hasReceipt(record)) {
+                if (!matchesStepReceipt(result, record)) throw new Error('La respuesta no acredita el resultado del paso.');
+                await refreshAcknowledged(record, record.body.action === 'review_receipt'
+                    ? 'Recepción registrada y pendiente de autorización en Entradas.' : '');
+                return;
             }
             remember(null);
             notice('');
             if (record.body.action === 'release') await loadQueue(currentPage, true, record.task);
             else await loadTask(record.task, true);
-            if (record.body.action === 'review_receipt') notice('Recepción registrada y pendiente de autorización en Entradas.', false, true);
         } catch (error) {
-            if (mayHaveCommitted(error)) {
+            if (pending?.acknowledged) {
+                recoveryError(error);
+            } else if (mayHaveCommitted(error)) {
                 if (pending) notice('Respuesta pendiente. Consulta el comprobante o reintenta el mismo envío.', true);
                 else notice('El cambio se guardó. Actualiza la tarea para ver el estado.');
             } else if ([401, 403, 419].includes(error.status)) {
@@ -575,23 +587,29 @@ function setupTerminal(root) {
         return ['start_step', 'confirm_step', 'review_receipt'].includes(record.body.action);
     }
 
+    async function refreshAcknowledged(record, message) {
+        remember({...record, acknowledged: true});
+        await loadTask(record.task, true);
+        remember(null);
+        scheduleHeartbeat();
+        notice(message, false, Boolean(message));
+    }
+
     async function recover(record) {
         const {receipt} = await request(api + '/tareas/' + record.task + '/comprobantes/' + record.body.operation_key);
         if (receipt !== null && !matchesStepReceipt(receipt, record)) {
             throw new Error('La respuesta no corresponde al comprobante pendiente.');
         }
-        await loadTask(record.task, true);
         if (receipt) {
-            remember(null);
-            scheduleHeartbeat();
-            notice({
+            await refreshAcknowledged(record, {
                 confirm_step: 'Confirmación registrada. Comprobante recuperado.',
                 review_receipt: 'Recepción registrada y pendiente de autorización en Entradas.',
                 start_step: 'Inicio del paso registrado. Comprueba el resultado en el origen.',
-            }[record.body.action], false, true);
+            }[record.body.action]);
             return;
         }
 
+        await loadTask(record.task, true);
         const {task, assignment, physical_uncertain: uncertain} = activeTask;
         if (assignment.id === record.body.assignment_id && task.version === record.body.version) {
             notice('Sin comprobante. Puedes reintentar el mismo envío.', true);
@@ -607,6 +625,10 @@ function setupTerminal(root) {
         if (working) return;
         working = true;
         try {
+            if (pending?.acknowledged) {
+                await refreshAcknowledged(pending, 'Tarea actualizada. La acción ya estaba registrada.');
+                return;
+            }
             if (pending && hasReceipt(pending)) {
                 await recover(pending);
                 return;
@@ -624,11 +646,16 @@ function setupTerminal(root) {
     }
 
     function recoveryError(error) {
-        if (pending && mayHaveCommitted(error)) {
-            notice('No se pudo consultar el comprobante. La acción sigue pendiente.', true);
-        } else if (pending && error.status === 404) {
+        if (pending && error.status === 404) {
+            const message = pending.acknowledged
+                ? 'La acción quedó registrada. La tarea ya no está accesible en esta sesión.'
+                : 'La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.';
             remember(null);
-            loadQueue(currentPage, true).then(() => notice('La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.')).catch(errorMessage);
+            loadQueue(currentPage, true).then(() => notice(message)).catch(errorMessage);
+        } else if (pending?.acknowledged && ![401, 403, 419].includes(error.status)) {
+            showPendingRefresh();
+        } else if (pending && mayHaveCommitted(error)) {
+            notice('No se pudo consultar el comprobante. La acción sigue pendiente.', true);
         } else {
             errorMessage(error);
         }
@@ -848,12 +875,17 @@ function setupTerminal(root) {
     node('refresh-task').addEventListener('click', updateFromServer);
     node('prev').addEventListener('click', () => loadQueue(currentPage - 1).catch(errorMessage));
     node('next').addEventListener('click', () => loadQueue(currentPage + 1).catch(errorMessage));
-    node('retry').addEventListener('click', () => { if (pending) mutate(pending); });
+    node('retry').addEventListener('click', () => { if (pending && !pending.acknowledged) mutate(pending); });
     node('recover').addEventListener('click', updateFromServer);
-    window.addEventListener('offline', () => { connection(); notice('Sin conexión. El servidor conserva los pasos registrados.', Boolean(pending)); });
+    window.addEventListener('offline', () => {
+        connection();
+        if (pending?.acknowledged) showPendingRefresh(false);
+        else notice('Sin conexión. El servidor conserva los pasos registrados.', Boolean(pending));
+    });
     window.addEventListener('online', () => {
         connection();
-        if (pending) notice('Conexión recuperada. Consulta el comprobante del envío pendiente.', true);
+        if (pending?.acknowledged) showPendingRefresh(false);
+        else if (pending) notice('Conexión recuperada. Consulta el comprobante del envío pendiente.', true);
         else if (session) updateFromServer();
         else establish().catch(errorMessage);
     });
