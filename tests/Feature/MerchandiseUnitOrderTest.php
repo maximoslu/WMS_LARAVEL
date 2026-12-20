@@ -34,8 +34,8 @@ class MerchandiseUnitOrderTest extends TestCase
         $client = Client::factory()->create(['id' => 4, 'code' => 'TIAUTO', 'allow_unit_stock_deficit' => true]);
         $item = Item::factory()->for($client)->create(['sku' => 'PMBE0004ABF73', 'merchandise_management_mode' => 'units']);
         $warehouse = Warehouse::factory()->for($client)->create();
-        $first = $this->batch($item, Location::factory()->for($warehouse)->create(), 'LOTE-A', 700);
-        $second = $this->batch($item, Location::factory()->for($warehouse)->create(), 'LOTE-B', 600);
+        $first = $this->batch($item, Location::factory()->for($warehouse)->create(['code' => 'A1-01']), 'LOTE-A', 700);
+        $second = $this->batch($item, Location::factory()->for($warehouse)->create(['code' => 'A1-02']), 'LOTE-B', 600);
         $admin = $this->actor(Role::ADMINISTRACION);
         $portal = $this->actor(Role::CLIENTE, $client);
         $foreign = $this->actor(Role::CLIENTE, Client::factory()->create());

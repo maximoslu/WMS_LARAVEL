@@ -2,8 +2,10 @@
 
 namespace App\Services\OperationalTasks;
 
+use App\Models\BillingServiceWork;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
+use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
@@ -11,17 +13,22 @@ use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
 use App\Models\StockInventorySession;
 use App\Models\StockReservationEvent;
+use App\Services\Stock\GuidedPicking;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class TaskOrigin
 {
     public const SOURCES = [
+        BillingServiceWork::SOURCE => BillingServiceWork::class,
         'dispatch' => GoodsDispatch::class,
         'receipt' => GoodsReceipt::class,
+        'putaway' => GoodsReceipt::class,
         'inventory' => StockInventorySession::class,
+        GuidedPicking::SOURCE => MerchandiseRequest::class,
     ];
 
     public function resolve(OperationalTask $task): Model
@@ -38,6 +45,20 @@ final class TaskOrigin
                 || (int) $order->id !== (int) $origin->merchandise_request_id || (int) $order->client_id !== (int) $task->client_id
                 || $order->status === MerchandiseRequest::STATUS_CANCELLED))) {
             $this->invalid('El origen no está vigente para el cliente de la tarea.');
+        }
+
+        if ($origin instanceof BillingServiceWork) {
+            abort_unless((int) $origin->warehouse_id === (int) $task->warehouse_id, 422);
+
+            return $origin;
+        }
+
+        if ($origin instanceof MerchandiseRequest) {
+            abort_unless(GuidedPicking::enabled() && (in_array($origin->status, GuidedPicking::pendingStates(), true)
+                || $this->isPartialPickingContinuation($origin, $task)), 409,
+                'El pedido ya no está disponible para preparación.');
+
+            return $origin;
         }
 
         if ($origin instanceof StockInventorySession) {
@@ -59,12 +80,29 @@ final class TaskOrigin
         return $origin;
     }
 
+    private function isPartialPickingContinuation(MerchandiseRequest $order, OperationalTask $task): bool
+    {
+        if ($order->status !== MerchandiseRequest::STATUS_PARTIALLY_FULFILLED || $order->remainder_closed_at !== null) {
+            return false;
+        }
+
+        $latest = GuidedPickingRun::query()->where('merchandise_request_id', $order->id)
+            ->whereNull('cancelled_at')->latest('id')->first();
+        if (! $latest || (int) $latest->task->warehouse_id !== (int) $task->warehouse_id) {
+            return false;
+        }
+
+        return $task->exists
+            ? $latest->operational_task_id === $task->id && $latest->continued_from_id !== null && $latest->handed_off_at === null
+            : $latest->handed_off_at !== null && ! empty($latest->handoff['pending']);
+    }
+
     public function validateStep(Model $origin, OperationalTask $task, OperationalTaskStep $step): void
     {
         if ($step->kind === 'check' && $step->source_ref === null) {
             return;
         }
-        if ($step->source_ref === null || ($step->kind === 'reservation' && ! $origin instanceof GoodsDispatch)
+        if ($origin instanceof BillingServiceWork || $step->source_ref === null || ($step->kind === 'reservation' && ! $origin instanceof GoodsDispatch)
             || ! ($origin instanceof StockInventorySession ? $this->inventoryLocations($origin, $task) : $origin->lines())
                 ->whereKey($step->source_ref)->exists()) {
             $this->invalid('La referencia del paso no pertenece a la operación y nave indicadas.');
@@ -165,6 +203,14 @@ final class TaskOrigin
 
     public function physicalMovements(Model $origin, OperationalTask $task, OperationalTaskStep $step): Builder
     {
+        if ($task->source_type === 'putaway') {
+            return InventoryMovement::query()->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id)
+                ->where('source_type', $task->getMorphClass())->where('source_id', $task->id)
+                ->where('source_line_id', $step->id)->where('movement_type', InventoryMovement::TRANSFER)->where('units_delta', 0)
+                ->whereIn('id', DB::table('stock_putaways')->where('operational_task_id', $task->id)->select('transfer_id'))
+                ->whereIn('id', DB::table('pilot_guided_moves')->where('operational_task_step_id', $step->id)->select('inventory_movement_id'))
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('inventory_movements as r')->whereColumn('r.reversal_of_id', 'inventory_movements.id'));
+        }
         $dispatch = $origin instanceof GoodsDispatch;
 
         return $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
@@ -177,7 +223,8 @@ final class TaskOrigin
         $this->validateStep($origin, $task, $step);
         $evidence = $origin instanceof StockInventorySession
             ? $this->inventoryLocations($origin, $task)->whereKey($step->source_ref)->whereNotNull('checked_at')->lockForUpdate()->first(['id'])
-            : $this->movements($origin, $task)->where('source_line_id', $step->source_ref)->lockForUpdate()->first(['id']);
+            : ($task->source_type === 'putaway' ? $this->physicalMovements($origin, $task, $step)
+                : $this->movements($origin, $task)->where('source_line_id', $step->source_ref))->lockForUpdate()->first(['id']);
         if ($evidence !== null) {
             $this->invalid('El origen ya registra trabajo físico. Comprueba su evidencia antes de autorizar una repetición.');
         }

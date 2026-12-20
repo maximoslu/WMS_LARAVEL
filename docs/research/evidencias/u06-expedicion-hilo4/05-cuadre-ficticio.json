@@ -1,0 +1,41 @@
+{
+    "manifests": [
+        {
+            "vehicle_plate": "LAB-2401",
+            "signed": 1,
+            "dispatch_status": "sent",
+            "delivered": 1,
+            "expected": 2,
+            "verified": 2
+        },
+        {
+            "vehicle_plate": "LAB-2402",
+            "signed": 0,
+            "dispatch_status": "preparing",
+            "delivered": 0,
+            "expected": 2,
+            "verified": 1
+        }
+    ],
+    "stock": [
+        {
+            "id": 1,
+            "quantity_units": 10
+        },
+        {
+            "id": 2,
+            "quantity_units": 30
+        },
+        {
+            "id": 3,
+            "quantity_units": 30
+        }
+    ],
+    "movements": [
+        {
+            "dispatch": 1,
+            "type": "dispatch",
+            "units_delta": -20
+        }
+    ]
+}

@@ -29,6 +29,7 @@ use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\GoodsReceipts\ReceiptQuarantine;
 use App\Services\Locations\LocationIntegrityService;
+use App\Services\Returns\ReturnAccess;
 use App\Services\Stock\StockSerials;
 use App\Support\OperationalTable;
 use App\Support\Stock\ShelfLife;
@@ -349,11 +350,15 @@ class GoodsReceiptController extends Controller
             'stockPallets.item',
             'stockPallets.location',
             'inboundNotice',
+            'returnLine.returnCase',
             'quarantineCases.recorder',
             'quarantineCases.releaser',
         ]);
         foreach ($goodsReceipt->quarantineCases as $case) {
             $quarantine->authorizeCase($request->user(), $goodsReceipt, $case);
+        }
+        if ($returnLine = $goodsReceipt->returnLine()->first()) {
+            app(ReturnAccess::class)->authorize($request->user(), $goodsReceipt->client_id, $returnLine->returnCase->warehouse_id);
         }
         $cases = $goodsReceipt->quarantineCases->keyBy('goods_receipt_line_id');
         $recordable = $quarantine->isPending($goodsReceipt)
@@ -520,6 +525,7 @@ class GoodsReceiptController extends Controller
 
     private function authorizeEdit(GoodsReceipt $goodsReceipt, Request $request): void
     {
+        abort_if($goodsReceipt->returnLine()->exists(), 409, 'Edita la devolución desde su expediente.');
         $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         abort_if($goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED, 403);
         abort_if($goodsReceipt->hasQuarantineHistory(lock: DB::transactionLevel() > 0), 409, 'El albarán tiene historial de cuarentena. Revisa sus líneas desde el detalle.');
@@ -558,6 +564,8 @@ class GoodsReceiptController extends Controller
 
     public function cancel(GoodsReceipt $goodsReceipt, Request $request, ReceiptQuarantine $quarantine): RedirectResponse
     {
+        abort_if($goodsReceipt->returnLine()->exists(), 409, 'Cancela o resuelve la devolución desde su expediente.');
+
         return DB::transaction(function () use ($goodsReceipt, $request, $quarantine): RedirectResponse {
             $goodsReceipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
             $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
@@ -635,6 +643,7 @@ class GoodsReceiptController extends Controller
 
     public function destroy(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
     {
+        abort_if($goodsReceipt->returnLine()->exists(), 409, 'El albarán pertenece a una devolución.');
         try {
             $this->deletionService->delete($goodsReceipt, $request->user());
         } catch (ValidationException $exception) {

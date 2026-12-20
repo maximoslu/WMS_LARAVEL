@@ -8,6 +8,10 @@ use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PackingStation;
+use App\Services\Stock\PickingWaves;
+use App\Services\Stock\StockPutaway;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -16,14 +20,19 @@ use Illuminate\Support\Facades\DB;
 final class TaskCommands
 {
     public const ACTIONS = [
-        'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'start_step', 'confirm_step', 'close', 'reconcile_step',
+        'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'start_step', 'confirm_step', 'close', 'reconcile_step', 'close_putaway',
     ];
+
+    private readonly StockPutaway $putaway;
 
     public function __construct(
         private readonly TaskAccess $access,
         private readonly TaskOrigin $origins,
         private readonly AuditLogService $audit,
-    ) {}
+        ?StockPutaway $putaway = null,
+    ) {
+        $this->putaway = $putaway ?? app(StockPutaway::class);
+    }
 
     public function create(User $user, array $data): array
     {
@@ -47,10 +56,18 @@ final class TaskCommands
             'source_ref' => isset($step['source_ref']) ? (int) $step['source_ref'] : null,
             'status' => OperationalTask::PENDING,
         ])->all();
-        $fingerprint = $this->fingerprint(['create', (int) $actor->id, $attributes, $steps]);
+        $putaway = $attributes['source_type'] === StockPutaway::SOURCE ? ($data['putaway'] ?? null) : null;
+        if ($attributes['source_type'] === StockPutaway::SOURCE) {
+            abort_unless($this->putaway->enabled() && $putaway !== null, 404);
+        }
+        $input = ['create', (int) $actor->id, $attributes, $steps];
+        if ($putaway !== null) {
+            $input[] = $putaway;
+        }
+        $fingerprint = $this->fingerprint($input);
 
         try {
-            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint): array {
+            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint, $putaway): array {
                 abort_unless($this->access->allows($actor, $attributes['client_id'], $attributes['warehouse_id'], lock: true), 403);
                 $existing = OperationalTask::query()->where('creation_key', $key)->first();
                 if ($existing) {
@@ -64,8 +81,15 @@ final class TaskCommands
                 foreach ($steps as $step) {
                     $this->origins->validateStep($origin, $task, new OperationalTaskStep($step));
                 }
+                if ($putaway !== null) {
+                    $this->putaway->assertPilotOpen($task);
+                }
                 $task->save();
                 $task->setRelation('steps', $task->steps()->createMany($steps));
+                if ($putaway !== null) {
+                    $this->putaway->register($task, $putaway['movement_id'], $putaway['unit_id'],
+                        $putaway['replenishment_destination_id'] ?? null, $putaway['replenishment_transfer_id'] ?? null);
+                }
 
                 return $this->record($task, $actor, $key, $fingerprint, 'create');
             }, 3);
@@ -102,6 +126,11 @@ final class TaskCommands
             }
 
             abort_if($task->hasActiveAssignment(), 409, 'La tarea tiene una asignación vigente.');
+            if ($task->source_type === StockPutaway::SOURCE) {
+                abort_unless($this->putaway->enabled(), 404);
+                abort_if($task->steps()->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)->exists(),
+                    409, 'Administración debe conciliar la instrucción física antes de retomar la tarea.');
+            }
             abort_if($task->version !== $version, 409, 'La versión de la tarea ha cambiado.');
             $this->origins->resolve($task);
             $before = ['status' => $task->status, 'assignee_id' => $task->assignee_id, 'version' => $task->version];
@@ -155,7 +184,7 @@ final class TaskCommands
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
-        abort_unless(in_array($action, self::ACTIONS, true) || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
+        abort_unless(in_array($action, self::ACTIONS, true) || $action === 'redirect_putaway' || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
         $version = (int) $data['version'];
         $reason = $data['reason'] ?? null;
         $assigneeId = isset($data['assignee_id']) ? (int) $data['assignee_id'] : null;
@@ -165,15 +194,29 @@ final class TaskCommands
         $resolution = $data['resolution'] ?? null;
         $observations = $data['observations'] ?? [];
         $receiptLines = $data['receipt_lines'] ?? [];
+        $putaway = $data['putaway'] ?? [];
+        if (isset($putaway['destination_id'])) {
+            $putaway['destination_id'] = (int) $putaway['destination_id'];
+        }
+        if (isset($putaway['serials'])) {
+            sort($putaway['serials'], SORT_STRING);
+        }
+        ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
                 $this->authorizeAction($actor, $task, $action);
+                $isPutaway = $task->source_type === StockPutaway::SOURCE;
+                $isPicking = $task->source_type === GuidedPicking::SOURCE;
+                abort_if(($isPutaway && ! $this->putaway->enabled()) || ($isPicking && ! GuidedPicking::enabled()), 404);
+                abort_if($isPicking && in_array($action, ['review_receipt', 'reconcile_step'], true), 422);
+                abort_if(! $isPutaway && ($putaway !== [] || in_array($action, ['redirect_putaway', 'close_putaway'], true)), 422);
+                abort_if($isPutaway && $action === 'review_receipt', 422);
                 $managed = $actor->canAccessRole(Role::ADMINISTRACION)
-                    && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step'], true);
+                    && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true);
                 $input = [$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason];
                 if ($action === 'reconcile_step') {
                     $input[] = $resolution;
@@ -183,6 +226,9 @@ final class TaskCommands
                 }
                 if ($receiptLines !== []) {
                     $input[] = ['receipt_lines' => $receiptLines];
+                }
+                if ($putaway !== []) {
+                    $input[] = ['putaway' => $putaway];
                 }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
@@ -208,19 +254,45 @@ final class TaskCommands
                 $before = ['status' => $task->status, 'assignee_id' => $task->assignee_id, 'version' => $task->version];
                 $steps = $task->steps()->lockForUpdate()->get();
                 $task->setRelation('steps', $steps);
+                if ($isPicking && in_array($action, ['start_step', 'close'], true)) {
+                    app(PickingWaves::class)->assertAllowed($task, $action);
+                }
                 $step = null;
                 $confirmation = null;
+                $putawayResult = [];
                 if ($action === 'reconcile_step') {
-                    $step = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution);
+                    [$step, $confirmation, $putawayResult] = $this->reconcileStep($task, $steps, $actor, $stepId, $evidenceId, $reason, $resolution, $putaway, $key);
+                } elseif ($action === 'close_putaway') {
+                    abort_unless(filled($reason) && ! $task->hasActiveAssignment(), 409, 'Documenta el cierre y espera a que venza la asignación.');
+                    $step = $steps->sole();
+                    $outcome = $this->putaway->closureOutcome($task, $step);
+                    if ($outcome === 'destination') {
+                        $this->origins->evidence($this->origins->resolve($task), $task, $step, $step->evidence_id);
+                    }
+                    $this->finish($task, $actor);
+                    $putawayResult = ['closure' => $outcome];
+                } elseif ($action === 'redirect_putaway') {
+                    abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
+                    $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
-                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations);
+                    if ($isPicking && $action === 'confirm_step' && $step->kind === 'physical') {
+                        app(PickingWaves::class)->releaseCart($task);
+                    }
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
+                    if ($isPicking && $action === 'close') {
+                        $putawayResult = ['picking_handoff' => app(GuidedPicking::class)->finish($task, $key)];
+                    }
                 }
                 $task->version++;
                 $task->save();
 
-                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation);
+                if (isset($putawayResult['picking_handoff'])) {
+                    app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
+                }
+
+                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El comprobante ya está asociado a un paso confirmado.');
@@ -229,7 +301,7 @@ final class TaskCommands
 
     private function authorizeAction(User $actor, OperationalTask $task, string $action): void
     {
-        $administrative = in_array($action, ['assign', 'resolve', 'reassign', 'reconcile_step'], true);
+        $administrative = in_array($action, ['assign', 'resolve', 'reassign', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true);
         $manager = $actor->canAccessRole(Role::ADMINISTRACION);
         $owner = (int) $task->assignee_id === (int) $actor->id;
         abort_unless($administrative ? $manager : ($owner || ($manager && in_array($action, ['incident', 'release'], true))), 403);
@@ -252,7 +324,8 @@ final class TaskCommands
         };
         abort_unless(in_array($task->status, $allowed, true), 409, 'La transición no está disponible en este estado.');
         abort_if(in_array($action, ['pause', 'incident', 'resolve', 'release', 'reassign'], true) && blank($reason), 422, 'Indica el motivo.');
-        if (in_array($action, ['release', 'reassign', 'close'], true)) {
+        if (in_array($action, ['release', 'reassign', 'close'], true)
+            || ($action === 'resolve' && $task->source_type === StockPutaway::SOURCE && ! $task->hasActiveAssignment())) {
             abort_if($steps->contains(fn (OperationalTaskStep $step) => $step->kind === 'physical'
                 && $step->status === $running), 409, 'Hay una acción física iniciada cuyo resultado queda por comprobar.');
         }
@@ -292,16 +365,25 @@ final class TaskCommands
                 abort_if($steps->contains(fn (OperationalTaskStep $step) => $step->required
                     && $step->status !== OperationalTaskStep::CONFIRMED), 409, 'Quedan pasos obligatorios pendientes.');
                 $this->origins->resolve($task);
-                $task->status = OperationalTask::CLOSED;
-                $task->forgetAssignment();
-                $task->closed_by = $actor->id;
-                $task->closed_at = now();
+                $this->finish($task, $actor);
                 break;
         }
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation): array
+    private function finish(OperationalTask $task, User $actor): void
     {
+        $task->status = OperationalTask::CLOSED;
+        $task->forgetAssignment();
+        $task->closed_by = $actor->id;
+        $task->closed_at = now();
+    }
+
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash, array $observations): array
+    {
+        $isPutaway = $task->source_type === StockPutaway::SOURCE;
+        if ($isPutaway) {
+            abort_unless(isset($putaway['destination_id'], $putaway['unit']) && $evidenceId === null, 422, 'Coteja la matrícula y el destino.');
+        }
         abort_unless($task->status === OperationalTask::IN_PROGRESS, 409, 'La tarea debe estar en curso.');
         $step = $steps->firstWhere('id', $stepId);
         abort_unless($step instanceof OperationalTaskStep, 404);
@@ -315,9 +397,22 @@ final class TaskCommands
         if ($action === 'start_step') {
             abort_unless($step->status === OperationalTask::PENDING, 409, 'El paso ya está iniciado.');
             $this->origins->validateStep($origin, $task, $step);
+            if ($isPutaway) {
+                $this->putaway->issue($task, $putaway);
+            }
             $step->status = OperationalTask::IN_PROGRESS;
+        } elseif ($task->source_type === GuidedPicking::SOURCE) {
+            abort_unless($validateConfirmation !== null && $evidenceId === null
+                && ($step->kind === 'check' || $step->status === OperationalTask::IN_PROGRESS), 409, 'Inicia y confirma el paso desde la PDA.');
+            $this->origins->validateStep($origin, $task, $step);
+            $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations, $actor);
+            $this->confirmStep($step, $actor, ['type' => 'picking', 'id' => $confirmation['picking_line_id']]);
         } else {
-            if ($validateConfirmation !== null) {
+            if ($isPutaway) {
+                abort_unless($step->status === OperationalTask::IN_PROGRESS, 409, 'Obtén primero la instrucción física.');
+                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key, $sessionHash);
+                $confirmation = ['mode' => 'putaway', 'movement_id' => $evidenceId];
+            } elseif ($validateConfirmation !== null) {
                 [$evidenceId, $confirmation] = $validateConfirmation($origin, $task, $step, $evidenceId);
             }
             if ($action !== 'review_receipt') {
@@ -329,30 +424,63 @@ final class TaskCommands
         return [$step, $confirmation];
     }
 
-    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution): OperationalTaskStep
+    private function reconcileStep(OperationalTask $task, Collection $steps, User $actor, ?int $stepId, ?int $evidenceId, ?string $reason, ?string $resolution, array $putaway, string $key): array
     {
         abort_if(blank($reason), 422, 'Documenta la comprobación física.');
-        abort_unless(($resolution === 'confirmed' && $evidenceId !== null) || ($resolution === 'not_executed' && $evidenceId === null),
+        $isPutaway = $task->source_type === StockPutaway::SOURCE;
+        $confirmPutaway = $isPutaway && $evidenceId === null
+            && isset($putaway['destination_id'], $putaway['unit'], $putaway['location']);
+        $unknown = $isPutaway && $resolution === 'unknown' && $evidenceId === null && $putaway === [];
+        abort_unless($unknown || ($resolution === 'confirmed' && ($evidenceId !== null || $confirmPutaway))
+            || ($resolution === 'not_executed' && $evidenceId === null),
             422, 'Indica el resultado comprobado y, si se ejecutó el paso, su comprobante.');
         abort_if($task->hasActiveAssignment(), 409, 'La sesión operativa todavía está vigente.');
         abort_unless(in_array($task->status, [OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT], true), 409);
         $step = $steps->firstWhere('id', $stepId);
         abort_unless($step instanceof OperationalTaskStep, 404);
         abort_unless($step->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS, 409, 'El paso no tiene resultado pendiente de comprobación.');
+        $result = [];
+        if ($isPutaway) {
+            $instruction = $this->putaway->instruction($task);
+            abort_unless($instruction !== null, 409, 'No hay una instrucción pendiente para conciliar.');
+            $outcome = match ($resolution) {
+                'unknown' => 'unknown', 'confirmed' => 'destination', default => 'origin'
+            };
+            $result = ['reconciliation' => ['outcome' => $outcome, ...$instruction, 'observed_location' => $putaway['location'] ?? null]];
+        }
+        if ($unknown) {
+            $task->status = OperationalTask::INCIDENT;
+
+            return [$step, null, $result];
+        }
+
         $origin = $this->origins->resolve($task);
+        $confirmation = null;
         if ($resolution === 'confirmed') {
+            if ($confirmPutaway) {
+                $evidenceId = $this->putaway->confirm($task, $actor, $putaway, $key, reconcile: true);
+                $confirmation = ['mode' => 'putaway', 'movement_id' => $evidenceId];
+            }
             $this->confirmStep($step, $actor, $this->origins->evidence($origin, $task, $step, $evidenceId));
         } else {
             $this->origins->requireNoPhysicalResult($origin, $task, $step);
+            if ($task->source_type === StockPutaway::SOURCE) {
+                $this->putaway->reconcileAtOrigin($task, $putaway);
+            }
             $step->fill(['status' => OperationalTask::PENDING, 'started_at' => null]);
         }
         $step->save();
+        if ($isPutaway && $resolution === 'not_executed' && $this->putaway->isReplenishment($task)) {
+            $this->finish($task, $actor);
+
+            return [$step, $confirmation, $result];
+        }
         $task->forgetAssignment();
         if ($task->status === OperationalTask::IN_PROGRESS) {
             $task->status = OperationalTask::PAUSED;
         }
 
-        return $step;
+        return [$step, $confirmation, $result];
     }
 
     private function confirmStep(OperationalTaskStep $step, User $actor, ?array $evidence): void
@@ -388,13 +516,13 @@ final class TaskCommands
         }
     }
 
-    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null): array
+    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null, array $extra = []): array
     {
-        $next = $task->nextStep();
+        $next = isset($extra['closure']) ? null : $task->nextStep();
         $result = [
             'task_id' => $task->id, 'status' => $task->status, 'assignee_id' => $task->assignee_id,
             'version' => $task->version, 'next_step_id' => $next?->id, 'step_id' => $step?->id,
-            'step_status' => $step?->status, 'evidence' => $step?->evidence,
+            'step_status' => $step?->status, 'evidence' => $step?->evidence, ...$extra,
         ];
         if ($confirmation !== null) {
             $result['confirmation'] = ['operation_key' => $key, ...$confirmation];

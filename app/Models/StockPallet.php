@@ -213,11 +213,11 @@ class StockPallet extends Model
         });
     }
 
-    public function assertOutsideReceiptQuarantine(): void
+    public function assertOutsideReceiptQuarantine(string $field = 'stock'): void
     {
         if (str_starts_with((string) $this->getRawOriginal('blocked_reason'), ReceiptQuarantineCase::BATCH_MARKER)) {
             throw ValidationException::withMessages([
-                'stock' => 'La partida está en cuarentena de entrada. Administración debe resolverla desde el albarán.',
+                $field => 'La partida está en cuarentena de entrada. Administración debe resolverla desde el albarán.',
             ]);
         }
     }
@@ -300,6 +300,11 @@ class StockPallet extends Model
     public function logisticUnits(): HasMany
     {
         return $this->hasMany(LogisticUnit::class);
+    }
+
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(StockReservation::class);
     }
 
     /**

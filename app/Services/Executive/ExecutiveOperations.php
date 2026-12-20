@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Services\Executive;
+
+use App\Models\GoodsDispatch;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryMovement;
+use App\Models\OperationalTask;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+final class ExecutiveOperations
+{
+    public function report(ExecutiveScope $scope): array
+    {
+        $ledger = $this->movements($scope);
+        $totals = $this->volumes($ledger);
+        $sites = (clone $ledger)
+            ->leftJoin('clients as c', 'c.id', '=', 'm.client_id')->leftJoin('warehouses as w', 'w.id', '=', 'm.warehouse_id')
+            ->groupBy('m.client_id', 'm.warehouse_id', 'c.name', 'w.name')->orderBy('c.name')->orderBy('w.name')
+            ->select(['m.client_id', 'm.warehouse_id', 'c.name as client_name', 'w.name as warehouse_name'])
+            ->selectRaw($this->volumeSql(), $this->movementSources())->get();
+        $trend = collect($scope->months())->map(function (string $month) use ($scope): array {
+            $start = CarbonImmutable::parse($month.'-01', ExecutiveScope::TIMEZONE);
+            $window = new ExecutiveScope($scope->clientId, $scope->warehouseId, $start, $start->addMonth());
+
+            return ['month' => $month] + $this->volumes($this->movements($window, $scope->until));
+        })->all();
+        $tasks = $this->tasks($scope);
+        $shipments = $this->shipments($scope);
+        $incidents = $this->incidents($scope);
+        $occupancy = $this->occupancy($scope);
+
+        return compact('totals', 'sites', 'trend', 'tasks', 'shipments', 'incidents', 'occupancy');
+    }
+
+    /** Effective, externally sourced movement rows at the end of the selected window. */
+    public function movements(ExecutiveScope $scope, ?CarbonImmutable $reversalUntil = null): Builder
+    {
+        $query = $scope->operation(DB::table('inventory_movements as m'), 'm.client_id', 'm.warehouse_id')
+            ->whereIn('m.movement_type', [InventoryMovement::RECEIPT, InventoryMovement::DISPATCH])
+            ->where('m.reconstruction_confidence', 'exact')
+            ->whereNotExists(fn (Builder $reversal) => $reversal->selectRaw('1')->from('inventory_movements as r')
+                ->whereColumn('r.reversal_of_id', 'm.id')->whereColumn('r.client_id', 'm.client_id')
+                ->where('r.effective_at', '<', ($reversalUntil ?? $scope->until)->utc()->toDateTimeString()));
+
+        return $scope->timestamps($query, 'm.effective_at');
+    }
+
+    private function volumeSql(): string
+    {
+        return "COALESCE(SUM(CASE WHEN m.movement_type = 'receipt' THEN m.units_delta ELSE 0 END), 0) as received_units,
+            COALESCE(SUM(CASE WHEN m.movement_type = 'dispatch' THEN -m.units_delta ELSE 0 END), 0) as shipped_units,
+            COUNT(DISTINCT CASE WHEN m.movement_type = 'receipt' AND m.source_type IN (?, 'goods_receipt') THEN m.source_id END) as receipts,
+            COUNT(DISTINCT CASE WHEN m.movement_type = 'dispatch' AND m.source_type IN (?, 'goods_dispatch') THEN m.source_id END) as dispatches";
+    }
+
+    public function closedTasks(ExecutiveScope $scope): Builder
+    {
+        return $scope->timestamps(
+            $scope->operation(DB::table('operational_tasks as t'), 't.client_id', 't.warehouse_id')
+                ->where('t.status', OperationalTask::CLOSED),
+            't.closed_at',
+        );
+    }
+
+    public function scheduledShipments(ExecutiveScope $scope): Builder
+    {
+        return $scope->dates(
+            $scope->operation(DB::table('dispatch_manifests as m')->join('dispatch_manifest_shipments as s', 's.dispatch_manifest_id', '=', 'm.id')
+                ->join('goods_dispatches as d', fn ($join) => $join->on('d.id', '=', 's.goods_dispatch_id')->on('d.client_id', '=', 'm.client_id'))
+                ->where('d.status', '<>', GoodsDispatch::STATUS_CANCELLED),
+                'm.client_id', 'm.warehouse_id'),
+            'm.departure_date',
+        );
+    }
+
+    public function taskIncidents(ExecutiveScope $scope): Builder
+    {
+        return $scope->timestamps(
+            $scope->operation(DB::table('operational_task_events as e')->join('operational_tasks as t', 't.id', '=', 'e.operational_task_id'),
+                't.client_id', 't.warehouse_id')->where('e.action', 'incident'),
+            'e.created_at',
+        );
+    }
+
+    public function deliveryIncidents(ExecutiveScope $scope): Builder
+    {
+        return $scope->timestamps(
+            $scope->operation(DB::table('dispatch_delivery_incidents as e')->join('dispatch_manifest_shipments as s', 's.id', '=', 'e.dispatch_manifest_shipment_id')
+                ->join('dispatch_manifests as m', 'm.id', '=', 's.dispatch_manifest_id'), 'm.client_id', 'm.warehouse_id'),
+            'e.created_at',
+        );
+    }
+
+    public function movementTotals(ExecutiveScope $scope): array
+    {
+        return $this->volumes($this->movements($scope));
+    }
+
+    private function volumes(Builder $query): array
+    {
+        return array_map('intval', (array) (clone $query)->selectRaw($this->volumeSql(), $this->movementSources())->first());
+    }
+
+    private function movementSources(): array
+    {
+        return [(new GoodsReceipt)->getMorphClass(), (new GoodsDispatch)->getMorphClass()];
+    }
+
+    private function tasks(ExecutiveScope $scope): array
+    {
+        $rows = $this->closedTasks($scope)->select(['t.kind', 't.started_at', 't.closed_at'])->orderBy('t.id')->cursor();
+        $groups = [];
+        foreach ($rows as $task) {
+            $kind = $task->kind;
+            $groups[$kind] ??= ['kind' => $kind, 'count' => 0, 'measured' => 0, 'seconds' => 0];
+            $groups[$kind]['count']++;
+            if ($task->started_at !== null && $task->started_at <= $task->closed_at) {
+                $groups[$kind]['measured']++;
+                $groups[$kind]['seconds'] += CarbonImmutable::parse($task->closed_at, 'UTC')->getTimestamp()
+                    - CarbonImmutable::parse($task->started_at, 'UTC')->getTimestamp();
+            }
+        }
+        ksort($groups);
+
+        return ['count' => array_sum(array_column($groups, 'count')), 'by_kind' => array_values($groups)];
+    }
+
+    private function shipments(ExecutiveScope $scope): array
+    {
+        $now = now()->utc()->toDateTimeString();
+        $stats = $this->scheduledShipments($scope)->selectRaw('COUNT(*) as scheduled,
+            SUM(CASE WHEN d.sent_at IS NOT NULL AND m.cutoff_at IS NOT NULL THEN 1 ELSE 0 END) as measured,
+            SUM(CASE WHEN d.sent_at <= m.cutoff_at THEN 1 ELSE 0 END) as on_time,
+            SUM(CASE WHEN d.sent_at IS NULL AND m.cutoff_at < ? THEN 1 ELSE 0 END) as overdue', [$now])->first();
+
+        return array_map('intval', (array) $stats);
+    }
+
+    private function incidents(ExecutiveScope $scope): array
+    {
+        $taskIncidents = $this->taskIncidents($scope)->count();
+        $deliveryIncidents = $this->deliveryIncidents($scope)->count();
+        $discard = $scope->timestamps(
+            $scope->operation(DB::table('return_lines as l')->join('return_cases as r', 'r.id', '=', 'l.return_case_id'), 'r.client_id', 'r.warehouse_id')
+                ->where('r.state', 'closed')->where('l.classification', 'discard'),
+            'r.closed_at',
+        );
+        $rows = $discard->count();
+
+        return ['tasks' => $taskIncidents, 'delivery' => $deliveryIncidents,
+            'discard_units' => $rows > 0 ? (int) $discard->sum('l.received_units') : null, 'discard_lines' => $rows];
+    }
+
+    public function locatedStock(ExecutiveScope $scope): Builder
+    {
+        return $scope->operation(DB::table('stock_pallets as p')->join('locations as l', 'l.id', '=', 'p.location_id'),
+            'p.client_id', 'l.warehouse_id')->where('p.active', true)->where('p.quantity_units', '>', 0);
+    }
+
+    private function occupancy(ExecutiveScope $scope): array
+    {
+        $now = $this->locatedStock($scope)->selectRaw('COUNT(DISTINCT l.id) as locations,
+                COALESCE(SUM(p.quantity_units), 0) as units')->first();
+        $history = $scope->warehouseId === null
+            ? $scope->dates($scope->client(DB::table('daily_operation_days as o'), 'o.client_id'), 'o.operation_date')->orderBy('o.operation_date')
+                ->whereNotNull('o.expected_pallets_tomorrow')->groupBy('o.operation_date')
+                ->selectRaw('o.operation_date as date, SUM(o.expected_pallets_tomorrow) as pallets, COUNT(DISTINCT o.client_id) as clients')->get()
+            : collect();
+        $monthEnd = $history->groupBy(fn ($day) => substr($day->date, 0, 7))->map(fn (Collection $days) => $days->last());
+
+        return ['locations' => (int) $now->locations, 'units' => (int) $now->units, 'history' => $monthEnd->all()];
+    }
+}

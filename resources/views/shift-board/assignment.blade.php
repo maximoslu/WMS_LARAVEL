@@ -110,7 +110,7 @@
                 <img src="{{ asset('brand/maximo-logo-horizontal.png') }}" alt="MAXIMO">
                 <span>WMS</span>
             </div>
-            <a href="{{ route('shift-board.index') }}">Volver al panel de turno</a>
+            <a href="{{ $returnUrl }}">Volver al panel de turno</a>
         </div>
     </header>
 
@@ -190,7 +190,7 @@
                 @if ($blockedReason !== null)
                     <p class="warning">{{ $blockedReason }}</p>
                 @elseif ($formEnabled)
-                    <form method="post" action="{{ route('shift-board.assign', ['task' => $task->id]) }}">
+                    <form method="post" action="{{ route('shift-board.assign', ['task' => $task->id] + $assignmentContext) }}">
                         @csrf
                         <input type="hidden" name="operation_key" value="{{ $operationKey }}">
                         <input type="hidden" name="version" value="{{ $task->version }}">
@@ -210,7 +210,7 @@
                         </div>
                         <div class="actions">
                             <button type="submit">{{ $isReassignment ? 'Confirmar reasignación' : 'Confirmar asignación' }}</button>
-                            <a href="{{ route('shift-board.index') }}">Cancelar</a>
+                            <a href="{{ $returnUrl }}">Cancelar</a>
                         </div>
                     </form>
                 @elseif (count($operators) === 0)

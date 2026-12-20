@@ -23,11 +23,17 @@ $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 $db = config('database.connections.mysql');
+$labSchemas = [
+    33308 => ['u02_e_lab', 'u02_e_volume'],
+    33785 => ['wms_om005_hilo5_search'],
+];
+$measureOnly = in_array('--measure-fixture', $argv, true);
 if (! $app->environment('testing') || config('database.default') !== 'mysql'
-    || $db['host'] !== '127.0.0.1' || (int) $db['port'] !== 33308
-    || ! in_array($db['database'], ['u02_e_lab', 'u02_e_volume'], true) || filled($db['url']) || filled($db['prefix'])
-    || $app->configurationIsCached() || Client::query()->exists()) {
-    throw new RuntimeException('Este benchmark requiere un esquema ficticio vacío en 127.0.0.1:33308.');
+    || $db['host'] !== '127.0.0.1'
+    || ! in_array($db['database'], $labSchemas[(int) $db['port']] ?? [], true)
+    || filled($db['url']) || filled($db['prefix']) || filled($db['unix_socket'])
+    || $app->configurationIsCached() || (! $measureOnly && Client::query()->exists())) {
+    throw new RuntimeException('Este benchmark requiere un esquema ficticio migrado, sin clientes y en un puerto de laboratorio autorizado.');
 }
 
 function insertRows(string $table, array $prototype, int $count, Closure $attributes): void
@@ -38,16 +44,27 @@ function insertRows(string $table, array $prototype, int $count, Closure $attrib
     }
 }
 
-(new RoleSeeder)->run();
-$users = [];
-foreach (Role::defaults() as $role) {
-    $users[$role['slug']] = User::factory()->withRole(Role::whereSlug($role['slug'])->firstOrFail())->create();
-}
 Storage::fake('local');
 Storage::fake('public');
 Storage::disk('local')->put('u02-e-bench/fixture.pdf', '%PDF-1.4 fixture only');
 
-for ($company = 1; $company <= 8; $company++) {
+$users = [];
+if ($measureOnly) {
+    $markers = array_map(fn (int $company): string => "BENCH Empresa $company", range(1, 8));
+    if (Client::query()->whereIn('name', $markers)->count() !== count($markers)) {
+        throw new RuntimeException('Este esquema no contiene la fixture del benchmark.');
+    }
+    foreach (Role::defaults() as $role) {
+        $users[$role['slug']] = User::query()->where('role_id', Role::whereSlug($role['slug'])->valueOrFail('id'))->sole();
+    }
+} else {
+    (new RoleSeeder)->run();
+    foreach (Role::defaults() as $role) {
+        $users[$role['slug']] = User::factory()->withRole(Role::whereSlug($role['slug'])->firstOrFail())->create();
+    }
+}
+
+for ($company = 1; ! $measureOnly && $company <= 8; $company++) {
     $client = Client::factory()->create(['code' => "E-$company", 'name' => "BENCH Empresa $company"]);
     $companyTerm = "EMP$company";
     if ($company === 1) {
@@ -117,6 +134,7 @@ foreach ($users as $role => $user) {
     foreach (['BENCH', 'EMP1-ART-1', 'AUSENTE-9XZ'] as $term) {
         $ms = [];
         $counts = [];
+        $querySamples = [];
         DB::enableQueryLog();
         for ($round = 0; $round < 17; $round++) {
             DB::flushQueryLog();
@@ -124,17 +142,26 @@ foreach ($users as $role => $user) {
             $groups = $service->groups($term, $user);
             $elapsed = (hrtime(true) - $start) / 1e6;
             if ($round >= 2) {
+                $queries = DB::getQueryLog();
                 $ms[] = $elapsed;
-                $counts[] = count(DB::getQueryLog());
+                $counts[] = count($queries);
+                foreach ($queries as $query) {
+                    if (preg_match('/\bfrom \x60?(\w+)/i', $query['query'], $from) === 1) {
+                        $querySamples[$from[1]][] = $query['time'];
+                    }
+                }
             }
         }
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
         sort($ms);
+        $sqlTime = array_map(fn (array $times): float => round(array_sum($times) / count($ms), 2), $querySamples);
+        arsort($sqlTime);
         $summary['samples'][] = [
             'role' => $role, 'term' => $term, 'p50_ms' => round($ms[7], 2),
             'p95_ms' => round($ms[14], 2), 'queries' => [min($counts), max($counts)],
             'groups' => array_column($groups, 'key'),
+            'avg_sql_ms_by_from' => $sqlTime,
         ];
 
         if ($term === 'BENCH' && in_array($role, [Role::CLIENTE, Role::ADMINISTRACION], true)) {

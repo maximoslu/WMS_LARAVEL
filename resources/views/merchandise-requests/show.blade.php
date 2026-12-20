@@ -325,12 +325,13 @@
                                     @php
                                         $dispatchLineForEdit = $dispatch?->lines->firstWhere('source_request_line_id', $line->id);
                                         $lineHasActualLoad = $dispatchLineForEdit?->hasActualLoadedQuantity() ?? false;
+                                        $lineHasAuthorization = $line->logistics_authorization !== null;
                                     @endphp
                                     <tr>
                                         <td class="order-table-strong">{{ $line->item?->sku ?? 'Artículo eliminado' }}</td>
                                         <td>{{ $line->lineTypeLabel() }}</td>
                                         <td>
-                                            @if ($lineHasActualLoad)
+                                            @if ($lineHasActualLoad || $lineHasAuthorization)
                                                 {{ $line->requestedQuantity() }}
                                             @else
                                                 <input type="hidden" name="lines[{{ $line->id }}][line_id]" value="{{ $line->id }}">
@@ -339,8 +340,8 @@
                                         </td>
                                         <td>{{ number_format($line->requestedUnitsTotal(), 0, ',', '.') }} uds</td>
                                         <td>
-                                            @if ($lineHasActualLoad)
-                                                Carga real registrada
+                                            @if ($lineHasActualLoad || $lineHasAuthorization)
+                                                {{ $lineHasAuthorization ? 'Autorización logística registrada' : 'Carga real registrada' }}
                                             @else
                                                 <label>
                                                     <input type="checkbox" name="lines[{{ $line->id }}][remove]" value="1">
@@ -363,6 +364,7 @@
             @include('merchandise-requests.operational-lines')
         </section>
 
+        @include('merchandise-requests._logistics-preparation')
         @include('merchandise-requests.operational-history')
 
         @unless ($isClient || $merchandiseRequest->isDraft())

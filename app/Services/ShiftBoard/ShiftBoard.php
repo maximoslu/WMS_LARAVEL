@@ -26,6 +26,8 @@ final class ShiftBoard
 
     public const ASSIGNMENTS = ['current' => 'Vigente', 'expired' => 'Vencida', 'none' => 'Sin toma'];
 
+    public const QUEUES = ['open' => 'Pendientes', 'exceptions' => 'Excepciones', 'all' => 'Todas'];
+
     private const PER_PAGE = 30;
 
     public function __construct(private readonly TaskAccess $access) {}
@@ -69,7 +71,7 @@ final class ShiftBoard
     private function filtered(Builder $visible, array $filters, CarbonImmutable $at): Query
     {
         $tasks = (clone $visible)->select([
-            'id', 'kind', 'client_id', 'warehouse_id', 'assignee_id',
+            'id', 'kind', 'source_type', 'client_id', 'warehouse_id', 'assignee_id',
             'priority', 'created_at', 'started_at', 'closed_at', 'assignment_expires_at',
         ])->whereIn('status', [
             OperationalTask::PENDING, OperationalTask::IN_PROGRESS, OperationalTask::PAUSED,
@@ -94,6 +96,16 @@ final class ShiftBoard
         )->selectRaw('CASE WHEN assignment_id IS NOT NULL AND assignment_expires_at IS NULL THEN 1 ELSE 0 END as lease_incomplete');
 
         $query = DB::query()->fromSub($tasks->toBase(), 'board_tasks');
+        $queue = $filters['queue'] ?? 'all';
+        if ($queue !== 'all') {
+            $query->where('board_tasks.state', '<>', 'closed');
+        }
+        if ($queue === 'exceptions') {
+            $query->where(fn (Query $exceptions) => $exceptions->where('board_tasks.state', 'blocked')
+                ->orWhere('board_tasks.assignment', 'expired'));
+        }
+
+        unset($filters['queue']);
         foreach ($filters as $field => $value) {
             $query->where('board_tasks.'.$field, $field === 'priority' ? OperationalTask::PRIORITIES[$value] : $value);
         }
@@ -133,6 +145,7 @@ final class ShiftBoard
                 return [
                     'id' => (int) $row->id,
                     'kind' => $row->kind,
+                    'source_type' => $row->source_type,
                     'client' => $row->client,
                     'warehouse' => $row->warehouse,
                     'assignee' => $row->assignee,

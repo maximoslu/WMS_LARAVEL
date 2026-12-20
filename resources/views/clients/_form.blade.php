@@ -1,5 +1,10 @@
 @php
     $isEditing = $client->exists;
+    $clientCode = old('client_code', $client->code);
+    $modeValue = old('merchandise_management_mode', $client->merchandise_management_mode?->value ?? 'pallets');
+    $rotationValue = old('stock_rotation_policy', $client->stock_rotation_policy?->value);
+    $preparationRule = old('logistics_preparation.rule', $client->logistics_preparation['rule'] ?? 'legacy');
+    $incompatiblePreparation = 'Selecciona una regla sin palés completos para un cliente exclusivamente por unidades.';
     $breadcrumbs = [
         ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
         ['label' => 'Gestión'],
@@ -14,15 +19,21 @@
         <div class="app-copy">
             <span class="status-chip small-badge badge-compact">{{ $isEditing ? 'Edición' : 'Alta' }}</span>
             <h2 class="ops-page-title page-title-compact">{{ $isEditing ? 'Editar cliente' : 'Nuevo cliente' }}</h2>
-            <p>Gestiona el maestro de cliente y su dirección de entrega para expediciones y albaranes.</p>
+            <p>Configura la ficha del cliente, su perfil logístico y la dirección que se utiliza en expediciones y albaranes.</p>
+            <nav aria-label="Secciones de la ficha" class="action-buttons">
+                <a class="button-secondary compact-button btn-compact" href="#perfil-logistico">Perfil logístico</a>
+                <a class="button-secondary compact-button btn-compact" href="#modulos-logisticos">Módulos y dependencias</a>
+            </nav>
         </div>
     </div>
 
-    <form method="POST" action="{{ $isEditing ? route('clients.update', $client) : route('clients.store') }}" class="item-form">
+    <form method="POST" action="{{ $isEditing ? route('clients.update', $client) : route('clients.store') }}" class="item-form" data-client-logistics-form>
         @csrf
         @if ($isEditing)
             @method('PUT')
         @endif
+
+        @include('clients._logistics-preview')
 
         <div class="item-form-grid">
             <label class="auth-field">
@@ -35,7 +46,7 @@
 
             <label class="auth-field">
                 <span>Código</span>
-                <input type="text" name="code" value="{{ old('code', $client->code) }}" class="auth-input" maxlength="60" required>
+                <input type="text" name="client_code" value="{{ is_string($clientCode) ? $clientCode : '' }}" class="auth-input" maxlength="60" required>
                 @error('code')
                     <small class="form-error">{{ $message }}</small>
                 @enderror
@@ -124,13 +135,15 @@
             </span>
         </label>
 
+        <h2 class="ops-page-title page-title-compact" id="perfil-logistico">Perfil logístico</h2>
+
         <fieldset class="item-catalog-section">
             <legend>Modalidad de gestión de mercancía</legend>
             <label class="auth-field">
                 <span>Modalidad predeterminada</span>
                 <select name="merchandise_management_mode" class="auth-input" required>
                     @foreach (\App\Enums\MerchandiseManagementMode::cases() as $mode)
-                        <option value="{{ $mode->value }}" @selected(old('merchandise_management_mode', $client->merchandise_management_mode?->value ?? 'pallets') === $mode->value)>{{ $mode->label() }}</option>
+                        <option value="{{ $mode->value }}" @selected($modeValue === $mode->value)>{{ $mode->label() }}</option>
                     @endforeach
                 </select>
                 @error('merchandise_management_mode')
@@ -152,17 +165,21 @@
             </label>
         @endif
 
-        @if ($isEditing)
+        <fieldset class="item-catalog-section">
+            <legend>Trazabilidad</legend>
             <label class="auth-field">
                 <span>Rotación en preparaciones y expediciones</span>
                 <select name="stock_rotation_policy" class="auth-input">
                     <option value="">Operativa actual</option>
                     @foreach (\App\Enums\StockRotationPolicy::cases() as $policy)
-                        <option value="{{ $policy->value }}" @selected(old('stock_rotation_policy', $client->stock_rotation_policy?->value) === $policy->value)>{{ $policy->label() }}</option>
+                        <option value="{{ $policy->value }}" @selected($rotationValue === $policy->value)>{{ $policy->label() }}</option>
                     @endforeach
                 </select>
             </label>
-        @endif
+        </fieldset>
+
+        @include('clients._logistics-preparation')
+        @include('clients._logistics-modules')
 
         <div class="item-form-actions action-buttons">
             <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'clients.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>

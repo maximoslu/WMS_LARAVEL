@@ -17,6 +17,9 @@
             <span class="module-tag">Transportes habituales</span>
             <h1 id="deca-quick-title">DECA rápido</h1>
             <p>Aquí encontrarás tus servicios habituales con el origen, el destino y la carga ya preparados.</p>
+            @if (($driverPortal ?? false) && \App\Http\Middleware\TrainingLabEnabled::enabled())
+                <a class="button-secondary" href="{{ route('driver.training-guide') }}">Guía de formación para conductores</a>
+            @endif
         </section>
 
         @foreach($templates as $key => $preset)

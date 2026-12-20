@@ -145,6 +145,9 @@
                                     <td>
                                         <div class="inline-actions action-buttons wms-row-actions">
                                             <a href="{{ route('clients.edit', $client) }}" class="button-secondary compact-button btn-table">Editar</a>
+                                            @if (\App\Http\Middleware\EnsureClientPortalSelfService::enabled() && $client->active && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                                                <a href="{{ route('portal-admin.team.index', $client) }}" class="button-secondary compact-button btn-table">Equipo portal</a>
+                                            @endif
 
                                             <form method="POST" action="{{ route('clients.toggle-active', $client) }}">
                                                 @csrf

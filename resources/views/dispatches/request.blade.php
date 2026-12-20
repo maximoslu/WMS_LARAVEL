@@ -27,7 +27,8 @@
             \App\Models\MerchandiseRequest::STATUS_PREPARING,
             \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
         ], true);
-        $canEditLoading = $dispatch !== null && in_array($dispatch->status, [
+        $hasAuthorizedPallets = $merchandiseRequest->lines->whereNotNull('logistics_authorization')->isNotEmpty();
+        $canEditLoading = ! $hasAuthorizedPallets && $dispatch !== null && in_array($dispatch->status, [
             \App\Models\GoodsDispatch::STATUS_DRAFT,
             \App\Models\GoodsDispatch::STATUS_PREPARING,
         ], true);
@@ -81,6 +82,31 @@
         </div>
     @endif
 
+    @if($hasAuthorizedPallets)
+        @php
+            $shippedByLine = $merchandiseRequest->goodsDispatches
+                ->filter(fn ($row) => $row->hasStockApplied()
+                    && in_array($row->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true))
+                ->flatMap(fn ($row) => $row->lines)->groupBy('source_request_line_id');
+        @endphp
+        <section class="surface-card compact-card">
+            <h2>Cantidades autorizadas</h2>
+            @if($dispatch && $dispatch->status === \App\Models\GoodsDispatch::STATUS_PREPARING)
+                <a class="button-primary compact-button btn-compact" href="{{ route('dispatches.show', $dispatch) }}">Abrir carga por partida y matrícula</a>
+            @endif
+            <ul>
+                @foreach($merchandiseRequest->lines->whereNotNull('logistics_authorization') as $line)
+                    @php
+                        $authorization = $line->logistics_authorization;
+                    @endphp
+                    <li>{{ $line->item?->sku ?? $line->sku }} · {{ number_format($authorization['requested_units'], 0, ',', '.') }} solicitadas
+                        · {{ number_format($authorization['authorized_units'], 0, ',', '.') }} autorizadas
+                        · {{ number_format($shippedByLine->get($line->id, collect())->sum(fn ($row) => $row->loadedUnitsTotal()), 0, ',', '.') }} expedidas
+                        <br>{{ $authorization['reason'] }}</li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
     <section class="surface-card compact-card warehouse-request-toolbar wms-detail-header wms-load-header">
         <div class="warehouse-request-identity">
             <small>Pedido {{ $merchandiseRequest->referenceCode() }}</small>
@@ -307,7 +333,8 @@
                     $loadedPeaks = (int) ($lineFulfillment['current_peaks'] ?? ($dispatchLine?->loadedPeaks() ?? 0));
                     $totalLoadedPeaks = $servedPeaks + $loadedPeaks;
                     $pendingPeaks = (int) ($lineFulfillment['pending_peaks_after_current'] ?? max(0, $requestedPeaks - $totalLoadedPeaks));
-                    $requiredUnits = $line->requiredUnits();
+                    $authorization = $line->logistics_authorization;
+                    $requiredUnits = $authorization['authorized_units'] ?? $line->requiredUnits();
                     $coverageTargetUnits = $requiredUnits ?? $requestedUnits;
                     $totalLoadedUnits = $servedUnits + $loadedUnits;
                     $pendingUnits = (int) ($lineFulfillment['pending_units_after_current'] ?? max(0, $coverageTargetUnits - $totalLoadedUnits));
@@ -410,7 +437,11 @@
                                 <div class="wms-load-progress-item wms-load-progress-item--requested">
                                     <dt>Solicitado</dt>
                                     <dd>
-                                        <span data-requested-load-summary>{{ number_format($requestedPallets, 0, ',', '.') }} {{ $requestedPallets === 1 ? 'pallet' : 'pallets' }} · {{ number_format($requestedPeaks, 0, ',', '.') }} {{ $requestedPeaks === 1 ? 'pico' : 'picos' }}</span>
+                                        @if($authorization)
+                                            <span>{{ number_format($authorization['requested_units'], 0, ',', '.') }} uds</span>
+                                        @else
+                                            <span data-requested-load-summary>{{ number_format($requestedPallets, 0, ',', '.') }} {{ $requestedPallets === 1 ? 'pallet' : 'pallets' }} · {{ number_format($requestedPeaks, 0, ',', '.') }} {{ $requestedPeaks === 1 ? 'pico' : 'picos' }}</span>
+                                        @endif
                                     </dd>
                                 </div>
                                 <div class="wms-load-progress-item wms-load-progress-item--loaded">

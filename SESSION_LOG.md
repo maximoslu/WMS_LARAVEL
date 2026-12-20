@@ -1,5 +1,108 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 18/12/2026 · U15.2 y U15.3 técnica · Carga y recuperación · Hilo 4
+
+Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quinto corte `0bce6d8`. Cuatro operarios procesaron 480 peticiones con 800 artículos, 8.000 partidas y 1.200 pedidos ficticios. Stock pasó de 139 a 37 consultas por petición, con los mismos permisos efectivos. Restauración sintética de 126 migraciones, 800.000 unidades y una evidencia privada. Un pedido y un webhook recuperados sin duplicidades. Suite SQLite 1.335/12.865 con una omisión heredada, foco 58/1.324 por motor, regresiones 11/238 por motor, Node 20, Vite 88, Pint y diff conformes. GitHub main `997556d` y Forge `86145444` cotejados en lectura. Hilo 6 mantiene la aceptación de Administración/portal y Hilo 3 conserva el respaldo real. [Matriz técnica, resultados y relevo](docs/research/UBIKA_U15_VALIDACION_HILO4.md).
+
+## 18/12/2026 · U15.1 / U15.3 y preparación de U15.5 · Hilo 6
+
+Administración / TRABAJO. Aceptación funcional sobre el quinto corte 0bce6d8 en codex/ubika-u15-aceptacion-hilo6. Ficha logística con módulos y dependencias, código de cliente conservado tras validaciones y matriz U15.5. Siete perfiles y Delivery 9.000→10.000, 9.000→9.700 y 9.000 exactas. Chrome acreditó titular, delegada, segundo cliente y comprador, con PDF ajeno 404. Suite Laravel 1.335/12.884 con una omisión prevista, foco final SQLite/MySQL 33/402 por motor, Vite 89, Pint y diff conformes. Forge 86145444 en main 997556d. Siguiente acción desde CASA, recuperar rama aislada y cotejar el delta con Hilo 3. La restauración y la homologación física siguen pendientes de sus ventanas. [Informe, matriz y capturas](docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
+
+
+## 18/12/2026 · Cierre económico U09, U13.1–U13.2 y U15.1 · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-cierre-economico-hilo2`, código `5d07a8f2dc846b85ea90e74eb0350ab734f192b8` sobre el quinto corte `0bce6d8`. Cargo de embalaje solo con tarifa explícita y entrega acreditada. Intercambio neutral y conciliación con PDF externo. Retorno físico sin nuevo cargo automático de recepción, abono trazable y previsión con demanda parcialmente servida. Atlas conserva 34 operaciones, 30 días y 139,49 €. Main `997556d` y Forge `86145444` cotejados directamente. El emisor fiscal efectivo y las fuentes de costes y valoración requieren acreditación. Desde CASA, recuperar solo la rama económica en worktree independiente, conservar pendientes y coordinar el cruce con Hilo 3. [Informe y contrato](docs/research/UBIKA_U09_FACTURACION_HILO2.md).
+
+## 18/12/2026 · Continuidad de logística avanzada · Hilo 1
+
+Administración / TRABAJO. Delta U11 sobre el quinto corte 0bce6d8 confirmado por Hilo 3. Cross-docking vincula varias recepciones a una línea, distingue el saldo de llegada y conserva los palés identificados y sus series al expedir por tandas. La continuación parcial completa la validación del origen de la tarea. Reposición cuenta stock bloqueado en el máximo, procesos exigen la carga completa y packing muestra los requisitos del destinatario. Main 997556d, último Forge acreditado 86145444. [Informe y relevo](docs/research/UBIKA_U11_CONTINUIDAD_HILO1.md).
+
+
+## 18/12/2026 · U13.1–U13.2 · Cuadro de mando de Dirección · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-u13-direccion-hilo2`, código `55cdfab83403ff7db28ace009e00e434627bd61a` sobre el cuarto corte definitivo `608c691`, con U09 `7679c6b`. Actividad, productividad, plazos, ocupación registrada, mermas documentadas y previsión por artículo. Los importes de U09 se consultan por cliente y período con detalle. Costes, rentabilidad, ingresos contables y valor de mercancía carecen de fuente acreditada. Foco final SQLite 15/210 y MySQL 6/94, Chrome 1440/390, Vite 85 y Pint conformes. La suite general previa tuvo una omisión prevista y un fallo del fixture de Delivery corregido y repetido en la base definitiva. Atlas se conserva según la evidencia previa. U13.3–U13.6 y acreditación de capacidad corresponden al Hilo 5. Main y Forge se cotejaron en `997556d` y `86145444`. Desde CASA, recuperar la rama publicada en worktree independiente y coordinar con Hilo 3 el cruce del delta. [Pruebas, capturas y relevo](docs/research/UBIKA_U13_DIRECCION_HILO2.md).
+
+## 18/12/2026 · U08.3 y U08.6 · Portal comprador, facturación y tiendas · Hilo 6
+
+Administración / TRABAJO. Candidata aislada sobre 0e43168. Código 0fbf3c6. Contratos publicados U09 6571e75/5c867b8 y U10 1059bd7. Suite SQLite 1.293 conformes y una omisión prevista, 12.011 aserciones. Focos SQLite y MySQL 23/646 por motor, carreras U10 2/24, Vite 82, Pint y diff. Chrome acreditó titular, delegada, segundo cliente y comprador, con autorización real de U07 y cero movimientos adicionales. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción desde CASA, recuperar rama U08 y cotejar su linaje con Hilo 3. [Informe, capturas y controles](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+
+## 18/12/2026 · U11.3–U11.7 · Hilo 1
+
+Administración / TRABAJO. Continuación 1bdeca3 en codex/ubika-u11-avanzado-hilo1, con el perfil central de Hilo 6 8b55c555. Reposición automática con PDA, cross-docking de unidades admitidas y reserva enlazada, seis plantillas con versiones fijas por pedido y verificación B2B/FBA por destinatario. Delivery ficticio conserva 9.000 solicitadas y expide 10.000 en dos palés. El cruce de tamaños 5.000 + 4.700 y los perfiles exacto y mixto quedaron ensayados. Main 997556d y Forge 86145444, ajenos de TRABAJO preservados y CASA sin cotejo. El siguiente paso para Hilo 3 es validar el cruce con su cuarto corte 608c691 en laboratorio. [Pruebas, capturas y límites operativos](docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md#continuación-u113u117--18122026--hilo-1).
+
+## 18/12/2026 · U11 · Oleadas y reposición · Hilo 1
+
+Administración / TRABAJO. Candidata `codex/ubika-u11-avanzado-hilo1`, código `984ed4c17fa83bd84630a455933f7b7b11335010` sobre el tercer corte `b8a2384`. Chrome acreditó cubetas de 12, 6 y 4 unidades en tres trabajos de packing, 2 faltantes del primer pedido y una reposición de 13 con delta cero. Laravel 1.288/11.910 con una omisión prevista, MySQL 38/782, concurrencia 2/9, Vite 82, Node 44, Pint y diff conformes. Operativa de laboratorio U11.1–U11.2, reposición U11.3 parcial y U11.4–U11.7 pendientes. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos conservados. CASA pendiente de cotejo. Próxima acción, revisar el delta y realizar la aceptación física en laboratorio. [Pruebas y capturas](docs/research/UBIKA_U11_OLEADAS_REPOSICION_HILO1.md).
+## 18/12/2026 · U13.3–U13.6 · Simulación de capacidad · HILO 5
+
+Administración / TRABAJO. Candidata sobre b8a2384, perfil transversal de Hilo 6 8b55c555 y contrato WarehouseCapacity comunicado a Hilo 2. Comparación de Norte y Sur con 200 palés, pico de 310, capacidad condicionada 272/96 y alternativa con 256. Chrome 2D/3D, suite Laravel 1.292/11.830 con una omisión prevista, foco SQLite/MySQL 7/70 y Vite 85. Main 997556d y Forge 86145444. Cuarto corte 4956832 cotejado en lectura. Pendientes calibración y aceptación operativa. [Informe y capturas](docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
+## 18/12/2026 · U14.1–U14.4 · Formación y productividad · Hilo 4
+
+Administración / TRABAJO. Candidata de laboratorio `codex/ubika-u14-formacion-hilo4` desde `b8a2384`. Chrome completó cinco prácticas de palés con una corrección guiada e importó 24 unidades ficticias. Cero altas operativas ni movimientos. Supervisión por cliente y nave, incidencias e indicadores por actividad con objetivos optativos. Foco 3/83 por motor SQLite y MySQL. Suite SQLite 1.288/11.846, una omisión ya presente en la base. Vite 83, Pint y diff conformes. GitHub main `5f85a0a` y Forge `85939083` cotejados en lectura. Próxima acción, cruzar en laboratorio el perfil de Hilo 6 `8b55c55` y comprobar los cierres de productividad en la base conjunta. [Informe, recorrido y capturas](docs/research/UBIKA_U14_FORMACION_HILO4.md).
+
+## 17/12/2026 · U08.1–U08.6 · Portal de cliente y atención · HILO 6
+
+Administración / TRABAJO. Sobre 4ca2e22 en codex/ubika-u08-portal-hilo6. Solicitud y conformidad de devolución por los contratos publicados de Hilo 5, evidencia con compartición deliberada, conversación y adjuntos privados, informes programados, buzón y preferencias, equipo limitado y 2FA por cuenta. Candidata aislada. Forge 85939083 en 5f85a0a verificado en modo lectura. [Validaciones, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+
+## 17/12/2026 · U06 · Productividad de picking · Hilo 1
+
+Administración / TRABAJO. Continuación desde `8e88ab95d49c8cb02799a80fb877c8a807133a11`. Chrome acreditó la carga por operario, la cola a 390 px, confirmación por matrícula y por Enter, y el historial de 126 + 9. El consumidor de packing `48a51bf` conservó dos UUID sin duplicar unidades ni mover existencias. El consumidor de inventario `f42e340` abrió un único recuento para cinco unidades no localizadas en B-07. Laravel/SQLite 1.239 pruebas y 10.558 aserciones. MySQL 50/715 y tres carreras 3/24. JavaScript 44, Vite 80, Pint y diff conformes. Hilo 3 conserva el corte conjunto publicado en 692ee23, código `32908ac`. Main `5f85a0a` y Forge `85939083` cotejados directamente. Principal TRABAJO `39d4212` con pendientes ajenos preservados. [Evidencia y siguiente acción](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#productividad-operativa-y-prueba-de-las-dos-tandas).
+## 18/12/2026 · Segundo corte U10 y comprador por operación · Hilo 4
+
+Administración / TRABAJO. Candidata codex/ubika-u10-corte2-hilo4 sobre 91c6955. Cruce del delta propio de 83a960c desde 70b793c. Comprador acotado al pedido, vínculo autorizado U07, tiendas, cambios incrementales y transporte simulado con recuperación de respuesta ambigua. HTTP y Chrome acreditan 12 unidades expedidas, saldo y tienda de 60 a 48, un pedido y una solicitud, y cinco operaciones procesadas. SQLite/MySQL 7/224 por motor, dos carreras MySQL 2/24, suite Laravel 1.272/11.490 con una omisión, Vite 82, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados directamente. Siguiente acción Hilo 3, cruzar exclusivamente U10. Hilo 6 consume el contrato de identidad y tiendas en laboratorio. [Informe](docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
+
+## 18/12/2026 · U12 · Almacén visual · HILO 5
+
+Administración / TRABAJO. Rama aislada sobre 91c6955. Geometría versionada, plano 2D y 3D, datos WMS, permisos y actividad. Chrome verificó A-03-01, 120 unidades, 36 reservadas y 84 disponibles en Stock. Laravel 1.270/11.340 con una omisión prevista, foco final 6/80 en SQLite y MySQL, Vite 85, Pint y diff. Cruce con b8a2384 validado en laboratorio separado, SQLite con navegación 9/89, MySQL 6/80 y Vite 85. [Informe](docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+
+## 17/12/2026 · U06.1 y U06.2 · Continuación y faltantes · Hilo 1
+
+Administración / TRABAJO. Código publicado en `codex/ubika-u06-picking-hilo1`, SHA `f944a3a8a4b1dc472575c63f6e2e89ea9ecec8bb`. SOL-000001 ficticio, 126 + 9 en dos comprobantes tras reasignar, con cero movimientos. El consumidor de Hilo 5 `6f024eb` creó un recuento en MySQL y el reintento creó cero. Acuse idempotente con 0bf0ad0 tras recuento coincidente. Suite SQLite 1.238/10.529, MySQL 48/683 y carreras 3/24. Main `5f85a0a` y Forge `85939083` cotejados. Principal `39d4212` con pendientes ajenos preservados, CASA sin acceso directo. Próxima acción, cruzar ambos comprobantes por separado con packing U06.3 y ensayar el recuento con diferencia. [Evidencia](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md#evidencia-de-continuación).
+
+## 17/12/2026 · API y conectores U10 · HILO 4
+
+Administración / TRABAJO. Candidata de laboratorio en codex/ubika-u10-integraciones-hilo4 sobre 70b793c, código validado a3305c9. API v1 por cliente y permiso, alta idempotente por el circuito existente, cola y panel, eventos firmados y transporte simulado. Chrome y HTTP: 12 unidades de 60 a 48 por expedición; dos eventos y etiqueta recuperados al segundo intento. SQLite 10/251, MySQL 3/98 y carrera 1/16, suite 1.254/10.929, Vite 81, Pint y diff conformes. Main 5f85a0a y Forge 85939083 cotejados. La U06 6e101e8 sigue en su rama y se cotejará al cruzar el siguiente SHA conjunto. [Informe](docs/research/UBIKA_U10_INTEGRACIONES_HILO4.md).
+
+
+## 17/12/2026 · U06.1 y U06.2 · Hilo 1
+
+Administración / TRABAJO. Preparación guiada de laboratorio en `codex/ubika-u06-picking-hilo1` sobre `af365bb`. Chrome completó un pedido ficticio con 126 de 135 unidades y comprobante para packing. Laravel/SQLite 1.237/10.474, MySQL 47/628, carrera 1/7, Vite 80 y Pint. Main `5f85a0a` y Forge `85939083` cotejados. Checkout principal `39d4212` con seis cambios versionados y demás pendientes preservados. En CASA quedan por verificar los cambios privados. [Contrato y capturas](docs/research/UBIKA_U06_1_2_PREPARACION_HILO1.md).
+
+## 17/12/2026 · Reasignación, transportista y cortes U06 · HILO 4
+
+Administración / TRABAJO. Continuación desde `1fcd6f5`. Reasignación con conciliación de lecturas, portal móvil de entregas e incidencias, panel de cargas y cortes. Chrome acreditó reasignación LAB-2401 → LAB-2403, reinicio de lecturas, destinatario ausente y entrega posterior. El saldo ficticio pasó de 30 a 10 con un único descuento al expedir. Main `5f85a0a` / Forge `85939083` cotejados directamente. Siguiente paso con Hilo 3, recorrido picking–packing–expedición en laboratorio. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md#cierre-de-la-continuación).
+
+## 17/12/2026 · Cierre de laboratorio de expediciones U06 · HILO 4
+
+Administración / TRABAJO. Panel, transporte por cliente y nave, manifiesto, PDA por matrícula y bulto de packing, firma, DECA y acuse. SQLite 4/110, MySQL 25/283, cruce con packing 1/26 por motor, Laravel 1.240/10.510, Vite 81, Pint y diff conformes. Chrome acreditó carga completa, rechazo cruzado y carga parcial. Pendientes el cruce con picking y el lector físico. Sin integración ni despliegue. [Informe y capturas](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+## 17/12/2026 · Primer control de expediciones U06 · HILO 4
+
+Administración / TRABAJO. Retirada y reapertura U05.5 sobre `af365bb`, 2/216 por motor. Panel de pendientes, transporte, manifiesto, lectura PDA, firma y acuse implementados en la rama propia. Primer foco SQLite 3/92. Contrato de bultos cotejado con Hilo 2 en `35ddae9`. Validación conjunta en laboratorio y cierre pendientes. [Expediente U06](docs/research/UBIKA_U06_EXPEDICION_HILO4.md).
+
+## 17/12/2026 · U07 · Cierre funcional de laboratorio · HILO 5
+
+Administración / TRABAJO. Alta y respuesta de cliente en ClientReturns, cupo e idempotencia, recepción parcial, separación por destino, evidencia privada, cuarentena y cierre con retención activa. Chrome 8 expedidas, 6 esperadas, 5 recibidas, 2 disponibles y 3 retenidas. SQLite 1.255/10.786, MySQL focal 18/430, 3 carreras/17 y comprobaciones de retorno mixto y falta repetida. Hilo 1 confirmó generación idempotente desde su PDA. Hilos 3 y 6 recibieron contratos. Pendientes ensayo físico e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+## 17/12/2026 · U07/U08 · Consulta de devoluciones cruzada
+
+GitHub U08 4ca2e22 incorpora el contrato U07 de 551c06b. Hilo 6 acreditó consulta de estados, comunicación visible y 404 entre clientes. Alta desde portal pendiente. [Evidencia U08](https://github.com/maximoslu/WMS_LARAVEL/blob/4ca2e2216fb99ba111af27e571364e2115f44b59/docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · U07.3–U07.6 · Calidad y devoluciones · HILO 5
+
+Administración / TRABAJO. Candidata funcional 0bf0ad0 sobre a872fee en codex/ubika-u07-inventarios-hilo5. Inspección y evidencia privada, retorno avisado o imprevisto, autorización, recepción ligada a dispatch, destino por línea, cuarentena nativa y comunicaciones. Chrome 8 expedidas, 4 esperadas, 3 recibidas, 1 faltante y un único ingreso de 3. SQLite completo 1.248/10.663, MySQL 11/315 y dos carreras 2/12, Vite 80, Pint y diff. Hilo 1 verificó generación y acuse MySQL de faltantes. Contrato de consulta comunicado a Hilo 6 y stock a Hilo 3. Pendiente aceptación física e integración autorizada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+## 17/12/2026 · U07.1–U07.2 · Recuentos en laboratorio · HILO 5
+
+Administración / TRABAJO. Candidata aislada sobre `af365bb` en `codex/ubika-u07-inventarios-hilo5`. Panel, asignación, PDA ciega por PIN, segundo operario, comparación, aprobación auditada, ciclos ABC y apertura por faltante comunicado. MySQL aislado observó el bloqueo de la aprobación ante un movimiento concurrente y un único ajuste ante dos aprobaciones. Chrome acreditó 137 teóricas, dos lecturas de 129 y movimiento de −8 tras la aprobación. Pendientes PDA física y revisión de una fuente de faltantes estructurada. [Informe y capturas](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
+## 16/12/2026 · Protección de cuarentena segregada · HILO 4
+
+Administración / TRABAJO. Candidata aislada sobre U05.4 `827731c`. Main `5f85a0a` y Forge `85939083` cotejados. Protección por uso acreditado bajo bloqueo de ubicación. SQLite general 1.218/9.831, foco SQLite 5/141 y MySQL 43/396, dos carreras, Vite 80, Pint y diff conformes. Laboratorio detenido. Candidata de rama, avance 29/91. [Contrato y relevo](docs/research/UBIKA_CUARENTENA_SEGREGADA_HILO4.md).
+
 ## 16/12/2026 10:18 Madrid · U05.3 · Candidata verificada · HILO 4
 
 SQLite general 1.176/9.465 sobre el código funcional; foco final de SQLite y MySQL 6/200 por motor en `a47c06b`, evidencia privada PDF y PNG. Concurrencia, actualización MySQL, Vite 78, Pint y diff acreditados. Main 79c56da y Forge 85932531 en el último cotejo. Pendiente relevo de Hilo 1. [Informe](docs/research/UBIKA_U05_3_CUARENTENA_HILO4.md).
@@ -7647,6 +7750,19 @@ Madrid: 15/12/2026 17:52. Inicio de preparación aislada desde 2fc3a60 / Forge 8
 
 16/12/2026 07:29 Madrid. Control 10 U04.6: SQLite general 1.170/9.274 y resto de controles conformes. Se promueve en ventana exclusiva y queda verificar Forge en lectura.
 
+- 16/12/2026 09:10 Madrid, Administración/TRABAJO, HILO 3: iniciado control de preparación U05.4 en `codex/ubika-u05-4-hilo3` desde main `7414d1d` y Forge `85923777`. Continuidad en `docs/research/UBIKA_U05_4_ELEGIBILIDAD_UBICACIONES.md`. Avance global acreditado 26/91.
+
+- 16/12/2026 09:16 Madrid, HILO 3: preparado el contrato consultivo U05.4 y banco focalizado. Pendientes de este control: validación SQLite, MySQL y carrera sobre capacidad residual. Sin integración ni actualización del tablero.
+
+- 16/12/2026 09:18 Madrid, Administración/TRABAJO, HILO 3: candidata técnica U05.4 en `3fac33d`, SQLite y MySQL 20/70 cada uno, carrera MySQL con espera de fila observada y un único cupo ocupado, Pint y diff conformes. Laboratorio propio detenido. Sin promoción, U05.4 pendiente. Siguiente acción: acreditar la matriz física con Almacén y coordinar contrato de escritura con U05.3/U05.5.
+
+- 16/12/2026 09:47 Madrid, HILO 3, Administración/TRABAJO: control de consolidación U05.4 desde candidata a345880, main 79c56da y Forge 85932531 cotejado. Avance 27/91. Rama existente; persistencia, configuración y validaciones pendientes.
+
+- 16/12/2026 09:53 Madrid, TRABAJO, HILO 3: consolidación candidata U05.4 con migración opcional, acreditación y simulación administrativa, bloqueo común y catálogo de escritores. Validación sintética y suite general pendientes.
+
+- 16/12/2026 09:58 Madrid, HILO 3: MySQL focal 34/162, carrera persistida, migración limpia/actualización en ambos motores y build de 78 módulos verificados. Reutilización compatible del contrato 7da0413. SQLite general en curso.
+
+- 16/12/2026 10:05 Madrid, HILO 3, Administración/TRABAJO: consolidación U05.4 lista en rama, código f699f50. SQLite general 1.207/9.525, foco final SQLite/MySQL 35/167, migración limpia/aditiva, carrera MySQL, Vite 78, Pint y diff conformes. Laboratorio propio detenido. Sin promoción. CASA debe recuperar la rama y acreditar la matriz con Almacén antes de coordinar los escritores del circuito guiado. Avance 27/91.
 
 ## 16/12/2026 · 09:08 Madrid · Inicio de preparación U05.2 · HILO 2
 
@@ -7684,6 +7800,219 @@ Candidata de presentación en codex/ubicaciones-completas-hilo1. Contrato: Locat
 
 Chrome comparó 79c56da con la candidata a 1440 y 390 px con datos ficticios. El mismo código 7 distingue Nave Norte y Nave Sur en el selector y en el detalle de Stock. Se conservaron los selectores de edición de Stock y su circuito de ubicaciones; reubicaciones muestran la nueva etiqueta conservando los mismos ID. Pint y Vite 78 correctos. Suites SQLite y MySQL aisladas en curso. Base GitHub 79c56da y Forge 85932531 cotejados directamente. La ventana se tomará tras confirmar las suites.
 
+- 16/12/2026 10:27 Madrid, HILO 3: rama U05.4 actualizada con 124aebe / Forge 85936326, ambos cotejados directamente. La ficha usa fullDisplayLabel() de HILO 1. SQLite focal combinado 37/195, build Vite 78, Pint y diff conformes. Avance 27/91.
 ## 16/12/2026 · U05.2 cruce con cuarentena productiva · HILO 2
 
 Base main `5162817` / Forge `85936771`. Candidata `cff24e9` publicada. El terminal delega la evidencia de daño por línea segregada a ReceiptQuarantine y la contabilización al servicio existente. SQLite focal y MySQL 21/643, carrera MySQL 1/9, Node 44. Repetición entre líneas con el mismo código corregida. Primera acción exacta: verificar el caso después de autorizar, cerrar suite general y cotejar ventana antes de publicar a main. Avance 28/91. [Registro U05.2](docs/research/UBIKA_U05_2_RECEPCION_PDA_HILO2.md).
+
+- 16/12/2026 14:18 Madrid, HILO 3: U05.4 sobre 5f85a0a / Forge 85939083 cotejados. Control previo a validación con prueba de ocupación en cuarentena y matriz de Almacén. Avance formal 29/91.
+
+- 16/12/2026 14:24 Madrid, HILO 3: foco integrado 43/438 SQLite y MySQL; carrera de última plaza, migración limpia/aditiva, Chrome administrativo, Vite 80, Pint y diff acreditados. SQLite general en curso. Laboratorios MySQL y web detenidos.
+
+- 16/12/2026 14:31 Madrid, HILO 3, Administración/TRABAJO: U05.4 apta técnicamente en rama sobre 5f85a0a y Forge 85939083. Laravel SQLite general 1.216/9.803 en el árbol ac6330c, foco integrado 43/438 por motor, migraciones, carrera y ficha visual comprobadas. Pendientes las mediciones de Almacén, la conformidad de Administración sobre datos reales y ventana autorizada. Avance 29/91.
+
+- 16/12/2026 15:55 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 en codex/ubika-u05-4-release-hilo3. Foco 37/203 por motor, migración limpia/aditiva, Chrome, Vite 80, Pint y diff conformes. SQLite general en curso.
+
+- 16/12/2026 16:03 Madrid, HILO 3, Administración/TRABAJO: release administrativa U05.4 validada sobre árbol 6b4e2b9. SQLite general 1.217/9.825, foco 37/203 en cada motor, migraciones, Chrome, build, Pint y diff. Candidata original intacta. Pendiente ventana administrativa de Dirección y validación física de Almacén.
+
+## 16/12/2026 16:00 Madrid · Protección del perímetro piloto · Hilo 1
+
+Foco con migración final conforme en SQLite y MySQL 8.4.13, 28 pruebas y 130 aserciones por motor. Carrera de última plaza con operarios distintos observó espera sobre locations. El segundo escritor conservó una instantánea anterior y fue rechazado tras confirmarse el primero. Un solo movimiento. Vite 80. Suite general SQLite en cinco bloques aislados. El contrato de Hilo 2 exige transacción exterior y un intento por paso con partida, origen, destino y cantidad fijados en servidor. Main 5f85a0a y Forge 85939083 cotejados directamente. Avance 29/91.
+
+## 16/12/2026 16:04 Madrid · Protección del perímetro piloto · Hilo 1 · Validación
+
+Candidata de laboratorio funcional en 8d7c9924835943222c137b084f3d510cd563adfd, sobre U05.4 827731c y main 5f85a0a. Suite general SQLite 1.223/9.850 en cinco bloques sin solapamiento, 99 clases de prueba. Foco 28/130 por motor, carrera MySQL de dos operarios para la última plaza con un movimiento y rechazo del segundo, Vite 80, Pint y diff conformes. MySQL 8.4.13 propio detenido. El perímetro nace vacío y la rama queda fuera de main y Forge. Despliegue acreditado 85939083. Avance Ubika 29/91.
+
+TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA sin verificación directa. Primera acción CASA o Hilo 2: hacer fetch preservando el checkout, comparar main y Forge y leer el contrato del traslado guiado. Validar junto a Hilo 3 el acoplamiento a la candidata U05.4. La activación depende de acreditación física, autorización, adaptador PDA, conciliación de acciones inciertas y control de SQL privilegiado. No se usaron ubicaciones ni clientes de producción.
+
+## 16/12/2026 · U05.5 · HILO 2 · Preparación técnica en laboratorio
+
+Administración / TRABAJO. Base `827731c` de HILO 3. Main `5f85a0a` y Forge `85939083` cotejados directamente. Rama `codex/ubika-u05-5-hilo2`, worktree aislado. Se conserva el checkout principal `39d4212` con sus cambios previos. Exclusión física anterior a la orden, conciliación administrativa, traslado íntegro e idempotencia por UUID. Siguiente relevista debe leer el [registro técnico U05.5](docs/research/UBIKA_U05_5_UBICACION_HILO2.md) y el contrato de HILO 1 antes de preparar el cruce. Avance formal 29/91.
+
+## 16/12/2026 · Integración U05 · HILO 2
+
+Administración / TRABAJO. Única candidata conjunta de revisión `codex/ubika-u05-integracion-hilo2`. Cuatro ramas integradas sobre `827731c`. Código `d31af01`: PDA protegida, recibo atómico por UUID, plaza exclusiva y segregación de cuarentena. SQLite general 1.229/9.978. Foco en SQLite y MySQL 66/899 por motor, carrera MySQL 1/8, Node 44, Chrome móvil simulado, Vite 80, Pint y diff conformes. Migraciones 93 limpias y aditivas, 23 triggers MySQL y perímetro vacío. Main `5f85a0a`, Forge `85939083`, avance 29/91. Pendientes revisión de los Hilos 1, 3 y 4 y autorización física. [Informe](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+## 16/12/2026 · GO / NO GO U05 · Hilo 2
+
+Hilo 4 reprodujo una salida de cuarentena por edición ordinaria sobre el SHA conjunto anterior. Código corregido `97858ed`, con SQLite general 1.230/10.000, foco MySQL 91/852, carrera 1/8 y Vite 80. La nueva candidata queda condicionada a la reaceptación independiente. U05.4 administrativa se puede aislar en `83328ed`, previa autorización y aceptación. Cierre comercial pendiente de escritores, ensayos físicos, alta/reposición y mecanismo de retirada. [Registro](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+## 17/12/2026 · Cierre funcional U05.5 · Hilo 2
+
+Administración / TRABAJO. Código `445bd7d` en la candidata conjunta. Tres resultados físicos auditados, comprobante único y cierre del ámbito con todas las tareas e instrucciones resueltas. SQLite general 1.231/10.089, foco final SQLite/MySQL 3/153 por motor, dos carreras 2/14, Chrome PDA 390 px y Administración, Node 44, Vite 80, Pint y diff. El fraccionamiento necesita entrega independiente por composición, matrículas, reservas y barrera de escritores. Main `5f85a0a`, Forge `85939083`, avance 29/91. [Registro](docs/research/UBIKA_U05_INTEGRACION_HILO2.md).
+
+
+## 17/12/2026 07:34 Madrid · U05.5 · Reposición y límite del perímetro · Hilo 2
+
+Administración / TRABAJO. Base conjunta `16a0124`, procedimiento Hilo 1 `2661564`. La espera ordinaria está fuera del contrato del escritor protegido y el origen de la tarea aún se deriva del RECEIPT. Diagnóstico de rechazo SQLite y MySQL 8.4.13, 1 prueba y 10 aserciones por motor. 100 unidades siguen en espera, un RECEIPT, cero TRANSFER, saldo global conservado. Cambio documental en la rama conjunta. Dirección debe acordar el permiso para el cruce y el vínculo entre comprobantes antes de implementar. Main `5f85a0a`, Forge `85939083` verificado y avance 29/91. [Decisión, aceptación y relevo](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--reposición-de-unidades-enteras--hilo-2).
+
+
+## 17/12/2026 · Preparación de reposición y retirada U05.5 · Hilo 2
+
+Base `d085d5f`. Contrastados procedimientos de Hilo 1 `2661564` y `6d28e41`, release administrativa `7ea964b` y evidencia de entrada `39466a0`. Preparada matriz de dos reposiciones, última plaza y recuperación. Pendiente contrato definitivo de Hilo 1. Sin código ni migraciones nuevos. Main `5f85a0a` y Forge `85939083` cotejados. [Control](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-reposición-y-retirada--hilo-2).
+
+
+## 17/12/2026 08:22 Madrid · U05.5 · Reposición validada · Hilo 2
+
+Código `3513e7a`, contrato Hilo 1 `382004f`. Dos cortes, 60 unidades finales, 50 ubicadas, 10 en custodia, seis RECEIPT y nueve TRANSFER de delta cero. Laravel 1.234/10.184, foco ampliado SQLite/MySQL 13/295 por motor, reposición 3/95, carreras MySQL 3/24, Node 44, Vite 80, Pint y diff. Chrome PDA a 390 px. Actualización aislada 91 → 94 migraciones desde la candidata administrativa `7ea964b`, sin pérdida de saldo. Main `5f85a0a`, Forge `85939083`. Retirada, prueba física y cotejo del futuro main administrativo pendientes. Sin promoción, activación ni U06. [Informe](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#reposición-validada-en-laboratorio--17122026-0822-madrid).
+
+
+## 17/12/2026 · Preparación de la decisión D U05.5 · Hilo 2
+
+Base `18a02c8`, código de reposición `3513e7a`, contrato previo Hilo 1 `382004f`. Preparados puntos de integración, migración aditiva y matriz para la retirada. La especificación definitiva de Hilo 1 es condición previa a cambios de código. Hilo 4 conserva el SHA de reposición. Main `5f85a0a` y Forge `85939083` cotejados directamente. [Control](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#17122026--preparación-de-la-retirada-técnica--hilo-2).
+
+
+## 17/12/2026 08:53 Madrid · U05.5 · Retirada técnica validada · Hilo 2
+
+Candidata conjunta, código `7f00aba`, contrato Hilo 1 `5bfa8e3`. Retirada y reapertura firmadas separadas, preservando IDs, historial y otros perímetros. Caso 60 → 50 ubicadas y 10 bajo custodia, seis RECEIPT y nueve TRANSFER previos, reserva de C intacta. SQLite/MySQL 21/674 por motor, carreras 4/34, Laravel SQLite 1.236/10.400, Chrome, Node 44, Vite 80, Pint y diff. Actualización 94 → 95 migraciones y reversión en laboratorio sin expedientes. Main `5f85a0a`, Forge `85939083`. Preservada la base `18a02c8` aceptada por Hilo 4. [Informe y capturas](docs/research/UBIKA_U05_INTEGRACION_HILO2.md#retirada-y-reapertura-validadas-en-laboratorio--17122026-0853-madrid).
+
+
+## 17/12/2026 10:18 Madrid · U06.3 · Estación de packing · Hilo 2
+
+Candidata `codex/ubika-u06-packing-hilo2`, base `af365bb`, código `35ddae9`. Chrome confirmó y entregó ocho unidades en dos bultos. SQLite/MySQL 1/32 por motor, Laravel 1.237/10.432, Vite 80, Pint y diff. Main `5f85a0a` / Forge `85939083` cotejados directamente. Continuidad con Hilos 1 y 4 pendiente de integración. [Contrato y capturas](docs/research/UBIKA_U06_3_PACKING_HILO2.md).
+
+## 17/12/2026 11:02 Madrid · U08 portal · Administración / TRABAJO · Hilo 6
+
+Candidata de inicio dedicada al cliente y primer tramo U08.2 en codex/ubika-u08-portal-hilo6. Pruebas U08 SQLite 3/88 y Vite 80 módulos. Pendientes las capturas, suite, foco MySQL y controles de cierre. Ver [registro U08](docs/research/UBIKA_U08_PORTAL_HILO6.md). Primera acción para relevo: actualizar referencias y recuperar la rama y este registro en un worktree limpio. Checkout principal y Forge fuera de la entrega.
+
+## 17/12/2026 11:10 Madrid · U08 · Control de regresión
+
+Agenda semanal y avisos sin leer conservados. Regresión dirigida 5/14, MySQL 3/88 y controles Chrome a 1440/390 px. El maestro conserva U08 abierta y remite al registro del laboratorio. Suite final en curso. [Evidencias](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 11:28 Madrid · Cierre U08 · Administración / TRABAJO
+
+U08.1 validada en laboratorio. Primer tramo de U08.2 entregado con destinatarios, documentos, avisos y alta manual reutilizada. Código de Hilo 6 858c7a768871b54be3e028a003070dd060323532. Suite final 1.239/10.491, fase específica 3/91 por motor, Vite 80 módulos, Pint de U08 y diff conformes. Forge 85939083 coincide con GitHub main 5f85a0a. Excel, devoluciones y U08.5 quedan abiertos. [Informe, capturas y próxima acción](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 · Hilo 3 · Administración / TRABAJO · Candidata conjunta U05–U08
+
+La rama `codex/ubika-integracion-u05-u08-hilo3` integra las seis referencias fijadas. Código `c4aa7263576e40ee978eda9cce019eb5ca4d86ec`. Conecta un picking real de 126/135 con packing y manifiesto, descuenta una sola vez tras la firma y conserva los 9 pendientes. MySQL focal 15/431, migración 95 → 101 sin cambios a la partida histórica, Vite 81, Pint focal y nueve capturas Chrome. Pendientes y resultados finales en el [expediente de laboratorio](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md). Avance 29/91. Main `5f85a0a` / Forge `85939083`. La ventana de respaldo de las 20:30 fue cancelada. Primera acción para CASA: cotejar el SHA publicado y reproducir con datos sintéticos en un worktree según DEC-001/002/003.
+
+Cierre de pruebas del Hilo 3. Suite SQLite 1.251/10.806 con un único error de datos aleatorios en el montaje de la prueba de avisos de entrada. La nave de contraste tiene ahora un código determinista en `22f3bed`; el caso corregido pasó 1/25 en ambos motores. Los otros 1.250 casos habían pasado, con el mismo código de aplicación. Resultado y relevo en el expediente de laboratorio.
+
+## 17/12/2026 13:46 Madrid · U06.3 · Integración de picking y packing · Hilo 2
+
+Administración / TRABAJO. Código `dbf36210f8eddc9d0b9ed2844c4611216c054a05` en `codex/ubika-u06-packing-integracion-hilo2`, base Hilo 3 `70b793c`. Cola automática por comprobante PDA, 126 de 135 en dos bultos de 60+66, 9 pendientes, corrección auditada y entrega al albarán #1. Chrome escritorio y 390 px. SQLite y MySQL 6/288 por motor, Laravel 1.251/10.872, Vite 81, Pint y diff. Saldo y reservas intactos hasta expedir. Main 5f85a0a / Forge 85939083 cotejados. Sin integración ni despliegue. DEC-001/002/003. CASA debe recuperar la candidata en un checkout aislado. Pendientes cruce con continuación de picking 8e88ab9 y hardware real.
+
+## 17/12/2026 13:25 Madrid · U08.2 · Autoservicio de cliente
+
+Excel, aviso con líneas, informes y centro implementados en Hilo 6; control integrado con consulta de devoluciones publicado por Hilo 5 en preparación. [Relevo U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 13:34 Madrid · U08.2 · Cierre de autoservicio · Hilo 6
+
+Administración / TRABAJO. Código 1899ab1a48c41a384ff5b244925e6ca9c6eb40d9 con el contrato de consulta de Hilo 5 en 551c06b como ancestro. Laravel 1.256/10.838, MySQL 16/414, Vite 81, Pint y diff conformes. Chrome acreditó dos borradores, aviso de 144 unidades y rechazo de expediente ajeno. Main 5f85a0a / Forge 85939083. Alta de devoluciones por cliente, 2FA y permisos delegados pendientes. [Informe, capturas y relevo](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 16:13 Madrid · U08.3–U08.5 · Hilo 6
+
+Administración / TRABAJO. Primer foco de atención, informes y seguridad 4/90 en SQLite. Pendiente el cruce con alta de devoluciones de Hilo 5. [Control](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+## 17/12/2026 · Administración / TRABAJO · Hilo 3 · Segundo corte U05–U08
+
+Rama `codex/ubika-integracion-u05-u08-corte2-hilo3`, cinco referencias publicadas recuperadas sobre `70b793c`. Dos tandas 126 + 9, albaranes independientes, 135 unidades descontadas una vez y un recuento por faltante real. Migración 101 → 105, fila histórica 137 intacta. Once capturas reales de Chrome, Vite 82, Pint y diff. Suite SQLite 1.265/11.205 en seis lotes con seis casos anteriores a Vite repetidos y conformes, una aserción de orden reparada y foco SQLite definitivo 2/252. El caso simulado omitido conserva su contrato y el nuevo foco valida el productor y consumidor reales. [Informe y relevo](docs/research/UBIKA_U05_U08_INTEGRACION_HILO3.md#segundo-corte--17122026--administración--trabajo--hilo-3). Main `5f85a0a` / Forge `85939083`. El resumen de 91 tareas separa los avances de U09 y U10 de sus futuros cruces.
+
+MySQL focal amplio 28/831, con una aserción de orden repetida tras corregirla. El foco final SQLite y MySQL pasó 2/252 en cada motor, incluida la fuente real de faltantes. Estado y evidencia visual permanecen enlazados en el expediente del segundo corte.
+
+## 17/12/2026 16:13 Madrid · U08.3–U08.5 · Hilo 6
+
+Administración / TRABAJO. Primer foco de atención, informes y seguridad 4/90 en SQLite. Pendiente el cruce con alta de devoluciones de Hilo 5. [Control](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+## 17/12/2026 16:30 Madrid · U09 · Preliquidación logística · Hilo 2
+
+Administración / TRABAJO. Rama `codex/ubika-u09-facturacion-hilo2`, código `af77d85` sobre base Hilo 3 `70b793c`. Catálogo, tarifas versionadas, actividad conciliada por origen, extras documentados, revisión, cierre y CSV. Atlas 3PL ficticio, 34 operaciones, 30 días y 139,49 €. SQLite focal 2/68, MySQL 3/80, carrera 1/5, Laravel 1.253/10.901, Chrome, Vite 81, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Tramo U09.1–U09.4 y CSV de U09.5, con ajustes, tareas de extras y emisión fiscal pendientes. Publicación de laboratorio. Desde CASA, DEC-001/002/003 y recuperación en worktree limpio para el cotejo conjunto de Hilo 3.
+
+
+## 18/12/2026 · Tercer corte Ubika U05–U10 · Hilo 3
+
+Administración / TRABAJO. Rama aislada `codex/ubika-integracion-u05-u10-corte3-hilo3` desde `91c6955`. Picking `7b0a79f`, inventarios y devoluciones `5b9fe0f`, portal `0e43168`, preliquidación `63d456d` y API `83a960c`. El cruce 126 + 9 conserva dos albaranes y dos UUID, sin movimientos hasta la expedición. El cruce de API enlaza expedición, facturación y devolución idempotente. SQLite general 1.285 casos y 11.763 aserciones con una omisión prevista, foco SQLite y MySQL 18/615 por motor, migraciones 105 a 111 con saldo histórico conservado, Vite 82, Pint y diff conformes. 29 tareas cerradas, 19 validadas en laboratorio, 13 parciales y 30 pendientes. 61 con integración conjunta, incluidas las parciales. Main `5f85a0a`, Forge `85939083` cotejados en lectura. Desde CASA, aplicar DEC-001/002/003 y recuperar la rama en un worktree limpio. [Expediente, capturas y siguiente acción](docs/research/UBIKA_CORTE3_RESUMEN_EJECUTIVO.md).
+## 18/12/2026 06:40 Madrid · U09 · Ajustes, portal y conciliación · Hilo 2
+
+Administración / TRABAJO. Candidata `codex/ubika-u09-facturacion-hilo2` desde `91c6955`. Atlas 34/30/139,49 € en ambos motores. Tareas de extras en el motor operativo, corrección auditada, liquidación consolidada, CSV, simulador, estimador y PDF externo conciliado y compartido. Código `6571e75`, vistas `5c867b8`. Laravel 1.269/11.402 con una omisión prevista, foco 4/134 por motor, carrera MySQL 1/5, Chrome, Vite 82, Pint y diff. Main `5f85a0a` / Forge 85939083 cotejados. Sin integración en main, despliegue ni emisión fiscal. Sigue pendiente acreditar el emisor externo de MAXIMO. DEC-001/002/003. Desde CASA, recuperar la rama en worktree limpio y cotejar el delta desde `91c6955`.
+
+
+## 18/12/2026 · Cuarto corte Ubika · Hilo 3
+
+Administración / TRABAJO. Rama aislada `codex/ubika-integracion-u05-u12-corte4-hilo3` desde `b8a2384`. U09 `7679c6b`, portal U08 `0313156` con U10 `1059bd7` como ancestro, U11 `1bdeca3`, U12 `614d5e1` y perfil logístico `8b55c55`. Regresión de siete perfiles y autorización Delivery 12/236 por motor. MySQL 90 a 120, reversión a 90 y reaplicación a 120 con 959 unidades, 77 reservadas, cero movimientos y once tablas históricas preservadas. Dos correcciones en reversión para sostener claves foráneas. Main `5f85a0a` y Forge `85939083` cotejados en lectura. Maestro 29 cerradas, 32 de laboratorio, 11 parciales, 19 pendientes y 72 integradas contando tramos parciales. Respaldo suspendido. [Expediente, capturas y pasos de recuperación](docs/research/UBIKA_CORTE4_PUBLICACION_SEGURA.md).
+
+
+Cierre de contraste integrado. Hilo 7 publicó el CSS `997556d`, aplicado en la rama conjunta como `8b60907`. Chrome acreditó contraste mínimo 6,037:1 a 360/390/430 px, foco 6/212 y Vite 85. Main `997556d` y Forge `86145444` cotejados directamente en lectura. Esta nueva referencia productiva sólo corresponde al mantenimiento de Hilo 7. El cuarto corte conserva su ámbito de laboratorio.
+
+
+## 18/12/2026 16:29 Madrid · Quinto corte Ubika · Hilo 3
+
+Administración / TRABAJO. Rama `codex/ubika-integracion-u00-u14-corte5-hilo3` sobre `608c691`. Fusiones U11 `6578c37`, U13 `011c3a0` y `0f89523`, y U14 `17e77d6`. El conflicto de Delivery conserva nivel nativo, 422 JSON y expedición. Se conservaron rutas, Vite, contratos y documentación. SQLite 1.334/12.855 con una omisión prevista, foco SQLite/MySQL 33/859 por motor, Vite 88, Pint 69 y diff. MySQL 90 a 126, reversión y reaplicación con histórico sintético intacto y corrección de la FK PDA anterior al retiro del índice. Main `997556d` y Forge `86145444` cotejados directamente. Respaldo U00 suspendido, U15 pendiente. Desde CASA, aplicar DEC-001/002/003 y recuperar la rama en un worktree limpio. [Expediente, matriz y propuesta de fin de semana](docs/research/UBIKA_CORTE5_PUBLICACION.md).
+
+
+Control de recuperación del quinto corte. El código productivo `997556d` pasó siete regresiones y 186 aserciones sobre el esquema actualizado 126 en otro checkout y otro esquema MySQL aislado. La prueba no cambia el avance formal ni la condición U00.
+
+## 18/12/2026 · U15.1 y preparación U15.4 · Hilo 5
+
+Administración / TRABAJO. Hilo 5 sobre quinto corte `0bce6d86e1946e6de5775f3e0cc43893ec62a526`. Laboratorio NIMBO y DELTA validado en MySQL 8.4.13; foco 73/1.757, conciliación 1/43 y carrera de devoluciones 3/17. NIMBO 141 físicas, 10 reservadas, 12 bloqueadas y 2 retenidas. Chrome coteja plano 2D/3D y Stock, retorno y escenario. U15.1 conserva pendiente la aceptación física con clientes y naves reales. U15.4 tiene matriz y procedimiento preparados, con extensión real pendiente. Quinto corte rechaza 3+3 en cross-docking; dos entradas de devolución figuran como fuentes en el cruce U07/U09. Hilos 1 y 2 informados. Suite general de la rama en curso. [Informe vivo](docs/research/UBIKA_U15_OPERATIVA_HILO5.md).
+
+Cierre del laboratorio. Suite Laravel 1.334/12.855 con una omisión prevista, MySQL 73/1.757 de foco, 1/43 sobre la demo persistente y 3/17 de carrera de devolución. Vite independiente 88 módulos, Pint de los tres PHP y diff conformes. Cinco capturas. U11.4 conserva el límite 3+3 por línea del quinto corte. Hilo 2 prepara excluir los dos albaranes de retorno como fuentes de recepción automática. Hilo 3 tiene los pasos de reensayo en el informe. U15.4 queda documentada para aprobación y ejecución física de Almacén.
+
+## 18/12/2026 · Integración U15 · Punto de control de Hilo 3
+
+Administración / TRABAJO. Hilo 4 `d180106` y Hilo 5 `7fa7ad7` cruzados en el worktree del quinto corte. Solo se resolvió un cruce aditivo en SESSION_LOG, conservando ambas entradas. Se mantiene la mejora de Stock, los arneses sintéticos y la demostración NIMBO. No hay migraciones nuevas. Vite 88, Pint del delta y diff conformes. Suite y pruebas MySQL en curso. Hilo 1 conserva el cruce 3+3, Hilo 2 conserva la exclusión económica de las dos recepciones de retorno y Hilo 6 la validación funcional de cierre. Main y Forge se han consultado en lectura. Retomar con DEC-001/002/003 y verificar los resultados antes de publicar.
+
+## 18/12/2026 · Hilo 3 · Quinto corte y resultados U15
+
+Administración / TRABAJO. Quinto corte con Hilos 4 `d180106`, 5 `7fa7ad7`, 6 `7a6250d`, 2 `a856d3d` y continuidad U11 del Hilo 1 `a7dbc99`. Suite SQLite 1.343 casos y 13.057 aserciones, una omisión heredada, cero fallos. MySQL 117/1.685 y recorrido NIMBO 1/43, conserva 141 físicas y deja como hechos automáticos 162 de recepción y 24 de expedición. Cross-docking exacto 3+3 acreditado. Ciclo MySQL 90 → 128 → 90 → 128 preservó los once conjuntos de datos históricos. Vite 89, Pint 43 y diff conformes. Maestro 29 formales, 45 de laboratorio, 16 parciales y 1 pendiente. 90 tramos integrados. Main 997556d, Forge 86145444 en lectura. Retomar con DEC-001/002/003 sobre la rama del quinto corte. Producción espera respaldo U00 actualizado, restauración real, ventana y autorización. La aceptación física y externa permanece abierta.
+
+
+## 18/12/2026 17:10 Madrid · OM-001 · Hilo Maestro
+
+Administración / TRABAJO. Sexto corte aislado desde 6335b3f, con cinco entregas ya integradas. Encargos nuevos a Hilos 1, 2, 4, 5 y 6 registrados por UUID y turno en el expediente OM-001. GitHub main 997556d y Forge 86145444 cotejados directamente. CASA sin acceso. Pendiente recoger y validar los deltas de la ronda. Respaldo real suspendido.
+
+## 18/12/2026 · OM-001 · Aceptación operativa independiente
+
+Administración / TRABAJO, Hilo 5. OM-001 repitió los cruces sobre `6335b3f21c4d6239acb10f08eab0e39e9f7167bf`. Foco 20/346 por motor, NIMBO 1/43 en MySQL, Vite 89, diff documental. Cross-docking 3+3, NIMBO 141 físicas y 117 disponibles, recepción 162 y salida 24 como únicas fuentes automáticas, plano 2D/3D y escenario de capacidad con seis tablas intactas. Checklist U15.4 listo para medición en campo. Piloto, aceptación física y calibración U13.6 pendientes. Main `997556d`, Forge `86145444`. [Expediente propio](docs/research/UBIKA_OM001_OPERATIVA_HILO5.md).
+
+## 18/12/2026 · Hilo Maestro · Cierre OM-001
+
+Administración / TRABAJO. Sexto corte sobre 6335b3f con guarda de reversión que conserva el UUID aun con un solo vínculo cross-dock e informes independientes de los cinco hilos integrados en 506e002. SQLite 1.344/13.061 con una omisión prevista, MySQL 123/1.963, JavaScript 44, Vite 89, Pint y diff conformes. MySQL 90 → 128 → 90 → 128 con 11 proyecciones históricas intactas; código 997556d sobre esquema 128 con 7/186 clásicos conformes. 29 formales, 46 de laboratorio, 15 parciales y 1 pendiente. 90/91 integradas. Main 997556d / Forge 86145444. DEC-001/002/003 para recuperar el mismo corte en CASA sin mover su principal. Producción espera respaldo U00 y restauración autorizada, ventana exclusiva, aceptación física o externa aplicable y autorización expresa de promoción. Expediente docs/research/UBIKA_HILO_MAESTRO_OM001.md.
+
+
+## 18/12/2026 17:42 Madrid · OM-002 · Punto de control Hilo Maestro
+
+Administración / TRABAJO. Orden direccion/om002 a9185e9, leída con Chrome Administración (distintivo Trabajo) confirmado por Jorge. Séptimo corte aislado desde 89d27e3; expedientes coordinados y registrados por UUID y turno. GitHub main 997556d / Forge 86145444 comprobados en lectura. CASA sin acceso. Pendiente recabar entregas, aplicar sólo deltas necesarios y conservar producción suspendida. Expediente docs/research/UBIKA_HILO_MAESTRO_OM002.md.
+
+## 18/12/2026 · Hilo Maestro · Cierre OM-002
+
+Administración / TRABAJO. Séptimo corte desde 89d27e3, con los cinco deltas en 2a39e17. Cross-docking preserva las reservas de recepciones, admite picos y series de origen comprobable, rechaza ambigüedad y ajusta la proyección a packing. Pruebas SQLite 1.353/13.300, una omisión, foco MySQL 54/1.581, JavaScript 44, Vite 89, Pint y diff conformes. Sin migraciones nuevas o revisadas. U00 sintética verificó exportación y restauración con SQL y archivos, sin datos reales. U11.4 validada en laboratorio. Maestro 29 formales, 47 laboratorio, 14 parciales y 1 pendiente. 90/91 integradas. Chrome Administración / Trabajo confirmado por Jorge; main 997556d, Forge 86145444 cotejados directamente al cierre. DEC-001/002/003 para recuperar el mismo corte en CASA sin mover su principal. Producción espera respaldo/recuperación U00 reales, aceptación y autorización de promoción. Expediente docs/research/UBIKA_HILO_MAESTRO_OM002.md.
+
+
+## 18/12/2026 18:15 Madrid · OM-003 · Punto de control Hilo Maestro
+
+Administración / TRABAJO. Orden direccion/om003 9f2d03e, Chrome Administración (distintivo Trabajo). Octavo corte desde 2fe438e. Cinco turnos registrados. P0: Forge 86145444 / main 997556d, PHP 8.4.28 CLI/FPM y APT candidato 8.4.29 confirmados en lectura. Node 22.22.3 fuera del aviso CVE-2026-143945. Jorge avisado. Ventana de parche y respaldo sujetos a autorización y separados de promoción WMS. Worktree aislado, CASA no verificable. Expediente docs/research/UBIKA_HILO_MAESTRO_OM003.md.
+
+
+## 18/12/2026 · Hilo Maestro · Cierre OM-003
+
+Administración / TRABAJO. Orden direccion/om003 9f2d03e, octavo corte aislado desde 2fe438e. Cinco entregas integradas. Simulador conserva y muestra el resultado con su contexto. El plano despeja nave y mediciones anteriores al cambiar de nave. Se fija un dato de prueba aleatorio del pedido por unidades. SQLite 1.354/13.322 con una omisión prevista, MySQL 109/1.436 más 1/61, Node 46, Vite 89, Pint y diff conformes. Cero migraciones nuevas y 38 frente a main. Chrome Administración / Trabajo y tres capturas del Hilo 6. Maestro 29 formales, 47 laboratorio, 14 parciales, 1 pendiente y 90/91 integradas. Main 997556d / Forge 86145444. PHP 8.4.28 CLI/FPM con 8.4.29 disponible. Node 22.22.3 fuera del aviso cotejado. Dirección debe decidir ventana de parche aparte. Publicación WMS NO-GO hasta U00 real, aceptación y ventana expresamente autorizada. Principal preservado, CASA no verificable. Recuperar la punta de codex/ubika-om003-corte8-hilo-maestro con DEC-001/002/003. Expediente docs/research/UBIKA_HILO_MAESTRO_OM003.md.
+
+
+## 18/12/2026 · Hilo Maestro · Punto de control OM-004
+
+Administración / TRABAJO. Orden direccion/om004 32702e8; noveno corte desde 3bae75a. Hilos 1, 2, 4, 5 y 6 trabajan en worktrees separados. Chrome Administración / Trabajo y cotejo de GitHub main 997556d / Forge 86145444. Jorge autorizó reservar 20:30–21:15 Madrid para PHP 8.4.29. La ejecución depende de confirmación de baja actividad por Almacén, operador, acceso de recuperación y resguardo restaurable acreditados por IT. U00 real y promoción WMS conservan autorización separada. Expediente docs/research/UBIKA_HILO_MAESTRO_OM004.md. Principal preservado, CASA no verificable.
+
+
+## 18/12/2026 · Hilo Maestro · Cierre funcional OM-004
+
+Administración / TRABAJO. Orden direccion/om004 32702e8. Noveno corte `codex/ubika-om004-corte9-hilo-maestro` sobre 3bae75a, árbol de aplicación 0fdedb3. Se integraron excepciones de Preparación, incidencias económicas y CSV, colas de Almacén/PDA, vista previa de cliente y seguimiento y el arnés de portabilidad por titular. SQLite 1.364/13.548 con una omisión prevista, MySQL 53/1.276, portabilidad propia SQLite 7/47 y MySQL 7/40 por Hilo 4, Node 46, Vite 89, Pint y diff conformes. Capturas Chrome Administración/Trabajo por Hilo 6. Cero migraciones nuevas y 38 frente a main. Maestro 29 formales, 47 laboratorio, 14 parciales, 1 pendiente y 90/91 integradas. Main 997556d / Forge 86145444. Producción sin intervención. Jorge reservó 20:30–21:15 Madrid para PHP 8.4.29 condicionado a confirmación de baja actividad de Almacén y operador, acceso de recuperación y resguardo restaurable acreditados por IT. U00 real y publicación WMS siguen independientes y pendientes. Worktree aislado, MySQL propio detenido y principal preservado. Consulta docs/research/UBIKA_HILO_MAESTRO_OM004.md y aplica DEC-001/002/003 para retomar en CASA.
+
+
+## 18/12/2026 · Hilo Maestro · Cierre técnico OM-005
+
+Administración / TRABAJO. Orden direccion/om005 4f42aa6. Décimo corte codex/ubika-om005-corte10-hilo-maestro sobre 9f0813d. Código integrado 0f714d0, ajuste exclusivo de la prueba del buscador bff745f. Cinco entregas incorporadas. SQLite 1.376/13.858 con una omisión prevista, MySQL 65/1.497 y buscador 3/15 por motor, Node 47, Vite 89, Pint y diff conformes. OpenAPI 1.2 y 30 rutas coinciden. Cero migraciones nuevas y 38 frente a main. Maestro 29 formales, 47 laboratorio, 14 parciales, 1 pendiente y 90/91 integradas. Fin de construcción técnica en el alcance realizable de OM-005. Las 15 tareas mantienen sus dependencias externas detalladas; U13.6 requiere definición y jornadas reales y U15.4 sigue sin activación. P0 PHP 20:30–21:15 autorizada por Jorge con conformidad de Almacén y pendiente de acceso de recuperación y referencia de un resguardo restaurable de los dos sitios y PHP/FPM. Parche sin ejecutar. U00 real y promoción WMS siguen con autorización independiente. Main 997556d / Forge 86145444. MySQL propio detenido y principal TRABAJO preservado. Relevo CASA con DEC-001/002/003 y expediente docs/research/UBIKA_HILO_MAESTRO_OM005.md.
+
+
+## 18/12/2026 · Hilo Maestro · Punto de control OM-006
+
+Administración / TRABAJO. Orden direccion/om006 08a880e, rama codex/ubika-om006-release-clasica-hilo-maestro desde 723d6a3. Cinco frentes y Hilo 7 sólo P0. Main 997556d, Forge 86145444, PHP 8.4.28. P0 20:30–21:15 autorizado condicionalmente, sin evidencia nueva de operador/recuperación independiente ni punto restaurable de los dos sitios. Se identificaron los dos paneles del proveedor para el custodio. Migraciones 38 desde main y árbol igual al de OM-001. Código anterior 7/186 sobre esquema 128. Ensayada la secuencia de caché previa a DDL del script de Forge en sintéticos, 90→128 y /up 200. Hilos 1 y 2 conformes para clásico. Hilo 6 prueba cierre por defecto de autoservicio U08. U00 real y promoción requieren autorización y evidencia separadas. Worktree aislado, principal preservado, CASA no verificable. Expediente docs/research/UBIKA_HILO_MAESTRO_OM006.md.
+
+## 18/12/2026 · OM-006 · Candidata clásica validada
+
+Administración / TRABAJO, Hilo Maestro. Candidata clásica OM-006 en `codex/ubika-om006-release-clasica-hilo-maestro`, aplicación y pruebas `48efe560152032b3756beb21cf685746c2fe5555`. Cierra autoservicio opcional U08 de origen y actualiza 15 dependencias PHP sin cambiar restricciones, auditoría cero avisos. Laravel 1.378 casos / 13.901 aserciones, una omisión heredada; MySQL 161/2.402 más 1/43 del recorrido U15; 47 JS, Vite 89, Pint y diff conformes. 38 adiciones: 90→128 con optimización previa y /up 200; main anterior sobre 128, 7/186. Main sigue 997556d, Forge 86145444. Avance formal 29/91 e integración 90/91; U00 real y promoción pendientes. El P0 condicionado no tiene evidencia operativa de recuperación y resguardo de ambos sitios. Desde CASA, cotejar DEC-001, recuperar la rama en worktree independiente, consultar el expediente y continuar por los comprobantes de custodia y U00 antes de promover. [Expediente, capturas y preflight](docs/research/UBIKA_HILO_MAESTRO_OM006.md).
+
+
+## 18/12/2026 · OM-007 · Cierre nocturno
+
+OM-007 · Administración/TRABAJO · Hilo Maestro. Cierre nocturno **NO-GO** antes de intervenir. Candidata exacta `48efe560152032b3756beb21cf685746c2fe5555` sin deriva de código, 38 adiciones acreditadas en laboratorio y auditoría Composer cero. Forge `86145444`/main `997556d`, PHP 8.4.28 con aviso, salud y acceso clásico visibles. Sin copia/restore real, pausa, DDL, migración de clientes ni publicación WMS. EDELVIVES, TI-AUTOMOTIVE y demás clientes conservan el circuito vigente y quedan pendientes de la conciliación productiva por partida. IT, custodio y Almacén deben cerrar los comprobantes de U00, el runtime y la aceptación del ámbito antes de una nueva ventana. Cotejar desde CASA mediante DEC-001 y recuperar la rama documental `codex/ubika-om007-implantacion-hilo-maestro`. [Informe y relevo](docs/research/UBIKA_HILO_MAESTRO_OM007.md).

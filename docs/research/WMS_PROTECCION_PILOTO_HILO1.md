@@ -1,0 +1,31 @@
+# Protección del perímetro piloto
+
+## Inicio · Hilo 1 · Administración / TRABAJO
+
+Referencia publicada U05.4 827731c sobre main 5f85a0a. Forge 85939083 comunicado y cotejado directamente en el análisis previo de las 15:36. Principal 39d4212 con seis cambios versionados y demás pendientes preservados. CASA sin verificación. Worktree propio y laboratorio MySQL 33456. Avance 29/91.
+
+Se reutiliza el inventario de escritores de las 15:36. El control de última instancia se coloca en las tablas para cubrir escrituras masivas y directas. El perímetro empieza vacío. El único caso permitido será un traslado guiado íntegro entre dos IDs explícitos de la misma nave y cliente. El permiso de escritura será de una sola operación, vinculado a la partida, el paso, ambos IDs y la conexión. El contrato de Hilo 2 se publicará en la candidata. El primer paso es implementar y probar los rechazos con datos ficticios.
+
+## Contrato de integración para Hilo 2
+
+- `pilot_protected_locations` parte vacía. Cada fila identifica el ID de ubicación, nave y cliente. La acreditación de ocupación por unidades se indica explícitamente. No hay ruta, comando ni datos iniciales de activación. Para el ensayo se carga el perfil U05.4 y se concilia la ocupación antes de registrar los IDs sintéticos.
+- El adaptador de Hilo 2 registra, desde datos autorizados del servidor, un intento en `pilot_guided_moves` por paso físico. Vincula partida, origen, destino, cantidad esperada y tipo de destino. El contrato de laboratorio usa `source_type = pilot_putaway`, con `source_id` de la tarea y `source_ref` del paso iguales al ID de partida. La PDA no puede crear intentos ni aportar esos campos como autoridad.
+- Dentro de la transacción que confirma el paso, llamar a `GuidedPilotTransfer::confirm($actor, $taskId, $stepId, $assignmentId, $sessionHash, $operationUuid)` y guardar el ID de movimiento como comprobante en esa misma transacción. Antes del commit, el servicio elimina su permiso de escritura. El replay exige el mismo UUID y la asignación vigente que emitió el comprobante. Se usa una sola actualización de partida, con saldo, composición, matrículas y reservas vinculadas a la misma partida.
+- El servicio estabiliza tarea, paso, ámbito y nave. Adquiere ambos IDs de ubicación por orden ascendente con `LocationCapacityLock` y después las identidades y partidas. Usa la lectura actual y revalidación de U05.4. Solo acredita el eje de unidades para el escenario inicial. Un eje adicional aplicable sin medida devuelve revisión y bloquea la confirmación. Un cambio físico incierto se concilia antes de repetir. La exclusión de dos instrucciones físicas sobre una última plaza pertenece al adaptador y al procedimiento con Almacén.
+- El registro técnico, los intentos y la concesión transitoria son tablas internas. Mantener el acceso a esas tablas fuera de importadores, mantenimiento ordinario y peticiones web. Proteger privilegios DDL y escrituras SQL privilegiadas antes de cualquier activación.
+
+## Cobertura y condiciones de activación
+
+La barrera SQL aplica a altas, cambios y bajas de partidas por ID de ubicación, y a escrituras de matrículas o series de partidas protegidas. Cubre confirmación y reversión de entradas, reubicación y división históricas, expedición y rectificaciones, importación de stock y sus bajas por snapshot, recuentos que deriven en ajustes y mantenimiento masivo. La confirmación de un borrador de recepción en una ubicación protegida falla de forma atómica. Una liberación de cuarentena sobre una partida del perímetro también queda excluida. La operativa de cuarentena fuera del perímetro usa el circuito desplegado.
+
+Se protege la configuración acreditada, cambios de identidad y ámbito de sus ubicaciones, naves y clientes, y cambios relevantes o borrado de artículos vinculados a partidas protegidas. Un código repetido en otra nave conserva su operativa. El registro del perímetro se mantiene fijo durante los ensayos. La futura activación requiere un perímetro conciliado y exclusivo, un procedimiento fuera de transacciones activas, un mecanismo de retirada auditado, y verificar permisos de triggers y DDL en un entorno equivalente a Forge. Las escrituras del DBA, restauraciones, TRUNCATE, cambios de esquema, SQL externo y referencias históricas que solo tienen texto quedan fuera de la garantía del piloto. Hay que excluir esas vías del perímetro y acreditar la conciliación antes de autorizar su uso. No se habilita traslado parcial, agrupación, cambios de cuarentena ni nave compartida.
+
+## 16/12/2026 16:00 Madrid · Protección del perímetro piloto · Hilo 1
+
+Foco con migración final conforme en SQLite y MySQL 8.4.13, 28 pruebas y 130 aserciones por motor. Carrera de última plaza con operarios distintos observó espera sobre locations. El segundo escritor conservó una instantánea anterior y fue rechazado tras confirmarse el primero. Un solo movimiento. Vite 80. Suite general SQLite en cinco bloques aislados. El contrato de Hilo 2 exige transacción exterior y un intento por paso con partida, origen, destino y cantidad fijados en servidor. Main 5f85a0a y Forge 85939083 cotejados directamente. Avance 29/91.
+
+## 16/12/2026 16:04 Madrid · Protección del perímetro piloto · Hilo 1 · Validación
+
+Candidata de laboratorio funcional en 8d7c9924835943222c137b084f3d510cd563adfd, sobre U05.4 827731c y main 5f85a0a. Suite general SQLite 1.223/9.850 en cinco bloques sin solapamiento, 99 clases de prueba. Foco 28/130 por motor, carrera MySQL de dos operarios para la última plaza con un movimiento y rechazo del segundo, Vite 80, Pint y diff conformes. MySQL 8.4.13 propio detenido. El perímetro nace vacío y la rama queda fuera de main y Forge. Despliegue acreditado 85939083. Avance Ubika 29/91.
+
+TRABAJO principal 39d4212 con seis cambios versionados y demás pendientes ajenos preservados. CASA sin verificación directa. Primera acción CASA o Hilo 2: hacer fetch preservando el checkout, comparar main y Forge y leer el contrato del traslado guiado. Validar junto a Hilo 3 el acoplamiento a la candidata U05.4. La activación depende de acreditación física, autorización, adaptador PDA, conciliación de acciones inciertas y control de SQL privilegiado. No se usaron ubicaciones ni clientes de producción.

@@ -24,7 +24,7 @@ function setupTerminal(root) {
         pending: 'Pendiente', in_progress: 'En curso', paused: 'Pausada',
         incident: 'Con incidencia', closed: 'Cerrada',
     };
-    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario'};
+    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación', picking: 'Preparación'};
     const priorities = {1: 'Urgente', 2: 'Alta', 3: 'Normal', 4: 'Baja'};
     const csrf = document.querySelector('meta[name=csrf-token]').content;
     const pendingKey = 'maximo-pda-pending';
@@ -32,6 +32,9 @@ function setupTerminal(root) {
     let activeTask;
     let session;
     let currentPage = 1;
+    let queueMode = 'all';
+    let viewRequest = 0;
+    const queueModes = ['all', 'exceptions', 'picking'];
     let heartbeat;
     let primaryAction;
     let working = false;
@@ -99,6 +102,9 @@ function setupTerminal(root) {
     }
 
     function signedOut(message = '') {
+        viewRequest++;
+        currentPage = 1;
+        queueMode = 'all';
         session = null;
         activeTask = null;
         guidedReceipt.set(null);
@@ -146,18 +152,53 @@ function setupTerminal(root) {
         return JSON.stringify([session?.operator_id, session?.device_id, session?.client_id, session?.warehouse_id]);
     }
 
-    async function loadQueue(page = currentPage, focus = false) {
+    async function loadQueue(page = currentPage, focus = false, focusTask = null) {
+        const requestNumber = ++viewRequest;
         clearTimeout(heartbeat);
         activeTask = null;
         guidedReceipt.set(null);
         reading.reset();
         show('detail', false);
         show('queue', true);
-        const queue = await request(api + '/tareas?page=' + page);
-        currentPage = queue.current_page;
+        const mode = queueMode;
         const list = node('tasks');
         list.replaceChildren();
+        show('pager', false);
+        for (const name of queueModes) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
+        let queue;
+        try {
+            queue = await request(api + '/tareas?page=' + page + '&queue=' + mode);
+        } catch (error) {
+            if (requestNumber !== viewRequest) return;
+            throw error;
+        }
+        if (requestNumber !== viewRequest) return;
+        if (page > queue.last_page) return loadQueue(queue.last_page, focus, focusTask);
+        currentPage = queue.current_page;
+        const load = queue.picking_workload;
+        show('queue-picking', Boolean(load));
+        show('queue-workload', Boolean(load) && mode !== 'exceptions');
+        if (load) {
+            const assigned = load.tasks === 1 ? ' tarea de preparación asignada' : ' tareas de preparación asignadas';
+            text('queue-workload', load.tasks + assigned + ' · ' + load.units
+                + ' uds. por comprobar' + (load.at_risk ? ' · ' + load.at_risk + ' en riesgo' : ''));
+        }
+        let returnTo = node('queue-heading');
+        let group = '';
         for (const task of queue.data) {
+            if (task.source_type === 'picking' && load) {
+                const zone = task.picking_zone || (task.picking_location ? 'Sin zona' : 'Sin siguiente ubicación');
+                const key = JSON.stringify([task.priority, zone]);
+                if (group !== key) {
+                    const heading = document.createElement('h2');
+                    heading.className = 'pda-help';
+                    heading.textContent = [session.warehouse, zone, priorities[task.priority]].filter(Boolean).join(' · ');
+                    list.append(heading);
+                    group = key;
+                }
+            } else {
+                group = '';
+            }
             const button = document.createElement('button');
             button.className = 'pda-task-row';
             button.type = 'button';
@@ -166,44 +207,85 @@ function setupTerminal(root) {
             button.dataset.available = String(task.assignee_id === null);
             const summary = document.createElement('div');
             const title = document.createElement('strong');
-            title.textContent = (sources[task.source_type] ?? 'Tarea') + ' #' + task.source_id;
+            title.textContent = taskReference(task);
             const subtitle = document.createElement('span');
-            subtitle.textContent = 'Tarea ' + task.id + ' · ' + (priorities[task.priority] ?? 'Normal');
+            subtitle.textContent = ['Tarea ' + task.id, priorities[task.priority] ?? 'Normal', task.picking_location,
+                task.assignment_expired ? 'Asignación vencida' : null,
+                task.assignee_id === null ? 'Tomar tarea' : null].filter(Boolean).join(' · ');
             const label = document.createElement('span');
             label.className = 'pda-tag';
             label.textContent = statusLabels[task.status] ?? task.status;
             summary.append(title, subtitle);
             button.append(summary, label);
             list.append(button);
+            if (task.id === focusTask) returnTo = button;
         }
         if (!queue.data.length) {
             const empty = document.createElement('p');
             empty.className = 'pda-empty';
-            empty.textContent = 'No hay tareas disponibles en esta nave.';
+            empty.textContent = mode === 'exceptions' ? 'No hay tareas con incidencias ni asignaciones vencidas en esta nave.'
+                : 'No hay tareas disponibles en esta nave.';
             list.append(empty);
         }
         show('pager', queue.last_page > 1);
         text('page-label', currentPage + ' / ' + queue.last_page);
         node('prev').disabled = page <= 1;
         node('next').disabled = page >= queue.last_page;
-        if (focus) node('queue-heading').focus();
+        if (focus) returnTo.focus();
     }
 
     async function loadTask(id, focus = false) {
-        const snapshot = await request(api + '/tareas/' + id);
+        const requestNumber = ++viewRequest;
+        let snapshot;
+        try {
+            snapshot = await request(api + '/tareas/' + id);
+        } catch (error) {
+            if (requestNumber !== viewRequest) return;
+            throw error;
+        }
+        if (requestNumber !== viewRequest) return;
         activeTask = snapshot;
         renderTask(focus);
         scheduleHeartbeat();
     }
 
+    function taskReference(task) {
+        return (task.kind === 'reposicion' ? 'Reposición' : (sources[task.source_type] ?? 'Tarea')) + ' #' + task.source_id;
+    }
+
+    function renderPutaway(putaway, replenishment) {
+        show('putaway', Boolean(putaway));
+        for (const field of ['unit', 'serials', 'location', 'reason']) node('putaway-' + field).value = '';
+        if (!putaway) return;
+        const {held, proposals = []} = putaway;
+        text('putaway-title', replenishment ? 'Reposición guiada' : 'Ubicación guiada');
+        text('putaway-origin', putaway.origin ? 'Origen · ' + putaway.origin : '');
+        text('putaway-load', held?.unit ? held.unit + ' · ' + held.quantity_units + ' unidades' : '');
+        show('putaway-load', Boolean(held?.unit));
+        const winner = proposals.find(row => row.status === 'eligible' && row.authorized);
+        text('putaway-decision', held ? 'Instrucción vigente · ' + held.label
+            : putaway.message || (!winner ? proposals.map(row => row.label + ' · ' + row.message).join(' / ') || 'No hay destinos habilitados.' : winner.message));
+        const select = node('putaway-destination');
+        select.replaceChildren();
+        if (winner) select.add(new Option(winner.label, winner.id));
+        show('putaway-destination-panel', !held);
+        show('putaway-location-panel', Boolean(held));
+        show('putaway-release', !held);
+        node('putaway-commit').disabled = !held && !winner;
+        text('putaway-commit', held ? 'Confirmar traslado' : 'Obtener instrucción de traslado');
+    }
+
     function renderTask(focus) {
-        const {task, step, assignment, confirmed, total, physical_uncertain: uncertain} = activeTask;
+        const {task, step, assignment, confirmed, total, physical_uncertain: uncertain, closure_outcome: outcome} = activeTask;
         show('queue', false);
         show('detail', true);
-        text('reference', (sources[task.source_type] ?? 'Tarea') + ' #' + task.source_id + ' · Tarea ' + task.id);
+        text('reference', taskReference(task) + ' · Tarea ' + task.id);
         text('task-state', statusLabels[task.status] ?? task.status);
-        text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea completada' : 'Instrucciones completadas');
-        text('progress', confirmed + ' de ' + total + ' pasos confirmados');
+        text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas');
+        text('progress', ({
+            origin: 'Mercancía confirmada en origen. Tarea cerrada sin traslado.',
+            not_started: 'Tarea cerrada sin emitir una instrucción.',
+        })[outcome] ?? (confirmed + ' de ' + total + ' pasos confirmados'));
         text('instruction', step?.instruction ?? '');
         text('article', step?.sku);
         text('description', step?.description);
@@ -227,23 +309,39 @@ function setupTerminal(root) {
             closed: 'La tarea quedó cerrada.',
         }[assignment.status] ?? '';
         if (uncertain && !step?.receipt) assignmentCopy = 'Hay un paso físico iniciado. Comprueba el resultado en el origen antes de continuar.';
+        const requiresReconciliation = task.source_type === 'putaway' && uncertain && !current;
         if (task.status === 'incident') assignmentCopy = 'La incidencia quedó registrada. Administración debe resolverla.';
+        if (requiresReconciliation) assignmentCopy = 'La plaza sigue reservada. Administración debe conciliar la situación física.';
         text('assignment', assignmentCopy);
         primaryAction = null;
-        if (!current && ['unclaimed', 'expired'].includes(assignment.status) && task.status !== 'incident') {
+        if (!current && !requiresReconciliation && ['unclaimed', 'expired'].includes(assignment.status) && task.status !== 'incident') {
             primaryAction = ['acquire', 'Tomar tarea'];
         } else if (current && task.status === 'pending') {
             primaryAction = ['start', 'Empezar tarea'];
         } else if (current && task.status === 'paused') {
             primaryAction = ['resume', 'Reanudar'];
         } else if (current && running && !step) {
-            primaryAction = ['close', 'Cerrar tarea'];
-        } else if (current && running && step.kind === 'physical' && step.status === 'pending') {
+            const label = task.source_type !== 'picking' ? 'Cerrar tarea'
+                : activeTask.picking_has_cargo ? 'Entregar a packing' : 'Cerrar con faltantes';
+            primaryAction = ['close', label];
+        } else if (current && running && step.kind === 'physical' && step.status === 'pending' && !step.putaway) {
             primaryAction = ['start_step', 'Iniciar paso'];
         }
+        const wave = activeTask.wave;
+        const needsWave = current && running && Boolean(wave?.required);
+        if (needsWave) {
+            primaryAction = null;
+            show('facts', false);
+            show('instruction', false);
+        } else {
+            show('instruction', Boolean(step));
+        }
+        renderWave(wave, needsWave);
         show('primary', Boolean(primaryAction));
         text('primary', primaryAction?.[1]);
-        show('step-form', Boolean(ready));
+        const putaway = current && running ? step?.putaway : null;
+        const picking = ready ? step.picking : null;
+        show('step-form', !needsWave && Boolean(ready || putaway));
         show('incident', current && ['in_progress', 'paused'].includes(task.status));
         node('incident').open = false;
         const proof = node('step-form').elements.evidence;
@@ -251,28 +349,81 @@ function setupTerminal(root) {
         for (const evidence of step?.evidence ?? []) proof.add(new Option(evidence.label, evidence.id));
         if (proof.options.length === 2) proof.selectedIndex = 1;
         const isReceipt = Boolean(ready && step.receipt);
-        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt);
+        const needsProof = Boolean(ready && step.kind !== 'check' && !isReceipt && !putaway && !picking);
         const chooseProof = needsProof && !step.automatic_evidence;
         show('evidence-panel', chooseProof);
         show('evidence-help', needsProof && proof.options.length === 1);
         text('evidence-help', 'Si la acción física ya se ejecutó, actualiza y comprueba su registro antes de continuar.');
-        const needsCode = Boolean(ready && (isReceipt ? !step.receipt.block : step.codes.length));
+        const needsCode = Boolean(putaway || (ready && !picking && (isReceipt ? !step.receipt.block : step.codes.length)));
         const scan = node('scan');
         reading.reset();
         scan.hidden = !needsCode;
         scan.labels[0].hidden = !needsCode;
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
-        show('confirm', !isReceipt);
-        node('confirm').disabled = !ready || isReceipt || (needsProof && proof.options.length === 1);
+        renderPutaway(putaway, task.kind === 'reposicion');
+        show('confirm', !isReceipt && !putaway && !picking);
+        renderPicking(picking);
+        node('confirm').disabled = !ready || isReceipt || Boolean(putaway || picking) || (needsProof && proof.options.length === 1);
         guidedReceipt.set(isReceipt ? step.receipt : null, session);
         scan.required = needsCode && step.kind === 'check';
         show('scan-optional', !isReceipt && !scan.required);
         proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
-            if (needsCode) scan.focus({preventScroll: true});
+            if (needsWave && !node('wave-form').hidden) node('wave-form').elements.tote.focus({preventScroll: true});
+            else if (picking) node(picking.booked ? 'picking-location' : 'picking-shortage').focus({preventScroll: true});
+            else if (needsCode) scan.focus({preventScroll: true});
             else node('task-heading').focus();
         }
+    }
+
+    function renderWave(wave, needsWave) {
+        show('wave', Boolean(wave));
+        show('wave-form', needsWave && wave.required !== 'unavailable');
+        if (!wave) return;
+        const form = node('wave-form');
+        const consolidation = wave.required === 'consolidation';
+        text('wave-heading', 'Oleada ' + wave.id + ' · Carro ' + wave.cart);
+        text('wave-tote', 'Cubeta ' + wave.tote + ' · Pedido ' + wave.order);
+        const instruction = {
+            zone: 'Lleva la cubeta a ' + wave.location_label + ' · ' + wave.zone + '. Lee la cubeta y la ubicación.',
+            consolidation: 'Consolida en ' + wave.location_label + '. ' + wave.prepared_units
+                + ' preparadas · ' + wave.pending_units + ' faltantes. Lee la cubeta, el puesto y el pedido.',
+            unavailable: 'Ubicación u oleada fuera de servicio. Mantén la cubeta bajo custodia y avisa a Administración.',
+        };
+        text('wave-instruction', needsWave ? instruction[wave.required] : '');
+        form.reset();
+        show('wave-order-row', consolidation);
+        form.elements.order_reference.required = consolidation;
+    }
+
+    function renderPicking(picking) {
+        const panel = node('picking');
+        panel.hidden = !picking;
+        panel.disabled = !picking;
+        if (!picking) return;
+        for (const name of ['location', 'article', 'lot', 'unit', 'serials', 'shortage']) node('picking-' + name).value = '';
+        show('picking-location-row', picking.booked);
+        show('picking-article-row', picking.booked && !picking.fast_label);
+        show('picking-lot-row', picking.lot && !picking.fast_label);
+        show('picking-quick', picking.fast_label);
+        show('picking-unit-row', Boolean(picking.logistic_unit));
+        show('picking-serials-row', picking.serials);
+        text('picking-matricula', picking.logistic_unit ? 'Matrícula esperada · ' + picking.logistic_unit : '');
+        const count = node('picking-count');
+        count.max = picking.planned_units;
+        count.value = picking.booked ? picking.planned_units : 0;
+        count.readOnly = !picking.booked;
+        text('picking-message', picking.booked ? '' : 'Sin reserva apta en esta nave. Registra el motivo.');
+        pickingButtonText();
+    }
+
+    function pickingButtonText() {
+        const quantity = node('picking-count').valueAsNumber;
+        const fastLabel = activeTask?.step?.picking?.fast_label;
+        const label = quantity === 0 ? 'Registrar faltante' : !Number.isInteger(quantity) ? 'Confirmar preparación'
+            : (fastLabel ? 'Confirmar matrícula · ' : 'Confirmar ') + quantity + ' uds.';
+        text('picking-confirm', label);
     }
 
     function scheduleHeartbeat() {
@@ -329,7 +480,7 @@ function setupTerminal(root) {
             }
             remember(null);
             notice('');
-            if (record.body.action === 'release') await loadQueue(1, true);
+            if (record.body.action === 'release') await loadQueue(currentPage, true, record.task);
             else await loadTask(record.task, true);
             if (record.body.action === 'review_receipt') notice('Recepción registrada y pendiente de autorización en Entradas.', false, true);
         } catch (error) {
@@ -346,6 +497,12 @@ function setupTerminal(root) {
                 remember(null);
                 if (error.status === 409 || error.status === 404) {
                     await refreshAfterConflict(record.task, error.message).catch(errorMessage);
+                } else if (error.status === 422 && record.body.putaway) {
+                    notice(error.message);
+                    text('putaway-decision', error.message);
+                } else if (error.status === 422 && record.body.tote) {
+                    notice(error.message);
+                    node('wave-form').elements.tote.focus();
                 } else if (error.status === 422 && record.body.receipt_lines) {
                     notice(error.message);
                     text('receipt-status', error.message);
@@ -471,7 +628,7 @@ function setupTerminal(root) {
             notice('No se pudo consultar el comprobante. La acción sigue pendiente.', true);
         } else if (pending && error.status === 404) {
             remember(null);
-            loadQueue(1, true).then(() => notice('La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.')).catch(errorMessage);
+            loadQueue(currentPage, true).then(() => notice('La tarea dejó de estar accesible. Solicita a Administración que compruebe el resultado.')).catch(errorMessage);
         } else {
             errorMessage(error);
         }
@@ -503,6 +660,13 @@ function setupTerminal(root) {
             errorMessage(error);
         }
     });
+    for (const mode of queueModes) {
+        node('queue-' + mode).addEventListener('click', () => {
+            if (working || queueMode === mode) return;
+            queueMode = mode;
+            loadQueue(1).catch(errorMessage);
+        });
+    }
     node('tasks').addEventListener('click', (event) => {
         const button = event.target.closest('[data-task]');
         if (!button || working) return;
@@ -516,6 +680,146 @@ function setupTerminal(root) {
         const {task, step} = activeTask;
         if (action === 'acquire') send(task.id, 'asignacion', {version: task.version});
         else command(action, action === 'start_step' ? {step_id: step.id} : {});
+    });
+    const waveForm = node('wave-form');
+    const waveInputs = ['tote', 'location', 'order_reference'].map(name => waveForm.elements[name]);
+    for (const [index, input] of waveInputs.entries()) {
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            const next = waveInputs.slice(index + 1).find(field => !field.closest('label').hidden);
+            (next ?? waveForm.querySelector('button')).focus();
+        });
+    }
+    function waveCode(raw, field) {
+        const scan = confirmationInput(raw, decodeBarcode);
+        return (field === 'location' ? scan.observations?.location : null) ?? scan.code ?? '';
+    }
+    waveForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!activeTask || working || pending || waveForm.hidden) return;
+        const {task, assignment} = activeTask;
+        try {
+            const readings = Object.fromEntries(waveInputs.filter(input => !input.closest('label').hidden)
+                .map(input => [input.name, waveCode(input.value.trim(), input.name)]));
+            send(task.id, 'oleada', {version: task.version, assignment_id: assignment.id, ...readings});
+        } catch (error) {
+            notice(error.message);
+        }
+    });
+    root.addEventListener('pda:scan', event => {
+        if (!waveForm.hidden && !working && !pending) {
+            try {
+                const input = waveInputs.includes(document.activeElement) ? document.activeElement
+                    : waveInputs.find(field => !field.closest('label').hidden && !field.value);
+                if (!input) return;
+                input.value = waveCode(event.detail.raw, input.name);
+                const next = waveInputs.slice(waveInputs.indexOf(input) + 1).find(field => !field.closest('label').hidden);
+                (next ?? waveForm.querySelector('button')).focus();
+            } catch (error) {
+                notice(error.message);
+            }
+            return;
+        }
+
+        if (!node('picking').hidden && !working && !pending && document.activeElement?.dataset.pickingCode) {
+            document.activeElement.value = event.detail.raw;
+            advancePickingInput(document.activeElement);
+            return;
+        }
+        if (node('putaway').hidden) return;
+        try {
+            const scan = confirmationInput(event.detail.raw, decodeBarcode);
+            const unit = scan.observations?.logistic_unit;
+            if (unit) node('putaway-unit').value = unit;
+            else if (activeTask.step.putaway.held) node('putaway-location').value = scan.observations?.location ?? scan.code ?? '';
+        } catch (error) {
+            text('putaway-decision', error.message);
+        }
+    });
+    node('putaway-commit').addEventListener('click', () => {
+        if (working || pending || node('putaway').hidden) return;
+        const held = activeTask.step.putaway.held;
+        const unit = node('putaway-unit').value.trim();
+        const location = node('putaway-location').value.trim();
+        if (!unit || (held && !location)) {
+            text('putaway-decision', 'Lee la matrícula y, al confirmar, la ubicación física.');
+            return;
+        }
+        const putaway = {
+            unit, destination_id: held?.id ?? Number(node('putaway-destination').value),
+            serials: node('putaway-serials').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean),
+            ...(held ? {location} : {}),
+        };
+        command(held ? 'confirm_step' : 'start_step', {step_id: activeTask.step.id, putaway});
+    });
+    for (const action of ['pause', 'release']) {
+        node('putaway-' + action).addEventListener('click', () => {
+            const reason = node('putaway-reason').value.trim();
+            if (reason) command(action, {reason});
+            else node('putaway-reason').focus();
+        });
+    }
+    const pickingInputs = ['location', 'article', 'lot', 'unit'].map(name => node('picking-' + name));
+    function advancePickingInput(input) {
+        if (!input.value.trim()) return;
+        try {
+            const {observations} = confirmationInput(input.value.trim(), decodeBarcode);
+            const next = pickingInputs.slice(pickingInputs.indexOf(input) + 1)
+                .find(field => !field.closest('label').hidden && observations?.[field.dataset.pickingCode] == null);
+            (next ?? node(activeTask.step.picking.serials ? 'picking-serials' : 'picking-count')).focus();
+        } catch (error) {
+            text('picking-message', error.message);
+        }
+    }
+
+    for (const input of pickingInputs) {
+        input.addEventListener('keydown', event => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            advancePickingInput(input);
+        });
+    }
+    node('picking-count').addEventListener('input', pickingButtonText);
+    node('picking-count').addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.repeat) return;
+        event.preventDefault();
+        node('picking-confirm').click();
+    });
+    node('picking-pause').addEventListener('click', () => command('pause', {reason: 'Pausa de preparación'}));
+    node('picking-confirm').addEventListener('click', () => {
+        if (working || pending || node('picking').hidden) return;
+        const count = node('picking-count');
+        const quantity = count.valueAsNumber;
+        const shortage = node('picking-shortage').value.trim();
+        if (!Number.isInteger(quantity) || !count.checkValidity()
+            || (quantity < activeTask.step.picking.planned_units && !shortage)) {
+            text('picking-message', 'Indica la cantidad y el motivo de cualquier faltante.');
+            return;
+        }
+        try {
+            const observations = {};
+            if (activeTask.step.picking.booked) {
+                for (const input of quantity === 0 ? pickingInputs.slice(0, 1) : pickingInputs) {
+                    if (input.closest('label').hidden || !input.value.trim()) continue;
+                    const scan = confirmationInput(input.value.trim(), decodeBarcode);
+                    Object.assign(observations, scan.observations);
+                    const field = input.dataset.pickingCode;
+                    if (scan.code) observations[field] = scan.code;
+                }
+                const serials = node('picking-serials').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+                if (serials.length) observations.serials = serials;
+            }
+            if (activeTask.step.picking.booked && !observations.location) {
+                text('picking-message', 'Lee el código de ubicación.');
+                node('picking-location').focus();
+                return;
+            }
+            if (shortage) observations.shortage = shortage;
+            command('confirm_step', {step_id: activeTask.step.id, observations: {...observations, quantity_units: quantity}});
+        } catch (error) {
+            text('picking-message', error.message);
+        }
     });
     node('step-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -539,7 +843,7 @@ function setupTerminal(root) {
         event.preventDefault();
         command('incident', {reason: event.currentTarget.elements.reason.value.trim()});
     });
-    node('back').addEventListener('click', () => { if (!working) loadQueue(1, true).catch(errorMessage); });
+    node('back').addEventListener('click', () => { if (!working) loadQueue(currentPage, true, activeTask?.task.id).catch(errorMessage); });
     node('refresh').addEventListener('click', updateFromServer);
     node('refresh-task').addEventListener('click', updateFromServer);
     node('prev').addEventListener('click', () => loadQueue(currentPage - 1).catch(errorMessage));

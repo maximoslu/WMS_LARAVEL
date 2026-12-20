@@ -8,6 +8,18 @@ return [
 
     'google_booking_calendar_embed_url' => env('GOOGLE_BOOKING_CALENDAR_EMBED_URL'),
 
+    'putaway_laboratory' => env('WMS_PUTAWAY_LABORATORY', false),
+    'picking_laboratory' => env('WMS_PICKING_LABORATORY', false),
+    'picking_waves_laboratory' => env('WMS_PICKING_WAVES_LABORATORY', false),
+    'picking_replenishment_laboratory' => env('WMS_PICKING_REPLENISHMENT_LABORATORY', false),
+    'order_process_laboratory' => env('WMS_ORDER_PROCESS_LABORATORY', false),
+
+    'putaway_location_types' => ['estanteria', 'suelo', 'rack', 'floor', 'bulk'],
+
+    'client_portal_self_service_enabled' => (bool) env('WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED', false),
+
+    'client_billing_enabled' => env('WMS_CLIENT_BILLING_ENABLED', false),
+
     'pda_guided_receipts' => env('WMS_PDA_GUIDED_RECEIPTS', false),
 
     'stock_imports' => [
@@ -62,6 +74,26 @@ return [
                 'daily_operation_days',
                 'daily_operation_lines',
             ],
+        ],
+    ],
+
+    'buyer_portal_enabled' => (bool) env('WMS_BUYER_PORTAL_ENABLED', false),
+
+    'portal_extensions' => [
+        'billing' => [
+            'enabled_config' => 'wms.client_billing_enabled',
+            'label' => 'Facturación y estimador',
+            'route' => 'client-portal.billing.index',
+            'ability' => 'client-portal.billing',
+            'icon' => 'operations',
+        ],
+        'integrations' => [
+            'enabled' => (bool) env('WMS_PORTAL_INTEGRATIONS_ENABLED', false),
+            'requires_config' => 'integrations.lab_enabled',
+            'label' => 'Tiendas e integraciones',
+            'route' => 'client-portal.integrations.index',
+            'ability' => 'client-portal.integrations',
+            'icon' => 'clients',
         ],
     ],
 
@@ -324,6 +356,8 @@ return [
                     'status' => 'ready',
                     'active_patterns' => [
                         'stock.inventory.*',
+                        'stock.counts.*',
+                        'returns.*',
                     ],
                 ],
                 [
@@ -464,6 +498,18 @@ return [
             'minimum_role' => 'cliente',
             'children' => [
                 [
+                    'key' => 'preliquidacion-logistica',
+                    'route' => 'logistics-billing.index',
+                    'path' => '/operaciones-diarias/preliquidacion',
+                    'title' => 'Preliquidación logística',
+                    'icon' => 'operations',
+                    'summary' => 'Tarifas y actividad mensual revisada por cliente.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Administración',
+                    'status' => 'ready',
+                    'active_patterns' => ['logistics-billing.*'],
+                ],
+                [
                     'key' => 'operaciones-diarias',
                     'route' => 'daily-operations.index',
                     'path' => '/operaciones-diarias',
@@ -477,6 +523,26 @@ return [
                     'active_patterns' => [
                         'daily-operations.*',
                     ],
+                ],
+            ],
+        ],
+        [
+            'key' => 'executive',
+            'title' => 'Dirección',
+            'summary' => 'Seguimiento operativo y económico.',
+            'minimum_role' => 'administracion',
+            'children' => [
+                [
+                    'key' => 'executive-dashboard',
+                    'route' => 'executive.index',
+                    'path' => '/direccion/indicadores',
+                    'title' => 'Cuadro de mando',
+                    'icon' => 'operations',
+                    'summary' => 'Actividad, facturación y evolución de existencias.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Dirección',
+                    'status' => 'ready',
+                    'active_patterns' => ['executive.*'],
                 ],
             ],
         ],

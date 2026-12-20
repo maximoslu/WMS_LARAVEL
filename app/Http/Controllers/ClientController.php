@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Http\Requests\StoreClientDispatchEmailRecipientRequest;
 use App\Http\Requests\StoreClientPreparationEmailRecipientRequest;
 use App\Http\Requests\StoreClientReceiptEmailRecipientRequest;
@@ -15,11 +16,16 @@ use App\Models\ClientReceiptEmailRecipient;
 use App\Models\ClientStockAlertEmailRecipient;
 use App\Models\Role;
 use App\Services\Audit\AuditLogService;
+use App\Services\Logistics\ClientLogisticsProfile;
+use App\Services\Stock\OrderProcesses;
+use App\Services\Stock\PickingWaves;
+use App\Services\Stock\PutawayPilot;
 use App\Support\OperationalTable;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -61,13 +67,13 @@ class ClientController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, ClientLogisticsProfile $logistics): View
     {
+        $client = new Client(['active' => true, 'delivery_country' => 'Espana']);
+
         return view('clients.create', [
-            'client' => new Client([
-                'active' => true,
-                'delivery_country' => 'Espana',
-            ]),
+            'client' => $client,
+            'logisticsCapabilities' => $this->logisticsCapabilities($client, $logistics),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -81,7 +87,7 @@ class ClientController extends Controller
                 defaultStockTotalVisibility: true,
                 defaultSendOrderPreparationPdf: false,
                 defaultAllowOrderLineRequiredUnits: false,
-            ));
+            ) + $this->preparation($request->validated(), new Client));
             $audit->record(
                 event: 'client_created',
                 module: 'clients',
@@ -98,10 +104,13 @@ class ClientController extends Controller
             ->with('status', 'Cliente creado correctamente.');
     }
 
-    public function edit(Request $request, Client $client): View
+    public function edit(Request $request, Client $client, ClientLogisticsProfile $logistics): View
     {
+        abort_if($request->user()->client_id !== null && (int) $request->user()->client_id !== $client->id, 403);
+
         return view('clients.edit', [
             'client' => $client,
+            'logisticsCapabilities' => $this->logisticsCapabilities($client, $logistics),
             'receiptEmailRecipients' => $client->receiptEmailRecipients()->orderBy('email')->get(),
             'dispatchEmailRecipients' => $client->dispatchEmailRecipients()->orderBy('email')->get(),
             'preparationEmailRecipients' => $client->preparationEmailRecipients()->orderBy('email')->get(),
@@ -243,15 +252,16 @@ class ClientController extends Controller
 
     public function update(UpdateClientRequest $request, Client $client, AuditLogService $audit): RedirectResponse
     {
-        $old = $client->toArray();
-        DB::transaction(function () use ($request, $client, $audit, $old): void {
+        DB::transaction(function () use ($request, $client, $audit): void {
+            $client = Client::query()->lockForUpdate()->findOrFail($client->id);
+            $old = $client->toArray();
             $client->update($this->payload(
                 $request->validated(),
                 defaultStorageOccupancyVisibility: false,
                 defaultStockTotalVisibility: false,
                 defaultSendOrderPreparationPdf: false,
                 defaultAllowOrderLineRequiredUnits: false,
-            ));
+            ) + $this->preparation($request->validated(), $client));
             $audit->record(event: 'client_updated', module: 'clients', description: 'Cliente actualizado.', auditable: $client, user: $request->user(), clientId: $client->id, oldValues: $old, newValues: $client->fresh()->toArray());
         });
 
@@ -273,6 +283,38 @@ class ClientController extends Controller
             ->with('status', $client->active
                 ? 'Cliente activado correctamente.'
                 : 'Cliente desactivado correctamente.');
+    }
+
+    private function logisticsCapabilities(Client $client, ClientLogisticsProfile $logistics): array
+    {
+        return $logistics->resolve($client)['capabilities'] + [
+            'putaway' => app(PutawayPilot::class)->enabled(),
+            'waves_available' => PickingWaves::enabled(),
+            'order_processes' => OrderProcesses::enabled(),
+        ];
+    }
+
+    private function preparation(array $validated, Client $client): array
+    {
+        $mode = $validated['merchandise_management_mode'] ?? $client->merchandise_management_mode?->value;
+        $submitted = $validated['logistics_preparation'] ?? null;
+        $rule = $submitted['rule'] ?? $client->logistics_preparation['rule'] ?? 'legacy';
+        if ($mode === MerchandiseManagementMode::Units->value && in_array($rule, ['whole_pallets', 'round_up', 'round_down'], true)) {
+            throw ValidationException::withMessages(['logistics_preparation.rule' => 'Una regla de palés no es compatible con un cliente exclusivamente por unidades.']);
+        }
+        if ($submitted === null) {
+            return [];
+        }
+
+        if (in_array($rule, ['whole_pallets', 'round_up', 'round_down'], true) && $submitted['allow_fractioning']) {
+            throw ValidationException::withMessages(['logistics_preparation.allow_fractioning' => 'Los palés completos no permiten fraccionamiento.']);
+        }
+
+        return ['logistics_preparation' => $rule === 'legacy' ? null : [
+            'rule' => $rule,
+            'allow_fractioning' => (bool) $submitted['allow_fractioning'],
+            'max_difference_units' => (int) ($submitted['max_difference_units'] ?? 0),
+        ]];
     }
 
     /**

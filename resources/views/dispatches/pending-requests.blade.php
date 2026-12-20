@@ -1,9 +1,12 @@
-﻿@extends('layouts.dashboard')
+@extends('layouts.dashboard')
 
 @section('title', 'Pedidos pendientes | MAXIMO WMS')
 @section('topbar_title', 'Pedidos pendientes')
 
 @section('content')
+    @if (\App\Services\Stock\GuidedPicking::enabled())
+        <p><a class="button-secondary" href="{{ route('picking.index') }}">Preparación guiada</a></p>
+    @endif
     @php
         $breadcrumbs = [
 

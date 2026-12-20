@@ -61,6 +61,39 @@ class StockOverviewTest extends TestCase
             ->assertDontSee('Codigo pallet');
     }
 
+    public function test_stock_page_size_does_not_repeat_role_queries_for_each_row(): void
+    {
+        [$client] = $this->seedBaseData();
+        $item = Item::factory()->for($client)->create();
+        StockPallet::factory()->for($item)->count(27)->create();
+        $operator = $this->makeUserWithRole(Role::ALMACEN);
+        $admin = $this->makeUserWithRole(Role::ADMINISTRACION);
+
+        DB::enableQueryLog();
+        $countRoleQueries = static function (): int {
+            return collect(DB::getQueryLog())->filter(
+                fn (array $entry): bool => (bool) preg_match('/select ["`]level["`] from ["`]roles["`]/i', $entry['query']),
+            )->count();
+        };
+
+        try {
+            $this->actingAs($operator)->get(route('stock.index', ['per_page' => 25]))
+                ->assertOk()->assertSeeText('Sacar etiqueta')->assertDontSeeText('Planificar capacidad');
+            $roleQueries = $countRoleQueries();
+            $this->assertGreaterThan(0, $roleQueries);
+
+            DB::flushQueryLog();
+            $this->get(route('stock.index', ['per_page' => 50]))
+                ->assertOk()->assertSeeText('Sacar etiqueta')->assertDontSeeText('Planificar capacidad');
+            $this->assertSame($roleQueries, $countRoleQueries());
+
+            $this->actingAs($admin)->get(route('stock.index', ['per_page' => 50]))
+                ->assertOk()->assertSeeText('Planificar capacidad');
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+
     public function test_stock_index_renders_expected_breadcrumb_segments_without_mojibake(): void
     {
         [$client] = $this->seedBaseData();

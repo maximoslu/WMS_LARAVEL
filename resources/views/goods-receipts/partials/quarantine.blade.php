@@ -10,6 +10,7 @@
                     \App\Models\ReceiptQuarantineCase::HELD => 'Retenida',
                     \App\Models\ReceiptQuarantineCase::RELEASED => 'Liberada',
                     \App\Models\ReceiptQuarantineCase::CANCELLED => 'Cancelada',
+                    \App\Models\ReceiptQuarantineCase::REJECTED => 'Rechazada y retirada',
                 };
             @endphp
             <article class="warehouse-prep-line">
@@ -18,6 +19,8 @@
                 <a class="button-secondary compact-button" href="{{ route('goods-receipts.quarantine.evidence', [$receipt, $case]) }}">Descargar evidencia privada</a>
                 @if ($case->status === \App\Models\ReceiptQuarantineCase::RELEASED)
                     <p>{{ $case->release_reason }} · {{ $case->releaser?->name }} · {{ $case->released_at?->format('d/m/Y H:i') }}</p>
+                @elseif ($case->status === \App\Models\ReceiptQuarantineCase::HELD && $receipt->returnLine)
+                    <a class="button-secondary" href="{{ route('returns.show', $receipt->returnLine->return_case_id) }}">Resolver en el expediente de devolución</a>
                 @elseif ($case->status === \App\Models\ReceiptQuarantineCase::HELD && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
                     <form method="POST" action="{{ route('goods-receipts.quarantine.release', [$receipt, $case]) }}">
                         @csrf

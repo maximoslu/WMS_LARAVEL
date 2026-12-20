@@ -32,6 +32,42 @@ class PdaTerminalTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_the_exception_queue_is_read_only_and_respects_the_terminal_scope_and_priority(): void
+    {
+        [$client, , $scope, $admin, $operator, $login] = $this->terminalFixture();
+        $makeTask = fn (array $attributes) => OperationalTask::query()->create($attributes + $scope + [
+            'assignee_id' => $operator->id, 'created_by' => $admin->id,
+            'kind' => 'preparacion', 'source_type' => 'dispatch', 'source_id' => 1,
+            'occurrence' => (string) Str::uuid(), 'creation_key' => (string) Str::uuid(),
+            'priority' => OperationalTask::PRIORITIES['normal'], 'status' => OperationalTask::INCIDENT, 'version' => 1,
+        ]);
+        $incident = $makeTask([]);
+        $expiredLease = [
+            'assignment_id' => (string) Str::uuid(), 'assignment_session_hash' => hash('sha256', 'pda-expired-test'),
+            'assignment_expires_at' => now()->subMinute(),
+        ];
+        $expired = $makeTask(['status' => OperationalTask::IN_PROGRESS, 'priority' => OperationalTask::PRIORITIES['urgent']] + $expiredLease);
+        $makeTask(['status' => OperationalTask::CLOSED] + $expiredLease);
+        $makeTask(['status' => OperationalTask::IN_PROGRESS]);
+        $makeTask(['status' => OperationalTask::PENDING, 'assignee_id' => null]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create();
+        $foreign = $makeTask(['warehouse_id' => $otherWarehouse->id]);
+        $makeTask(['client_id' => Client::factory()->create()->id]);
+        $makeTask(['assignee_id' => $admin->id]);
+        $login();
+
+        $this->get(route('pda.terminal'))->assertOk()->assertSee('data-pda-queue-exceptions', false);
+        $this->getJson(route('pda.tasks.index', ['queue' => 'exceptions', 'warehouse_id' => $otherWarehouse->id]))
+            ->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $expired->id)->assertJsonPath('data.0.assignment_expired', 1)
+            ->assertJsonPath('data.1.id', $incident->id)->assertJsonPath('data.1.status', OperationalTask::INCIDENT);
+        $this->getJson(route('pda.tasks.index'))->assertOk()->assertJsonCount(4, 'data');
+        $this->getJson(route('pda.tasks.show', $foreign))->assertNotFound();
+        $this->assertSame(1, $expired->fresh()->version);
+        $this->assertDatabaseCount('operational_task_events', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_terminal_reconnects_confirms_and_reports_incidents_without_duplicating_stock(): void
     {
         [$client, $warehouse, $scope, $admin, $operator, $login] = $this->terminalFixture();

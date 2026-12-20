@@ -3,23 +3,27 @@
 namespace App\Services\GoodsDispatches;
 
 use App\Models\GoodsDispatch;
-use App\Support\WmsLineType;
 use App\Models\GoodsDispatchLine;
+use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
+use App\Models\ReturnLine;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\Deca\DispatchDecaService;
+use App\Services\Integrations\IntegrationEvents;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\OrderProcesses;
 use App\Services\Stock\StockReservations;
 use App\Services\Stock\StockRotation;
 use App\Services\Stock\StockSerials;
 use App\Support\TransportMode;
 use App\Support\VehicleType;
+use App\Support\WmsLineType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -74,6 +78,10 @@ class GoodsDispatchWorkflowService
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if (GuidedPickingRun::query()->where('goods_dispatch_id', $dispatch->id)->exists()) {
+                throw ValidationException::withMessages(['dispatch' => 'La carga viene de un comprobante de picking. Concilia la preparación antes de editar el albarán.']);
+            }
+            app(DispatchManifestWorkflow::class)->guardPreparationChange($dispatch);
             app(StockRotation::class)->lockForConfirmation($dispatch, $linePayload);
             $batchIds = collect($linePayload)->flatMap(fn (array $line) => [
                 $line['stock_pallet_id'] ?? null, ...array_column($line['allocations'] ?? [], 'stock_pallet_id'),
@@ -300,6 +308,17 @@ class GoodsDispatchWorkflowService
 
     private function reverseAppliedDispatchStock(GoodsDispatch $dispatch, User $user, string $correlationId): void
     {
+        $returned = ReturnLine::query()->whereNotNull('goods_receipt_id')
+            ->whereIn('inventory_movement_id', InventoryMovement::query()->select('id')
+                ->where('source_type', $dispatch->getMorphClass())->where('source_id', $dispatch->id)
+                ->where('movement_type', InventoryMovement::DISPATCH))
+            ->lockForUpdate()->first(['id']);
+        if ($returned) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Hay devoluciones contabilizadas de esta expedición. Concilia los expedientes antes de rectificar el albarán.',
+            ]);
+        }
+
         $movements = InventoryMovement::query()
             ->where('source_type', $dispatch->getMorphClass())
             ->where('source_id', $dispatch->id)
@@ -405,11 +424,12 @@ class GoodsDispatchWorkflowService
         User $user,
         ?string $completionMode = null,
         ?string $remainderCloseReason = null,
+        ?int $manifestId = null,
     ): ?string {
         $correlationId = $this->audit->correlationId();
         $issuedDocument = null;
         try {
-            $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $correlationId, &$issuedDocument): array {
+            $result = DB::transaction(function () use ($dispatch, $newStatus, $user, $completionMode, $remainderCloseReason, $manifestId, $correlationId, &$issuedDocument): array {
                 $this->lockOrder($dispatch);
                 app(StockRotation::class)->lockClient($dispatch);
                 $lockedDispatch = GoodsDispatch::query()
@@ -434,8 +454,13 @@ class GoodsDispatchWorkflowService
                 }
 
                 if ($lockedDispatch->sent_at === null && in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
+                    app(DispatchManifestWorkflow::class)->guardDeparture($lockedDispatch, $manifestId);
+                    app(OrderProcesses::class)->guardDeparture($lockedDispatch);
                     VehicleType::requireForClient($lockedDispatch->client, $lockedDispatch->vehicle_type);
                     TransportMode::requireComplete($lockedDispatch);
+                }
+                if ($newStatus === GoodsDispatch::STATUS_CANCELLED) {
+                    app(DispatchManifestWorkflow::class)->guardPreparationChange($lockedDispatch);
                 }
 
                 $previousDispatchStatus = $lockedDispatch->status;
@@ -483,6 +508,8 @@ class GoodsDispatchWorkflowService
                     correlationId: $correlationId,
                     severity: in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true) ? 'important' : 'info',
                 );
+
+                app(IntegrationEvents::class)->recordShipmentChange($lockedDispatch);
 
                 $merchandiseRequest = $lockedDispatch->merchandiseRequest;
 

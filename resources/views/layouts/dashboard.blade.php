@@ -8,6 +8,7 @@
         <link rel="icon" type="image/png" href="{{ asset('brand/maximo-icon.png') }}">
         <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/css/u01.css'])
+        @stack('head')
     </head>
     <body
         class="brand-body app-shell-body u01-shell"
@@ -18,7 +19,7 @@
         @php($userName = $user->name)
         @php($roleName = $user->role?->name ?? 'Sin rol asignado')
         @php($userAvatarUrl = $user->avatar_url)
-        @php($navigationSections = $navigationSections ?? [])
+        @php($navigationSections = $user->portal_permissions === null ? ($navigationSections ?? (request()->routeIs('client-portal.*', 'portal-admin.*') ? \App\Support\WmsNavigation::sectionsForUser($user) : [])) : [])
         @php($unreadNotificationsCount = $layoutUnreadNotificationsCount ?? 0)
         @php($topbarTitle = $__env->yieldContent('topbar_title', trim(explode('|', $__env->yieldContent('title', 'MAXIMO WMS'))[0])))
         @php($userInitials = collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn (string $chunk) => strtoupper(substr($chunk, 0, 1)))->implode(''))
@@ -69,6 +70,18 @@
                     <a href="{{ route('dashboard') }}" class="ops-nav-link u01-home{{ request()->routeIs('dashboard') ? ' is-active' : '' }}" @if(request()->routeIs('dashboard')) aria-current="page" @endif>
                         <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
                     </a>
+
+                    @if (\App\Http\Middleware\TrainingLabEnabled::enabled() && $user->active)
+                        <a href="{{ route('training.index') }}" class="ops-nav-link{{ request()->routeIs('training.*') ? ' is-active' : '' }}" @if(request()->routeIs('training.*')) aria-current="page" @endif>
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Formación</strong></span>
+                        </a>
+                    @endif
+
+                    @if (\App\Http\Middleware\IntegrationLabEnabled::enabled() && $user->active && collect($navigationSections)->pluck('children')->collapse()->contains('key', 'usuarios'))
+                        <a href="{{ route('integration-admin.index') }}" class="ops-nav-link{{ request()->routeIs('integration-admin.*') ? ' is-active' : '' }}" @if(request()->routeIs('integration-admin.*')) aria-current="page" @endif>
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Integraciones</strong></span>
+                        </a>
+                    @endif
                     @foreach ($navigationSections as $section)
                         @php($sectionActive = collect($section['children'])->contains(fn (array $child) => request()->routeIs(...($child['active_patterns'] ?? [$child['route']]))))
 

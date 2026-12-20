@@ -303,6 +303,55 @@ class ShiftBoardTest extends TestCase
         $this->assertSame((string) $this->client->id, $urlFilters['client_id']);
         $this->assertSame('assigned', $urlFilters['state']);
         $this->assertSame('2', $urlFilters[$tasks->getPageName()]);
+
+        $task = $both->viewData('tasks')->items()[0];
+        $context = $filters + ['page' => 2, 'workload_page' => 2];
+        $both->assertSee(route('shift-board.assignment', ['task' => $task['id'], 'board' => $context]));
+        $this->get(route('shift-board.assignment', ['task' => $task['id'], 'board' => $context]))
+            ->assertOk()->assertSee(route('shift-board.index', $context).'#tareas');
+    }
+
+    public function test_the_warehouse_inbox_filters_native_exceptions_and_preserves_return_context(): void
+    {
+        $operator = $this->operator();
+        $free = $this->task(['priority' => 1]);
+        $incident = $this->task(['status' => OperationalTask::INCIDENT, 'priority' => 2]);
+        $expired = $this->task(['assignee_id' => $operator->id, 'status' => OperationalTask::IN_PROGRESS, 'priority' => 1] + $this->lease(-1));
+        $this->task(['assignee_id' => $operator->id, 'status' => OperationalTask::CLOSED] + $this->lease(-1));
+        $this->task(['assignee_id' => $operator->id, 'status' => OperationalTask::IN_PROGRESS] + $this->lease(300));
+        $warehouse = Warehouse::factory()->for($this->client)->create(['name' => 'Nave de prueba secundaria']);
+        $this->scope($this->admin, $this->client, $warehouse);
+        $other = $this->task(['warehouse_id' => $warehouse->id, 'status' => OperationalTask::INCIDENT]);
+        $hidden = $this->task(['warehouse_id' => Warehouse::factory()->for($this->client)->create()->id, 'status' => OperationalTask::INCIDENT]);
+        $this->event($incident, 'incident', 'Pasillo temporalmente cerrado');
+        $this->actingAs($this->admin);
+
+        $filters = ['warehouse_id' => $this->warehouse->id, 'queue' => 'exceptions'];
+        $exceptions = $this->board($filters)->assertSee('Pasillo temporalmente cerrado');
+        $this->assertSame([$expired->id, $incident->id], array_column($exceptions->viewData('tasks')->items(), 'id'));
+        $this->assertSame([$other->id], array_column($this->board(['warehouse_id' => $warehouse->id, 'queue' => 'exceptions'])
+            ->viewData('tasks')->items(), 'id'));
+        $this->get(route('shift-board.assignment', ['task' => $hidden->id, 'board' => $filters]))->assertNotFound();
+
+        $open = ['warehouse_id' => $this->warehouse->id, 'queue' => 'open'];
+        $board = $this->board($open)->assertSee('Tareas pendientes de cierre');
+        $this->assertSame(4, $board->viewData('tasks')->total());
+        $this->assertDatabaseCount('operational_task_events', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $return = route('shift-board.index', $open).'#tareas';
+        $detail = route('shift-board.assignment', ['task' => $free->id, 'board' => $open]);
+        $post = route('shift-board.assign', ['task' => $free->id, 'board' => $open]);
+        $board->assertSee($detail);
+        $this->get($detail)->assertOk()->assertSee($post)->assertSee($return);
+        $this->get(route('shift-board.assignment', ['task' => $free->id, 'board' => 'https://example.test/']))
+            ->assertOk()->assertViewHas('returnUrl', route('shift-board.index'));
+
+        $this->post($post, $this->assignmentPayload($operator, ['version' => 2]))
+            ->assertRedirect($detail)->assertSessionHasErrors('assignment');
+        $this->post($post, $this->assignmentPayload($operator))->assertRedirect($return);
+        $this->assertSame($operator->id, $free->fresh()->assignee_id);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     public function test_assignment_post_requires_a_csrf_token(): void

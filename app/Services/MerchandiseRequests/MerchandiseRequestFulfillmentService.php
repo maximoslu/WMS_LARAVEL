@@ -47,7 +47,7 @@ class MerchandiseRequestFulfillmentService
             ->groupBy('source_request_line_id');
 
         $lineSummaries = $request->lines->map(function (MerchandiseRequestLine $line) use ($servedLinesByRequestLine, $currentLinesByRequestLine): array {
-            $targetUnits = $line->requiredUnits() ?? $line->requestedUnitsTotal();
+            $targetUnits = $line->fulfillmentTargetUnits();
             $servedLines = $servedLinesByRequestLine->get($line->id, collect());
             $servedUnits = (int) $servedLines
                 ->sum(fn (GoodsDispatchLine $dispatchLine): int => $dispatchLine->loadedUnitsTotal());

@@ -86,7 +86,7 @@ class InboundNoticesTest extends TestCase
     {
         [$client, $warehouse, $item, $admin] = $this->scope();
         [$foreign, $foreignWarehouse, $foreignItem, $foreignAdmin] = $this->scope();
-        $outside = Warehouse::factory()->for($client)->create();
+        $outside = Warehouse::factory()->for($client)->create(['code' => 'AVISO-OTRA']);
         $otherAdmin = $this->actor(Role::ADMINISTRACION, $client, $outside);
         $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
         $portal = User::factory()->for($client)->create(['role_id' => Role::query()->where('slug', Role::CLIENTE)->valueOrFail('id')]);

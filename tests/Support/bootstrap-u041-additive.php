@@ -18,7 +18,15 @@ if (getenv('APP_ENV') !== 'testing' || getenv('DB_URL') || getenv('DB_SOCKET') |
         || (getenv('DB_PORT') === '33327' && $database === 'wms_u045_h1')
         || (getenv('DB_PORT') === '33328' && in_array($database, ['wms_u051_h1', 'wms_u051_h1_regression'], true))
         || (getenv('DB_PORT') === '33452' && in_array($database, ['wms_u052_h2', 'wms_u052_h2_race'], true))
+        || (getenv('DB_PORT') === '33455' && in_array($database, ['wms_u055_h2', 'wms_u055_h2_focus', 'wms_u055_h2_race'], true))
         || (getenv('DB_PORT') === '33553' && in_array($database, ['wms_u053_h4', 'wms_u053_h4_final'], true))
+        || (getenv('DB_PORT') === '33563' && $database === 'wms_quarantine_h4')
+        || (getenv('DB_PORT') === '33678' && $database === 'wms_joint_tests_h3')
+        || (getenv('DB_PORT') === '33688' && in_array($database, ['wms_joint2_tests', 'wms_joint2_pick'], true))
+        || (getenv('DB_PORT') === '33708' && in_array($database, ['wms_joint3_tests', 'wms_joint3_focus'], true))
+        || (getenv('DB_PORT') === '33709' && in_array($database, ['wms_joint4_tests', 'wms_joint4_focus'], true))
+        || (getenv('DB_PORT') === '33710' && in_array($database, ['wms_joint5_tests', 'wms_joint5_focus'], true))
+        || (getenv('DB_PORT') === '33655' && in_array($database, ['wms_u05i_h2', 'wms_u05i_h2_race', 'wms_u05i_h2_additive'], true))
     ))
 )) {
     throw new RuntimeException('Este bootstrap exige una base desechable de U04 y sin DB_URL.');

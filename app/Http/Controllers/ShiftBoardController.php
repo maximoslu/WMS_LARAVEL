@@ -7,10 +7,12 @@ use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\ShiftBoard\ShiftBoard;
 use App\Services\ShiftBoard\ShiftBoardAssignments;
+use App\Services\Stock\PutawayPilot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -18,29 +20,27 @@ final class ShiftBoardController extends Controller
 {
     public function __construct(private readonly TaskAccess $access) {}
 
-    public function __invoke(Request $request, ShiftBoard $board): Response
+    public function __invoke(Request $request, ShiftBoard $board, PutawayPilot $putawayPilot): Response
     {
         $actor = $this->actor($request);
-        $filters = $request->validate([
-            'client_id' => ['nullable', 'integer', 'min:1'],
-            'warehouse_id' => ['nullable', 'integer', 'min:1'],
-            'assignee_id' => ['nullable', 'integer', 'min:1'],
-            'state' => ['nullable', Rule::in(array_keys(ShiftBoard::STATES))],
-            'priority' => ['nullable', Rule::in(array_keys(ShiftBoard::PRIORITIES))],
-            'assignment' => ['nullable', Rule::in(array_keys(ShiftBoard::ASSIGNMENTS))],
-        ]);
+        $filters = $request->validate($this->filterRules());
 
         return response()->view('shift-board.index', [
             ...$board->read($actor, array_filter($filters, fn ($value) => $value !== null && $value !== '')),
+            'putawayPilot' => $putawayPilot->enabled() && ! $request->attributes->getBoolean('shift_board_demo'),
             'demo' => $request->attributes->getBoolean('shift_board_demo'),
         ])->header('Cache-Control', 'private, no-store');
     }
 
     public function assignment(Request $request, int $task, ShiftBoardAssignments $assignments): Response
     {
+        $return = $this->boardContext($request);
+
         return response()->view('shift-board.assignment', [
             ...$assignments->context($this->actor($request), $task),
             'demo' => $request->attributes->getBoolean('shift_board_demo'),
+            'returnUrl' => $this->boardUrl($return),
+            'assignmentContext' => $return === [] ? [] : ['board' => $return],
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -55,6 +55,7 @@ final class ShiftBoardController extends Controller
             'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,reassign'],
         ]);
 
+        $return = $this->boardContext($request);
         try {
             $receipt = $assignments->execute($actor, $task, $command);
         } catch (HttpException $exception) {
@@ -62,7 +63,7 @@ final class ShiftBoardController extends Controller
                 throw $exception;
             }
 
-            return redirect()->route('shift-board.assignment', $task)
+            return redirect()->route('shift-board.assignment', ['task' => $task] + ($return === [] ? [] : ['board' => $return]))
                 ->withErrors(['assignment' => $exception->getMessage()])->withInput();
         }
 
@@ -70,8 +71,41 @@ final class ShiftBoardController extends Controller
             return response()->json($receipt)->header('Cache-Control', 'private, no-store');
         }
 
-        return redirect()->route('shift-board.index')
+        return redirect()->to($this->boardUrl($return))
             ->with('shift_board_status', 'Responsable actualizado en la tarea #'.$receipt['task_id'].'.');
+    }
+
+    private function filterRules(): array
+    {
+        return [
+            'client_id' => ['nullable', 'integer', 'min:1'],
+            'warehouse_id' => ['nullable', 'integer', 'min:1'],
+            'assignee_id' => ['nullable', 'integer', 'min:1'],
+            'state' => ['nullable', Rule::in(array_keys(ShiftBoard::STATES))],
+            'priority' => ['nullable', Rule::in(array_keys(ShiftBoard::PRIORITIES))],
+            'assignment' => ['nullable', Rule::in(array_keys(ShiftBoard::ASSIGNMENTS))],
+            'queue' => ['nullable', Rule::in(array_keys(ShiftBoard::QUEUES))],
+        ];
+    }
+
+    private function boardContext(Request $request): array
+    {
+        $return = $request->query('board');
+        if (! is_array($return)) {
+            return [];
+        }
+
+        $validator = Validator::make($return, $this->filterRules() + [
+            'page' => ['integer', 'min:1'],
+            'workload_page' => ['integer', 'min:1'],
+        ]);
+
+        return $validator->fails() ? [] : array_filter($validator->validated());
+    }
+
+    private function boardUrl(array $return): string
+    {
+        return route('shift-board.index', $return).($return === [] ? '' : '#tareas');
     }
 
     private function actor(Request $request): User

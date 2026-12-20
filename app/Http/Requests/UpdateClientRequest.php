@@ -13,7 +13,15 @@ class UpdateClientRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole(Role::ADMINISTRACION) ?? false;
+        $actor = $this->user();
+
+        return $actor?->canAccessRole(Role::ADMINISTRACION)
+            && ($actor->client_id === null || (int) $actor->client_id === $this->route('client')->id);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->mergeIfMissing(['code' => $this->input('client_code')]);
     }
 
     public function rules(): array
@@ -22,6 +30,7 @@ class UpdateClientRequest extends FormRequest
         $client = $this->route('client');
 
         return [
+            ...ClientPreparationRules::fields(),
             'merchandise_management_mode' => ['sometimes', 'required', Rule::enum(MerchandiseManagementMode::class)],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:60', Rule::unique('clients', 'code')->ignore($client)],

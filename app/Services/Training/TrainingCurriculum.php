@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Services\Training;
+
+use App\Enums\MerchandiseManagementMode;
+use App\Models\Role;
+use App\Models\TrainingWorkspace;
+use App\Models\User;
+use App\Services\Stock\PackingStation;
+use Illuminate\Support\Facades\Route;
+
+final class TrainingCurriculum
+{
+    public const VERSION = 1;
+
+    public const MODULES = [
+        'recepcion' => 'Recepción', 'ubicacion' => 'Ubicación', 'picking' => 'Picking',
+        'packing' => 'Packing', 'expedicion' => 'Expedición',
+    ];
+
+    private const MODULE_ROUTES = [
+        'recepcion' => 'goods-receipts.index',
+        'ubicacion' => 'stock.index',
+        'picking' => 'merchandise-requests.index',
+        'packing' => 'packing.index',
+        'expedicion' => 'dispatches.index',
+    ];
+
+    public function __construct(private readonly PackingStation $packing) {}
+
+    public function availableModules(): array
+    {
+        return array_filter(self::MODULES, fn (string $key): bool => Route::has(self::MODULE_ROUTES[$key]), ARRAY_FILTER_USE_KEY);
+    }
+
+    /** @return list<MerchandiseManagementMode> */
+    public function modes(TrainingWorkspace $workspace): array
+    {
+        $default = $workspace->client->merchandiseManagementModeForSku('');
+        $modes = [$default->value => $default];
+        $items = $workspace->client->items()->where('active', true);
+        if (blank($workspace->client->unit_managed_sku_prefix)) {
+            $items->whereNotNull('merchandise_management_mode');
+        }
+
+        foreach ($items->lazyById() as $item) {
+            $item->setRelation('client', $workspace->client);
+            $effective = $item->effectiveMerchandiseManagementMode();
+            $modes[$effective->value] = $effective;
+            if (isset($modes[MerchandiseManagementMode::UnitsAndPallets->value]) || count($modes) > 1) {
+                break;
+            }
+        }
+
+        return array_values($modes);
+    }
+
+    public function allowsMode(TrainingWorkspace $workspace, MerchandiseManagementMode $mode): bool
+    {
+        $modes = $this->modes($workspace);
+
+        return in_array($mode, $modes, true) || in_array(MerchandiseManagementMode::UnitsAndPallets, $modes, true);
+    }
+
+    public function lessons(TrainingWorkspace $workspace, User $learner): array
+    {
+        if ($learner->hasRole(Role::CLIENTE)) {
+            return ['cliente' => $this->clientLesson()];
+        }
+
+        $enabled = $this->effectiveModules($workspace);
+        $modes = $this->modes($workspace);
+        $pallets = in_array(MerchandiseManagementMode::Pallets, $modes, true) || in_array(MerchandiseManagementMode::UnitsAndPallets, $modes, true);
+        $units = in_array(MerchandiseManagementMode::Units, $modes, true) || in_array(MerchandiseManagementMode::UnitsAndPallets, $modes, true);
+
+        return array_filter($this->warehouseLessons(), fn (array $lesson): bool => in_array($lesson['module'], $enabled, true)
+            && ($lesson['mode'] === null || ($lesson['mode'] === 'pallets' && $pallets) || ($lesson['mode'] === 'units' && $units)));
+    }
+
+    public function effectiveModules(TrainingWorkspace $workspace): array
+    {
+        $enabled = array_values(array_intersect($workspace->modules, array_keys($this->availableModules())));
+        $profile = in_array('packing', $enabled, true) ? $this->packing->profile($workspace->client_id, $workspace->warehouse_id) : null;
+
+        return $profile?->enabled ? $enabled : array_values(array_diff($enabled, ['packing']));
+    }
+
+    public function guides(User $learner): array
+    {
+        if ($learner->hasRole(Role::CLIENTE)) {
+            return ['cliente' => $this->clientLesson()['steps']];
+        }
+
+        $guides = [
+            'almacen' => ['Confirma el cliente y la nave antes de iniciar la tarea.', 'Contrasta la etiqueta y la cantidad con el documento. Detén la operación si hay diferencias.', 'Revisa el comprobante y comunica el faltante antes de continuar.'],
+            'conductor' => self::driverGuide(),
+        ];
+        if ($learner->canAccessRole(Role::ADMINISTRACION)) {
+            $guides['oficina'] = ['Verifica los permisos por cliente y nave antes de asignar formación.', 'Prueba en el asistente el catálogo, los códigos y el saldo inicial ficticio.', 'Revisa incidencias y competencias por actividad. Usa los objetivos para acordar mejoras con el equipo.'];
+        }
+
+        return $guides;
+    }
+
+    public static function driverGuide(): array
+    {
+        return ['Confirma el vehículo y el destino comunicados en el manifiesto.', 'Verifica los bultos del vehículo. Comunica cualquier bulto ajeno, precinto roto o diferencia antes de firmar.', 'Tras la entrega, registra el acuse o la incidencia por el canal asignado.'];
+    }
+
+    private function warehouseLessons(): array
+    {
+        return [
+            'recepcion' => $this->lesson('Recepción y mercancía retenida', 'recepcion', null,
+                ['Abre el aviso del cliente de la práctica y coteja documento, referencia y lote.', 'Cuenta lo recibido y separa la parte dañada. Registra el motivo y la evidencia antes de cerrar.', 'Comprueba que la parte retenida queda identificada y que su disponibilidad es cero.'],
+                'Llegan cinco piezas dañadas junto a mercancía conforme. ¿Qué registras?',
+                ['hold' => 'Las identifico y registro como retenidas con el motivo.', 'admit' => 'Las admito y anoto la diferencia al final.'], 'hold',
+                'Separa la mercancía afectada y conserva su identificación antes de dejar disponible el resto.'),
+            'ubicacion' => $this->lesson('Ubicación y capacidad', 'ubicacion', null,
+                ['Comprueba identidad, cliente y estado de la unidad logística.', 'Confirma que el hueco físico coincide con el sugerido y que admite mercancía de ese estado.', 'Si el hueco está bloqueado o sus límites no están acreditados, solicita otro destino.'],
+                'El sistema marca el hueco como bloqueado. ¿Qué haces?',
+                ['change' => 'Mantengo la mercancía bajo custodia y comunico el bloqueo.', 'ignore' => 'Confirmo porque el hueco parece vacío.'], 'change',
+                'Un hueco bloqueado requiere otro destino autorizado, aunque tenga espacio visible.'),
+            'picking-pallets' => $this->lesson('Picking de palés completos', 'picking', 'pallets',
+                ['Revisa el pedido y la cantidad solicitada en palés.', 'Coteja la matrícula, el lote pedido y que el palé esté íntegro. Lee la identificación prevista.', 'Deja un faltante pendiente si sólo encuentras mercancía parcial. Confirma la cantidad realmente preparada.'],
+                'El pedido pide dos palés completos y sólo hay uno íntegro. ¿Qué confirmas?',
+                ['one' => 'Un palé completo y comunico el faltante.', 'two' => 'Dos palés incluyendo una fracción.'], 'one',
+                'Confirma el palé completo disponible y deja el faltante pendiente de conciliación.'),
+            'picking-units' => $this->lesson('Picking por unidades', 'picking', 'units',
+                ['Verifica la referencia y el lote que indica el pedido o el terminal habilitado.', 'Cuenta unidades reales y lee la matrícula cuando sea requerida.', 'Cierra la tanda según lo contado. Declara separadamente cualquier faltante.'],
+                'Se piden 18 unidades y cuentas 16. ¿Qué registras?',
+                ['sixteen' => '16 unidades preparadas y 2 faltantes.', 'eighteen' => '18 unidades porque el pedido ya las muestra.'], 'sixteen',
+                'El comprobante refleja lo preparado y el faltante mantiene la cantidad pendiente.'),
+            'packing-pallets' => $this->lesson('Packing y etiquetado de palés', 'packing', 'pallets',
+                ['Coteja la salida, la matrícula y la integridad del palé.', 'Conserva la etiqueta de trazabilidad. Si la partida difiere, bloquea el despacho y solicita conciliación.', 'Entrega el bulto de palé al circuito de expedición con su identificación verificada.'],
+                'La matrícula que lees corresponde a otro lote. ¿Qué haces?',
+                ['stop' => 'Interrumpo la entrega y solicito conciliación.', 'continue' => 'Sustituyo la matrícula sin revisar el lote.'], 'stop',
+                'El palé debe salir con la matrícula y lote que corresponden a su operación.'),
+            'packing-units' => $this->lesson('Packing de pedidos unitarios', 'packing', 'units',
+                ['Abre el comprobante de la tanda correcta.', 'Verifica las cantidades y etiquetas antes de cerrar los bultos.', 'Entrega el trabajo de packing registrado. Conserva el motivo de cualquier corrección.'],
+                'La suma del bulto no coincide con el comprobante. ¿Qué haces?',
+                ['check' => 'Recuento y documento la corrección antes de la entrega.', 'forward' => 'Entrego el bulto y ajusto después.'], 'check',
+                'La entrega del bulto requiere que el recuento coincida con el comprobante válido.'),
+            'expedicion' => $this->lesson('Expedición y entrega al transporte', 'expedicion', null,
+                ['Selecciona el manifiesto y confirma el vehículo asignado.', 'Lee los identificadores de los bultos que se cargan. Mantén fuera los de otro vehículo.', 'Firma con la carga verificada. Registra expedición y entrega en sus momentos correspondientes.'],
+                'Aparece un bulto del vehículo contiguo. ¿Cómo procedes?',
+                ['reject' => 'Lo separo y aviso antes de firmar.', 'scan' => 'Lo escaneo para que figure en el manifiesto.'], 'reject',
+                'El bulto ajeno debe volver a su carga autorizada sin alterar el manifiesto actual.'),
+        ];
+    }
+
+    private function clientLesson(): array
+    {
+        return $this->lesson('Seguimiento de pedidos en el portal', 'cliente', null,
+            ['Abre el pedido de tu cuenta y comprueba su referencia y estado.', 'Si tienes permiso, consulta el albarán y la expedición asociada.', 'Usa el canal de atención vinculado al pedido si necesitas reportar una diferencia.'],
+            'Detectas una incidencia en tu pedido. ¿Dónde la comunicas?',
+            ['own' => 'En la operación de mi cuenta y por su canal autorizado.', 'other' => 'En el pedido de un tercero con una referencia parecida.'], 'own',
+            'La actuación debe permanecer asociada a la operación autorizada de tu cuenta.');
+    }
+
+    private function lesson(string $title, string $module, ?string $mode, array $steps, string $question, array $options, string $answer, string $feedback): array
+    {
+        return compact('title', 'module', 'mode', 'steps', 'question', 'options', 'answer', 'feedback');
+    }
+}

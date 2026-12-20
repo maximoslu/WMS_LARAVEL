@@ -40,6 +40,11 @@
 
             <div class="wms-list-actions">
                 <a href="{{ route('stock.index', $selectedClient ? ['client_id' => $selectedClient->id] : []) }}" class="button-secondary compact-button btn-compact">Volver a stock</a>
+                @if ($canManageInventorySessions)
+                    <a href="{{ route('stock.counts.index') }}" class="button-secondary compact-button btn-compact">Recuentos físicos</a>
+                    <a href="{{ route('returns.quality') }}" class="button-secondary compact-button btn-compact">Inspecciones de calidad</a>
+                    <a href="{{ route('returns.index') }}" class="button-secondary compact-button btn-compact">Devoluciones</a>
+                @endif
                 @if ($openSession && $canManageInventorySessions)
                     <a href="{{ route('stock.inventory.show', $openSession) }}" class="button-primary compact-button btn-compact">Continuar inventario</a>
                 @endif

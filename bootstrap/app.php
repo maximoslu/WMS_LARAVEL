@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Middleware\EnsureMinimumRole;
+use App\Http\Middleware\EnsureTwoFactorSession;
+use App\Http\Middleware\RestrictPortalDelegates;
 use App\Http\Middleware\TrackUserActivity;
+use App\Services\Locations\Pilot\PilotWriteConflict;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -11,12 +15,15 @@ use Illuminate\Http\Request;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            EnsureTwoFactorSession::class,
+            RestrictPortalDelegates::class,
             TrackUserActivity::class,
         ]);
 
@@ -25,9 +32,18 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['buyer_access_code', 'code', 'recovery_code']);
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request): bool => $request->routeIs('global-search.index') || $request->expectsJson()
+            fn (Request $request): bool => $request->is('api/v1/*') || $request->routeIs('global-search.index') || $request->expectsJson()
         );
+
+        $exceptions->render(function (QueryException $exception, Request $request) {
+            if (PilotWriteConflict::matches($exception)) {
+                return $request->expectsJson()
+                    ? response()->json(['message' => PilotWriteConflict::MESSAGE], 409)
+                    : response(PilotWriteConflict::MESSAGE, 409);
+            }
+        });
 
         $exceptions->render(function (PostTooLargeException $exception, Request $request) {
             if ($request->is('stock/importar/previsualizar')) {

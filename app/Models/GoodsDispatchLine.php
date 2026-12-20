@@ -279,6 +279,9 @@ class GoodsDispatchLine extends Model
 
     public function requiredUnits(): ?int
     {
+        if (isset($this->sourceRequestLine?->logistics_authorization['pallets'][0]['quantity_units'])) {
+            return (int) $this->requested_units;
+        }
         $requiredUnits = (int) ($this->sourceRequestLine?->required_units ?? 0);
 
         return $requiredUnits > 0 ? $requiredUnits : null;

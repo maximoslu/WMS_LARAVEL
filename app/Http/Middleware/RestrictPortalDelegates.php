@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Support\ClientPortalExtensions;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+final class RestrictPortalDelegates
+{
+    public const ACTIONS = [
+        'cases' => 'Conversaciones',
+        'reports' => 'Informes',
+        'returns' => 'Consulta de devoluciones',
+    ];
+
+    public static function actions(): array
+    {
+        return self::ACTIONS + ClientPortalExtensions::delegatedActions();
+    }
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $actor = $request->user();
+        if (! $actor || $actor->portal_permissions === null || $request->routeIs('logout')) {
+            return $next($request);
+        }
+
+        abort_unless($actor->active && $actor->client?->active, 403);
+        if ($request->is('/') || $request->routeIs('dashboard')) {
+            return to_route('client-portal.delegate');
+        }
+
+        if ($request->routeIs('client-portal.delegate', 'profile.edit', 'profile.security.*', 'notifications.index',
+            'notifications.read', 'notifications.read-all', 'client-portal.preferences')) {
+            return $next($request);
+        }
+
+        $name = $request->route()?->getName() ?? '';
+        $actions = self::actions();
+        foreach ($actor->portal_permissions as $action) {
+            if (array_key_exists($action, $actions) && Str::startsWith($name, "client-portal.$action.")) {
+                return $next($request);
+            }
+        }
+
+        abort(403);
+    }
+}

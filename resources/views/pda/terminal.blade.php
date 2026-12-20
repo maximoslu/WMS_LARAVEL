@@ -41,10 +41,21 @@
             </aside>
 
             <section data-pda-queue>
+                <p><a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.dispatch-loading.index') }}">Carga de vehículos</a></p>
                 <div class="pda-heading pda-section-heading">
                     <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
+                <a class="pda-button pda-button--secondary" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
+                @if (\App\Services\Stock\PickingReplenishments::enabled())
+                    <a class="pda-button pda-button--secondary" href="{{ route('pda.replenishments.index') }}">Reposiciones de picking</a>
+                @endif
+                <div class="pda-pagination pda-queue-controls" role="group" aria-label="Bandeja de la nave">
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-exceptions aria-pressed="false">Excepciones</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false" hidden>Preparación</button>
+                </div>
+                <p class="pda-help" data-pda-queue-workload hidden></p>
                 <div class="pda-list" data-pda-tasks></div>
                 <nav aria-label="Páginas de tareas" class="pda-pagination" data-pda-pager hidden>
                     <button type="button" class="pda-button pda-button--secondary" data-pda-prev>Anterior</button>
@@ -72,6 +83,17 @@
                 </div>
 
                 <div class="pda-actions" data-pda-actions>
+                    <section class="pda-card pda-form" data-pda-wave hidden>
+                        <h2 data-pda-wave-heading></h2>
+                        <p data-pda-wave-tote></p>
+                        <p data-pda-wave-instruction role="status"></p>
+                        <form class="pda-form" data-pda-wave-form hidden>
+                            <label>Código de cubeta <input name="tote" maxlength="48" autocomplete="off" required></label>
+                            <label>Código de ubicación <input name="location" maxlength="120" autocomplete="off" required></label>
+                            <label data-pda-wave-order-row>Código del pedido <input name="order_reference" maxlength="120" autocomplete="off"></label>
+                            <button type="submit" class="pda-button pda-button--primary">Confirmar lectura</button>
+                        </form>
+                    </section>
                     <button type="button" class="pda-button pda-button--primary" data-pda-primary hidden></button>
 
                     <form class="pda-card pda-form" data-pda-step-form hidden>
@@ -90,6 +112,35 @@
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
+                        <fieldset class="pda-receipt" data-pda-picking hidden disabled>
+                            <legend>Preparación del pedido</legend>
+                            <p data-pda-picking-matricula class="pda-help"></p>
+                            <p data-pda-picking-quick class="pda-help" hidden>Lee la ubicación y la matrícula. Confirma la cantidad cuando hayas comprobado la mercancía.</p>
+                            <label data-pda-picking-location-row>Código de ubicación <input data-pda-picking-location data-picking-code="location" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-article-row>Código de artículo <input data-pda-picking-article data-picking-code="article" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-lot-row>Lote leído <input data-pda-picking-lot data-picking-code="lot" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-unit-row>Matrícula leída <input data-pda-picking-unit data-picking-code="logistic_unit" maxlength="512" autocomplete="off"></label>
+                            <label data-pda-picking-serials-row>Series leídas, una por línea <textarea data-pda-picking-serials rows="2"></textarea></label>
+                            <label>Unidades realmente preparadas <input type="number" min="0" step="1" inputmode="numeric" data-pda-picking-count></label>
+                            <label>Motivo del faltante <textarea data-pda-picking-shortage maxlength="1000" rows="2"></textarea></label>
+                            <p data-pda-picking-message role="status"></p>
+                            <button type="button" class="pda-button pda-button--primary" data-pda-picking-confirm>Confirmar preparación</button>
+                            <button type="button" class="pda-button pda-button--secondary" data-pda-picking-pause>Pausar preparación</button>
+                        </fieldset>
+                        <fieldset class="pda-receipt" data-pda-putaway hidden>
+                            <legend data-pda-putaway-title>Ubicación guiada</legend>
+                            <p data-pda-putaway-origin></p>
+                            <p data-pda-putaway-decision role="status"></p>
+                            <p data-pda-putaway-load hidden></p>
+                            <label>Matrícula leída <input data-pda-putaway-unit maxlength="24" autocomplete="off"></label>
+                            <label>Series leídas, una por línea <textarea data-pda-putaway-serials rows="2"></textarea></label>
+                            <label data-pda-putaway-destination-panel>Destino propuesto <select data-pda-putaway-destination></select></label>
+                            <label data-pda-putaway-location-panel hidden>Código de ubicación leído <input data-pda-putaway-location maxlength="120" autocomplete="off"></label>
+                            <button type="button" class="pda-button pda-button--primary" data-pda-putaway-commit data-pda-scan-handoff></button>
+                            <label>Motivo de pausa o liberación <input data-pda-putaway-reason maxlength="1000"></label>
+                            <button type="button" class="pda-button pda-button--secondary" data-pda-putaway-pause>Pausar</button>
+                            <button type="button" class="pda-button pda-button--secondary" data-pda-putaway-release>Liberar asignación</button>
+                        </fieldset>
                         <fieldset class="pda-receipt" data-pda-receipt hidden>
                             <legend>Recepción guiada</legend>
                             <p class="pda-help" data-pda-receipt-reference></p>

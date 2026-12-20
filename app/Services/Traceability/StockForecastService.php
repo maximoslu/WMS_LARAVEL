@@ -5,15 +5,23 @@ namespace App\Services\Traceability;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
-use App\Models\MerchandiseRequestLine;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
+use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\Stock\StockAvailability;
 use Illuminate\Support\Carbon;
 
 class StockForecastService
 {
+    private const OPEN_ORDERS = [
+        MerchandiseRequest::STATUS_PENDING,
+        MerchandiseRequest::STATUS_PREPARING,
+        MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
+    ];
+
+    public function __construct(private readonly MerchandiseRequestFulfillmentService $fulfillment) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -54,29 +62,29 @@ class StockForecastService
         $pendingDemand = $this->pendingDemandUnits($item);
         $coveredDemand = (int) StockReservation::query()->active()
             ->whereIn('stock_pallet_id', $balances->filter(fn (array $balance) => $balance['eligible'] > 0)->keys())
-            ->whereHas('reservationOrder', fn ($query) => $query->whereIn('status', [
-                MerchandiseRequest::STATUS_PENDING, MerchandiseRequest::STATUS_PREPARING,
-            ]))->sum('remaining_units');
-        $netAvailable = max(0, $availableUnits - max(0, $pendingDemand - $coveredDemand) - $safetyStockUnits);
+            ->whereHas('reservationOrder', fn ($query) => $query->whereIn('status', self::OPEN_ORDERS))
+            ->sum('remaining_units');
+        $coveredDemand = min($pendingDemand, $coveredDemand);
+        $position = $availableUnits - ($pendingDemand - $coveredDemand);
+        $netAvailable = max(0, $position - $safetyStockUnits);
         $since = now()->subDays(90)->startOfDay();
-        $daily = InventoryMovement::query()
+        $shipments = InventoryMovement::query()
             ->where('client_id', $item->client_id)
             ->where('item_id', $item->id)
             ->where('movement_type', InventoryMovement::DISPATCH)
             ->where('units_delta', '<', 0)
-            ->where('effective_at', '>=', $since)
+            ->where('reconstruction_confidence', 'exact')->where('effective_at', '<=', now())
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('inventory_movements as r')
+                ->whereColumn('r.reversal_of_id', 'inventory_movements.id')->whereColumn('r.client_id', 'inventory_movements.client_id')
+                ->where('r.effective_at', '<=', now()));
+        $daily = (clone $shipments)->where('effective_at', '>=', $since)
             ->selectRaw('DATE(effective_at) as movement_date, SUM(ABS(units_delta)) as units')
             ->groupByRaw('DATE(effective_at)')
             ->orderBy('movement_date')
             ->pluck('units', 'movement_date')
             ->map(fn (mixed $value): float => (float) $value);
 
-        $firstMovementAt = InventoryMovement::query()
-            ->where('client_id', $item->client_id)
-            ->where('item_id', $item->id)
-            ->where('movement_type', InventoryMovement::DISPATCH)
-            ->where('units_delta', '<', 0)
-            ->min('effective_at');
+        $firstMovementAt = $shipments->min('effective_at');
         $historyDays = $firstMovementAt !== null
             ? max(1, Carbon::parse($firstMovementAt)->startOfDay()->diffInDays(now()->startOfDay()) + 1)
             : 0;
@@ -92,6 +100,7 @@ class StockForecastService
                 $availableUnits,
                 $availablePallets,
                 $pendingDemand,
+                $coveredDemand,
                 $netAvailable,
                 $leadTimeDays,
                 $safetyStockUnits,
@@ -111,6 +120,7 @@ class StockForecastService
                 $availableUnits,
                 $availablePallets,
                 $pendingDemand,
+                $coveredDemand,
                 $netAvailable,
                 $leadTimeDays,
                 $safetyStockUnits,
@@ -135,6 +145,7 @@ class StockForecastService
             $availableUnits,
             $availablePallets,
             $pendingDemand,
+            $coveredDemand,
             $netAvailable,
             $leadTimeDays,
             $safetyStockUnits,
@@ -151,13 +162,15 @@ class StockForecastService
 
     private function pendingDemandUnits(Item $item): int
     {
-        return (int) MerchandiseRequestLine::query()
-            ->where('item_id', $item->id)
-            ->whereHas('merchandiseRequest', fn ($query) => $query
-                ->where('client_id', $item->client_id)
-                ->whereIn('status', [MerchandiseRequest::STATUS_PENDING, MerchandiseRequest::STATUS_PREPARING]))
-            ->selectRaw('COALESCE(SUM(COALESCE(requested_units, (COALESCE(requested_pallets, 0) * COALESCE(units_per_pallet, 0)) + (COALESCE(requested_peaks, 0) * COALESCE(units_per_peak, 0)))), 0) as total')
-            ->value('total');
+        $orders = MerchandiseRequest::query()->where('client_id', $item->client_id)->whereIn('status', self::OPEN_ORDERS)
+            ->whereHas('lines', fn ($query) => $query->where('item_id', $item->id))
+            ->with([
+                'lines' => fn ($query) => $query->where('item_id', $item->id),
+                'lines.item', 'goodsDispatches.lines.allocations.stockPallet.location.warehouse',
+                'goodsDispatches.lines.stockPallet.location.warehouse', 'goodsDispatches.lines.sourceRequestLine',
+            ])->lazyById(100);
+
+        return (int) $orders->sum(fn (MerchandiseRequest $order): int => $this->fulfillment->summary($order)['pending_units']);
     }
 
     /** @param array<string, float> $daily */
@@ -189,6 +202,7 @@ class StockForecastService
         int $availableUnits,
         float $availablePallets,
         int $pendingDemand,
+        int $coveredDemand,
         int $netAvailable,
         int $leadTimeDays,
         int $safetyStockUnits,
@@ -211,6 +225,10 @@ class StockForecastService
             'available_units' => $availableUnits,
             'available_pallets' => $availablePallets,
             'pending_demand_units' => $pendingDemand,
+            'reserved_for_pending_units' => $coveredDemand,
+            'uncovered_demand_units' => $pendingDemand - $coveredDemand,
+            'suggested_replenishment_units' => $confidence === 'insufficient' || $leadTimeDays === 0 ? null
+                : max(0, (int) ceil(round($weightedAverage * $leadTimeDays, 4)) + $safetyStockUnits - $availableUnits + $pendingDemand - $coveredDemand),
             'safety_stock_units' => $safetyStockUnits,
             'net_available_units' => $netAvailable,
             'lead_time_days' => $leadTimeDays,

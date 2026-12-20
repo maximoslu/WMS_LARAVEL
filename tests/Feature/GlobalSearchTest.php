@@ -94,16 +94,21 @@ class GlobalSearchTest extends TestCase
     #[DataProvider('internalRoles')]
     public function test_internal_roles_can_search_and_open_orders_from_both_companies(string $role): void
     {
-        [$first, $second] = Client::factory()->count(2)->create()->all();
+        [$first, $second] = Client::factory()->count(2)->sequence(
+            ['name' => 'PED LOGÍSTICA', 'code' => 'PED_LOGISTICA'],
+            ['name' => 'ALMACÉN DELTA', 'code' => 'ALMACEN_DELTA'],
+        )->create()->all();
         $orderA = $this->order($first, 'PED-100');
         $orderB = $this->order($second, 'PED-200');
         $this->actingAs($this->user($role));
 
-        $this->postJson(route('global-search.index'), ['q' => 'PED'])
-            ->assertOk()
-            ->assertJsonCount(2, 'groups.0.results')
-            ->assertJsonPath('groups.0.results.0.url', $this->orderUrl($orderA))
-            ->assertJsonPath('groups.0.results.1.url', $this->orderUrl($orderB));
+        $response = $this->postJson(route('global-search.index'), ['q' => 'PED'])->assertOk();
+        $orders = collect($response->json('groups'))->firstWhere('key', 'orders');
+        $this->assertNotNull($orders);
+        $this->assertSame(
+            [$this->orderUrl($orderA), $this->orderUrl($orderB)],
+            array_column($orders['results'], 'url'),
+        );
         $this->get($this->orderUrl($orderA))->assertOk();
         $this->get($this->orderUrl($orderB))->assertOk();
     }

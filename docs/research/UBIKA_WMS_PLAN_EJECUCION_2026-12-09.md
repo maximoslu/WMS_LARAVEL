@@ -161,6 +161,8 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 
 ## U07 · Conteos, calidad y devoluciones
 
+Estado U07.1–U07.6 al 17/12/2026. Candidata de laboratorio del Hilo 5 con devoluciones mixtas, alta y respuesta para portal, inspección con stock nativo y acuse recuperable de faltantes coordinado con Hilo 1. Pendientes aceptación física, integración conjunta y promoción. [Evidencias](UBIKA_U07_INVENTARIOS_HILO5.md).
+
 **Resultado:** resolver diferencias y retornos dentro del mismo historial operativo.
 
 - [ ] **U07.1.** Ampliar sesiones existentes con conteo ciego, recuento y comparación. Tratar movimientos concurrentes para no ajustar contra una fotografía obsoleta.
@@ -197,6 +199,8 @@ El orden de presentación es el recomendado para ejecutarlo paso a paso. Las dep
 - [ ] **U09.6.** Concretar emisión fiscal: integración con el sistema de facturación utilizado por MAXIMO o módulo propio. Incluir series, PDF, impuestos, rectificaciones, pagos y registros exigidos. Verificar normativa y requisitos oficiales vigentes al implementarlo, incluida la solución Verifactu que corresponda.
 
 **Cierre:** mes de ejemplo conciliado; recalcular no duplica cargos; cambiar una tarifa futura no altera un cierre; diferencia clara entre borrador y documento emitido. La parte fiscal tiene su propia validación y estimación antes de activarse.
+
+**Evidencia de laboratorio U09:** [Preliquidación logística, alcance y relevo](UBIKA_U09_FACTURACION_HILO2.md).
 
 ## U10 · API y catálogo de conexiones
 
@@ -240,6 +244,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 
 **Resultado:** navegar por una representación de la nave vinculada a existencias y actividad.
 
+Candidata de laboratorio del Hilo 5 con 2D/3D, ocupación registrada, ficha de hueco y actividad sobre nave ficticia. La aceptación en nave medida y las rutas transitables siguen pendientes. [Alcance y pruebas](UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+
 - [ ] **U12.1.** Levantar o importar medidas, pasillos, estanterías, niveles, huecos, muelles y zonas. Asociar coordenadas a las ubicaciones reales y versionar el plano.
 - [ ] **U12.2.** Crear plano 2D con ocupación, filtros, búsqueda y ficha del hueco; separar geometría, capacidad y existencia.
 - [ ] **U12.3.** Añadir vista 3D con giro, zoom, selección y capas. Reutilizar los mismos datos del plano y ofrecer alternativa ligera en dispositivos limitados.
@@ -252,6 +258,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 ## U13 · Dirección y planificación
 
 **Resultado:** medir servicio y costes, y comparar escenarios de trabajo con supuestos visibles.
+
+Hilo 5 valida U13.3–U13.6 en laboratorio. Compara 200 palés ficticios entre naves y distribuciones, con acreditación, escenarios 2D/3D y recursos. Hilo 2 mantiene U13.1–U13.2. Quedan pendientes aceptación con medidas de nave y uso de jornadas observadas para calibrar el panel diario. [Evidencia](UBIKA_U13_CAPACIDAD_HILO5.md).
 
 - [ ] **U13.1.** Ampliar indicadores: cumplimiento de cortes y plazos, errores, incidencias, productividad por tarea, ocupación, mermas y coste de servir por cliente.
 - [ ] **U13.2.** Integrar la previsión existente con reservas, demanda y reposición; mostrar confianza y calidad del histórico. Separar valor de mercancía de clientes y capital propio de MAXIMO.

@@ -610,6 +610,24 @@ class StockRelocationTest extends TestCase
             ->assertSessionHasErrors('destination_location_id');
     }
 
+    public function test_relocation_form_disables_the_current_location_and_keeps_the_same_code_in_another_warehouse(): void
+    {
+        [$client, $item, $stockPallet, $source] = $this->stockFixture();
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'WH-OTRO-FIXTURE']);
+        $sameCode = Location::factory()->for($otherWarehouse)->create(['code' => $source->code, 'active' => true]);
+        $originKey = $source->warehouse_id.':'.$source->code;
+        $otherKey = $sameCode->warehouse_id.':'.$sameCode->code;
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))->get(route('stock.relocations.create', [
+            'client_id' => $client->id, 'item_id' => $item->id, 'stock_pallet_id' => $stockPallet->id,
+            'destination_location_id' => $source->id,
+        ]))->assertOk()
+            ->assertSee('data-origin-location-key="'.$originKey.'"', false)
+            ->assertSee('data-location-key="'.$originKey.'" disabled', false)
+            ->assertSee('data-location-key="'.$otherKey.'"', false)
+            ->assertDontSee('data-location-key="'.$otherKey.'" disabled', false);
+    }
+
     public function test_equivalent_warehouse_destination_is_hidden_and_rejected_on_submit(): void
     {
         [$client, $item, $stockPallet] = $this->stockFixture();

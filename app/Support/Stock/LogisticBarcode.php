@@ -19,10 +19,34 @@ final class LogisticBarcode
             throw new InvalidArgumentException('Matrícula interna no válida.');
         }
 
+        return self::render($code);
+    }
+
+    public static function packingSvg(string $code): string
+    {
+        if (! preg_match('/\APKG-[0-9A-F]{32}\z/', $code)) {
+            throw new InvalidArgumentException('Código interno de bulto no válido.');
+        }
+
+        return self::render($code);
+    }
+
+    public static function toteSvg(string $code): string
+    {
+        if (! preg_match('/\ACUB-[0-9]+-[0-9]{2}\z/', $code)) {
+            throw new InvalidArgumentException('Código interno de cubeta no válido.');
+        }
+
+        return self::render($code);
+    }
+
+    private static function render(string $code): string
+    {
+        $extra = ['P' => 0x052, 'K' => 0x103, 'G' => 0x00D, 'U' => 0x181];
         $x = 12;
         $bars = '';
         foreach (str_split('*'.$code.'*') as $character) {
-            $pattern = self::PATTERNS[strpos('0123456789ABCDEFWMS-*', $character)];
+            $pattern = $extra[$character] ?? self::PATTERNS[strpos('0123456789ABCDEFWMS-*', $character)];
             for ($element = 0; $element < 9; $element++) {
                 $width = ($pattern & (1 << (8 - $element))) !== 0 ? 3 : 1;
                 if ($element % 2 === 0) {

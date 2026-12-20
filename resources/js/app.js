@@ -1,3 +1,5 @@
+import './client-logistics-form';
+import './client-portal';
 import './bootstrap';
 
 import './deca';

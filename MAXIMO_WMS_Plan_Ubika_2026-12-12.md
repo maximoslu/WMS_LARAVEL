@@ -60,13 +60,13 @@ Estimaciones propias de planificación, no compromisos de fecha. Son jornadas ef
 | U04 | Motor de tareas y terminal PDA | U01, U03 | 6–10 | 0 / 6 | Pendiente |
 | U05 | Recepción y ubicación guiadas | U04 | 5–9 | 0 / 5 | Pendiente |
 | U06 | Preparación, packing y expedición | U04, U05 | 8–14 | 0 / 7 | Pendiente |
-| U07 | Inventarios, calidad y devoluciones | U05, U06 | 7–12 | 0 / 6 | Pendiente |
+| U07 | Inventarios, calidad y devoluciones | U05, U06 | 7–12 | 0 / 6 | U07.1–U07.6 con candidata funcional, aceptación física e integración pendientes |
 | U08 | Portal completo y atención al cliente | U02, U06, U07 | 6–10 | 0 / 6 | Pendiente |
 | U09 | Servicios, tarifas y facturación | U03, U05–U08 | 12–20 | 0 / 6 | Pendiente |
 | U10 | API, webhooks y conexiones | U03, U05–U08; U09 para facturas | 6–10 + conectores | 0 / 6 | Pendiente |
 | U11 | Oleadas, zonas, reposición y flujos | U04–U07 | 8–14 | 0 / 7 | Pendiente |
-| U12 | Plano 2D, almacén 3D y replay | U03–U06 y plano real | 8–14 | 0 / 6 | Pendiente |
-| U13 | Dirección y simulación | U09, U11, U12 e histórico válido | 12–20 | 0 / 6 | Pendiente |
+| U12 | Plano 2D, almacén 3D y replay | U03–U06 y plano real | 8–14 | 0 / 6 | Candidata visual de laboratorio. Pendientes geometría real, aceptación e integración |
+| U13 | Dirección y simulación | U09, U11, U12 e histórico válido | 12–20 | 0 / 6 | U13.3–U13.6 con candidata de laboratorio. U13.1–U13.2 en Hilo 2. Falta aceptación y calibración operativa |
 | U14 | Gamificación y puesta en marcha guiada | U04, U08, U11 | 4–7 | 0 / 4 | Pendiente |
 | U15 | Validación integral y extensión | Entregas aplicables anteriores | 3–6 | 0 / 5 | Pendiente |
 | **Total** | **16 entregas** | — | **102–176** | **5 / 91** | **86 tareas pendientes. Mantenimiento aparte** |
@@ -212,20 +212,127 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 - [x] **U04.1.** Crear tareas y pasos con cliente, nave, operación origen, prioridad, estado, responsable y marcas de tiempo. Definir inicio, pausa, incidencia, liberación, reasignación y cierre.
 - [x] **U04.2.** Implementar toma exclusiva y recuperación tras desconexión. Una asignación vencida no autoriza a repetir trabajo físico ya confirmado.
-- [ ] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
-- [ ] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
-- [ ] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
-- [ ] **U04.6.** Crear panel de turno con tareas pendientes, activas, bloqueadas y terminadas; asignación por capacidad/rol y prioridad. Incorporar proximidad cuando haya geometría fiable.
+- [x] **U04.3.** Crear terminal web móvil: inicio, siguiente tarea, instrucción, ubicación, artículo, cantidad, escaneo, confirmación y excepción. Entrada por usuario/PIN personal vinculado a dispositivo/almacén, límites de intentos y revocación.
+- [x] **U04.4.** Integrar lectores que actúan como teclado, lectura GS1 y cámara en dispositivos compatibles. Ofrecer un modo de demostración aislado con datos ficticios.
+- [x] **U04.5.** Implementar validación de códigos en servidor, foco de escaneo y confirmaciones idempotentes. Mostrar conexión y estado pendiente sin asumir éxito cuando falle la red.
+- [x] **U04.6.** Crear panel de turno con tareas pendientes, activas, bloqueadas y terminadas; asignación por capacidad/rol y prioridad. Incorporar proximidad cuando haya geometría fiable.
 
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
+
+
+## Control vigente · 18/12/2026 · Candidata clásica OM-006 en laboratorio
+
+| Estado individual | Tareas | Porcentaje |
+|---|---:|---:|
+| Cerrada formalmente | 29 | 31,87 % |
+| Construida y validada en laboratorio | 47 | 51,65 % |
+| Parcialmente construida | 14 | 15,38 % |
+| Pendiente | 1 | 1,10 % |
+| **Total** | **91** | **100 %** |
+
+**Integración conjunta · 90 de 91 (98,90 %)**, incluidos 14 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés, picos y series sueltas con procedencia comprobable. Los orígenes ambiguos se rechazan antes de mutar el stock o las reservas. Queda aceptación física por ámbito. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 acredita exportación y restauración integrales de una instancia sintética; quedan portabilidad completa por titular y recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 completa la matriz de similitud y estado del corte, con los pendientes externos señalados. El octavo corte corrige el contexto y la navegación del simulador económico y evita reutilizar el plano y la medición de una nave al seleccionar otra. Los estados individuales se mantienen. El noveno corte añade bandejas de excepciones en Preparación y Almacén/PDA, incidencias de preliquidación, vista previa del perfil logístico y seguimiento en el portal. Acredita portabilidad sintética por titular. Los estados individuales se mantienen y U15.3 conserva los pendientes de custodia y recuperación reales. El décimo corte acredita los tramos construibles con el alcance autorizado de las 15 tareas abiertas y detalla sus dependencias externas. Conserva los estados formales y el indicador de integración. [Expediente OM-005 y matriz de pendientes](docs/research/UBIKA_HILO_MAESTRO_OM005.md). La candidata clásica OM-006 valida el cierre del autoservicio opcional por defecto y el lock de seguridad actualizado. Conserva la clasificación y separa el preflight, la recuperación real U00 y la aceptación física. [Expediente y decisiones de implantación OM-006](docs/research/UBIKA_HILO_MAESTRO_OM006.md). OM-007 cerró antes de intervenir, con el runtime anterior y recuperación U00 real por acreditar. Los 91 estados y el indicador de integración conservan su evidencia. [Cierre OM-007](docs/research/UBIKA_HILO_MAESTRO_OM007.md).
+
+| Tarea | Estado | Integrada en la candidata |
+|---|---|---|
+| U00.1 | Cerrada formalmente | Sí |
+| U00.2 | Cerrada formalmente | Sí |
+| U00.3 | Cerrada formalmente | Sí |
+| U00.4 | Cerrada formalmente | Sí |
+| U00.5 | Cerrada formalmente | Sí |
+| U01.1 | Cerrada formalmente | Sí |
+| U01.2 | Cerrada formalmente | Sí |
+| U01.3 | Cerrada formalmente | Sí |
+| U01.4 | Cerrada formalmente | Sí |
+| U01.5 | Cerrada formalmente | Sí |
+| U02.1 | Cerrada formalmente | Sí |
+| U02.2 | Cerrada formalmente | Sí |
+| U02.3 | Cerrada formalmente | Sí |
+| U02.4 | Cerrada formalmente | Sí |
+| U02.5 | Parcialmente construida | Sí, tramo parcial |
+| U03.1 | Cerrada formalmente | Sí |
+| U03.2 | Cerrada formalmente | Sí |
+| U03.3 | Cerrada formalmente | Sí |
+| U03.4 | Cerrada formalmente | Sí |
+| U03.5 | Cerrada formalmente | Sí |
+| U03.6 | Cerrada formalmente | Sí |
+| U04.1 | Cerrada formalmente | Sí |
+| U04.2 | Cerrada formalmente | Sí |
+| U04.3 | Cerrada formalmente | Sí |
+| U04.4 | Cerrada formalmente | Sí |
+| U04.5 | Cerrada formalmente | Sí |
+| U04.6 | Cerrada formalmente | Sí |
+| U05.1 | Cerrada formalmente | Sí |
+| U05.2 | Cerrada formalmente | Sí |
+| U05.3 | Cerrada formalmente | Sí |
+| U05.4 | Construida y validada en laboratorio | Sí |
+| U05.5 | Construida y validada en laboratorio | Sí |
+| U06.1 | Construida y validada en laboratorio | Sí |
+| U06.2 | Construida y validada en laboratorio | Sí |
+| U06.3 | Construida y validada en laboratorio | Sí |
+| U06.4 | Construida y validada en laboratorio | Sí |
+| U06.5 | Parcialmente construida | Sí, tramo parcial |
+| U06.6 | Construida y validada en laboratorio | Sí |
+| U06.7 | Parcialmente construida | Sí, tramo parcial |
+| U07.1 | Construida y validada en laboratorio | Sí |
+| U07.2 | Construida y validada en laboratorio | Sí |
+| U07.3 | Construida y validada en laboratorio | Sí |
+| U07.4 | Construida y validada en laboratorio | Sí |
+| U07.5 | Construida y validada en laboratorio | Sí |
+| U07.6 | Construida y validada en laboratorio | Sí |
+| U08.1 | Construida y validada en laboratorio | Sí |
+| U08.2 | Construida y validada en laboratorio | Sí |
+| U08.3 | Construida y validada en laboratorio | Sí |
+| U08.4 | Construida y validada en laboratorio | Sí |
+| U08.5 | Construida y validada en laboratorio | Sí |
+| U08.6 | Construida y validada en laboratorio | Sí |
+| U09.1 | Construida y validada en laboratorio | Sí |
+| U09.2 | Construida y validada en laboratorio | Sí |
+| U09.3 | Construida y validada en laboratorio | Sí |
+| U09.4 | Construida y validada en laboratorio | Sí |
+| U09.5 | Construida y validada en laboratorio | Sí |
+| U09.6 | Parcialmente construida | Sí, tramo parcial |
+| U10.1 | Parcialmente construida | Sí, tramo parcial |
+| U10.2 | Construida y validada en laboratorio | Sí |
+| U10.3 | Parcialmente construida | Sí, tramo parcial |
+| U10.4 | Parcialmente construida | Sí, tramo parcial |
+| U10.5 | Parcialmente construida | Sí, tramo parcial |
+| U10.6 | Parcialmente construida | Sí, tramo parcial |
+| U11.1 | Construida y validada en laboratorio | Sí |
+| U11.2 | Construida y validada en laboratorio | Sí |
+| U11.3 | Construida y validada en laboratorio | Sí |
+| U11.4 | Construida y validada en laboratorio | Sí |
+| U11.5 | Construida y validada en laboratorio | Sí |
+| U11.6 | Construida y validada en laboratorio | Sí |
+| U11.7 | Construida y validada en laboratorio | Sí |
+| U12.1 | Construida y validada en laboratorio | Sí |
+| U12.2 | Construida y validada en laboratorio | Sí |
+| U12.3 | Construida y validada en laboratorio | Sí |
+| U12.4 | Construida y validada en laboratorio | Sí |
+| U12.5 | Construida y validada en laboratorio | Sí |
+| U12.6 | Parcialmente construida | Sí, tramo parcial |
+| U13.1 | Parcialmente construida | Sí, tramo parcial |
+| U13.2 | Construida y validada en laboratorio | Sí |
+| U13.3 | Construida y validada en laboratorio | Sí |
+| U13.4 | Construida y validada en laboratorio | Sí |
+| U13.5 | Construida y validada en laboratorio | Sí |
+| U13.6 | Parcialmente construida | Sí, tramo parcial |
+| U14.1 | Construida y validada en laboratorio | Sí |
+| U14.2 | Construida y validada en laboratorio | Sí |
+| U14.3 | Construida y validada en laboratorio | Sí |
+| U14.4 | Construida y validada en laboratorio | Sí |
+| U15.1 | Parcialmente construida | Sí, tramo parcial |
+| U15.2 | Construida y validada en laboratorio | Sí |
+| U15.3 | Parcialmente construida | Sí, tramo parcial |
+| U15.4 | Pendiente | No |
+| U15.5 | Construida y validada en laboratorio | Sí |
 
 ## U05 · Recepción y ubicación guiadas
 
 **Resultado:** desde el aviso de llegada hasta la mercancía admitida en su hueco.
 
-- [ ] **U05.1.** Añadir aviso previo de entrada, vinculable a booking y albarán; recibido contra esperado por línea, con parciales y excesos.
-- [ ] **U05.2.** Llevar la recepción a PDA: código, cantidad, lote, caducidad/serie exigida, fecha y responsable. Reutilizar importadores y revisión de propuestas de IA.
-- [ ] **U05.3.** Registrar daño, evidencia y cuarentena; separar cantidades admitidas y retenidas. El circuito básico de cuarentena existe antes de activar recepciones guiadas.
+- [x] **U05.1.** Añadir aviso previo de entrada, vinculable a booking y albarán; recibido contra esperado por línea, con parciales y excesos.
+- [x] **U05.2.** Llevar la recepción a PDA: código, cantidad, lote, caducidad/serie exigida, fecha y responsable. Reutilizar importadores y revisión de propuestas de IA.
+- [x] **U05.3.** Registrar daño, evidencia y cuarentena; separar cantidades admitidas y retenidas. El circuito básico de cuarentena existe antes de activar recepciones guiadas.
 - [ ] **U05.4.** Ampliar ubicaciones con tipo, capacidad, límites físicos y compatibilidad de familias. Proponer destino con reglas por cliente y motivo visible.
 - [ ] **U05.5.** Crear tarea de ubicación y validar producto/unidad logística y destino. Permitir desvío autorizado o liberación de tarea cuando no se pueda colocar.
 
@@ -247,6 +354,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U07 · Conteos, calidad y devoluciones
 
+Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltantes de picking conciliados con Hilo 1, inspección, cuarentena y devolución vinculada a expedición. Hilo 6 consume la consulta y dispone del alta y la respuesta autenticadas. El recorrido mixto lab acredita reincorporación y retención simultáneas. El acuse de picking conserva la referencia al repetir un recuento obsoleto. [Informe y capturas de laboratorio](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
+
 **Resultado:** resolver diferencias y retornos dentro del mismo historial operativo.
 
 - [ ] **U07.1.** Ampliar sesiones existentes con conteo ciego, recuento y comparación. Tratar movimientos concurrentes para no ajustar contra una fotografía obsoleta.
@@ -259,6 +368,10 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** contar no modifica existencias sin autorización; reintegro único; bloqueo efectivo hasta decisión; todo ajuste y destino conserva su evidencia.
 
 ## U08 · Portal del cliente y atención
+**Control del 18/12/2026 · Hilo 6.** U08.3 añade el acceso del comprador por código de una sola operación, la solicitud asociada a una expedición propia y el seguimiento por vínculo administrativo a U07. U08.6 consume U09 para facturas, documentos, liquidaciones, servicios, actividad y estimación, y U10 para tiendas, contrato, configuración autorizada y estado de pedidos. El titular configura la simulación de su tienda y el delegado autorizado consulta. Las casillas conservan el estado de cierre formal hasta revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
+
+
+**Control del 17/12/2026 · Hilo 6.** Candidata aislada de TRABAJO. U08.1 y U08.2 mantienen el recorrido acreditado y muestran el nuevo recuento de devoluciones del cliente. U08.3 añade solicitud y conformidad mediante Hilo 5 y revisión de adjuntos que Administración comparte en una conversación vinculada. El portal del comprador final queda sujeto al alcance de U10 y a un contrato de identidad y autorización para esa operación. U08.4 incorpora atención por caso, informes inmediatos y programados con entrega privada en la cuenta destinataria. U08.5 añade delegación restringida y 2FA optativa para oficina y portal. U08.6 reserva las extensiones a rutas instaladas con autorización explícita. Las casillas conservan el estado de cierre formal hasta la revisión e integración autorizadas. [Evidencia y relevo U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 **Resultado:** cada cliente puede seguir y gestionar sus operaciones con una interfaz específica.
 
@@ -326,6 +439,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 
 **Resultado:** navegar por una representación de la nave vinculada a existencias y actividad.
 
+Hilo 5. Candidata de laboratorio con editor métrico versionado, plano 2D, visor 3D, ocupación WMS, mapa térmico, actividad registrada y escenarios. Chrome acredita la correspondencia A-03-01 entre plano, ficha y Stock en una nave ficticia. La distancia ortogonal prepara el análisis de recorridos. Quedan pendientes el plano medido de una nave real y la validación de recorridos. [Informe y capturas](docs/research/UBIKA_U12_ALMACEN_VISUAL_HILO5.md).
+
 - [ ] **U12.1.** Levantar o importar medidas, pasillos, estanterías, niveles, huecos, muelles y zonas. Asociar coordenadas a las ubicaciones reales y versionar el plano.
 - [ ] **U12.2.** Crear plano 2D con ocupación, filtros, búsqueda y ficha del hueco; separar geometría, capacidad y existencia.
 - [ ] **U12.3.** Añadir vista 3D con giro, zoom, selección y capas. Reutilizar los mismos datos del plano y ofrecer alternativa ligera en dispositivos limitados.
@@ -338,6 +453,8 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 ## U13 · Dirección y planificación
 
 **Resultado:** medir servicio y costes, y comparar escenarios de trabajo con supuestos visibles.
+
+Hilo 5. Candidata de simulación comercial con perfil logístico WMS, ocupación acreditada, demanda, turnos, colas, distribuciones 2D/3D y contraste histórico. Caso ficticio de 200 palés comparado entre dos naves. El modelo señala explícitamente medidas, restricciones y supuestos. Quedan aceptación con un plano medido y calibración con jornadas operativas. [Informe y capturas](docs/research/UBIKA_U13_CAPACIDAD_HILO5.md).
 
 - [ ] **U13.1.** Ampliar indicadores: cumplimiento de cortes y plazos, errores, incidencias, productividad por tarea, ocupación, mermas y coste de servir por cliente.
 - [ ] **U13.2.** Integrar la previsión existente con reservas, demanda y reposición; mostrar confianza y calidad del histórico. Separar valor de mercancía de clientes y capital propio de MAXIMO.
@@ -361,7 +478,11 @@ Este catálogo es alcance a construir y verificar. Una integración genérica, u
 
 ## U15 · Consolidación y extensión
 
+**Aceptación funcional de Administración y portal, 18/12/2026.** Hilo 6 validó siete perfiles de laboratorio, conciliación Delivery y ámbito de titular, delegado y comprador sobre el quinto corte 0bce6d8. U15.1 y U15.3 siguen abiertas para las verificaciones conjuntas, de restauración y de producción que correspondan. U15.5 dispone de una primera matriz con el estado productivo separado de la candidata, datos pendientes y validaciones externas. [Informe, matriz y capturas](docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
+
 **Resultado:** cerrar la evolución completa con evidencia operativa y recuperación comprobada.
+
+**Ensayo operativo del Hilo 5 · 18/12/2026.** U15.1 tiene los nueve recorridos sintéticos comprobados sobre el quinto corte, con trazabilidad de NIMBO y conciliación independiente de perfiles de oleada, reposición, packing, manifiesto, cross-docking y preliquidación. U15.4 dispone de una matriz por ámbito, requisitos físicos, responsables y conciliación antes y después. Sigue pendiente el ensayo físico con los clientes y naves autorizados y la calibración U13.6 con jornadas reales. [Informe y capturas](docs/research/UBIKA_U15_OPERATIVA_HILO5.md).
 
 - [ ] **U15.1.** Ejecutar recorridos integrales por los perfiles y clientes activos: entrada, ubicación, reserva, preparación, carga, devolución, ajuste y facturación.
 - [ ] **U15.2.** Probar carga y concurrencia con volúmenes representativos, reconexión de PDA, doble lectura, reintento de integración y trabajos programados. Corregir los límites que afecten al uso previsto.
@@ -488,7 +609,7 @@ Los casos futuros se revisarán en su entrega. AC13 refleja la muestra inicial. 
 | AC13 | Restaurar conserva tablas, cantidades y documentos | Manifiestos iguales de 46 tablas y 2 archivos |
 | AC14 | El rediseño no oculta ni concede operaciones por error | Suite NavigationRenderingTest/RoleAccessTest; revisión visual en U01 |
 | AC15 | Nueva PDA rechaza lote/hueco equivocado y doble ejecución | Requisito pendiente U03–U06; no cubierto por capacidades actuales |
-| AC16 | Conteo/devolución no altera stock sin decisión válida | Requisito pendiente U07 |
+| AC16 | Conteo/devolución no altera stock sin decisión válida | Verificado en laboratorio U07. Casos de concurrencia y retorno mixto. Pendiente aceptación operativa |
 | AC17 | Recalcular facturación no duplica cargos | Requisito pendiente U09 |
 | AC18 | Webhook repetido o timeout no duplica pedido/envío | Requisito pendiente U10 |
 

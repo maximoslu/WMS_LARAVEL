@@ -30,6 +30,7 @@ class User extends Authenticatable
         'role_id',
         'client_id',
         'avatar_path',
+        'portal_permissions',
         'active',
     ];
 
@@ -41,6 +42,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_hashes',
     ];
 
     /**
@@ -54,6 +57,13 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'active' => 'boolean',
+            'portal_permissions' => 'array',
+            'portal_team_manager' => 'boolean',
+            'portal_notices_enabled' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_hashes' => 'array',
+            'two_factor_last_step' => 'integer',
+            'two_factor_version' => 'integer',
         ];
     }
 

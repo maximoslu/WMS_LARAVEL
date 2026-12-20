@@ -4,6 +4,7 @@ namespace App\Services\Stock;
 
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
+use App\Models\GuidedPickingRun;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
@@ -35,6 +36,7 @@ final class StockReservations
         array $serials = [],
         ?CarbonInterface $expiresAt = null,
         ?string $reason = null,
+        ?GuidedPickingRun $continuation = null,
     ): StockReservation {
         if ($quantity < 0 || ($quantity === 0 && $reservationId === null)) {
             $this->invalid('Indica una cantidad válida para la reserva.');
@@ -48,7 +50,7 @@ final class StockReservations
             $expiresAt?->toJSON(), $reason,
         ], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($order, $lineId, $batchId, $quantity, $operationKey, $actor, $reservationId, $logisticUnitId, $serials, $expiresAt, $reason, $fingerprint): StockReservation {
+        return DB::transaction(function () use ($order, $lineId, $batchId, $quantity, $operationKey, $actor, $reservationId, $logisticUnitId, $serials, $expiresAt, $reason, $fingerprint, $continuation): StockReservation {
             $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($order->id);
             $previous = StockReservationEvent::query()->where('merchandise_request_id', $order->id)
                 ->where('operation_key', $operationKey)->lockForUpdate()->first();
@@ -60,6 +62,14 @@ final class StockReservations
                 return $previous->reservation()->lockForUpdate()->firstOrFail();
             }
 
+            if ($continuation === null) {
+                GuidedPicking::assertOrderEditable($order->id);
+            } else {
+                $latest = GuidedPickingRun::query()->where('merchandise_request_id', $order->id)
+                    ->whereNull('cancelled_at')->latest('id')->lockForUpdate()->first();
+                abort_unless(GuidedPicking::enabled() && $latest?->is($continuation) && $latest->handed_off_at
+                    && isset($latest->handoff['pending'][$lineId]), 409, 'El saldo pendiente de la preparación ha cambiado.');
+            }
             $line = $order->lines()->lockForUpdate()->findOrFail($lineId);
             $batch = StockPallet::query()->where('client_id', $order->client_id)->lockForUpdate()->findOrFail($batchId);
             $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
@@ -80,9 +90,20 @@ final class StockReservations
             }
 
             $before = $reservation->remaining_units;
+            if ($line->logistics_authorization !== null && $reservation->exists && $quantity !== $before) {
+                $this->invalid('La reserva está vinculada a una autorización logística de palés completos.');
+            }
+            if ($continuation === null && $reservation->exists && $quantity !== $before
+                && DB::table('cross_dock_links')->where('stock_reservation_id', $reservation->id)->exists()) {
+                $this->invalid('La reserva procede de una entrada de cross-docking. Concilia la tanda para modificarla.');
+            }
+            if ($continuation !== null) {
+                abort_unless((int) $batch->location?->warehouse_id === (int) $continuation->task->warehouse_id, 404);
+            }
             $this->validateOrder($order, $line, $batch, $reservation, $quantity);
             if ($reservation->exists && $this->hasPreparedUnits($lineId)
-                && ($quantity < $before || $serials !== ($reservation->serials ?? []))) {
+                && ($quantity < $before || $serials !== ($reservation->serials ?? []))
+                && ($continuation === null || ! $this->retainsPreparedLoad($batch, $lineId, $reservation, $quantity, $serials))) {
                 $this->invalid('Revisa la carga registrada antes de liberar o cambiar las unidades preparadas.');
             }
             if ($quantity < $before && ! filled($reason)) {
@@ -116,6 +137,13 @@ final class StockReservations
     /** @param list<int> $batchIds */
     public function assertPreparation(GoodsDispatch $dispatch, array $batchIds): void
     {
+        if ($batchIds !== [] && DB::table('pilot_guided_moves')->whereIn('stock_pallet_id', $batchIds)
+            ->whereNotNull('waiting_location_id')->whereNull('inventory_movement_id')->lockForUpdate()->first()) {
+            throw ValidationException::withMessages([
+                'dispatch' => 'Concilia la reposición física pendiente antes de confirmar la carga de esa partida.',
+            ]);
+        }
+
         if ($dispatch->client->stock_reservations_enabled_at === null) {
             return;
         }
@@ -169,6 +197,16 @@ final class StockReservations
         string $correlationId,
         string $leg,
     ): void {
+        $authorization = $line->sourceRequestLine?->logistics_authorization;
+        if ($authorization !== null && $physicalUnits > 0) {
+            $approved = collect($authorization['pallets'])->where('stock_pallet_id', $batch->id)->keyBy('code');
+            $selected = $approved->only(array_unique($logisticCodes));
+            if ($selected->count() !== count($logisticCodes)
+                || $physicalUnits !== $selected->sum(fn ($pallet) => $pallet['quantity_units'] ?? $authorization['profile']['merchandise']['units_per_pallet'])) {
+                $this->invalid('La salida debe usar los palés completos de la autorización logística.');
+            }
+        }
+
         $active = StockReservation::query()->where('stock_pallet_id', $batch->id)->active()
             ->orderBy('id')->lockForUpdate()->get();
         if ($active->isEmpty() && $dispatch->client->stock_reservations_enabled_at === null) {
@@ -421,7 +459,13 @@ final class StockReservations
         }
 
         $first = $held->first();
+        if (MerchandiseRequestLine::query()->whereKey($first->merchandise_request_line_id)->whereNotNull('logistics_authorization')->exists()) {
+            $this->invalid('La autorización logística exige conservar las matrículas de los palés completos.');
+        }
         foreach ($held as $entry) {
+            if (GuidedPicking::holdsReservation($entry->id)) {
+                $this->invalid('Concilia la preparación guiada antes de sustituir la matrícula reservada.');
+            }
             $this->close($entry, 'redistributed', 'repack:'.Str::uuid(), $actor, 'Sustitución de matrículas');
         }
 
@@ -446,6 +490,7 @@ final class StockReservations
                 StockPallet::query()->lockForUpdate()->findOrFail($candidate->stock_pallet_id);
                 $entry = StockReservation::query()->active()->lockForUpdate()->find($candidate->id);
                 if ($entry === null || $entry->expires_at === null || $entry->expires_at->isFuture()
+                    || GuidedPicking::holdsReservation($entry->id)
                     || $this->hasPreparedUnits((int) $entry->merchandise_request_line_id)) {
                     return false;
                 }
@@ -457,6 +502,19 @@ final class StockReservations
         });
 
         return $expired;
+    }
+
+    private function retainsPreparedLoad(StockPallet $batch, int $lineId, StockReservation $reservation, int $quantity, array $serials): bool
+    {
+        $loads = $this->availability->preparations(collect([$batch->id]))->get($batch->id, collect())->where('line_id', $lineId);
+        $reservedCodes = $reservation->logisticUnit?->code;
+        $loadedSerials = $this->serialKeys($loads->pluck('serials')->flatten()->all());
+        $original = $this->serialKeys($reservation->serials ?? []);
+        $retained = $this->serialKeys($serials);
+
+        return $quantity >= $loads->sum('units')
+            && array_diff(array_intersect($original, $loadedSerials), $retained) === []
+            && ($reservedCodes === null || ! $loads->pluck('codes')->flatten()->contains($reservedCodes) || $quantity === $reservation->remaining_units);
     }
 
     private function hasPreparedUnits(int $lineId): bool
@@ -506,7 +564,7 @@ final class StockReservations
         $alreadyShipped = GoodsDispatchLine::query()->where('source_request_line_id', $line->id)
             ->whereHas('dispatch', fn ($query) => $query->whereNotNull('stock_applied_at'))
             ->with('allocations')->get()->sum(fn (GoodsDispatchLine $dispatchLine): int => $dispatchLine->loadedUnitsTotal());
-        if ($quantity + $alreadyReserved + $alreadyShipped > ($line->requiredUnits() ?? $line->requestedUnitsTotal())) {
+        if ($quantity + $alreadyReserved + $alreadyShipped > $line->fulfillmentTargetUnits()) {
             $this->invalid('La reserva supera la cantidad solicitada en la línea.');
         }
     }

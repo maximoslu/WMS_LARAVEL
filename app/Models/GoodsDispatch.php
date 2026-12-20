@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class GoodsDispatch extends Model
 {
@@ -146,6 +147,11 @@ class GoodsDispatch extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(GoodsDispatchLine::class);
+    }
+
+    public function manifestShipment(): HasOne
+    {
+        return $this->hasOne(DispatchManifestShipment::class);
     }
 
     public function dispatchNumber(): string
