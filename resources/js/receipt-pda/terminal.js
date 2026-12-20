@@ -5,6 +5,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
     const panel = node('receipt');
     const select = node('receipt-line');
     const status = node('receipt-status');
+    const scanStatus = node('scan-status');
     const fields = Object.fromEntries([...node('receipt-fields').querySelectorAll('[data-field]')]
         .map(field => [field.dataset.field, field]));
     let receipt;
@@ -106,8 +107,9 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         const draft = drafts.get(Number(select.value));
         const line = receipt.lines.find(row => row.id === Number(select.value));
         const result = receiptScan(event.detail.raw);
+        status.textContent = '';
         if (!result.accepted || !line || (result.fields.articleCode && !line.articleCodes.includes(result.fields.articleCode))) {
-            status.textContent = result.error ?? 'El código no corresponde a la línea seleccionada.';
+            scanStatus.textContent = result.error ?? 'El código no corresponde a la línea seleccionada.';
             draft.articleCode = '';
             fields.articleCode.value = '';
             resetReview();
@@ -121,14 +123,20 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         for (const [key, value] of Object.entries({articleCode, quantity, lot})) {
             if (value !== undefined && !fields[key].readOnly) fields[key].value = draft[key] = String(value);
         }
+        let repeatedSerial = false;
         if (serial && !fields.serials.readOnly) {
             const values = draft.serials.split(/\r?\n/).filter(Boolean);
+            repeatedSerial = values.includes(serial);
             fields.serials.value = draft.serials = [...new Set([...values, serial])].join('\n');
         }
         const dates = [expiryLabel && 'Caducidad ' + expiryLabel, bestBeforeLabel && 'Consumo preferente ' + bestBeforeLabel].filter(Boolean);
-        status.textContent = dates.length
+        const nextStep = dates.length
             ? dates.join(' · ') + '. Comprueba e introduce las fechas de la etiqueta (AAMMDD).'
             : 'Código capturado. Revisa las unidades y el estado de la mercancía.';
+        const duplicateNotice = 'Esta serie ya está en la línea. No se ha añadido otra.';
+        scanStatus.textContent = repeatedSerial
+            ? [duplicateNotice, dates.length ? nextStep : ''].filter(Boolean).join(' ')
+            : nextStep;
         resetReview();
     });
 
