@@ -1,5 +1,6 @@
 <section class="exec-card">
-    <h2>Previsión y reposición</h2>
+    <h2>Previsión de demanda y reposición</h2>
+    <p class="exec-sub">Consulta a fecha de hoy para todas las naves del cliente. El cálculo usa salidas registradas y supuestos de reposición.</p>
     @if ($scope->clientId !== null && $scope->warehouseId === null)
         <form class="exec-filters" method="get" action="{{ route('executive.index') }}">
             @foreach(collect($filters)->except(['item_id', 'lead_days', 'safety_units', 'detail']) as $field => $value)<input type="hidden" name="{{ $field }}" value="{{ $value }}">@endforeach
@@ -14,6 +15,14 @@
             @php($quality = ['high' => 'Alta', 'medium' => 'Media', 'low' => 'Baja', 'insufficient' => 'Insuficiente'])
             <p><strong>{{ $selected->sku }}</strong> · {{ $number($projection['available_units']) }} unidades disponibles tras reservas · {{ $number($projection['pending_demand_units']) }} de demanda pendiente · {{ $number($projection['reserved_for_pending_units']) }} cubiertas por reservas · {{ $number($projection['uncovered_demand_units']) }} pendientes de cubrir · {{ $number($projection['net_available_units']) }} netas.</p>
             <p>Histórico de {{ $projection['history_days'] }} días · Confianza {{ $quality[$projection['confidence']] ?? $projection['confidence'] }}. {{ $projection['reason'] }}</p>
+            @if ($projection['confidence'] !== 'insufficient')
+                <p>Consumo medio a 7, 30 y 90 días (unidades/día).</p>
+                <ul class="exec-list">
+                    @foreach ([7, 30, 90] as $days)
+                        <li>{{ $days }} días · {{ $projection['history_days'] >= $days ? number_format($projection['average_daily_'.$days], 1, ',', '.') : 'Histórico insuficiente' }}</li>
+                    @endforeach
+                </ul>
+            @endif
             @if ($projection['suggested_replenishment_units'] !== null)
                 <p><strong>Reposición orientativa {{ $number($projection['suggested_replenishment_units']) }} unidades.</strong>
                     Plazo supuesto {{ $projection['lead_time_days'] }} días y {{ $number($projection['safety_stock_units']) }} unidades de seguridad.</p>
@@ -29,6 +38,7 @@
     @else
         <p>Selecciona un cliente y todas sus naves para consultar la previsión por artículo.</p>
     @endif
+    <p class="exec-sub">Rotación de inventario pendiente de un historial comparable de saldos medios.</p>
     <dl class="exec-list">
         <dt>Valor de mercancía de clientes</dt><dd>No disponible sin valoración de su titular.</dd>
         <dt>Capital propio de MAXIMO</dt><dd>No disponible sin fuente contable acreditada.</dd>
