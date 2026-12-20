@@ -236,6 +236,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **20/12/2026 · OM-010 implantada.** GitHub `main` sirve `3947f5f9af1fa2987ab704124aa622ecd39179d4` y Forge `86292287` confirma el despliegue. Cero migraciones nuevas y cero diferencias en las 7.014 filas del ámbito cotejado, con EDELVIVES y TI-AUTOMOTIVE comprobados. OM-011 y OM-012 quedan en ramas y laboratorios aislados. El cierre formal permanece en 29/91 y la integración en 90/91. [Implantación y continuidad](docs/research/UBIKA_HILO_MAESTRO_OM010.md).
 
+**20/12/2026 · Pilotos preparados en laboratorio.** OM-011 acredita la activación individual, revocación y auditoría de autoservicio, con portal clásico, permisos y stock conservados. OM-012 acredita la lectura PDA, el motivo visible junto al escáner y la recuperación de una confirmación tras el corte. U08 y el circuito avanzado de Almacén mantienen sus respectivas aceptaciones y autorizaciones pendientes. El avance conserva 29 formales, 47 laboratorio, 14 parciales y 1 pendiente. [OM-011](https://github.com/maximoslu/WMS_LARAVEL/blob/3048b6589bb4dcceb89535cc2a858807d894a025/docs/research/UBIKA_OM011_PORTAL.md) · [OM-012](https://github.com/maximoslu/WMS_LARAVEL/blob/06b2e4fe8fe93f86e3949016c5510daa67a1e410/docs/research/UBIKA_OM012_ALMACEN_PDA.md).
+
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|
 | U00.1 | Cerrada formalmente | Sí |
