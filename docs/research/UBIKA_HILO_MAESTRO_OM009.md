@@ -68,3 +68,35 @@ Jorge autorizó U00 desde ahora si los controles técnicos resultan conformes, s
 - Cotejo de los cuatro sitios Forge con sus configuraciones Nginx activas. WMS e inventario apuntan al socket PHP 8.4. Las dos webs restantes no contienen una directiva PHP en las configuraciones leídas. No se acredita un retorno de la actualización del runtime en el VPS compartido.
 - Forge mostró la retirada de la clave SSH nominal. Una reconexión con esa misma clave fue rechazada con `Permission denied (publickey)`, código 255. MySQL aislado quedó detenido y el volumen LUKS2 cerrado. Nunca se introdujeron datos reales en el recinto nuevo. Los controles directos de `/up` y `/login` devolvieron HTTP 200.
 - **Decisión actual.** La copia del 11/12 es un antecedente, no un punto operativo actualizado. Sin captura ni restauración real nueva, mantenimiento, migraciones, cambio PHP, activaciones o promoción de `fbe4d721484dd8f5d029fa592391e7a118a91aff`. Main `997556d`, Forge `86145444`. Sin conciliación nueva de stocks de ningún cliente. La primera acción es conectar en TRABAJO el soporte con la identidad verificada el 12/12 y facilitar sólo su ruta, sin divulgar la clave.
+
+
+## Continuación de Dirección · U00 real restaurada el 20/12/2026
+
+**Cotejo propio de Administración/TRABAJO.** Worktree originado en `C:/DEV/WMS_LARAVEL_PORTATIL/.git`. La release original permanece en `997556d11d110c66f8d6fdd7e3eaebb74eefdfe6`, Forge **86145444 · Deployed**. Se conserva la candidata de aplicación `fbe4d721484dd8f5d029fa592391e7a118a91aff` y la evidencia del laboratorio OM-008. El checkout principal `39d4212` conserva seis archivos modificados y 3.865 no seguidos. CASA no se pudo inspeccionar.
+
+### Custodia y toma real
+
+- Dirección autorizó la identidad age nueva, la parada de hasta cinco minutos y la reinstalación nominal de la clave SSH de U00 sólo para `forge`. Se validó que el archivo objetivo era un marcador de cero bytes y se restringió la ACL local antes de rellenarlo. La identidad anterior se preservó. La prueba ficticia con age 1.4.0 autenticó el descifrado y la huella del archivo local coincidió con los metadatos de Drive. La identidad tiene un solo propietario en Drive, sin permisos públicos, de dominio ni de terceros. La copia cifrada se custodió en la carpeta privada de respaldos de TRABAJO, fuera de la sincronización de Drive de la identidad. El acta evita rutas y huellas de material de custodia.
+- Se detuvo sólo el worker WMS porque funciona con `--force`. Se comprobó cola vacía y ausencia de trabajos agendados activos y eventos MySQL del esquema durante el corte. El corte empezó hacia las **09:51:59 Madrid** y `/login` devolvió **503** durante la pausa. Tras **81 segundos** se reabrió Laravel, luego se reanudó el worker. `/up` y `/login` devolvieron **200** y se comprobó un worker WMS activo por SSH. Las comprobaciones posteriores no escribieron stock.
+- **Respaldo `WMS-OM009-20261220T085320Z.tar.age`**, **199.329.480 bytes**, con SHA-256 cotejada entre servidor y copia local privada. La release y sus dependencias y assets efectivos se cifraron antes de la pausa. El paquete contiene SQL MySQL, manifiesto de filas, discos privado y público, código, dependencias, assets y material de recuperación de Laravel cifrado. El archivo `.env` y las credenciales de conexión de producción quedaron fuera de los artefactos. La copia valida el estado del WMS y no cubre las otras aplicaciones del VPS ni su sistema operativo.
+
+### Restauración desde el respaldo externo
+
+| Comprobación propia | Resultado |
+| --- | --- |
+| Recinto | LUKS2, MySQL 8.4.13 sin red, puertos, scheduler, colas ni integraciones reales |
+| Autenticación age y huellas | Descifrado válido y 7 componentes cifrados cotejados |
+| Esquema y datos | 90 migraciones, 63 tablas y 21.696 filas con huellas exactas respecto del manifiesto del corte |
+| Integridad referencial | 132 relaciones de clave foránea, 0 huérfanos |
+| Archivos | 915 presentes y cotejados. 148 PDF DECA iguales a su huella en base |
+| Aplicación restaurada | `/up` y `/login` HTTP 200. Descarga DECA válida 200 y token de laboratorio sin acceso 404. Cifrado de aplicación comprobado |
+| Stock y ámbitos | Coincidencia exacta de filas en las tablas de origen, incluidos los cinco ámbitos con stock. EDELVIVES identificado por el código exacto y TI-AUTOMOTIVE por ID 4 y código TIAUTO. Se mantienen cantidades firmadas y relaciones del punto de captura |
+| Tiempos medidos | 9 segundos de importación MySQL. Primer control de filas, salud e identidades a los 44 segundos de iniciar la restauración |
+
+La conciliación de U00 compara el corte 90→90. El cotejo inmediatamente anterior y posterior a las 38 migraciones 90→128 se ejecutará en su ventana, con un manifiesto de cobertura común y cero diferencias inexplicadas. No se ha hecho esa migración ni se ha promovido la candidata. Las pruebas productivas de aceptación de Almacén y Administración y la comprobación efectiva de puertas optativas corresponden a la promoción.
+
+### PHP y decisión de implantación
+
+El WMS y el sitio de inventario apuntan al socket PHP 8.4. Las dos webs restantes no contienen una directiva PHP en las configuraciones Nginx activas cotejadas. El runtime productivo permanece en **8.4.28**. El ensayo de resolución para 8.4.29 cambia **19 paquetes**, incluido `php-common`, y no retira ninguno. Ninguna de las 19 versiones exactas que se reemplazarían está disponible para retorno en caché o en el índice autenticado actual. El VPS carece de consola de rescate y snapshot acreditados en el alojamiento visible. Launch Terminal y el SSH dependen del mismo VPS. El respaldo U00 ya recupera WMS, pero no sustituye un retorno del runtime ni de los demás sitios. [Laravel VPS](https://laravel.com/forge/docs/servers/laravel-vps)
+
+**U00 real conforme. Promoción pendiente.** Solicitar a soporte de Forge una referencia de recuperación del VPS y un procedimiento aplicable si falla PHP/FPM. Tras acreditar el retorno, ejecutar únicamente el parche 8.4 de Forge, verificar los cuatro sitios, FPM, CLI, worker y scheduler, y presentar el acta de promoción con el SHA exacto para la autorización final. No hubo cambios en PHP, main, capacidades, perfiles, pilotos, saldos ni configuración operativa. El tablero conserva 29/47/14/1 sobre 91.

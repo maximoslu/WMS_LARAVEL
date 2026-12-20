@@ -1,5 +1,10 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 20/12/2026 · OM-009 · U00 real restaurada · Hilo Maestro
+
+Administración / TRABAJO. Copia fuera del VPS de 199.329.480 bytes y huella cotejada. Pausa 81 segundos, worker y servicio reanudados. Restauración aislada acreditada con 90 migraciones, 63 tablas, 21.696 filas, 132 relaciones sin huérfanos y 915 documentos. Cinco ámbitos con stock y referencias exactas de EDELVIVES y TI-AUTOMOTIVE coinciden con el punto de corte. Candidata fbe4d721 intacta, main 997556d, Forge 86145444. PHP 8.4.28 permanece activo. Las 19 sustituciones del parche carecen de retorno exacto acreditado y falta un mecanismo de recuperación del VPS. No se promovió ni migró producción. [Expediente OM-009](../../docs/research/UBIKA_HILO_MAESTRO_OM009.md).
+
+
 ## 20/12/2026 · OM-009 · Preparación de implantación · Hilo Maestro
 
 Administración / TRABAJO. Candidata `fbe4d721484dd8f5d029fa592391e7a118a91aff`. Verificados entorno de restauración cifrado sin red, canal U00 de ensayo, lectura de esquema/manifiesto y control del worker WMS con `--force`. Sigue pendiente validar la custodia con Jorge, la cuota privada, la exclusividad y la restauración real. PHP requiere retorno acreditado para cuatro sitios. Producción en `997556d` y Forge `86145444`. Sin cambio de estados de las 91 tareas. Desde CASA, sólo prueba privada de custodia. Desde TRABAJO, seguir el expediente. [Expediente OM-009](../../docs/research/UBIKA_HILO_MAESTRO_OM009.md).
