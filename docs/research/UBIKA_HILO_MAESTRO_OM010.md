@@ -73,14 +73,45 @@ Forge mantiene **86290232 · Desplegado** con `f18d2c585c1badbc84b8633d50441fb18
 
 **Relevo para CASA.** Aplicar DEC-001, identificar equipo y repositorio, cotejar la rama y conservar cualquier pendiente antes de sincronizar. Aplicar DEC-002 desde el commit publicado de la rama aislada. Revisar este expediente y las imágenes a 390 y 1024 px sobre el mismo SHA. Dirección podrá evaluar la promoción en su propia ventana, manteniendo las puertas de OM-009 apagadas y cotejando la salud, el acceso clásico y el worker. La candidata mantiene el esquema de OM-009, por lo que un retorno de código puede reutilizar la release actualmente desplegada.
 
-## Promoción autorizada y entregas paralelas · 20/12/2026, 11:35 Madrid
+## Promoción autorizada y entregas paralelas · 20/12/2026, Administración / TRABAJO
 
 Administración / TRABAJO. Dirección autoriza exclusivamente la promoción de `3947f5f9af1fa2987ab704124aa622ecd39179d4`. Cotejados remoto, ascendencia y diff desde `f18d2c585c1badbc84b8633d50441fb182f8dcca`. El cambio carece de migraciones nuevas y de cambios a rutas, configuración, dependencias o reglas de escritura. Se conservan las pruebas del mismo árbol. El checkout principal `39d4212` conserva seis cambios y 3.865 archivos ajenos sin seguimiento. CASA sigue sin acceso desde TRABAJO.
 
 Forge `86290232` muestra OM-009 desde `main`. El sitio usa publicación automática y prepara los activos en una release separada, con activación por enlace y reinicio de colas al final. Verificados salud y login HTTP 200, acceso invitado redirigido y API/comprador HTTP 404. La sesión autorizada abre Stock y Entradas con el circuito clásico. El paquete U00 `WMS-OM009-20261220T085320Z.tar.age` conserva 199.329.480 bytes y el descifrado autenticado termina correctamente sin extraer archivos persistentes. Se trata de la restauración acreditada anterior a las migraciones de OM-009. El retorno previsto de OM-010 restaura código y activos, preservando la base de datos vigente. [Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86290232) · [Mecanismo de activación](https://laravel.com/forge/docs/sites/deployments#zero-downtime-deployments).
 
-El control de integridad previo y posterior se limita a consultas de lectura y resultados agregados. Si la adquisición requiere parar operaciones, se verifica primero una ventana. Los comandos de Forge aparecieron en ejecución con la salida aún ausente. El Maestro mantiene `main` en OM-009 mientras termina de comprobar este canal.
+El control de integridad previo y posterior se limita a consultas de lectura y resultados agregados. Forge tardó en mostrar la salida de los comandos y se esperó al resultado antes de publicar `main`.
 
 OM-011 y OM-012 ya trabajan sobre `3947f5f9` desde worktrees exclusivos. Portal desarrolla el alcance del piloto por cliente. Almacén ensaya la recepción y continuidad del PDA y corrige defectos reproducibles de interacción. Las dos candidatas se publicarán en sus ramas de laboratorio.
 
 **Reanudación.** Aplicar DEC-001 y DEC-002 antes de intervenir. Cotejar `origin/main`, la punta autorizada de OM-010, el estado activo de Forge, los comandos ya en ejecución y cada checkpoint de OM-011/012. La primera acción es cerrar el control previo de disponibilidad, cola y stock sin escrituras. La rama de implantación conserva este expediente y se mantiene separada de la punta exacta autorizada para producción.
+
+## Implantación verificada · 20/12/2026, 11:37 Madrid
+
+La promoción fue un avance directo de `main` desde `f18d2c5` al SHA exacto `3947f5f9af1fa2987ab704124aa622ecd39179d4`. Forge **86292287 · Desplegado** se disparó una sola vez por GitHub. El build transformó 89 módulos, Laravel informó de que no había migraciones pendientes y el script activó la release antes de reiniciar los workers. Se conservó la disponibilidad en los 16 sondeos consecutivos de salud entre 11:35:32 y 11:36:35, todos HTTP 200. No se utilizó mantenimiento ni se detuvo el servicio manualmente. [Candidata exacta en GitHub](https://github.com/maximoslu/WMS_LARAVEL/commit/3947f5f9af1fa2987ab704124aa622ecd39179d4) · [Forge 86292287](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86292287).
+
+| Control | Resultado |
+| --- | --- |
+| SHA y recuperación | `git rev-parse HEAD` en el directorio activo devuelve `3947f5f9af1fa2987ab704124aa622ecd39179d4`. Forge confirmó la presencia de la release OM-009 con `vendor` y manifiesto de activos. El paquete U00 pre-OM-009 volvió a autenticarse en TRABAJO. El retorno de código puede hacerse por GitHub y Forge preservando el esquema y los archivos vigentes. [Release anterior](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15741308). |
+| Stock y operaciones | Dos lecturas consistentes y sin escrituras compararon **9 tablas y 7.014 filas** de partidas, reservas, movimientos, matrículas, series, entradas, pedidos, expediciones y ubicaciones. Todas coinciden, incluida la huella de partidas de EDELVIVES y TI-AUTOMOTIVE por separado. [Antes](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15741235) · [Después](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/commands/15741356). |
+| Esquema, puertas y servicios | PHP 8.4.29, 128 migraciones, cero pendientes y cero trabajos pendientes, reservados o fallidos. Worker en ejecución y `schedule:run` configurado cada minuto. Las puertas avanzadas comprobadas siguen apagadas y DECA conserva el valor efectivo previo. [Procesos](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/processes/background-processes) · [Agenda](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/processes/scheduler). |
+| Accesos y presentación | Con la sesión autorizada se abrieron Stock, Entradas, Pedidos y Albaranes, con recursos de la nueva release y sin desbordamiento de página en el escritorio observado. En Stock se midieron 12 px entre cabecera y ruta y no hubo solapamiento entre título y acciones. Salud y acceso público respondieron 200. Stock invitado redirige al acceso y API y comprador permanecen en 404. La captura de producción no se obtuvo por tiempo de espera del navegador. Se conservan las capturas reproducibles con datos ficticios del mismo SHA. |
+
+Los controles productivos fueron de lectura. La aceptación física y comercial de los recorridos avanzados sigue en su circuito específico. La implantación de OM-010 no altera las clasificaciones individuales del plan maestro.
+
+## Alcance de las brechas y dependencias futuras
+
+Benchmark 02 compara 60 capacidades, con 24 equivalencias de alcance acotado, 20 ventajas de Ubika y 16 comparaciones abiertas. La evidencia de laboratorio se asigna a una capacidad concreta sin cambiar su categoría competitiva hasta disponer de una comparación equivalente. [Matriz de referencia](https://github.com/maximoslu/WMS_LARAVEL/blob/67491a123dcc0d949a48fdee1b2e936e9ed651e7/docs/research/UBIKA_MATRIZ_COMPETITIVA_02.csv).
+
+| Capacidad | Entrega y comprobación |
+| --- | --- |
+| 30 portal clásico y móvil; 31 autoservicio | OM-011. Verificar recorrido clásico, apertura de un único cliente, retirada efectiva del acceso y conservación de la información. |
+| 33 casos, informes y extras; 34 equipo y marca blanca | OM-011. Acreditar solicitudes, informes, equipo y delegación dentro del cliente. El alcance de marca requiere decisión separada. |
+| 41 informes y cuadros; 50 avisos | OM-011. Cotejar ámbito, programación, preferencias y destinatarios. Mantener el origen de tarifas en OM-013. |
+| 11 matrícula; 12 aviso y recepciones parciales; 13 recepción guiada; 14 cuarentena; 15 huecos; 16 PDA; 17 escaneo y repetición | OM-012. Seguir las unidades hasta una ubicación autorizada, observar los errores en el punto de lectura y conciliar saldo y evidencia. El lector real y GS1 requieren pruebas físicas. |
+| 18 picking y faltantes; 19 packing; 20 expedición; 27 recuentos; 28 trazabilidad; 29 devoluciones | OM-012. Ejercitar las interfaces existentes y comprobar que parciales, reintentos, cantidades y reservas conservan sus contratos. |
+| 59 particularidades de clientes; 60 lectura continua y etiquetas | OM-012. Casos sintéticos representativos, sin extrapolar a la aceptación bilateral ni a prerrequisitos de impresión y lectura física. |
+| 01–03 experiencia; 05 productividad; 06 aislamiento; 09 stock disponible; 10 trazabilidad de artículo; 35 documentos privados; 51 roles | Controles transversales con alcance real por perfil. Registrar tiempos, pulsaciones, correcciones y ayudas requeridas por recorrido, con el mismo conjunto de datos y dispositivo. |
+
+- **OM-013.** U09.1–5 y capacidades 36–37. Acordar contrato, versión y vigencia de tarifas, criterios de ocupación y costes; conciliar un mes de preliquidación sombra. OM-011 utiliza el estimador y sus permisos existentes. Emisión fiscal y homologación externa corresponden a OM-015.
+- **OM-014.** U11.1–3 y capacidades 21–23. Requiere el circuito de OM-012 y parámetros acreditados de zonas, cortes, cubetas, reservas, demanda y mínimos/máximos. Los ensayos de OM-012 ejercitan las funciones existentes. Su ampliación requiere autorización posterior.
+- **OM-015.** U10.1–6, U09.6 y capacidades 32, 38–40 y 46–49. Dirección elige proveedor, canal y sandbox. IT y Administración validan el contrato, el emisor fiscal, la operación idempotente y la conciliación. Los simuladores conservan la clasificación de laboratorio.
