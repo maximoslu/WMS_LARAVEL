@@ -16,6 +16,7 @@ use App\Services\GoodsDispatches\DispatchSimulations;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
+use App\Support\WmsNavigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -59,7 +60,9 @@ final class DispatchManifestController extends Controller
             ->paginate(25, ['*'], 'salidas')->withQueryString();
         $cutoffs = $scope === null ? null : $this->cutoffs($scope);
 
-        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load'));
+        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load') + [
+            'navigationSections' => WmsNavigation::sectionsForUser($actor),
+        ]);
     }
 
     public function createService(Request $request): RedirectResponse
@@ -136,7 +139,9 @@ final class DispatchManifestController extends Controller
 
         $simulationEnabled = $simulations->available($simulations->profile($manifest));
 
-        return view('dispatch-manifests.show', compact('manifest', 'pending', 'destinations', 'carriers', 'simulationEnabled'));
+        return view('dispatch-manifests.show', compact('manifest', 'pending', 'destinations', 'carriers', 'simulationEnabled') + [
+            'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
+        ]);
     }
 
     public function reassign(Request $request, DispatchManifest $manifest, int $dispatch): RedirectResponse
