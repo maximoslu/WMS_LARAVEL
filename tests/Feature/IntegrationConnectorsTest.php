@@ -194,7 +194,7 @@ class IntegrationConnectorsTest extends TestCase
         $this->postJson('/api/v1/receipts', [...$receipt, 'expected_on' => '2027-01-04'], $headers)->assertConflict();
         $this->getJson('/api/v1/operations/'.$noticeOperation, $foreign)->assertNotFound();
 
-        $outside = Warehouse::factory()->for($this->client)->create(['active' => true]);
+        $outside = Warehouse::factory()->for($this->client)->create(['active' => true, 'code' => 'ASN-OUT']);
         $this->getJson('/api/v1/warehouses', $reader)->assertForbidden();
         $this->getJson('/api/v1/warehouses', $headers)->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $fixture['warehouse']->id);

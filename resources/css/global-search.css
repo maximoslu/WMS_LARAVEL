@@ -36,10 +36,12 @@
     transform: rotate(45deg);
 }
 .global-search-dialog {
+    --search-top-gap: min(10dvh, 5rem);
+    --search-bottom-gap: 1rem;
     box-sizing: border-box;
     width: min(42rem, calc(100vw - 2rem));
-    max-height: min(42rem, calc(100dvh - 2rem));
-    margin: min(10vh, 5rem) auto auto;
+    max-height: min(42rem, calc(100dvh - var(--search-top-gap) - var(--search-bottom-gap)));
+    margin: var(--search-top-gap) auto auto;
     border: 1px solid #cddbe4;
     border-radius: .9rem;
     padding: 0;
@@ -96,5 +98,9 @@
 .global-search-results a span { font-size: .85rem; color: #435d70; }
 @media (max-width: 640px) {
     .global-search-trigger kbd { display: none; }
-    .global-search-dialog { margin: .65rem auto auto; width: calc(100vw - 1.3rem); max-height: calc(100dvh - 1.3rem); }
+    .global-search-dialog {
+        --search-top-gap: .65rem;
+        --search-bottom-gap: .65rem;
+        width: calc(100vw - 1.3rem);
+    }
 }

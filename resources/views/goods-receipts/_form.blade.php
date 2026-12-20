@@ -115,7 +115,7 @@
                     @error('vehicle_type')<small class="form-error">{{ $message }}</small>@enderror
                 </label>
 
-                <div data-receipt-transport-mode>
+                <div class="item-form-field--full" data-receipt-transport-mode>
                     @include('components.transport-mode-fields', ['movement' => $receipt])
                 </div>
 

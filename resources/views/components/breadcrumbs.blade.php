@@ -1,4 +1,4 @@
-﻿@props([
+@props([
     'items' => [],
     'label' => 'Ruta de navegacion',
 ])

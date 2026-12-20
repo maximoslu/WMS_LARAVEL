@@ -1,5 +1,5 @@
 <style>
-    .billing{display:grid;gap:1rem}
+    .billing{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
     .billing .surface-card{padding:clamp(.85rem,2vw,1.5rem)}
     .billing h1,.billing h2,.billing h3{margin:0 0 .45rem}
     .billing p{margin:.25rem 0 .75rem}
