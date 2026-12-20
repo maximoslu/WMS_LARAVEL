@@ -43,6 +43,11 @@ Forge 86297324 ejecuta `50f61a1e099c48e461c7897374f1cac1ec75ecb8`. Navegación, 
 
 El corte queda disponible para validación operativa. Se mantienen los indicadores históricos y los vigentes porque el trabajo mejora tareas ya registradas y requiere aceptación. [Acta de laboratorio y relevo](docs/research/UBIKA_CORTE_OM014_017.md).
 
+
+### OM-014 a OM-017 implantadas · 20/12/2026
+
+GitHub main y Forge `86301319` ejecutan `e8a5a7a885c08f617e3de86b0b7948a9e2509cc1`. La implantación conserva el portal clásico, 129 migraciones, DECA y las huellas de stock. La recuperación PDA se acredita en laboratorio y las puertas avanzadas y los pilotos permanecen apagados. Continúan 29/79 cierres vigentes y 29/91 históricos. [Acta y procedimiento del piloto](docs/research/UBIKA_IMPLANTACION_OM014_017.md).
+
 ## Avance histórico · U04.2 · 15/12/2026
 
 22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
