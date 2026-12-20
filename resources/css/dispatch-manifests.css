@@ -130,6 +130,9 @@
 @media (max-width: 57rem) {
     .manifest-grid, .manifest-summary { grid-template-columns: 1fr; }
 }
+@media (641px <= width < 1024px) {
+    .manifest-documents-title { scroll-margin-block-start: 12rem; }
+}
 @media (max-width: 32rem) {
     .manifest-form { grid-template-columns: 1fr; }
     .manifest-documents-table th, .manifest-documents-table td { padding-inline: .5rem; }

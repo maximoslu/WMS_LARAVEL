@@ -37,4 +37,20 @@ Chrome 159 a 1.440 × 1.030 y 390 × 844. La búsqueda por teclado de `SOL-00000
 - [Captura de escritorio](evidencias/aceleracion-transporte/buscador-escritorio.jpg).
 - [Captura móvil](evidencias/aceleracion-transporte/buscador-movil.jpg).
 
-Vite 89, Pint y diff conformes. La suite general SQLite sigue en curso. Candidata limitada a laboratorio y a localización de los documentos con origen trazado. Los albaranes históricos que carecen de evidencia de su nave siguen disponibles por su circuito clásico. Faltan homologación y aceptación física si se aprueba una fase posterior.
+Vite 89, Pint y diff conformes. Suite general SQLite, 1.396 casos y 14.057 aserciones, con una omisión heredada. La suite empezó antes de incorporar la comprobación específica del vínculo DECA. La regresión final del vínculo y los manifiestos pasó por separado en SQLite y MySQL. Candidata limitada a laboratorio y a localización de los documentos con origen trazado. Los albaranes históricos que carecen de evidencia de su nave siguen disponibles por su circuito clásico.
+
+## 20/12/2026 13:08 Madrid · Siete resoluciones y cierre
+
+Se repitió la navegación con teclado en las siete resoluciones. En todas se alcanzaron Buscar, Limpiar, la región de resultados, la salida, el pedido y el albarán PDF. A 768 × 1.024 el primer ajuste dejaba 34 px del título bajo la cabecera. La hoja propia de Expediciones dejó 14 px entre la cabecera y el título. No se repitieron escrituras de negocio para estas comprobaciones.
+
+| Resolución | Ancho útil y contenido (px) | Borde de cabecera y comienzo de título (px) |
+|---|---:|---:|
+| 1.920 × 1.080 | 1.905 / 1.905 | 67 / 144 |
+| 1.536 × 864 | 1.521 / 1.521 | 67 / 144 |
+| 1.440 × 900 | 1.425 / 1.425 | 67 / 144 |
+| 1.366 × 768 | 1.351 / 1.351 | 67 / 144 |
+| 1.024 × 768 | 1.009 / 1.009 | 67 / 144 |
+| 768 × 1.024 | 768 / 768 | 178 / 192 |
+| 390 × 844 | 390 / 390 | 128 / 144 |
+
+Lab propio MySQL 33837, Laravel 19537 y Chrome detenidos. El esquema ficticio y el perfil Chrome aislado quedan en el almacenamiento privado ignorado del worktree. El checkout principal y los recursos de otros hilos quedan preservados. Siguiente acción para CASA o TRABAJO, leer el expediente y cotejar la rama `codex/ubika-aceleracion-transporte` en la candidata conjunta antes de repetir los focos de integración. El maestro conserva esa integración. Quedan aceptación física y homologación externa si se abre esa fase.
