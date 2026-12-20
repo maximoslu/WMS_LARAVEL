@@ -91,6 +91,9 @@ function initialise() {
         try {
             const data = await request('/' + warehouse.value, { query: { ...filterValues, scenario: scenario.value, version: version.value } });
             if (id !== state.requests.map) return;
+            if (state.geometryPending || data.version !== state.map?.version || data.scenario !== state.map?.scenario) {
+                clearMeasurement();
+            }
             state.map = data;
             state.draft = structuredClone(data.geometry);
             state.geometryPending = false;
@@ -112,9 +115,14 @@ function initialise() {
             const placed = new Set((data.geometry?.features ?? []).filter(({ type }) => type === 'slot').map(({ location_id }) => location_id));
             const unplaced = data.locations.filter(({ id }) => !placed.has(id)).length;
             const source = data.geometry?.source;
+            const revision = ' · versión ' + data.version;
+            const stockNote = ' · existencias actuales de la nave';
+            const planNote = data.version > 0 && data.version !== data.versions[0]
+                ? 'Plano histórico' + revision + stockNote
+                : 'Plano vigente' + revision + (source ? ' · ' + source : '');
             byId('site-note').textContent = data.scenario
-                ? 'Escenario «' + data.scenario + '» · existencias actuales de la nave'
-                : (source ?? 'Nave pendiente de levantamiento o importación de medidas.');
+                ? 'Escenario «' + data.scenario + '»' + revision + stockNote
+                : data.geometry ? planNote : 'Nave pendiente de levantamiento o importación de medidas.';
             const matched = Object.values(data.occupancy).filter((entry) => entry.matches).length;
             status((state.filter ? matched + (matched === 1 ? ' ubicación coincidente. ' : ' ubicaciones coincidentes. ') : '') +
                 (unplaced ? unplaced + ' ubicaciones sin coordenadas. Se pueden consultar en la ficha.' : ''));
@@ -162,6 +170,8 @@ function initialise() {
     }
 
     function renderStage() {
+        byId('canvas').hidden = !state.map;
+        byId('stage-controls').hidden = !state.map;
         scene.geometry = state.draft;
         scene.selected = state.selection;
         scene.structure = byId('structure').checked;
@@ -339,7 +349,12 @@ function initialise() {
         ++state.requests.activity;
     }
 
-    function resetWarehouseView() {
+    function clearMeasurement() {
+        state.distance = null;
+        byId('distance').textContent = '';
+    }
+
+    function loadSelectedPlan() {
         state.map = null;
         state.draft = null;
         state.locations = new Map();
@@ -349,22 +364,23 @@ function initialise() {
         saveForm.elements.new_scenario.required = false;
         importForm.reset();
         state.placing = false;
-        state.distance = null;
+        clearMeasurement();
         ++state.requests.compare;
         resetActivity();
-        options(byId('client'), [], 'Todos');
         options(byId('location'), [], 'Selecciona un hueco');
-        options(scenario, [], 'Plano vigente');
-        options(version, [], 'Última');
         byId('site-note').textContent = '';
         byId('metrics').replaceChildren();
         byId('comparison').textContent = '';
-        byId('distance').textContent = '';
         byId('editor').hidden = true;
         status('', false, 'editor-status');
         featureForm.elements.feature.value = '';
         selectOptions();
         selectLocation(null);
+
+        loadMap({ resetView: true }).then(() => {
+            compareWarehouses();
+            if (mode.value === 'heat') loadActivity();
+        });
     }
 
     async function loadActivity() {
@@ -487,6 +503,7 @@ function initialise() {
             }
             const result = await request('/' + warehouse.value + '/planos/validar', { body });
             if (view !== state.requests.map || discardNeeded()) return;
+            clearMeasurement();
             state.draft = result.geometry;
             state.geometryPending = true;
             state.imported = true;
@@ -508,6 +525,7 @@ function initialise() {
     dimensionsForm.addEventListener('submit', (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(dimensionsForm));
+        clearMeasurement();
         state.draft = { width: Number(data.width), depth: Number(data.depth), height: Number(data.height),
             source: data.source, features: state.draft?.features ?? [] };
         state.geometryPending = true;
@@ -526,6 +544,7 @@ function initialise() {
         const entry = { type, label, location_id: locationId ? Number(locationId) : null };
         for (const [key, value] of Object.entries(sizes)) entry[key] = Number(value);
         const index = feature === '' ? state.draft.features.length : Number(feature);
+        clearMeasurement();
         state.draft.features[index] = entry;
         state.geometryPending = true;
         renderEditor();
@@ -547,6 +566,7 @@ function initialise() {
     byId('remove').addEventListener('click', () => {
         const value = featureForm.elements.feature.value;
         if (value === '' || !state.draft) return;
+        clearMeasurement();
         state.draft.features.splice(Number(value), 1);
         state.geometryPending = true;
         featureForm.elements.feature.value = '';
@@ -595,20 +615,19 @@ function initialise() {
         for (const input of filters.elements) {
             if (input.name) input.value = '';
         }
-        resetWarehouseView();
-        loadMap({ resetView: true }).then(() => {
-            compareWarehouses();
-            if (mode.value === 'heat') loadActivity();
-        });
+        options(byId('client'), [], 'Todos');
+        options(scenario, [], 'Plano vigente');
+        options(version, [], 'Última');
+        loadSelectedPlan();
     });
     scenario.addEventListener('change', () => {
         if (discardNeeded()) { scenario.value = state.map.scenario; return; }
         version.value = '';
-        loadMap({ resetView: true });
+        loadSelectedPlan();
     });
     version.addEventListener('change', () => {
         if (discardNeeded()) { version.value = String(state.map.version); return; }
-        loadMap({ resetView: true });
+        loadSelectedPlan();
     });
     filters.addEventListener('submit', (event) => {
         event.preventDefault();

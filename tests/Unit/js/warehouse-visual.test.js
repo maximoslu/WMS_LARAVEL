@@ -55,12 +55,17 @@ async function setup() {
     element('save-form').elements = formFields('new_scenario');
     element('import-form').elements = formFields('plan');
 
-    const north = map(1, 'Norte ficticia', [slot(11, 0)]);
+    const north = {...map(1, 'Norte ficticia', [slot(11, 0)]), scenarios: ['Ensayo'], versions: [2, 1], version: 2};
+    const scenario = {...map(1, 'Norte, variante ficticia', [slot(11, 3000), slot(12, 5000)]), scenario: 'Ensayo'};
     const south = map(2, 'Sur ficticia', [slot(21, 5000), slot(22, 7000)]);
     let finishSouth;
     const pendingSouth = new Promise((resolve) => { finishSouth = resolve; });
     let finishImport;
     const pendingImport = new Promise((resolve) => { finishImport = resolve; });
+    let finishScenario;
+    const pendingScenario = new Promise((resolve) => { finishScenario = resolve; });
+    let finishHistorical;
+    const pendingHistorical = new Promise((resolve) => { finishHistorical = resolve; });
     let scene;
     class Scene {
         mode = '2d';
@@ -82,6 +87,8 @@ async function setup() {
         FormData: class { constructor() { return []; } },
         structuredClone, URL, Intl, clearInterval,
         fetch: async (url) => {
+            if (url.pathname === '/almacen-visual/1' && url.searchParams.has('scenario')) return pendingScenario;
+            if (url.pathname === '/almacen-visual/1' && url.searchParams.has('version')) return pendingHistorical;
             if (url.pathname === '/almacen-visual/1') return response(north);
             if (url.pathname === '/almacen-visual/2') return pendingSouth;
             if (url.pathname === '/almacen-visual/1/planos/validar') return pendingImport;
@@ -101,7 +108,7 @@ async function setup() {
         await setImmediate();
     }
 
-    return {element, scene, north, south, finishSouth, changeToSouth, importNorth, finishImport};
+    return {element, scene, north, south, scenario, finishSouth, changeToSouth, importNorth, finishImport, finishScenario, finishHistorical};
 }
 
 test('la importación exige un escenario nuevo y se descarta al cambiar de nave', async () => {
@@ -158,4 +165,41 @@ test('la medición se cancela al cambiar de nave y solo calcula entre huecos de 
     element('measure').dispatchEvent(new Event('click'));
     south.geometry.features.forEach((feature) => scene.pick(feature, null));
     assert.match(element('distance').textContent, /^2 m en planta/);
+});
+
+test('cambiar de escenario cancela la medición entre revisiones del mismo plano', async () => {
+    const {element, scene, north, scenario, finishScenario} = await setup();
+    element('measure').dispatchEvent(new Event('click'));
+    scene.pick(north.geometry.features[0], null);
+    assert.equal(element('distance').textContent, 'Selecciona el segundo hueco.');
+
+    element('scenario').value = 'Ensayo';
+    element('scenario').dispatchEvent(new Event('change'));
+    assert.equal(scene.geometry, null);
+    finishScenario(response(scenario));
+    await setImmediate();
+    assert.match(element('site-note').textContent, /Escenario «Ensayo» · versión 1 · existencias actuales/);
+    scene.pick(scenario.geometry.features[0], null);
+    assert.equal(element('distance').textContent, '');
+
+    element('measure').dispatchEvent(new Event('click'));
+    scenario.geometry.features.forEach((feature) => scene.pick(feature, null));
+    assert.match(element('distance').textContent, /^2 m en planta/);
+});
+
+test('una revisión histórica fallida no permite ver o editar la revisión anterior', async () => {
+    const {element, scene, finishHistorical} = await setup();
+    assert.equal(element('editor').hidden, false);
+    element('version').value = '1';
+    element('version').dispatchEvent(new Event('change'));
+    assert.equal(scene.geometry, null);
+    assert.equal(element('editor').hidden, true);
+
+    finishHistorical(response({message: 'La revisión solicitada no se pudo cargar.'}, false));
+    await setImmediate();
+    assert.equal(element('status').textContent, 'La revisión solicitada no se pudo cargar.');
+    assert.equal(scene.geometry, null);
+    assert.equal(element('editor').hidden, true);
+    assert.equal(element('site-note').textContent, '');
+    assert.equal(element('version').value, '1');
 });
