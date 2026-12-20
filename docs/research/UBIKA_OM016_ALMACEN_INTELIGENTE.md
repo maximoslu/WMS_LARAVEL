@@ -1,0 +1,15 @@
+# OM-016 · Almacén inteligente
+
+## Punto de control inicial · 20/12/2026
+
+Administración / Almacén · TRABAJO. Orden `6e7f0853d308a511d117a26596ecc08b7eaaff7b`, expediente de implantación `7a3d9fa5751d3cef49be024a7d8cde1ac759cab9`. Worktree aislado `C:/Users/jorge/.codex/worktrees/ubika-om016-almacen-inteligente/WMS_LARAVEL`, rama `codex/ubika-om016-almacen-inteligente` y base remota `50f61a1e099c48e461c7897374f1cac1ec75ecb8`. GitHub main cotejado en esa base. Forge 86297324 según el acta de implantación. Principal en `39d4212`, seis cambios seguidos y 3.865 archivos ajenos conservados. CASA pendiente de cotejo en su equipo.
+
+El visor U12 conserva el plano vigente y las revisiones de escenario, con lectura actual de existencias desde el WMS. U13 modela capacidades y viajes bajo supuestos declarados. U11 mantiene reposición y tareas según los contratos operativos existentes. El cambio entre naves ya limpia selección y medidas. El cambio de escenario o revisión de la misma nave muestra una posible mezcla de geometrías si una medición queda a medias. Si falla la nueva consulta, el selector puede seguir indicando la revisión solicitada mientras el lienzo y el editor conservan la anterior. Se acreditarán las dos situaciones antes de modificar el visor. Almacén tendrá una ficha para calibrar geometría, capacidades y recorridos a partir de medidas acreditadas.
+
+Estado inicial documental. Pruebas y corrección pendientes. Laboratorio ficticio reservado en 33846 y 19546. DEC-001, cotejar base, remoto, worktree y pendientes de cada equipo antes de tocar archivos. DEC-002, publicar controles seguros y conservar evidencia y relevo. DEC-003, operar solo en laboratorio aislado. Primera acción exacta, marcar el primer hueco en el plano vigente, seleccionar una distribución distinta y comprobar qué ocurre al pulsar un hueco de la nueva distribución o cuando esta no llega a cargarse.
+
+## Reproducción y corrección
+
+Chrome 159 reprodujo ambas situaciones en la base. En la misma nave ficticia, un hueco del plano vigente y otro del escenario produjeron 2,3 m mezclando dos revisiones. Un GET fallido de la versión 1 dejó visible el lienzo de la versión 2 y su editor. Ambas regresiones del JavaScript real fallaron antes del cambio. La corrección retira plano, ficha, reproducción y editor al seleccionar otra distribución o revisión. Conserva los selectores para que se pueda rehacer la consulta, invalida las medidas al cambiar de geometría y distingue el plano histórico, el vigente y el escenario. El resultado actual de ocupación se sigue leyendo del WMS.
+
+Estado de este punto. Cinco pruebas unitarias del visor conformes después de la corrección. Pendientes Chrome de la candidata, focos SQLite/MySQL, huellas y ficha de calibración. DEC-001, conservar el worktree y los pendientes ajenos. DEC-002, recuperar este punto publicado antes de ampliar pruebas. DEC-003, continuar con MySQL y Laravel ficticios. Primera acción, contrastar en Chrome los 1,7 m correctos al medir dos huecos del escenario y comprobar que el GET fallido deja solo el resultado de error con la geometría y editor ocultos.

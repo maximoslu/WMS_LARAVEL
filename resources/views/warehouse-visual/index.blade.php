@@ -40,6 +40,8 @@
                 <button type="reset">Limpiar</button>
             </form>
 
+            <p id="wv-status" class="wv-status" role="status"></p>
+
             <div class="wv-workspace">
                 <div class="wv-plan">
                     <div class="wv-toolbar">
@@ -55,8 +57,8 @@
                         <label class="wv-check"><input type="checkbox" id="wv-structure" checked> Estructura</label>
                     </div>
                     <div class="wv-stage">
-                        <canvas id="wv-canvas" tabindex="0" aria-label="Plano interactivo. Usa las flechas para desplazar y las teclas más y menos para ampliar. El selector Ubicación permite acceder a cada ficha."></canvas>
-                        <div class="wv-stage-buttons" aria-label="Controles del plano">
+                        <canvas id="wv-canvas" tabindex="0" aria-label="Plano interactivo. Usa las flechas para desplazar y las teclas más y menos para ampliar. El selector Ubicación permite acceder a cada ficha." hidden></canvas>
+                        <div class="wv-stage-buttons" id="wv-stage-controls" aria-label="Controles del plano" hidden>
                             <button type="button" id="wv-turn-left" hidden title="Girar a la izquierda" aria-label="Girar a la izquierda">↶</button>
                             <button type="button" id="wv-turn-right" hidden title="Girar a la derecha" aria-label="Girar a la derecha">↷</button>
                             <button type="button" id="wv-zoom-in" title="Acercar" aria-label="Acercar">+</button>
@@ -79,7 +81,6 @@
                 </aside>
             </div>
 
-            <p id="wv-status" class="wv-status" role="status"></p>
         </div>
 
         <div class="wv-bottom">
