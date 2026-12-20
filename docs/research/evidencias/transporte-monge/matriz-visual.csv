@@ -1,0 +1,30 @@
+width,height,role,pantalla,overflow,margin,contained,ordered,target
+1920,1080,Almacén,Inicio,0,11,True,True,38
+1920,1080,Almacén,Expediciones,0,11,True,True,38
+1920,1080,Almacén,Cartas de porte digitales,0,11,True,True,38
+1920,1080,Almacén,DECA rápido,0,11,True,True,38
+1536,864,Almacén,Inicio,0,11,True,True,38
+1536,864,Almacén,Expediciones,0,11,True,True,38
+1536,864,Almacén,Cartas de porte digitales,0,11,True,True,38
+1536,864,Almacén,DECA rápido,0,11,True,True,38
+1440,900,Almacén,Inicio,0,11,True,True,38
+1440,900,Almacén,Expediciones,0,11,True,True,38
+1440,900,Almacén,Cartas de porte digitales,0,11,True,True,38
+1440,900,Almacén,DECA rápido,0,11,True,True,38
+1366,768,Almacén,Inicio,0,11,True,True,38
+1366,768,Almacén,Expediciones,0,11,True,True,38
+1366,768,Almacén,Cartas de porte digitales,0,11,True,True,38
+1366,768,Almacén,DECA rápido,0,11,True,True,38
+1024,768,Almacén,Inicio,0,11,True,True,38
+1024,768,Almacén,Expediciones,0,11,True,True,38
+1024,768,Almacén,Cartas de porte digitales,0,11,True,True,38
+1024,768,Almacén,DECA rápido,0,11,True,True,38
+768,1024,Almacén,Inicio,0,9,True,True,38
+768,1024,Almacén,Expediciones,0,9,True,True,38
+768,1024,Almacén,Cartas de porte digitales,0,9,True,True,38
+768,1024,Almacén,DECA rápido,0,9,True,True,38
+390,844,Almacén,Inicio,0,9,True,True,38
+390,844,Almacén,Expediciones,0,9,True,True,38
+390,844,Almacén,Cartas de porte digitales,0,9,True,True,38
+390,844,Almacén,DECA rápido,0,9,True,True,38
+1440,900,Administración,Inicio,0,11,True,True,38

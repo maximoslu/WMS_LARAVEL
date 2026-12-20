@@ -12,6 +12,8 @@ Checkout principal `C:/DEV/WMS_LARAVEL_PORTATIL`, `39d4212`, con seis cambios ve
 
 Los conectores con agencias externas quedan fuera del alcance actual. Las devoluciones de mercancía seguirán la entrada desde cliente. En 2027 se define la operativa de Transportes Monge y en 2028 se prevé integrarla progresivamente con MAXIMO WMS. Las ramas OM-011 y OM-012 conservan sus evidencias. Al delimitar sus pilotos, los recorridos de devolución específica se sustituyen por el procedimiento de Entradas y se mantienen las puertas de laboratorio en los estados autorizados.
 
+Antes de abrir OM-011 a un cliente, Administración debe comprobar que su lista de acciones, enlaces y rutas efectivas se limita al piloto aprobado. La puerta de autoservicio actual agrupa también rutas del circuito específico de devoluciones. Su exclusión deberá acreditarse en el corte que se autorice para el piloto. Esta revisión conserva el código, las rutas y las puertas de ambas candidatas.
+
 El maestro conserva 91 filas históricas y 29 cierres formales. El alcance actual tiene 85 tareas. Del conjunto original se dejan fuera `U10.4`, se aplaza `U06.5` y se sustituyen `U07.4`, `U07.5`, `U07.6` y `U08.3`. Se descuentan cuatro tareas de laboratorio y dos parciales del denominador vigente. La métrica de integración desciende de 90 tareas históricas a 84 actuales. La diferencia se debe al perímetro estratégico. [Plan maestro y porcentajes](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md#alcance-estratégico-vigente--20122026).
 
 | Tarea original | Clasificación vigente | Tratamiento |
@@ -80,3 +82,18 @@ El Benchmark 02 conserva su base de evidencia de 60 capacidades, con 24 equivale
 ## Punto de control de implementación · 20/12/2026, 12:03 Madrid
 
 El menú usa el árbol de navegación existente. Salidas y Albaranes conservan sus ubicaciones en Pedidos y salidas. Las vistas de expediciones y manifiesto reciben ahora la misma navegación que DECA y Salidas. La regresión inicialmente detectó que el enlace Abrir Expediciones llegaba a una pantalla sin ese menú y verifica que ahora se mantiene la sección activa. El foco SQLite pasó con 27 pruebas y 612 aserciones. Vite compiló 89 módulos y JavaScript pasó 47 pruebas. El entorno MySQL aislado usa las migraciones existentes y datos ficticios. La primera acción al retomar es comprobar el resultado del esquema sintético, la matriz Chrome y la suite general antes de dar el corte por validado.
+
+## Validación de navegación y permisos
+
+- **Chrome.** 29 comprobaciones renderizadas en siete resoluciones, desde 390 × 844 hasta 1920 × 1080. Se siguieron los tres enlaces y se verificó la sección y el enlace activos. Los márgenes laterales medidos del bloque dentro de la navegación fueron de 9 a 11 px, sin desbordamientos ni solapamientos. Escape devolvió el foco al botón del menú en móvil y tableta. Con rol Cliente la sección quedó oculta y los tres destinos devolvieron 403. [Matriz de mediciones](evidencias/transporte-monge/matriz-visual.csv).
+- **Permisos y circuito clásico.** 27 pruebas y 612 aserciones por motor en SQLite y MySQL aislado para navegación, transporte y expediciones. El foco de DECA y navegación añadió 7 pruebas y 268 aserciones SQLite tras actualizar la expectativa de sección del test histórico. El acceso a expediciones sigue rechazando ámbitos de cliente y nave ajenos.
+- **Stock y esquema.** Las sumas de comprobación de siete tablas operativas del laboratorio coincidieron entre los momentos anterior y posterior al recorrido visual. El laboratorio ejecutó las 128 migraciones existentes. El primer recinto MySQL de ensayo limitaba los disparadores por el binlog. Se recreó el contenedor desechable con binlog apagado y el esquema aplicó completo. El diff de la rama carece de migraciones nuevas y de cambios a rutas o servicios de stock.
+- **Compilación.** JavaScript 47 pruebas, Vite 89 módulos, Pint en los archivos PHP afectados y revisión de diff conformes. El cruce virtual de Git con OM-011 y OM-012 fue limpio, conservando las ramas independientes.
+
+[Menú móvil · 390 × 844](evidencias/transporte-monge/menu-390.jpg) · [Menú · 1024 × 768](evidencias/transporte-monge/menu-1024.jpg) · [Menú escritorio · 1920 × 1080](evidencias/transporte-monge/menu-1920.jpg) · [Expediciones con menú activo · 1440 × 900](evidencias/transporte-monge/expediciones-1440.jpg).
+
+## Pendientes de Administración y Almacén
+
+- **Administración.** Acordar la referencia documental de retornos vía Entradas. Revisar las acciones y permisos efectivos antes de autorizar un piloto de portal y acordar responsable para el modelo Monge 2027. La candidata de menú requiere su propia autorización para promoverse.
+- **Almacén.** Cotejar con un usuario autorizado el acceso a Expediciones y DECA en escritorio y móvil. Ensayar un retorno por Entradas desde cliente con partida identificada y tratamiento habitual de calidad, documentando cómo se comunica la decisión a Administración.
+- **CASA.** Aplicar DEC-001, verificar carpeta, remoto, rama y pendientes. Aplicar DEC-002 desde el SHA publicado de la rama aislada. Revisar la evidencia y conservar cualquier trabajo ajeno antes de sincronizar.
