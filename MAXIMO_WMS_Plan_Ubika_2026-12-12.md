@@ -22,7 +22,7 @@ Se mantienen las 91 tareas originales. La medición actual excluye una tarea fue
 | U06.4, U06.6 y U06.7 | Cruce de documentos de Almacén y Transporte en rama independiente. Conservar los estados históricos y la separación de Transportes Monge 2028. |
 | U04.4–U04.5, U05.2 y U15.4 | Recuperación de la PDA en un corte específico tras confirmar la operación. El lector, el dispositivo y la aceptación del turno siguen pendientes. |
 | U08.1, U08.2, U08.4 y U08.6 | Piloto de portal acotado y constancia de recepciones propias. La designación del cliente y la autorización de piloto siguen pendientes. |
-| U09.1–U09.6, U13.1–U13.2 | Procedimiento para una preliquidación en sombra, conciliación de fuentes, costos y cierre revisado. Continúan pendientes el acuerdo de tarifas y la homologación del emisor. |
+| U09.1–U09.6, U13.1–U13.2 | Procedimiento para una preliquidación en sombra, conciliación de fuentes, costes y cierre revisado. Continúan pendientes el acuerdo de tarifas y la homologación del emisor. |
 
 Las evidencias mejoran tareas con estado previo y no introducen cierres, cambios de alcance ni nuevos numeradores de integración. [Expediente, capturas y ramas de trabajo](docs/research/UBIKA_ACELERACION_FUNCIONAL_UX.md).
 
