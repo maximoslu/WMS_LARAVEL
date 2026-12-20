@@ -28,6 +28,10 @@ Se mantienen las 91 tareas y sus estados históricos. La medición vigente exclu
 
 Las evidencias mejoran tareas con estado previo y no introducen cierres, cambios de alcance ni nuevos numeradores de integración. [Expediente, capturas y ramas de trabajo](docs/research/UBIKA_ACELERACION_FUNCIONAL_UX.md).
 
+### Consolidación implantada · 20/12/2026
+
+Forge 86297324 ejecuta `50f61a1e099c48e461c7897374f1cac1ec75ecb8`. Navegación, Transporte, portal y PDA se han consolidado. La única migración crea el indicador de piloto del portal con valor falso. Producción conserva las concesiones existentes y los saldos conciliados. Factusol continúa como emisor oficial. La aceptación física y la aprobación individual de pilotos siguen pendientes. Se mantienen los 29 cierres formales. [Acta de implantación](docs/research/UBIKA_IMPLANTACION_CONSOLIDADA.md).
+
 ## Avance histórico · U04.2 · 15/12/2026
 
 22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
