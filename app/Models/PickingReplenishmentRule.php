@@ -25,6 +25,11 @@ class PickingReplenishmentRule extends Model
         return $this->belongsTo(Location::class, 'picking_location_id');
     }
 
+    public function manager(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'managed_by');
+    }
+
     public function open(): HasOne
     {
         return $this->hasOne(PickingReplenishment::class, 'rule_id')->whereNull('closed_at');

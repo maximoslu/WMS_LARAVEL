@@ -171,8 +171,8 @@ final class PickingReplenishments
 
         $count = 0;
         foreach (PickingReplenishmentRule::query()->where('automatic', true)->whereNotNull('operator_id')
-            ->whereNotNull('managed_by')->whereDoesntHave('open')->lazyById() as $rule) {
-            $actor = User::query()->find($rule->managed_by);
+            ->whereNotNull('managed_by')->whereDoesntHave('open')->with('manager:id')->lazyById() as $rule) {
+            $actor = $rule->manager;
             if ($actor === null) {
                 continue;
             }
