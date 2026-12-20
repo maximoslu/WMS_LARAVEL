@@ -15,6 +15,7 @@ class GoodsReceiptConfirmationService
     public function __construct(
         private readonly GoodsReceiptStockApplicationService $stockApplicationService,
         private readonly AuditLogService $audit,
+        private readonly GoodsReceiptDocumentNotificationService $notifications,
     ) {}
 
     public function confirm(GoodsReceipt $receipt, User $user, ?string $excessReason = null): GoodsReceipt
@@ -84,9 +85,17 @@ class GoodsReceiptConfirmationService
                 auditable: $receipt,
                 user: $user,
                 clientId: $receipt->client_id,
-                newValues: ['status' => GoodsReceipt::STATUS_CONFIRMED, 'stock_applied_at' => $receipt->stock_applied_at],
+                newValues: [
+                    'status' => GoodsReceipt::STATUS_CONFIRMED,
+                    'stock_applied_at' => $receipt->stock_applied_at,
+                    'notify_on_confirmation' => $receipt->notify_on_confirmation,
+                ],
                 correlationId: $correlationId,
             );
+
+            if ($receipt->notify_on_confirmation === true) {
+                $this->notifications->notifyDocumentAvailable($receipt);
+            }
 
             return $receipt->refresh();
         }, 3);

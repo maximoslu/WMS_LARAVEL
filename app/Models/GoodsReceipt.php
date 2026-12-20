@@ -48,6 +48,7 @@ class GoodsReceipt extends Model
         'vehicle_type',
         'transport_mode',
         'transport_data',
+        'notify_on_confirmation',
         'document_path',
         'document_original_name',
         'document_mime',
@@ -76,6 +77,7 @@ class GoodsReceipt extends Model
             'ai_extracted_data' => 'array',
             'camion_propio' => 'boolean',
             'transport_data' => 'array',
+            'notify_on_confirmation' => 'boolean',
             'has_incident' => 'boolean',
         ];
     }

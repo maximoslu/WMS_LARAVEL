@@ -214,6 +214,7 @@ class StockInventorySessionService
                 'peak_units' => (int) $rows->sum('peak_units'),
                 'total_units' => (int) $rows->sum('quantity_units'),
                 'first_sku' => (string) ($rows->pluck('sku')->filter()->sort(SORT_NATURAL | SORT_FLAG_CASE)->first() ?? ''),
+                'observation_signature' => $this->observationSignature($rows->pluck('quantity_units', 'id')->all()),
             ];
         });
         $summary = $this->summaryFromLocations($locations);
@@ -267,8 +268,9 @@ class StockInventorySessionService
         StockInventorySession $session,
         StockInventoryLocation $inventoryLocation,
         ?string $notes = null,
+        ?array $observation = null,
     ): StockInventoryLocation {
-        return DB::transaction(function () use ($user, $session, $inventoryLocation, $notes): StockInventoryLocation {
+        return DB::transaction(function () use ($user, $session, $inventoryLocation, $notes, $observation): StockInventoryLocation {
             $lockedSession = StockInventorySession::query()->lockForUpdate()->findOrFail($session->id);
 
             if (! $lockedSession->isInProgress()) {
@@ -285,10 +287,13 @@ class StockInventorySessionService
             $previousCheckedAt = $location->checked_at;
             $watermark = $this->movementDetector->currentWatermark((int) $lockedSession->client_id);
             $snapshot = $this->snapshotForLocation($user, $lockedSession, $location);
+            if ($observation !== null) {
+                $snapshot = $this->applyObservation($snapshot, $observation);
+            }
             $checkedAt = now();
 
             $location->forceFill([
-                'check_state' => StockInventoryLocation::STATUS_CHECKED,
+                'check_state' => $observation === null ? StockInventoryLocation::STATUS_CHECKED : StockInventoryLocation::STATUS_NEEDS_REVIEW,
                 'checked_by' => $user->id,
                 'checked_at' => $checkedAt,
                 'checked_movement_id' => $watermark,
@@ -297,11 +302,11 @@ class StockInventorySessionService
             ])->save();
 
             $this->audit->record(
-                event: $wasChecked ? 'stock_inventory_location_rechecked' : 'stock_inventory_location_checked',
+                event: $observation !== null ? 'stock_inventory_difference_reported'
+                    : ($wasChecked ? 'stock_inventory_location_rechecked' : 'stock_inventory_location_checked'),
                 module: 'stock_inventory',
-                description: $wasChecked
-                    ? 'Ubicación de inventario comprobada de nuevo.'
-                    : 'Ubicación de inventario comprobada.',
+                description: $observation !== null ? 'Diferencia física comunicada sin ajuste de existencias.'
+                    : ($wasChecked ? 'Ubicación de inventario comprobada de nuevo.' : 'Ubicación de inventario comprobada.'),
                 auditable: $lockedSession,
                 subject: $location,
                 user: $user,
@@ -312,12 +317,54 @@ class StockInventorySessionService
                     'checked_at' => $checkedAt->toIso8601String(),
                     'checked_movement_id' => $watermark,
                     'snapshot_lines' => count($snapshot),
+                    'observed_differences' => $observation !== null
+                        ? array_values(array_filter($snapshot, fn (array $row): bool => ($row['delta_units'] ?? 0) !== 0))
+                        : null,
                     'notes' => filled($notes) ? trim((string) $notes) : null,
                 ],
             );
 
             return $location->fresh('checker');
         }, 3);
+    }
+
+    private function applyObservation(array $snapshot, array $observation): array
+    {
+        $expected = array_column($snapshot, 'quantity_units', 'stock_pallet_id');
+        $counted = $observation['counted'] ?? [];
+        if (! hash_equals($this->observationSignature($expected), $observation['signature'])
+            || array_diff_key($counted, $expected) !== [] || array_diff_key($expected, $counted) !== []) {
+            throw ValidationException::withMessages([
+                'inventory' => 'La ubicación o las cantidades teóricas han cambiado. Revisa la mercancía y vuelve a registrar el conteo.',
+            ]);
+        }
+
+        foreach ($snapshot as &$row) {
+            $row['counted_units'] = (int) $counted[$row['stock_pallet_id']];
+            $row['delta_units'] = $row['counted_units'] - $row['quantity_units'];
+        }
+        unset($row);
+        if (! empty($observation['unexpected_sku'])) {
+            $snapshot[] = [
+                'stock_pallet_id' => null, 'item_id' => null, 'sku' => $observation['unexpected_sku'],
+                'description' => 'Mercancía inesperada', 'lot' => $observation['unexpected_lot'] ?? '',
+                'units_per_pallet' => 0, 'full_pallets' => 0, 'peaks' => 0, 'peak_units' => 0,
+                'quantity_units' => 0, 'counted_units' => (int) $observation['unexpected_units'],
+                'delta_units' => (int) $observation['unexpected_units'],
+            ];
+        }
+        if (! collect($snapshot)->contains(fn (array $row): bool => $row['delta_units'] !== 0)) {
+            throw ValidationException::withMessages(['inventory' => 'No hay diferencias. Utiliza la confirmación de coincidencia.']);
+        }
+
+        return $snapshot;
+    }
+
+    private function observationSignature(array $quantities): string
+    {
+        ksort($quantities);
+
+        return hash('sha256', json_encode(array_map('intval', $quantities), JSON_THROW_ON_ERROR));
     }
 
     public function complete(User $user, StockInventorySession $session): StockInventorySession
@@ -445,7 +492,8 @@ class StockInventorySessionService
             return StockInventoryLocation::STATUS_PENDING;
         }
 
-        if (($latestMovements[$location->scope_key] ?? 0) > (int) $location->checked_movement_id) {
+        if ($location->check_state === StockInventoryLocation::STATUS_NEEDS_REVIEW
+            || ($latestMovements[$location->scope_key] ?? 0) > (int) $location->checked_movement_id) {
             return StockInventoryLocation::STATUS_NEEDS_REVIEW;
         }
 

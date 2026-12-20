@@ -121,7 +121,10 @@ class StockInventoryController extends Controller
         $guided = $stockInventorySession->isInProgress() && $request->boolean('guided');
         $visible = collect($paginator->items());
         if ($guided) {
-            $visible = $inventory['locations']->whereIn('status', ['pending', 'needs_review'])->take(1);
+            $visible = $inventory['locations']->where('status', 'pending')->take(1);
+            if ($visible->isEmpty()) {
+                $visible = $inventory['locations']->where('status', 'needs_review')->take(1);
+            }
         }
 
         return view('stock.inventory.show', [
@@ -148,20 +151,33 @@ class StockInventoryController extends Controller
             && (int) $stockInventoryLocation->client_id === (int) $stockInventorySession->client_id,
             403,
         );
-        $request->validate(['notes' => ['nullable', 'string', 'max:2000']]);
+        $data = $request->validate([
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'discrepancy' => ['sometimes', 'accepted'],
+            'signature' => ['required_with:discrepancy', 'nullable', 'string', 'size:64'],
+            'counted' => ['nullable', 'array', 'max:500'],
+            'counted.*' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'unexpected_sku' => ['nullable', 'required_with:unexpected_units,unexpected_lot', 'string', 'max:150'],
+            'unexpected_lot' => ['nullable', 'string', 'max:150'],
+            'unexpected_units' => ['nullable', 'required_with:unexpected_sku', 'integer', 'min:1', 'max:4294967295'],
+        ]);
+        $observation = $request->boolean('discrepancy') ? $data : null;
 
         $this->sessionService->check(
             $request->user(),
             $stockInventorySession,
             $stockInventoryLocation,
             $request->string('notes')->toString(),
+            $observation,
         );
 
         $target = $request->boolean('guided')
             ? to_route('stock.inventory.show', [$stockInventorySession, 'guided' => 1] + $request->only(['warehouse_id', 'order']))
             : back();
 
-        return $target->with('status', 'Ubicación comprobada. Se ha guardado el usuario, la hora y la fotografía teórica.');
+        return $target->with('status', $observation !== null
+            ? 'Diferencia guardada para revisión. Las existencias no han cambiado.'
+            : 'Ubicación comprobada. Se ha guardado el usuario, la hora y la fotografía teórica.');
     }
 
     public function complete(Request $request, StockInventorySession $stockInventorySession): RedirectResponse
@@ -216,9 +232,7 @@ class StockInventoryController extends Controller
         abort_unless($session->mode === StockInventorySession::MODE_VERIFICATION, 404);
         $user = $request->user();
 
-        if ($user?->hasRole(Role::CLIENTE)) {
-            abort_unless($user->client_id !== null && (int) $user->client_id === (int) $session->client_id, 403);
-        }
+        abort_if($user?->client_id !== null && (int) $user->client_id !== (int) $session->client_id, 403);
     }
 
     private function authorizeLocationOperation(Request $request): void

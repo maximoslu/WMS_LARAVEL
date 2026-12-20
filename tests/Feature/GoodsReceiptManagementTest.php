@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\ProcessGoodsDispatchStatusChangedJob;
+use App\Jobs\ProcessGoodsReceiptDocumentNotificationsJob;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
@@ -20,6 +21,7 @@ use App\Models\Warehouse;
 use App\Notifications\ClientGoodsReceiptDocumentAvailableNotification;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractionResult;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractorInterface;
+use App\Services\GoodsReceipts\GoodsReceiptDocumentNotificationService;
 use App\Services\GoodsReceipts\GoodsReceiptItemResolver;
 use App\Services\Stock\StockReservations;
 use App\Support\Stock\StockOverviewBuilder;
@@ -29,6 +31,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -102,6 +105,55 @@ class GoodsReceiptManagementTest extends TestCase
         $this->assertSame(0, (int) $reservation->refresh()->remaining_units);
         $this->assertEquals([15000, -3000], InventoryMovement::orderBy('id')->pluck('units_delta')->all());
         Bus::assertDispatchedTimes(ProcessGoodsDispatchStatusChangedJob::class, 1);
+    }
+
+    public function test_confirmation_notifies_once_without_a_document_unless_opted_out(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        [$client, $supplier, $location] = $this->makeReceiptContext();
+        $recipient = $this->makeUserWithRole(Role::CLIENTE);
+        $recipient->forceFill(['client_id' => $client->id])->save();
+        Bus::fake();
+        Notification::fake();
+
+        foreach ([true, false] as $enabled) {
+            $this->actingAs($user)->post(route('goods-receipts.store'), [
+                'submission_token' => (string) Str::uuid(), 'client_id' => $client->id, 'supplier_id' => $supplier->id,
+                'notify_on_confirmation' => $enabled ? '1' : '0',
+                'lines' => [[
+                    'sku' => $enabled ? 'OM018-AVISO' : 'OM018-SIN-AVISO',
+                    'description' => 'Recepción ordinaria', 'lot' => 'OM018',
+                    'quantity_units' => 1000, 'units_per_pallet' => 1000, 'location_id' => $location->id,
+                ]],
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+            $receipt = GoodsReceipt::latest('id')->firstOrFail();
+            Bus::assertNotDispatched(
+                ProcessGoodsReceiptDocumentNotificationsJob::class,
+                fn ($job) => $job->goodsReceiptId === $receipt->id,
+            );
+            $this->patch(route('goods-receipts.confirm', $receipt))->assertRedirect()->assertSessionHasNoErrors();
+            $this->patch(route('goods-receipts.confirm', $receipt))->assertRedirect()->assertSessionHasErrors('goods_receipt');
+
+            $job = new ProcessGoodsReceiptDocumentNotificationsJob($receipt->id);
+            $service = app(GoodsReceiptDocumentNotificationService::class);
+            $job->handle($service);
+            $job->handle($service);
+        }
+
+        Bus::assertDispatchedTimes(ProcessGoodsReceiptDocumentNotificationsJob::class, 1);
+        Notification::assertSentToTimes($recipient, ClientGoodsReceiptDocumentAvailableNotification::class, 2);
+        Notification::assertSentTo(
+            $recipient, ClientGoodsReceiptDocumentAvailableNotification::class,
+            function ($notification, $channels) use ($recipient): bool {
+                $mail = $notification->toMail($recipient);
+
+                return $channels === ['mail'] && str_contains($mail->subject, 'Entrada confirmada')
+                    && $mail->rawAttachments === [] && $mail->actionUrl === route('dashboard');
+            }
+        );
+        $this->assertDatabaseCount('inventory_movements', 2);
     }
 
     public function test_superadmin_administracion_and_almacen_can_view_goods_receipts_index(): void

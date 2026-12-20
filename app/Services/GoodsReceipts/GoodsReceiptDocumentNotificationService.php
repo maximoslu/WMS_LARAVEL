@@ -20,11 +20,21 @@ class GoodsReceiptDocumentNotificationService
 
     public function notifyDocumentAvailable(GoodsReceipt $receipt): void
     {
+        if ($receipt->notify_on_confirmation !== null
+            && (! $receipt->notify_on_confirmation || ! $receipt->isConfirmed())) {
+            return;
+        }
+
         ProcessGoodsReceiptDocumentNotificationsJob::dispatch($receipt->id)->afterCommit();
     }
 
     public function deliverDocumentAvailableNotifications(GoodsReceipt $receipt): void
     {
+        if ($receipt->notify_on_confirmation !== null
+            && (! $receipt->notify_on_confirmation || ! $receipt->isConfirmed())) {
+            return;
+        }
+
         $receipt->loadMissing(['client', 'supplier']);
 
         $userRecipients = $this->clientRecipients($receipt);
@@ -44,7 +54,7 @@ class GoodsReceiptDocumentNotificationService
             return;
         }
 
-        $eventVersion = hash('sha256', implode('|', [
+        $eventVersion = $receipt->notify_on_confirmation === true ? 'receipt-confirmation' : hash('sha256', implode('|', [
             (string) $receipt->document_path,
             $receipt->hasIncident() ? 'incident' : 'no-incident',
             (string) $receipt->incident_notes,

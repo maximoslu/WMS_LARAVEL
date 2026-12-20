@@ -144,8 +144,8 @@ class MerchandiseRequestController extends Controller
             403
         );
 
-        $canChooseClient = ! $user->hasRole(Role::CLIENTE) && $user->canAccessRole(Role::ALMACEN);
-        $selectedClientId = $user->hasRole(Role::CLIENTE)
+        $canChooseClient = $user->client_id === null && $user->canAccessRole(Role::ALMACEN);
+        $selectedClientId = $user->client_id !== null
             ? (int) $user->client_id
             : $request->integer('client_id');
         $selectedClient = $selectedClientId > 0

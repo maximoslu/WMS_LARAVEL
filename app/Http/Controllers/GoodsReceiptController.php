@@ -239,6 +239,7 @@ class GoodsReceiptController extends Controller
                     'receipt_number' => $validated['receipt_number'] ?? null,
                     'external_document_number' => $validated['external_document_number'] ?? null,
                     'status' => GoodsReceipt::STATUS_DRAFT,
+                    'notify_on_confirmation' => (bool) ($validated['notify_on_confirmation'] ?? true),
                     'received_at' => $validated['received_at'] ?? today()->toDateString(),
                     'notes' => $validated['notes'] ?? null,
                     'has_incident' => (bool) ($validated['has_incident'] ?? false),
@@ -456,6 +457,9 @@ class GoodsReceiptController extends Controller
                     VehicleType::requireForClient(Client::find($validated['client_id']), $payload['vehicle_type']);
                 }
                 $goodsReceipt->update($payload);
+                if (! $goodsReceipt->isConfirmed() && isset($validated['notify_on_confirmation'])) {
+                    $goodsReceipt->update(['notify_on_confirmation' => (bool) $validated['notify_on_confirmation']]);
+                }
                 $this->saveTransport($goodsReceipt, $validated);
                 $this->syncLines($goodsReceipt, $validated['lines']);
                 $this->inboundNotices->validateLinkedReceipt($request->user(), $goodsReceipt);
@@ -545,7 +549,7 @@ class GoodsReceiptController extends Controller
         if ($mode === null) {
             return;
         }
-        $data = TransportMode::data($mode, $validated['transport'] ?? $receipt->transport_data ?? [], $receipt->vehicle_type, $receipt->isConfirmed() && TransportMode::requiresReceiptDetails($receipt));
+        $data = TransportMode::data($mode, $validated['transport'] ?? $receipt->transport_data ?? [], $receipt->vehicle_type, $receipt->isConfirmed() && TransportMode::requiresReceiptDetails($receipt, $mode));
         $receipt->update(['transport_mode' => $mode, 'transport_data' => $data, 'camion_propio' => TransportMode::own($mode)]);
     }
 

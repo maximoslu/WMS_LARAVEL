@@ -44,6 +44,24 @@ class ClientGoodsReceiptDocumentAvailableNotification extends Notification
         $isAnonymous = $notifiable instanceof AnonymousNotifiable;
         $hasIncident = $receipt->hasIncident();
 
+        if ($receipt->notify_on_confirmation === true
+            && app(GoodsReceiptDocumentStorage::class)->resolveDisk($receipt->document_path) === null) {
+            $message = (new MailMessage)
+                ->markdown('mail.wms-operativo')
+                ->subject('Entrada confirmada #'.$receipt->id)
+                ->greeting('Mercancía recibida')
+                ->line('La entrada de mercancía se ha confirmado.')
+                ->line('Referencia: '.($receipt->receipt_number ?: '#'.$receipt->id))
+                ->line('Fecha de recepción: '.$receipt->received_at?->format('d/m/Y'));
+            if ($hasIncident) {
+                $message->line('Incidencia: '.($receipt->incident_notes ?: 'Hay una incidencia registrada en esta entrada.'));
+            }
+
+            return $isAnonymous
+                ? $message
+                : $message->action('Abrir el portal', route('dashboard'));
+        }
+
         $downloadUrl = URL::temporarySignedRoute(
             'client-goods-receipts.signed-download',
             now()->addDays(15),
@@ -97,6 +115,19 @@ class ClientGoodsReceiptDocumentAvailableNotification extends Notification
     public function toArray(object $notifiable): array
     {
         $receipt = $this->receipt;
+
+        if ($receipt->notify_on_confirmation === true
+            && app(GoodsReceiptDocumentStorage::class)->resolveDisk($receipt->document_path) === null) {
+            return [
+                'type' => 'goods_receipt_confirmed',
+                'title' => 'Entrada confirmada',
+                'body' => 'Se ha confirmado la entrada #'.$receipt->id.'.',
+                'url' => route('dashboard'),
+                'goods_receipt_id' => $receipt->id,
+                'received_at' => $receipt->received_at?->toDateString(),
+                'has_incident' => $receipt->hasIncident(),
+            ];
+        }
 
         return [
             'type' => 'goods_receipt_document_available',

@@ -88,6 +88,7 @@ use App\Http\Controllers\Traceability\TraceabilityReportController;
 use App\Http\Controllers\Traceability\UserActivityController;
 use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\TrainingSetupController;
+use App\Http\Controllers\TransportVehicleController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\WarehouseVisualController;
@@ -895,6 +896,14 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/{shipment}/firma', [CarrierDeliveryController::class, 'deliver'])->whereNumber('shipment')->name('deliver');
         Route::post('/{shipment}/incidencia', [CarrierDeliveryController::class, 'incident'])->whereNumber('shipment')->name('incident');
     });
+    Route::prefix('gestion/transporte/vehiculos')->name('transport-vehicles.')
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+            Route::get('/', [TransportVehicleController::class, 'index'])->name('index');
+            Route::post('/', [TransportVehicleController::class, 'store'])->name('store');
+            Route::get('/{vehicle}/editar', [TransportVehicleController::class, 'edit'])->whereNumber('vehicle')->name('edit');
+            Route::put('/{vehicle}', [TransportVehicleController::class, 'update'])->whereNumber('vehicle')->name('update');
+        });
+
     Route::prefix('salidas/expediciones')->name('dispatch-manifests.')
         ->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
             Route::get('/', [DispatchManifestController::class, 'index'])->name('index');

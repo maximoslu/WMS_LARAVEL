@@ -4,9 +4,12 @@ document.querySelectorAll('[data-transport-mode-fields]').forEach((panel) => {
     const vehicle = form.querySelector('[name="vehicle_type"]');
     const update = () => {
         const monge = mode.value === 'monge';
-        if (monge && vehicle && !vehicle.disabled) vehicle.value = 'rigid';
+        const plate = panel.querySelector('[data-transport-plate]');
+        const option = Array.from(panel.querySelectorAll('datalist option')).find((candidate) => candidate.value === plate.value.trim().toUpperCase());
+        const fleetType = monge ? option?.dataset.type : null;
+        if (fleetType && vehicle && !vehicle.disabled) vehicle.value = fleetType;
         const articulated = form.querySelector('[data-deca-articulated]');
-        if (monge && articulated) articulated.checked = false;
+        if (fleetType && articulated) articulated.checked = fleetType === 'trailer';
         panel.querySelector('[data-transport-external]').hidden = monge;
         panel.querySelector('[data-transport-monge]').hidden = !monge;
         panel.querySelector('[data-transport-trailer]').hidden = !(vehicle && !vehicle.disabled ? vehicle.value === 'trailer' : articulated?.checked);
@@ -14,6 +17,26 @@ document.querySelectorAll('[data-transport-mode-fields]').forEach((panel) => {
     };
     form.addEventListener('change', update);
     update();
+});
+
+document.querySelectorAll('[data-manifest-service]').forEach((service) => {
+    const form = service.closest('form');
+    const plate = form.querySelector('[name="vehicle_plate"]');
+    const type = form.querySelector('[name="vehicle_type"]');
+    const fleet = Array.from(form.querySelectorAll('#manifest-monge-vehicles option'));
+    const sync = () => {
+        const monge = service.selectedOptions[0]?.dataset.mode === 'monge';
+        if (monge) {
+            plate.setAttribute('list', 'manifest-monge-vehicles');
+            const vehicle = fleet.find((option) => option.value === plate.value.trim().toUpperCase());
+            if (vehicle) type.value = vehicle.dataset.type;
+        } else {
+            plate.removeAttribute('list');
+        }
+    };
+    service.addEventListener('change', sync);
+    plate.addEventListener('change', sync);
+    sync();
 });
 
 document.querySelectorAll('[data-deca-transport]').forEach((panel) => {

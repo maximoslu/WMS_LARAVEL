@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
+use App\Models\TransportVehicle;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -46,12 +47,14 @@ class TransportMode
             'transport.trailer_plate' => [$complete && $type === 'trailer' ? 'required' : 'nullable', 'string', 'max:20'],
         ];
         if ($mode === 'monge') {
-            if ((bool) ($data['articulated'] ?? false)) {
-                throw ValidationException::withMessages(['transport.articulated' => 'Los vehículos actuales de Monge no llevan semirremolque.']);
+            $fleet = TransportVehicle::mongeOptions();
+            $selectedType = $fleet[$data['tractor_plate'] ?? ''] ?? null;
+            $rules['transport.tractor_plate'][] = Rule::in(array_keys($fleet));
+            if ($selectedType !== null && $type !== null && $type !== $selectedType) {
+                throw ValidationException::withMessages(['vehicle_type' => 'El tipo debe coincidir con la ficha activa del vehículo de Monge.']);
             }
-            $rules['transport.tractor_plate'][] = Rule::in(array_keys(config('transport.monge_vehicles', [])));
-            if ($type !== null && $type !== 'rigid') {
-                throw ValidationException::withMessages(['vehicle_type' => 'Los vehículos actuales de Monge son rígidos. Para un tráiler de MAXIMO selecciona Subcontratado.']);
+            if ($selectedType === 'rigid' && (bool) ($data['articulated'] ?? false)) {
+                throw ValidationException::withMessages(['transport.articulated' => 'El vehículo seleccionado es rígido.']);
             }
             unset($data['carrier_name'], $data['carrier_tax_id']);
         }
@@ -66,9 +69,11 @@ class TransportMode
         return $data;
     }
 
-    public static function requiresReceiptDetails(GoodsReceipt $receipt): bool
+    public static function requiresReceiptDetails(GoodsReceipt $receipt, ?string $mode = null): bool
     {
-        return $receipt->client->requiresVehicleType();
+        $mode ??= $receipt->transport_mode;
+
+        return $receipt->client->requiresVehicleType() || ($mode !== null && $mode !== self::AGENCY);
     }
 
     public static function requireComplete(GoodsReceipt|GoodsDispatch $movement): void

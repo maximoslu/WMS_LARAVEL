@@ -84,7 +84,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
             'delivery_address_override' => $this->boolean('delivery_address_override'),
             'delivery_address_text' => trim((string) $this->input('delivery_address_text')) ?: null,
             'service_level' => trim((string) $this->input('service_level')) ?: null,
-            'client_id' => $this->input('client_id') === '' ? null : $this->input('client_id'),
+            'client_id' => $this->user()?->client_id ?? ($this->input('client_id') === '' ? null : $this->input('client_id')),
             'submit_action' => $this->input('submit_action') === 'draft' ? 'draft' : 'submit',
             'lines' => collect($submittedLines)
                 ->map(function ($payload) {

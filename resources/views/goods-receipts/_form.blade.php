@@ -102,6 +102,17 @@
                     @enderror
                 </label>
 
+                @unless ($receipt->isConfirmed())
+                    <div class="item-form-field--full">
+                        <input type="hidden" name="notify_on_confirmation" value="0">
+                        <label class="wms-checkbox-inline">
+                            <input type="checkbox" name="notify_on_confirmation" value="1"
+                                @checked((bool) old('notify_on_confirmation', $receipt->notify_on_confirmation ?? true))>
+                            <span>Avisar al cliente de esta entrada</span>
+                        </label>
+                        <small class="helper-text">Se envía al confirmar la entrada, aunque no haya albarán adjunto.</small>
+                    </div>
+                @endunless
                 @include('goods-receipts._incident-fields', ['receipt' => $receipt])
                 <label class="auth-field" data-receipt-vehicle-type>
                     <span>Tipo de vehículo · TI Automotive</span>

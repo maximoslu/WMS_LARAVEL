@@ -134,7 +134,7 @@
                                 {{ $status === 'needs_review' ? 'Última comprobación' : 'Comprobada' }}
                                 {{ $location->checked_at->format('d/m/Y H:i') }} por {{ $location->checker?->name ?? 'Usuario no disponible' }}.
                                 @if ($status === 'needs_review')
-                                    Se ha registrado al menos un movimiento físico posterior.
+                                    Revisa las diferencias anotadas o los movimientos físicos posteriores.
                                 @endif
                             </p>
                         @endif
@@ -175,7 +175,11 @@
                                                 </span>
                                                 <span>{{ $snapshotRow['full_pallets'] }} pallets</span>
                                                 <span>{{ $snapshotRow['peaks'] }} picos / {{ $snapshotRow['peak_units'] }} uds</span>
-                                                <span>{{ number_format($snapshotRow['quantity_units'], 0, ',', '.') }} uds</span>
+                                                <span>{{ number_format($snapshotRow['quantity_units'], 0, ',', '.') }} uds teóricas</span>
+                                                @if (isset($snapshotRow['counted_units']))
+                                                    <span>{{ number_format($snapshotRow['counted_units'], 0, ',', '.') }} uds contadas</span>
+                                                    <span>Diferencia {{ number_format($snapshotRow['delta_units'], 0, ',', '.') }} uds</span>
+                                                @endif
                                             </div>
                                         @endforeach
                                     </div>
@@ -202,7 +206,29 @@
                                 </button>
                             </form>
                             @if ($guided)
-                                <p>Si la mercancía difiere, deja la ubicación pendiente y comunica la diferencia a Administración para abrir un recuento físico. La comprobación no cambia las existencias.</p>
+                                <details class="wms-inventory-location-detail">
+                                    <summary>No, registrar diferencia</summary>
+                                    <form method="POST" action="{{ route('stock.inventory.locations.check', [$inventorySession, $location]) }}" class="wms-inventory-check-action">
+                                        @csrf @method('PATCH')
+                                        <input type="hidden" name="discrepancy" value="1">
+                                        <input type="hidden" name="signature" value="{{ $entry['observation_signature'] }}">
+                                        <input type="hidden" name="guided" value="1">
+                                        <input type="hidden" name="warehouse_id" value="{{ $filters['warehouse_id'] }}">
+                                        <input type="hidden" name="order" value="{{ $filters['order'] }}">
+                                        @foreach ($entry['rows'] as $row)
+                                            <label class="auth-field">
+                                                <span>{{ $row['sku'] }} · Lote {{ $row['lot_label'] }} · {{ $row['quantity_units'] }} uds teóricas</span>
+                                                <input class="auth-input" type="number" min="0" max="4294967295" name="counted[{{ $row['id'] }}]" required value="{{ old('counted.'.$row['id'], max(0, $row['quantity_units'])) }}">
+                                            </label>
+                                        @endforeach
+                                        <label class="auth-field"><span>SKU inesperado (opcional)</span><input class="auth-input" name="unexpected_sku" maxlength="150" value="{{ old('unexpected_sku') }}"></label>
+                                        <label class="auth-field"><span>Lote inesperado (opcional)</span><input class="auth-input" name="unexpected_lot" maxlength="150" value="{{ old('unexpected_lot') }}"></label>
+                                        <label class="auth-field"><span>Unidades de la mercancía inesperada</span><input class="auth-input" name="unexpected_units" type="number" min="1" max="4294967295" value="{{ old('unexpected_units') }}"></label>
+                                        <label class="auth-field"><span>Observaciones</span><input class="auth-input" name="notes" maxlength="2000" value="{{ old('notes') }}"></label>
+                                        <p>Administración revisará la diferencia en el circuito de recuento físico. Este registro no aplica ajustes.</p>
+                                        <button type="submit" class="button-primary">Guardar diferencia y continuar</button>
+                                    </form>
+                                </details>
                                 <a href="{{ route('stock.counts.index') }}">Consultar recuentos físicos</a>
                             @endif
                         @elseif (filled($location->notes))

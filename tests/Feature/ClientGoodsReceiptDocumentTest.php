@@ -412,7 +412,7 @@ class ClientGoodsReceiptDocumentTest extends TestCase
         $response->assertSee('Entrada_Saica_17_Entrada'.$second->id);
     }
 
-    public function test_crear_entrada_con_documento_envia_correo_a_usuarios_cliente_asignados(): void
+    public function test_confirmar_entrada_con_documento_envia_correo_a_usuarios_cliente_asignados(): void
     {
         Notification::fake();
         [$edelvives] = $this->seedClients();
@@ -422,7 +422,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentTo(
             $clienteUser,
@@ -441,7 +442,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentTo($edelvivesUser, ClientGoodsReceiptDocumentAvailableNotification::class);
         Notification::assertNotSentTo($frieslandUser, ClientGoodsReceiptDocumentAvailableNotification::class);
@@ -458,7 +460,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($friesland, 'MONDI'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentTo($frieslandUser, ClientGoodsReceiptDocumentAvailableNotification::class);
         Notification::assertNotSentTo($edelvivesUser, ClientGoodsReceiptDocumentAvailableNotification::class);
@@ -475,7 +478,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertNotSentTo($inactiveUser, ClientGoodsReceiptDocumentAvailableNotification::class);
     }
@@ -491,7 +495,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentTo(
             $userWithoutEmail,
@@ -535,7 +540,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentTo($clienteUser, ClientGoodsReceiptDocumentAvailableNotification::class);
         Notification::assertSentOnDemand(
@@ -557,7 +563,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentToTimes(new AnonymousNotifiable, ClientGoodsReceiptDocumentAvailableNotification::class, 0);
     }
@@ -576,7 +583,8 @@ class ClientGoodsReceiptDocumentTest extends TestCase
 
         $this->actingAs($almacen)
             ->post(route('goods-receipts.store'), $this->storePayload($edelvives, 'SAICA'))
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->confirmStoredReceipt();
 
         Notification::assertSentToTimes($clienteUser, ClientGoodsReceiptDocumentAvailableNotification::class, 2);
         Notification::assertSentToTimes(new AnonymousNotifiable, ClientGoodsReceiptDocumentAvailableNotification::class, 0);
@@ -820,9 +828,15 @@ class ClientGoodsReceiptDocumentTest extends TestCase
         return $dispatch->fresh(['client', 'merchandiseRequest', 'lines']);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
+    private function confirmStoredReceipt(): void
+    {
+        Notification::assertNothingSent();
+        $receipt = GoodsReceipt::latest('id')->firstOrFail();
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(GoodsReceipt::STATUS_CONFIRMED, $receipt->refresh()->status);
+    }
+
+    /** @return array<string, mixed> */
     private function storePayload(Client $client, string $supplierName): array
     {
         $supplier = Supplier::factory()->create([

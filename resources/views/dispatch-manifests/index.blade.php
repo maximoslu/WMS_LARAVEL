@@ -2,6 +2,10 @@
 
 @section('title', 'Expediciones y transporte | MAXIMO WMS')
 
+@push('head')
+    @vite('resources/js/dispatch-deca.js')
+@endpush
+
 @section('workbench')
     <header class="manifest-hero">
         <div>
@@ -12,6 +16,7 @@
         <div>
             @if ($canViewAll)
                 <a href="{{ route('dispatch-manifests.index', ['scope' => 'all']) }}" class="manifest-button manifest-button--light">Todos los clientes</a>
+                <a href="{{ route('transport-vehicles.index') }}" class="manifest-button manifest-button--light">Vehículos</a>
             @endif
             <a href="{{ route('dispatches.index') }}" class="manifest-button manifest-button--light">Volver a Salidas</a>
         </div>
@@ -119,9 +124,9 @@
                         <form class="manifest-form" method="POST" action="{{ route('dispatch-manifests.store') }}">
                             @csrf
                             <label>Servicio y zona
-                                <select name="transport_service_id" required>
+                                <select name="transport_service_id" data-manifest-service required>
                                     @foreach ($services as $service)
-                                        <option value="{{ $service->id }}" @selected((int) old('transport_service_id') === $service->id)>
+                                        <option value="{{ $service->id }}" data-mode="{{ $service->mode }}" @selected((int) old('transport_service_id') === $service->id)>
                                             {{ $service->service }} · {{ $service->zone }}
                                         </option>
                                     @endforeach
@@ -131,7 +136,14 @@
                             <label>Vehículo
                                 <select name="vehicle_type"><option value="rigid">Rígido</option><option value="trailer" @selected(old('vehicle_type') === 'trailer')>Tráiler</option></select>
                             </label>
-                            <label>Matrícula del vehículo <input name="vehicle_plate" value="{{ old('vehicle_plate') }}" maxlength="20" required></label>
+                            <label>Matrícula del vehículo
+                                <input name="vehicle_plate" value="{{ old('vehicle_plate') }}" maxlength="20" required>
+                                <datalist id="manifest-monge-vehicles">
+                                    @foreach (\App\Models\TransportVehicle::mongeOptions() as $plate => $type)
+                                        <option value="{{ $plate }}" data-type="{{ $type }}">{{ \App\Support\VehicleType::label($type) }}</option>
+                                    @endforeach
+                                </datalist>
+                            </label>
                             <label>Matrícula del semirremolque <input name="trailer_plate" value="{{ old('trailer_plate') }}" maxlength="20"></label>
                             <div><button class="manifest-button" type="submit">Crear manifiesto</button></div>
                         </form>

@@ -44,6 +44,35 @@ class StockInventorySessionTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_difference_and_unexpected_stock_remain_pending_without_moving_stock(): void
+    {
+        [$client, $stock] = $this->clientWithStock('OM018-DIF', '1', 'SKU-OM018-ESPERADO');
+        $user = $this->user(Role::ALMACEN);
+        $session = $this->start($user, $client);
+        $location = $session->locations()->firstOrFail();
+        $page = $this->actingAs($user)->get(route('stock.inventory.show', [$session, 'guided' => 1]))->assertOk();
+        $signature = $page->viewData('locations')->first()['observation_signature'];
+        $before = $stock->fresh()->getAttributes();
+
+        $payload = [
+            'guided' => 1, 'discrepancy' => 1, 'signature' => $signature,
+            'counted' => [$stock->id => $stock->quantity_units - 1],
+            'unexpected_sku' => 'OM018-NO-ESPERADO', 'unexpected_lot' => 'LAB-F', 'unexpected_units' => 4,
+        ];
+        $route = route('stock.inventory.locations.check', [$session, $location]);
+        $this->patch($route, array_replace($payload, ['signature' => str_repeat('0', 64)]))
+            ->assertRedirect()->assertSessionHasErrors('inventory');
+        $this->patch($route, $payload)->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(StockInventoryLocation::STATUS_NEEDS_REVIEW, $location->refresh()->check_state);
+        $this->assertSame([-1, 4], array_column($location->checked_snapshot, 'delta_units'));
+        $this->assertSame('OM018-NO-ESPERADO', $location->checked_snapshot[1]['sku']);
+        $this->post(route('stock.inventory.complete', $session), ['confirmed' => '1'])->assertSessionHasErrors('inventory');
+        $this->assertSame($before, $stock->refresh()->getAttributes());
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'stock_inventory_difference_reported', 'subject_id' => $location->id]);
+    }
+
     public function test_one_open_inventory_per_client_and_independent_clients_are_supported(): void
     {
         [$first, , $firstLocation] = $this->clientWithStock('CLIENTE-UNO', '1', 'SKU-UNO');

@@ -25,7 +25,7 @@
     </div>
     <label class="auth-field"><span>Matrícula del vehículo / tractora</span>
         <input name="transport[tractor_plate]" list="monge-vehicles" maxlength="20" class="auth-input" value="{{ old('transport.tractor_plate', $data['tractor_plate'] ?? '') }}" data-transport-plate>
-        <datalist id="monge-vehicles">@foreach (config('transport.monge_vehicles') as $plate => $type)<option value="{{ $plate }}">Camión rígido · Monge</option>@endforeach</datalist>
+        <datalist id="monge-vehicles">@foreach (\App\Models\TransportVehicle::mongeOptions() as $plate => $type)<option value="{{ $plate }}" data-type="{{ $type }}">{{ \App\Support\VehicleType::label($type) }} · Monge</option>@endforeach</datalist>
         @error('transport.tractor_plate')<small class="form-error">{{ $message }}</small>@enderror
     </label>
     <div class="transport-mode-external" data-transport-external>
