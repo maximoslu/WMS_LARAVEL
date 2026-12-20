@@ -9,3 +9,72 @@ El Benchmark 02 distingue PDA y adopción física (16), confirmación idempotent
 **Estado.** Documento inicial. Worktree separado, dependencias copiadas desde la candidata OM-010 con los locks cotejados. Laboratorio previsto en loopback 33832/19532, sin producción ni datos reales. Pendiente acreditar y corregir lectura, comprobar el circuito, ejecutar la validación focal y general, y publicar las capturas con la matriz de siete resoluciones.
 
 **Continuidad.** DEC-001, verificar origen y preservar los pendientes del checkout. DEC-002, recuperar este punto y mantener evidencia por resultado. La primera acción es ensayar una lectura de artículo ajeno y una repetición de serie en la recepción PDA ficticia.
+
+## Validación de laboratorio · 20/12/2026, Administración / TRABAJO
+
+- En la referencia de partida, una lectura de otro artículo mostraba «Código capturado» junto al escáner y dejaba el rechazo real bajo el formulario de recepción. En Chrome a 390×844, con el lector centrado y enfocado, el rechazo empezaba en la coordenada vertical 1386. El motivo ahora aparece en 456, a 9 px del lector y visible **sin otro gesto ni desplazamiento**. El campo queda enfocado, el código de artículo sigue vacío y la confirmación queda deshabilitada.
+- Una lectura admitida indica que toca revisar unidades y estado físico. Una serie que ya está presente en la línea informa de la repetición sin duplicarla. Se mantiene la revisión de fechas y el reinicio existente de datos ligados al lote al cambiarlo. El escáner prepara el borrador. Durante las siete verificaciones visuales de rechazo y las lecturas válida y repetida, se observaron cero solicitudes de escritura y cero errores JavaScript.
+- Tras revisar dos unidades, el foco pasa a «Confirmar entrada y contabilizar». En Chrome se interrumpió primero la solicitud antes de que llegara a PHP. La consulta devolvió comprobante vacío. Se reintentó con el mismo UUID y se interrumpió solo la respuesta, tras el HTTP 200 del servidor. La segunda consulta recuperó el comprobante original y mostró «Cerrar tarea» como siguiente acción. Dos intentos del navegador, una petición efectiva de confirmación, un movimiento +2 y dos unidades en `stock_pallets`. Las demás partidas, reservas y movimientos conservaron sus huellas.
+- Se reejecutó el guion HTTP de OM-003/005, copiado en lectura y con SHA-256 `c68d16a8f4b2011818f4bc0064f001e47f0874dbf5fd39f7593052c4ea7c95ac`. Encadena entradas 3 + 3 + 2, reservas por procedencia, PDA, packing, manifiesto y salidas 5 + 2. Cierra con una serie física, cero reservas y libro `+3,+3,−5,+2,−2`. Comprueba rechazo por exceso y por serie ajena y reproducción sin duplicado. El foco de ubicación guiada y el balance de ubicación, preparación, expedición, ajustes y devolución se cubren por separado con los ensayos de puesta en hueco y el recorrido sintético U15. NIMBO conservó 141 físicas, 10 reservadas y 117 disponibles en el escenario conciliado, DELTA 480/120/360.
+- Alcance de código en `resources/js/receipt-pda/terminal.js` y regresión en `tests/Unit/js/receipt-pda-terminal.test.js`. Se mantiene el formulario y el lector de 50 px, con botones principales de 52 px. El estado junto al lector usa el canal accesible ya asociado al campo. La fuente del saldo sigue siendo `stock_pallets`. La candidata usa las puertas, contratos de confirmación, permisos, API y migraciones de su base.
+
+### Evidencia Chrome 159 de laboratorio
+
+| Resolución | Rechazo visible bajo el escáner |
+|---|---|
+| 390×844 | [Antes](evidencias/om012-pda/base-390x844.jpg) · [Candidata](evidencias/om012-pda/candidata-390x844.jpg) |
+| 768×1024 | [Candidata](evidencias/om012-pda/candidata-768x1024.jpg) |
+| 1024×768 | [Candidata](evidencias/om012-pda/candidata-1024x768.jpg) |
+| 1366×768 | [Candidata](evidencias/om012-pda/candidata-1366x768.jpg) |
+| 1440×900 | [Candidata](evidencias/om012-pda/candidata-1440x900.jpg) |
+| 1536×864 | [Candidata](evidencias/om012-pda/candidata-1536x864.jpg) |
+| 1920×1080 | [Candidata](evidencias/om012-pda/candidata-1920x1080.jpg) |
+
+En todas las resoluciones se examinó visualmente la pantalla y se cotejó que el ancho del documento coincidía con el viewport, que el motivo estaba visible y que el lector conservaba el foco con la entrada seleccionada. Laravel sirvió el build Vite con MySQL aislado y datos ficticios. El navegador bloqueó solicitudes externas. [Serie repetida](evidencias/om012-pda/serie-repetida-390x844.jpg) · [Comprobante tras la interrupción](evidencias/om012-pda/recuperacion-390x844.jpg).
+
+### Benchmark 02 · correspondencia por capacidad
+
+| ID | Situación acreditada en OM-012 | Diferencia abierta |
+|---|---|---|
+| 05 | Foco, estado anunciado y siete resoluciones en recepción. | Tiempo por operación, lector y accesibilidad física comparable. |
+| 13 | Rechazo a la vista. Parciales, excesos y daños conservan el circuito probado. | Ensayo real de parcial, exceso, faltante y caída. |
+| 14 | Foco MySQL para cuarentena, pruebas de retención y de alcance. | Validación de la liberación con responsables y mercancía autorizada. |
+| 15 | Foco de ubicación, destinos erróneos y cuarentena. | Capacidades de huecos y recorrido medidos. |
+| 16 | El artículo erróneo deja de aparecer como aceptado en la posición visible del lector. | Android, gatillo de lector y ritmo reales. |
+| 17 | GS1 repetido en navegador sin duplicar, mismo UUID ante dos cortes y carreras MySQL. | Veinte dobles lecturas y cinco cortes por dispositivo, cámara/lector y etiquetas reales. |
+| 18 | Regresiones de picking, faltantes y reserva. | Piloto con respaldo físico y circuito clásico disponible. |
+| 19 | Packing incluido en recorrido HTTP y foco MySQL. | Pesos, impresora y bulto rechazado en puesto. |
+| 20 | Manifiesto y dos salidas parciales en el recorrido HTTP. | Carga, firma y entrega con equipos y procedimiento acordados. |
+| 21 | Se conserva el flujo existente de oleadas. | Automatización por cortes reales, alcance OM-014. |
+| 22 | Regresiones del flujo de zonas, cubetas y oleadas en laboratorio. | Rendimiento multizona con dotación y cubetas físicas. |
+| 23 | Foco de reposición y PDA en laboratorio. | Mínimos, prioridades y volumen de reposición real, alcance OM-014. |
+| 24 | Cross-docking con series originales, picos y palés revalidado. | Piloto después del circuito estándar. |
+| 25 | Se conserva el contrato de configuración por perfil. | Versiones, visibilidad y reglas acreditadas para cada perfil real. |
+| 26 | Se conservan las plantillas y validaciones existentes. | Destinatario B2B y homologación externa de etiquetas. |
+| 27 | Recuentos y ajuste en el foco MySQL y el circuito U15. | Conteo cíclico y aceptación por Almacén. |
+| 28 | Libro, series y reservas conciliados con tres parciales. | Ensayo de campo y contraste comparable. |
+| 29 | Conservada y comprobada la devolución con retención y decisión. | Grado B y alta de referencia reacondicionada sin requisito acreditado. |
+| 55 | El recorrido ficticio y las capturas pueden reutilizarse en formación. | Medición de autonomía, tiempo y apoyo requerido en puesto. |
+| 59 | Se conserva el alcance de las modalidades clásicas y el negativo exclusivo en el foco sintético. | Firma por perfil y nave, partidas reales y aceptación de Almacén/Administración. |
+| 60 | El rechazo local y la serie duplicada quedan a la vista del operario. | Flujo de enlace etiqueta-producto y puesto mixto, equipo y datos de muestra autorizados. |
+
+La mejora de interacción PDA queda acreditada en laboratorio. Las clasificaciones del Benchmark 02 y las tareas maestras conservan el estado anterior. OM-013 depende de las tarifas, evidencias de operación y aceptación económica. OM-014 depende de ventanas de corte, mínimos, rutas físicas y observación de carga. OM-015 depende de proveedor, etiquetas, sandbox y homologación de transportista, ERP y emisor.
+
+### Punto de reanudación del piloto
+
+Preparar un aviso ficticio con una línea de artículo y dos unidades, código GS1 de laboratorio, lote `00LOTE` y una ubicación acreditada en el ámbito piloto. Provisionar el dispositivo y un PIN en la misma nave. Abrir la recepción en Chrome, iniciar el paso, leer un artículo ajeno, repetir una serie válida y comprobar el motivo sin desplazar la pantalla. Revisar la línea y confirmar de forma explícita. Interrumpir primero la conexión antes del envío y luego después de que se persista la respuesta, conservando el UUID. Comparar partidas, reservas y libro antes y después. Probar primero en recinto aislado, llevar el guion a Android autorizado y registrar número de lecturas, reintentos, tiempo, gestos y discrepancias. El piloto requiere aprobación por nave y perfil, acceso individual, cotejo de saldos, vía clásica de retorno y firma de Almacén y Administración.
+
+### Resultados y cierre del corte
+
+| Verificación | Resultado |
+|---|---|
+| Laravel general, PHP 8.4.29 y SQLite | 1.392 aprobadas y 13.972 aserciones. Una omisión heredada de faltantes según el expediente OM-010. |
+| MySQL 8.4.13 aislado, focos operativos y perfiles clásicos | 74 pruebas y 1.732 aserciones. Incluye la ubicación y disponibilidad exacta de EDELVIVES, expediciones parciales, y déficit exclusivo de TI-AUTOMOTIVE sin extenderlo a otro cliente. |
+| Carreras InnoDB de recepción y exclusividad PDA | 2 pruebas y 23 aserciones. Los arneses se ejecutaron desde copias locales cambiando solo puerto del recinto y rutas a los workers. Se mantuvieron las guardas de loopback, esquema exacto y entorno de pruebas. |
+| Recorrido HTTP OM-003/005 | 1 prueba y 172 aserciones por motor en SQLite y MySQL. |
+| Conciliación del escenario sintético U15 | 1 prueba y 43 aserciones en MySQL. |
+| JavaScript, Vite, Pint y diff | 48 pruebas conformes, 89 módulos de Vite, Pint y diff conformes. La nueva regresión se reprodujo en rojo en la base antes de pasar en la candidata. |
+
+GitHub main se cotejó directamente en `3947f5f9af1fa2987ab704124aa622ecd39179d4`. El Maestro acreditó la promoción independiente OM-010 a Forge 86292287, PHP 8.4.29, 128 migraciones aplicadas y cero pendientes, 16 respuestas de salud HTTP 200 y conciliación de 7.014 filas en nueve tablas, con EDELVIVES y TI-AUTOMOTIVE coincidentes y puertas cerradas. OM-012 permanece en su rama de laboratorio. [Despliegue cotejado por el Maestro](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86292287).
+
+El checkout principal y los cambios ajenos permanecen fuera del cruce. CASA sigue sin acceso desde esta sesión. Laravel y MySQL propios se detuvieron y quedaron libres los puertos 19532 y 33832. Se retiraron el estado de sesión y las credenciales efímeras del ensayo. Los guiones y medidas sintéticas permanecen en la carpeta local `lab`, fuera del repositorio. La siguiente acción de CASA es recuperar la rama publicada y cotejar su propio estado antes de preparar el piloto físico con Almacén.
