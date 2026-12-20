@@ -1,5 +1,11 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 20/12/2026 · OM-009 · Preparación de implantación · Hilo Maestro
+
+Administración / TRABAJO. Candidata `fbe4d721484dd8f5d029fa592391e7a118a91aff`. Verificados entorno de restauración cifrado sin red, canal U00 de ensayo, lectura de esquema/manifiesto y control del worker WMS con `--force`. Sigue pendiente validar la custodia con Jorge, la cuota privada, la exclusividad y la restauración real. PHP requiere retorno acreditado para cuatro sitios. Producción en `997556d` y Forge `86145444`. Sin cambio de estados de las 91 tareas. Desde CASA, sólo prueba privada de custodia. Desde TRABAJO, seguir el expediente. [Expediente OM-009](docs/research/UBIKA_HILO_MAESTRO_OM009.md).
+
+
+
 ## 18/12/2026 · U15.2 y U15.3 técnica · Carga y recuperación · Hilo 4
 
 Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quinto corte `0bce6d8`. Cuatro operarios procesaron 480 peticiones con 800 artículos, 8.000 partidas y 1.200 pedidos ficticios. Stock pasó de 139 a 37 consultas por petición, con los mismos permisos efectivos. Restauración sintética de 126 migraciones, 800.000 unidades y una evidencia privada. Un pedido y un webhook recuperados sin duplicidades. Suite SQLite 1.335/12.865 con una omisión heredada, foco 58/1.324 por motor, regresiones 11/238 por motor, Node 20, Vite 88, Pint y diff conformes. GitHub main `997556d` y Forge `86145444` cotejados en lectura. Hilo 6 mantiene la aceptación de Administración/portal y Hilo 3 conserva el respaldo real. [Matriz técnica, resultados y relevo](docs/research/UBIKA_U15_VALIDACION_HILO4.md).
