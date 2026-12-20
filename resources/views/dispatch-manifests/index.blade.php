@@ -2,10 +2,6 @@
 
 @section('title', 'Expediciones y transporte | MAXIMO WMS')
 
-@push('head')
-    @vite('resources/js/dispatch-deca.js')
-@endpush
-
 @section('workbench')
     <header class="manifest-hero">
         <div>
