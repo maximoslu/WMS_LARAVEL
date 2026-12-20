@@ -115,3 +115,21 @@ Benchmark 02 compara 60 capacidades, con 24 equivalencias de alcance acotado, 20
 - **OM-013.** U09.1–5 y capacidades 36–37. Acordar contrato, versión y vigencia de tarifas, criterios de ocupación y costes; conciliar un mes de preliquidación sombra. OM-011 utiliza el estimador y sus permisos existentes. Emisión fiscal y homologación externa corresponden a OM-015.
 - **OM-014.** U11.1–3 y capacidades 21–23. Requiere el circuito de OM-012 y parámetros acreditados de zonas, cortes, cubetas, reservas, demanda y mínimos/máximos. Los ensayos de OM-012 ejercitan las funciones existentes. Su ampliación requiere autorización posterior.
 - **OM-015.** U10.1–6, U09.6 y capacidades 32, 38–40 y 46–49. Dirección elige proveedor, canal y sandbox. IT y Administración validan el contrato, el emisor fiscal, la operación idempotente y la conciliación. Los simuladores conservan la clasificación de laboratorio.
+
+### Criterio individual sobre las diferencias que afectan al piloto
+
+| ID | Resultado que puede acreditar MAXIMO en estas entregas | Evidencia que aún debe aportarse |
+| --- | --- | --- |
+| 04 | OM-012 puede ejercer los filtros de turno y la recuperación del contexto. | Control de prioridad por corte real y muestra de jornadas, antes de cambiar el panel Hoy. |
+| 05 | OM-011 y OM-012 pueden medir acciones, foco y correcciones por recorrido en el mismo fixture. | Comparación con el mismo escenario y operarios representativos; el benchmark público carece de esas mediciones. |
+| 16 | OM-012 puede acreditar lector integrado, confirmación visible y adaptación móvil. | Uso en PDA/lector físico, red de la nave, condiciones de trabajo y aceptación de Almacén. |
+| 17 | OM-012 puede demostrar que una lectura duplicada o un reintento conservan el comprobante y el saldo. | Matriz GS1 y repetición con el lector físico del piloto; el arnés de Chrome cubre el sistema y la interfaz. |
+| 18 | OM-012 puede demostrar confirmación, parcial, faltante y retorno al clásico en laboratorio. | Piloto con autorización, reserva previa y conciliación física. |
+| 29 | OM-012 puede cotejar la decisión de devolución y calidad sobre el circuito acreditado. | Definición operativa de nuevos grados y reasignaciones si fueran necesarios. |
+| 31 | OM-011 puede acotar un piloto a un cliente y detener nuevos accesos por revocación. | Alcance y responsable designados, prueba con titular y delegado reales y autorización de apertura. |
+| 34 | OM-011 puede acreditar delegación y cierre por cliente. | Requisitos contractuales de marca blanca y administración de identidad. |
+| 35 | OM-011 puede comprobar que la descarga se mantiene privada y respeta el ámbito. | Comparación externa de documentación y DECA en el mismo caso de operación parcial. |
+| 37 | OM-011 puede comprobar el acceso y resultado sintético del estimador existente, con puerta propia. | Tarifas, mínimos y redondeos aprobados en OM-013. |
+| 50 | OM-011 puede acreditar preferencias, informes programados y supresión de ejecuciones fuera del piloto. | Canal y destinatarios reales autorizados, con medición de entrega. |
+| 59 | OM-012 puede cotejar la casuística con perfiles ficticios de cargas parciales, palés, picos y unidades. | Aceptación de los circuitos específicos de EDELVIVES y TI-AUTOMOTIVE en la nave y turno acordados. |
+| 60 | OM-012 puede comprobar la asociación de líneas y etiquetas con lecturas repetidas o rechazadas. | Ensayo de lectura continua con lector e impresora físicos y comparación equivalente. |
