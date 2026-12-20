@@ -225,7 +225,7 @@ return [
         [
             'key' => 'orders',
             'title' => 'Pedidos y salidas',
-            'summary' => 'Pedidos, expediciones y transporte.',
+            'summary' => 'Pedidos, preparación y salidas de almacén.',
             'minimum_role' => 'cliente',
             'children' => [
                 [
@@ -273,6 +273,43 @@ return [
                     ],
                 ],
                 [
+                    'key' => 'albaranes-gestion',
+                    'route' => 'delivery-notes.management.index',
+                    'path' => '/gestion/albaranes',
+                    'title' => 'ALBARANES',
+                    'icon' => 'receipts',
+                    'summary' => 'Consulta documental interna de albaranes por cliente, tipo, fecha y estado.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Documentos',
+                    'status' => 'ready',
+                    'next_step' => 'Conectar auditoria documental completa cuando se implemente trazabilidad.',
+                    'active_patterns' => [
+                        'delivery-notes.management.*',
+                    ],
+                ],
+            ],
+        ],
+        [
+            'key' => 'transport',
+            'title' => 'Transporte',
+            'summary' => 'Expediciones, manifiestos de carga y cartas de porte.',
+            'minimum_role' => 'almacen',
+            'children' => [
+                [
+                    'key' => 'dispatch-manifests',
+                    'route' => 'dispatch-manifests.index',
+                    'path' => '/salidas/expediciones',
+                    'title' => 'Expediciones',
+                    'icon' => 'dispatches',
+                    'summary' => 'Consulta expediciones y manifiestos de carga por cliente y nave.',
+                    'minimum_role' => 'almacen',
+                    'tag' => 'Transporte',
+                    'status' => 'ready',
+                    'active_patterns' => [
+                        'dispatch-manifests.*',
+                    ],
+                ],
+                [
                     'key' => 'deca',
                     'route' => 'deca.index',
                     'path' => '/deca',
@@ -304,21 +341,6 @@ return [
                     'active_patterns' => [
                         'deca.quick',
                         'deca.quick.*',
-                    ],
-                ],
-                [
-                    'key' => 'albaranes-gestion',
-                    'route' => 'delivery-notes.management.index',
-                    'path' => '/gestion/albaranes',
-                    'title' => 'ALBARANES',
-                    'icon' => 'receipts',
-                    'summary' => 'Consulta documental interna de albaranes por cliente, tipo, fecha y estado.',
-                    'minimum_role' => 'administracion',
-                    'tag' => 'Documentos',
-                    'status' => 'ready',
-                    'next_step' => 'Conectar auditoria documental completa cuando se implemente trazabilidad.',
-                    'active_patterns' => [
-                        'delivery-notes.management.*',
                     ],
                 ],
             ],

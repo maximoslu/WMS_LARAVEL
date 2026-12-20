@@ -41,9 +41,9 @@ class DecaModuleTest extends TestCase
                 ->assertSee(route('deca.index'), false);
 
             $sections = WmsNavigation::sectionsForUser($user);
-            $decaSection = collect($sections)->firstWhere('key', 'orders');
-            $this->assertContains('deca-quick', array_column($decaSection['children'], 'key'));
-            $this->assertContains('deca', array_column(WmsNavigation::allVisibleModulesForUser($user), 'key'));
+            $transportSection = collect($sections)->firstWhere('key', 'transport');
+            $this->assertContains('deca-quick', array_column($transportSection['children'], 'key'));
+            $this->assertContains('deca', array_column($transportSection['children'], 'key'));
         }
     }
 

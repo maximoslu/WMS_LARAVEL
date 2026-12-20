@@ -1,6 +1,32 @@
 # MAXIMO WMS · Plan maestro Ubika
 
-## Avance vigente · U04.2 · 15/12/2026
+## Alcance estratégico vigente · 20/12/2026
+
+MAXIMO adopta de Ubika las capacidades que necesita su operación. Dirección deja fuera los conectores con agencias externas y tramita las devoluciones de mercancía mediante Entradas desde cliente. En 2027 Transportes Monge definirá su modelo operativo y en 2028 se prevé la integración progresiva con WMS. La decisión actual prevalece sobre el catálogo y los criterios históricos. [Tareas afectadas, comparativa y hoja de ruta](docs/research/UBIKA_ALCANCE_TRANSPORTES_MONGE.md).
+
+| Indicador | Histórico, 91 tareas | Alcance vigente, 85 tareas |
+| --- | ---: | ---: |
+| Cierres formales | 29 · 31,87 % | 29 · 34,12 % |
+| Construidas y validadas en laboratorio | 47 · 51,65 % | 43 · 50,59 % |
+| Parcialmente construidas | 14 · 15,38 % | 12 · 14,12 % |
+| Pendientes | 1 · 1,10 % | 1 · 1,18 % |
+| Integración conjunta, incluidos tramos parciales | 90 · 98,90 % | 84 · 98,82 % |
+
+Se mantienen las 91 tareas originales. La medición actual excluye una tarea fuera de alcance (`U10.4`), una aplazada (`U06.5`) y cuatro sustituidas por Entradas desde cliente (`U07.4`, `U07.5`, `U07.6`, `U08.3`). El numerador de cierre formal sigue en 29. Las tareas mixtas que conservan trabajo vigente permanecen en el denominador con sus criterios ajustados y su estado histórico de madurez.
+
+### Aceleración funcional · 20/12/2026
+
+| Tareas relacionadas | Evidencia nueva o pendiente |
+| --- | --- |
+| U01.2, U02.1–U02.5 | Plegado de escritorio y revisión de agrupación, espacio útil, buscador, filtros y recorridos. Se conserva la aceptación productiva ya registrada y queda pendiente validar tiempos de trabajo con usuarios reales. |
+| U06.4, U06.6 y U06.7 | Cruce de documentos de Almacén y Transporte en rama independiente. Conservar los estados históricos y la separación de Transportes Monge 2028. |
+| U04.4–U04.5, U05.2 y U15.4 | Recuperación de la PDA en un corte específico tras confirmar la operación. El lector, el dispositivo y la aceptación del turno siguen pendientes. |
+| U08.1, U08.2, U08.4 y U08.6 | Piloto de portal acotado y constancia de recepciones propias. La designación del cliente y la autorización de piloto siguen pendientes. |
+| U09.1–U09.6, U13.1–U13.2 | Procedimiento para una preliquidación en sombra, conciliación de fuentes, costes y cierre revisado. Continúan pendientes el acuerdo de tarifas y la homologación del emisor. |
+
+Las evidencias mejoran tareas con estado previo y no introducen cierres, cambios de alcance ni nuevos numeradores de integración. [Expediente, capturas y ramas de trabajo](docs/research/UBIKA_ACELERACION_FUNCIONAL_UX.md).
+
+## Avance histórico · U04.2 · 15/12/2026
 
 22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
 
@@ -220,7 +246,7 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** dos terminales no ejecutan la misma tarea; códigos incorrectos se rechazan con explicación; una reconexión no duplica stock; las incidencias llegan a la oficina. No se presupone operación completa sin conexión: requeriría su propio diseño y conciliación.
 
 
-## Control vigente · 18/12/2026 · Candidata clásica OM-006 en laboratorio
+## Control histórico · 18/12/2026 · Candidata clásica OM-006 en laboratorio
 
 | Estado individual | Tareas | Porcentaje |
 |---|---:|---:|
@@ -233,6 +259,10 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Integración conjunta · 90 de 91 (98,90 %)**, incluidos 14 tramos parciales. Los 29 cierres formales conservan su acreditación anterior. U11.4 acredita varias entradas por línea, palés, picos y series sueltas con procedencia comprobable. Los orígenes ambiguos se rechazan antes de mutar el stock o las reservas. Queda aceptación física por ámbito. U13.1 queda parcial hasta acreditar fuentes de costes y márgenes. En U13.6 queda pendiente calibrar con jornadas reales y validar predicciones de saldos y pedidos. U15.2 queda validada en laboratorio. U15.1 conserva pendientes de aceptación física y homologación externa. U15.3 acredita exportación y restauración integrales de una instancia sintética; quedan portabilidad completa por titular y recuperación real. U15.4 tiene preparación documental y espera activación autorizada. U15.5 completa la matriz de similitud y estado del corte, con los pendientes externos señalados. El octavo corte corrige el contexto y la navegación del simulador económico y evita reutilizar el plano y la medición de una nave al seleccionar otra. Los estados individuales se mantienen. El noveno corte añade bandejas de excepciones en Preparación y Almacén/PDA, incidencias de preliquidación, vista previa del perfil logístico y seguimiento en el portal. Acredita portabilidad sintética por titular. Los estados individuales se mantienen y U15.3 conserva los pendientes de custodia y recuperación reales. El décimo corte acredita los tramos construibles con el alcance autorizado de las 15 tareas abiertas y detalla sus dependencias externas. Conserva los estados formales y el indicador de integración. [Expediente OM-005 y matriz de pendientes](docs/research/UBIKA_HILO_MAESTRO_OM005.md). La candidata clásica OM-006 valida el cierre del autoservicio opcional por defecto y el lock de seguridad actualizado. Conserva la clasificación y separa el preflight, la recuperación real U00 y la aceptación física. [Expediente y decisiones de implantación OM-006](docs/research/UBIKA_HILO_MAESTRO_OM006.md). OM-007 cerró antes de intervenir, con el runtime anterior y recuperación U00 real por acreditar. Los 91 estados y el indicador de integración conservan su evidencia. [Cierre OM-007](docs/research/UBIKA_HILO_MAESTRO_OM007.md).
 
 **OM-010 · Estabilización.** La candidata parte del WMS clásico implantado en OM-009 (`f18d2c5`, Forge `86290232`). Acredita regresiones operativas, rendimiento de consultas, aislamiento multicliente y presentación adaptable. Se conservan las 91 clasificaciones y la integración de 90 tareas. La aceptación física, homologaciones y activaciones autorizadas conservan sus propios criterios. [Expediente funcional y visual OM-010](docs/research/UBIKA_HILO_MAESTRO_OM010.md).
+
+**20/12/2026 · OM-010 implantada.** GitHub `main` sirve `3947f5f9af1fa2987ab704124aa622ecd39179d4` y Forge `86292287` confirma el despliegue. Cero migraciones nuevas y cero diferencias en las 7.014 filas del ámbito cotejado, con EDELVIVES y TI-AUTOMOTIVE comprobados. OM-011 y OM-012 quedan en ramas y laboratorios aislados. El cierre formal permanece en 29/91 y la integración en 90/91. [Implantación y continuidad](docs/research/UBIKA_HILO_MAESTRO_OM010.md).
+
+**20/12/2026 · Pilotos preparados en laboratorio.** OM-011 acredita la activación individual, revocación y auditoría de autoservicio, con portal clásico, permisos y stock conservados. OM-012 acredita la lectura PDA, el motivo visible junto al escáner y la recuperación de una confirmación tras el corte. U08 y el circuito avanzado de Almacén mantienen sus respectivas aceptaciones y autorizaciones pendientes. El avance conserva 29 formales, 47 laboratorio, 14 parciales y 1 pendiente. [OM-011](https://github.com/maximoslu/WMS_LARAVEL/blob/3048b6589bb4dcceb89535cc2a858807d894a025/docs/research/UBIKA_OM011_PORTAL.md) · [OM-012](https://github.com/maximoslu/WMS_LARAVEL/blob/06b2e4fe8fe93f86e3949016c5510daa67a1e410/docs/research/UBIKA_OM012_ALMACEN_PDA.md).
 
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|
@@ -342,6 +372,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 ## U06 · Preparación, packing, salida y transporte
 
+**Alcance vigente.** Se mantienen servicios, cortes, carga, manifiestos, DECA y entrega interna. La integración externa sale de los criterios de aceptación. U06.5 queda aplazada para definir los datos, etiquetas y seguimiento propios de Monge, con requisitos en 2027 e integración prevista en 2028. El texto de las tareas conserva el alcance original.
+
 **Resultado:** primer circuito completo de pedido a carga verificada.
 
 - [ ] **U06.1.** Preparación guiada inicial de un pedido: reserva, ubicación, lectura, cantidad, lote/serie y matrícula/cubeta cuando corresponda. Mantener palés, picos y unidades.
@@ -355,6 +387,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 **Cierre:** recorrido completo del piloto; lectura del bulto de otro camión rechazada; carga repetida sin duplicación; expedición parcial y documentos correctos. La entrega puede operar con transporte propio antes de incorporar agencias externas.
 
 ## U07 · Conteos, calidad y devoluciones
+
+**Alcance vigente.** Continúan inventarios, calidad, inspección y cuarentena. U07.4–U07.6 quedan sustituidas por Entradas desde cliente. Los expedientes y la implementación previa conservan su trazabilidad histórica.
 
 Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltantes de picking conciliados con Hilo 1, inspección, cuarentena y devolución vinculada a expedición. Hilo 6 consume la consulta y dispone del alta y la respuesta autenticadas. El recorrido mixto lab acredita reincorporación y retención simultáneas. El acuse de picking conserva la referencia al repetir un recuento obsoleto. [Informe y capturas de laboratorio](docs/research/UBIKA_U07_INVENTARIOS_HILO5.md).
 
@@ -370,6 +404,8 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 **Cierre:** contar no modifica existencias sin autorización; reintegro único; bloqueo efectivo hasta decisión; todo ajuste y destino conserva su evidencia.
 
 ## U08 · Portal del cliente y atención
+
+**Alcance vigente.** U08.3 queda sustituida por el circuito de Entradas desde cliente, sin requisito de solicitud, conformidad, expediente o devolución del comprador. En U08.1 se conservan los indicadores de pedidos, stock, llegadas e incidencias. Los avisos de entrada, seguimiento clásico, documentos y atención general se mantienen en el perímetro vigente.
 **Control del 18/12/2026 · Hilo 6.** U08.3 añade el acceso del comprador por código de una sola operación, la solicitud asociada a una expedición propia y el seguimiento por vínculo administrativo a U07. U08.6 consume U09 para facturas, documentos, liquidaciones, servicios, actividad y estimación, y U10 para tiendas, contrato, configuración autorizada y estado de pedidos. El titular configura la simulación de su tienda y el delegado autorizado consulta. Las casillas conservan el estado de cierre formal hasta revisión e integración autorizadas. [Evidencia U08](docs/research/UBIKA_U08_PORTAL_HILO6.md).
 
 
@@ -401,6 +437,8 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 
 ## U10 · API y catálogo de conexiones
 
+**Alcance vigente.** U10.4 queda fuera de alcance. Se excluyen del perímetro de aceptación los recursos y eventos de devoluciones específicas y de agencias. Las interfaces generales de artículos, entradas, pedidos, stock, notificaciones e integraciones independientes mantienen su propio alcance y autorización.
+
 **Resultado:** pedidos, stock y expediciones intercambian información de forma recuperable.
 
 - [ ] **U10.1.** Publicar API versionada de artículos, entradas, pedidos, devoluciones y stock, con claves revocables por cliente, permisos, límites e identificadores externos.
@@ -410,7 +448,7 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 - [ ] **U10.5.** Integrar tiendas/marketplaces: catálogo, variantes, pedidos, cambios, anulaciones y sincronización de disponibilidad. Conciliar diferencias con trabajos periódicos.
 - [ ] **U10.6.** Completar conexiones contables/ERP y acceso de clientes a sus conexiones. Guardar credenciales cifradas y fuera del repositorio.
 
-**Catálogo objetivo para aproximar el alcance de la referencia:**
+**Catálogo histórico de referencia.** La fila de transporte se conserva como antecedente. El alcance vigente excluye los conectores de agencias externas.
 
 | Grupo | Cola de conexiones a estudiar e implementar |
 |---|---|
@@ -419,7 +457,7 @@ Hilo 5. Candidata U07.1–U07.6 de laboratorio. Incluye recuentos ciegos, faltan
 | Marketplaces | Amazon, eBay, Temu, Mirakl y sus canales contratados; después Zalando, AliExpress y Miravia |
 | Transporte | Agencias utilizadas por MAXIMO primero; catálogo objetivo GLS, SEUR, Correos Express, CTT Express, MRW, Nacex, UPS, DHL, DPD y Sendcloud según servicio/país |
 
-Este catálogo es alcance a construir y verificar. Una integración genérica, un logo o una etiqueta de prueba no demuestran compatibilidad con todos los servicios de una marca. Cada conexión tendrá ticket, acceso de pruebas, contrato y estimación propios. El producto central no espera a terminar todo el catálogo.
+Cada conexión que Dirección autorice tendrá ticket, entorno de pruebas, contrato y estimación propios. Los estados de laboratorio se registran por separado de la homologación con el servicio real.
 
 **Cierre de cada conector:** creación y anulación probadas, stock conciliado, reintentos sin duplicados y recuperación tras caída externa. Sin credenciales disponibles puede cerrarse la implementación de pruebas, pero la validación real seguirá pendiente y visible.
 
@@ -479,6 +517,8 @@ Hilo 5. Candidata de simulación comercial con perfil logístico WMS, ocupación
 **Cierre:** gamificación desactivable, sin alterar prioridades operativas ni premiar tareas duplicadas; un nuevo usuario completa su recorrido de formación.
 
 ## U15 · Consolidación y extensión
+
+**Alcance vigente.** En recorridos, pruebas, pilotos y matriz de aceptación, el retorno se comprueba como entrada desde cliente y la carga y entrega con el circuito interno disponible. Las verificaciones generales de resiliencia, permisos y recuperación siguen vigentes.
 
 **Aceptación funcional de Administración y portal, 18/12/2026.** Hilo 6 validó siete perfiles de laboratorio, conciliación Delivery y ámbito de titular, delegado y comprador sobre el quinto corte 0bce6d8. U15.1 y U15.3 siguen abiertas para las verificaciones conjuntas, de restauración y de producción que correspondan. U15.5 dispone de una primera matriz con el estado productivo separado de la candidata, datos pendientes y validaciones externas. [Informe, matriz y capturas](docs/research/UBIKA_U15_ACEPTACION_ADMIN_PORTAL_HILO6.md).
 

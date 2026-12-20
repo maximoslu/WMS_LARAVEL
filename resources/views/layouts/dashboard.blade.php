@@ -85,7 +85,7 @@
                     @foreach ($navigationSections as $section)
                         @php($sectionActive = collect($section['children'])->contains(fn (array $child) => request()->routeIs(...($child['active_patterns'] ?? [$child['route']]))))
 
-                        <details class="ops-nav-section{{ $sectionActive ? ' is-active-section' : '' }}" @if($sectionActive) open @endif>
+                        <details class="ops-nav-section{{ $sectionActive ? ' is-active-section' : '' }}" data-navigation-section="{{ $section['key'] }}" @if($sectionActive) open @endif>
                             <summary class="ops-nav-summary">
                                 <span class="ops-nav-section-title">
                                     <span class="ops-nav-section-marker" aria-hidden="true"></span>
@@ -168,6 +168,16 @@
                         <span></span>
                         <span></span>
                     </button>
+
+                    <button
+                        type="button"
+                        class="button-secondary app-desktop-menu-toggle"
+                        data-drawer-desktop
+                        aria-controls="app-drawer"
+                        aria-expanded="true"
+                        aria-label="Ocultar menú lateral"
+                        title="Ocultar menú lateral"
+                    >Menú</button>
 
                     <a href="{{ route('dashboard') }}" class="app-topbar-brand" aria-label="Ir al panel de control">
                         <img
