@@ -94,6 +94,50 @@ class StockOverviewTest extends TestCase
         }
     }
 
+    public function test_stock_summary_reuses_identical_aggregates_for_internal_users(): void
+    {
+        [$client] = $this->seedBaseData();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 100]);
+        StockPallet::factory()->for($item)->create([
+            'lot' => 'LAB-SUMMARY',
+            'quantity_units' => 250,
+            'units_per_pallet' => 100,
+            'full_pallets' => 2,
+            'peaks_count' => 1,
+            'peak_1' => 50,
+            'warehouse_pallets' => 2.5,
+        ]);
+        $operator = $this->makeUserWithRole(Role::ALMACEN);
+        $builder = app(StockOverviewBuilder::class);
+
+        DB::enableQueryLog();
+        try {
+            $summary = $builder->build($operator, ['client_id' => $client->id])['summary'];
+            $queries = collect(DB::getQueryLog())->pluck('query')
+                ->map(fn (string $sql): string => strtolower(str_replace(['"', chr(96)], '', $sql)));
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $this->assertSame(250, $summary['total_units']);
+        $this->assertSame(2, $summary['total_full_pallets']);
+        $this->assertSame(2.5, $summary['total_warehouse_pallets']);
+        $this->assertSame($summary['total_units'], $summary['location_filter_units']);
+        $this->assertSame($summary['references_with_stock'], $summary['location_filter_references']);
+        $this->assertSame($summary['total_warehouse_pallets'], $summary['location_filter_pallets']);
+        $this->assertSame($summary['total_warehouse_pallets'], $summary['total_physical_pallets']);
+        $aggregates = [
+            'select count(distinct item_id) as aggregate from stock_pallets',
+            'select sum(quantity_units) as aggregate from stock_pallets',
+            'select sum(full_pallets) as aggregate from stock_pallets',
+            'select sum(coalesce(warehouse_pallets, full_pallets + peaks_count)) as aggregate from stock_pallets',
+        ];
+        $this->assertSame([1, 1, 1, 1], array_map(
+            fn (string $aggregate): int => $queries->filter(fn (string $query): bool => str_starts_with($query, $aggregate))->count(),
+            $aggregates,
+        ));
+    }
+
     public function test_stock_index_renders_expected_breadcrumb_segments_without_mojibake(): void
     {
         [$client] = $this->seedBaseData();
