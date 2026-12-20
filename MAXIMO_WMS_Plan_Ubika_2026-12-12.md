@@ -32,6 +32,17 @@ Las evidencias mejoran tareas con estado previo y no introducen cierres, cambios
 
 Forge 86297324 ejecuta `50f61a1e099c48e461c7897374f1cac1ec75ecb8`. Navegación, Transporte, portal y PDA se han consolidado. La única migración crea el indicador de piloto del portal con valor falso. Producción conserva las concesiones existentes y los saldos conciliados. Factusol continúa como emisor oficial. La aceptación física y la aprobación individual de pilotos siguen pendientes. Se mantienen los 29 cierres formales. [Acta de implantación](docs/research/UBIKA_IMPLANTACION_CONSOLIDADA.md).
 
+### Preparación OM-014 a OM-017 · 20/12/2026
+
+| Orden | Tareas relacionadas | Evidencia y decisión pendiente |
+| --- | --- | --- |
+| OM-014 PDA | U04.3–U04.5, U05.2/U05.5, U06.1–U06.4, U07.1, U11.3/U11.4 y U15.4 | Recorrido de laboratorio hasta albarán, recuperación y concurrencia. Guion físico del 21/12 con terminal, lector, cámara, etiquetas, operario y conciliación. |
+| OM-015 Portal | U08.1/U08.2, U08.5 y U15.5 | Acceso al albarán desde seguimiento de expedición, con rutas, permisos y aislamientos de laboratorio acreditados. Aceptación autenticada y piloto nominal por aprobar. |
+| OM-016 Almacén inteligente | U11.3, U12.1–U12.6, U13.3–U13.6 y U15.4 | Integridad de revisión 2D/3D y plantilla de calibración. Almacén debe aportar mediciones y condiciones de recorridos de la nave. |
+| OM-017 Dirección | U13.1–U13.6 y U14 | Control de fuentes y período para plazos e incidencias y lectura de capacidad. Pendiente aceptación de Dirección con un ámbito real y costes acreditados para cualquier rentabilidad. |
+
+El corte queda disponible para validación operativa. Se mantienen los indicadores históricos y los vigentes porque el trabajo mejora tareas ya registradas y requiere aceptación. [Acta de laboratorio y relevo](docs/research/UBIKA_CORTE_OM014_017.md).
+
 ## Avance histórico · U04.2 · 15/12/2026
 
 22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
