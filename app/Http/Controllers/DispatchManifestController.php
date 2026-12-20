@@ -11,14 +11,15 @@ use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Audit\AuditLogService;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\GoodsDispatches\DispatchSimulations;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
+use App\Services\GoodsDispatches\TransportDispatchLookup;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
 use App\Support\WmsNavigation;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -30,11 +31,17 @@ final class DispatchManifestController extends Controller
     public function __construct(
         private readonly TaskAccess $access,
         private readonly DispatchManifestWorkflow $workflow,
+        private readonly TransportDispatchLookup $dispatches,
     ) {}
 
     public function index(Request $request): View
     {
-        $load = $request->validate(['carga' => ['nullable', Rule::in(['pending', 'loading', 'complete'])]])['carga'] ?? null;
+        $filters = $request->validate([
+            'scope' => ['nullable', 'string'],
+            'carga' => ['nullable', Rule::in(['pending', 'loading', 'complete'])],
+            'referencia' => ['nullable', 'string', 'max:60'],
+        ]);
+        $load = $filters['carga'] ?? null;
         $actor = $this->access->actor($request->user());
         $scopes = $this->scopes($actor);
         $scope = $scopes->firstWhere('key', $request->query('scope', $scopes->first()['key'] ?? ''));
@@ -56,11 +63,14 @@ final class DispatchManifestController extends Controller
             ->latest('departure_date')->latest('id')->paginate(20)->withQueryString();
         $services = $scope === null ? collect() : DispatchTransportService::query()->where('client_id', $scope['client_id'])
             ->where('warehouse_id', $scope['warehouse_id'])->orderBy('service')->get();
-        $pending = $scope === null ? null : $this->pending($scope['client_id'], $scope['warehouse_id'])
+        $pending = $scope === null ? null : $this->dispatches->pending($scope['client_id'], $scope['warehouse_id'])
             ->paginate(25, ['*'], 'salidas')->withQueryString();
         $cutoffs = $scope === null ? null : $this->cutoffs($scope);
+        $reference = mb_strtoupper(trim($filters['referencia'] ?? ''));
+        $documents = $scope === null || $reference === '' ? null : $this->dispatches->search($scope['client_id'], $scope['warehouse_id'], $reference)
+            ->paginate(20, ['*'], 'documentos')->withQueryString();
 
-        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load') + [
+        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load', 'reference', 'documents') + [
             'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ]);
     }
@@ -127,8 +137,12 @@ final class DispatchManifestController extends Controller
     public function show(Request $request, DispatchManifest $manifest, DispatchSimulations $simulations): View
     {
         $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
-        $manifest->load(['transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument', 'shipments.carrier', 'shipments.incidents']);
-        $pending = $manifest->signed_at === null ? $this->pending($manifest->client_id, $manifest->warehouse_id)
+        $manifest->load([
+            'shipments' => fn ($shipment) => $shipment->whereHas('dispatch', fn ($dispatch) => $dispatch->where('client_id', $manifest->client_id)),
+            'transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument',
+            'shipments.dispatch.lines.allocations', 'shipments.carrier', 'shipments.incidents',
+        ]);
+        $pending = $manifest->signed_at === null ? $this->dispatches->pending($manifest->client_id, $manifest->warehouse_id)
             ->paginate(25, ['*'], 'salidas')->withQueryString() : null;
 
         $destinations = DispatchManifest::query()->where('client_id', $manifest->client_id)->where('warehouse_id', $manifest->warehouse_id)
@@ -228,7 +242,7 @@ final class DispatchManifestController extends Controller
         $record = $manifest->shipments()->where('goods_dispatch_id', $dispatch)->firstOrFail()->dispatch;
         $dispatches->changeStatus($record, GoodsDispatch::STATUS_SENT, $actor, 'leave_pending', manifestId: $manifest->id);
 
-        return to_route('dispatch-manifests.show', $manifest)->with('status', 'Expedición registrada. Consulta el albarán y el DECA en el manifiesto.');
+        return to_route('dispatch-manifests.show', $manifest)->with('status', 'Expedición registrada. Los documentos disponibles figuran en el manifiesto.');
     }
 
     public function deliver(Request $request, DispatchManifest $manifest, int $dispatch): RedirectResponse
@@ -240,27 +254,44 @@ final class DispatchManifestController extends Controller
         return to_route('dispatch-manifests.show', $manifest)->with('status', 'Acuse de entrega registrado.');
     }
 
+    public function downloadDeliveryNote(
+        Request $request,
+        int $client,
+        int $warehouse,
+        int $dispatch,
+        GoodsDispatchController $dispatchController,
+        GoodsDispatchWorkflowService $workflow,
+        AuditLogService $audit,
+    ) {
+        $this->authorizeScope($request, $client, $warehouse);
+        $record = $this->dispatches->issued($client, $warehouse, $dispatch);
+        abort_if($record->merchandise_request_id !== null && ! $record->merchandiseRequest()->where('client_id', $client)->exists(), 404);
+        $record->setRelation('decaDocument', TransportDispatchLookup::linkedDeca($record));
+
+        return $dispatchController->deliveryNotePdf($request, $record, $workflow, $audit);
+    }
+
+    public function downloadDeca(
+        Request $request,
+        int $client,
+        int $warehouse,
+        int $dispatch,
+        DecaController $decaController,
+    ) {
+        $this->authorizeScope($request, $client, $warehouse);
+        $record = $this->dispatches->issued($client, $warehouse, $dispatch);
+        $document = TransportDispatchLookup::linkedDeca($record);
+        abort_if($document === null, 404);
+
+        return $decaController->download($document);
+    }
+
     private function authorizeScope(Request $request, int $clientId, int $warehouseId): User
     {
         $actor = $this->access->actor($request->user());
         abort_unless($this->access->allows($actor, $clientId, $warehouseId), 404);
 
         return $actor;
-    }
-
-    private function pending(int $clientId, int $warehouseId): Builder
-    {
-        $positive = fn (Builder $allocation) => $allocation->where(fn (Builder $quantity) => $quantity
-            ->where('loaded_pallets', '>', 0)->orWhere('loaded_partial_units', '>', 0));
-        $sameWarehouse = fn (Builder $location) => $location->where('warehouse_id', $warehouseId);
-
-        return GoodsDispatch::query()->where('client_id', $clientId)->where('status', GoodsDispatch::STATUS_PREPARING)
-            ->whereNull('stock_applied_at')->whereNull('deca_document_id')
-            ->whereDoesntHave('manifestShipment')->with('lines.allocations.stockPallet')
-            ->whereDoesntHave('lines', fn (Builder $line) => $line->whereNull('confirmed_at'))
-            ->whereHas('lines.allocations', fn (Builder $allocation) => $positive($allocation)->whereHas('stockPallet.location', $sameWarehouse))
-            ->whereDoesntHave('lines.allocations', fn (Builder $allocation) => $positive($allocation)->whereDoesntHave('stockPallet.location', $sameWarehouse))
-            ->latest('id');
     }
 
     private function scopes(User $actor): Collection
