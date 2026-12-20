@@ -34,9 +34,14 @@ class StockOverviewBuilder
         $paginator = $this->paginateOperationalRows($normalizedFilters);
         $rows = collect($paginator->items());
         $summaryQuery = $this->stockQuery($normalizedFilters);
-        $physicalSummaryQuery = $normalizedFilters['is_client']
-            ? $this->clientPhysicalStockQuery($normalizedFilters)
-            : clone $summaryQuery;
+        $referencesWithStock = (clone $summaryQuery)->distinct('item_id')->count('item_id');
+        $totalUnits = (int) (clone $summaryQuery)->sum('quantity_units');
+        $totalFullPallets = (int) (clone $summaryQuery)->sum('full_pallets');
+        $warehousePallets = DB::raw('COALESCE(warehouse_pallets, full_pallets + peaks_count)');
+        $totalWarehousePallets = (float) (clone $summaryQuery)->sum($warehousePallets);
+        $totalPhysicalPallets = $normalizedFilters['is_client']
+            ? (float) $this->clientPhysicalStockQuery($normalizedFilters)->sum($warehousePallets)
+            : $totalWarehousePallets;
 
         return [
             'filters' => $normalizedFilters,
@@ -44,20 +49,20 @@ class StockOverviewBuilder
             'rows' => $rows->values(),
             'paginator' => $paginator,
             'summary' => [
-                'references_with_stock' => (clone $summaryQuery)->distinct('item_id')->count('item_id'),
-                'total_units' => (int) (clone $summaryQuery)->sum('quantity_units'),
-                'total_pallets' => (int) (clone $summaryQuery)->sum('full_pallets'),
-                'total_full_pallets' => (int) (clone $summaryQuery)->sum('full_pallets'),
+                'references_with_stock' => $referencesWithStock,
+                'total_units' => $totalUnits,
+                'total_pallets' => $totalFullPallets,
+                'total_full_pallets' => $totalFullPallets,
                 'total_peaks' => (int) (clone $summaryQuery)->sum('peaks_count'),
                 'total_logistic_units' => (int) ((clone $summaryQuery)->sum(DB::raw('full_pallets + peaks_count'))),
-                'total_warehouse_pallets' => (float) ((clone $summaryQuery)->sum(DB::raw('COALESCE(warehouse_pallets, full_pallets + peaks_count)'))),
-                'total_physical_pallets' => (float) ((clone $physicalSummaryQuery)->sum(DB::raw('COALESCE(warehouse_pallets, full_pallets + peaks_count)'))),
+                'total_warehouse_pallets' => $totalWarehousePallets,
+                'total_physical_pallets' => $totalPhysicalPallets,
                 'occupied_storage_locations' => $this->countOccupiedStorageLocations(clone $summaryQuery),
                 'batches_with_peaks' => (clone $summaryQuery)->where('peaks_count', '>', 0)->count(),
-                'location_filter_references' => (clone $summaryQuery)->distinct('item_id')->count('item_id'),
+                'location_filter_references' => $referencesWithStock,
                 'location_filter_batches' => (clone $summaryQuery)->count('id'),
-                'location_filter_units' => (int) (clone $summaryQuery)->sum('quantity_units'),
-                'location_filter_pallets' => (float) ((clone $summaryQuery)->sum(DB::raw('COALESCE(warehouse_pallets, full_pallets + peaks_count)'))),
+                'location_filter_units' => $totalUnits,
+                'location_filter_pallets' => $totalWarehousePallets,
             ],
         ];
     }
