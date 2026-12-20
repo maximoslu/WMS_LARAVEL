@@ -147,6 +147,8 @@ async def audit(args):
         if not args.only_base:
             screens.update((name, path) for name, path in SUPPLEMENTAL.items()
                            if name != "portal" or portal_state)
+        if args.screen:
+            screens = {name: screens[name] for name in args.screen}
         results = []
         profiles = [(w, h, 1) for w, h in SIZES] + [(1440, 900, z) for z in (1.25, 1.5)]
         for width, height, zoom in profiles:
@@ -210,6 +212,8 @@ async def audit(args):
                     trigger = tab.locator('[data-stock-export-trigger]')
                     await trigger.click()
                     await tab.locator('dialog[open]').wait_for()
+                elif name == "pda":
+                    await tab.locator('[data-pda-login-panel]:visible, [data-pda-work-panel]:visible').first.wait_for()
                 metrics = await tab.evaluate(MEASURE)
                 filename = f"{name}-{width}x{height}-{zoom:g}.jpg"
                 if args.capture_all or name in CRITICAL or name in SUPPLEMENTAL or (width, height) in {(1440, 900), (390, 844)}:
@@ -269,6 +273,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--capture-all", action="store_true")
     parser.add_argument("--assert-layout", action="store_true")
+    parser.add_argument("--screen", action="append", choices=sorted(SCREENS.keys() | SUPPLEMENTAL.keys()))
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--only-supplemental", action="store_true")
     scope.add_argument("--only-base", action="store_true")
