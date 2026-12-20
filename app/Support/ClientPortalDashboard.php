@@ -24,7 +24,7 @@ final class ClientPortalDashboard
             return [];
         }
 
-        $selfService = EnsureClientPortalSelfService::enabled();
+        $selfService = EnsureClientPortalSelfService::allowsClient($client);
         $end = $today->addDays(6);
         $orders = TodayDashboard::ordersFor($user)->whereIn('status', [
             MerchandiseRequest::STATUS_PENDING,
@@ -66,7 +66,7 @@ final class ClientPortalDashboard
                 'date_to' => $end->toDateString(),
             ]),
             'selfService' => $selfService,
-            'pendingReturns' => $selfService
+            'pendingReturns' => $selfService && ! EnsureClientPortalSelfService::pilotMode()
                 ? ReturnCase::query()->where('client_id', $client->id)
                     ->whereIn('state', ['requested', 'authorized', 'inspection'])->count()
                 : null,

@@ -2,6 +2,7 @@
 
 namespace App\Services\DailyOperations;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\Client;
 use App\Models\Role;
 use App\Models\User;
@@ -14,7 +15,8 @@ final class ClientBilling
 
     public static function allows(User $actor): bool
     {
-        return (bool) config('wms.client_billing_enabled') && $actor->active && $actor->hasRole(Role::CLIENTE)
+        return (! EnsureClientPortalSelfService::pilotMode() || EnsureClientPortalSelfService::allowsClient($actor->client))
+            && (bool) config('wms.client_billing_enabled') && $actor->active && $actor->hasRole(Role::CLIENTE)
             && (bool) $actor->client?->active
             && ($actor->portal_permissions === null || in_array('billing', (array) $actor->portal_permissions, true));
     }

@@ -17,6 +17,7 @@ use App\Services\Inventory\InventoryMovementService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\XLSX\Reader;
@@ -119,6 +120,32 @@ final class ClientPortalSelfServiceTest extends TestCase
         $this->get(route('client-portal.inbound.index'))->assertOk()->assertSee($notice->referenceCode())->assertSee('72 ud.');
         $this->actingAs($litoral)->get(route('client-portal.inbound.index'))->assertOk()->assertDontSee($notice->referenceCode());
         $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        Storage::fake('local');
+        Storage::disk('local')->put('goods-receipts/aviso-propio.pdf', "%PDF-1.4\nAlbarán ficticio");
+        $own = GoodsReceipt::factory()->for($atlas->client)->create([
+            'receipt_number' => 'ALB-TITULAR',
+            'inbound_notice_id' => $notice->id, 'status' => GoodsReceipt::STATUS_CONFIRMED,
+            'document_path' => 'goods-receipts/aviso-propio.pdf', 'document_original_name' => 'aviso-propio.pdf',
+        ]);
+        $foreign = GoodsReceipt::factory()->for($litoral->client)->create([
+            'receipt_number' => 'ALB-AJENO',
+            'inbound_notice_id' => $notice->id, 'status' => GoodsReceipt::STATUS_CONFIRMED,
+            'document_path' => 'goods-receipts/aviso-propio.pdf',
+        ]);
+        $draft = GoodsReceipt::factory()->for($atlas->client)->create([
+            'receipt_number' => 'ALB-BORRADOR',
+            'inbound_notice_id' => $notice->id, 'status' => GoodsReceipt::STATUS_DRAFT,
+            'document_path' => 'goods-receipts/aviso-propio.pdf',
+        ]);
+        $download = route('client-goods-receipts.download', $own);
+        $this->actingAs($atlas)->get(route('client-portal.inbound.index'))->assertOk()
+            ->assertSee('1 llegada registrada')->assertSee($download)->assertSee('ALB-TITULAR')
+            ->assertDontSee(route('client-goods-receipts.download', $foreign))->assertDontSee('ALB-AJENO')
+            ->assertDontSee(route('client-goods-receipts.download', $draft))->assertDontSee('ALB-BORRADOR');
+        $this->get($download)->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($litoral)->get($download)->assertForbidden();
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 

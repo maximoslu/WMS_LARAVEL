@@ -3,6 +3,7 @@
 namespace App\Services\ClientPortal;
 
 use App\Http\Middleware\EnsureClientPortalSelfService;
+use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
@@ -43,7 +44,7 @@ final class PortalReports
 
     public function generate(User $actor, array $types, ?string $scheduledFor = null): string
     {
-        abort_unless($this->eligible($actor), 403);
+        abort_unless($this->eligible($actor) && EnsureClientPortalSelfService::allowsClient($actor->client), 403);
         $uuid = (string) Str::uuid();
         $path = "portal-private/reports/$uuid.xlsx";
         $disk = Storage::disk('local');
@@ -93,13 +94,26 @@ final class PortalReports
         }
 
         $count = 0;
-        foreach (DB::table('portal_report_schedules')->where('next_due_at', '<=', now())->lazyById(50) as $row) {
+        $due = DB::table('portal_report_schedules')->where('next_due_at', '<=', now());
+        if (EnsureClientPortalSelfService::pilotMode()) {
+            $due->whereIn('client_id', Client::query()->select('id')->where('active', true)
+                ->where('portal_self_service_pilot_enabled', true));
+        }
+
+        foreach ($due->lazyById(50) as $row) {
             $path = null;
             try {
                 $count += DB::transaction(function () use ($row, &$path): int {
                     $schedule = DB::table('portal_report_schedules')->where('id', $row->id)->lockForUpdate()->first();
                     if ($schedule === null || CarbonImmutable::parse($schedule->next_due_at)->isFuture()) {
                         return 0;
+                    }
+
+                    if (EnsureClientPortalSelfService::pilotMode()) {
+                        $client = Client::query()->lockForUpdate()->find($schedule->client_id);
+                        if (! EnsureClientPortalSelfService::allowsClient($client)) {
+                            return 0;
+                        }
                     }
 
                     $actor = User::query()->with(['role', 'client'])->find($schedule->user_id);

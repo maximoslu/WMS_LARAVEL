@@ -37,6 +37,7 @@ class Client extends Model
     {
         return [
             'active' => 'boolean',
+            'portal_self_service_pilot_enabled' => 'boolean',
             'allow_unit_stock_deficit' => 'boolean',
             'stock_rotation_policy' => StockRotationPolicy::class,
             'merchandise_management_mode' => MerchandiseManagementMode::class,

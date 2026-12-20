@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -27,7 +28,8 @@ final class ClientPortalExtensions
 
     public static function allows(User $user, string $key): bool
     {
-        return self::available(config("wms.portal_extensions.$key", []))
+        return (! EnsureClientPortalSelfService::pilotMode() || EnsureClientPortalSelfService::allowsClient($user->client))
+            && self::available(config("wms.portal_extensions.$key", []))
             && $user->active && $user->hasRole(Role::CLIENTE) && $user->client?->active
             && ($user->portal_permissions === null || in_array($key, $user->portal_permissions, true));
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\MerchandiseManagementMode;
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Http\Requests\StoreClientDispatchEmailRecipientRequest;
 use App\Http\Requests\StoreClientPreparationEmailRecipientRequest;
 use App\Http\Requests\StoreClientReceiptEmailRecipientRequest;
@@ -268,6 +269,43 @@ class ClientController extends Controller
         return redirect()
             ->route('clients.index')
             ->with('status', 'Cliente actualizado correctamente.');
+    }
+
+    public function updatePortalPilot(Request $request, Client $client, AuditLogService $audit): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless($actor?->active && $actor->canAccessRole(Role::ADMINISTRACION)
+            && ($actor->client_id === null || $actor->client_id === $client->id), 404);
+
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = (bool) $data['enabled'];
+        if ($enabled) {
+            abort_unless(EnsureClientPortalSelfService::enabled() && EnsureClientPortalSelfService::pilotMode(), 404);
+            $request->validate(['current_password' => ['required', 'current_password']]);
+        }
+
+        DB::transaction(function () use ($client, $audit, $actor, $enabled): void {
+            $locked = Client::query()->lockForUpdate()->findOrFail($client->id);
+            abort_if($enabled && ! $locked->active, 409);
+            if ($locked->portal_self_service_pilot_enabled === $enabled) {
+                return;
+            }
+
+            $locked->forceFill(['portal_self_service_pilot_enabled' => $enabled])->save();
+            $audit->record(
+                event: $enabled ? 'portal_pilot_enabled' : 'portal_pilot_disabled',
+                module: 'clients',
+                description: $enabled ? 'Piloto de autoservicio activado.' : 'Piloto de autoservicio retirado.',
+                auditable: $locked,
+                user: $actor,
+                clientId: $locked->id,
+                oldValues: ['portal_self_service_pilot_enabled' => ! $enabled],
+                newValues: ['portal_self_service_pilot_enabled' => $enabled],
+            );
+        });
+
+        return to_route('clients.edit', $client)->with('status',
+            $enabled ? 'Piloto de autoservicio activado para este cliente.' : 'Piloto de autoservicio retirado para este cliente.');
     }
 
     public function toggleActive(Request $request, Client $client, AuditLogService $audit): RedirectResponse

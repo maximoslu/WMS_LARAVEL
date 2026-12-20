@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\PortalCase;
 use App\Models\Role;
 use App\Notifications\PortalUpdate;
@@ -120,12 +121,17 @@ final class PortalCaseController extends Controller
         abort_unless($actor->active, 403);
 
         return PortalCase::query()
+            ->when(EnsureClientPortalSelfService::pilotMode(), fn (Builder $query) => $query
+                ->whereHas('client', fn (Builder $client) => $client->where('active', true)
+                    ->where('portal_self_service_pilot_enabled', true)))
             ->when(! $this->staff($request) || $actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
-            ->when($actor->portal_permissions !== null, fn (Builder $query) => $query->whereNull('return_public_id'));
+            ->when(EnsureClientPortalSelfService::pilotMode() || $actor->portal_permissions !== null,
+                fn (Builder $query) => $query->whereNull('return_public_id'));
     }
 
     private function returnDetail(Request $request, ClientReturns $returns, string $publicId): array
     {
+        abort_if(EnsureClientPortalSelfService::pilotMode(), 404);
         abort_unless($request->user()->portal_permissions === null, 403);
 
         return $returns->detail($request->user(), $publicId);

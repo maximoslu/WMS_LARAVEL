@@ -9,6 +9,9 @@
         <section class="portal-panel">
             <h1>Avisos de entrada</h1>
             <p>Consulta el detalle de tus avisos y registra artículos y cantidades para una cita aprobada.</p>
+            @if ($showEntryGuidance)
+                <p>Si necesitas enviar mercancía de vuelta, solicita una cita de entrada. Cuando se apruebe, registra los artículos y cantidades en un aviso. Almacén confirmará la recepción.</p>
+            @endif
             <a class="portal-button" href="{{ route('client-portal.inbound.create') }}">Nuevo aviso de entrada</a>
             <a class="portal-button" href="{{ route('bookings.create') }}">Solicitar cita de entrada</a>
         </section>
@@ -33,6 +36,9 @@
                                 </details>
                             @endif
                             <small>{{ $notice->expected_on?->format('d/m/Y') ?? 'Sin fecha prevista' }} · {{ number_format($notice->lines_sum_expected_units ?? 0, 0, ',', '.') }} unidades previstas</small>
+                            @foreach ($notice->receipts as $receipt)
+                                <a class="portal-row-action" href="{{ route('client-goods-receipts.download', $receipt) }}">Descargar albarán {{ $receipt->receipt_number ?: '#'.$receipt->id }}</a>
+                            @endforeach
                         </span>
                         <span class="portal-status">{{ $notice->recorded_receipts_count === 0 ? 'Sin llegadas registradas' : ($notice->recorded_receipts_count === 1 ? '1 llegada registrada' : $notice->recorded_receipts_count.' llegadas registradas') }}</span>
                     </li>

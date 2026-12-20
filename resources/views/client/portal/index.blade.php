@@ -59,7 +59,7 @@
                     <strong>{{ $portal['arrivalCount'] }}</strong>
                     <small>{{ $portal['arrivalPeriod'] }} · Citas confirmadas</small>
                 </a>
-                @if ($portal['selfService'])
+                @if ($portal['pendingReturns'] !== null)
                     <a class="portal-metric" href="{{ route('client-portal.returns.index') }}">
                         <span class="portal-icon"><x-module-icon name="receipts" /></span>
                         <span class="portal-metric-label">Devoluciones pendientes</span>
@@ -186,7 +186,9 @@
                         <a href="{{ route('client-portal.team.index') }}"><span class="portal-icon"><x-module-icon name="clients" /></span> Equipo del cliente <span aria-hidden="true">→</span></a>
                     @endif
                     <a href="{{ route('client-portal.activity.index') }}"><span class="portal-icon"><x-module-icon name="operations" /></span> Informes y servicio <span aria-hidden="true">→</span></a>
-                    <a href="{{ route('client-portal.returns.index') }}"><span class="portal-icon"><x-module-icon name="receipts" /></span> Devoluciones <span aria-hidden="true">→</span></a>
+                    @if ($portal['pendingReturns'] !== null)
+                        <a href="{{ route('client-portal.returns.index') }}"><span class="portal-icon"><x-module-icon name="receipts" /></span> Devoluciones <span aria-hidden="true">→</span></a>
+                    @endif
                 </div>
             @endif
 
