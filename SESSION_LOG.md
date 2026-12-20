@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 20/12/2026 · OM-018 · Piloto operativo 01
+
+Administración / TRABAJO. OM-018 consolida recepción y avisos, disponibilidad en pedidos, inventario guiado, expedición, historial DECA y flota. Candidata de código `e5145b7124a56af4feb0450528815e8674cf77b9`. Implantada en GitHub main y Forge 86305694. Esquema 129 a 131, sin diferencias de existencias, reservas, movimientos ni permisos; comprobación independiente de EDELVIVES y TI-AUTOMOTIVE. Laravel 1.410 pruebas aprobadas, 14.538 aserciones y una omisión. MySQL 282/2.350 y foco final 14/487 por motor. JavaScript 50 casos y Vite 89 módulos. El cierre formal permanece en 29. Quedan pruebas físicas, publicación automática de tareas clásicas y el diseñador 2D/3D. [Informe y relevo](docs/research/UBIKA_OM018_PILOTO_OPERATIVO.md).
+
 ## 18/12/2026 · U15.2 y U15.3 técnica · Carga y recuperación · Hilo 4
 
 Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quinto corte `0bce6d8`. Cuatro operarios procesaron 480 peticiones con 800 artículos, 8.000 partidas y 1.200 pedidos ficticios. Stock pasó de 139 a 37 consultas por petición, con los mismos permisos efectivos. Restauración sintética de 126 migraciones, 800.000 unidades y una evidencia privada. Un pedido y un webhook recuperados sin duplicidades. Suite SQLite 1.335/12.865 con una omisión heredada, foco 58/1.324 por motor, regresiones 11/238 por motor, Node 20, Vite 88, Pint y diff conformes. GitHub main `997556d` y Forge `86145444` cotejados en lectura. Hilo 6 mantiene la aceptación de Administración/portal y Hilo 3 conserva el respaldo real. [Matriz técnica, resultados y relevo](docs/research/UBIKA_U15_VALIDACION_HILO4.md).

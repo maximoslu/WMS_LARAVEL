@@ -16,6 +16,9 @@ Factusol continúa como sistema oficial de facturación. La emisión fiscal desd
 
 Se mantienen las 91 tareas y sus estados históricos. La medición vigente excluye los conectores (`U10.4`), aplaza Monge (`U06.5`) y la prefacturación (`U09.1–U09.5`), registra la emisión fiscal como cubierta por Factusol (`U09.6`) y sustituye por Entradas desde cliente las tareas `U07.4`, `U07.5`, `U07.6` y `U08.3`. El numerador de cierre formal sigue en 29. Las tareas mixtas que conservan trabajo vigente permanecen en el denominador con sus criterios ajustados y su estado histórico de madurez.
 
+### Piloto operativo 01 · OM-018 · 20/12/2026
+
+La release `e5145b71` está implantada en Forge `86305694`. Conserva el circuito clásico y añade mejoras de recepción, disponibilidad, expedición, inventario guiado, historial DECA y flota. Factusol continúa como emisor y la prefacturación queda aplazada. Conciliación de stock y permisos sin diferencias. La matriz PIL-001–019 conserva la evidencia técnica y los puntos parciales por separado. Quedan la aceptación física, el itinerario completo de picking en PDA, la publicación automática de tareas del clásico y el diseño de edición gráfica 2D/3D. El piloto no cambia el numerador formal de 29 cierres. [Informe OM-018](docs/research/UBIKA_OM018_PILOTO_OPERATIVO.md).
 ### Aceleración funcional · 20/12/2026
 
 | Tareas relacionadas | Evidencia nueva o pendiente |
