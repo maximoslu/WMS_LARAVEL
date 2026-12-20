@@ -234,6 +234,8 @@ La base se validó el 09/12/2026. La corrección de una aserción de prueba sobr
 
 **OM-010 · Estabilización.** La candidata parte del WMS clásico implantado en OM-009 (`f18d2c5`, Forge `86290232`). Acredita regresiones operativas, rendimiento de consultas, aislamiento multicliente y presentación adaptable. Se conservan las 91 clasificaciones y la integración de 90 tareas. La aceptación física, homologaciones y activaciones autorizadas conservan sus propios criterios. [Expediente funcional y visual OM-010](docs/research/UBIKA_HILO_MAESTRO_OM010.md).
 
+**20/12/2026 · OM-010 implantada.** GitHub `main` sirve `3947f5f9af1fa2987ab704124aa622ecd39179d4` y Forge `86292287` confirma el despliegue. Cero migraciones nuevas y cero diferencias en las 7.014 filas del ámbito cotejado, con EDELVIVES y TI-AUTOMOTIVE comprobados. OM-011 y OM-012 quedan en ramas y laboratorios aislados. El cierre formal permanece en 29/91 y la integración en 90/91. [Implantación y continuidad](docs/research/UBIKA_HILO_MAESTRO_OM010.md).
+
 | Tarea | Estado | Integrada en la candidata |
 |---|---|---|
 | U00.1 | Cerrada formalmente | Sí |
