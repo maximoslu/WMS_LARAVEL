@@ -6,7 +6,8 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 
-BASE = "http://127.0.0.1:19534"
+PORT = int(os.environ.get("WMS_UX_PORT", "19534"))
+BASE = f"http://127.0.0.1:{PORT}"
 SIZES = [(1920, 1080), (1536, 864), (1440, 900), (1366, 768),
          (1024, 768), (768, 1024), (390, 844)]
 OUT = Path(os.environ["WMS_UX_REPORT_DIR"])
@@ -17,7 +18,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 def local_only(route):
     parsed = urlparse(route.request.url)
-    if parsed.scheme == "http" and parsed.netloc == "127.0.0.1:19534":
+    if parsed.scheme == "http" and parsed.netloc == f"127.0.0.1:{PORT}":
         route.continue_()
     else:
         route.abort()
@@ -121,6 +122,41 @@ def check_route(page, path):
     assert response.value.ok and urlparse(page.url).path == path
 
 
+def check_order_flow(page, width):
+    get(page, "/dashboard")
+    if width < 1024:
+        page.locator("[data-drawer-toggle]").click()
+        orders = page.locator(".app-drawer-nav summary").filter(has_text="Pedidos y salidas").locator("..")
+        if orders.get_attribute("open") is None:
+            orders.locator("summary").click()
+    check_route(page, "/solicitudes-mercancia")
+    get(page, "/solicitudes-mercancia?search=U15-NIMBO-01")
+    with page.expect_navigation() as order:
+        page.locator("a[href$='/solicitudes-mercancia/1']:visible").first.click()
+    assert order.value.ok
+    with page.expect_navigation() as dispatch:
+        page.get_by_role("link", name="Ver salida", exact=False).first.click()
+    assert dispatch.value.ok and urlparse(page.url).path.startswith("/salidas/")
+    page.go_back()
+    page.go_back()
+    assert page.url.endswith("?search=U15-NIMBO-01")
+
+
+def check_breakpoint(page):
+    width = page.viewport_size["width"]
+    height = page.viewport_size["height"]
+    desktop = page.locator("[data-drawer-desktop]")
+    desktop.click()
+    assert desktop.get_attribute("aria-expanded") == "false"
+    page.set_viewport_size({"width": 390, "height": 844})
+    mobile = page.locator("[data-drawer-toggle]")
+    mobile.click()
+    assert mobile.get_attribute("aria-expanded") == "true"
+    page.set_viewport_size({"width": width, "height": height})
+    page.wait_for_function("document.activeElement.matches('[data-drawer-desktop]')")
+    assert desktop.get_attribute("aria-expanded") == "false"
+
+
 rows = []
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", headless=True)
@@ -134,6 +170,8 @@ with sync_playwright() as pw:
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             get(page, "/stock?search=U15-NIMBO-01")
+            role = "Administracion" if user == "admin" else "Almacen"
+            assert page.locator(".app-role-chip").text_content() == role
             assert page.locator("main").get_by_text("U15-NIMBO-01", exact=False).count() > 0
             start = measures(page)
             assert start["page_overflow"] <= 2, start
@@ -155,6 +193,10 @@ with sync_playwright() as pw:
                 page.go_back()
                 page.go_back()
                 assert page.url.endswith("?search=U15-NIMBO-01")
+            if user == "admin" and width in (1366, 390):
+                check_order_flow(page, width)
+                if PHASE == "despues" and width >= 1024:
+                    check_breakpoint(page)
             assert not errors, errors
             rows.append({"role": user, "width": width, "height": height,
                          "main": start["main"], "table_area": start["table_area"],

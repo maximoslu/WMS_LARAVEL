@@ -14,6 +14,18 @@ MAXIMO adopta de Ubika las capacidades que necesita su operación. Dirección de
 
 Se mantienen las 91 tareas originales. La medición actual excluye una tarea fuera de alcance (`U10.4`), una aplazada (`U06.5`) y cuatro sustituidas por Entradas desde cliente (`U07.4`, `U07.5`, `U07.6`, `U08.3`). El numerador de cierre formal sigue en 29. Las tareas mixtas que conservan trabajo vigente permanecen en el denominador con sus criterios ajustados y su estado histórico de madurez.
 
+### Aceleración funcional · 20/12/2026
+
+| Tareas relacionadas | Evidencia nueva o pendiente |
+| --- | --- |
+| U01.2, U02.1–U02.5 | Plegado de escritorio y revisión de agrupación, espacio útil, buscador, filtros y recorridos. Se conserva la aceptación productiva ya registrada y queda pendiente validar tiempos de trabajo con usuarios reales. |
+| U06.4, U06.6 y U06.7 | Cruce de documentos de Almacén y Transporte en rama independiente. Conservar los estados históricos y la separación de Transportes Monge 2028. |
+| U04.4–U04.5, U05.2 y U15.4 | Recuperación de la PDA en un corte específico tras confirmar la operación. El lector, el dispositivo y la aceptación del turno siguen pendientes. |
+| U08.1, U08.2, U08.4 y U08.6 | Piloto de portal acotado y constancia de recepciones propias. La designación del cliente y la autorización de piloto siguen pendientes. |
+| U09.1–U09.6, U13.1–U13.2 | Procedimiento para una preliquidación en sombra, conciliación de fuentes, costos y cierre revisado. Continúan pendientes el acuerdo de tarifas y la homologación del emisor. |
+
+Las evidencias mejoran tareas con estado previo y no introducen cierres, cambios de alcance ni nuevos numeradores de integración. [Expediente, capturas y ramas de trabajo](docs/research/UBIKA_ACELERACION_FUNCIONAL_UX.md).
+
 ## Avance histórico · U04.2 · 15/12/2026
 
 22/91 tareas cerradas (24,18 %), U04 2/6. Asignación exclusiva y recuperación desplegadas y verificadas en main 2fc3a60, Forge 85871771. Las habilitaciones siguen vacías. U02.5 mantiene su aceptación operativa pendiente. U04.3 requiere un encargo explícito. [Informe vivo y contrato de PDA](docs/research/UBIKA_U04_2_ASIGNACION_EXCLUSIVA.md).
