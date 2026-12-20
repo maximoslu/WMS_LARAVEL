@@ -23,6 +23,9 @@
             <nav aria-label="Secciones de la ficha" class="action-buttons">
                 <a class="button-secondary compact-button btn-compact" href="#perfil-logistico">Perfil logístico</a>
                 <a class="button-secondary compact-button btn-compact" href="#modulos-logisticos">Módulos y dependencias</a>
+                @if (! empty($showPortalPilot))
+                    <a class="button-secondary compact-button btn-compact" href="#piloto-portal">Piloto de autoservicio</a>
+                @endif
             </nav>
         </div>
     </div>
@@ -187,6 +190,10 @@
         </div>
     </form>
 </div>
+
+@if (! empty($showPortalPilot))
+    @include('clients._portal-pilot')
+@endif
 
 @if ($isEditing)
     <div class="surface-card item-form-card entity-form compact-card">
