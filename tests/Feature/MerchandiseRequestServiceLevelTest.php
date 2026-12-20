@@ -34,7 +34,9 @@ class MerchandiseRequestServiceLevelTest extends TestCase
             ->assertSee('¿Cuándo necesitas este pedido?')
             ->assertSee('Para hoy')
             ->assertSee('Cauce normal')
-            ->assertSee('Entrega dentro de las 24 horas siguientes.')
+            ->assertSee('Entrega dentro de las 24 horas siguientes')
+            ->assertSee('Servicio urgente con recargo.')
+            ->assertSee('name="service_level" value="standard_24h" checked', false)
             ->assertSee('name="service_level"', false)
             ->assertSee('value="same_day"', false)
             ->assertSee('value="standard_24h"', false);

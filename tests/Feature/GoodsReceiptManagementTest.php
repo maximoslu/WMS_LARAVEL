@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\ProcessGoodsDispatchStatusChangedJob;
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\Supplier;
@@ -17,11 +21,13 @@ use App\Notifications\ClientGoodsReceiptDocumentAvailableNotification;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractionResult;
 use App\Services\GoodsReceipts\GoodsReceiptAiExtractorInterface;
 use App\Services\GoodsReceipts\GoodsReceiptItemResolver;
+use App\Services\Stock\StockReservations;
 use App\Support\Stock\StockOverviewBuilder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -31,6 +37,72 @@ use Tests\TestCase;
 class GoodsReceiptManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_ordinary_receipt_defaults_to_agency_and_confirms_without_carrier_details(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $user = $this->makeUserWithRole(Role::ALMACEN);
+        [$client, $supplier, $location] = $this->makeReceiptContext();
+
+        $this->actingAs($user)->post(route('goods-receipts.store'), [
+            'submission_token' => (string) Str::uuid(),
+            'client_id' => $client->id,
+            'supplier_id' => $supplier->id,
+            'lines' => [[
+                'sku' => 'OM018-AGENCY', 'description' => 'Recepción ordinaria',
+                'lot' => 'OM018', 'quantity_units' => 15000, 'units_per_pallet' => 1000,
+                'location_id' => $location->id,
+            ]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $receipt = GoodsReceipt::query()->sole();
+        $this->assertSame('agency', $receipt->transport_mode);
+        $this->assertFalse($receipt->camion_propio);
+        $this->assertNull($receipt->transport_data['tractor_plate'] ?? null);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(GoodsReceipt::STATUS_CONFIRMED, $receipt->refresh()->status);
+        $batch = StockPallet::query()->sole();
+        $this->assertSame(15000, (int) $batch->quantity_units);
+        $this->assertSame(15, (int) $batch->full_pallets);
+        $this->assertDatabaseCount('inventory_movements', 1);
+
+        Bus::fake();
+        config(['deca.dispatch.enabled' => false]);
+        $order = MerchandiseRequest::factory()->create([
+            'client_id' => $client->id, 'status' => MerchandiseRequest::STATUS_PENDING,
+        ]);
+        $requestLine = $order->lines()->create([
+            'item_id' => $batch->item_id, 'lot' => $batch->lot, 'units_per_pallet' => 1000,
+            'requested_pallets' => 3, 'requested_units' => 3000,
+        ]);
+        $client->forceFill(['stock_reservations_enabled_at' => now()])->save();
+        $reservation = app(StockReservations::class)->revise(
+            $order, $requestLine->id, $batch->id, 3000, (string) Str::uuid(), $user,
+        );
+        $dispatch = GoodsDispatch::factory()->create([
+            'client_id' => $client->id, 'merchandise_request_id' => $order->id,
+            'status' => GoodsDispatch::STATUS_PREPARING,
+        ]);
+        GoodsDispatchLine::factory()->create([
+            'goods_dispatch_id' => $dispatch->id, 'source_request_line_id' => $requestLine->id,
+            'item_id' => $batch->item_id, 'stock_pallet_id' => $batch->id, 'lot' => $batch->lot,
+            'units_per_pallet' => 1000, 'requested_pallets' => 3, 'requested_units' => 3000,
+            'loaded_pallets' => 3, 'confirmed_at' => now(), 'confirmed_by' => $user->id,
+        ]);
+        $this->assertSame(15000, (int) $batch->refresh()->quantity_units);
+
+        $this->patch(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->patch(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertRedirect();
+        $this->assertSame(12000, (int) $batch->refresh()->quantity_units);
+        $this->assertSame(12, (int) $batch->full_pallets);
+        $this->assertSame(0, (int) $reservation->refresh()->remaining_units);
+        $this->assertEquals([15000, -3000], InventoryMovement::orderBy('id')->pluck('units_delta')->all());
+        Bus::assertDispatchedTimes(ProcessGoodsDispatchStatusChangedJob::class, 1);
+    }
 
     public function test_superadmin_administracion_and_almacen_can_view_goods_receipts_index(): void
     {

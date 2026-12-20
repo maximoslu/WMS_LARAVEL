@@ -10,10 +10,13 @@ use Illuminate\Validation\ValidationException;
 
 class TransportMode
 {
+    public const AGENCY = 'agency';
+
     public const OPTIONS = [
         'monge' => 'MAXIMO · Transportes Monge',
         'subcontracted' => 'MAXIMO · Subcontratado',
         'client' => 'Transporte del cliente',
+        self::AGENCY => 'Transportista de agencia',
     ];
 
     public static function label(?string $mode, bool $legacyOwn = false): string
@@ -63,14 +66,23 @@ class TransportMode
         return $data;
     }
 
+    public static function requiresReceiptDetails(GoodsReceipt $receipt): bool
+    {
+        return $receipt->client->requiresVehicleType();
+    }
+
     public static function requireComplete(GoodsReceipt|GoodsDispatch $movement): void
     {
+        if ($movement instanceof GoodsReceipt && ! self::requiresReceiptDetails($movement)) {
+            return;
+        }
+
         // Older non-TI movements retain their original own-transport flag until classified.
         if ($movement->transport_mode === null && ! $movement->client->requiresVehicleType()) {
             return;
         }
         if (! isset(self::OPTIONS[$movement->transport_mode ?? ''])) {
-            throw ValidationException::withMessages(['transport_mode' => 'Indica si el transporte es Monge, subcontratado por MAXIMO o del cliente.']);
+            throw ValidationException::withMessages(['transport_mode' => 'Selecciona la modalidad de transporte.']);
         }
         self::data($movement->transport_mode, $movement->transport_data ?? [], $movement->vehicle_type, true);
     }

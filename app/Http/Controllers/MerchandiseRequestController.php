@@ -208,7 +208,7 @@ class MerchandiseRequestController extends Controller
             403
         );
 
-        $clientId = $user->hasRole(Role::CLIENTE)
+        $clientId = $user->client_id !== null
             ? (int) $user->client_id
             : $request->integer('client_id');
 

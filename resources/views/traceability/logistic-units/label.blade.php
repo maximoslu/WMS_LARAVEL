@@ -9,6 +9,8 @@
         article { box-sizing: border-box; width: min(100%, 150mm); padding: 5mm; border: 1px solid; }
         h1 { font-size: 15pt; overflow-wrap: anywhere; }
         p { margin: .4em 0; }
+        header { display: flex; align-items: center; flex-wrap: wrap; gap: 2mm 4mm; }
+        header img { display: block; width: 36mm; max-width: 100%; height: auto; }
         svg { display: block; width: 100%; height: auto; margin: 3mm 0; }
         @page { margin: 5mm; }
         @media print { article { break-inside: avoid; } }
@@ -16,7 +18,10 @@
 </head>
 <body>
     <article>
-        <strong>MAXIMO WMS · Matrícula interna</strong>
+        <header>
+            <img src="{{ asset('brand/maximo-logo-horizontal.png') }}" alt="MAXIMO" width="136">
+            <strong>Matrícula interna</strong>
+        </header>
         <h1>{{ $unit->code }}</h1>
         {!! $barcode !!}
         <p>{{ $unit->client?->name }} · {{ $unit->kind === 'pallet' ? 'Palé' : 'Bulto' }} · {{ $unit->quantity() }} uds</p>

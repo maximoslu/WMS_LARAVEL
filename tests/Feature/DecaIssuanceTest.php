@@ -45,6 +45,21 @@ class DecaIssuanceTest extends TestCase
         $this->get(route('deca.documents'))->assertOk()->assertSee('Todavía no hay documentos');
     }
 
+    public function test_document_filters_use_issued_snapshots_without_mutating_the_pdf(): void
+    {
+        $this->actingAs($this->operator);
+        $this->post(route('deca.store'), $this->payload(['tractor_plate' => 'OM018A']))->assertSessionHasNoErrors();
+        $first = DecaDocument::query()->sole();
+        $this->post(route('deca.store'), $this->payload(['tractor_plate' => 'OM018B']))->assertSessionHasNoErrors();
+        $second = DecaDocument::latest('id')->firstOrFail();
+
+        $this->get(route('deca.documents', ['plate' => 'om018a', 'date' => $first->transport_date->toDateString()]))
+            ->assertOk()->assertSee($first->number)->assertDontSee($second->number);
+        $pdf = Storage::disk('local')->get($first->pdf_path);
+        $this->assertSame($first->pdf_sha256, hash('sha256', $pdf));
+        $this->assertDatabaseCount('deca_documents', 2);
+    }
+
     public function test_quick_templates_issue_their_fixed_data_and_require_vehicle_selection(): void
     {
         $this->actingAs($this->operator);

@@ -44,6 +44,11 @@
                 </p>
             </div>
             <div class="wms-list-actions">
+                @unless ($isCompleted)
+                    <a href="{{ route('stock.inventory.show', [$inventorySession, 'guided' => $guided ? 0 : 1]) }}" class="button-primary compact-button btn-compact">
+                        {{ $guided ? 'Ver todas las ubicaciones' : 'Comprobar paso a paso' }}
+                    </a>
+                @endunless
                 <a href="{{ route('stock.inventory.index', ['client_id' => $inventorySession->client_id]) }}" class="button-secondary compact-button btn-compact">Volver a inventario</a>
             </div>
         </section>
@@ -62,9 +67,10 @@
 
         <section class="surface-card compact-card wms-inventory-session-filters">
             <form method="GET" action="{{ route('stock.inventory.show', $inventorySession) }}">
-                <label class="auth-field">
+                @if ($guided)<input type="hidden" name="guided" value="1">@endif
+                <label class="auth-field" @if ($guided) hidden @endif>
                     <span>Mostrar</span>
-                    <select name="status" class="auth-input">
+                    <select name="status" class="auth-input" @disabled($guided)>
                         <option value="all" @selected($filters['status'] === 'all')>Todas</option>
                         <option value="pending" @selected($filters['status'] === 'pending')>Pendientes</option>
                         <option value="checked" @selected($filters['status'] === 'checked')>Comprobadas</option>
@@ -95,7 +101,7 @@
 
         @if ($locations->isEmpty())
             <section class="surface-card compact-card wms-empty-state wms-inventory-empty">
-                No hay ubicaciones que coincidan con el filtro seleccionado.
+                {{ $guided ? 'No quedan ubicaciones por comprobar en este recorrido. Quita el filtro de almacén para revisar otras naves.' : 'No hay ubicaciones que coincidan con el filtro seleccionado.' }}
             </section>
         @else
             <section class="wms-inventory-location-list">
@@ -133,7 +139,7 @@
                             </p>
                         @endif
 
-                        <details class="wms-inventory-location-detail">
+                        <details class="wms-inventory-location-detail" @if ($guided) open @endif>
                             <summary>Ver detalle teórico actual</summary>
                             @if ($entry['rows']->isEmpty())
                                 <p>Actualmente no hay stock teórico que coincida con el alcance en esta ubicación.</p>
@@ -181,14 +187,24 @@
                             <form method="POST" action="{{ route('stock.inventory.locations.check', [$inventorySession, $location]) }}" class="wms-inventory-check-action">
                                 @csrf
                                 @method('PATCH')
+                                @if ($guided)
+                                    <input type="hidden" name="guided" value="1">
+                                    <input type="hidden" name="warehouse_id" value="{{ $filters['warehouse_id'] }}">
+                                    <input type="hidden" name="order" value="{{ $filters['order'] }}">
+                                    <strong>¿Coincide la mercancía física con el sistema?</strong>
+                                @endif
                                 <label class="auth-field">
                                     <span>Observaciones (opcional)</span>
                                     <input type="text" name="notes" value="{{ $location->notes }}" class="auth-input" maxlength="2000" placeholder="Incidencias o notas de la comprobación">
                                 </label>
                                 <button type="submit" class="button-primary">
-                                    {{ $status === 'pending' ? '✓ Marcar ubicación como comprobada' : '✓ Comprobar de nuevo' }}
+                                    {{ $guided ? 'Sí, guardar y continuar' : ($status === 'pending' ? '✓ Marcar ubicación como comprobada' : '✓ Comprobar de nuevo') }}
                                 </button>
                             </form>
+                            @if ($guided)
+                                <p>Si la mercancía difiere, deja la ubicación pendiente y comunica la diferencia a Administración para abrir un recuento físico. La comprobación no cambia las existencias.</p>
+                                <a href="{{ route('stock.counts.index') }}">Consultar recuentos físicos</a>
+                            @endif
                         @elseif (filled($location->notes))
                             <p class="wms-inventory-check-meta"><strong>Observaciones:</strong> {{ $location->notes }}</p>
                         @endif
@@ -196,7 +212,7 @@
                 @endforeach
             </section>
 
-            @if ($paginator->hasPages())
+            @if (! $guided && $paginator->hasPages())
                 <div class="surface-card compact-card wms-inventory-pagination">{{ $paginator->links() }}</div>
             @endif
         @endif

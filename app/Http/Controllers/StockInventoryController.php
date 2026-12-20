@@ -118,10 +118,16 @@ class StockInventoryController extends Controller
             $request->only(['status', 'warehouse_id', 'order']),
         );
         $paginator = $this->paginate($inventory['locations'], 25, $request);
+        $guided = $stockInventorySession->isInProgress() && $request->boolean('guided');
+        $visible = collect($paginator->items());
+        if ($guided) {
+            $visible = $inventory['locations']->whereIn('status', ['pending', 'needs_review'])->take(1);
+        }
 
         return view('stock.inventory.show', [
             'inventorySession' => $stockInventorySession->loadMissing(['client', 'starter', 'completer']),
-            'locations' => collect($paginator->items()),
+            'locations' => $visible,
+            'guided' => $guided,
             'paginator' => $paginator,
             'summary' => $inventory['summary'],
             'warehouses' => $inventory['warehouses'],
@@ -151,7 +157,11 @@ class StockInventoryController extends Controller
             $request->string('notes')->toString(),
         );
 
-        return back()->with('status', 'Ubicación comprobada. Se ha guardado el usuario, la hora y la fotografía teórica.');
+        $target = $request->boolean('guided')
+            ? to_route('stock.inventory.show', [$stockInventorySession, 'guided' => 1] + $request->only(['warehouse_id', 'order']))
+            : back();
+
+        return $target->with('status', 'Ubicación comprobada. Se ha guardado el usuario, la hora y la fotografía teórica.');
     }
 
     public function complete(Request $request, StockInventorySession $stockInventorySession): RedirectResponse

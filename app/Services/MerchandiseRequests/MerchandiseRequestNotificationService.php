@@ -6,6 +6,7 @@ use App\Jobs\ProcessGoodsDispatchStatusChangedJob;
 use App\Jobs\ProcessMerchandiseRequestSubmittedNotificationsJob;
 use App\Models\GoodsDispatch;
 use App\Models\MerchandiseRequest;
+use App\Models\NotificationDelivery;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\CustomerDispatchDeliveryNoteNotification;
@@ -130,7 +131,7 @@ class MerchandiseRequestNotificationService
         string $previousRequestStatus,
         string $currentStatus,
     ): void {
-        if ($currentStatus !== MerchandiseRequest::STATUS_COMPLETED) {
+        if (! in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
             return;
         }
 
@@ -144,10 +145,6 @@ class MerchandiseRequestNotificationService
 
     public function sendDeliveryNoteToClient(GoodsDispatch $dispatch, string $currentStatus): ?string
     {
-        if ($dispatch->delivery_note_sent_at !== null) {
-            return null;
-        }
-
         $dispatch->loadMissing([
             'client',
             'lines.item',
@@ -162,7 +159,22 @@ class MerchandiseRequestNotificationService
 
         $merchandiseRequest = $dispatch->merchandiseRequest;
 
-        if ($merchandiseRequest === null) {
+        if ($merchandiseRequest === null || (int) $dispatch->client_id !== (int) $merchandiseRequest->client_id
+            || $dispatch->sent_at === null || ! in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
+            return null;
+        }
+
+        if ($currentStatus === MerchandiseRequest::STATUS_COMPLETED && $dispatch->status === GoodsDispatch::STATUS_COMPLETED) {
+            $this->notifyInternalUsers(
+                'goods_dispatch.completed.internal',
+                'goods_dispatch',
+                $dispatch->id,
+                'completed:'.($dispatch->completed_at?->format('Y-m-d H:i:s.u') ?? $currentStatus),
+                fn (array $channels) => new InternalGoodsDispatchCompletedNotification($dispatch, $merchandiseRequest, $channels),
+            );
+        }
+
+        if ($dispatch->delivery_note_sent_at !== null || ! $dispatch->hasConfirmedLoading() || ! $dispatch->hasDeliveredLine()) {
             return null;
         }
 
@@ -170,6 +182,9 @@ class MerchandiseRequestNotificationService
             $pdfContent = Pdf::loadView('dispatches.delivery-note-pdf', [
                 'dispatch' => $dispatch,
             ])->output();
+            if (! str_starts_with($pdfContent, '%PDF-')) {
+                throw new \RuntimeException('No se generó un PDF válido para el albarán de salida.');
+            }
         } catch (Throwable $exception) {
             Log::warning('No se ha podido adjuntar el albaran al email del cliente.', [
                 'dispatch_id' => $dispatch->id,
@@ -179,15 +194,10 @@ class MerchandiseRequestNotificationService
             throw $exception;
         }
 
-        $eventVersion = 'completed:'.($dispatch->completed_at?->format('Y-m-d H:i:s.u') ?? $currentStatus);
-
-        $this->notifyInternalUsers(
-            'goods_dispatch.completed.internal',
-            'goods_dispatch',
-            $dispatch->id,
-            $eventVersion,
-            fn (array $channels) => new InternalGoodsDispatchCompletedNotification($dispatch, $merchandiseRequest, $channels),
-        );
+        // Keep a previous delivery version when resuming an interrupted job from an older release.
+        $eventVersion = NotificationDelivery::query()
+            ->where('type', 'goods_dispatch.delivery_note')->where('source_type', 'goods_dispatch')
+            ->where('source_id', (string) $dispatch->id)->oldest('id')->value('event_version') ?? 'shipment';
 
         $recipients = $this->clientRecipients($merchandiseRequest);
         $validEmailRecipients = $recipients
@@ -293,8 +303,10 @@ class MerchandiseRequestNotificationService
      */
     private function clientRecipients(MerchandiseRequest $merchandiseRequest): Collection
     {
-        if ($merchandiseRequest->requestedBy !== null && $merchandiseRequest->requestedBy->hasRole(Role::CLIENTE)) {
-            return collect([$merchandiseRequest->requestedBy]);
+        $requester = $merchandiseRequest->requestedBy;
+        if ($requester?->active && $requester->hasRole(Role::CLIENTE)
+            && (int) $requester->client_id === (int) $merchandiseRequest->client_id) {
+            return collect([$requester]);
         }
 
         return $merchandiseRequest->client?->users

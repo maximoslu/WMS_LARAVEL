@@ -310,7 +310,7 @@ class MerchandiseRequestNotificationTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_sent_status_does_not_send_delivery_note_or_status_change_communication(): void
+    public function test_sent_status_queues_the_delivery_note_once_without_claiming_delivery(): void
     {
         Bus::fake();
         Notification::fake();
@@ -325,9 +325,23 @@ class MerchandiseRequestNotificationTest extends TestCase
             ])
             ->assertRedirect(route('dispatches.show', $dispatch));
 
-        Bus::assertNotDispatched(ProcessGoodsDispatchStatusChangedJob::class);
+        Bus::assertDispatchedTimes(ProcessGoodsDispatchStatusChangedJob::class, 1);
         Notification::assertNothingSent();
         $this->assertNull($dispatch->fresh()->delivery_note_sent_at);
+        $job = new ProcessGoodsDispatchStatusChangedJob($dispatch->id, $merchandiseRequest->id, MerchandiseRequest::STATUS_PREPARING, MerchandiseRequest::STATUS_SENT);
+        $job->handle(app(MerchandiseRequestNotificationService::class));
+        $job->handle(app(MerchandiseRequestNotificationService::class));
+        $recipient = $merchandiseRequest->requestedBy;
+        Notification::assertSentToTimes($recipient, CustomerDispatchDeliveryNoteNotification::class, 2);
+        Notification::assertSentTo($recipient, CustomerDispatchDeliveryNoteNotification::class,
+            function ($notification, array $channels) use ($recipient, $dispatch): bool {
+                $message = $notification->toMail($recipient);
+
+                return $channels === ['mail'] && str_contains($message->subject, $dispatch->dispatchNumber())
+                    && count($message->rawAttachments) === 1
+                    && str_starts_with($message->rawAttachments[0]['data'], '%PDF-')
+                    && $message->rawAttachments[0]['name'] === $dispatch->dispatchNumber().'.pdf';
+            });
         $this->assertSame(MerchandiseRequest::STATUS_SENT, $merchandiseRequest->fresh()->status);
         $this->assertSame(360, $stock->fresh()->quantity_units);
     }
@@ -337,7 +351,7 @@ class MerchandiseRequestNotificationTest extends TestCase
         Notification::fake();
         $this->seedBaseData();
 
-        [$merchandiseRequest, $dispatch] = $this->createConfirmedDispatch(GoodsDispatch::STATUS_SENT);
+        [$merchandiseRequest, $dispatch] = $this->createConfirmedDispatch(GoodsDispatch::STATUS_COMPLETED);
         $cliente = $merchandiseRequest->requestedBy;
         $almacen = $this->makeUserWithRole(Role::ALMACEN);
         $administracion = $this->makeUserWithRole(Role::ADMINISTRACION);

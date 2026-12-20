@@ -218,11 +218,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
     {
         $user = $this->user();
 
-        if ($user?->hasRole(Role::CLIENTE)) {
-            return (int) $user->client_id;
-        }
-
-        return (int) $this->input('client_id');
+        return $user?->client_id !== null ? (int) $user->client_id : (int) $this->input('client_id');
     }
 
     public function allowsRequiredUnits(): bool

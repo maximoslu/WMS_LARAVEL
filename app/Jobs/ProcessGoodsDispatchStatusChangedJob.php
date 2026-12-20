@@ -4,7 +4,6 @@ namespace App\Jobs;
 
 use App\Jobs\Concerns\RetriesNotificationDelivery;
 use App\Models\GoodsDispatch;
-use App\Models\MerchandiseRequest;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -47,10 +46,7 @@ class ProcessGoodsDispatchStatusChangedJob implements ShouldQueue
         }
 
         try {
-            if (
-                $this->currentStatus === MerchandiseRequest::STATUS_COMPLETED
-                && $dispatch->delivery_note_sent_at === null
-            ) {
+            if (in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)) {
                 $notificationService->sendDeliveryNoteToClient($dispatch, $this->currentStatus);
             }
         } catch (Throwable $exception) {

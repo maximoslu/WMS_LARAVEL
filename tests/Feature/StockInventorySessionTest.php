@@ -23,6 +23,27 @@ class StockInventorySessionTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_guided_progress_moves_to_the_next_location_without_changing_stock(): void
+    {
+        [$client, $stock, $first] = $this->clientWithStock('OM018', '1', 'SKU-OM018-UNO');
+        $second = Location::factory()->create(['warehouse_id' => $first->warehouse_id, 'code' => '2']);
+        $this->stock($client, $second, 'SKU-OM018-DOS');
+        $user = $this->user(Role::ALMACEN);
+        $session = $this->start($user, $client);
+        $url = route('stock.inventory.show', [$session, 'guided' => 1]);
+        $location = $session->locations()->where('location_id', $first->id)->firstOrFail();
+        $before = $stock->fresh()->getAttributes();
+
+        $this->actingAs($user)->get($url)->assertOk()
+            ->assertSee('¿Coincide la mercancía física con el sistema?')
+            ->assertSee('SKU-OM018-UNO')->assertDontSee('SKU-OM018-DOS');
+        $this->patch(route('stock.inventory.locations.check', [$session, $location]), ['guided' => 1])
+            ->assertRedirect($url);
+        $this->get($url)->assertOk()->assertSee('SKU-OM018-DOS')->assertDontSee('SKU-OM018-UNO');
+        $this->assertSame($before, $stock->refresh()->getAttributes());
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_one_open_inventory_per_client_and_independent_clients_are_supported(): void
     {
         [$first, , $firstLocation] = $this->clientWithStock('CLIENTE-UNO', '1', 'SKU-UNO');

@@ -51,6 +51,7 @@ class ClientGoodsReceiptDocumentAvailableNotification extends Notification
         );
 
         $message = (new MailMessage)
+            ->markdown('mail.wms-operativo')
             ->subject(($hasIncident ? 'Albarán disponible con incidencia' : 'Nuevo albarán disponible').' - Entrada #'.$receipt->id)
             ->greeting('Hola,')
             ->line($hasIncident

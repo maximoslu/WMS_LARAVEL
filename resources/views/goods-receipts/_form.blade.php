@@ -61,7 +61,7 @@
                 @include('goods-receipts._supplier-picker', ['receipt' => $receipt])
 
                 <label class="auth-field">
-                    <span>Numero de albaran</span>
+                    <span>Número de albarán</span>
                     <input type="text" name="receipt_number" value="{{ old('receipt_number', $receipt->receipt_number) }}" class="auth-input" maxlength="150">
                     @error('receipt_number')
                         <small class="form-error">{{ $message }}</small>

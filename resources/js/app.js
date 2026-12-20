@@ -272,14 +272,14 @@ const renderVariantPreview = (item, quantity = null) => {
     const lotMarkup = item.order_demand ? '' : item.lot ? `<span>Lote ${escapeHtml(item.lot)}</span>` : '<span>NO LOTE</span>';
     const locationMarkup = item.location_label ? `<span>${escapeHtml(item.location_label)}</span>` : '';
     const availability = item.line_type === 'peak'
-        ? `Pico ${escapeHtml(item.stock_peak_index ?? '')} · ${escapeHtml(formatVariantUnits(item))}`
-        : item.available_pallets
-            ? `${formatNumber.format(item.available_pallets)} pallets visibles`
-            : item.line_type === 'unit'
-                ? (item.available_units == null ? 'Cantidad por unidades' : `${formatNumber.format(item.available_units)} unidades disponibles`)
-                : 'Pallet genérico';
+        ? `Pico ${item.stock_peak_index ?? ''} · ${formatVariantUnits(item)}`
+        : item.line_type === 'unit'
+            ? (item.available_units == null ? 'Cantidad por unidades' : `Disponibles: ${formatNumber.format(item.available_units)} uds`)
+            : item.available_pallets == null
+                ? 'Pallet genérico'
+                : `Disponibles: ${formatNumber.format(item.available_pallets)} pallets`;
     const extraAvailability = item.available_peaks
-        ? `<span>${formatNumber.format(item.available_peaks)} picos visibles</span>`
+        ? `<span>${formatNumber.format(item.available_peaks)} picos disponibles</span>`
         : '';
 
     return `
@@ -974,6 +974,7 @@ const setupMerchandiseRequestBuilder = () => {
                     <strong>${escapeHtml(line.sku)}</strong>
                     <span>${escapeHtml(line.description)}</span>
                     <small>${escapeHtml(formatVariantUnits(line))}${line.order_demand ? '' : ` · ${escapeHtml(line.lot ? `Lote ${line.lot}` : 'NO LOTE')}${escapeHtml(location)}`}</small>
+                    ${line.quantity_max != null ? `<small>Disponibles para añadir: ${escapeHtml(formatRequestedQuantity(line, Math.max(0, line.quantity_max - line.selected_quantity)))}</small>` : ''}
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
                     <span>${usesUnits ? 'Unidades' : 'Pallets'}</span>

@@ -12,6 +12,7 @@ use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -101,7 +102,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             'stock_rotation_reason' => ['nullable', 'string', 'max:1000'],
             'transport' => ['sometimes', 'array'],
             'vehicle_type' => ['nullable', 'in:rigid,trailer'],
-            'transport_mode' => [$this->has('transport_mode') ? 'required' : 'nullable', 'in:monge,subcontracted,client'],
+            'transport_mode' => [$this->has('transport_mode') ? 'required' : 'nullable', 'in:monge,subcontracted,client,agency'],
             'finalize_dispatch' => ['nullable', 'boolean'],
             'completion_mode' => ['nullable', 'string', 'in:leave_pending,close_remainder'],
             'remainder_close_reason' => ['nullable', 'string', 'max:2000'],
@@ -523,7 +524,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
     /**
      * @return array<string, string>
      */
-    private function automaticUnitLines(\Illuminate\Database\Eloquent\Collection $group, int $quantity): array
+    private function automaticUnitLines(Collection $group, int $quantity): array
     {
         $group = $group->sortBy('id');
         $remaining = $quantity;

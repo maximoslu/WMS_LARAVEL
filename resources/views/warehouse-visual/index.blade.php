@@ -15,6 +15,7 @@
             <div>
                 <h1>Plano de almacén</h1>
                 <p id="wv-site-note">Consulta ubicaciones, existencias y actividad registrada.</p>
+                <a id="wv-setup-link" class="button-secondary" href="#wv-layout" hidden>Configurar el plano de esta nave</a>
             </div>
             <label>Nave
                 <select id="wv-warehouse" @disabled($warehouses->isEmpty())>

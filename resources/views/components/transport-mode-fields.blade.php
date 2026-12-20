@@ -1,5 +1,6 @@
 @php
-    $mode = old('transport_mode', $movement->transport_mode);
+    $defaultMode = ! $movement->exists && $movement instanceof \App\Models\GoodsReceipt ? \App\Support\TransportMode::AGENCY : null;
+    $mode = old('transport_mode', $movement->transport_mode ?? $defaultMode);
     $data = $movement->transport_data ?? [];
 @endphp
 <div class="transport-mode-fields item-form-field--full" data-transport-mode-fields>
@@ -14,8 +15,8 @@
             @error('transport_mode')<small class="form-error">{{ $message }}</small>@enderror
         </label>
         <div class="transport-mode-help">
-            <p data-transport-monge>Vehículos Monge: 1933MYN y 3100KGC, ambos rígidos. Para un tráiler a cargo de MAXIMO selecciona Subcontratado.</p>
-            <p>Monge y subcontratado por MAXIMO suman un servicio de transporte. El transporte del cliente no suma viaje de MAXIMO.</p>
+            <p data-transport-monge>Selecciona un vehículo activo de Monge. Para un tráiler a cargo de MAXIMO selecciona Subcontratado.</p>
+            <p>Monge y subcontratado por MAXIMO suman un servicio de transporte. La agencia y el transporte del cliente no suman viajes de MAXIMO.</p>
             <small class="helper-text" aria-label="Cami&oacute;n propio">Equivalencia anterior: Camión propio MAXIMO corresponde a Monge o subcontratado; Camión externo corresponde al transporte del cliente.</small>
             @if ($movement->exists && $movement->transport_mode === null)
                 <p>Registro anterior: {{ \App\Support\TransportMode::label(null, (bool) $movement->camion_propio) }}. Selecciona la modalidad real antes de confirmar.</p>
@@ -27,7 +28,7 @@
         <datalist id="monge-vehicles">@foreach (config('transport.monge_vehicles') as $plate => $type)<option value="{{ $plate }}">Camión rígido · Monge</option>@endforeach</datalist>
         @error('transport.tractor_plate')<small class="form-error">{{ $message }}</small>@enderror
     </label>
-    <div data-transport-external>
+    <div class="transport-mode-external" data-transport-external>
         <label class="auth-field"><span>Razón social del transportista</span><input name="transport[carrier_name]" maxlength="180" class="auth-input" value="{{ old('transport.carrier_name', $data['carrier_name'] ?? '') }}">@error('transport.carrier_name')<small class="form-error">{{ $message }}</small>@enderror</label>
         <label class="auth-field"><span>NIF del transportista</span><input name="transport[carrier_tax_id]" maxlength="30" class="auth-input" value="{{ old('transport.carrier_tax_id', $data['carrier_tax_id'] ?? '') }}">@error('transport.carrier_tax_id')<small class="form-error">{{ $message }}</small>@enderror</label>
     </div>

@@ -249,6 +249,10 @@ class GoodsReceiptController extends Controller
                     ...$documentPayload,
                 ]);
 
+                $clientNeedsVehicle = $receipt->client->requiresVehicleType();
+                if (! $clientNeedsVehicle && ! isset($validated['transport_mode']) && ! $receipt->camion_propio) {
+                    $validated['transport_mode'] = TransportMode::AGENCY;
+                }
                 $this->saveTransport($receipt, $validated);
                 $this->syncLines($receipt, $validated['lines']);
 
@@ -541,7 +545,7 @@ class GoodsReceiptController extends Controller
         if ($mode === null) {
             return;
         }
-        $data = TransportMode::data($mode, $validated['transport'] ?? $receipt->transport_data ?? [], $receipt->vehicle_type, $receipt->isConfirmed());
+        $data = TransportMode::data($mode, $validated['transport'] ?? $receipt->transport_data ?? [], $receipt->vehicle_type, $receipt->isConfirmed() && TransportMode::requiresReceiptDetails($receipt));
         $receipt->update(['transport_mode' => $mode, 'transport_data' => $data, 'camion_propio' => TransportMode::own($mode)]);
     }
 

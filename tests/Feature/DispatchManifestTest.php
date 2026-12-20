@@ -52,6 +52,23 @@ final class DispatchManifestTest extends TestCase
         $this->operator = $this->operatorWithRole(Role::ALMACEN);
     }
 
+    public function test_global_read_view_is_independent_of_operating_scopes_and_does_not_grant_actions(): void
+    {
+        $manifest = $this->manifest('OM018-VISUAL');
+        [$dispatch] = $this->prepared(1);
+        $this->assign($manifest, $dispatch);
+        OperationalTaskScope::query()->where('user_id', $this->admin->id)->update(['enabled' => false]);
+
+        $url = route('dispatch-manifests.index', ['scope' => 'all', 'plate' => 'OM018', 'stage' => 'prepared']);
+        $this->actingAs($this->admin)->get($url)->assertOk()
+            ->assertSee($manifest->vehicle_plate)->assertSee($dispatch->dispatchNumber())->assertSee('Preparada');
+        $this->get(route('dispatch-manifests.show', $manifest))->assertNotFound();
+        $this->actingAs($this->operator)->get($url)->assertNotFound();
+        $scopedAdmin = User::factory()->create(['role_id' => $this->admin->role_id, 'client_id' => $this->client->id]);
+        $this->actingAs($scopedAdmin)->get($url)->assertNotFound();
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_complete_load_reuses_the_existing_dispatch_exactly_once_and_delivery_is_separate(): void
     {
         $this->travelTo(now()->setDate(2026, 12, 17));

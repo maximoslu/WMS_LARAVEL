@@ -72,9 +72,28 @@ class DecaController extends Controller
 
     public function documents(Request $request): View
     {
+        $filters = $request->validate([
+            'plate' => ['nullable', 'string', 'max:20'],
+            'carrier' => ['nullable', 'string', 'max:180'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'reference' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        $documents = DecaDocument::query()
+            ->when($filters['plate'] ?? null, fn ($query, $plate) => $query
+                ->where('snapshot->tractor_plate', 'like', '%'.mb_strtoupper(trim($plate)).'%'))
+            ->when($filters['carrier'] ?? null, fn ($query, $carrier) => $query
+                ->where('snapshot->carrier->name', 'like', '%'.trim($carrier).'%'))
+            ->when($filters['date'] ?? null, fn ($query, $date) => $query->whereDate('transport_date', $date))
+            ->when($filters['reference'] ?? null, fn ($query, $reference) => $query
+                ->where(fn ($key) => $key->where('number', 'like', '%'.trim($reference).'%')
+                    ->orWhere('snapshot->dispatch_number', 'like', '%'.trim($reference).'%')))
+            ->latest('id')->paginate(20)->withQueryString();
+
         return view('deca.documents', [
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
-            'documents' => DecaDocument::latest('id')->paginate(20),
+            'documents' => $documents,
+            'filters' => $filters,
         ]);
     }
 

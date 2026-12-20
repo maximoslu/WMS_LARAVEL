@@ -42,24 +42,25 @@ class CustomerDispatchDeliveryNoteNotification extends Notification
     {
         $dispatch = $this->dispatch;
         $lines = $dispatch->lines
-            ->filter(fn ($line) => $line->loadedPallets() > 0)
+            ->filter(fn ($line) => $line->loadedUnitsTotal() > 0)
             ->map(fn ($line) => sprintf(
-                '%s: %d pallets',
-                $line->sku ?? $line->item?->sku ?? 'Articulo',
-                $line->loadedPallets()
+                '%s: %d pallets · %d uds',
+                $line->sku ?? $line->item?->sku ?? 'Artículo',
+                $line->loadedPallets(),
+                $line->loadedUnitsTotal()
             ))
             ->implode('; ');
 
         $message = (new MailMessage)
-            ->subject('Tu pedido '.$this->merchandiseRequest->referenceCode().' ha sido completado')
-            ->greeting('Tu pedido ha sido completado')
-            ->line('Tu pedido '.$this->merchandiseRequest->referenceCode().' ha sido completado. El albaran esta disponible.')
-            ->line('Adjuntamos el albaran definitivo de salida.')
+            ->markdown('mail.wms-operativo')
+            ->subject('Expedición '.$dispatch->dispatchNumber().' · Albarán de salida')
+            ->greeting('Mercancía expedida')
+            ->line('La mercancía de esta salida se ha expedido. Adjuntamos el albarán definitivo de la expedición.')
             ->line('Solicitud: '.$this->merchandiseRequest->referenceCode())
             ->line('Salida: '.$dispatch->dispatchNumber())
-            ->line('Fecha de envio: '.Date::now()->format('d/m/Y H:i'))
+            ->line('Fecha de expedición: '.$dispatch->sent_at?->format('d/m/Y H:i'))
             ->line('Cliente: '.$dispatch->client?->name)
-            ->line('Total pallets entregados: '.number_format($dispatch->loadedPalletsCount(), 0, ',', '.'))
+            ->line('Pallets expedidos: '.number_format($dispatch->loadedPalletsCount(), 0, ',', '.'))
             ->line('Resumen de carga: '.$lines)
             ->action('Ver pedido', route('merchandise-requests.show', $this->merchandiseRequest));
 
@@ -76,11 +77,8 @@ class CustomerDispatchDeliveryNoteNotification extends Notification
     {
         return [
             'type' => 'albaran_salida',
-            'title' => 'Pedido '.$this->merchandiseRequest->referenceCode().' completado',
-            'body' => sprintf(
-                'Tu pedido %s ha sido completado. El albaran esta disponible.',
-                $this->merchandiseRequest->referenceCode()
-            ),
+            'title' => 'Expedición '.$this->dispatch->dispatchNumber(),
+            'body' => 'El albarán de esta expedición está disponible.',
             'url' => route('merchandise-requests.show', $this->merchandiseRequest),
             'dispatch_number' => $this->dispatch->dispatchNumber(),
             'status' => $this->currentStatus,

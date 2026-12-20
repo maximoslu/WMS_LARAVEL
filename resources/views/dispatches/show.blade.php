@@ -137,6 +137,26 @@
         </div>
     </section>
 
+    @if (in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_DRAFT, \App\Models\GoodsDispatch::STATUS_PREPARING], true))
+        <section class="surface-card compact-card wms-flow-card" aria-label="Siguiente paso de la salida">
+            <div class="wms-section-head">
+                <div>
+                    @if ($dispatch->hasConfirmedLoading())
+                        <strong>Siguiente paso: transporte y expedición</strong>
+                        <p>La carga física consta confirmada. Revisa el vehículo, la documentación y, si quedan unidades, el tratamiento del parcial antes de expedir.</p>
+                    @else
+                        <strong>Siguiente paso: verificar la carga física</strong>
+                        <p>Recoge las referencias de las ubicaciones previstas y verifica cantidades y matrículas. Una asignación no confirma la carga.</p>
+                    @endif
+                </div>
+                @if ($dispatch->hasConfirmedLoading())
+                    <a class="button-primary" href="#cierre-pedido">Revisar y expedir</a>
+                @elseif ($dispatch->status === \App\Models\GoodsDispatch::STATUS_PREPARING)
+                    <a class="button-primary" href="#preparacion-carga">Ver líneas y carga</a>
+                @endif
+            </div>
+        </section>
+    @endif
     <section class="surface-card compact-card wms-dispatch-operational-strip" aria-label="Resumen operativo de salida">
         <div>
             <span>Carga</span>
@@ -406,7 +426,7 @@
             {{ $dispatch->hasLoadingDifferences() ? 'Hay diferencias entre lo pedido y la carga real.' : 'No hay diferencias registradas por ahora.' }}
         </div>
 
-        <form method="POST" action="{{ route('dispatches.confirm-loading', $dispatch) }}" class="dispatch-loading-form" data-dispatch-loading-editor data-client-id="{{ $dispatch->client_id }}" data-search-endpoint="{{ $searchEndpoint }}">
+        <form method="POST" action="{{ route('dispatches.confirm-loading', $dispatch) }}" class="dispatch-loading-form" id="preparacion-carga" data-dispatch-loading-editor data-client-id="{{ $dispatch->client_id }}" data-search-endpoint="{{ $searchEndpoint }}">
             @include('dispatches.stock-rotation')
             @csrf
             @method('PATCH')

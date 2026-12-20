@@ -181,7 +181,10 @@
                                     <td>
                                         <div class="wms-request-code">
                                             <strong>{{ $merchandiseRequest->referenceCode() }}</strong>
-                                            <span>{{ $merchandiseRequest->lines->count() }} lineas</span>
+                                            @if ($merchandiseRequest->service_level === \App\Enums\MerchandiseRequestServiceLevel::SAME_DAY)
+                                                <span class="wms-order-urgent">Para hoy · Premium</span>
+                                            @endif
+                                            <span>{{ $merchandiseRequest->lines->count() }} líneas</span>
                                             @if ($merchandiseRequest->isDraft())
                                                 <span class="wms-line-type-pill wms-line-type-pill--peak">Borrador</span>
                                             @endif

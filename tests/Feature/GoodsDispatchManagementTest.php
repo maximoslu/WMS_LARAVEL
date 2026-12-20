@@ -2036,7 +2036,7 @@ class GoodsDispatchManagementTest extends TestCase
             ])
             ->assertRedirect(route('dispatches.show', $dispatch));
 
-        Bus::assertNotDispatched(ProcessGoodsDispatchStatusChangedJob::class);
+        Bus::assertDispatchedTimes(ProcessGoodsDispatchStatusChangedJob::class, 1);
         $this->assertNull($dispatch->fresh()->delivery_note_sent_at);
     }
 

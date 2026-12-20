@@ -124,7 +124,11 @@ function initialise() {
             const note = currentPlan(data) ? source : 'existencias actuales de la nave';
             byId('site-note').textContent = data.geometry
                 ? planContext(data) + (note ? ' · ' + note : '')
-                : 'Nave pendiente de levantamiento o importación de medidas.';
+                : (byId('editor').hidden
+                    ? 'Esta nave aún no tiene plano. Puedes consultar sus ubicaciones en la ficha. Solicita a Administración que registre las medidas.'
+                    : 'Esta nave aún no tiene plano. Abre Versiones y configuración para registrar las medidas o importar un plano JSON.');
+            const setup = byId('setup-link');
+            if (setup) setup.hidden = Boolean(data.geometry) || byId('editor').hidden;
             const matched = Object.values(data.occupancy).filter((entry) => entry.matches).length;
             status((state.filter ? matched + (matched === 1 ? ' ubicación coincidente. ' : ' ubicaciones coincidentes. ') : '') +
                 (unplaced ? unplaced + ' ubicaciones sin coordenadas. Se pueden consultar en la ficha.' : ''));
@@ -133,6 +137,8 @@ function initialise() {
             if (id === state.requests.map) status(error.message, true);
         }
     }
+
+    byId('setup-link')?.addEventListener('click', () => { byId('layout').open = true; });
 
     function summary(map) {
         const entries = Object.values(map.occupancy);
@@ -374,6 +380,8 @@ function initialise() {
         byId('metrics').replaceChildren();
         byId('comparison').textContent = '';
         byId('editor').hidden = true;
+        const setup = byId('setup-link');
+        if (setup) setup.hidden = true;
         status('', false, 'editor-status');
         featureForm.elements.feature.value = '';
         selectOptions();

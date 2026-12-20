@@ -42,6 +42,7 @@ class CustomerMerchandiseRequestSubmittedNotification extends Notification
             ->all();
 
         $message = (new MailMessage)
+            ->markdown('mail.wms-operativo')
             ->subject('Tu pedido '.$request->referenceCode().' · '.$request->serviceLevelEmailSubjectLabel())
             ->greeting('Pedido registrado correctamente')
             ->line('Tu pedido '.$request->referenceCode().' se ha registrado correctamente.')

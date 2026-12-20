@@ -161,7 +161,7 @@ class StoreGoodsReceiptRequest extends FormRequest
             'camion_propio' => ['boolean'],
             'confirm_after_save' => ['nullable', 'boolean'],
             'vehicle_type' => ['nullable', 'in:rigid,trailer'],
-            'transport_mode' => [$this->has('transport_mode') ? 'required' : 'nullable', 'in:monge,subcontracted,client'],
+            'transport_mode' => [$this->has('transport_mode') ? 'required' : 'nullable', 'in:monge,subcontracted,client,agency'],
             'transport' => ['sometimes', 'array:tractor_plate,trailer_plate,carrier_name,carrier_tax_id'],
             'transport.tractor_plate' => ['nullable', 'string', 'max:20'],
             'transport.trailer_plate' => ['nullable', 'string', 'max:20'],

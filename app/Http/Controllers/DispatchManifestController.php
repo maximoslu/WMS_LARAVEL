@@ -23,6 +23,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -44,6 +45,12 @@ final class DispatchManifestController extends Controller
         $load = $filters['carga'] ?? null;
         $actor = $this->access->actor($request->user());
         $scopes = $this->scopes($actor);
+        $canViewAll = $actor->client_id === null && $actor->canAccessRole(Role::ADMINISTRACION);
+        if (($filters['scope'] ?? null) === 'all') {
+            abort_unless($canViewAll, 404);
+
+            return $this->globalIndex($request, $actor, $scopes);
+        }
         $scope = $scopes->firstWhere('key', $request->query('scope', $scopes->first()['key'] ?? ''));
         abort_if($request->filled('scope') && $scope === null, 404);
 
@@ -70,7 +77,79 @@ final class DispatchManifestController extends Controller
         $documents = $scope === null || $reference === '' ? null : $this->dispatches->search($scope['client_id'], $scope['warehouse_id'], $reference)
             ->paginate(20, ['*'], 'documentos')->withQueryString();
 
-        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load', 'reference', 'documents') + [
+        return view('dispatch-manifests.index', compact('scopes', 'scope', 'manifests', 'services', 'pending', 'cutoffs', 'load', 'reference', 'documents', 'canViewAll') + [
+            'navigationSections' => WmsNavigation::sectionsForUser($actor),
+        ]);
+    }
+
+    private function globalIndex(Request $request, User $actor, Collection $scopes): View
+    {
+        $states = [
+            'planned' => 'Sin salida asignada',
+            'prepared' => 'Preparada',
+            'loading' => 'Carga parcial',
+            'loaded' => 'Cargada',
+            'sent' => 'Expedida',
+            'delivered' => 'Entregada',
+            'cancelled' => 'Anulada',
+        ];
+        $filters = $request->validate([
+            'client_id' => ['nullable', 'integer', 'min:1'],
+            'warehouse_id' => ['nullable', 'integer', 'min:1'],
+            'carrier' => ['nullable', 'string', 'max:120'],
+            'plate' => ['nullable', 'string', 'max:20'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'stage' => ['nullable', Rule::in(array_keys($states))],
+            'referencia' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        $stage = "CASE
+            WHEN d.id IS NULL THEN 'planned'
+            WHEN d.status = ? THEN 'cancelled'
+            WHEN s.delivered_at IS NOT NULL THEN 'delivered'
+            WHEN d.sent_at IS NOT NULL THEN 'sent'
+            WHEN m.signed_at IS NOT NULL THEN 'loaded'
+            WHEN EXISTS (SELECT 1 FROM dispatch_manifest_units u
+                WHERE u.dispatch_manifest_shipment_id = s.id AND u.verified_at IS NOT NULL) THEN 'loading'
+            ELSE 'prepared' END";
+        $shipments = DB::table('dispatch_manifests as m')
+            ->join('clients as c', 'c.id', '=', 'm.client_id')
+            ->join('warehouses as w', 'w.id', '=', 'm.warehouse_id')
+            ->join('dispatch_transport_services as t', fn ($join) => $join->on('t.id', '=', 'm.transport_service_id')
+                ->on('t.client_id', '=', 'm.client_id')->on('t.warehouse_id', '=', 'm.warehouse_id'))
+            ->leftJoin('dispatch_manifest_shipments as s', 's.dispatch_manifest_id', '=', 'm.id')
+            ->leftJoin('goods_dispatches as d', fn ($join) => $join->on('d.id', '=', 's.goods_dispatch_id')->on('d.client_id', '=', 'm.client_id'))
+            ->leftJoin('merchandise_requests as p', fn ($join) => $join->on('p.id', '=', 'd.merchandise_request_id')->on('p.client_id', '=', 'm.client_id'))
+            ->where(fn ($query) => $query->whereNull('s.id')->orWhereNotNull('d.id'))
+            ->when($filters['client_id'] ?? null, fn ($query, $value) => $query->where('m.client_id', $value))
+            ->when($filters['warehouse_id'] ?? null, fn ($query, $value) => $query->where('m.warehouse_id', $value))
+            ->when($filters['carrier'] ?? null, fn ($query, $value) => $query->where(fn ($carrier) => $carrier
+                ->where('t.carrier_name', 'like', '%'.trim($value).'%')->orWhere('t.service', 'like', '%'.trim($value).'%')))
+            ->when($filters['plate'] ?? null, fn ($query, $value) => $query->where('m.vehicle_plate', 'like', '%'.mb_strtoupper(trim($value)).'%'))
+            ->when($filters['date'] ?? null, fn ($query, $value) => $query->where('m.departure_date', $value))
+            ->when($filters['referencia'] ?? null, function ($query, $value) {
+                $reference = mb_strtoupper(trim($value));
+                if (preg_match('/^SOL-(\d{1,18})$/D', $reference, $match) === 1) {
+                    return $query->where('p.id', (int) $match[1]);
+                }
+
+                return $query->where('d.dispatch_number', 'like', '%'.$reference.'%');
+            })
+            ->select(['m.id as manifest_id', 's.id as shipment_id', 'm.client_id', 'm.warehouse_id',
+                'c.name as client_name', 'w.name as warehouse_name', 'm.vehicle_plate', 'm.departure_date',
+                't.mode', 't.carrier_name', 'd.dispatch_number', 'p.id as request_id'])
+            ->selectRaw($stage.' as stage', [GoodsDispatch::STATUS_CANCELLED]);
+
+        return view('dispatch-manifests.global', [
+            'shipments' => DB::query()->fromSub($shipments, 'shipments')
+                ->when($filters['stage'] ?? null, fn ($query, $value) => $query->where('stage', $value))
+                ->orderByDesc('departure_date')->orderByDesc('manifest_id')->orderByDesc('shipment_id')
+                ->paginate(25)->withQueryString(),
+            'filters' => $filters,
+            'states' => $states,
+            'clients' => Client::query()->orderBy('name')->pluck('name', 'id'),
+            'warehouses' => Warehouse::query()->orderBy('name')->pluck('name', 'id'),
+            'operatingScopes' => $scopes->keyBy('key'),
             'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ]);
     }

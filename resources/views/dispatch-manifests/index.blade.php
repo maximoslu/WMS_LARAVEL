@@ -9,7 +9,12 @@
             <h1>Expediciones y transporte</h1>
             <p>Asigna salidas preparadas, verifica la carga y consulta el estado de cada expedición.</p>
         </div>
-        <a href="{{ route('dispatches.index') }}" class="manifest-button manifest-button--light">Volver a Salidas</a>
+        <div>
+            @if ($canViewAll)
+                <a href="{{ route('dispatch-manifests.index', ['scope' => 'all']) }}" class="manifest-button manifest-button--light">Todos los clientes</a>
+            @endif
+            <a href="{{ route('dispatches.index') }}" class="manifest-button manifest-button--light">Volver a Salidas</a>
+        </div>
     </header>
 
     @if ($scopes->isEmpty())
