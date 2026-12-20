@@ -13,6 +13,7 @@
     $stateNames = ['invoiced' => 'Factura conciliada', 'mismatch' => 'Requiere conciliación', 'unbilled' => 'Consolidado pendiente', 'draft' => 'Borrador'];
     $maxFlow = max(1, ...array_column($data['trend'], 'received_units'), ...array_column($data['trend'], 'shipped_units'));
     $onTime = $data['shipments']['measured'] > 0 ? round(100 * $data['shipments']['on_time'] / $data['shipments']['measured'], 1) : null;
+    $cutoffDetail = $detail === 'cutoffs';
 @endphp
 <style>
     .exec{display:grid;gap:1rem;color:#153245}
@@ -34,11 +35,24 @@
     .exec-scroll{overflow-x:auto}.exec-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
     .exec-table th,.exec-table td{padding:.52rem .42rem;text-align:left;border-bottom:1px solid #e1e9ee;vertical-align:top}
     .exec-table th{color:#28516a}.exec-table .num{text-align:right;white-space:nowrap}
+    .exec #detalle{scroll-margin-block-start:6.5rem}
+    .exec .exec-scroll:focus-visible{outline:2px solid #116b70;outline-offset:3px}
+    .exec-cell-label{display:none}
     .exec-bars{display:grid;gap:.52rem;margin:.75rem 0}.exec-barrow{display:grid;grid-template-columns:min(5.2rem,24%) 1fr 1fr;gap:.6rem;align-items:center}
     .exec-bar{display:block;height:.5rem;border-radius:4px;background:#e6eff3;overflow:hidden}.exec-bar i{display:block;height:100%;background:#167c7d}
     .exec-bar.out i{background:#527cc3}.exec-list{padding-left:1.2rem;margin:.4rem 0}.exec-alert{background:#fff7ed;border-color:#f0d7b9}
+    @media(max-width:1023px){.exec #detalle{scroll-margin-block-start:12rem}}
     @media(max-width:1000px){.exec-overview{grid-template-columns:minmax(0,1fr)}}
-       @media(max-width:480px){.exec-filters label{min-width:min(100%,8.6rem);flex:1}.exec-filters .exec-date{flex-basis:100%}.exec-scroll{margin-inline:-.35rem}.exec-table{font-size:.85rem}}
+    @media(max-width:640px){
+        .exec #detalle{scroll-margin-block-start:9rem}
+        .exec-cutoff-table,.exec-cutoff-table tbody{display:block}
+        .exec-cutoff-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+        .exec-cutoff-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.65rem .45rem;border-bottom:1px solid #e1e9ee}
+        .exec-cutoff-table td{display:block;min-width:0;padding:0;border-bottom:0}
+        .exec-cutoff-table td:last-child{grid-column:1/-1}
+        .exec-cutoff-table .exec-cell-label{display:block;font-weight:650;margin-bottom:.12rem}
+    }
+    @media(max-width:480px){.exec-filters label{min-width:min(100%,8.6rem);flex:1}.exec-filters .exec-date{flex-basis:100%}.exec-scroll{margin-inline:-.35rem}.exec-table{font-size:.85rem}}
 </style>
 <div class="exec">
     <header class="exec-hero">
@@ -66,7 +80,7 @@
     <section class="exec-kpis" aria-label="Indicadores del período">
         <div class="exec-card">Unidades recibidas<strong class="exec-value">{{ $number($data['totals']['received_units']) }}</strong><small>Anterior {{ $number($previousOps['received_units']) }} · {{ $data['totals']['receipts'] }} entradas con asiento</small><br><a href="{{ $drill('movements') }}">Ver movimientos</a></div>
         <div class="exec-card">Unidades expedidas<strong class="exec-value">{{ $number($data['totals']['shipped_units']) }}</strong><small>Anterior {{ $number($previousOps['shipped_units']) }} · {{ $data['totals']['dispatches'] }} albaranes con asiento</small><br><a href="{{ $drill('movements') }}">Ver salidas</a></div>
-        <div class="exec-card">Cumplimiento de corte<strong class="exec-value">{{ $onTime === null ? 'No disponible' : number_format($onTime, 1, ',', '.').' %' }}</strong><small>{{ $data['shipments']['on_time'] }} de {{ $data['shipments']['measured'] }} expediciones con evidencia</small><br><a href="{{ $drill('cutoffs') }}">Ver manifiestos</a></div>
+        <div class="exec-card">Cumplimiento de corte<strong class="exec-value">{{ $onTime === null ? 'No disponible' : number_format($onTime, 1, ',', '.').' %' }}</strong><small>{{ $data['shipments']['on_time'] }} de {{ $data['shipments']['measured'] }} salidas con evidencia · {{ $data['shipments']['scheduled'] }} planificadas</small><br><a href="{{ $drill('cutoffs') }}">Ver manifiestos</a></div>
         <div class="exec-card">Tareas cerradas<strong class="exec-value">{{ $number($data['tasks']['count']) }}</strong><small>Productividad por tipo en el período</small><br><a href="{{ $drill('tasks') }}">Ver tareas</a></div>
         <div class="exec-card">Facturas conciliadas · neto<strong class="exec-value">{{ $money($finance['invoiced'] ?? null) }}</strong><small>Anterior {{ $money($previousFinance['invoiced'] ?? null) }}</small><br><a href="{{ $drill('billing') }}">Ver períodos</a></div>
     </section>
@@ -88,7 +102,7 @@
 
         <section class="exec-card">
             <h2>Ocupación registrada</h2>
-            <p><strong>{{ $number($data['occupancy']['locations']) }}</strong> ubicaciones con existencias hoy · {{ $number($data['occupancy']['units']) }} unidades. <a href="{{ $drill('occupied_locations') }}">Ver ubicaciones</a></p>
+            <p><strong>{{ $number($data['occupancy']['locations']) }}</strong> {{ $data['occupancy']['locations'] === 1 ? 'ubicación' : 'ubicaciones' }} con existencias hoy · {{ $number($data['occupancy']['units']) }} unidades. <a href="{{ $drill('occupied_locations') }}">Ver ubicaciones</a></p>
             @if($data['occupancy']['history'] !== [])
                 <div class="exec-scroll"><table class="exec-table"><thead><tr><th>Último registro del mes</th><th class="num">Palés de cierre</th><th class="num">Clientes con registro</th></tr></thead>
                     <tbody>@foreach($data['occupancy']['history'] as $day)
@@ -98,6 +112,8 @@
             @else
                 <p class="exec-sub">{{ $scope->warehouseId === null ? 'Histórico diario no disponible en este período.' : 'La ocupación diaria histórica se registra por cliente. Selecciona todas las naves para consultarla.' }}</p>
             @endif
+            <p class="exec-sub">El aforo y las previsiones de plazas se consultan en escenarios por nave.</p>
+            <a href="{{ route('capacity-planning.index') }}">Abrir planificación de capacidad</a>
         </section>
 
         <section class="exec-card">
@@ -118,14 +134,14 @@
                         <td class="num">{{ $group['measured'] ? number_format($group['seconds'] / $group['measured'] / 60, 1, ',', '.') : '—' }} <small>({{ $group['measured'] }} medidas)</small></td></tr>
                 @empty<tr><td colspan="3">Sin tareas cerradas en este ámbito.</td></tr>@endforelse</tbody>
             </table></div>
-            <p class="exec-sub">Tiempo transcurrido del inicio al cierre. Incluye pausas y esperas.</p>
+            <p class="exec-sub">Tareas operativas cerradas. El tiempo entre inicio y cierre incluye pausas y esperas.</p>
         </section>
     </div>
 
     <section class="exec-card {{ $data['shipments']['overdue'] || $data['incidents']['tasks'] || $data['incidents']['delivery'] || ($finance['issue_count'] ?? 0) ? 'exec-alert' : '' }}">
         <h2>Alertas e incidencias</h2>
         <ul class="exec-list">
-            <li><a href="{{ $drill('cutoffs') }}">{{ $data['shipments']['overdue'] }} expediciones planificadas con corte vencido y sin salida</a>.</li>
+            <li><a href="{{ $drill('cutoffs') }}">{{ $data['shipments']['overdue'] }} expediciones con corte vencido y sin salida al cierre consultado</a>.</li>
             <li><a href="{{ $drill('task_incidents') }}">{{ $data['incidents']['tasks'] }} incidencias registradas en tareas</a> y <a href="{{ $drill('delivery_incidents') }}">{{ $data['incidents']['delivery'] }} de entrega</a>.</li>
             <li>Merma documentada en devoluciones resueltas · <a href="{{ $drill('returns') }}">{{ $number($data['incidents']['discard_units']) }}{{ $data['incidents']['discard_units'] === null ? '' : ' unidades' }}</a>.</li>
             @if($finance['available'])
@@ -141,13 +157,54 @@
         <section id="detalle" class="exec-card">
             <h2>{{ $detailTitle }}</h2>
             <p class="exec-sub">Hasta 40 registros del ámbito seleccionado, con acceso al expediente si está disponible.</p>
-            <div class="exec-scroll"><table class="exec-table"><thead><tr><th>Fecha</th><th>Tipo o corte</th><th>Concepto o salida</th><th>Medida</th><th>Origen</th></tr></thead>
-                <tbody>@forelse($detailRows as $row)
-                    <tr><td>{{ $row->date }}</td><td>{{ $stateNames[$row->type] ?? str_replace('_', ' ', $row->type ?? '—') }}</td>
-                        <td>{{ $row->concept ?? '—' }}</td><td>{{ $row->measure ?? '—' }}</td>
-                        <td>@if(isset($row->href))<a href="{{ $row->href }}">{{ $row->reference ?? 'Consultar' }}</a>@else{{ $row->reference ?? '—' }}@endif</td></tr>
-                @empty<tr><td colspan="5">Sin registros disponibles con estos filtros.</td></tr>@endforelse</tbody>
-            </table></div>
+            @if($cutoffDetail)
+                <p class="exec-sub">Manifiestos vigentes por fecha planificada. Se usa la evidencia hasta fin del período o hasta ahora si sigue abierto. Horas de Madrid. El expediente muestra el estado actual.</p>
+            @endif
+            <div class="exec-scroll" role="region" aria-label="{{ $detailTitle }}" tabindex="0">
+                <table class="exec-table {{ $cutoffDetail ? 'exec-cutoff-table' : '' }}" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col">{{ $cutoffDetail ? 'Día planificado' : 'Fecha' }}</th>
+                            <th scope="col">{{ $cutoffDetail ? 'Hora límite' : 'Tipo' }}</th>
+                            <th scope="col">{{ $cutoffDetail ? 'Salida acreditada' : 'Concepto' }}</th>
+                            <th scope="col">{{ $cutoffDetail ? 'Estado al corte' : 'Medida' }}</th>
+                            <th scope="col">Origen</th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        @forelse($detailRows as $row)
+                            <tr role="row">
+                                <td role="cell">
+                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Día planificado</small>@endif
+                                    {{ $row->date }}
+                                </td>
+                                <td role="cell">
+                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Hora límite</small>@endif
+                                    {{ $stateNames[$row->type] ?? str_replace('_', ' ', $row->type ?? '—') }}
+                                </td>
+                                <td role="cell">
+                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Salida acreditada</small>@endif
+                                    <span>{{ $row->concept ?? '—' }}</span>
+                                </td>
+                                <td role="cell">
+                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Estado al corte</small>@endif
+                                    <span>{{ $row->measure ?? '—' }}</span>
+                                </td>
+                                <td role="cell">
+                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Origen</small>@endif
+                                    @if(isset($row->href))
+                                        <a href="{{ $row->href }}">{{ in_array($detail, ['cutoffs', 'delivery_incidents'], true) ? 'Manifiesto '.$row->reference : ($row->reference ?? 'Consultar') }}</a>
+                                    @else
+                                        {{ $row->reference ?? '—' }}
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr role="row"><td role="cell" colspan="5">Sin registros disponibles con estos filtros.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </section>
     @endif
 </div>

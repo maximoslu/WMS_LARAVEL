@@ -163,8 +163,13 @@ final class ExecutiveDashboardController extends Controller
                 ->get(['m.effective_at as date', 'm.movement_type as type', 'm.sku as concept', 'm.units_delta as measure', 'm.id as reference']),
             'tasks' => $this->ops->closedTasks($scope)->orderByDesc('t.closed_at')->limit(40)
                 ->get(['t.closed_at as date', 't.kind as type', 't.source_type as concept', 't.version as measure', 't.id as reference']),
-            'cutoffs' => $this->ops->scheduledShipments($scope)->orderByDesc('m.departure_date')->limit(40)
-                ->get(['m.departure_date as date', 'm.cutoff_at as type', 'd.sent_at as concept', 'd.status as measure', 'm.id as reference']),
+            'cutoffs' => $this->ops->shipmentOutcomes($scope)->orderByDesc('m.departure_date')->orderByDesc('d.id')->limit(40)->get()
+                ->each(function ($row): void {
+                    $row->date = CarbonImmutable::parse($row->date, ExecutiveScope::TIMEZONE)->format('d/m/Y');
+                    $row->type = $this->madridTime($row->type);
+                    $row->concept = $this->madridTime($row->concept);
+                    $row->measure = ExecutiveOperations::SHIPMENT_OUTCOMES[$row->outcome];
+                }),
             'task_incidents' => $this->ops->taskIncidents($scope)->orderByDesc('e.created_at')->limit(40)
                 ->get(['e.created_at as date', 'e.action as type', 't.kind as concept', 't.status as measure', 't.id as reference']),
             'delivery_incidents' => $this->ops->deliveryIncidents($scope)->orderByDesc('e.created_at')->limit(40)
@@ -221,5 +226,11 @@ final class ExecutiveDashboardController extends Controller
                 'href' => route('stock.index', ['client_id' => $scope->clientId, 'location_id' => $location->id]),
             ],
         );
+    }
+
+    private function madridTime(?string $timestamp): ?string
+    {
+        return $timestamp === null ? null : CarbonImmutable::parse($timestamp, 'UTC')
+            ->setTimezone(ExecutiveScope::TIMEZONE)->format('d/m/Y H:i');
     }
 }

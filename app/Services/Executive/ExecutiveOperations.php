@@ -13,6 +13,14 @@ use Illuminate\Support\Facades\DB;
 
 final class ExecutiveOperations
 {
+    public const SHIPMENT_OUTCOMES = [
+        'on_time' => 'En plazo',
+        'late' => 'Fuera de plazo',
+        'overdue' => 'Corte vencido sin salida',
+        'pending' => 'Pendiente',
+        'missing_cutoff' => 'Sin hora de corte',
+    ];
+
     public function report(ExecutiveScope $scope): array
     {
         $ledger = $this->movements($scope);
@@ -66,15 +74,20 @@ final class ExecutiveOperations
         );
     }
 
-    public function scheduledShipments(ExecutiveScope $scope): Builder
+    public function shipmentOutcomes(ExecutiveScope $scope): Builder
     {
-        return $scope->dates(
-            $scope->operation(DB::table('dispatch_manifests as m')->join('dispatch_manifest_shipments as s', 's.dispatch_manifest_id', '=', 'm.id')
-                ->join('goods_dispatches as d', fn ($join) => $join->on('d.id', '=', 's.goods_dispatch_id')->on('d.client_id', '=', 'm.client_id'))
-                ->where('d.status', '<>', GoodsDispatch::STATUS_CANCELLED),
-                'm.client_id', 'm.warehouse_id'),
-            'm.departure_date',
-        );
+        $observedUntil = CarbonImmutable::now('UTC')->startOfSecond()->addSecond()->min($scope->until->utc())->toDateTimeString();
+
+        return $scope->dates($this->manifestShipments($scope)->where('d.status', '<>', GoodsDispatch::STATUS_CANCELLED), 'm.departure_date')
+            ->select(['m.id as reference', 'm.departure_date as date', 'm.cutoff_at as type'])
+            ->selectRaw("CASE WHEN d.sent_at < ? THEN d.sent_at END as concept,
+                CASE
+                    WHEN m.cutoff_at IS NULL THEN 'missing_cutoff'
+                    WHEN d.sent_at < ? AND d.sent_at <= m.cutoff_at THEN 'on_time'
+                    WHEN d.sent_at < ? THEN 'late'
+                    WHEN m.cutoff_at < ? THEN 'overdue'
+                    ELSE 'pending'
+                END as outcome", array_fill(0, 4, $observedUntil));
     }
 
     public function taskIncidents(ExecutiveScope $scope): Builder
@@ -89,10 +102,16 @@ final class ExecutiveOperations
     public function deliveryIncidents(ExecutiveScope $scope): Builder
     {
         return $scope->timestamps(
-            $scope->operation(DB::table('dispatch_delivery_incidents as e')->join('dispatch_manifest_shipments as s', 's.id', '=', 'e.dispatch_manifest_shipment_id')
-                ->join('dispatch_manifests as m', 'm.id', '=', 's.dispatch_manifest_id'), 'm.client_id', 'm.warehouse_id'),
+            $this->manifestShipments($scope)->join('dispatch_delivery_incidents as e', 'e.dispatch_manifest_shipment_id', '=', 's.id'),
             'e.created_at',
         );
+    }
+
+    private function manifestShipments(ExecutiveScope $scope): Builder
+    {
+        return $scope->operation(DB::table('dispatch_manifests as m')->join('dispatch_manifest_shipments as s', 's.dispatch_manifest_id', '=', 'm.id')
+            ->join('goods_dispatches as d', fn ($join) => $join->on('d.id', '=', 's.goods_dispatch_id')->on('d.client_id', '=', 'm.client_id')),
+            'm.client_id', 'm.warehouse_id');
     }
 
     public function movementTotals(ExecutiveScope $scope): array
@@ -131,11 +150,11 @@ final class ExecutiveOperations
 
     private function shipments(ExecutiveScope $scope): array
     {
-        $now = now()->utc()->toDateTimeString();
-        $stats = $this->scheduledShipments($scope)->selectRaw('COUNT(*) as scheduled,
-            SUM(CASE WHEN d.sent_at IS NOT NULL AND m.cutoff_at IS NOT NULL THEN 1 ELSE 0 END) as measured,
-            SUM(CASE WHEN d.sent_at <= m.cutoff_at THEN 1 ELSE 0 END) as on_time,
-            SUM(CASE WHEN d.sent_at IS NULL AND m.cutoff_at < ? THEN 1 ELSE 0 END) as overdue', [$now])->first();
+        $stats = DB::query()->fromSub($this->shipmentOutcomes($scope), 'shipments')
+            ->selectRaw("COUNT(*) as scheduled,
+                SUM(CASE WHEN outcome IN ('on_time', 'late') THEN 1 ELSE 0 END) as measured,
+                SUM(CASE WHEN outcome = 'on_time' THEN 1 ELSE 0 END) as on_time,
+                SUM(CASE WHEN outcome = 'overdue' THEN 1 ELSE 0 END) as overdue")->first();
 
         return array_map('intval', (array) $stats);
     }

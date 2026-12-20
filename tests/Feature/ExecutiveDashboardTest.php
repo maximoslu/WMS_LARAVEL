@@ -30,6 +30,7 @@ final class ExecutiveDashboardTest extends TestCase
     public function test_operations_use_madrid_dates_and_distinguish_reversed_stock_from_document_counts(): void
     {
         $this->withoutVite();
+        $this->travelTo(now('Europe/Madrid')->setDate(2026, 12, 2)->setTime(8, 0));
         $this->seed(RoleSeeder::class);
         $admin = $this->actor(Role::ADMINISTRACION);
         $client = Client::factory()->create(['name' => 'Norte 3PL · Ensayo']);
@@ -97,7 +98,13 @@ final class ExecutiveDashboardTest extends TestCase
         $this->assertSame(25, $locations->viewData('data')['occupancy']['units']);
         $this->assertSame(25, $locations->viewData('detailRows')->sole()->measure);
         $this->get(route('executive.index', $filters + ['item_id' => $item->id, 'lead_days' => 5]))
-            ->assertOk()->assertSee('Confianza Insuficiente')->assertSee('Capital propio de MAXIMO');
+            ->assertOk()->assertSee('Confianza Insuficiente')->assertSee('Capital propio de MAXIMO')
+            ->assertSee('Consulta a fecha de hoy')->assertDontSee('Consumo medio a 7, 30 y 90 días')
+            ->assertSee(route('capacity-planning.index'));
+        $this->movement($client, $first, InventoryMovement::DISPATCH, -90, '2026-11-14 08:00:00', $dispatch, 28, itemId: $item->id);
+        $this->get(route('executive.index', $filters + ['item_id' => $item->id, 'lead_days' => 5]))
+            ->assertOk()->assertSee('Consumo medio a 7, 30 y 90 días')->assertSee('7 días · 0,0')
+            ->assertSee('30 días · Histórico insuficiente')->assertSee('90 días · Histórico insuficiente');
     }
 
     public function test_finance_keeps_stages_distinct_and_permissions_apply_to_dashboard_detail_and_csv(): void
@@ -144,17 +151,89 @@ final class ExecutiveDashboardTest extends TestCase
         $this->actingAs($this->actor(Role::CLIENTE, $client))->get(route('executive.export', $filter))->assertForbidden();
     }
 
+    public function test_cutoff_indicators_and_detail_exclude_evidence_after_the_selected_madrid_period(): void
+    {
+        $this->withoutVite();
+        $this->travelTo(now('Europe/Madrid')->setDate(2026, 12, 4)->setTime(8, 0));
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $admin = $this->actor(Role::ADMINISTRACION, $client);
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $manifest = $this->manifest($client, $warehouse, $admin, '2026-11-30', '2026-11-30 20:00:00');
+        foreach (['2026-11-30 19:59:59', '2026-11-30 21:00:00', '2026-11-30 23:00:00'] as $timestamp) {
+            $dispatch = GoodsDispatch::factory()->for($client)->create(['status' => GoodsDispatch::STATUS_SENT, 'sent_at' => $timestamp]);
+            $manifest->shipments()->create(['goods_dispatch_id' => $dispatch->id, 'assigned_by' => $admin->id, 'previous_transport' => []]);
+        }
+        $future = $this->manifest($client, $warehouse, $admin, '2026-12-04', '2026-12-04 15:00:00');
+        $dispatch = GoodsDispatch::factory()->for($client)->create(['status' => GoodsDispatch::STATUS_SENT, 'sent_at' => '2026-12-04 14:00:00']);
+        $future->shipments()->create(['goods_dispatch_id' => $dispatch->id, 'assigned_by' => $admin->id, 'previous_transport' => []]);
+
+        $filters = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'from' => '2026-11', 'to' => '2026-11'];
+        $november = $this->actingAs($admin)->get(route('executive.index', $filters + ['detail' => 'cutoffs']))->assertOk();
+        $this->assertSame(['scheduled' => 3, 'measured' => 2, 'on_time' => 1, 'overdue' => 1], $november->viewData('data')['shipments']);
+        $this->assertCount(3, $november->viewData('detailRows'));
+        $unobserved = $november->viewData('detailRows')->firstWhere('measure', 'Corte vencido sin salida');
+        $this->assertNotNull($unobserved);
+        $this->assertNull($unobserved->concept);
+        $november->assertDontSee('2026-11-30 23:00:00')->assertSee('50,0 %');
+        $csv = $this->get(route('executive.export', $filters))->assertOk()->streamedContent();
+        $this->assertStringContainsString('"Expediciones en plazo";1;"Denominador acreditado";2', $csv);
+
+        $december = $this->get(route('executive.index', array_replace($filters, ['from' => '2026-12', 'to' => '2026-12', 'detail' => 'cutoffs'])))->assertOk();
+        $this->assertSame(['scheduled' => 1, 'measured' => 0, 'on_time' => 0, 'overdue' => 0], $december->viewData('data')['shipments']);
+        $this->assertSame('Pendiente', $december->viewData('detailRows')->sole()->measure);
+        $this->assertNull($december->viewData('detailRows')->sole()->concept);
+    }
+
+    public function test_delivery_incidents_count_only_shipments_for_the_same_client_and_selected_warehouse(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $other = Client::factory()->create();
+        $admin = $this->actor(Role::ADMINISTRACION, $client);
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $otherWarehouse = Warehouse::factory()->for($client)->create();
+        $selected = $this->manifest($client, $warehouse, $admin, '2026-11-18', '2026-11-18 17:00:00');
+        $outside = $this->manifest($client, $otherWarehouse, $admin, '2026-11-18', '2026-11-18 17:00:00');
+
+        foreach ([[$selected, $client], [$selected, $other], [$outside, $client]] as [$manifest, $owner]) {
+            $dispatch = GoodsDispatch::factory()->for($owner)->create();
+            $shipment = $manifest->shipments()->create(['goods_dispatch_id' => $dispatch->id, 'assigned_by' => $admin->id, 'previous_transport' => []]);
+            $shipment->incidents()->make([
+                'reported_by' => $admin->id, 'operation_key' => (string) Str::uuid(), 'category' => 'delay', 'details' => 'Ensayo',
+            ])->forceFill(['created_at' => '2026-11-18 18:00:00'])->save();
+        }
+        $filters = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'from' => '2026-11', 'to' => '2026-11', 'detail' => 'delivery_incidents'];
+        $report = $this->actingAs($admin)->get(route('executive.index', $filters))->assertOk();
+        $this->assertSame(1, $report->viewData('data')['incidents']['delivery']);
+        $this->assertSame($selected->id, $report->viewData('detailRows')->sole()->reference);
+    }
+
+    private function manifest(Client $client, Warehouse $warehouse, User $admin, string $date, string $cutoff): DispatchManifest
+    {
+        $service = DispatchTransportService::query()->create([
+            'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'mode' => 'own', 'service' => 'Ruta ficticia',
+            'zone' => 'Norte', 'timezone' => 'Europe/Madrid', 'cutoff_time' => '16:00', 'working_days' => [1, 2, 3], 'holidays' => [],
+        ]);
+
+        return DispatchManifest::query()->create([
+            'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'transport_service_id' => $service->id,
+            'departure_date' => $date, 'cutoff_at' => $cutoff, 'vehicle_type' => 'rigid', 'vehicle_plate' => 'LAB-OM017', 'created_by' => $admin->id,
+        ]);
+    }
+
     private function actor(string $role, ?Client $client = null): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create(['client_id' => $client?->id]);
     }
 
-    private function movement(Client $client, Warehouse $warehouse, string $kind, int $units, string $date, ?string $source, ?int $sourceId, ?int $reverse = null): int
+    private function movement(Client $client, Warehouse $warehouse, string $kind, int $units, string $date, ?string $source, ?int $sourceId, ?int $reverse = null, ?int $itemId = null): int
     {
         return DB::table('inventory_movements')->insertGetId([
             'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'uuid' => (string) Str::uuid(),
             'correlation_id' => (string) Str::uuid(), 'idempotency_key' => (string) Str::uuid(),
-            'movement_type' => $kind, 'source_type' => $source, 'source_id' => $sourceId, 'units_delta' => $units,
+            'movement_type' => $kind, 'source_type' => $source, 'source_id' => $sourceId, 'units_delta' => $units, 'item_id' => $itemId,
             'effective_at' => $date, 'recorded_at' => $date, 'reversal_of_id' => $reverse,
         ]);
     }
