@@ -18,10 +18,23 @@ DEC-003. Usa sólo laboratorio con datos ficticios. El maestro conserva la integ
 
 ## 20/12/2026 13:01 Madrid · Foco de la candidata
 
-Expediciones permite buscar por código de salida o pedido en el par cliente/nave seleccionado. Muestra las tandas por separado, identifica la modalidad y conserva el progreso acreditado del manifiesto. Una recogida clásica se muestra como expedida si el libro acredita la nave de origen de toda su salida vigente. Un origen ausente o mezclado queda fuera. La rectificación de un movimiento elimina esa evidencia del origen, sin alterar la conciliación histórica.
+Expediciones permite buscar por código de salida o pedido en el par cliente/nave seleccionado. Muestra las tandas por separado, identifica la modalidad y conserva el progreso acreditado del manifiesto. Una recogida clásica se muestra como expedida si el libro acredita la nave de origen de toda su salida vigente. Un origen ausente o mezclado queda fuera. La búsqueda excluye los movimientos revertidos de la comprobación de origen.
 
 El albarán y el DECA se sirven con control de cliente y nave mediante los generadores nativos. El documento DECA requiere Administración y la relación ya persistida en el albarán. La búsqueda y las descargas conservan saldos, reservas y movimientos. El flujo y el historial de asignación, carga y entrega son los existentes.
 
 Código en controlador de manifiestos, consulta de Transporte, tres cambios de presentación en Expediciones más una vista de enlaces, bloque de rutas de Expediciones y pruebas de manifiestos. Sin migraciones. SQLite y MySQL aislado 8.4.13, 57 pruebas y 907 aserciones por motor. Vite 89, Pint y diff conformes. La prueba comprobó las etapas, recogida clásica, origen mixto y rectificado, PDFs, alcance y un único descuento. Pendientes suite general y capturas Chrome reales en 19537.
 
 Primera acción de retomada, terminar la comprobación Chrome del código `SOL-000001` en la demostración y cotejar la suite SQLite general. Integrar exclusivamente esta rama tras confirmar esos resultados.
+
+## 20/12/2026 13:06 Madrid · Chrome y comprobación del vínculo DECA
+
+La comprobación del documento exige que su instantánea inmutable identifique el mismo cliente, el mismo código de salida y emisión desde el circuito de albarán. La nave se verifica mediante el manifiesto o los movimientos de salida vigentes. Si falta evidencia, Transporte informa «Vínculo DECA sin acreditar». La descarga DECA devuelve 404, el albarán conserva sus datos con el QR incoherente omitido y la FK permanece intacta. Las rutas clásicas y el DECA independiente conservan su circuito.
+
+La prueba final de manifiestos pasó 8 casos y 241 aserciones tanto en SQLite como en MySQL 8.4.13. Comprueba también PDF válido, documento incoherente y conservación del libro. La emisión y lectura de DECA fuera de Transporte conservan los resultados del foco de 57 casos, más las aserciones finales específicas del vínculo.
+
+Chrome 159 a 1.440 × 1.030 y 390 × 844. La búsqueda por teclado de `SOL-000001` recuperó `SAL-000001` expedido con 20 unidades y recogida por el cliente, y `SAL-000002` preparado con 10. El PDF de la primera salida respondió HTTP 200 y cabecera PDF válida. La segunda mostró disponibilidad tras expedir. El móvil mide 390 px de contenido y el título queda a 144 px, por debajo del encabezado que termina a 128 px. Los datos son ficticios.
+
+- [Captura de escritorio](evidencias/aceleracion-transporte/buscador-escritorio.jpg).
+- [Captura móvil](evidencias/aceleracion-transporte/buscador-movil.jpg).
+
+Vite 89, Pint y diff conformes. La suite general SQLite sigue en curso. Candidata limitada a laboratorio y a localización de los documentos con origen trazado. Los albaranes históricos que carecen de evidencia de su nave siguen disponibles por su circuito clásico. Faltan homologación y aceptación física si se aprueba una fase posterior.

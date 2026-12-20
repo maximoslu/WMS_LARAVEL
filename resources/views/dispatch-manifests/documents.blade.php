@@ -1,5 +1,5 @@
 <section class="manifest-card" aria-labelledby="transport-documents-title">
-    <h2 id="transport-documents-title">Buscar albaranes de salida</h2>
+    <h2 id="transport-documents-title" class="manifest-documents-title">Buscar albaranes de salida</h2>
     <form class="manifest-filters" method="GET" action="{{ route('dispatch-manifests.index') }}#transport-documents-title">
         <input type="hidden" name="scope" value="{{ $scope['key'] }}">
         @if ($load !== null)
@@ -18,7 +18,7 @@
             <p class="manifest-muted">No se han encontrado albaranes para esta referencia en el cliente y la nave seleccionados.</p>
         @else
             <div class="manifest-table-wrap" role="region" aria-label="Albaranes encontrados" tabindex="0">
-                <table class="manifest-table">
+                <table class="manifest-table manifest-documents-table">
                     <thead><tr><th scope="col">Salida y pedido</th><th scope="col">Estado</th><th scope="col">Unidades</th><th scope="col">Documentos</th></tr></thead>
                     <tbody>
                         @foreach ($documents as $dispatch)
@@ -28,9 +28,13 @@
                             @endphp
                             <tr>
                                 <td>
-                                    <a href="{{ route('dispatches.show', $dispatch) }}">{{ $dispatch->dispatchNumber() }}</a>
+                                    @if ($dispatch->decaDocument === null || \App\Services\GoodsDispatches\TransportDispatchLookup::linkedDeca($dispatch) !== null)
+                                        <a class="manifest-document-reference" href="{{ route('dispatches.show', $dispatch) }}">{{ $dispatch->dispatchNumber() }}</a>
+                                    @else
+                                        <strong>{{ $dispatch->dispatchNumber() }}</strong>
+                                    @endif
                                     @if ($dispatch->merchandiseRequest)
-                                        <small><a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}">{{ $dispatch->merchandiseRequest->referenceCode() }}</a> · {{ $dispatch->shipmentLabel() }}</small>
+                                        <small><a class="manifest-document-reference" href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}">{{ $dispatch->merchandiseRequest->referenceCode() }}</a> · {{ $dispatch->shipmentLabel() }}</small>
                                     @endif
                                 </td>
                                 <td>

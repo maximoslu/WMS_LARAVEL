@@ -2,6 +2,7 @@
 
 namespace App\Services\GoodsDispatches;
 
+use App\Models\DecaDocument;
 use App\Models\GoodsDispatch;
 use App\Models\InventoryMovement;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,6 +62,18 @@ final class TransportDispatchLookup
         return $this->transported($clientId, $warehouseId)
             ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
             ->findOrFail($dispatchId);
+    }
+
+    public static function linkedDeca(GoodsDispatch $dispatch): ?DecaDocument
+    {
+        $document = $dispatch->decaDocument;
+        $snapshot = $document?->snapshot;
+
+        return ($snapshot['access_channel'] ?? null) === 'goods_dispatch'
+            && (int) ($snapshot['client_id'] ?? 0) === (int) $dispatch->client_id
+            && ($snapshot['dispatch_number'] ?? null) === $dispatch->dispatchNumber()
+            ? $document
+            : null;
     }
 
     private function transported(int $clientId, int $warehouseId): Builder

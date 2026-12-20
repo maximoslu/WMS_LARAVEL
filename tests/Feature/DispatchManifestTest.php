@@ -117,6 +117,28 @@ final class DispatchManifestTest extends TestCase
         $this->get(route('dispatch-manifests.show', $manifest))->assertOk()->assertSee('Entregado')->assertSee('Almacén receptor');
         $this->assertSame(20, $batch->fresh()->quantity_units);
         $this->assertSame(1, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
+
+        $unrelated = $deca->replicate()->fill([
+            'number' => 'DECA-LAB-AJENO',
+            'public_token' => Str::random(64),
+            'submission_key' => (string) Str::uuid(),
+            'snapshot' => [...$deca->snapshot, 'client_id' => Client::factory()->create()->id, 'dispatch_number' => 'LAB-AJENO'],
+        ]);
+        $unrelated->save();
+        $record->update(['deca_document_id' => $unrelated->id]);
+        $this->get(route('dispatch-manifests.index', ['referencia' => $record->dispatchNumber()]))
+            ->assertOk()->assertSee('Vínculo DECA sin acreditar')->assertDontSee('DECA PDF')->assertDontSee('DECA-LAB-AJENO');
+        $this->get(route('dispatch-manifests.documents.deca', [$this->client->id, $this->warehouse->id, $record->id]))
+            ->assertNotFound();
+        $rendered = false;
+        view()->composer('dispatches.delivery-note-pdf', function ($view) use (&$rendered): void {
+            $rendered = true;
+            $this->assertNull($view->getData()['dispatch']->decaDocument);
+        });
+        $this->get(route('dispatch-manifests.documents.delivery-note', [$this->client->id, $this->warehouse->id, $record->id]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertTrue($rendered);
+        $this->assertSame($unrelated->id, $record->fresh()->deca_document_id);
     }
 
     public function test_partial_load_keeps_the_remainder_and_rejects_another_vehicle_and_warehouse(): void

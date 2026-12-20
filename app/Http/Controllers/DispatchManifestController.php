@@ -138,6 +138,7 @@ final class DispatchManifestController extends Controller
     {
         $this->authorizeScope($request, $manifest->client_id, $manifest->warehouse_id);
         $manifest->load([
+            'shipments' => fn ($shipment) => $shipment->whereHas('dispatch', fn ($dispatch) => $dispatch->where('client_id', $manifest->client_id)),
             'transportService.warehouse', 'shipments.manifest', 'shipments.units', 'shipments.dispatch.decaDocument',
             'shipments.dispatch.lines.allocations', 'shipments.carrier', 'shipments.incidents',
         ]);
@@ -264,6 +265,8 @@ final class DispatchManifestController extends Controller
     ) {
         $this->authorizeScope($request, $client, $warehouse);
         $record = $this->dispatches->issued($client, $warehouse, $dispatch);
+        abort_if($record->merchandise_request_id !== null && ! $record->merchandiseRequest()->where('client_id', $client)->exists(), 404);
+        $record->setRelation('decaDocument', TransportDispatchLookup::linkedDeca($record));
 
         return $dispatchController->deliveryNotePdf($request, $record, $workflow, $audit);
     }
@@ -276,7 +279,8 @@ final class DispatchManifestController extends Controller
         DecaController $decaController,
     ) {
         $this->authorizeScope($request, $client, $warehouse);
-        $document = $this->dispatches->issued($client, $warehouse, $dispatch)->decaDocument;
+        $record = $this->dispatches->issued($client, $warehouse, $dispatch);
+        $document = TransportDispatchLookup::linkedDeca($record);
         abort_if($document === null, 404);
 
         return $decaController->download($document);
