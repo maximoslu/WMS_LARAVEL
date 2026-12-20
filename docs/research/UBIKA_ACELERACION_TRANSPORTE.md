@@ -15,3 +15,13 @@ DEC-001. Identifica TRABAJO desde el Git común `C:/DEV/WMS_LARAVEL_PORTATIL/.gi
 DEC-002. Lee este último control y actualiza expediente con avance, validaciones y bloqueos en la misma rama. Recupera `codex/ubika-aceleracion-transporte`. Verifica primero el caso de varias salidas de un pedido y de recogida clásica con origen trazado.
 
 DEC-003. Usa sólo laboratorio con datos ficticios. El maestro conserva la integración y cualquier decisión de producción.
+
+## 20/12/2026 13:01 Madrid · Foco de la candidata
+
+Expediciones permite buscar por código de salida o pedido en el par cliente/nave seleccionado. Muestra las tandas por separado, identifica la modalidad y conserva el progreso acreditado del manifiesto. Una recogida clásica se muestra como expedida si el libro acredita la nave de origen de toda su salida vigente. Un origen ausente o mezclado queda fuera. La rectificación de un movimiento elimina esa evidencia del origen, sin alterar la conciliación histórica.
+
+El albarán y el DECA se sirven con control de cliente y nave mediante los generadores nativos. El documento DECA requiere Administración y la relación ya persistida en el albarán. La búsqueda y las descargas conservan saldos, reservas y movimientos. El flujo y el historial de asignación, carga y entrega son los existentes.
+
+Código en controlador de manifiestos, consulta de Transporte, tres cambios de presentación en Expediciones más una vista de enlaces, bloque de rutas de Expediciones y pruebas de manifiestos. Sin migraciones. SQLite y MySQL aislado 8.4.13, 57 pruebas y 907 aserciones por motor. Vite 89, Pint y diff conformes. La prueba comprobó las etapas, recogida clásica, origen mixto y rectificado, PDFs, alcance y un único descuento. Pendientes suite general y capturas Chrome reales en 19537.
+
+Primera acción de retomada, terminar la comprobación Chrome del código `SOL-000001` en la demostración y cotejar la suite SQLite general. Integrar exclusivamente esta rama tras confirmar esos resultados.

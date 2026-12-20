@@ -79,13 +79,10 @@
                         <tr>
                             <td>
                                 <a href="{{ route('dispatches.show', $dispatch) }}">{{ $dispatch->dispatchNumber() }}</a>
-                                @if ($dispatch->sent_at)
-                                    <small><a href="{{ route('dispatches.delivery-note', $dispatch) }}">Albarán PDF</a>
-                                        @if ($dispatch->decaDocument && $manage)
-                                            · <a href="{{ route('deca.show', $dispatch->decaDocument) }}">DECA</a>
-                                        @endif
-                                    </small>
-                                @endif
+                                @include('dispatch-manifests.document-links', [
+                                    'clientId' => $manifest->client_id, 'warehouseId' => $manifest->warehouse_id,
+                                    'issued' => in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true),
+                                ])
                                 @if ($manage && $simulationEnabled && ! in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_DRAFT, \App\Models\GoodsDispatch::STATUS_CANCELLED], true))
                                     <small><a href="{{ route('dispatch-manifests.simulation', [$manifest, $dispatch]) }}">Ver simulación</a></small>
                                 @endif

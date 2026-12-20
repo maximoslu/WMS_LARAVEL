@@ -108,7 +108,9 @@ final class DispatchManifestTest extends TestCase
         $this->assertSame('LAB-A1', $deca->snapshot['tractor_plate']);
         $this->assertSame('2026-12-28', $deca->snapshot['transport_date']);
         $this->get(route('dispatch-manifests.show', $manifest))->assertOk()->assertSee('Expedido')->assertSee('Albarán PDF')
-            ->assertSee(route('deca.show', $deca));
+            ->assertSee(route('dispatch-manifests.documents.deca', [$this->client->id, $this->warehouse->id, $record->id]));
+        $this->get(route('dispatch-manifests.documents.deca', [$this->client->id, $this->warehouse->id, $record->id]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
         $deliver = route('dispatch-manifests.deliver', [$manifest, $record]);
         $this->post($deliver, ['delivered_to' => 'Almacén receptor'])->assertRedirect()->assertSessionHasNoErrors();
         $this->post($deliver, ['delivered_to' => 'Almacén receptor'])->assertRedirect()->assertSessionHasNoErrors();
@@ -257,9 +259,104 @@ final class DispatchManifestTest extends TestCase
                 && $stats['delayed_count'] === 1 && $stats['risk_count'] === 1);
     }
 
-    private function linkOrder(GoodsDispatch $dispatch, int $requested): MerchandiseRequest
+    public function test_lookup_finds_separate_loads_for_the_same_order_without_changing_stock(): void
     {
-        $order = MerchandiseRequest::factory()->for($this->client)->create(['status' => MerchandiseRequest::STATUS_PREPARING]);
+        [$first, $firstBatch, $codes] = $this->prepared(1);
+        [$second, $secondBatch] = $this->prepared(1);
+        $order = $this->linkOrder($first, 20);
+        $this->linkOrder($second, 10, $order, 2);
+        $manifest = $this->manifest('LAB-TANDAS');
+        $this->assign($manifest, $first);
+        $route = route('dispatch-manifests.index', ['referencia' => mb_strtolower($order->referenceCode())]);
+        $this->get($route)->assertOk()
+            ->assertViewHas('documents', fn ($list) => $list->pluck('id')->all() === [$first->id, $second->id])
+            ->assertSee('Carga 1')->assertSee('Carga 2')->assertSee('Albarán disponible al expedir')
+            ->assertSee(route('dispatches.requests.show', $order))->assertSee(route('dispatch-manifests.show', $manifest));
+        $this->get(route('dispatch-manifests.documents.delivery-note', [$this->client->id, $this->warehouse->id, $first->id]))
+            ->assertNotFound();
+
+        $this->loginPda();
+        $this->post(route('pda.dispatch-loading.scan', $manifest), ['code' => $codes[0]])->assertRedirect();
+        $this->post(route('pda.dispatch-loading.sign', $manifest), ['signed_name' => 'Firma ficticia', 'attestation' => '1'])->assertRedirect();
+        $this->actingAs($this->admin)->get($route)->assertOk()->assertSee('Cargado');
+        $this->post(route('dispatch-manifests.depart', [$manifest, $first]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($route)->assertOk()->assertSee('Expedido')->assertSee('Preparado')
+            ->assertViewHas('documents', fn ($list) => $list->pluck('id')->all() === [$first->id, $second->id]);
+        $this->get(route('dispatch-manifests.documents.delivery-note', [$this->client->id, $this->warehouse->id, $first->id]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->post(route('dispatch-manifests.deliver', [$manifest, $first]), ['delivered_to' => 'Receptor de laboratorio'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($route)->assertOk()->assertSee('Entregado')->assertSee('Preparado');
+        $this->assertSame(20, $firstBatch->fresh()->quantity_units);
+        $this->assertSame(30, $secondBatch->fresh()->quantity_units);
+        $this->assertSame(1, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
+    }
+
+    public function test_lookup_recovers_a_classic_customer_pickup_only_in_its_documented_scope(): void
+    {
+        [$dispatch, $batch] = $this->prepared(1);
+        $dispatch->update(['transport_mode' => 'client', 'vehicle_type' => 'rigid', 'camion_propio' => false, 'transport_data' => [
+            'tractor_plate' => 'LAB-R1', 'carrier_name' => 'Recogida ficticia', 'carrier_tax_id' => 'LAB-FISCAL',
+        ]]);
+        $this->actingAs($this->operator)->patch(route('dispatches.update-status', $dispatch), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $foreignWarehouse = Warehouse::factory()->for($this->client)->create();
+        OperationalTaskScope::query()->create([
+            'user_id' => $this->operator->id, 'client_id' => $this->client->id, 'warehouse_id' => $foreignWarehouse->id, 'enabled' => true,
+        ]);
+        $scope = $this->client->id.'-'.$this->warehouse->id;
+        $foreignScope = $this->client->id.'-'.$foreignWarehouse->id;
+        $this->get(route('dispatch-manifests.index', ['scope' => $scope, 'referencia' => $dispatch->dispatchNumber()]))
+            ->assertOk()->assertSee('Transporte del cliente')->assertSee('Expedido')->assertSee('Albarán PDF')
+            ->assertDontSee('DECA PDF')->assertDontSee('Entregado')
+            ->assertViewHas('documents', fn ($list) => $list->count() === 1 && $list->first()->id === $dispatch->id);
+        $this->get(route('dispatch-manifests.index', ['scope' => $foreignScope, 'referencia' => $dispatch->dispatchNumber()]))
+            ->assertOk()->assertViewHas('documents', fn ($list) => $list->isEmpty());
+        $this->get(route('dispatch-manifests.documents.delivery-note', [$this->client->id, $foreignWarehouse->id, $dispatch->id]))
+            ->assertNotFound();
+        $this->get(route('dispatch-manifests.documents.delivery-note', [$this->client->id, $this->warehouse->id, $dispatch->id]))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->get(route('dispatch-manifests.documents.deca', [$this->client->id, $this->warehouse->id, $dispatch->id]))
+            ->assertForbidden();
+        $this->actingAs($this->admin)->get(route('dispatch-manifests.documents.deca', [$this->client->id, $this->warehouse->id, $dispatch->id]))
+            ->assertNotFound();
+
+        $foreignClient = Client::factory()->create();
+        $otherWarehouse = Warehouse::factory()->for($foreignClient)->create();
+        $this->get(route('dispatch-manifests.index', ['scope' => $foreignClient->id.'-'.$otherWarehouse->id, 'referencia' => $dispatch->dispatchNumber()]))
+            ->assertNotFound();
+        $this->get(route('dispatch-manifests.documents.delivery-note', [$foreignClient->id, $otherWarehouse->id, $dispatch->id]))
+            ->assertNotFound();
+        $this->assertSame(20, $batch->fresh()->quantity_units);
+        $this->assertSame(1, InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->count());
+        $this->assertDatabaseCount('dispatch_manifest_shipments', 0);
+
+        $movement = InventoryMovement::query()->where('movement_type', InventoryMovement::DISPATCH)->sole();
+        $otherOrigin = $movement->replicate()->fill([
+            'uuid' => (string) Str::uuid(), 'idempotency_key' => 'lab-other-origin',
+            'from_warehouse_id' => $foreignWarehouse->id,
+        ]);
+        $otherOrigin->save();
+        $this->actingAs($this->operator);
+        foreach ([$this->warehouse, $foreignWarehouse] as $warehouse) {
+            $this->get(route('dispatch-manifests.index', [
+                'scope' => $this->client->id.'-'.$warehouse->id, 'referencia' => $dispatch->dispatchNumber(),
+            ]))->assertOk()->assertViewHas('documents', fn ($list) => $list->isEmpty());
+            $this->get(route('dispatch-manifests.documents.delivery-note', [$this->client->id, $warehouse->id, $dispatch->id]))
+                ->assertNotFound();
+        }
+        $otherOrigin->replicate()->fill([
+            'uuid' => (string) Str::uuid(), 'idempotency_key' => 'lab-other-origin-reversal',
+            'movement_type' => InventoryMovement::REVERSAL, 'units_delta' => 10, 'reversal_of_id' => $otherOrigin->id,
+        ])->save();
+        $this->get(route('dispatch-manifests.index', ['scope' => $scope, 'referencia' => $dispatch->dispatchNumber()]))
+            ->assertOk()->assertViewHas('documents', fn ($list) => $list->count() === 1);
+        $this->assertSame(20, $batch->fresh()->quantity_units);
+    }
+
+    private function linkOrder(GoodsDispatch $dispatch, int $requested, ?MerchandiseRequest $order = null, int $sequence = 1): MerchandiseRequest
+    {
+        $order ??= MerchandiseRequest::factory()->for($this->client)->create(['status' => MerchandiseRequest::STATUS_PREPARING]);
         $line = $dispatch->lines()->sole();
         $requestedPallets = intdiv($requested, 10);
         $orderLine = $order->lines()->create([
@@ -267,7 +364,7 @@ final class DispatchManifestTest extends TestCase
             'requested_pallets' => $requestedPallets, 'requested_units' => $requested, 'lot' => $line->lot,
         ]);
         $line->update(['source_request_line_id' => $orderLine->id, 'requested_units' => $requested, 'requested_pallets' => $requestedPallets]);
-        $dispatch->update(['type' => GoodsDispatch::TYPE_REQUEST, 'merchandise_request_id' => $order->id, 'shipment_sequence' => 1]);
+        $dispatch->update(['type' => GoodsDispatch::TYPE_REQUEST, 'merchandise_request_id' => $order->id, 'shipment_sequence' => $sequence]);
 
         return $order;
     }

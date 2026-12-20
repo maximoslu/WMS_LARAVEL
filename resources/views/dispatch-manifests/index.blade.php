@@ -32,6 +32,8 @@
             <button type="submit" class="manifest-button">Consultar</button>
         </form>
 
+        @include('dispatch-manifests.documents')
+
         <div class="manifest-summary">
             <section class="manifest-card"><h2>Salidas en plazo</h2><p class="manifest-number">{{ $cutoffs['on_time'] }} / {{ $cutoffs['total'] }}</p></section>
             <section class="manifest-card"><h2>Expediciones retrasadas</h2><p class="manifest-number">{{ $cutoffs['delayed_count'] }}</p></section>

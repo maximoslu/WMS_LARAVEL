@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Services\GoodsDispatches;
+
+use App\Models\GoodsDispatch;
+use App\Models\InventoryMovement;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+final class TransportDispatchLookup
+{
+    public function pending(int $clientId, int $warehouseId): Builder
+    {
+        $positive = fn (Builder $allocation) => $allocation->where(fn (Builder $quantity) => $quantity
+            ->where('loaded_pallets', '>', 0)->orWhere('loaded_partial_units', '>', 0));
+        $sameOrigin = fn (Builder $stock) => $stock->where('client_id', $clientId)
+            ->whereHas('location', fn (Builder $location) => $location->where('warehouse_id', $warehouseId));
+
+        return GoodsDispatch::query()->where('client_id', $clientId)->where('status', GoodsDispatch::STATUS_PREPARING)
+            ->whereNull('stock_applied_at')->whereNull('deca_document_id')
+            ->whereDoesntHave('manifestShipment')->with('lines.allocations.stockPallet')
+            ->whereDoesntHave('lines', fn (Builder $line) => $line->whereNull('confirmed_at'))
+            ->whereHas('lines.allocations', fn (Builder $allocation) => $positive($allocation)->whereHas('stockPallet', $sameOrigin))
+            ->whereDoesntHave('lines.allocations', fn (Builder $allocation) => $positive($allocation)->whereDoesntHave('stockPallet', $sameOrigin))
+            ->latest('id');
+    }
+
+    public function search(int $clientId, int $warehouseId, string $reference): Builder
+    {
+        $dispatchId = $this->referenceId($reference, 'SAL');
+        $orderId = $this->referenceId($reference, 'SOL');
+        $hasStoredOrderCode = Schema::hasColumn('merchandise_requests', 'request_code');
+
+        return GoodsDispatch::query()
+            ->where('client_id', $clientId)
+            ->where(fn (Builder $match) => $match
+                ->where('dispatch_number', $reference)
+                ->when($dispatchId !== null, fn (Builder $dispatch) => $dispatch->orWhere(
+                    fn (Builder $historic) => $historic->whereKey($dispatchId)->whereNull('dispatch_number')
+                ))
+                ->when($orderId !== null || $hasStoredOrderCode, fn (Builder $dispatch) => $dispatch->orWhereHas(
+                    'merchandiseRequest',
+                    fn (Builder $order) => $order->where('client_id', $clientId)->where(
+                        fn (Builder $code) => $code->when($orderId !== null, fn (Builder $id) => $id->whereKey($orderId))
+                            ->when($hasStoredOrderCode, fn (Builder $stored) => $stored->orWhereRaw('UPPER(request_code) = ?', [$reference]))
+                    )
+                )))
+            ->where(fn (Builder $visible) => $visible
+                ->whereIn('goods_dispatches.id', $this->pending($clientId, $warehouseId)->select('goods_dispatches.id')->reorder())
+                ->orWhereIn('goods_dispatches.id', $this->transported($clientId, $warehouseId)->select('goods_dispatches.id')))
+            ->with([
+                'merchandiseRequest' => fn ($order) => $order->where('client_id', $clientId),
+                'manifestShipment.manifest', 'manifestShipment.units', 'lines.allocations', 'decaDocument',
+            ])
+            ->orderBy('shipment_sequence')->orderBy('id');
+    }
+
+    public function issued(int $clientId, int $warehouseId, int $dispatchId): GoodsDispatch
+    {
+        return $this->transported($clientId, $warehouseId)
+            ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
+            ->findOrFail($dispatchId);
+    }
+
+    private function transported(int $clientId, int $warehouseId): Builder
+    {
+        $dispatches = GoodsDispatch::query()->where('client_id', $clientId);
+        $movement = InventoryMovement::query()->selectRaw('1')
+            ->whereColumn('source_id', 'goods_dispatches.id')->where('source_type', $dispatches->getModel()->getMorphClass())
+            ->where('client_id', $clientId)->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)
+            ->whereNotExists(InventoryMovement::query()->from('inventory_movements as reversal')->selectRaw('1')
+                ->whereColumn('reversal.reversal_of_id', 'inventory_movements.id')->where('reversal.movement_type', InventoryMovement::REVERSAL));
+        $origin = DB::raw('COALESCE(from_warehouse_id, warehouse_id)');
+
+        return $dispatches->where(fn (Builder $visible) => $visible
+            ->whereHas('manifestShipment.manifest', fn (Builder $manifest) => $manifest->where('client_id', $clientId)
+                ->where('warehouse_id', $warehouseId))
+            ->orWhere(fn (Builder $classic) => $classic->whereDoesntHave('manifestShipment')->whereNotNull('stock_applied_at')
+                ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
+                ->whereExists((clone $movement)->where($origin, $warehouseId))
+                ->whereNotExists((clone $movement)->where(fn (Builder $outside) => $outside
+                    ->whereNull($origin)->orWhere($origin, '<>', $warehouseId)))))
+            ->whereNotIn('status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_CANCELLED]);
+    }
+
+    private function referenceId(string $reference, string $prefix): ?int
+    {
+        return preg_match('/^'.$prefix.'-(\d{6,18})$/D', $reference, $match) === 1 ? (int) $match[1] : null;
+    }
+}

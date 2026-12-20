@@ -899,7 +899,11 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
             Route::get('/', [DispatchManifestController::class, 'index'])->name('index');
             Route::get('/{manifest}', [DispatchManifestController::class, 'show'])->whereNumber('manifest')->name('show');
+            Route::get('/documentos/{client}/{warehouse}/{dispatch}/albaran', [DispatchManifestController::class, 'downloadDeliveryNote'])
+                ->whereNumber(['client', 'warehouse', 'dispatch'])->name('documents.delivery-note');
             Route::middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+                Route::get('/documentos/{client}/{warehouse}/{dispatch}/deca', [DispatchManifestController::class, 'downloadDeca'])
+                    ->whereNumber(['client', 'warehouse', 'dispatch'])->name('documents.deca');
                 Route::post('/servicios', [DispatchManifestController::class, 'createService'])->name('services.store');
                 Route::post('/', [DispatchManifestController::class, 'createManifest'])->name('store');
                 Route::post('/{manifest}/salidas', [DispatchManifestController::class, 'assign'])->whereNumber('manifest')->name('assign');
