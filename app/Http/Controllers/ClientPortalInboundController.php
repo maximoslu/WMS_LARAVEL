@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\GoodsReceipt;
 use App\Models\InboundNotice;
 use App\Models\Item;
 use App\Services\GoodsReceipts\InboundNotices;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,17 +17,23 @@ final class ClientPortalInboundController extends Controller
     public function index(Request $request): View
     {
         $clientId = $request->user()->client_id;
+        $recordedReceipts = fn ($receipts) => $receipts->where('client_id', $clientId)
+            ->whereIn('status', [GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED]);
         $notices = InboundNotice::query()
             ->where('client_id', $clientId)
             ->select(['id', 'expected_on'])
             ->with(['lines.item' => fn ($query) => $query->where('client_id', $clientId)->select(['id', 'sku', 'description'])])
             ->withSum('lines', 'expected_units')
-            ->withCount(['receipts as recorded_receipts_count' => fn (Builder $receipts) => $receipts
-                ->where('client_id', $clientId)
-                ->whereIn('status', [GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED])])
+            ->withCount(['receipts as recorded_receipts_count' => $recordedReceipts])
+            ->with(['receipts' => fn ($receipts) => $recordedReceipts($receipts)
+                ->whereNotNull('document_path')->where('document_path', '<>', '')
+                ->select('id', 'inbound_notice_id', 'receipt_number')->orderBy('id')])
             ->latest('id')->paginate(15);
 
-        return view('client.portal.inbound', ['notices' => $notices]);
+        return view('client.portal.inbound', [
+            'notices' => $notices,
+            'showEntryGuidance' => EnsureClientPortalSelfService::pilotMode(),
+        ]);
     }
 
     public function create(Request $request, InboundNotices $notices): View

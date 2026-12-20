@@ -1,0 +1,13 @@
+# Aceleración · Piloto de portal OM-011
+
+Administración / TRABAJO. Worktree `C:/Users/jorge/.codex/worktrees/ubika-aceleracion-portal/WMS_LARAVEL`, Git común `C:/DEV/WMS_LARAVEL_PORTATIL/.git`, rama `codex/ubika-aceleracion-portal`. Base OM-011 `3048b6589bb4dcceb89535cc2a858807d894a025` cotejada con GitHub. Principal `39d4212` con seis cambios ajenos preservados. Main `3947f5f`, Forge `86292287` según último cotejo del Hilo Maestro. CASA sin acceso desde este entorno. [OM-011](UBIKA_OM011_PORTAL.md)
+
+## Alcance del piloto
+
+El piloto por cliente conserva sus dos puertas y sigue apagado por omisión. Al habilitar el modo `WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY`, las pantallas, cinco rutas y acciones del circuito dedicado de devoluciones del portal quedan fuera de alcance. Los casos de atención vinculados a un expediente se conservan y dejan de abrirse, listarse y modificarse en el piloto. La opción de conceder permisos de devolución queda fuera de Equipo. Los permisos históricos se conservan al editar otras opciones y vuelven a aplicarse si el espacio autorizado usa el modo global histórico. Las devoluciones operativas de Administración/Almacén, los compradores, la API y los procesos de recepción conservan sus propios contratos.
+
+El titular del piloto entra por **Inicio → Avisos de entrada → Solicitar cita de entrada**. Tras la aprobación de la cita, registra los artículos y cantidades esperados en **Nuevo aviso de entrada**. Almacén confirma la llegada en el circuito habitual de **Entradas**. El portal muestra las llegadas registradas y ahora permite descargar desde el aviso sus albaranes adjuntos propios, incluidos los que ya figuren en revisión de entrada. Los borradores y los documentos fuera de su ámbito no aparecen. La descarga llama a la ruta clásica con su autorización y auditoría. La cita y el aviso preparan el trabajo; el stock solo cambia en el proceso operativo existente. La mejora se limita a la consulta del aviso y los permisos del portal, sin migraciones.
+
+## Validación
+
+SQLite y MySQL 8.4.13 aislados, 62 pruebas / 547 aserciones por motor. Las pruebas verifican las cinco rutas y las conversaciones relacionadas, el titular y el delegado, la conservación de permisos históricos al editar otros, la consulta dedicada de Administración, la permanencia del clásico y los albaranes del aviso. La descarga propia responde 200, la descarga desde un cliente ajeno 403 y la consulta excluye un borrador y un registro relacionado fuera del ámbito. Los controles de consulta y alta de aviso no generan movimientos. Node 47/47, Vite 89, Pint y diff conformes. Suite general y evidencia visual en curso.

@@ -66,7 +66,7 @@ final class ClientPortalDashboard
                 'date_to' => $end->toDateString(),
             ]),
             'selfService' => $selfService,
-            'pendingReturns' => $selfService
+            'pendingReturns' => $selfService && ! EnsureClientPortalSelfService::pilotMode()
                 ? ReturnCase::query()->where('client_id', $client->id)
                     ->whereIn('state', ['requested', 'authorized', 'inspection'])->count()
                 : null,

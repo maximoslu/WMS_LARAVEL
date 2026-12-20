@@ -27,7 +27,7 @@ final class PortalTeamController extends Controller
             'staff' => $request->routeIs('portal-admin.*'),
             'members' => $client->users()->whereHas('role', fn ($query) => $query->where('slug', Role::CLIENTE))
                 ->orderBy('name')->paginate(25),
-            'actions' => RestrictPortalDelegates::actions(),
+            'actions' => $this->configurableActions(),
         ]);
     }
 
@@ -77,7 +77,11 @@ final class PortalTeamController extends Controller
 
             abort_unless($member->portal_permissions !== null, 404);
             if ($data['operation'] === 'permissions') {
-                $member->forceFill(['portal_permissions' => $data['actions']])->save();
+                $permissions = $data['actions'];
+                if (EnsureClientPortalSelfService::pilotMode() && in_array('returns', $member->portal_permissions, true)) {
+                    $permissions[] = 'returns';
+                }
+                $member->forceFill(['portal_permissions' => $permissions])->save();
 
                 return null;
             }
@@ -160,11 +164,21 @@ final class PortalTeamController extends Controller
 
     private function permissionRules(): array
     {
-        $actions = RestrictPortalDelegates::actions();
+        $actions = $this->configurableActions();
 
         return [
             'actions' => ['required', 'array', 'min:1', 'max:'.count($actions)],
             'actions.*' => ['required', 'distinct', Rule::in(array_keys($actions))],
         ];
+    }
+
+    private function configurableActions(): array
+    {
+        $actions = RestrictPortalDelegates::actions();
+        if (EnsureClientPortalSelfService::pilotMode()) {
+            unset($actions['returns']);
+        }
+
+        return $actions;
     }
 }

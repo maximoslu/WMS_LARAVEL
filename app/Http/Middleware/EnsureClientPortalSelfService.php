@@ -30,6 +30,7 @@ final class EnsureClientPortalSelfService
         abort_unless(self::enabled(), 404);
         if ($request->routeIs('client-portal.*')) {
             abort_unless(self::allowsClient($request->user()?->client), 404);
+            abort_if(self::pilotMode() && $request->routeIs('client-portal.returns.*', 'client-portal.return-request.*'), 404);
         }
 
         return $next($request);

@@ -3,7 +3,7 @@
         <div class="app-copy">
             <h2 class="ops-page-title page-title-compact" id="piloto-portal-titulo">Piloto de autoservicio</h2>
             <p>{{ $pilotGranted && $pilotConfigured && $client->active ? 'Activo para este cliente.' : 'Desactivado para este cliente.' }}</p>
-            <p>Incluye atención, avisos de entrada, Excel, devoluciones, informes y equipo. El portal clásico sigue disponible con sus permisos habituales.</p>
+            <p>Incluye atención, avisos de entrada, Excel, informes y equipo. La mercancía devuelta se tramita mediante el circuito habitual de Entradas. El portal clásico sigue disponible con sus permisos habituales.</p>
         </div>
     </div>
 

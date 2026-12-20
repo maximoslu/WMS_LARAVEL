@@ -150,6 +150,67 @@ final class ClientPortalReturnsTest extends TestCase
         $this->get($download)->assertNotFound();
     }
 
+    public function test_pilot_keeps_returns_out_of_portal_and_preserves_entradas_and_legacy_grants(): void
+    {
+        $this->withoutVite();
+        $fixture = ReturnFixture::make();
+        $fixture['client']->forceFill(['portal_self_service_pilot_enabled' => true])->save();
+        $owner = $fixture['customer'];
+        $owner->forceFill(['portal_team_manager' => true])->save();
+        $case = $this->returned($owner->client_id, $fixture['warehouse']->id, 'DEV-HISTORICA');
+        $linked = PortalCase::query()->create([
+            'client_id' => $owner->client_id, 'opened_by' => $owner->id, 'public_id' => (string) Str::uuid(),
+            'subject' => 'Conversación histórica', 'category' => 'question', 'status' => 'open',
+            'return_public_id' => $case->public_id,
+        ]);
+        $delegate = User::factory()->withRole($owner->role)->create([
+            'client_id' => $owner->client_id, 'portal_permissions' => ['returns'],
+        ]);
+        $returnIndex = route('client-portal.returns.index');
+        $inbound = route('client-portal.inbound.index');
+        config(['wms.client_portal_self_service_pilot_only' => true]);
+
+        $this->actingAs($owner)->get(route('dashboard'))->assertOk()
+            ->assertSee($inbound)->assertDontSee($returnIndex);
+        $this->get($returnIndex)->assertNotFound();
+        $this->get(route('client-portal.returns.show', $case->public_id))->assertNotFound();
+        $this->get(route('client-portal.return-request.create'))->assertNotFound();
+        $this->post(route('client-portal.return-request.store'), [])->assertNotFound();
+        $this->post(route('client-portal.return-request.respond', $case->public_id), [])->assertNotFound();
+        $this->get(route('client-portal.cases.index'))->assertOk()->assertDontSee($linked->subject);
+        $this->get(route('client-portal.cases.index', ['return_public_id' => $case->public_id]))->assertNotFound();
+        $this->post(route('client-portal.cases.store'), [
+            'category' => 'question', 'subject' => 'Caso vinculado', 'body' => 'Caso ficticio',
+            'return_public_id' => $case->public_id,
+        ])->assertNotFound();
+        $this->get(route('client-portal.cases.show', $linked->public_id))->assertNotFound();
+        $this->post(route('client-portal.cases.reply', $linked->public_id), ['body' => 'Respuesta ficticia'])->assertNotFound();
+        $this->get(route('client-portal.cases.download', [$linked->public_id, 1]))->assertNotFound();
+        $this->get($inbound)->assertOk()->assertSee('solicita una cita de entrada')
+            ->assertSee(route('bookings.create'))->assertSee(route('client-portal.inbound.create'));
+        $this->get(route('client-goods-receipts.index'))->assertOk();
+        $this->assertDatabaseCount('return_cases', 1);
+        $this->assertDatabaseCount('portal_cases', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+
+        $this->get(route('client-portal.team.index'))->assertOk()->assertDontSee('value="returns"', false);
+        $this->put(route('client-portal.team.update', $delegate), [
+            'operation' => 'permissions', 'current_password' => 'password', 'actions' => ['returns'],
+        ])->assertSessionHasErrors('actions.0');
+        $this->put(route('client-portal.team.update', $delegate), [
+            'operation' => 'permissions', 'current_password' => 'password', 'actions' => ['cases'],
+        ])->assertRedirect();
+        $this->assertSame(['cases', 'returns'], $delegate->fresh()->portal_permissions);
+        $this->actingAs($delegate->fresh())->get(route('client-portal.delegate'))->assertOk()->assertDontSee($returnIndex);
+        $this->get($returnIndex)->assertNotFound();
+
+        $this->actingAs($fixture['admin'])->get(route('returns.index'))->assertOk();
+        config(['wms.client_portal_self_service_pilot_only' => false]);
+        $this->actingAs($owner)->get($returnIndex)->assertOk()->assertSee('DEV-HISTORICA');
+        $this->get(route('client-portal.cases.show', $linked->public_id))->assertOk()->assertSee($linked->subject);
+        $this->actingAs($delegate->fresh())->get($returnIndex)->assertOk();
+    }
+
     private function returned(?int $client, int $warehouse, string $reference): ReturnCase
     {
         return ReturnCase::query()->create([

@@ -9,6 +9,7 @@
         <div class="portal-form-actions">
             @if ($selfService)
                 @foreach (['cases' => ['client-portal.cases.index', 'Conversaciones'], 'reports' => ['client-portal.reports.index', 'Informes'], 'returns' => ['client-portal.returns.index', 'Devoluciones']] as $action => [$target, $label])
+                    @continue($action === 'returns' && \App\Http\Middleware\EnsureClientPortalSelfService::pilotMode())
                     @if (in_array($action, auth()->user()->portal_permissions ?? [], true))
                         <a class="portal-button" href="{{ route($target) }}">{{ $label }}</a>
                     @endif
