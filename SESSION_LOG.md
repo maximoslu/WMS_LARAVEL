@@ -8016,3 +8016,13 @@ Administración / TRABAJO, Hilo Maestro. Candidata clásica OM-006 en `codex/ubi
 ## 18/12/2026 · OM-007 · Cierre nocturno
 
 OM-007 · Administración/TRABAJO · Hilo Maestro. Cierre nocturno **NO-GO** antes de intervenir. Candidata exacta `48efe560152032b3756beb21cf685746c2fe5555` sin deriva de código, 38 adiciones acreditadas en laboratorio y auditoría Composer cero. Forge `86145444`/main `997556d`, PHP 8.4.28 con aviso, salud y acceso clásico visibles. Sin copia/restore real, pausa, DDL, migración de clientes ni publicación WMS. EDELVIVES, TI-AUTOMOTIVE y demás clientes conservan el circuito vigente y quedan pendientes de la conciliación productiva por partida. IT, custodio y Almacén deben cerrar los comprobantes de U00, el runtime y la aceptación del ámbito antes de una nueva ventana. Cotejar desde CASA mediante DEC-001 y recuperar la rama documental `codex/ubika-om007-implantacion-hilo-maestro`. [Informe y relevo](docs/research/UBIKA_HILO_MAESTRO_OM007.md).
+
+## 20/12/2026 · Benchmark 02 · Administración / TRABAJO
+
+DEC-001/002. PortAI, principal en 39d4212 con seis cambios versionados y trabajo ajeno conservado. Worktree documental C:/DEV/WMS_UBIKA_BENCHMARK_02, rama codex/ubika-benchmark-02, base productiva f18d2c58. Forge 86290232 por actas OM-009/010; salud y acceso HTTP 200 en este control. El panel de Forge solicitó autenticación. CASA no accesible en esta sesión.
+
+Comparativa de 60 capacidades, 44 de alcance contrastado (24 equivalentes y 20 favorables a Ubika), 16 sin comparación acreditada. Revisión individual de 91 tareas, sin modificar 29 cierres formales, 47 laboratorios, 14 parciales y 1 pendiente. Se abrió la PDA pública de prueba y se revisaron las capturas del portal y panel; la demo completa quedó fuera del acceso disponible. La matriz CSV pasó controles de estructura, 91 referencias en orden y 26 fuentes Git resueltas. Código, pruebas de aplicación y configuración productiva fuera del cambio documental. Intervención directa en producción y despliegues excluidos del encargo.
+
+En la próxima orden, elegir un flujo, titular y nave y preparar acta de piloto con reversión, restauración sobre esquema vigente y conciliación. Las funciones con guarda local/testing requieren su propia entrega de apertura. No se inicia el piloto desde este benchmark.
+
+[Benchmark 02](docs/research/UBIKA_BENCHMARK_02_2026-12-20.md)
