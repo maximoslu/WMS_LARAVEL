@@ -41,3 +41,13 @@ Reanudar con DEC-001, identificando CASA/TRABAJO, origen, rama, HEAD, pendientes
 ## Decisión estratégica
 
 Factusol sigue como único emisor oficial. La prefacturación futura se aplaza y el código económico existente queda sin activación. Se preservan DECA y los circuitos documentales. Las devoluciones siguen en Entradas desde cliente. Monge se define en 2027, con integración progresiva prevista en 2028. [Maestro y alcance](../../MAXIMO_WMS_Plan_Ubika_2026-12-12.md).
+
+## Evidencia conjunta
+
+Laravel SQLite, **1.400 aprobadas y 14.180 aserciones**, con una omisión heredada. PHP 8.4.29. En el primer foco MySQL, 486 casos pasaron y el único fallo correspondió a una ubicación de fixture que coincidía por azar. El foco definitivo en la misma versión de código de aplicación, con el fixture corregido y pruebas de manifiestos, permisos y piloto, pasó **14 pruebas y 345 aserciones**. Cubre expediciones parciales, recogidas, DECA, el reintento de PDA, flujo clásico de recepción y aislamiento por cliente. Node **48/48**, Vite **89 módulos**, Pint y diff conformes.
+
+Las 62 rutas clásicas seleccionadas coinciden por URI, método, destino y middleware. Chrome comparó **40 respuestas HTTP y 42 vistas** por versión con dos titulares y siete resoluciones. Las descargas de albaranes de entrada y salida se probaron con documentos ficticios y los accesos ajenos conservaron su rechazo. La versión anterior sobre la base ampliada repitió la misma matriz. El perfil delegado, los permisos, notificaciones y el veto efectivo del piloto se verificaron en las regresiones HTTP.
+
+[Albaranes del titular a 1366 px](evidencias/implantacion-consolidada/portal-1366.jpg) · [Albaranes del titular a 390 px](evidencias/implantacion-consolidada/portal-390.jpg) · [Stock de Administración a 1366 px](evidencias/implantacion-consolidada/stock-1366.jpg).
+
+La comparación web encontró un problema de foco al volver de móvil a escritorio con el menú abierto. El ajuste conserva el foco del control aunque el navegador ya haya ocultado el botón móvil antes del evento de cambio de ancho. La validación funcional de cada rama de origen se conserva para los recorridos de almacén y PDA. La aceptación con lector, etiquetas y equipo físico continúa abierta.

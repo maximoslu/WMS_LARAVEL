@@ -115,13 +115,14 @@ const setupAppDrawer = () => {
 
     const syncViewport = () => {
         const hadDrawerFocus = drawer.contains(document.activeElement);
+        const wasMobileOpen = body.classList.contains('drawer-open');
         sections.forEach((section) => {
             section.open = section.classList.contains('is-active-section')
                 || (desktop.matches && !closedSections.has(section.dataset.navigationSection));
         });
         syncDesktop();
         closeDrawer();
-        if (hadDrawerFocus && drawer.inert) {
+        if ((hadDrawerFocus && drawer.inert) || (desktop.matches && wasMobileOpen)) {
             const visibleToggle = desktop.matches ? desktopToggle : toggles[0];
             visibleToggle?.focus();
         }
