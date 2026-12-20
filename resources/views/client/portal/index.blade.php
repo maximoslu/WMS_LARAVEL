@@ -102,10 +102,15 @@
                     <ul class="portal-list" aria-labelledby="portal-recent-dispatches">
                         @forelse ($portal['recentDispatches'] as $dispatch)
                             <li>
-                                <a class="portal-list-title" href="{{ route('merchandise-requests.show', $dispatch->merchandiseRequest) }}">
-                                    <strong>{{ $dispatch->merchandiseRequest->referenceCode() }} · {{ $dispatch->dispatchNumber() }}</strong>
-                                    <small>{{ $dispatch->sent_at->timezone('Europe/Madrid')->format('d/m/Y · H:i') }}</small>
-                                </a>
+                                <div class="portal-list-title">
+                                    <a class="portal-list-title" href="{{ route('merchandise-requests.show', $dispatch->merchandiseRequest) }}">
+                                        <strong>{{ $dispatch->merchandiseRequest->referenceCode() }} · {{ $dispatch->dispatchNumber() }}</strong>
+                                        <small>{{ $dispatch->sent_at->timezone('Europe/Madrid')->format('d/m/Y · H:i') }}</small>
+                                    </a>
+                                    <a class="portal-row-action" href="{{ route('client-goods-receipts.index', ['search' => $dispatch->dispatchNumber()]) }}">
+                                        Ver albarán<span class="sr-only"> de {{ $dispatch->dispatchNumber() }}</span>
+                                    </a>
+                                </div>
                                 <span class="portal-status">{{ $dispatch->statusLabel() }}</span>
                             </li>
                         @empty

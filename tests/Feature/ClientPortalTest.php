@@ -88,25 +88,37 @@ final class ClientPortalTest extends TestCase
             'status' => GoodsDispatch::STATUS_SENT, 'sent_at' => '2026-12-15 10:00:00',
         ]);
 
+        $ownDocumentList = route('client-goods-receipts.index', ['search' => $dispatches->last()->dispatchNumber()]);
+        $foreignDocumentList = route('client-goods-receipts.index', ['search' => $foreign->dispatchNumber()]);
         $this->actingAs($holder)->get(route('dashboard', ['client_id' => $other->id]))
             ->assertOk()
             ->assertSee('Seguimiento de pedidos')
             ->assertSeeInOrder($dispatches->slice(1)->reverse()->map->dispatchNumber()->values()->all())
             ->assertSee(route('merchandise-requests.show', $order))
+            ->assertSee($ownDocumentList)
+            ->assertDontSee($foreignDocumentList)
             ->assertDontSee($dispatches->first()->dispatchNumber())
             ->assertDontSee($draft->dispatchNumber())
             ->assertDontSee($foreign->dispatchNumber())
             ->assertDontSee($mislinked->dispatchNumber());
 
+        $this->get($ownDocumentList)->assertOk()
+            ->assertSee(route('client-goods-receipts.dispatches.download', $dispatches->last()))
+            ->assertDontSee(route('client-goods-receipts.dispatches.download', $dispatches->first()));
         $this->actingAs($this->clientUser($other))->get(route('dashboard'))
-            ->assertOk()->assertSee($foreign->dispatchNumber())->assertDontSee($dispatches->last()->dispatchNumber());
+            ->assertOk()->assertSee($foreign->dispatchNumber())->assertDontSee($dispatches->last()->dispatchNumber())
+            ->assertSee($foreignDocumentList)->assertDontSee($ownDocumentList);
         $this->get(route('merchandise-requests.show', $order))->assertForbidden();
+        $this->get($ownDocumentList)->assertOk()
+            ->assertDontSee(route('client-goods-receipts.dispatches.download', $dispatches->last()));
 
         $delegate = $this->clientUser($client);
         $delegate->update(['portal_permissions' => ['returns']]);
         $this->actingAs($delegate)->get(route('dashboard'))->assertRedirect(route('client-portal.delegate'));
         $this->get(route('client-portal.delegate'))->assertOk()
-            ->assertDontSee('Seguimiento de pedidos')->assertDontSee($dispatches->last()->dispatchNumber());
+            ->assertDontSee('Seguimiento de pedidos')->assertDontSee($dispatches->last()->dispatchNumber())
+            ->assertDontSee($ownDocumentList);
+        $this->get($ownDocumentList)->assertForbidden();
         $this->get(route('merchandise-requests.show', $order))->assertForbidden();
         $this->get(route('client-goods-receipts.dispatches.download', $dispatches->last()))->assertForbidden();
     }
