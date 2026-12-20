@@ -29,6 +29,12 @@ const options = (select, values, placeholder, current = '') => {
     select.value = String(current);
     if (select.selectedIndex < 0) select.selectedIndex = 0;
 };
+const currentPlan = ({ scenario, version, versions }) => !scenario && version === versions[0];
+const planContext = (map) => {
+    const label = map.scenario ? 'Escenario «' + map.scenario + '»'
+        : currentPlan(map) ? 'Plano vigente' : 'Plano histórico';
+    return label + ' · versión ' + map.version;
+};
 
 if (root) initialise();
 
@@ -115,14 +121,10 @@ function initialise() {
             const placed = new Set((data.geometry?.features ?? []).filter(({ type }) => type === 'slot').map(({ location_id }) => location_id));
             const unplaced = data.locations.filter(({ id }) => !placed.has(id)).length;
             const source = data.geometry?.source;
-            const revision = ' · versión ' + data.version;
-            const stockNote = ' · existencias actuales de la nave';
-            const planNote = data.version > 0 && data.version !== data.versions[0]
-                ? 'Plano histórico' + revision + stockNote
-                : 'Plano vigente' + revision + (source ? ' · ' + source : '');
-            byId('site-note').textContent = data.scenario
-                ? 'Escenario «' + data.scenario + '»' + revision + stockNote
-                : data.geometry ? planNote : 'Nave pendiente de levantamiento o importación de medidas.';
+            const note = currentPlan(data) ? source : 'existencias actuales de la nave';
+            byId('site-note').textContent = data.geometry
+                ? planContext(data) + (note ? ' · ' + note : '')
+                : 'Nave pendiente de levantamiento o importación de medidas.';
             const matched = Object.values(data.occupancy).filter((entry) => entry.matches).length;
             status((state.filter ? matched + (matched === 1 ? ' ubicación coincidente. ' : ' ubicaciones coincidentes. ') : '') +
                 (unplaced ? unplaced + ' ubicaciones sin coordenadas. Se pueden consultar en la ficha.' : ''));
@@ -170,8 +172,7 @@ function initialise() {
     }
 
     function renderStage() {
-        byId('canvas').hidden = !state.map;
-        byId('stage-controls').hidden = !state.map;
+        byId('workspace').hidden = !state.map;
         scene.geometry = state.draft;
         scene.selected = state.selection;
         scene.structure = byId('structure').checked;
@@ -180,8 +181,9 @@ function initialise() {
         scene.draw();
         const geometry = state.draft;
         const format = (mm) => meters.format(Number(mm) / 1000);
+        const context = state.map?.version > 0 ? planContext(state.map) + ' · ' : '';
         byId('stage-label').textContent = geometry
-            ? format(geometry.width) + ' × ' + format(geometry.depth) + ' m · altura ' + format(geometry.height) + ' m' +
+            ? context + format(geometry.width) + ' × ' + format(geometry.depth) + ' m · altura ' + format(geometry.height) + ' m' +
                 (mode.value === 'heat' && state.activity ? ' · ' + state.activity.from + ' — ' + state.activity.until : '') +
                 (state.geometryPending ? ' · borrador' : '')
             : '';

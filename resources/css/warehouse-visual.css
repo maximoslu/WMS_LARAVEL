@@ -42,7 +42,7 @@
 #wv-canvas:active {cursor:grabbing}
 .wv-stage-buttons {position:absolute;display:grid;gap:4px;right:9px;top:10px}
 .warehouse-visual .wv-stage-buttons button {width:30px;min-height:28px;padding:0;background:#18384b;color:#e1f1f8;border-color:#496474;font-size:1rem}
-.wv-stage-label {position:absolute;pointer-events:none;left:11px;bottom:9px;color:#b8d4e4;font-size:.71rem;background:#0f2233dc;padding:3px 6px;border-radius:4px}
+.wv-stage-label {position:absolute;pointer-events:none;left:11px;bottom:9px;max-width:calc(100% - 22px);overflow-wrap:anywhere;color:#b8d4e4;font-size:.71rem;background:#0f2233dc;padding:3px 6px;border-radius:4px}
 .wv-legend {align-items:center;min-height:45px;padding:6px 11px;font-size:.71rem;gap:5px 13px;color:#354d60}
 .wv-key {display:inline-flex;align-items:center;gap:5px}
 .wv-key i {display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid #18384b36}
