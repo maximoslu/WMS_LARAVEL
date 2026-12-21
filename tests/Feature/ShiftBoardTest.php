@@ -59,11 +59,14 @@ class ShiftBoardTest extends TestCase
         $clientUser = $this->actor(Role::CLIENTE, ['client_id' => $this->client->id]);
         $inactive = $this->actor(Role::ADMINISTRACION, ['active' => false]);
         $this->scope($inactive, $this->client, $this->warehouse);
-        foreach ([$operator, $clientUser, $inactive] as $user) {
+        foreach ([$this->actor(Role::OPERARIO), $clientUser, $inactive] as $user) {
             $this->actingAs($user)->getJson(self::PATH)->assertForbidden();
             $this->getJson($path)->assertForbidden();
             $this->postJson($path, $payload)->assertForbidden();
         }
+
+        $this->actingAs($operator)->get(self::PATH)->assertOk();
+        $this->get($path)->assertOk();
 
         $this->actingAs($this->actor(Role::ADMINISTRACION));
         $this->assertEmptyBoard($this->board());
@@ -97,7 +100,7 @@ class ShiftBoardTest extends TestCase
         $board = $this->board()->assertDontSee($hiddenOwner->name)->assertDontSee('tarea-fuera-de-ambito');
         $this->assertSame(2, $board->viewData('tasks')->total());
         $this->assertSame([$visible->id, $visibleShared->id], array_column($board->viewData('tasks')->items(), 'id'));
-        $this->assertEquals(['pending' => 1, 'assigned' => 1, 'active' => 0, 'paused' => 0, 'blocked' => 0, 'closed' => 0], $board->viewData('counts'));
+        $this->assertEquals(['pending' => 1, 'assigned' => 1, 'active' => 0, 'paused' => 0, 'blocked' => 0, 'closed' => 0, 'cancelled' => 0], $board->viewData('counts'));
         $this->assertSame(1, $board->viewData('workload')->total());
         $options = $board->viewData('options');
         $this->assertEqualsCanonicalizing([$this->client->id, $other->id], array_keys($options['client_id']));
@@ -170,7 +173,7 @@ class ShiftBoardTest extends TestCase
         $this->assertInstanceOf(CarbonInterface::class, $board->viewData('generatedAt'));
         $this->assertTrue($board->viewData('generatedAt')->equalTo(now()));
 
-        $this->assertEquals(array_fill_keys(['pending', 'assigned', 'active', 'paused', 'blocked', 'closed'], 1), $board->viewData('counts'));
+        $this->assertEquals(array_fill_keys(['pending', 'assigned', 'active', 'paused', 'blocked', 'closed'], 1) + ['cancelled' => 0], $board->viewData('counts'));
         $this->assertEquals(['current' => 1, 'expired' => 2, 'none' => 3], $board->viewData('assignmentCounts'));
         $this->assertSame(6, $board->viewData('tasks')->total());
         $this->assertSame([$active->id, $assigned->id, $paused->id, $blocked->id, $closed->id, $pending->id], array_column($board->viewData('tasks')->items(), 'id'));
@@ -207,7 +210,7 @@ class ShiftBoardTest extends TestCase
         $this->assertEquals($filters, array_intersect_key($filtered->viewData('filters'), $filters));
         $this->assertSame([$blocked->id], array_column($filtered->viewData('tasks')->items(), 'id'));
         $this->assertSame(1, $filtered->viewData('tasks')->total());
-        $this->assertEquals(['pending' => 0, 'assigned' => 0, 'active' => 0, 'paused' => 0, 'blocked' => 1, 'closed' => 0], $filtered->viewData('counts'));
+        $this->assertEquals(['pending' => 0, 'assigned' => 0, 'active' => 0, 'paused' => 0, 'blocked' => 1, 'closed' => 0, 'cancelled' => 0], $filtered->viewData('counts'));
         $this->assertEquals(['current' => 0, 'expired' => 1, 'none' => 0], $filtered->viewData('assignmentCounts'));
         $this->assertSame(1, $filtered->viewData('workload')->total());
         $this->assertEquals(['total' => 1, 'active' => 0, 'blocked' => 1, 'current' => 0, 'expired' => 1], array_intersect_key($filtered->viewData('workload')->items()[0], $columns));

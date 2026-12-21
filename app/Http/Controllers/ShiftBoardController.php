@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OperationalTask;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
@@ -49,10 +50,11 @@ final class ShiftBoardController extends Controller
         $actor = $this->actor($request);
         $command = $request->validate([
             'operation_key' => ['required', 'uuid'],
-            'action' => ['required', Rule::in(['assign', 'reassign'])],
+            'action' => ['required', Rule::in(['assign', 'reassign', 'prioritize', 'resolve'])],
             'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
-            'assignee_id' => ['required', 'integer', 'min:1'],
-            'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,reassign'],
+            'assignee_id' => ['required_if:action,assign,reassign', 'integer', 'min:1'],
+            'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,reassign,prioritize,resolve'],
+            'priority' => ['required_if:action,prioritize', Rule::in(array_keys(OperationalTask::PRIORITIES))],
         ]);
 
         $return = $this->boardContext($request);
@@ -72,7 +74,7 @@ final class ShiftBoardController extends Controller
         }
 
         return redirect()->to($this->boardUrl($return))
-            ->with('shift_board_status', 'Responsable actualizado en la tarea #'.$receipt['task_id'].'.');
+            ->with('shift_board_status', 'Tarea #'.$receipt['task_id'].' actualizada.');
     }
 
     private function filterRules(): array
@@ -85,6 +87,7 @@ final class ShiftBoardController extends Controller
             'priority' => ['nullable', Rule::in(array_keys(ShiftBoard::PRIORITIES))],
             'assignment' => ['nullable', Rule::in(array_keys(ShiftBoard::ASSIGNMENTS))],
             'queue' => ['nullable', Rule::in(array_keys(ShiftBoard::QUEUES))],
+            'shift_date' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 
@@ -113,7 +116,7 @@ final class ShiftBoardController extends Controller
         abort_unless($request->user(), 401);
 
         $actor = $this->access->actor($request->user());
-        abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
+        abort_unless($actor->canAccessRole(Role::ALMACEN), 403);
 
         return $actor;
     }

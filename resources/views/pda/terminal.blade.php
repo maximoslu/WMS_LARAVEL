@@ -43,7 +43,7 @@
             <section data-pda-queue>
                 <p><a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.dispatch-loading.index') }}">Carga de vehículos</a></p>
                 <div class="pda-heading pda-section-heading">
-                    <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
+                    <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Mis tareas</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
                 <a class="pda-button pda-button--secondary" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
@@ -51,7 +51,9 @@
                     <a class="pda-button pda-button--secondary" href="{{ route('pda.replenishments.index') }}">Reposiciones de picking</a>
                 @endif
                 <div class="pda-pagination pda-queue-controls" role="group" aria-label="Bandeja de la nave">
-                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-mine aria-pressed="true">Mis tareas</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-available aria-pressed="false">Disponibles</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-completed aria-pressed="false">Terminadas</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-exceptions aria-pressed="false">Excepciones</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false" hidden>Preparación</button>
                 </div>
@@ -95,6 +97,9 @@
                         </form>
                     </section>
                     <button type="button" class="pda-button pda-button--primary" data-pda-primary hidden></button>
+                    <button type="button" class="pda-button pda-button--secondary" data-pda-pause hidden>Pausar</button>
+                    <a class="pda-button pda-button--secondary" target="_blank" rel="noopener" data-pda-print-label hidden>Abrir etiqueta para imprimir</a>
+                    <a class="pda-button pda-button--secondary" data-pda-relocation-job hidden>Abrir traslado guiado</a>
 
                     <form class="pda-card pda-form" data-pda-step-form hidden>
                         <label for="pda-code">Código <span class="pda-muted" data-pda-scan-optional>(opcional)</span></label>
@@ -111,6 +116,11 @@
                             <select id="pda-evidence" name="evidence"></select>
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
+                        <fieldset class="pda-form" data-pda-inventory-work hidden disabled>
+                            <legend>Conteo de esta ubicación</legend>
+                            <div class="pda-form" data-pda-inventory-rows></div>
+                            <label>Observaciones <textarea data-pda-inventory-notes maxlength="1000"></textarea></label>
+                        </fieldset>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
                         <fieldset class="pda-receipt" data-pda-picking hidden disabled>
                             <legend>Preparación del pedido</legend>

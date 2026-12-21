@@ -454,7 +454,7 @@ return [
                     'title' => 'Panel de turno',
                     'icon' => 'operations',
                     'summary' => 'Tareas, asignaciones e incidencias de la operativa.',
-                    'minimum_role' => 'administracion',
+                    'minimum_role' => 'almacen',
                     'tag' => 'Operación',
                     'status' => 'ready',
                     'active_patterns' => ['shift-board.*'],

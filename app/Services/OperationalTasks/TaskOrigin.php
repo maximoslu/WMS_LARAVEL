@@ -3,13 +3,16 @@
 namespace App\Services\OperationalTasks;
 
 use App\Models\BillingServiceWork;
+use App\Models\DispatchManifestUnit;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
+use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
+use App\Models\PickingReplenishment;
 use App\Models\StockInventoryLocation;
 use App\Models\StockInventorySession;
 use App\Models\StockReservationEvent;
@@ -28,11 +31,22 @@ final class TaskOrigin
         'receipt' => GoodsReceipt::class,
         'putaway' => GoodsReceipt::class,
         'inventory' => StockInventorySession::class,
+        'inventory_count' => StockInventorySession::class,
+        'order_review' => MerchandiseRequest::class,
+        'receipt_labels' => GoodsReceipt::class,
+        'manifest_load' => GoodsDispatch::class,
+        'replenishment_job' => PickingReplenishment::class,
         GuidedPicking::SOURCE => MerchandiseRequest::class,
     ];
 
     public function resolve(OperationalTask $task): Model
     {
+        if ($task->source_type === 'replenishment_job') {
+            return PickingReplenishment::query()->whereHas('rule', fn (Builder $query) => $query
+                ->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id))
+                ->lockForUpdate()->findOrFail($task->source_id);
+        }
+
         $model = self::SOURCES[$task->source_type] ?? null;
         $order = null;
         if ($model === GoodsDispatch::class) {
@@ -54,14 +68,33 @@ final class TaskOrigin
         }
 
         if ($origin instanceof MerchandiseRequest) {
-            abort_unless(GuidedPicking::enabled() && (in_array($origin->status, GuidedPicking::pendingStates(), true)
+            if ($task->source_type === 'order_review') {
+                abort_unless(in_array($origin->status, GuidedPicking::pendingStates(), true), 409, 'El pedido salió de la cola de revisión.');
+
+                return $origin;
+            }
+            abort_unless(GuidedPicking::enabledFor((int) $task->client_id, (int) $task->warehouse_id) && (in_array($origin->status, GuidedPicking::pendingStates(), true)
                 || $this->isPartialPickingContinuation($origin, $task)), 409,
                 'El pedido ya no está disponible para preparación.');
 
             return $origin;
         }
 
+        if ($task->source_type === 'manifest_load') {
+            abort_unless($origin->manifestShipment()->whereHas('manifest', fn ($query) => $query
+                ->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id))->exists(), 422,
+                'La salida ya no corresponde a un manifiesto de esta nave.');
+
+            return $origin;
+        }
+
         if ($origin instanceof StockInventorySession) {
+            if ($task->source_type === 'inventory_count') {
+                abort_unless($origin->mode === StockInventorySession::MODE_BLIND
+                    && (int) ($origin->scope_filters['warehouse_id'] ?? 0) === (int) $task->warehouse_id, 404);
+
+                return $origin;
+            }
             if (! $this->inventoryLocations($origin, $task)->exists()) {
                 $this->invalid('La sesión no incluye comprobaciones para ese cliente y nave.');
             }
@@ -99,6 +132,11 @@ final class TaskOrigin
 
     public function validateStep(Model $origin, OperationalTask $task, OperationalTaskStep $step): void
     {
+        if (in_array($task->source_type, ['order_review', 'receipt_labels', 'manifest_load'], true)) {
+            $this->operationalLine($origin, $task, $step);
+
+            return;
+        }
         if ($step->kind === 'check' && $step->source_ref === null) {
             return;
         }
@@ -107,6 +145,28 @@ final class TaskOrigin
                 ->whereKey($step->source_ref)->exists()) {
             $this->invalid('La referencia del paso no pertenece a la operación y nave indicadas.');
         }
+    }
+
+    public function operationalLine(Model $origin, OperationalTask $task, OperationalTaskStep $step): Model
+    {
+        $query = match ($task->source_type) {
+            'order_review' => $origin->lines()->whereHas('stockPallet', fn ($query) => $query
+                ->where('client_id', $task->client_id)->whereHas('location', fn ($location) => $location
+                ->where('active', true)->where('warehouse_id', $task->warehouse_id))),
+            'receipt_labels' => LogisticUnit::query()->inStock()->where('client_id', $task->client_id)
+                ->whereHas('stockPallet.location', fn ($query) => $query->where('active', true)->where('warehouse_id', $task->warehouse_id))
+                ->whereIn('stock_pallet_id', $this->movements($origin, $task)->where('warehouse_id', $task->warehouse_id)
+                    ->where('movement_type', InventoryMovement::RECEIPT)->where('units_delta', '>', 0)->select('stock_pallet_id')),
+            'manifest_load' => DispatchManifestUnit::query()->whereHas('shipment', fn ($query) => $query
+                ->where('goods_dispatch_id', $origin->id)->whereHas('manifest', fn ($manifest) => $manifest
+                ->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id))),
+        };
+        $line = $query->whereKey($step->source_ref)->first();
+        if (! $line || $step->kind !== 'check') {
+            $this->invalid('El artículo, matrícula o bulto ya no pertenece al origen de la tarea.');
+        }
+
+        return $line;
     }
 
     public function evidence(Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId): ?array

@@ -22,7 +22,7 @@ class UbikaNavigationTest extends TestCase
         $client = Client::factory()->create();
         $expected = [
             'stock' => 10, 'stock-inventory' => 10, 'bookings' => 10, 'solicitudes' => 10,
-            'stock-relocations' => 20, 'items' => 20, 'locations' => 20,
+            'stock-relocations' => 20, 'items' => 20, 'locations' => 20, 'panel-turno' => 20,
             'bookings-calendar' => 20, 'merchandise-request-forecast' => 20,
             'entradas' => 20, 'labels' => 20, 'salidas' => 20, 'operaciones-diarias' => 20,
             'dispatch-manifests' => 20, 'deca' => 20, 'deca-quick' => 20, 'trazabilidad' => 20,
@@ -41,8 +41,12 @@ class UbikaNavigationTest extends TestCase
             foreach ($modules as $module) {
                 $this->assertTrue(Route::has($module['display_route']));
             }
-            $this->actingAs($user)->get(route('dashboard'))->assertOk()
-                ->assertSee('Saltar al contenido')->assertSee('id="main-content"', false);
+            $dashboard = $this->actingAs($user)->get(route('dashboard'));
+            if ($role->slug === Role::OPERARIO) {
+                $dashboard->assertRedirect(route('pda.terminal'));
+            } else {
+                $dashboard->assertOk()->assertSee('Saltar al contenido')->assertSee('id="main-content"', false);
+            }
         }
     }
 

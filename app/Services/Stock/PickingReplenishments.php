@@ -264,7 +264,7 @@ final class PickingReplenishments
     private function assertOperator(int $operator, int $client, int $warehouse): void
     {
         $user = User::query()->with('role')->find($operator);
-        $this->check($user?->hasRole(Role::ALMACEN) && $this->access->allows($user, $client, $warehouse),
+        $this->check($user?->canWorkInPda() && $this->access->allows($user, $client, $warehouse),
             'El operario debe estar habilitado para ese cliente y nave.');
     }
 

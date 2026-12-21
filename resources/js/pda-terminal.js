@@ -22,9 +22,11 @@ function setupTerminal(root) {
     const show = (name, visible) => { node(name).hidden = !visible; };
     const statusLabels = {
         pending: 'Pendiente', in_progress: 'En curso', paused: 'Pausada',
-        incident: 'Con incidencia', closed: 'Cerrada',
+        incident: 'Con incidencia', closed: 'Terminada', cancelled: 'Cancelada',
     };
-    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación', picking: 'Preparación'};
+    const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación', picking: 'Preparación',
+        order_review: 'Revisión de pedido', receipt_labels: 'Etiquetado', manifest_load: 'Carga', replenishment_job: 'Reubicación',
+        inventory_count: 'Recuento ciego'};
     const priorities = {1: 'Urgente', 2: 'Alta', 3: 'Normal', 4: 'Baja'};
     const csrf = document.querySelector('meta[name=csrf-token]').content;
     const pendingKey = 'maximo-pda-pending';
@@ -32,9 +34,9 @@ function setupTerminal(root) {
     let activeTask;
     let session;
     let currentPage = 1;
-    let queueMode = 'all';
+    let queueMode = 'mine';
     let viewRequest = 0;
-    const queueModes = ['all', 'exceptions', 'picking'];
+    const queueModes = ['mine', 'available', 'completed', 'exceptions', 'picking'];
     let heartbeat;
     let primaryAction;
     let working = false;
@@ -112,7 +114,7 @@ function setupTerminal(root) {
     function signedOut(message = '') {
         viewRequest++;
         currentPage = 1;
-        queueMode = 'all';
+        queueMode = 'mine';
         session = null;
         activeTask = null;
         guidedReceipt.set(null);
@@ -173,6 +175,7 @@ function setupTerminal(root) {
         list.replaceChildren();
         show('pager', false);
         for (const name of queueModes) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
+        text('queue-heading', {mine: 'Mis tareas', available: 'Cola disponible', completed: 'Tareas terminadas', exceptions: 'Excepciones', picking: 'Preparación'}[mode]);
         let queue;
         try {
             queue = await request(api + '/tareas?page=' + page + '&queue=' + mode);
@@ -209,6 +212,8 @@ function setupTerminal(root) {
             }
             const button = document.createElement('button');
             button.className = 'pda-task-row';
+            button.dataset.priority = task.priority;
+            button.dataset.state = task.status;
             button.type = 'button';
             button.dataset.task = task.id;
             button.dataset.version = task.version;
@@ -289,7 +294,8 @@ function setupTerminal(root) {
         show('detail', true);
         text('reference', taskReference(task) + ' · Tarea ' + task.id);
         text('task-state', statusLabels[task.status] ?? task.status);
-        text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas');
+        text('task-heading', step ? 'Siguiente instrucción' : ['closed', 'cancelled'].includes(task.status)
+            ? statusLabels[task.status] : 'Instrucciones completadas');
         text('progress', ({
             origin: 'Mercancía confirmada en origen. Tarea cerrada sin traslado.',
             not_started: 'Tarea cerrada sin emitir una instrucción.',
@@ -347,6 +353,18 @@ function setupTerminal(root) {
         renderWave(wave, needsWave);
         show('primary', Boolean(primaryAction));
         text('primary', primaryAction?.[1]);
+        show('pause', current && running && !step?.picking);
+        const labelLink = node('print-label');
+        show('print-label', Boolean(current && running && step?.label_url));
+        if (step?.label_url) labelLink.href = step.label_url;
+        else labelLink.removeAttribute('href');
+        const jobLink = node('relocation-job');
+        show('relocation-job', Boolean(current && running && step?.job_url));
+        if (step?.job_url) {
+            jobLink.href = step.job_url;
+            jobLink.textContent = step.job_label;
+        }
+        else jobLink.removeAttribute('href');
         const putaway = current && running ? step?.putaway : null;
         const picking = ready ? step.picking : null;
         show('step-form', !needsWave && Boolean(ready || putaway));
@@ -370,6 +388,7 @@ function setupTerminal(root) {
         show('scan-status', needsCode);
         show('camera-controls', needsCode);
         renderPutaway(putaway, task.kind === 'reposicion');
+        renderInventory(ready ? step.inventory : null);
         show('confirm', !isReceipt && !putaway && !picking);
         renderPicking(picking);
         node('confirm').disabled = !ready || isReceipt || Boolean(putaway || picking) || (needsProof && proof.options.length === 1);
@@ -383,6 +402,27 @@ function setupTerminal(root) {
             else if (needsCode) scan.focus({preventScroll: true});
             else node('task-heading').focus();
         }
+    }
+
+    function renderInventory(inventory) {
+        const fieldset = node('inventory-work');
+        fieldset.hidden = !inventory;
+        fieldset.disabled = !inventory;
+        node('inventory-notes').value = '';
+        node('inventory-rows').replaceChildren(...(inventory?.rows ?? []).map(row => {
+            const label = document.createElement('label');
+            label.textContent = [row.sku, row.lot, 'Teórico ' + row.expected + ' uds.'].filter(Boolean).join(' · ');
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.min = '0';
+            input.max = '2147483647';
+            input.step = '1';
+            input.inputMode = 'numeric';
+            input.required = true;
+            input.dataset.countBatch = row.id;
+            label.append(input);
+            return label;
+        }));
     }
 
     function renderWave(wave, needsWave) {
@@ -848,6 +888,7 @@ function setupTerminal(root) {
             text('picking-message', error.message);
         }
     });
+    node('pause').addEventListener('click', () => command('pause', {reason: 'Pausa desde el terminal'}));
     node('step-form').addEventListener('submit', (event) => {
         event.preventDefault();
         if (working || pending || !activeTask?.step || node('step-form').hidden || node('confirm').disabled) return;
@@ -861,6 +902,12 @@ function setupTerminal(root) {
             return;
         }
         const evidence = event.currentTarget.elements.evidence.value;
+        if (activeTask.step.inventory) {
+            const counted = Object.fromEntries([...node('inventory-rows').querySelectorAll('[data-count-batch]')]
+                .map(field => [field.dataset.countBatch, Number(field.value)]));
+            const inventory = {signature: activeTask.step.inventory.signature, counted, notes: node('inventory-notes').value.trim()};
+            input.observations = {...input.observations, inventory};
+        }
         command('confirm_step', {
             step_id: activeTask.step.id, ...input,
             evidence_id: !activeTask.step.automatic_evidence && evidence ? Number(evidence) : null,

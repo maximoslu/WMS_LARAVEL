@@ -5,6 +5,7 @@ use App\Http\Middleware\IntegrationLabEnabled;
 use App\Services\ClientPortal\PortalReports;
 use App\Services\Integrations\IntegrationQueue;
 use App\Services\Integrations\IntegrationReconciliation;
+use App\Services\OperationalTasks\WarehouseTaskAutomation;
 use App\Services\Stock\InventoryCountScheduler;
 use App\Services\Stock\PickingReplenishments;
 use App\Services\Stock\PickingShortageCounts;
@@ -42,6 +43,14 @@ Artisan::command('wms:stock-reservations:expire', function (StockReservations $r
 })->purpose('Libera las reservas vencidas sin carga física registrada');
 
 Schedule::command('wms:stock-reservations:expire')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('wms:warehouse-tasks:sync', function (WarehouseTaskAutomation $automation): void {
+    $result = $automation->run();
+    $this->info(json_encode($result, JSON_THROW_ON_ERROR));
+})->purpose('Publica tareas desde documentos de los ámbitos de almacén habilitados');
+
+Schedule::command('wms:warehouse-tasks:sync')->everyMinute()->withoutOverlapping()
+    ->when(fn (): bool => collect(config('warehouse_tasks.scopes'))->contains(fn (array $scope): bool => ($scope['enabled'] ?? false) === true));
 
 Artisan::command('wms:inventory-counts:generate', function (InventoryCountScheduler $scheduler) {
     $this->info($scheduler->runDue().' recuentos cíclicos creados.');

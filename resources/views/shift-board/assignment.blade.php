@@ -6,6 +6,7 @@
         'paused' => 'Pausada',
         'incident' => 'Bloqueada',
         'closed' => 'Finalizada',
+        'cancelled' => 'Cancelada',
     ];
     $taskKinds = [
         'preparacion' => 'Preparación',
@@ -220,6 +221,36 @@
                 @endif
             </section>
         </div>
+        @if (! $demo && ! in_array($task->status, \App\Models\OperationalTask::TERMINAL_STATES, true))
+            <section class="panel" aria-labelledby="gestion-titulo">
+                <h2 id="gestion-titulo">Prioridad e incidencias</h2>
+                <form method="post" action="{{ route('shift-board.assign', ['task' => $task->id] + $assignmentContext) }}">
+                    @csrf
+                    <input type="hidden" name="operation_key" value="{{ \Illuminate\Support\Str::uuid() }}">
+                    <input type="hidden" name="version" value="{{ $task->version }}">
+                    <input type="hidden" name="action" value="prioritize">
+                    <label>Prioridad
+                        <select name="priority">
+                            @foreach (\App\Services\ShiftBoard\ShiftBoard::PRIORITIES as $key => $label)
+                                <option value="{{ $key }}" @selected(\App\Models\OperationalTask::PRIORITIES[$key] === $task->priority)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label>Motivo <textarea name="reason" required maxlength="1000"></textarea></label>
+                    <div class="actions"><button type="submit">Guardar prioridad</button></div>
+                </form>
+                @if ($task->status === \App\Models\OperationalTask::INCIDENT)
+                    <form method="post" action="{{ route('shift-board.assign', ['task' => $task->id] + $assignmentContext) }}">
+                        @csrf
+                        <input type="hidden" name="operation_key" value="{{ \Illuminate\Support\Str::uuid() }}">
+                        <input type="hidden" name="version" value="{{ $task->version }}">
+                        <input type="hidden" name="action" value="resolve">
+                        <label>Resolución de la incidencia <textarea name="reason" required maxlength="1000"></textarea></label>
+                        <div class="actions"><button type="submit">Registrar resolución</button></div>
+                    </form>
+                @endif
+            </section>
+        @endif
     </main>
 </body>
 </html>

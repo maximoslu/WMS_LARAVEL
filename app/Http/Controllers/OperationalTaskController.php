@@ -27,7 +27,7 @@ class OperationalTaskController extends Controller
             'available' => ['sometimes', 'boolean'],
             'client_id' => ['nullable', 'integer', 'min:1'],
             'warehouse_id' => ['nullable', 'integer', 'min:1'],
-            'status' => ['nullable', Rule::in([OperationalTask::PENDING, OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT, OperationalTask::CLOSED])],
+            'status' => ['nullable', Rule::in([OperationalTask::PENDING, OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT, ...OperationalTask::TERMINAL_STATES])],
         ]);
         $available = $request->boolean('available');
         unset($filters['available']);
@@ -142,6 +142,7 @@ class OperationalTaskController extends Controller
             'action' => ['required', Rule::in([...TaskCommands::ACTIONS, 'redirect_putaway'])],
             'version' => ['required', 'integer', 'min:1', 'max:4294967294'],
             'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,pause,incident,resolve,release,reassign,reconcile_step,close_putaway'],
+            'priority' => ['required_if:action,prioritize', Rule::in(array_keys(OperationalTask::PRIORITIES))],
             'assignee_id' => ['nullable', 'integer', 'min:1', 'required_if:action,assign,reassign'],
             'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step,reconcile_step'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],

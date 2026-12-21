@@ -149,7 +149,7 @@ class GuidedPdaReceiptTest extends TestCase
         $other = $line->replicate();
         $other->fill(['lot' => '00SEGUNDO', 'quantity_units' => 1])->save();
         $receipt->update(['ai_status' => GoodsReceipt::AI_STATUS_COMPLETED, 'ai_extracted_data' => ['proposal' => true]]);
-        $otherWarehouse = Warehouse::factory()->for($client)->create();
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'PDA-OTRA-NAVE']);
         $wrongWarehouse = $task->replicate();
         $wrongWarehouse->forceFill(['warehouse_id' => $otherWarehouse->id, 'creation_key' => (string) Str::uuid()])->save();
         $wrongClient = $task->replicate();
@@ -206,7 +206,7 @@ class GuidedPdaReceiptTest extends TestCase
         config(['wms.pda_guided_receipts' => true]);
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create(['name' => 'Cliente sintético PDA']);
-        $warehouse = Warehouse::factory()->for($client)->create(['name' => 'Nicaragua 8']);
+        $warehouse = Warehouse::factory()->for($client)->create(['name' => 'Nicaragua 8', 'code' => 'PDA-LAB-NIC8']);
         $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
         $admin = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ADMINISTRACION)->valueOrFail('id')]);
         $operator = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ALMACEN)->valueOrFail('id')]);

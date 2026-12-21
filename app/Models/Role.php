@@ -16,7 +16,11 @@ class Role extends Model
 
     public const ALMACEN = 'almacen';
 
+    public const OPERARIO = 'operario';
+
     public const CLIENTE = 'cliente';
+
+    public const PDA_WORKERS = [self::OPERARIO, self::ALMACEN];
 
     protected $fillable = [
         'name',
@@ -30,6 +34,7 @@ class Role extends Model
     public static function defaults(): array
     {
         return [
+            ['name' => 'Operario', 'slug' => self::OPERARIO, 'level' => 5],
             ['name' => 'Cliente', 'slug' => self::CLIENTE, 'level' => 10],
             ['name' => 'Almacen', 'slug' => self::ALMACEN, 'level' => 20],
             ['name' => 'Administracion', 'slug' => self::ADMINISTRACION, 'level' => 30],

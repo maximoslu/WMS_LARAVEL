@@ -56,8 +56,8 @@ final class U04ShiftAcceptanceTest extends TestCase
         $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
         $admin = $this->user(Role::ADMINISTRACION, $scope);
         $outsider = $this->user(Role::ADMINISTRACION);
-        $operatorA = $this->user(Role::ALMACEN, $scope);
-        $operatorB = $this->user(Role::ALMACEN, $scope);
+        $operatorA = $this->user(Role::OPERARIO, $scope);
+        $operatorB = $this->user(Role::OPERARIO, $scope);
         $terminalA = $this->terminal($admin, $operatorA, $scope, 'PDA A', '704601');
         $terminalB = $this->terminal($admin, $operatorB, $scope, 'PDA B', '704602');
         [$task, $dispatch, $stock] = $this->dispatchFixture($admin, $operatorA, $client, $warehouse);

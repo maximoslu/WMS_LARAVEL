@@ -17,6 +17,7 @@ use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
+use App\Services\OperationalTasks\WarehouseTaskAutomation;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockPhysicalComposition;
 use App\Support\WmsLineType;
@@ -34,6 +35,11 @@ final class GuidedPicking
     public static function enabled(): bool
     {
         return app()->environment('local', 'testing') && config('wms.picking_laboratory');
+    }
+
+    public static function enabledFor(int $client, int $warehouse): bool
+    {
+        return self::enabled() || WarehouseTaskAutomation::allowsGuidedPicking($client, $warehouse);
     }
 
     public static function pendingStates(): array
@@ -73,19 +79,18 @@ final class GuidedPicking
             || ($order->requested_date && $order->requested_date->lt(today())) ? 'urgent' : 'normal';
     }
 
-    public function create(User $actor, int $orderId, int $warehouseId, int $operatorId, string $key, ?GuidedPickingRun $from = null): GuidedPickingRun
+    public function create(User $actor, int $orderId, int $warehouseId, ?int $operatorId, string $key, ?GuidedPickingRun $from = null): GuidedPickingRun
     {
-        abort_unless(self::enabled(), 404);
-
         return DB::transaction(function () use ($actor, $orderId, $warehouseId, $operatorId, $key, $from): GuidedPickingRun {
             $order = MerchandiseRequest::query()->with('client')->lockForUpdate()->findOrFail($orderId);
+            abort_unless(self::enabledFor((int) $order->client_id, $warehouseId), 404);
             abort_unless($this->access->allows($actor, $order->client_id, $warehouseId, lock: true), 404);
             $previous = GuidedPickingRun::query()->with('task')->where('preparation_uuid', strtolower($key))->first();
             if ($previous) {
                 abort_unless((int) $previous->merchandise_request_id === $orderId
                     && (int) $previous->task->warehouse_id === $warehouseId
                     && $previous->continued_from_id === $from?->id
-                    && (int) $previous->task->events()->where('action', 'assign')->oldest('id')->value('new_assignee_id') === $operatorId
+                    && ($operatorId === null || (int) $previous->task->events()->where('action', 'assign')->oldest('id')->value('new_assignee_id') === $operatorId)
                     && (int) $previous->task->created_by === (int) $actor->id, 409);
 
                 return $previous;
@@ -157,10 +162,12 @@ final class GuidedPicking
                 $run->lines()->create($plan + ['operational_task_step_id' => $steps[$index]->id]);
             }
 
-            $commands->execute($actor, $task->id, [
-                'action' => 'assign', 'assignee_id' => $operatorId, 'version' => $task->version,
-                'operation_key' => (string) Str::uuid(),
-            ]);
+            if ($operatorId !== null) {
+                $commands->execute($actor, $task->id, [
+                    'action' => 'assign', 'assignee_id' => $operatorId, 'version' => $task->version,
+                    'operation_key' => (string) Str::uuid(),
+                ]);
+            }
 
             return $run;
         }, 3);
@@ -440,10 +447,10 @@ final class GuidedPicking
 
     public function handoff(int $orderId, int $warehouseId, string $preparationUuid, bool $verify = false): array
     {
-        abort_unless(self::enabled(), 404);
         $run = GuidedPickingRun::query()->where('merchandise_request_id', $orderId)
             ->whereHas('task', fn ($query) => $query->where('warehouse_id', $warehouseId)->where('status', OperationalTask::CLOSED))
             ->where('preparation_uuid', strtolower($preparationUuid))->whereNotNull('handed_off_at')->whereNull('cancelled_at')->firstOrFail();
+        abort_unless(self::enabledFor((int) $run->task->client_id, $warehouseId), 404);
         abort_if($run->handoff['quantities'] === [], 409, 'La preparación no tiene mercancía lista para packing.');
 
         if ($verify) {

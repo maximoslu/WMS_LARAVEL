@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\InventoryMovement;
+use App\Models\OperationalTask;
 use App\Models\PdaSession;
 use App\Models\PickingReplenishment;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
+use App\Services\OperationalTasks\WarehouseTaskAutomation;
 use App\Services\Pda\PdaIdentity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -33,6 +35,14 @@ final class PdaPickingReplenishmentTest extends TestCase
         $this->assertSame($operator->id, $job->operator_id);
         $this->assertSame(13, $job->quantity_units);
         $reserved = (int) StockReservation::query()->sum('remaining_units');
+        config(['warehouse_tasks.scopes' => [$scope + [
+            'supervisor_id' => $admin->id, 'enabled' => true, 'since' => now()->subMinute()->toIso8601String(),
+        ]]]);
+        $automation = app(WarehouseTaskAutomation::class);
+        $automation->run();
+        $task = OperationalTask::query()->where('source_type', 'replenishment_job')->sole();
+        $this->assertSame($operator->id, $task->assignee_id);
+        $this->assertSame(0, $automation->run()['created']);
 
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
         $device = $this->postJson(route('pda.devices.store'), $scope + ['label' => 'PDA reserva U11'])
@@ -47,6 +57,17 @@ final class PdaPickingReplenishmentTest extends TestCase
         };
 
         $login();
+        $lease = $this->postJson(route('pda.tasks.acquire', $task), [
+            'version' => $task->version, 'operation_key' => (string) Str::uuid(),
+        ])->assertOk()->json('assignment.id');
+        $taskCommand = route('pda.tasks.command', $task);
+        $command = fn (array $input) => $input + [
+            'assignment_id' => $lease, 'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
+        ];
+        $this->postJson($taskCommand, $command(['action' => 'start']))->assertOk();
+        $receipt = ['action' => 'confirm_step', 'step_id' => $task->steps()->sole()->id];
+        $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.job_url', route('pda.replenishments.show', $job));
+        $this->postJson($taskCommand, $command($receipt))->assertConflict();
         $this->get(route('pda.replenishments.index'))->assertOk()->assertSee('13 uds.');
         $this->get(route('pda.replenishments.show', $job))->assertOk()->assertSee('Iniciar traslado');
         $route = route('pda.replenishments.execute', $job);
@@ -72,6 +93,17 @@ final class PdaPickingReplenishmentTest extends TestCase
         $this->assertSame(17, $stock[0]->fresh()->quantity_units);
         $this->assertSame(13, (int) StockPallet::query()->where('location_id', $destination->id)->sum('quantity_units'));
         $this->assertSame($reserved, (int) StockReservation::query()->sum('remaining_units'));
+        $this->postJson(route('pda.tasks.acquire', $task), [
+            'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
+        ])->assertConflict();
+        $this->travel((int) config('operational_tasks.assignment_ttl_seconds') + 1)->seconds();
+        $lease = $this->postJson(route('pda.tasks.acquire', $task), [
+            'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
+        ])->assertOk()->json('assignment.id');
+        $this->postJson($taskCommand, $command($receipt + ['assignment_id' => $lease]))
+            ->assertOk()->assertJsonPath('confirmation.movement_id', $movement->id);
+        $this->postJson($taskCommand, $command(['action' => 'close', 'assignment_id' => $lease]))->assertOk();
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 
     public function test_the_destination_maximum_counts_quarantined_stock_without_creating_a_task(): void

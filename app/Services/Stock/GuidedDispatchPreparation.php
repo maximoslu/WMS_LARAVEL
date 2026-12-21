@@ -22,12 +22,11 @@ final class GuidedDispatchPreparation
 
     public function open(GuidedPickingRun $run, User $actor): int
     {
-        abort_unless(GuidedPicking::enabled(), 404);
-
         return DB::transaction(function () use ($run, $actor): int {
             $run = GuidedPickingRun::query()->with('task')->lockForUpdate()->findOrFail($run->id);
             $order = MerchandiseRequest::query()->lockForUpdate()->findOrFail($run->merchandise_request_id);
             $task = $run->task;
+            abort_unless(GuidedPicking::enabledFor((int) $task->client_id, (int) $task->warehouse_id), 404);
             $this->access->view($this->access->actor($actor), $task);
             $warehouse = (int) $task->warehouse_id;
             $handoff = $this->picking->handoff($order->id, $warehouse, $run->preparation_uuid, verify: $run->goods_dispatch_id === null);

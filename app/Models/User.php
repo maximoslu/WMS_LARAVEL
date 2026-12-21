@@ -175,6 +175,11 @@ class User extends Authenticatable
         return $minimumLevel !== null && $this->role->level >= $minimumLevel;
     }
 
+    public function canWorkInPda(): bool
+    {
+        return $this->active && in_array($this->role?->slug, Role::PDA_WORKERS, true);
+    }
+
     public function sendPasswordResetNotification($token): void
     {
         $resetUrl = route('password.reset', [

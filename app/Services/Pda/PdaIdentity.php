@@ -151,7 +151,7 @@ final class PdaIdentity
         $credentials = PdaPin::query()->joinSub($scopes, 'allowed', fn (JoinClause $join) => $scopeJoin($join, 'pda_pins'))
             ->get(['pda_pins.user_id', 'pda_pins.client_id', 'pda_pins.warehouse_id', 'pda_pins.revoked_at']);
         $operators = User::query()->where('active', true)
-            ->whereHas('role', fn (Builder $query) => $query->where('slug', Role::ALMACEN))
+            ->whereHas('role', fn (Builder $query) => $query->whereIn('slug', Role::PDA_WORKERS))
             ->whereExists(fn (Query $query) => $query->selectRaw('1')->from('operational_task_scopes as operator_scopes')
                 ->joinSub($scopes, 'allowed', fn (JoinClause $join) => $scopeJoin($join, 'operator_scopes'))
                 ->whereColumn('operator_scopes.user_id', 'users.id')->where('operator_scopes.enabled', true)
@@ -184,7 +184,7 @@ final class PdaIdentity
             $warehouseId = (int) $data['warehouse_id'];
             $actor = $this->administrator($actor, $clientId, $warehouseId);
             $operator = User::query()->with('role')->lockForUpdate()->find($data['user_id']);
-            if (! $operator?->hasRole(Role::ALMACEN)) {
+            if (! $operator?->canWorkInPda()) {
                 throw ValidationException::withMessages(['user_id' => 'El operario debe estar habilitado para el cliente y la nave.']);
             }
 
@@ -254,7 +254,7 @@ final class PdaIdentity
 
     private function eligible(User $user, PdaDevice $device): bool
     {
-        return $user->hasRole(Role::ALMACEN) && $this->access->allows($user, (int) $device->client_id, (int) $device->warehouse_id);
+        return $user->canWorkInPda() && $this->access->allows($user, (int) $device->client_id, (int) $device->warehouse_id);
     }
 
     private function device(Request $request, bool $lock = false): ?PdaDevice

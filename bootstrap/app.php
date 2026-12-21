@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureMinimumRole;
 use App\Http\Middleware\EnsureTwoFactorSession;
 use App\Http\Middleware\RestrictPortalDelegates;
+use App\Http\Middleware\RestrictWarehouseOperators;
 use App\Http\Middleware\TrackUserActivity;
 use App\Services\Locations\Pilot\PilotWriteConflict;
 use Illuminate\Database\QueryException;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            RestrictWarehouseOperators::class,
             EnsureTwoFactorSession::class,
             RestrictPortalDelegates::class,
             TrackUserActivity::class,

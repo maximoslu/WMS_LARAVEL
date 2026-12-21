@@ -18,6 +18,10 @@ class OperationalTask extends Model
 
     public const CLOSED = 'closed';
 
+    public const CANCELLED = 'cancelled';
+
+    public const TERMINAL_STATES = [self::CLOSED, self::CANCELLED];
+
     public const PRIORITIES = ['urgent' => 1, 'high' => 2, 'normal' => 3, 'low' => 4];
 
     protected $guarded = [];

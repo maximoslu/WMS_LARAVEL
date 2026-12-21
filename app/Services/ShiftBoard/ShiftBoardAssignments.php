@@ -23,7 +23,7 @@ final class ShiftBoardAssignments
 
     public function context(User $actor, int $taskId): array
     {
-        $task = $this->access->visible($actor)->findOrFail($taskId);
+        $task = $this->access->visible($actor, supervision: true)->findOrFail($taskId);
         $uncertain = $this->uncertainSteps($task)->exists();
         $blockedReason = $this->blockedReason($task, $uncertain);
         $operators = $blockedReason === null ? $this->operators($task) : [];
@@ -47,12 +47,12 @@ final class ShiftBoardAssignments
     {
         return DB::transaction(function () use ($actor, $taskId, $command): array {
             $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
-            $this->access->view($actor, $task, lock: true);
+            $this->access->view($actor, $task, lock: true, supervision: true);
 
             // Replay is delegated even if the operation itself changed the version or eligibility.
             $event = $task->events()->where('operation_key', strtolower($command['operation_key']))
                 ->lockForUpdate()->first(['id']);
-            if ($event === null) {
+            if ($event === null && in_array($command['action'], ['assign', 'reassign'], true)) {
                 abort_if($task->version !== (int) $command['version'], 409, 'La versión de la tarea ha cambiado.');
                 $uncertain = $this->uncertainSteps($task)->lockForUpdate()->first(['id']) !== null;
                 $blocked = $this->blockedReason($task, $uncertain);
@@ -71,7 +71,7 @@ final class ShiftBoardAssignments
     private function blockedReason(OperationalTask $task, bool $uncertain): ?string
     {
         return match (true) {
-            $task->status === OperationalTask::CLOSED => 'La tarea está finalizada.',
+            in_array($task->status, OperationalTask::TERMINAL_STATES, true) => 'La tarea está finalizada o cancelada.',
             $uncertain => 'Hay una acción física iniciada cuyo resultado queda por comprobar.',
             $task->status === OperationalTask::INCIDENT => 'La incidencia debe resolverse antes de asignar otro responsable.',
             $task->hasActiveAssignment() => 'La asignación sigue vigente en el terminal del operario.',
@@ -87,7 +87,7 @@ final class ShiftBoardAssignments
     {
         $loads = OperationalTask::query()
             ->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id)
-            ->where('status', '<>', OperationalTask::CLOSED)->whereNotNull('assignee_id')
+            ->whereNotIn('status', OperationalTask::TERMINAL_STATES)->whereNotNull('assignee_id')
             ->groupBy('assignee_id')->select('assignee_id')->selectRaw('count(*) as open_count');
 
         $capacities = config("shift_board.capacities.{$task->client_id}.{$task->warehouse_id}", []);
@@ -95,7 +95,7 @@ final class ShiftBoardAssignments
         return User::query()->join('roles', 'roles.id', '=', 'users.role_id')
             ->join('operational_task_scopes as scope', 'scope.user_id', '=', 'users.id')
             ->leftJoinSub($loads, 'loads', 'loads.assignee_id', '=', 'users.id')
-            ->where('users.active', true)->where('roles.slug', Role::ALMACEN)
+            ->where('users.active', true)->whereIn('roles.slug', Role::PDA_WORKERS)
             ->where('scope.enabled', true)->where('scope.client_id', $task->client_id)->where('scope.warehouse_id', $task->warehouse_id)
             ->where(fn (Builder $query) => $query->whereNull('users.client_id')->orWhere('users.client_id', $task->client_id))
             ->when($task->assignee_id !== null, fn (Builder $query) => $query->where('users.id', '<>', $task->assignee_id))

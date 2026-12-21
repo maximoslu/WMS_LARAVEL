@@ -8,26 +8,29 @@ use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\GuidedPickingLine;
+use App\Models\LogisticUnit;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
-use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\OperationalTasks\TaskCommands;
 use App\Services\OperationalTasks\TaskOrigin;
 use App\Services\Pda\PdaConfirmation;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Pda\PdaReceipt;
+use App\Services\Pda\PdaWarehouseWork;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\GuidedPickingQueue;
 use App\Services\Stock\PickingWaves;
 use App\Services\Stock\StockPutaway;
+use App\Support\Stock\LogisticBarcode;
 use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -41,6 +44,7 @@ class PdaTaskController extends Controller
         private readonly PdaConfirmation $confirmations,
         private readonly PdaReceipt $receipts,
         private readonly StockPutaway $putaway,
+        private readonly PdaWarehouseWork $work,
     ) {}
 
     public function page(): View
@@ -68,9 +72,9 @@ class PdaTaskController extends Controller
     public function index(Request $request, GuidedPickingQueue $queue): JsonResponse
     {
         $context = $this->identity->context($request);
-        $picking = GuidedPicking::enabled();
+        $picking = GuidedPicking::enabledFor($context['client_id'], $context['warehouse_id']);
         $filter = $request->input('queue', 'all');
-        abort_unless(in_array($filter, ['all', 'exceptions'], true) || ($picking && $filter === 'picking'), 404);
+        abort_unless(in_array($filter, ['all', 'mine', 'available', 'completed', 'exceptions'], true) || ($picking && $filter === 'picking'), 404);
         $at = now()->startOfSecond();
         $tasks = OperationalTask::query()->where('operational_tasks.client_id', $context['client_id'])
             ->where('operational_tasks.warehouse_id', $context['warehouse_id'])
@@ -81,7 +85,11 @@ class PdaTaskController extends Controller
                 ->where('operational_tasks.status', OperationalTask::INCIDENT)
                 ->orWhere(fn (Builder $expired) => $expired->whereNotNull('operational_tasks.assignment_id')
                     ->where('operational_tasks.assignment_expires_at', '<=', $at))))
-            ->where('operational_tasks.status', '<>', OperationalTask::CLOSED)
+            ->when($filter === 'completed',
+                fn (Builder $query) => $query->where('operational_tasks.status', OperationalTask::CLOSED),
+                fn (Builder $query) => $query->whereNotIn('operational_tasks.status', OperationalTask::TERMINAL_STATES))
+            ->when(in_array($filter, ['mine', 'completed'], true), fn (Builder $query) => $query->where('operational_tasks.assignee_id', $context['user']->id))
+            ->when($filter === 'available', fn (Builder $query) => $query->whereNull('operational_tasks.assignee_id'))
             ->where(fn (Builder $query) => $query->where('operational_tasks.assignee_id', $context['user']->id)
                 ->orWhere(fn (Builder $free) => $free->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING)))
             ->select(['operational_tasks.id', 'operational_tasks.kind', 'operational_tasks.priority', 'operational_tasks.status',
@@ -104,14 +112,14 @@ class PdaTaskController extends Controller
         $context = $this->identity->context($request);
         $record = $this->task($context, $task)->load('steps');
         $closedPutaway = $record->source_type === StockPutaway::SOURCE && $record->status === OperationalTask::CLOSED;
-        $step = $closedPutaway ? null : $record->nextStep();
+        $step = in_array($record->status, OperationalTask::TERMINAL_STATES, true) ? null : $record->nextStep();
         $identity = $this->commands->assignment($record, $context['user'], $context['session_hash']);
 
         return $this->json([
             'task' => $record->only(['id', 'kind', 'status', 'version', 'source_type', 'source_id']),
             'assignment' => $identity,
             'wave' => app(PickingWaves::class)->instruction($record, $step),
-            'step' => $step === null ? null : $this->stepDetails($record, $step, $context['user'], $identity['status'] === 'current'),
+            'step' => $step === null ? null : $this->stepDetails($record, $step, $context, $identity['status'] === 'current'),
             'confirmed' => $record->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
             'total' => $record->steps->count(),
             'physical_uncertain' => $step?->kind === 'physical' && $step->status === OperationalTask::IN_PROGRESS,
@@ -120,6 +128,23 @@ class PdaTaskController extends Controller
                     ->where('picked_units', '>', 0)->exists() : null,
             'closure_outcome' => $closedPutaway ? $record->events()->where('action', 'close_putaway')->latest('id')->first()?->result['closure'] : null,
         ]);
+    }
+
+    public function label(Request $request, int $task, int $step): Response
+    {
+        return DB::transaction(function () use ($request, $task, $step): Response {
+            $context = $this->identity->context($request, lock: true);
+            $record = $this->task($context, $task, lock: true)->load('steps');
+            $current = $record->nextStep();
+            abort_unless($record->source_type === 'receipt_labels' && $record->status === OperationalTask::IN_PROGRESS
+                && $current?->id === $step && $this->commands->assignment($record, $context['user'], $context['session_hash'])['status'] === 'current', 404);
+            $unit = $this->origins->operationalLine($this->origins->resolve($record), $record, $current);
+            abort_unless($unit instanceof LogisticUnit, 404);
+
+            return response()->view('traceability.logistic-units.label', [
+                'unit' => $unit->load('client'), 'barcode' => LogisticBarcode::svg($unit->code),
+            ])->header('Cache-Control', 'private, no-store');
+        }, 3);
     }
 
     public function acquire(Request $request, int $task): JsonResponse
@@ -179,7 +204,12 @@ class PdaTaskController extends Controller
             'step_id' => ['nullable', 'integer', 'min:1', 'required_if:action,start_step,confirm_step,review_receipt'],
             'evidence_id' => ['nullable', 'integer', 'min:1'],
             'code' => ['nullable', 'string', 'max:120', 'prohibited_unless:action,confirm_step'],
-            'observations' => ['prohibited_unless:action,confirm_step', 'array:article,location,lot,quantity_units,logistic_unit,serials,shortage'],
+            'observations' => ['prohibited_unless:action,confirm_step', 'array:article,location,lot,quantity_units,logistic_unit,serials,shortage,inventory'],
+            'observations.inventory' => ['sometimes', 'required', 'array:signature,counted,notes'],
+            'observations.inventory.signature' => ['required_with:observations.inventory', 'regex:/^[a-f0-9]{64}$/D'],
+            'observations.inventory.counted' => ['present_with:observations.inventory', 'array', 'max:1000'],
+            'observations.inventory.counted.*' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'observations.inventory.notes' => ['nullable', 'string', 'max:1000'],
             'observations.article' => ['sometimes', 'required', 'string', 'max:120'],
             'observations.location' => ['sometimes', 'required', 'string', 'max:120'],
             'observations.lot' => ['sometimes', 'required', 'string', 'max:120'],
@@ -235,6 +265,12 @@ class PdaTaskController extends Controller
             }
             $validate = in_array($data['action'], ['confirm_step', 'review_receipt'], true)
                 ? function (Model $origin, OperationalTask $task, OperationalTaskStep $step, ?int $evidenceId) use ($context, $data, $code, $observations): array {
+                    if (PdaWarehouseWork::uses($task)) {
+                        abort_unless($evidenceId === null && $data['action'] === 'confirm_step' && ! isset($data['receipt_lines']), 422);
+
+                        return $this->work->confirm($origin, $task, $step, $context, $code, $observations);
+                    }
+                    abort_if(isset($observations['inventory']), 422);
                     if ($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step)) {
                         abort_unless(isset($data['receipt_lines']) && $evidenceId === null && $code === null && $observations === [],
                             422, 'Revisa la mercancía y confirma todas las líneas de la recepción.');
@@ -296,14 +332,14 @@ class PdaTaskController extends Controller
     {
         return OperationalTask::query()->where('client_id', $context['client_id'])->where('warehouse_id', $context['warehouse_id'])
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('source_type', '<>', StockPutaway::SOURCE))
-            ->when(! GuidedPicking::enabled(), fn (Builder $query) => $query->where('source_type', '<>', GuidedPicking::SOURCE))
+            ->when(! GuidedPicking::enabledFor($context['client_id'], $context['warehouse_id']), fn (Builder $query) => $query->where('source_type', '<>', GuidedPicking::SOURCE))
             ->where(fn (Builder $query) => $query->where('assignee_id', $context['user']->id)
                 ->when($allowUnassigned, fn (Builder $owner) => $owner
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING))))
             ->when($lock, fn (Builder $query) => $query->lockForUpdate())->findOrFail($id);
     }
 
-    private function stepDetails(OperationalTask $task, OperationalTaskStep $step, User $actor, bool $current): array
+    private function stepDetails(OperationalTask $task, OperationalTaskStep $step, array $context, bool $current): array
     {
         $origin = $this->origins->resolve($task);
         $this->origins->validateStep($origin, $task, $step);
@@ -330,6 +366,9 @@ class PdaTaskController extends Controller
             'sku' => null, 'description' => null, 'quantity' => null, 'locations' => [], 'codes' => [],
             'evidence' => $this->origins->terminalEvidence($origin, $task, $step), 'automatic_evidence' => false,
         ];
+        if (PdaWarehouseWork::uses($task)) {
+            return $current ? array_replace($detail, $this->work->details($origin, $task, $step, $context)) : $detail;
+        }
         if ($task->source_type === StockPutaway::SOURCE && $current) {
             $detail['putaway'] = $this->putaway->view($task);
 
@@ -363,7 +402,7 @@ class PdaTaskController extends Controller
             })->all();
         } elseif ($line instanceof GoodsReceiptLine) {
             if ($current && $origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step)) {
-                $detail['receipt'] = $this->receipts->details($actor, $origin, $task);
+                $detail['receipt'] = $this->receipts->details($context['user'], $origin, $task);
             }
             $detail['quantity'] = number_format($line->quantity_units, 0, ',', '.').' uds.';
             if ($line->location !== null) {

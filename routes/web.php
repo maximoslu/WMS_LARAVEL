@@ -91,6 +91,7 @@ use App\Http\Controllers\TrainingSetupController;
 use App\Http\Controllers\TransportVehicleController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
+use App\Http\Controllers\WarehouseOperatorController;
 use App\Http\Controllers\WarehouseVisualController;
 use App\Http\Middleware\EnsureBuyerPortalAvailable;
 use App\Http\Middleware\EnsureClientPortalAccess;
@@ -215,6 +216,7 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::get('/api/sesion', [PdaTaskController::class, 'session'])->name('session');
     Route::get('/api/tareas', [PdaTaskController::class, 'index'])->name('tasks.index');
     Route::get('/api/tareas/{task}', [PdaTaskController::class, 'show'])->whereNumber('task')->name('tasks.show');
+    Route::get('/api/tareas/{task}/etiqueta/{step}', [PdaTaskController::class, 'label'])->whereNumber(['task', 'step'])->name('tasks.label');
     Route::post('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'acquire'])->whereNumber('task')->name('tasks.acquire');
     Route::put('/api/tareas/{task}/asignacion', [PdaTaskController::class, 'renew'])->whereNumber('task')->name('tasks.renew');
     Route::post('/api/tareas/{task}/comandos', [PdaTaskController::class, 'command'])->whereNumber('task')->name('tasks.command');
@@ -251,11 +253,18 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
         Route::post('/{run}', [GuidedPickingController::class, 'manage'])->whereNumber('run')->name('manage');
     });
 
-Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
+Route::middleware(['auth', 'minimum.role:'.Role::ALMACEN])
     ->prefix('gestion/panel-turno')->name('shift-board.')->group(function (): void {
         Route::get('/', ShiftBoardController::class)->name('index');
         Route::get('/{task}/asignacion', [ShiftBoardController::class, 'assignment'])->whereNumber('task')->name('assignment');
         Route::post('/{task}/asignacion', [ShiftBoardController::class, 'assign'])->whereNumber('task')->name('assign');
+    });
+
+Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
+    ->prefix('gestion/operarios')->name('warehouse-operators.')->group(function (): void {
+        Route::get('/', [WarehouseOperatorController::class, 'index'])->name('index');
+        Route::post('/', [WarehouseOperatorController::class, 'store'])->name('store');
+        Route::patch('/{operator}', [WarehouseOperatorController::class, 'update'])->whereNumber('operator')->name('update');
     });
 
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])

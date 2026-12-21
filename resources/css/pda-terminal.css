@@ -62,6 +62,8 @@
 .pda-task-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 68px; text-align: left; background: #fff; border: 1px solid var(--pda-border); border-radius: 10px; padding: 12px; color: var(--pda-ink); font: inherit; cursor: pointer; }
 .pda-task-row span { display: block; font-size: .8rem; color: var(--pda-muted); }
 .pda-task-row .pda-tag, .pda-tag { display: inline-flex; background: #e5f1f1; color: #174e53; padding: 5px 8px; border-radius: 6px; font-size: .78rem; font-weight: 750; }
+.pda-task-row[data-priority="1"]:not([data-state="closed"]) { border-inline-start: 5px solid #aa3029; background: #fff7f5; }
+.pda-task-row[data-state="closed"] .pda-tag { background: #dcf4e5; color: #175938; }
 .pda-pagination { margin-top: 12px; }
 .pda-queue-controls { flex-wrap: wrap; justify-content: flex-start; margin-bottom: 12px; }
 .pda-queue-controls [aria-pressed="true"] { background: var(--pda-ink); color: #fff; }

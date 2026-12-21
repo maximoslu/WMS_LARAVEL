@@ -141,7 +141,7 @@ class BlindStockCount
     {
         if ($counter === $recounter || User::query()->whereKey([$counter, $recounter])->where('active', true)
             ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $client))
-            ->whereHas('role', fn (Builder $role) => $role->where('slug', Role::ALMACEN))->count() !== 2) {
+            ->whereHas('role', fn (Builder $role) => $role->whereIn('slug', Role::PDA_WORKERS))->count() !== 2) {
             $this->fail('Asigna dos operarios de Almacén activos, distintos y válidos para el cliente.');
         }
     }
@@ -173,7 +173,7 @@ class BlindStockCount
                 'lot' => LotNormalizer::normalize($input['lot'] ?? null),
             ];
             $actorField = $round === 1 ? 'counter_id' : 'recounter_id';
-            abort_unless($actor->active && $actor->hasRole(Role::ALMACEN) && $session->{$actorField} === $actor->id
+            abort_unless($actor->canWorkInPda() && $session->{$actorField} === $actor->id
                 && ($actor->client_id === null || $actor->client_id === $session->client_id), 403);
             $identity = $line->identity;
             if ($scans['location'] !== LocationCode::normalize($identity['location_code'])

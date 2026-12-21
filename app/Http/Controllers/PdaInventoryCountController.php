@@ -61,7 +61,8 @@ class PdaInventoryCountController extends Controller
 
     private function context(Request $request, bool $lock = false): array
     {
-        if ($user = $request->user()) {
+        $user = $request->user();
+        if ($user && ! $user->hasRole(Role::OPERARIO)) {
             abort_unless($user->active && $user->hasRole(Role::ALMACEN), 403);
 
             return ['user' => $user];

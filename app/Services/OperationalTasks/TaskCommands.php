@@ -8,6 +8,7 @@ use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Pda\PdaWarehouseWork;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\PackingStation;
 use App\Services\Stock\PickingWaves;
@@ -20,8 +21,10 @@ use Illuminate\Support\Facades\DB;
 final class TaskCommands
 {
     public const ACTIONS = [
-        'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'start_step', 'confirm_step', 'close', 'reconcile_step', 'close_putaway',
+        'assign', 'start', 'resume', 'pause', 'incident', 'resolve', 'release', 'reassign', 'prioritize', 'start_step', 'confirm_step', 'close', 'reconcile_step', 'close_putaway',
     ];
+
+    private const SUPERVISION = ['assign', 'reassign', 'prioritize', 'resolve'];
 
     private readonly StockPutaway $putaway;
 
@@ -107,10 +110,10 @@ final class TaskCommands
     {
         return DB::transaction(function () use ($user, $taskId, $data, $sessionHash): array {
             $actor = $this->access->actor($user);
-            abort_unless($actor->hasRole(Role::ALMACEN) && $sessionHash !== '', 403);
+            abort_unless($actor->canWorkInPda() && $sessionHash !== '', 403);
             $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
             abort_unless($this->access->allows($actor, $task->client_id, $task->warehouse_id, lock: true), 404);
-            abort_if($task->status === OperationalTask::CLOSED, 409, 'La tarea está cerrada.');
+            abort_if(in_array($task->status, OperationalTask::TERMINAL_STATES, true), 409, 'La tarea está cerrada.');
             abort_if($task->assignee_id !== null && (int) $task->assignee_id !== (int) $actor->id, 409, 'La tarea tiene otro responsable.');
             abort_if($task->assignee_id === null && $task->status !== OperationalTask::PENDING, 409, 'La tarea requiere una revisión administrativa.');
 
@@ -150,7 +153,7 @@ final class TaskCommands
             $actor = $this->access->actor($user);
             $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
             $this->access->view($actor, $task, lock: true);
-            abort_unless($actor->hasRole(Role::ALMACEN) && (int) $actor->id === (int) $task->assignee_id, 403);
+            abort_unless($actor->canWorkInPda() && (int) $actor->id === (int) $task->assignee_id, 403);
             $this->requireAssignment($task, $sessionHash, strtolower($assignmentId));
             $this->refreshExpiry($task);
             if ($task->isDirty('assignment_expires_at')) {
@@ -169,7 +172,7 @@ final class TaskCommands
         return [
             'id' => $owned ? $task->assignment_id : null,
             'status' => match (true) {
-                $task->status === OperationalTask::CLOSED => 'closed',
+                in_array($task->status, OperationalTask::TERMINAL_STATES, true) => 'closed',
                 $owned => 'current',
                 $active => 'busy',
                 $task->assignment_id !== null => 'expired',
@@ -187,6 +190,7 @@ final class TaskCommands
         abort_unless(in_array($action, self::ACTIONS, true) || $action === 'redirect_putaway' || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
         $version = (int) $data['version'];
         $reason = $data['reason'] ?? null;
+        $priority = $data['priority'] ?? null;
         $assigneeId = isset($data['assignee_id']) ? (int) $data['assignee_id'] : null;
         $stepId = isset($data['step_id']) ? (int) $data['step_id'] : null;
         $evidenceId = isset($data['evidence_id']) ? (int) $data['evidence_id'] : null;
@@ -204,20 +208,25 @@ final class TaskCommands
         ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $priority, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
-                $this->access->view($actor, $task, lock: true);
+                $supervision = in_array($action, self::SUPERVISION, true);
+                $this->access->view($actor, $task, lock: true, supervision: $supervision);
                 $this->authorizeAction($actor, $task, $action);
                 $isPutaway = $task->source_type === StockPutaway::SOURCE;
                 $isPicking = $task->source_type === GuidedPicking::SOURCE;
-                abort_if(($isPutaway && ! $this->putaway->enabled()) || ($isPicking && ! GuidedPicking::enabled()), 404);
+                abort_if(($isPutaway && ! $this->putaway->enabled())
+                    || ($isPicking && ! GuidedPicking::enabledFor((int) $task->client_id, (int) $task->warehouse_id)), 404);
                 abort_if($isPicking && in_array($action, ['review_receipt', 'reconcile_step'], true), 422);
                 abort_if(! $isPutaway && ($putaway !== [] || in_array($action, ['redirect_putaway', 'close_putaway'], true)), 422);
                 abort_if($isPutaway && $action === 'review_receipt', 422);
-                $managed = $actor->canAccessRole(Role::ADMINISTRACION)
-                    && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true);
+                $managed = $supervision || ($actor->canAccessRole(Role::ADMINISTRACION)
+                    && in_array($action, ['incident', 'release', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true));
                 $input = [$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason];
+                if ($action === 'prioritize') {
+                    $input[] = $priority;
+                }
                 if ($action === 'reconcile_step') {
                     $input[] = $resolution;
                 }
@@ -245,7 +254,7 @@ final class TaskCommands
                     return $this->replay($event, $fingerprint);
                 }
                 abort_if($task->version !== $version, 409, 'La versión de la tarea ha cambiado.');
-                abort_if($task->status === OperationalTask::CLOSED, 409, 'La tarea está cerrada.');
+                abort_if(in_array($task->status, OperationalTask::TERMINAL_STATES, true), 409, 'La tarea está cerrada.');
                 if (! $managed) {
                     $this->requireAssignment($task, $sessionHash, $assignmentId);
                     $this->refreshExpiry($task);
@@ -276,9 +285,18 @@ final class TaskCommands
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
                     [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations);
+                    if ($confirmation['inventory_difference'] ?? false) {
+                        $task->status = OperationalTask::INCIDENT;
+                        $reason = 'Diferencia de inventario registrada sin ajustar existencias.';
+                    }
                     if ($isPicking && $action === 'confirm_step' && $step->kind === 'physical') {
                         app(PickingWaves::class)->releaseCart($task);
                     }
+                } elseif ($action === 'prioritize') {
+                    abort_unless(is_string($priority) && isset(OperationalTask::PRIORITIES[$priority]) && filled($reason), 422);
+                    $before['priority'] = $task->priority;
+                    $task->priority = OperationalTask::PRIORITIES[$priority];
+                    $putawayResult = ['priority' => $task->priority];
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
                     if ($isPicking && $action === 'close') {
@@ -301,10 +319,51 @@ final class TaskCommands
 
     private function authorizeAction(User $actor, OperationalTask $task, string $action): void
     {
-        $administrative = in_array($action, ['assign', 'resolve', 'reassign', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true);
+        if (in_array($action, self::SUPERVISION, true)) {
+            abort_unless($actor->canAccessRole(Role::ALMACEN), 403);
+
+            return;
+        }
+
+        $administrative = in_array($action, ['reconcile_step', 'redirect_putaway', 'close_putaway'], true);
         $manager = $actor->canAccessRole(Role::ADMINISTRACION);
         $owner = (int) $task->assignee_id === (int) $actor->id;
         abort_unless($administrative ? $manager : ($owner || ($manager && in_array($action, ['incident', 'release'], true))), 403);
+    }
+
+    public function cancelFromSource(User $user, int $taskId, string $key): void
+    {
+        DB::transaction(function () use ($user, $taskId, $key): void {
+            $actor = $this->access->actor($user);
+            abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
+            $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
+            $this->access->view($actor, $task, lock: true);
+            if (in_array($task->status, OperationalTask::TERMINAL_STATES, true)
+                || $task->events()->where('operation_key', $key)->exists()) {
+                return;
+            }
+
+            $model = TaskOrigin::SOURCES[$task->source_type] ?? null;
+            $source = $model ? $model::query()->where('client_id', $task->client_id)->lockForUpdate()->find($task->source_id) : null;
+            abort_unless($source?->status === 'cancelled', 409, 'El origen no está cancelado.');
+            $steps = $task->steps()->lockForUpdate()->get();
+            $physical = $steps->contains(fn (OperationalTaskStep $step) => $step->kind === 'physical'
+                && $step->status !== OperationalTask::PENDING);
+            $before = ['status' => $task->status, 'assignee_id' => $task->assignee_id, 'version' => $task->version];
+            $task->status = $physical ? OperationalTask::INCIDENT : OperationalTask::CANCELLED;
+            if (! $physical) {
+                $task->closed_by = $actor->id;
+                $task->closed_at = now();
+                $task->forgetAssignment();
+            }
+            $task->version++;
+            $task->save();
+            $task->setRelation('steps', $steps);
+            $this->record($task, $actor, $key, $this->fingerprint(['source_cancelled', $taskId]),
+                $physical ? 'incident' : 'source_cancelled', $before,
+                $physical ? 'Origen cancelado. Concilia el trabajo físico antes de reasignar.' : 'El documento de origen se ha cancelado.',
+                extra: $physical ? [] : ['closure' => 'cancelled']);
+        }, 3);
     }
 
     private function applyState(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $assigneeId, ?string $reason): void
@@ -334,6 +393,15 @@ final class TaskCommands
             case 'assign':
             case 'reassign':
                 abort_if($assigneeId === null, 422, 'Indica el responsable.');
+                if ($task->source_type === 'replenishment_job') {
+                    abort_unless((int) $this->origins->resolve($task)->operator_id === $assigneeId, 409,
+                        'Reasigna primero la reubicación original y concilia cualquier acción física iniciada.');
+                }
+                if ($task->source_type === 'inventory_count') {
+                    $inventory = $this->origins->resolve($task);
+                    $owner = $task->occurrence === 'om019-first' ? $inventory->counter_id : $inventory->recounter_id;
+                    abort_unless((int) $owner === $assigneeId, 409, 'El responsable debe coincidir con la ronda del recuento.');
+                }
                 abort_if($action === 'assign' ? $task->assignee_id !== null
                     : ($task->assignee_id === null || (int) $task->assignee_id === $assigneeId), 409, 'La asignación no corresponde al estado vigente.');
                 $task->assignee_id = $this->access->assignee($assigneeId, $task)->id;
@@ -392,6 +460,8 @@ final class TaskCommands
         abort_if($steps->contains(fn (OperationalTaskStep $other) => $other->id !== $step->id && $other->kind === 'physical'
             && $other->status === OperationalTask::IN_PROGRESS), 409, 'Comprueba el resultado del paso físico iniciado antes de continuar.');
         $origin = $this->origins->resolve($task);
+        abort_if($action === 'confirm_step' && PdaWarehouseWork::uses($task) && $validateConfirmation === null, 403,
+            'Confirma este paso desde el terminal y su sesión operativa.');
         $step->started_at ??= now();
         $confirmation = null;
         if ($action === 'start_step') {

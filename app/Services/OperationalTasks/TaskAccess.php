@@ -20,7 +20,7 @@ final class TaskAccess
     public function actor(User $user): User
     {
         $actor = User::query()->with('role')->find($user->id);
-        abort_unless($actor?->active && $actor->canAccessRole(Role::ALMACEN), 403);
+        abort_unless($actor?->active && ($actor->canWorkInPda() || $actor->canAccessRole(Role::ALMACEN)), 403);
 
         return $actor;
     }
@@ -44,13 +44,13 @@ final class TaskAccess
             ->where('enabled', true)->when($lock, fn (Builder $query) => $query->lockForUpdate())->first(['id']) !== null;
     }
 
-    public function view(User $actor, OperationalTask $task, bool $lock = false): void
+    public function view(User $actor, OperationalTask $task, bool $lock = false, bool $supervision = false): void
     {
-        abort_unless(($actor->canAccessRole(Role::ADMINISTRACION) || (int) $task->assignee_id === (int) $actor->id)
+        abort_unless(($actor->canAccessRole($supervision ? Role::ALMACEN : Role::ADMINISTRACION) || (int) $task->assignee_id === (int) $actor->id)
             && $this->allows($actor, (int) $task->client_id, (int) $task->warehouse_id, $lock), 404);
     }
 
-    public function visible(User $actor, bool $available = false): Builder
+    public function visible(User $actor, bool $available = false, bool $supervision = false): Builder
     {
         return OperationalTask::query()
             ->when($actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
@@ -58,7 +58,7 @@ final class TaskAccess
                 ->where(fn (Builder $owner) => $owner->where('assignee_id', $actor->id)
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
                 ->where(fn (Builder $lease) => $lease->whereNull('assignment_expires_at')->orWhere('assignment_expires_at', '<=', now())))
-            ->when(! $available && ! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id))
+            ->when(! $available && ! $actor->canAccessRole($supervision ? Role::ALMACEN : Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id))
             ->when(! $actor->isSuperAdmin(), fn (Builder $query) => $query->whereExists(fn ($scopes) => $scopes
                 ->selectRaw('1')->from('operational_task_scopes')->where('user_id', $actor->id)->where('enabled', true)
                 ->whereColumn('client_id', 'operational_tasks.client_id')->whereColumn('warehouse_id', 'operational_tasks.warehouse_id')))
@@ -72,7 +72,7 @@ final class TaskAccess
     public function assignee(int $userId, OperationalTask $task): User
     {
         $user = User::query()->with('role')->find($userId);
-        if (! $user?->hasRole(Role::ALMACEN) || ! $this->allows($user, (int) $task->client_id, (int) $task->warehouse_id, lock: true)) {
+        if (! $user?->canWorkInPda() || ! $this->allows($user, (int) $task->client_id, (int) $task->warehouse_id, lock: true)) {
             throw ValidationException::withMessages(['assignee_id' => 'El responsable debe estar activo y habilitado para el cliente y la nave.']);
         }
 
@@ -85,7 +85,7 @@ final class TaskAccess
             $actor = $this->actor($user);
             abort_unless($actor->isSuperAdmin() && ($actor->client_id === null || (int) $actor->client_id === $clientId), 403);
             $target = User::query()->with('role')->lockForUpdate()->findOrFail($targetId);
-            if ($enabled && (! $target->active || ! in_array($target->role?->slug, [Role::ALMACEN, Role::ADMINISTRACION], true)
+            if ($enabled && (! $target->active || ! in_array($target->role?->slug, [...Role::PDA_WORKERS, Role::ADMINISTRACION], true)
                 || ($target->client_id !== null && (int) $target->client_id !== $clientId)
                 || ! $this->compatibleWarehouse($clientId, $warehouseId))) {
                 throw ValidationException::withMessages(['scope' => 'La habilitación requiere un usuario activo y un par cliente/nave compatible.']);

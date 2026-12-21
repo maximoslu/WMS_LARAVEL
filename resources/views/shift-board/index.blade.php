@@ -1,5 +1,5 @@
 @php
-    $stateLabels = ['pending' => 'Pendiente', 'assigned' => 'Asignada', 'active' => 'Activa', 'paused' => 'Pausada', 'blocked' => 'Bloqueada', 'closed' => 'Finalizada'];
+    $stateLabels = ['pending' => 'Pendiente', 'assigned' => 'Asignada', 'active' => 'Activa', 'paused' => 'Pausada', 'blocked' => 'Bloqueada', 'closed' => 'Finalizada', 'cancelled' => 'Cancelada'];
     $kindLabels = [
         'preparacion' => 'Preparación',
         'recepcion' => 'Recepción',
@@ -320,6 +320,12 @@
         @if ($statusMessage)
             <p class="demo" role="status">{{ $statusMessage }}</p>
         @endif
+        @if (auth()->user()?->canAccessRole(\App\Models\Role::ADMINISTRACION))
+            <p><a class="button" href="{{ route('warehouse-operators.index') }}">Gestionar operarios</a></p>
+        @endif
+        @if (! empty($activeOperators))
+            <p class="note"><strong>Operarios activos habilitados</strong> · {{ implode(' · ', $activeOperators) }}</p>
+        @endif
 
         <section id="resumen" aria-labelledby="resumen-titulo">
             <div class="section-head">
@@ -360,6 +366,7 @@
                     </div>
                 @endforeach
                 <div class="filter-actions">
+                    <label>Jornada (Madrid) <input name="shift_date" type="date" value="{{ $filters['shift_date'] ?? '' }}"></label>
                     <button class="button" type="submit">Aplicar</button>
                     <a class="button" href="{{ url()->query(url()->current(), $queue === 'all' ? [] : ['queue' => $queue]) }}#tareas">Limpiar</a>
                 </div>
@@ -402,10 +409,15 @@
                         <tbody>
                             @foreach ($tasks as $task)
                                 <tr>
-                                    <th scope="row">#{{ $task['id'] }} <span class="subtext">{{ $kindLabels[$task['kind']] ?? \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Str::replace(['_', '-'], ' ', $task['kind'])) }}</span></th>
+                                    <th scope="row">#{{ $task['id'] }} <span class="subtext">{{ $kindLabels[$task['kind']] ?? \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Str::replace(['_', '-'], ' ', $task['kind'])) }} · Origen #{{ $task['source_id'] }}</span></th>
                                     <td>{{ $task['client'] }} <span class="subtext">{{ $task['warehouse'] }}</span></td>
                                     <td>{{ $task['assignee'] ?? 'Sin responsable' }}</td>
-                                    <td><span class="pill" data-kind="{{ $task['state'] }}">{{ $stateLabels[$task['state']] }}</span></td>
+                                    <td><span class="pill" data-kind="{{ $task['state'] }}">{{ $stateLabels[$task['state']] }}</span>
+                                        <span class="subtext">{{ $task['confirmed_steps'] }} de {{ $task['total_steps'] }} pasos</span>
+                                        @if ($task['last_location_at'])
+                                            <span class="subtext">Última lectura de ubicación {{ $task['last_location'] }} · {{ $task['last_location_at']->format('d/m H:i') }}</span>
+                                        @endif
+                                    </td>
                                     <td><span class="pill" data-kind="{{ $task['priority'] }}">{{ $options['priority'][$task['priority']] }}</span></td>
                                     <td>
                                         <span class="pill" data-kind="{{ $task['assignment'] }}">{{ $options['assignment'][$task['assignment']] }}</span>
@@ -484,7 +496,7 @@
                         <tbody>
                             @foreach ($workload as $person)
                                 <tr>
-                                    <th scope="row">{{ $person['name'] }}</th>
+                                    <th scope="row">{{ $person['name'] }} @unless ($person['operator_active'])<span class="subtext">Cuenta inactiva</span>@endunless</th>
                                     <td class="number">{{ $person['total'] }}</td>
                                     <td class="number">{{ $person['active'] }}</td>
                                     <td class="number">{{ $person['blocked'] }}</td>

@@ -16,6 +16,16 @@ Factusol continúa como sistema oficial de facturación. La emisión fiscal desd
 
 Se mantienen las 91 tareas y sus estados históricos. La medición vigente excluye los conectores (`U10.4`), aplaza Monge (`U06.5`) y la prefacturación (`U09.1–U09.5`), registra la emisión fiscal como cubierta por Factusol (`U09.6`) y sustituye por Entradas desde cliente las tareas `U07.4`, `U07.5`, `U07.6` y `U08.3`. El numerador de cierre formal sigue en 29. Las tareas mixtas que conservan trabajo vigente permanecen en el denominador con sus criterios ajustados y su estado histórico de madurez.
 
+### OM-019 · Operario y automatización de Almacén · 21/12/2026
+
+| Tareas relacionadas | Evidencia y decisión pendiente |
+| --- | --- |
+| U04.1–U04.6 | Operario nominativo PDA, toma exclusiva, comprobantes, incidencia, reasignación y supervisión de Almacén validados en el candidato. |
+| U05.2, U05.5, U06.1–U06.4, U07.1, U11.3 | Generación y enrutamiento desde los documentos nativos, recepción, etiqueta, ubicación, preparación, carga, recuento y reubicación probados con datos ficticios. Se conservan las puertas del perímetro y las guardas de cada circuito. |
+| U15.4, U15.5 | Pendiente aceptación física de Almacén y autorización específica de la única migración aditiva del rol. El portal clásico mantiene sus permisos. |
+
+La evidencia de la rama candidata amplía las tareas anteriores sin sumar cierres ni modificar los indicadores de integración. [Matriz de aceptación, pruebas y capturas](docs/research/WMS_OM019_ALMACEN_OPERARIO.md).
+
 ### Aceleración funcional · 20/12/2026
 
 | Tareas relacionadas | Evidencia nueva o pendiente |
