@@ -1,5 +1,9 @@
 # Memoria del plan Ubika para MAXIMO
 
+## 21/12/2026 · Incidencia de pedidos en Almacén
+
+Administración / TRABAJO. OM-018 ocultaba el selector de clientes cuando una cuenta de Almacén conservaba una vinculación histórica. El parche restaura el alcance interno de Pedidos y mantiene el aislamiento del portal. Código `97ae07fbfb37742b8c43af12736a4bcf55cc708d`, Forge `86347828`, sin migraciones. Suite 1.411/14.556 con una omisión, foco 89/884 en SQLite y 76/657 en MySQL aislado. [Informe y relevo](../../docs/research/WMS_INCIDENCIA_PEDIDOS_ALMACEN_2026-12-21.md).
+
 ## 18/12/2026 · U15.2 y U15.3 técnica · Carga y recuperación · Hilo 4
 
 Administración / TRABAJO. Rama `codex/ubika-u15-validacion-hilo4` sobre el quinto corte `0bce6d8`. Cuatro operarios procesaron 480 peticiones con 800 artículos, 8.000 partidas y 1.200 pedidos ficticios. Stock pasó de 139 a 37 consultas por petición, con los mismos permisos efectivos. Restauración sintética de 126 migraciones, 800.000 unidades y una evidencia privada. Un pedido y un webhook recuperados sin duplicidades. Suite SQLite 1.335/12.865 con una omisión heredada, foco 58/1.324 por motor, regresiones 11/238 por motor, Node 20, Vite 88, Pint y diff conformes. GitHub main `997556d` y Forge `86145444` cotejados en lectura. Hilo 6 mantiene la aceptación de Administración/portal y Hilo 3 conserva el respaldo real. [Matriz técnica, resultados y relevo](../../docs/research/UBIKA_U15_VALIDACION_HILO4.md).
