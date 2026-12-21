@@ -1,0 +1,202 @@
+@extends('layouts.dashboard')
+
+@section('title', 'Diseñador de nave | MAXIMO WMS')
+@section('topbar_title', 'Diseñador de nave')
+
+@if ($warehouse)
+    @push('head')
+        @vite('resources/js/warehouse-designer/index.js')
+    @endpush
+@endif
+
+@section('content')
+    <x-breadcrumbs :items="[
+        ['label' => 'Naves', 'href' => route('warehouses.index'), 'icon' => 'locations'],
+        ['label' => 'Diseñador de nave', 'href' => $warehouse ? route('warehouse-designer.index') : null],
+        ...($warehouse ? [['label' => $warehouse->name]] : []),
+    ]" />
+
+    @if (! $warehouse)
+        <section class="surface-card ops-page-header">
+            <h1 class="ops-page-title">Diseñador de nave</h1>
+            <p>Selecciona una nave autorizada para dibujar su planta o recuperar un borrador.</p>
+            @forelse ($warehouses as $entry)
+                <p><a class="button-secondary" href="{{ route('warehouse-designer.show', $entry->id) }}">{{ $entry->name }} · {{ $entry->code }}</a></p>
+            @empty
+                <p>No tienes naves habilitadas para diseñar.</p>
+            @endforelse
+            <a class="button-secondary" href="{{ route('warehouses.create') }}">Crear nave</a>
+        </section>
+    @else
+        <div class="wd" data-designer
+             data-code="{{ $warehouse->code }}"
+             data-state="{{ route('warehouse-designer.state', $warehouse->id) }}"
+             data-save="{{ route('warehouse-designer.save', $warehouse->id) }}"
+             data-preview="{{ route('warehouse-designer.preview', $warehouse->id) }}"
+             data-publish="{{ route('warehouse-designer.publish', $warehouse->id) }}"
+             data-upload="{{ route('warehouse-designer.upload', $warehouse->id) }}"
+             data-assets="{{ route('warehouse-designer.asset', [$warehouse->id, '__ASSET__']) }}"
+             data-map="{{ route('warehouse-visual.map', $warehouse->id) }}"
+             data-detail="{{ route('warehouse-visual.detail', [$warehouse->id, 0]) }}"
+             data-label="{{ route('warehouse-designer.label', [$warehouse->id, 0]) }}"
+             data-csrf="{{ csrf_token() }}">
+            <header class="wd-heading">
+                <div>
+                    <p class="wd-eyebrow">{{ $warehouse->code }} <span id="wd-badge">Borrador</span></p>
+                    <h1>{{ $warehouse->name }}</h1>
+                    <p id="wd-size">Configura las dimensiones de la planta.</p>
+                </div>
+                <div class="wd-heading-actions">
+                    <a href="{{ route('warehouses.edit', $warehouse->id) }}" class="wd-button">Ficha de nave</a>
+                    <button id="wd-save" type="button" class="wd-button">Guardar borrador</button>
+                    <button id="wd-review" type="button" class="wd-primary">Revisar publicación</button>
+                </div>
+            </header>
+
+            <div class="wd-status" id="wd-status" role="status" aria-live="polite">Cargando plano…</div>
+
+            <section class="wd-layout" aria-label="Espacio de diseño">
+                <aside class="wd-panel wd-library">
+                    <h2>Biblioteca</h2>
+                    <div class="wd-palette">
+                        @foreach ($types as $key => $type)
+                            <button type="button" draggable="true" data-object="{{ $key }}" class="wd-object">
+                                <span style="--symbol-color:var(--wd-{{ $key }})" aria-hidden="true"></span>{{ $type }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <button type="button" id="wd-bulk-aisles" class="wd-button wd-wide">Generar calles</button>
+                    <button type="button" id="wd-bulk-racks" class="wd-button wd-wide">Alinear grupo de racks</button>
+                    <div class="wd-model-heading"><h3>Modelos de rack</h3><button type="button" id="wd-new-model" class="wd-button">Nuevo</button></div>
+                    <div id="wd-models"></div>
+                    <div class="wd-history">
+                        <label for="wd-history">Historial de borradores</label>
+                        <select id="wd-history"><option value="">Último borrador</option></select>
+                        <button type="button" id="wd-recover" class="wd-button wd-wide" hidden>Recuperar como borrador</button>
+                    </div>
+                </aside>
+
+                <div class="wd-work">
+                    <div class="wd-toolbar" aria-label="Herramientas del plano">
+                        <div class="wd-segment">
+                            <button type="button" id="wd-2d" aria-pressed="true">Planta 2D</button>
+                            <button type="button" id="wd-3d" aria-pressed="false">Vista 3D</button>
+                        </div>
+                        <div class="wd-tools">
+                            <button type="button" id="wd-undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+                            <button type="button" id="wd-redo" title="Rehacer (Ctrl+Y)">Rehacer</button>
+                            <button type="button" id="wd-pan" aria-pressed="false">Desplazar</button>
+                            <button type="button" id="wd-turn-plan" aria-label="Girar la planta en pantalla">Girar vista</button>
+                            <button type="button" id="wd-fit">Ajustar</button>
+                            <button type="button" id="wd-minus" aria-label="Alejar">−</button>
+                            <button type="button" id="wd-plus" aria-label="Acercar">+</button>
+                        </div>
+                        <div id="wd-camera" class="wd-tools" hidden>
+                            <button type="button" id="wd-left" aria-label="Girar cámara a la izquierda">↶</button>
+                            <button type="button" id="wd-right" aria-label="Girar cámara a la derecha">↷</button>
+                            <button type="button" id="wd-top">Cenital</button>
+                            <button type="button" id="wd-iso">Isométrica</button>
+                            <label>Nivel <select id="wd-filter-level"><option value="">Todos</option></select></label>
+                        </div>
+                    </div>
+                    <div class="wd-stage" id="wd-stage">
+                        <div id="wd-background" class="wd-background" aria-hidden="true"></div>
+                        <canvas id="wd-plan" tabindex="0" aria-label="Plano editable de la nave"></canvas>
+                        <canvas id="wd-scene" tabindex="0" aria-label="Vista tridimensional de la nave" hidden></canvas>
+                        <span class="wd-corner" id="wd-coordinates">Metros · 0,25 m por ajuste</span>
+                    </div>
+                    <div class="wd-legend" aria-label="Leyenda de ocupación">
+                        <span><i data-state="free"></i>Libre</span><span><i data-state="occupied"></i>Ocupada</span><span><i data-state="reserved"></i>Reservada</span>
+                        <span><i data-state="blocked"></i>Bloqueada</span><span><i data-state="quarantine"></i>Cuarentena</span><span><i data-state="unknown"></i>Inactiva o sin configurar</span>
+                    </div>
+                    <form id="wd-stock-filters" class="wd-filters">
+                        <label>Cliente <select id="wd-client"><option value="">Todos autorizados</option></select></label>
+                        <label>Artículo <input id="wd-sku" maxlength="100" placeholder="Referencia"></label>
+                        <label>Calle <input id="wd-filter-aisle" maxlength="30"></label>
+                        <label>Estado <select id="wd-filter-state"><option value="">Todos</option><option value="free">Libre</option><option value="occupied">Ocupada</option><option value="reserved">Reservada</option><option value="blocked">Bloqueada</option><option value="quarantine">Cuarentena</option><option value="unknown">Inactiva o sin configurar</option></select></label>
+                        <button class="wd-button" type="submit">Consultar stock</button>
+                    </form>
+                </div>
+
+                <aside class="wd-panel wd-inspector">
+                    <div class="wd-segment">
+                        <button type="button" id="wd-edit-selection" aria-pressed="false">Selección</button>
+                        <button type="button" id="wd-edit-room" aria-pressed="true">Nave</button>
+                    </div>
+                    <form id="wd-room">
+                        <h2>Dimensiones de nave</h2>
+                        <div class="wd-fields">
+                            <label>Anchura (m)<input name="width" type="number" step="0.001" min="0.001" max="1000" required></label>
+                            <label>Longitud (m)<input name="depth" type="number" step="0.001" min="0.001" max="1000" required></label>
+                            <label>Altura útil (m)<input name="height" type="number" step="0.001" min="0.001" max="100" required></label>
+                            <label>Orientación<select name="orientation"><option>N</option><option>E</option><option>S</option><option>O</option></select></label>
+                        </div>
+                        <label>Acceso principal<input name="access" maxlength="80" placeholder="Indica el acceso"></label>
+                        <label>Nomenclatura<input name="pattern" maxlength="90" value="{nave}-{calle}-{lado}-{rack}-{nivel}-{posicion}" required></label>
+                        <small>Campos disponibles {nave}, {calle}, {lado}, {rack}, {nivel}, {posicion}.</small>
+                        <button type="submit" class="wd-button wd-wide">Aplicar dimensiones</button>
+                    </form>
+                    <form id="wd-element" hidden>
+                        <h2>Elemento seleccionado</h2>
+                        <label>Nombre<input name="label" maxlength="55" required></label>
+                        <div class="wd-fields">
+                            <label>X (m)<input name="x" type="number" min="0" step="0.001" required></label>
+                            <label>Y (m)<input name="y" type="number" min="0" step="0.001" required></label>
+                            <label>Anchura (m)<input name="width" type="number" min="0.001" step="0.001" required></label>
+                            <label>Longitud (m)<input name="depth" type="number" min="0.001" step="0.001" required></label>
+                            <label>Altura (m)<input name="height" type="number" min="0" step="0.001" required></label>
+                            <label>Elevación (m)<input name="z" type="number" min="0" step="0.001" required></label>
+                            <label>Calle<input name="aisle" maxlength="30"></label>
+                            <label>Lateral<select name="side"><option value="I">Izquierdo</option><option value="D">Derecho</option><option value="C">Centro</option></select></label>
+                        </div>
+                        <label>Recorrido<select name="direction"><option value="both">Ambos sentidos</option><option value="forward">Ascendente</option><option value="backward">Descendente</option></select></label>
+                        <button type="submit" class="wd-button wd-wide">Aplicar medidas</button>
+                    </form>
+                    <div id="wd-elements-actions" class="wd-actions" hidden>
+                        <button type="button" id="wd-rotate">Girar 90°</button><button type="button" id="wd-duplicate">Duplicar</button>
+                        <button type="button" data-align="x">Alinear X</button><button type="button" data-align="y">Alinear Y</button>
+                        <button type="button" data-space="x">Separar en X</button><button type="button" data-space="y">Separar en Y</button>
+                        <button type="button" id="wd-remove">Eliminar</button>
+                    </div>
+                    <div id="wd-front" hidden>
+                        <h3>Frontal del rack</h3>
+                        <div id="wd-front-grid" class="wd-front-grid"></div>
+                    </div>
+                    <div id="wd-slot" hidden>
+                        <h3>Ubicación</h3><div id="wd-slot-caption"></div>
+                        <label>Vincular código existente<input id="wd-link-code" list="wd-location-codes" maxlength="100" autocomplete="off"></label>
+                        <datalist id="wd-location-codes"></datalist>
+                        <div class="wd-actions"><button type="button" id="wd-link">Vincular</button><button type="button" id="wd-unlink">Quitar vínculo</button></div>
+                        <a id="wd-print" class="wd-button wd-wide" target="_blank" rel="noopener" hidden>Imprimir etiqueta</a>
+                        <div id="wd-stock-detail"></div>
+                    </div>
+                    <details class="wd-background-panel">
+                        <summary>Plano de fondo</summary>
+                        <label>Imagen o PDF<input type="file" id="wd-file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
+                        <form id="wd-background-form" hidden>
+                            <div class="wd-fields">
+                                <label>X (m)<input type="number" name="x" step="0.001" required></label>
+                                <label>Y (m)<input type="number" name="y" step="0.001" required></label>
+                                <label>Anchura (m)<input type="number" name="width" min="0.001" step="0.001" required></label>
+                                <label>Longitud (m)<input type="number" name="depth" min="0.001" step="0.001" required></label>
+                            </div>
+                            <label>Opacidad <input type="range" name="opacity" min="0" max="100"></label>
+                            <label class="wd-check"><input type="checkbox" name="visible"> Mostrar fondo</label>
+                            <label class="wd-check"><input type="checkbox" name="locked"> Bloquear posición y escala</label>
+                            <button type="submit" class="wd-button wd-wide">Aplicar fondo</button>
+                            <button type="button" id="wd-calibrate" class="wd-button wd-wide">Calibrar entre dos puntos</button>
+                        </form>
+                    </details>
+                </aside>
+            </section>
+
+            <dialog id="wd-dialog" class="wd-dialog">
+                <form id="wd-dialog-form">
+                    <header><h2 id="wd-dialog-title"></h2><button type="button" id="wd-dialog-close" class="wd-button" aria-label="Cerrar diálogo">Cerrar</button></header>
+                    <div id="wd-dialog-body"></div>
+                    <button type="submit" id="wd-dialog-submit" class="wd-primary">Aplicar</button>
+                </form>
+            </dialog>
+        </div>
+    @endif
+@endsection

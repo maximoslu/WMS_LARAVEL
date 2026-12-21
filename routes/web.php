@@ -91,6 +91,7 @@ use App\Http\Controllers\TrainingSetupController;
 use App\Http\Controllers\TransportVehicleController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
+use App\Http\Controllers\WarehouseDesignerController;
 use App\Http\Controllers\WarehouseVisualController;
 use App\Http\Middleware\EnsureBuyerPortalAvailable;
 use App\Http\Middleware\EnsureClientPortalAccess;
@@ -534,6 +535,21 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/{warehouse}/planos/validar', [WarehouseVisualController::class, 'previewImport'])->whereNumber('warehouse')->name('preview-import');
         Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->name('store');
     });
+
+    Route::prefix('naves/disenador')->name('warehouse-designer.')
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+            Route::get('/', [WarehouseDesignerController::class, 'index'])->name('index');
+            Route::get('/{warehouse}', [WarehouseDesignerController::class, 'show'])->whereNumber('warehouse')->name('show');
+            Route::get('/{warehouse}/borrador', [WarehouseDesignerController::class, 'state'])->whereNumber('warehouse')->name('state');
+            Route::post('/{warehouse}/borrador', [WarehouseDesignerController::class, 'save'])->whereNumber('warehouse')->name('save');
+            Route::post('/{warehouse}/vista-previa', [WarehouseDesignerController::class, 'preview'])->whereNumber('warehouse')->name('preview');
+            Route::post('/{warehouse}/publicar', [WarehouseDesignerController::class, 'publish'])->whereNumber('warehouse')->name('publish');
+            Route::post('/{warehouse}/fondo', [WarehouseDesignerController::class, 'upload'])->whereNumber('warehouse')->name('upload');
+            Route::get('/{warehouse}/fondo/{asset}', [WarehouseDesignerController::class, 'asset'])->whereNumber('warehouse')
+                ->where('asset', '[0-9a-f]{32}\\.(?:png|jpg|webp|pdf)')->name('asset');
+        });
+    Route::get('/naves/{warehouse}/ubicaciones/{location}/etiqueta', [WarehouseDesignerController::class, 'label'])
+        ->middleware('minimum.role:'.Role::ALMACEN)->whereNumber(['warehouse', 'location'])->name('warehouse-designer.label');
     Route::prefix('planificacion-capacidad')->name('capacity-planning.')->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
         Route::get('/', [CapacityPlanningController::class, 'index'])->name('index');
         Route::post('/', [CapacityPlanningController::class, 'store'])->name('store');

@@ -11,9 +11,11 @@ use App\Services\WarehouseVisual\PlanGeometry;
 use App\Services\WarehouseVisual\VisualAccess;
 use App\Services\WarehouseVisual\VisualActivity;
 use App\Services\WarehouseVisual\VisualInventory;
+use App\Services\WarehouseVisual\WarehouseDesigner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -49,9 +51,10 @@ final class WarehouseVisualController extends Controller
             'version' => 'nullable|integer|min:1',
         ]);
         $scenario = $filters['scenario'] ?? '';
+        abort_if(strtolower(Str::ascii(trim($scenario))) === WarehouseDesigner::DRAFT, 404);
         $revisions = WarehousePlanRevision::query()->where('warehouse_id', $site->id);
         $versions = (clone $revisions)->where('scenario', $scenario)->orderByDesc('version')->pluck('version');
-        $plans = (clone $revisions)->where('scenario', $scenario)->orderByDesc('version');
+        $plans = (clone $revisions)->where('scenario', '<>', WarehouseDesigner::DRAFT)->where('scenario', $scenario)->orderByDesc('version');
         $plan = isset($filters['version']) ? $plans->where('version', $filters['version'])->firstOrFail() : $plans->first();
         abort_if($scenario !== '' && $plan === null, 404);
         $locations = $this->inventory->locations($site);
@@ -65,7 +68,7 @@ final class WarehouseVisualController extends Controller
             'occupancy' => (object) $occupancy,
             'geometry' => $plan?->geometry,
             'scenario' => $scenario,
-            'scenarios' => (clone $revisions)->where('scenario', '<>', '')->distinct()->orderBy('scenario')->pluck('scenario'),
+            'scenarios' => (clone $revisions)->whereNotIn('scenario', ['', WarehouseDesigner::DRAFT])->distinct()->orderBy('scenario')->pluck('scenario'),
             'version' => $plan?->version ?? 0,
             'versions' => $versions,
             'created_at' => $plan?->created_at?->toIso8601String(),
@@ -114,6 +117,7 @@ final class WarehouseVisualController extends Controller
             'geometry' => 'required|array',
         ]);
         $scenario = trim($data['scenario'] ?? '');
+        abort_if(strtolower(Str::ascii($scenario)) === WarehouseDesigner::DRAFT, 422, 'Este borrador pertenece al Diseñador de nave.');
 
         return DB::transaction(function () use ($actor, $site, $scenario, $geometry, $data): JsonResponse {
             $site = Warehouse::query()->where('active', true)->lockForUpdate()->findOrFail($site->id);

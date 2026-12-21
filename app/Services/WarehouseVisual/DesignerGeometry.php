@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Services\WarehouseVisual;
+
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+final class DesignerGeometry
+{
+    public const TYPES = [
+        'aisle' => 'Calle', 'rack' => 'Rack', 'floor' => 'Almacenamiento en suelo',
+        'receipt' => 'Recepción', 'dispatch' => 'Expedición', 'dock' => 'Muelle o puerta',
+        'obstacle' => 'Pilar u obstáculo', 'traffic' => 'Tránsito', 'quarantine' => 'Cuarentena',
+        'free' => 'Espacio libre', 'slot' => 'Ubicación individual',
+    ];
+
+    public const PATTERN = '{nave}-{calle}-{lado}-{rack}-{nivel}-{posicion}';
+
+    private const SIZE = 'required|integer|min:1|max:1000000';
+
+    private const ID = 'required|string|max:48|regex:/\A[A-Za-z0-9_-]+\z/D';
+
+    public function __construct(private readonly PlanGeometry $geometry) {}
+
+    public function validate(array $spec): array
+    {
+        $size = self::SIZE;
+        $data = Validator::make($spec, [
+            'width' => $size, 'depth' => $size, 'height' => 'required|integer|min:1|max:100000',
+            'orientation' => 'required|in:N,E,S,O', 'access' => 'nullable|string|max:80',
+            'pattern' => ['required', 'string', 'max:90', 'regex:/\A(?:[A-Z0-9-]|\{(?:nave|calle|lado|rack|nivel|posicion)\})+\z/D'],
+            'background' => 'nullable|array:asset,x,y,width,depth,opacity,visible,locked',
+            'background.asset' => ['required_with:background', 'regex:/\A[0-9a-f]{32}\.(?:png|jpg|webp|pdf)\z/D'],
+            'background.x' => 'required_with:background|integer|between:-1000000,1000000',
+            'background.y' => 'required_with:background|integer|between:-1000000,1000000',
+            'background.width' => 'required_with:background|integer|min:1|max:2000000',
+            'background.depth' => 'required_with:background|integer|min:1|max:2000000',
+            'background.opacity' => 'required_with:background|integer|between:0,100',
+            'background.visible' => 'required_with:background|boolean',
+            'background.locked' => 'required_with:background|boolean',
+            'models' => 'present|array|list|max:100',
+            'models.*' => 'required|array:id,name,width,depth,height,bays,levels,positions,storage,face,capacity,max_kg,capacities',
+            'models.*.id' => self::ID.'|distinct:strict', 'models.*.name' => 'required|string|max:55',
+            'models.*.width' => $size, 'models.*.depth' => $size, 'models.*.height' => 'required|integer|min:1|max:100000',
+            'models.*.bays' => 'required|integer|between:1,40',
+            'models.*.levels' => 'required|array|list|between:1,40', 'models.*.levels.*' => 'required|integer|min:1|max:100000',
+            'models.*.positions' => 'required|integer|between:1,10',
+            'models.*.storage' => 'required|in:pallet,units,mixed', 'models.*.face' => 'required|in:front,back,both',
+            'models.*.capacity' => 'nullable|integer|between:0,10000000', 'models.*.max_kg' => 'nullable|numeric|between:0,1000000',
+            'models.*.capacities' => 'sometimes|array|list|max:2500',
+            'models.*.capacities.*' => 'required|array:bay,level,depth,capacity',
+            'models.*.capacities.*.bay' => 'required|integer|between:1,40',
+            'models.*.capacities.*.level' => 'required|integer|between:1,40',
+            'models.*.capacities.*.depth' => 'required|integer|between:1,10',
+            'models.*.capacities.*.capacity' => 'required|integer|between:0,10000000',
+            'objects' => 'present|array|list|max:2500',
+            'objects.*' => 'required|array:id,type,label,x,y,z,width,depth,height,turn,model,aisle,side,direction,code',
+            'objects.*.id' => self::ID.'|distinct:strict',
+            'objects.*.type' => 'required|in:'.implode(',', array_keys(self::TYPES)),
+            'objects.*.label' => 'required|string|max:55',
+            'objects.*.x' => 'required|integer|min:0|max:1000000', 'objects.*.y' => 'required|integer|min:0|max:1000000',
+            'objects.*.z' => 'required|integer|min:0|max:100000',
+            'objects.*.width' => $size, 'objects.*.depth' => $size,
+            'objects.*.height' => 'required|integer|min:0|max:100000',
+            'objects.*.turn' => 'required|integer|between:0,3',
+            'objects.*.model' => 'nullable|string|max:48',
+            'objects.*.aisle' => 'nullable|string|max:30', 'objects.*.side' => 'nullable|in:I,D,C',
+            'objects.*.direction' => 'nullable|in:forward,backward,both',
+            'objects.*.code' => 'nullable|string|max:48',
+            'links' => 'present|array|list|max:2500',
+            'links.*' => 'required|array:key,location_id',
+            'links.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
+            'links.*.location_id' => 'required|integer|distinct|min:1',
+        ])->validate();
+
+        foreach ($data['models'] as $model) {
+            if (array_sum($model['levels']) > $model['height']) {
+                $this->fail('models', 'Las alturas de los niveles superan la altura física de '.$model['name'].'.');
+            }
+            $seen = [];
+            foreach ($model['capacities'] ?? [] as $override) {
+                $key = $this->position($override['bay'], $override['level'], $override['depth']);
+                if (isset($seen[$key]) || $override['bay'] > $model['bays'] || $override['level'] > count($model['levels'])
+                    || $override['depth'] > $model['positions']) {
+                    $this->fail('models', 'Hay posiciones de capacidad duplicadas o fuera del modelo '.$model['name'].'.');
+                }
+                $seen[$key] = true;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * The same rectangles drive the editor preview, native overlap validation and the published viewer.
+     * Provisional slots use temporary IDs only while running the existing geometry validator.
+     */
+    public function project(array $spec, string $warehouseCode): array
+    {
+        $models = array_column($spec['models'], null, 'id');
+        $features = [];
+        foreach ($spec['objects'] as $object) {
+            $type = $object['type'];
+            $isRack = $type === 'rack' && ! empty($object['model']);
+            $box = ['x' => (int) $object['x'], 'y' => (int) $object['y'], 'z' => (int) $object['z'],
+                'width' => (int) $object['width'], 'depth' => (int) $object['depth'], 'height' => (int) $object['height']];
+            $turn = (int) $object['turn'];
+            $rect = $this->rotate($box, $box, $turn);
+            $rect += ['type' => match ($type) {
+                'slot', 'floor' => 'slot', 'rack', 'aisle', 'dock' => $type, default => 'zone',
+            }, 'label' => $object['label'], 'object' => $object['id'], 'element' => $type];
+            if ($rect['type'] === 'slot') {
+                $rect += $this->slot($spec, $warehouseCode, $object, $object['id'], '01', '01');
+            }
+            $features[] = $rect;
+            if ($isRack) {
+                $model = $models[$object['model']] ?? null;
+                if ($model === null || array_sum($model['levels']) > $box['height']) {
+                    $this->fail('objects', 'El rack '.$object['label'].' requiere modelo válido y altura suficiente.');
+                }
+                $this->rack($features, $spec, $warehouseCode, $object, $box, $model, $turn);
+            }
+            if (count($features) > 2500) {
+                $this->fail('objects', 'El plano supera los 2.500 elementos y posiciones.');
+            }
+        }
+
+        $wire = [];
+        $slots = [];
+        foreach ($features as $i => $f) {
+            $v = array_intersect_key($f, array_flip(['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height']));
+            if ($v['type'] === 'slot') {
+                $v['location_id'] = $i + 1;
+                $slots[] = $i + 1;
+            }
+            $wire[] = $v;
+        }
+        $this->geometry->validate(array_intersect_key($spec, array_flip(['width', 'depth', 'height'])) + [
+            'source' => 'Diseñador de nave', 'features' => $wire,
+        ], $slots);
+
+        $this->checkStructure($features);
+
+        return ['width' => (int) $spec['width'], 'depth' => (int) $spec['depth'], 'height' => (int) $spec['height'],
+            'source' => 'Diseñador de nave', 'features' => $features];
+    }
+
+    private function rack(array &$features, array $spec, string $warehouseCode, array $object, array $box, array $model, int $turn): void
+    {
+        $bays = (int) $model['bays'];
+        $positions = (int) $model['positions'];
+        if ($bays * $positions * count($model['levels']) + count($features) > 2500) {
+            $this->fail('objects', 'El rack excede el límite de posiciones del plano.');
+        }
+
+        $z = $box['z'];
+        $overrides = [];
+        foreach ($model['capacities'] ?? [] as $override) {
+            $overrides[$this->position($override['bay'], $override['level'], $override['depth'])] = $override['capacity'];
+        }
+        foreach ($model['levels'] as $level => $height) {
+            for ($bay = 0; $bay < $bays; $bay++) {
+                $startX = intdiv($box['width'] * $bay, $bays);
+                for ($depth = 0; $depth < $positions; $depth++) {
+                    $startY = intdiv($box['depth'] * $depth, $positions);
+                    $key = $object['id'].':'.($bay + 1).':'.($level + 1).':'.($depth + 1);
+                    $number = sprintf('%02d', $bay + 1).($positions > 1 ? sprintf('-%02d', $depth + 1) : '');
+                    $slot = $this->slot($spec, $warehouseCode, $object, $key, sprintf('%02d', $level + 1), $number);
+                    $features[] = $this->rotate($box, [
+                        'x' => $box['x'] + $startX, 'y' => $box['y'] + $startY, 'z' => $z,
+                        'width' => intdiv($box['width'] * ($bay + 1), $bays) - $startX,
+                        'depth' => intdiv($box['depth'] * ($depth + 1), $positions) - $startY, 'height' => (int) $height,
+                    ], $turn) + ['type' => 'slot', 'label' => $number.' · N'.$slot['level'], 'object' => $object['id'], 'element' => 'slot',
+                        'declared_capacity' => $overrides[$this->position($bay + 1, $level + 1, $depth + 1)] ?? $model['capacity'] ?? null,
+                        'declared_max_kg' => $model['max_kg'] ?? null,
+                    ] + $slot;
+                }
+            }
+            $z += (int) $height;
+        }
+    }
+
+    private function position(int $bay, int $level, int $depth): string
+    {
+        return $bay.':'.$level.':'.$depth;
+    }
+
+    private function slot(array $spec, string $warehouseCode, array $object, string $key, string $level, string $position): array
+    {
+        $token = fn (string $value): string => trim(preg_replace('/[^A-Z0-9]+/', '-', strtoupper($value)), '-');
+        $aisle = $token(($object['aisle'] ?? '') ?: '00');
+        $rack = $token($object['label']);
+        $code = ($object['type'] === 'slot' ? ($object['code'] ?? null) : null) ?: strtr($spec['pattern'], [
+            '{nave}' => $token($warehouseCode), '{calle}' => $aisle, '{lado}' => $object['side'] ?? 'C',
+            '{rack}' => $rack, '{nivel}' => $level, '{posicion}' => $position,
+        ]);
+
+        return ['key' => $key, 'code' => $code, 'aisle' => $aisle, 'rack' => $rack, 'level' => $level, 'position' => $position];
+    }
+
+    private function rotate(array $base, array $feature, int $turn): array
+    {
+        $x = $feature['x'] - $base['x'];
+        $y = $feature['y'] - $base['y'];
+        $w = $feature['width'];
+        $d = $feature['depth'];
+        [$x, $y, $w, $d] = match ($turn) {
+            1 => [$base['depth'] - $y - $d, $x, $d, $w],
+            2 => [$base['width'] - $x - $w, $base['depth'] - $y - $d, $w, $d],
+            3 => [$y, $base['width'] - $x - $w, $d, $w],
+            default => [$x, $y, $w, $d],
+        };
+
+        return array_replace($feature, ['x' => $base['x'] + $x, 'y' => $base['y'] + $y, 'width' => $w, 'depth' => $d]);
+    }
+
+    private function checkStructure(array $features): void
+    {
+        $physical = array_values(array_filter($features, fn (array $f) => in_array($f['element'], ['rack', 'obstacle', 'floor'], true)));
+        usort($physical, fn ($a, $b) => $a['x'] <=> $b['x']);
+        foreach ($physical as $i => $a) {
+            for ($j = $i + 1; isset($physical[$j]) && $physical[$j]['x'] < $a['x'] + $a['width']; $j++) {
+                $b = $physical[$j];
+                if ($this->overlap($a, $b)) {
+                    $this->fail('objects', 'Solapamiento incompatible entre '.$a['label'].' y '.$b['label'].'.');
+                }
+            }
+        }
+    }
+
+    public function overlap(array $a, array $b): bool
+    {
+        return $a['x'] < $b['x'] + $b['width'] && $b['x'] < $a['x'] + $a['width']
+            && $a['y'] < $b['y'] + $b['depth'] && $b['y'] < $a['y'] + $a['depth'];
+    }
+
+    private function fail(string $field, string $message): never
+    {
+        throw ValidationException::withMessages([$field => $message]);
+    }
+}

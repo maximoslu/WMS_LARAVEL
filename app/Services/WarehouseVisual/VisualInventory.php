@@ -87,6 +87,7 @@ final class VisualInventory
                 'client' => $batch->client?->name,
                 'lot' => $batch->lot,
                 'units' => $batch->quantity_units,
+                'pallets' => $batch->full_pallets,
                 'reserved' => (int) $batch->reserved,
                 'state' => $this->quarantined($batch) ? 'quarantine' : ($this->blocked($batch) ? 'blocked' : 'occupied'),
                 'labels' => $batch->logisticUnits->pluck('code')->when($batch->pallet_code, fn (Collection $codes) => $codes->push($batch->pallet_code))->unique()->values(),

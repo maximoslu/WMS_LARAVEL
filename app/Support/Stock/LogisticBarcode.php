@@ -40,9 +40,26 @@ final class LogisticBarcode
         return self::render($code);
     }
 
+    public static function supportsLocation(string $code): bool
+    {
+        return preg_match('/\A[A-Z0-9-]{1,48}\z/D', $code) === 1;
+    }
+
+    public static function locationSvg(string $code): string
+    {
+        if (! self::supportsLocation($code)) {
+            throw new InvalidArgumentException('Código de ubicación no válido.');
+        }
+
+        return self::render($code);
+    }
+
     private static function render(string $code): string
     {
-        $extra = ['P' => 0x052, 'K' => 0x103, 'G' => 0x00D, 'U' => 0x181];
+        $extra = ['G' => 0x00D, 'H' => 0x10C, 'I' => 0x04C, 'J' => 0x01C,
+            'K' => 0x103, 'L' => 0x043, 'M' => 0x142, 'N' => 0x013, 'O' => 0x112,
+            'P' => 0x052, 'Q' => 0x007, 'R' => 0x106, 'T' => 0x016, 'U' => 0x181, 'V' => 0x0C1,
+            'X' => 0x091, 'Y' => 0x190, 'Z' => 0x0D0];
         $x = 12;
         $bars = '';
         foreach (str_split('*'.$code.'*') as $character) {

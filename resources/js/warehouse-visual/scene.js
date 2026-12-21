@@ -202,7 +202,8 @@ export class WarehouseScene {
     fillStructure(geometry, types) {
         for (const feature of geometry.features.filter(({ type }) => types.includes(type))) {
             const z = this.mode === '3d' ? feature.z : 0;
-            this.polygon(this.rectangle(feature, z), structureColors[feature.type] + '54', structureColors[feature.type]);
+            const path = this.polygon(this.rectangle(feature, z), structureColors[feature.type] + '54', structureColors[feature.type]);
+            if (this.pickStructure) this.picks.push({ path, feature });
             if (this.mode === '3d' && feature.type === 'rack' && feature.height > 0) {
                 this.frame(feature);
             }

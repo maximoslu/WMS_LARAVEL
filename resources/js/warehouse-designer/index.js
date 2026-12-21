@@ -1,0 +1,728 @@
+import '../../css/warehouse-designer.css';
+import { WarehouseScene, stateColors } from '../warehouse-visual/scene.js';
+import { applyScale, arrange, generateAisles, m, makeObject, metric, mm, previewGeometry, rect, uid } from './layout.js';
+import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
+import { PlanCanvas } from './plan.js';
+
+const root = document.querySelector('[data-designer]');
+if (root) mount(root);
+
+function mount(root) {
+    const byId = (id) => root.querySelector('#wd-' + id);
+    const room = byId('room');
+    const element = byId('element');
+    const bgForm = byId('background-form');
+    const dialog = byId('dialog');
+    const openDialog = editorDialog(dialog);
+    const selection = new Set();
+    const groups = new Map([...root.querySelectorAll('[data-object]')].map((e) => [e.dataset.object, e.textContent.trim()]));
+    const state = {
+        document: null, baseline: null, geometry: null, version: 0, latest: 0, history: [],
+        published: 0, occupancy: {}, locations: [], catalog: new Map(), objects: new Map(), stockRequest: 0, detailRequest: 0,
+        past: [], future: [], mode: '2d', slot: null, inspector: 'room', calibrate: null,
+    };
+    const plan = new PlanCanvas(byId('plan'), byId('background'), {
+        pick, move, commit, drop, hover,
+        state: slotState, visible: visibleSlot,
+    });
+    const scene = new WarehouseScene(byId('scene'), (picked) => {
+        if (!picked) return;
+        selection.clear();
+        selection.add(picked.object);
+        state.slot = picked.key ?? null;
+        state.inspector = 'selection';
+        render();
+        showStock();
+    });
+    scene.pickStructure = true;
+    scene.paint = (f) => ({ color: stateColors[slotState(f)], label: slotCode(f), dim: !visibleSlot(f) });
+    scene.slotVisible = (f) => !byId('filter-level').value || f.level === byId('filter-level').value;
+
+    function copy() { return structuredClone(state.document); }
+    function dirty() { return JSON.stringify(state.document) !== JSON.stringify(state.baseline); }
+    function selected() { return state.document?.objects.find((item) => selection.has(item.id)); }
+    function currentSlot() { return state.geometry?.features.find((entry) => entry.key === state.slot); }
+    function slotCode(entry) { return state.catalog.get(entry.location_id)?.code ?? entry.code; }
+
+    async function api(url, data, method = 'POST') {
+        const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': root.dataset.csrf };
+        const config = { method: data === undefined ? 'GET' : method, headers };
+        if (data instanceof FormData) config.body = data;
+        else if (data !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            config.body = JSON.stringify(data);
+        }
+        const res = await fetch(url, config);
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            const message = Object.values(body.errors || {}).flat().find(Boolean) || body.message;
+            throw new Error(message || 'El servidor no pudo completar la operación (' + res.status + ').');
+        }
+        return body;
+    }
+
+    function status(message, error = false) {
+        byId('status').textContent = message;
+        byId('status').dataset.error = String(error);
+    }
+
+    function tryAction(action) {
+        return async (event) => {
+            if (!state.document) return;
+            try { await action(event); } catch (e) { status(e.message, true); }
+        };
+    }
+
+    function on(id, action, event = 'click') { byId(id).addEventListener(event, tryAction(action)); }
+
+    function remember(before) {
+        state.past.push(before);
+        if (state.past.length > 60) state.past.shift();
+        state.future = [];
+    }
+
+    function change(action) {
+        const before = copy();
+        action(state.document);
+        remember(before);
+        render();
+    }
+
+    function buildGeometry() {
+        state.geometry = previewGeometry(state.document, root.dataset.code);
+        state.objects = new Map(state.document.objects.map((object) => [object.id, object]));
+        plan.data = state.document;
+        plan.selection = selection;
+        plan.geometry = state.geometry;
+        plan.slotsVisible = true;
+        scene.geometry = state.geometry;
+        scene.selected = currentSlot()?.location_id || null;
+    }
+
+    function render() {
+        if (!state.document) return;
+        buildGeometry();
+        const doc = state.document;
+        const chosen = selected();
+        const active = state.inspector === 'selection';
+        byId('size').textContent = doc.width && doc.depth
+            ? metric(m(doc.width)) + ' × ' + metric(m(doc.depth)) + ' m · ' + metric(doc.width * doc.depth / 1000000) + ' m²'
+            : 'Introduce las dimensiones medidas de la planta.';
+        byId('badge').textContent = dirty() ? 'Cambios sin guardar'
+            : 'Borrador ' + state.version + (state.published ? ' · Publicado v' + state.published : '');
+        byId('save').disabled = !dirty() || state.version !== state.latest;
+        byId('undo').disabled = !state.past.length;
+        byId('redo').disabled = !state.future.length;
+        byId('recover').hidden = state.version === state.latest;
+        byId('room').hidden = active && Boolean(chosen);
+        byId('element').hidden = !active || !chosen || selection.size !== 1;
+        byId('elements-actions').hidden = !chosen || !active;
+        byId('edit-selection').setAttribute('aria-pressed', String(active && Boolean(chosen)));
+        byId('edit-room').setAttribute('aria-pressed', String(!active || !chosen));
+        byId('2d').setAttribute('aria-pressed', String(state.mode === '2d'));
+        byId('3d').setAttribute('aria-pressed', String(state.mode === '3d'));
+        byId('camera').hidden = state.mode !== '3d';
+        byId('turn-plan').hidden = state.mode !== '2d';
+        byId('plan').hidden = state.mode !== '2d';
+        byId('scene').hidden = state.mode !== '3d';
+        assignValues(room, { ...doc, width: m(doc.width), depth: m(doc.depth), height: m(doc.height) });
+        if (chosen) assignValues(element, { ...chosen, x: m(chosen.x), y: m(chosen.y), z: m(chosen.z),
+            width: m(chosen.width), depth: m(chosen.depth), height: m(chosen.height) });
+        modelList();
+        front(chosen);
+        renderSlot();
+        renderBackground();
+        if (state.mode === '3d') scene.draw();
+        else plan.draw();
+    }
+
+    function placeHistory() {
+        options(byId('history'), state.history.map((rev) => [rev.version,
+            'Borrador ' + rev.version + ' · ' + new Date(rev.created_at).toLocaleString('es-ES')]), 'Último borrador');
+        byId('history').value = state.version && state.version !== state.latest ? state.version : '';
+    }
+
+    async function load(version) {
+        const data = await api(root.dataset.state + (version ? '?version=' + encodeURIComponent(version) : ''));
+        Object.assign(state, { ...data, published: data.published_version, baseline: structuredClone(data.document),
+            past: [], future: [], slot: null, calibrate: null });
+        selection.clear();
+        placeHistory();
+        render();
+        status(data.version ? 'Borrador recuperado.' : 'Configura la nave o continúa desde su plano publicado.');
+        if (state.mode === '3d') scene.fit();
+        else plan.fit();
+    }
+
+    async function save() {
+        if (state.version !== state.latest) throw new Error('Recupera primero esta revisión como nuevo borrador.');
+        if (!dirty() && state.version) return;
+        const data = await api(root.dataset.save, { document: state.document, version: state.version });
+        state.document = data.document;
+        state.baseline = copy();
+        state.version = state.latest = data.version;
+        state.history.unshift({ version: data.version, created_at: new Date().toISOString() });
+        placeHistory();
+        render();
+        status('Borrador ' + state.version + ' guardado. Las ubicaciones operativas se conservan.');
+    }
+
+    function modelList() {
+        const target = byId('models');
+        const nodes = state.document.models.map((model) => {
+            const row = document.createElement('div');
+            row.className = 'wd-model';
+            const insert = button(model.name, () => add('model:' + model.id));
+            insert.draggable = true;
+            insert.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', 'model:' + model.id));
+            const edit = button('Editar', () => editModel(model));
+            edit.title = 'Editar ' + model.name;
+            row.append(insert, edit);
+            return row;
+        });
+        // Keep focused controls stable when the model list has not changed.
+        const etag = JSON.stringify(state.document.models);
+        if (target.dataset.etag !== etag) {
+            target.replaceChildren(...nodes);
+            target.dataset.etag = etag;
+        }
+    }
+
+    function front(object) {
+        const model = state.document.models.find((m) => m.id === object?.model);
+        byId('front').hidden = !model || state.inspector !== 'selection';
+        if (!model) return;
+        const slots = state.geometry.features.filter((f) => f.object === object.id && f.type === 'slot');
+        const grid = byId('front-grid');
+        grid.style.gridTemplateColumns = 'repeat(' + model.bays * model.positions + ', minmax(44px, 1fr))';
+        slots.sort((a, b) => Number(b.level) - Number(a.level) || a.position.localeCompare(b.position));
+        grid.replaceChildren(...slots.map((slot) => {
+            const node = button(slot.level + ' / ' + slot.position, () => selectSlot(slot));
+            node.title = slotCode(slot);
+            node.style.setProperty('--wd-slot-color', stateColors[slotState(slot)]);
+            node.setAttribute('aria-label', 'Nivel ' + slot.level + ', posición ' + slot.position + ', ' + slotCode(slot));
+            return node;
+        }));
+    }
+
+    function renderSlot() {
+        const slot = currentSlot();
+        byId('slot').hidden = !slot || state.inspector !== 'selection';
+        if (!slot) return;
+        byId('slot-caption').textContent = slotCode(slot) + ' · ' + (slot.location_id ? 'Vinculada' : 'Pendiente de publicar')
+            + (slot.capacity == null ? '' : ' · Capacidad declarada ' + slot.capacity);
+        const print = byId('print');
+        const exists = state.catalog.get(slot.location_id);
+        print.hidden = !exists;
+        if (exists) print.href = locationUrl(root.dataset.label, exists.id);
+    }
+
+    function renderBackground() {
+        const bg = state.document.background;
+        const frame = byId('background');
+        bgForm.hidden = !bg;
+        plan.calibration = state.calibrate?.first ?? null;
+        if (!bg) {
+            frame.replaceChildren();
+            return;
+        }
+        assignValues(bgForm, { ...bg, x: m(bg.x), y: m(bg.y), width: m(bg.width), depth: m(bg.depth) });
+        ['x', 'y', 'width', 'depth'].forEach((key) => { bgForm.elements.namedItem(key).disabled = bg.locked; });
+        byId('calibrate').disabled = bg.locked || !bg.visible;
+        if (frame.dataset.asset === bg.asset && frame.firstElementChild) return;
+        const url = root.dataset.assets.replace('__ASSET__', encodeURIComponent(bg.asset));
+        const pdf = bg.asset.endsWith('.pdf');
+        const node = document.createElement(pdf ? 'iframe' : 'img');
+        if (pdf) {
+            node.title = 'Plano PDF';
+            node.tabIndex = -1;
+        } else node.alt = '';
+        node.src = url + (pdf ? '#page=1&toolbar=0&navpanes=0&view=Fit' : '');
+        frame.replaceChildren(node);
+        frame.dataset.asset = bg.asset;
+    }
+
+    async function refreshStock() {
+        const turn = ++state.stockRequest;
+        const url = new URL(root.dataset.map);
+        if (byId('client').value) url.searchParams.set('client', byId('client').value);
+        if (byId('sku').value.trim()) url.searchParams.set('sku', byId('sku').value.trim());
+        const res = await api(url);
+        if (turn !== state.stockRequest) return;
+        state.locations = res.locations;
+        state.catalog = new Map(res.locations.map((location) => [location.id, location]));
+        state.occupancy = res.occupancy;
+        const client = byId('client');
+        const old = client.value;
+        options(client, res.clients.map((entry) => [entry.id, entry.name]), 'Todos autorizados');
+        client.value = old;
+        options(byId('location-codes'), res.locations.map((location) => [location.code, location.name ?? '']));
+        render();
+    }
+
+    function slotState(slot) {
+        const entry = state.catalog.get(slot.location_id);
+        return entry?.active ? state.occupancy[entry.id]?.state || 'unknown' : 'unknown';
+    }
+
+    function visibleSlot(slot) {
+        const filter = byId('filter-state').value;
+        const aisle = byId('filter-aisle').value.trim().toUpperCase();
+        if (filter && filter !== slotState(slot)) return false;
+        const location = state.catalog.get(slot.location_id);
+        if (aisle && String(location?.aisle ?? '').toUpperCase() !== aisle
+            && String(state.objects.get(slot.object)?.aisle ?? '').toUpperCase() !== aisle) return false;
+        return !byId('client').value && !byId('sku').value.trim() || Boolean(state.occupancy[slot.location_id]?.matches);
+    }
+
+    function locationUrl(base, id) { return base.replace(/\/0(?=\/|$)/, '/' + id); }
+
+    function selectSlot(slot) {
+        state.slot = slot.key;
+        render();
+        showStock();
+    }
+
+    async function showStock(page = 1) {
+        const chosen = currentSlot();
+        const turn = ++state.detailRequest;
+        const block = byId('stock-detail');
+        if (page === 1) block.replaceChildren();
+        if (!chosen?.location_id) return;
+        try {
+            const data = await api(locationUrl(root.dataset.detail, chosen.location_id) + '?page=' + page);
+            if (turn !== state.detailRequest) return;
+            if (!data.batches.length && page === 1) block.append(document.createTextNode('Sin partidas visibles.'));
+            for (const batch of data.batches) {
+                const line = document.createElement('p');
+                line.textContent = [batch.client, batch.sku, batch.lot, batch.units + ' uds.', batch.reserved + ' reservadas',
+                    batch.pallets + ' palés completos', batch.labels.join(', ')].filter(Boolean).join(' · ');
+                block.append(line);
+            }
+            if (data.more) {
+                const next = button('Ver más partidas', () => { next.remove(); showStock(page + 1); });
+                block.append(next);
+            }
+        } catch (e) {
+            if (turn === state.detailRequest) status(e.message, true);
+        }
+    }
+
+    function button(text, fn) {
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.textContent = text;
+        node.addEventListener('click', tryAction(fn));
+        return node;
+    }
+
+    function pointIn(point, object) {
+        const r = rect(object);
+        return point.x >= r.x && point.x <= r.x + r.width && point.y >= r.y && point.y <= r.y + r.depth;
+    }
+
+    function pick(point, event, scale) {
+        if (state.calibrate) {
+            if (!state.calibrate.first) {
+                state.calibrate.first = point;
+                plan.calibration = point;
+                plan.draw();
+                status('Marca el segundo punto de la distancia de referencia.');
+            } else {
+                const first = state.calibrate.first;
+                state.calibrate = null;
+                plan.calibration = null;
+                const form = openDialog('Calibrar escala', 'Aplicar escala', (data) => {
+                    change((doc) => { doc.background = applyScale(doc.background, first, point, mm(data.get('distance'))); });
+                    status('Escala de fondo actualizada.');
+                }, '<label>Distancia real entre puntos (m)<input name="distance" type="number" step="0.001" min="0.001" required></label>');
+                form.elements.namedItem('distance').focus();
+            }
+            return null;
+        }
+        let hit = null;
+        let resize = false;
+        const current = selected();
+        if (current && selection.size === 1) {
+            const r = rect(current);
+            if (Math.hypot(point.x - (r.x + r.width), point.y - (r.y + r.depth)) <= 10 / scale) {
+                hit = current;
+                resize = true;
+            }
+        }
+        hit ||= [...state.document.objects].reverse().find((object) => pointIn(point, object));
+        if (event.shiftKey || event.ctrlKey) {
+            if (hit && selection.has(hit.id)) selection.delete(hit.id);
+            else if (hit) selection.add(hit.id);
+        } else if (!hit || !selection.has(hit.id)) {
+            selection.clear();
+            if (hit) selection.add(hit.id);
+        }
+        state.inspector = hit ? 'selection' : 'room';
+        state.slot = hit ? state.geometry.features.find((f) => f.key === hit.id)?.key ?? null : null;
+        render();
+        showStock();
+        if (!hit || !selection.has(hit.id)) return null;
+        return { before: copy(), selected: [...selection], resize };
+    }
+
+    function move(gesture, dx, dy) {
+        const step = 250;
+        const offset = (v) => Math.round(v / step) * step;
+        const selectedIds = new Set(gesture.selected);
+        for (const object of state.document.objects) {
+            if (!selectedIds.has(object.id)) continue;
+            const old = gesture.before.objects.find((entry) => entry.id === object.id);
+            if (gesture.resize) {
+                const swap = old.turn % 2;
+                object.width = Math.max(step, old.width + offset(swap ? dy : dx));
+                object.depth = Math.max(step, old.depth + offset(swap ? dx : dy));
+            } else {
+                object.x = Math.max(0, old.x + offset(dx));
+                object.y = Math.max(0, old.y + offset(dy));
+            }
+        }
+        buildGeometry();
+    }
+
+    function commit(gesture) {
+        if (JSON.stringify(gesture.before) !== JSON.stringify(state.document)) remember(gesture.before);
+        render();
+    }
+
+    function hover(point) {
+        byId('coordinates').textContent = 'X ' + metric(m(Math.round(point.x))) + ' m · Y ' + metric(m(Math.round(point.y))) + ' m';
+    }
+
+    function drop(type, point) {
+        try { add(type, point); } catch (e) { status(e.message, true); }
+    }
+
+    function add(value, point = { x: 1000, y: 1000 }) {
+        if (!state.document.width || !state.document.depth) throw new Error('Aplica primero las dimensiones de la nave.');
+        const type = value.startsWith('model:') ? 'rack' : value;
+        if (!groups.has(type)) return;
+        const model = type === 'rack' ? state.document.models.find((entry) => entry.id === value.slice(6)) || state.document.models[0] : null;
+        if (type === 'rack' && !model) { editModel(null); return; }
+        const index = state.document.objects.length + 1;
+        const label = (type === 'rack' ? 'R' : groups.get(type) + ' ') + String(index).padStart(2, '0');
+        const object = makeObject(type, label, Math.max(0, Math.round(point.x / 250) * 250),
+            Math.max(0, Math.round(point.y / 250) * 250), model);
+        selection.clear();
+        selection.add(object.id);
+        state.slot = ['floor', 'slot'].includes(type) ? object.id : null;
+        state.inspector = 'selection';
+        change((doc) => { doc.objects.push(object); });
+    }
+
+    function editModel(existing) {
+        const form = openDialog(existing ? 'Editar modelo de rack' : 'Nuevo modelo de rack', 'Guardar modelo', (data) => {
+            const levels = String(data.get('levels')).split(';').map((entry) => mm(entry.trim().replace(',', '.')));
+            const height = mm(data.get('height'));
+            if (!levels.length || levels.some((level) => !Number.isInteger(level) || level <= 0)
+                || levels.reduce((sum, level) => sum + level, 0) > height) {
+                throw new Error('Las alturas de los niveles deben ser positivas y caber en el rack.');
+            }
+            const model = { id: existing?.id ?? uid(), name: data.get('name'), width: mm(data.get('width')), depth: mm(data.get('depth')),
+                height, bays: Number(data.get('bays')), positions: Number(data.get('positions')), levels,
+                capacity: data.get('capacity') === '' ? null : Number(data.get('capacity')),
+                max_kg: data.get('max_kg') === '' ? null : Number(data.get('max_kg')), storage: data.get('storage'), face: data.get('face'),
+                capacities: [] };
+            const keys = new Set();
+            for (const row of String(data.get('capacities')).split(/\r?\n/).filter((line) => line.trim())) {
+                const parts = row.split(';').map((part) => part.trim());
+                const [bay, level, depth, capacity] = parts.map(Number);
+                const key = [bay, level, depth].join(':');
+                if (parts.length !== 4 || parts.some((item) => !/^\d+$/.test(item)) || keys.has(key)
+                    || bay < 1 || bay > model.bays || level < 1 || level > levels.length
+                    || depth < 1 || depth > model.positions || capacity > 10000000) {
+                    throw new Error('Revisa las capacidades por posición y elimina duplicidades.');
+                }
+                keys.add(key);
+                model.capacities.push({ bay, level, depth, capacity });
+            }
+            change((doc) => {
+                if (existing) {
+                    const index = doc.models.findIndex(({ id }) => id === existing.id);
+                    doc.models[index] = model;
+                } else doc.models.push(model);
+            });
+        }, modelFields);
+        if (existing) assignValues(form, { ...existing, width: m(existing.width), depth: m(existing.depth),
+            height: m(existing.height), levels: existing.levels.map(m).join('; '),
+            capacities: (existing.capacities || []).map((entry) => [entry.bay, entry.level, entry.depth, entry.capacity].join('; ')).join('\n') });
+        else assignValues(form, { bays: 1, positions: 1 });
+    }
+
+    function bulkAisles() {
+        const form = openDialog('Generar calles', 'Añadir al plano', (inputs) => {
+            const o = Object.fromEntries(inputs);
+            const model = state.document.models.find(({ id }) => id === o.model);
+            const aisles = generateAisles({ ...o, count: Number(o.count), first: Number(o.first), racks: Number(o.racks),
+                width: mm(o.width), length: mm(o.length), gap: mm(o.gap), x: mm(o.x), y: mm(o.y) }, model);
+            const doc = state.document;
+            if (aisles.some((element) => {
+                const r = rect(element); return r.x < 0 || r.y < 0 || r.x + r.width > doc.width || r.y + r.depth > doc.depth;
+            })) throw new Error('El grupo se sale de la planta. Ajusta el inicio, la orientación o la separación.');
+            change((draft) => draft.objects.push(...aisles));
+            status(aisles.filter((item) => item.type === 'aisle').length + ' calles añadidas. Puedes editar cada calle.');
+        }, aisleFields);
+        assignValues(form, { count: 15, first: 1, width: 0.6, length: 10, gap: 0.3, x: 0.5, y: 1, racks: 1 });
+        options(form.elements.namedItem('model'), state.document.models.map((m) => [m.id, m.name]), 'Seleccionar modelo');
+    }
+
+    function bulkRacks() {
+        const form = openDialog('Alinear grupo de racks', 'Añadir racks', (input) => {
+            const o = Object.fromEntries(input);
+            const model = state.document.models.find((m) => m.id === o.model);
+            if (!model) throw new Error('Selecciona un modelo de rack.');
+            const x = mm(o.x), y = mm(o.y), gap = mm(o.gap);
+            const vertical = o.axis === 'y';
+            const turn = vertical ? 1 : 0;
+            const prefix = 'R' + (state.document.objects.length + 1) + '-';
+            const rows = Array.from({ length: Number(o.count) }, (_, i) => {
+                const spacing = i * (model.width + gap);
+                return { ...makeObject('rack', prefix + (i + 1), vertical ? x : x + spacing, vertical ? y + spacing : y, model),
+                    turn, aisle: o.aisle, side: o.side };
+            });
+            if (rows.some((row) => {
+                const r = rect(row); return r.x + r.width > state.document.width || r.y + r.depth > state.document.depth;
+            })) throw new Error('El grupo de racks se sale de la planta.');
+            change((doc) => doc.objects.push(...rows));
+        }, '<div class="wd-fields"><label>Modelo<select name="model" required></select></label>'
+            + '<label>Número de racks<input name="count" type="number" min="1" max="80" required></label>'
+            + '<label>Inicio X (m)<input name="x" type="number" min="0" step="0.001" required></label>'
+            + '<label>Inicio Y (m)<input name="y" type="number" min="0" step="0.001" required></label>'
+            + '<label>Separación (m)<input name="gap" type="number" min="0" step="0.001" required></label>'
+            + '<label>Alinear en<select name="axis"><option value="x">X</option><option value="y">Y</option></select></label>'
+            + '<label>Calle<input name="aisle" maxlength="30"></label>'
+            + '<label>Lateral<select name="side"><option value="C">Centro</option><option value="I">Izquierdo</option><option value="D">Derecho</option></select></label></div>');
+        options(form.elements.namedItem('model'), state.document.models.map((m) => [m.id, m.name]), 'Seleccionar modelo');
+        assignValues(form, { count: 3, x: 1, y: 15, gap: 1 });
+    }
+
+    function bind(key, location) {
+        if (location && state.document.links.some((entry) => entry.key !== key && entry.location_id === location.id)) {
+            throw new Error('La ubicación ya está vinculada.');
+        }
+        change((doc) => {
+            doc.links = doc.links.filter((entry) => entry.key !== key);
+            if (location) {
+                doc.links.push({ key, location_id: location.id });
+            }
+        });
+        showStock();
+    }
+
+    async function review() {
+        await save();
+        const data = await api(root.dataset.preview, { document: state.document });
+        const allowed = data.conflicts.length === 0 && !data.already_published;
+        openDialog('Revisar publicación', 'Publicar ubicaciones', allowed ? async (input) => {
+            if (!input.has('confirmed')) throw new Error('Confirma expresamente el plano y el catálogo.');
+            const result = await api(root.dataset.publish, { confirmed: true, version: state.version, token: data.token });
+            await load();
+            await refreshStock();
+            status('Plano v' + result.published_version + ' publicado. ' + result.created + ' ubicaciones creadas.');
+        } : null, (body) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'wd-review';
+            for (const [key, title] of Object.entries({ new: 'Nuevas', linked: 'Vinculadas', modified: 'Geometría modificada',
+                detached: 'Desvinculadas del plano', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
+                warnings: 'Advertencias de circulación' })) {
+                const entries = data[key];
+                const section = document.createElement('details');
+                section.open = Boolean(entries.length && ['new', 'conflicts', 'occupied'].includes(key));
+                const summary = document.createElement('summary');
+                summary.textContent = title + ' · ' + entries.length;
+                section.append(summary);
+                if (key === 'conflicts') section.className = 'wd-danger';
+                const list = document.createElement('ul');
+                for (const entry of entries) {
+                    const row = document.createElement('li');
+                    row.textContent = typeof entry === 'string' ? entry : [entry.code, entry.message].filter(Boolean).join(' · ');
+                    if (key === 'conflicts' && entry.key && entry.location_id) {
+                        row.append(' ', button('Vincular existente', () => {
+                            const location = state.locations.find((l) => l.id === entry.location_id);
+                            if (!location) return;
+                            state.slot = entry.key;
+                            bind(entry.key, location);
+                            dialog.close();
+                        }));
+                    }
+                    list.append(row);
+                }
+                section.append(list);
+                wrapper.append(section);
+            }
+            body.append(wrapper);
+            const text = document.createElement('p');
+            text.textContent = data.already_published ? 'Esta revisión ya está publicada.'
+                : 'Publicar cambia el plano y crea las ubicaciones nuevas. Los movimientos físicos se realizan en Reubicaciones.';
+            body.append(text);
+            if (allowed) {
+                const label = document.createElement('label');
+                label.className = 'wd-check';
+                const consent = document.createElement('input');
+                consent.type = 'checkbox';
+                consent.name = 'confirmed';
+                consent.required = true;
+                label.append(consent, ' Confirmo la publicación de este plano y sus nuevas ubicaciones.');
+                body.append(label);
+            }
+        });
+    }
+
+    on('room', (event) => {
+        event.preventDefault();
+        const input = Object.fromEntries(new FormData(room));
+        change((doc) => Object.assign(doc, input, { width: mm(input.width), depth: mm(input.depth), height: mm(input.height) }));
+        plan.fit();
+    }, 'submit');
+    on('element', (event) => {
+        event.preventDefault();
+        const obj = selected();
+        const input = Object.fromEntries(new FormData(element));
+        for (const axis of ['x', 'y', 'z', 'width', 'depth', 'height']) input[axis] = mm(input[axis]);
+        change(() => Object.assign(obj, input));
+    }, 'submit');
+    on('edit-room', () => { state.inspector = 'room'; render(); });
+    on('edit-selection', () => { state.inspector = 'selection'; render(); });
+    on('save', save);
+    on('review', review);
+    on('new-model', () => editModel(null));
+    on('bulk-aisles', bulkAisles);
+    on('bulk-racks', bulkRacks);
+    on('history', async () => {
+        if (dirty() && !window.confirm('¿Abrir otra versión y descartar los cambios sin guardar?')) {
+            placeHistory();
+            return;
+        }
+        await load(byId('history').value);
+    }, 'change');
+    on('recover', async () => {
+        state.version = state.latest;
+        state.baseline = null;
+        await save();
+    });
+    on('rotate', () => change((doc) => doc.objects.filter((obj) => selection.has(obj.id)).forEach((obj) => { obj.turn = (obj.turn + 1) % 4; })));
+    on('remove', () => {
+        const keep = state.geometry.features.filter((f) => f.key && !selection.has(f.object)).map((f) => f.key);
+        change((doc) => {
+            doc.objects = doc.objects.filter((obj) => !selection.has(obj.id));
+            doc.links = doc.links.filter((link) => keep.includes(link.key));
+            selection.clear();
+            state.slot = null;
+        });
+    });
+    on('duplicate', () => {
+        const duplicates = state.document.objects.filter((obj) => selection.has(obj.id))
+            .map((obj) => ({ ...obj, id: uid(), label: (obj.label.slice(0, 40) + ' copia ' + String(state.document.objects.length + 1)),
+                code: null, x: obj.x + rect(obj).width + 250 }));
+        selection.clear();
+        duplicates.forEach((obj) => selection.add(obj.id));
+        state.slot = null;
+        change((doc) => doc.objects.push(...duplicates));
+    });
+    root.querySelectorAll('[data-align], [data-space]').forEach((node) => {
+        node.addEventListener('click', tryAction(() => {
+            if (!arrange(copy(), selection, node.dataset.align ?? node.dataset.space, Boolean(node.dataset.space))) {
+                throw new Error('Selecciona suficientes elementos con espacio para distribuirlos.');
+            }
+            change((doc) => arrange(doc, selection, node.dataset.align ?? node.dataset.space, Boolean(node.dataset.space)));
+        }));
+    });
+    on('undo', () => {
+        if (!state.past.length) return;
+        state.future.push(copy());
+        state.document = state.past.pop();
+        render();
+    });
+    on('redo', () => {
+        if (!state.future.length) return;
+        state.past.push(copy());
+        state.document = state.future.pop();
+        render();
+    });
+    root.addEventListener('keydown', (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.target.matches('input,textarea,select')) return;
+        if (['z', 'y'].includes(event.key.toLowerCase())) {
+            event.preventDefault();
+            byId(event.key.toLowerCase() === 'y' || event.shiftKey ? 'redo' : 'undo').click();
+        }
+    });
+    root.querySelectorAll('[data-object]').forEach((target) => {
+        target.addEventListener('click', tryAction(() => add(target.dataset.object)));
+        target.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', target.dataset.object));
+    });
+
+    on('2d', () => { state.mode = '2d'; render(); });
+    on('3d', () => { state.mode = '3d'; scene.mode = '3d'; render(); });
+    on('fit', () => (state.mode === '3d' ? scene : plan).fit());
+    on('plus', () => (state.mode === '3d' ? scene : plan).zoom(1.25));
+    on('minus', () => (state.mode === '3d' ? scene : plan).zoom(.8));
+    on('pan', () => {
+        const next = byId('pan').getAttribute('aria-pressed') !== 'true';
+        byId('pan').setAttribute('aria-pressed', String(next));
+        byId('plan').dataset.pan = String(next);
+    });
+    on('turn-plan', () => { plan.viewTurn = !plan.turn; plan.fit(); });
+    on('left', () => scene.rotate(-1));
+    on('right', () => scene.rotate(1));
+    on('top', () => scene.orient('2d'));
+    on('iso', () => scene.orient('3d'));
+    on('3d', () => {
+        const levels = [...new Set(state.geometry.features.map((f) => f.level).filter(Boolean))].sort();
+        options(byId('filter-level'), levels.map((value) => [value, value]), 'Todos');
+    });
+    on('filter-level', () => scene.draw(), 'change');
+    on('stock-filters', async (event) => { event.preventDefault(); await refreshStock(); }, 'submit');
+    on('filter-state', () => render(), 'change');
+    on('filter-aisle', () => render(), 'input');
+    on('link', () => {
+        const entry = byId('link-code').value.trim().toUpperCase();
+        const matches = state.locations.filter((location) => location.code.toUpperCase() === entry);
+        if (matches.length !== 1) throw new Error('Selecciona un código único del catálogo de esta nave.');
+        bind(state.slot, matches[0]);
+    });
+    on('unlink', () => bind(state.slot, null));
+
+    on('file', async () => {
+        const file = byId('file').files[0];
+        if (!file) return;
+        if (!state.document.width) throw new Error('Configura primero las medidas de la nave.');
+        const input = new FormData();
+        input.set('plan', file);
+        const result = await api(root.dataset.upload, input);
+        let depth = state.document.depth;
+        if (result.kind !== 'pdf') {
+            const img = await createImageBitmap(file);
+            depth = Math.round(state.document.width * img.height / img.width);
+            img.close();
+        }
+        change((doc) => {
+            doc.background = { asset: result.asset, x: 0, y: 0, width: doc.width, depth, opacity: 60, visible: true, locked: false };
+        });
+        status('Fondo cargado. Calibra su escala con una distancia conocida.');
+    }, 'change');
+    on('background-form', (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(bgForm));
+        change((doc) => {
+            if (!doc.background.locked) {
+                for (const key of ['x', 'y', 'width', 'depth']) doc.background[key] = mm(values[key]);
+            }
+            Object.assign(doc.background, { opacity: Number(values.opacity), locked: Boolean(values.locked), visible: Boolean(values.visible) });
+        });
+    }, 'submit');
+    on('calibrate', () => {
+        state.calibrate = { first: null };
+        state.mode = '2d';
+        byId('plan').dataset.pan = 'false';
+        byId('pan').setAttribute('aria-pressed', 'false');
+        render();
+        status('Marca el primer punto sobre el fondo del plano.');
+    });
+
+    load().then(refreshStock).catch((e) => status(e.message, true));
+}

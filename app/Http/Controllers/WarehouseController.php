@@ -6,6 +6,7 @@ use App\Http\Requests\StoreWarehouseRequest;
 use App\Http\Requests\UpdateWarehouseRequest;
 use App\Models\Client;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,7 +58,10 @@ class WarehouseController extends Controller
 
     public function store(StoreWarehouseRequest $request): RedirectResponse
     {
-        Warehouse::query()->create($this->payload($request->validated()));
+        $warehouse = Warehouse::query()->create($this->payload($request->validated()));
+        if ($request->boolean('designer') && $warehouse->active && app(LocationAccreditation::class)->canConfigure($request->user(), $warehouse)) {
+            return to_route('warehouse-designer.show', $warehouse->id);
+        }
 
         return redirect()
             ->route('warehouses.index')
@@ -76,6 +80,9 @@ class WarehouseController extends Controller
     public function update(UpdateWarehouseRequest $request, Warehouse $warehouse): RedirectResponse
     {
         $warehouse->update($this->payload($request->validated()));
+        if ($request->boolean('designer') && $warehouse->active && app(LocationAccreditation::class)->canConfigure($request->user(), $warehouse)) {
+            return to_route('warehouse-designer.show', $warehouse->id);
+        }
 
         return redirect()
             ->route('warehouses.index')

@@ -66,6 +66,7 @@
         <div class="item-form-actions action-buttons">
             <a href="{{ route('warehouses.index') }}" class="button-secondary compact-button btn-compact">Cancelar</a>
             <button type="submit" class="button-primary compact-button btn-compact">{{ $isEditing ? 'Guardar cambios' : 'Crear almacen' }}</button>
+            <button type="submit" name="designer" value="1" class="button-secondary compact-button btn-compact">Guardar y diseñar nave</button>
         </div>
     </form>
 </div>

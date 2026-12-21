@@ -24,6 +24,7 @@
         @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
             <div class="ops-page-actions page-actions-compact action-buttons">
                 <a href="{{ route('warehouses.create') }}" class="button-primary compact-button btn-compact">Nuevo almacen</a>
+                <a href="{{ route('warehouse-designer.index') }}" class="button-secondary compact-button btn-compact">Diseñador de nave</a>
             </div>
         @endif
     </section>

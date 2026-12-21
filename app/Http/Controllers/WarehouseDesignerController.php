@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\LocationAccreditation;
+use App\Services\WarehouseVisual\DesignerGeometry;
+use App\Services\WarehouseVisual\VisualAccess;
+use App\Services\WarehouseVisual\WarehouseDesigner;
+use App\Support\Stock\LogisticBarcode;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+final class WarehouseDesignerController extends Controller
+{
+    private const MEDIA = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
+
+    public function __construct(
+        private readonly VisualAccess $access,
+        private readonly LocationAccreditation $permission,
+        private readonly WarehouseDesigner $designer,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $actor = $request->user();
+        abort_unless($actor?->active, 403);
+        $warehouses = $this->access->warehouses($actor)->orderBy('name')->get()
+            ->filter(fn (Warehouse $warehouse) => $this->permission->canConfigure($actor, $warehouse));
+
+        return view('warehouse-designer.index', ['warehouses' => $warehouses,
+            'types' => DesignerGeometry::TYPES, 'warehouse' => null]);
+    }
+
+    public function show(Request $request, int $warehouse): View
+    {
+        [$actor, $site] = $this->site($request, $warehouse);
+
+        return view('warehouse-designer.index', ['warehouses' => collect(), 'warehouse' => $site,
+            'types' => DesignerGeometry::TYPES]);
+    }
+
+    public function state(Request $request, int $warehouse): JsonResponse
+    {
+        [, $site] = $this->site($request, $warehouse);
+        $data = $request->validate(['version' => 'nullable|integer|min:1']);
+
+        return response()->json($this->designer->open($site, $data['version'] ?? null));
+    }
+
+    public function save(Request $request, int $warehouse): JsonResponse
+    {
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate(['version' => 'required|integer|min:0', 'document' => 'required|array']);
+
+        return response()->json($this->designer->save($actor, $site, $data['document'], (int) $data['version']), 201);
+    }
+
+    public function preview(Request $request, int $warehouse): JsonResponse
+    {
+        [, $site] = $this->site($request, $warehouse);
+        $data = $request->validate(['document' => 'required|array']);
+
+        return response()->json($this->designer->preview($site, $data['document']));
+    }
+
+    public function publish(Request $request, int $warehouse): JsonResponse
+    {
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate([
+            'version' => 'required|integer|min:1', 'confirmed' => 'accepted',
+            'token' => ['required', 'regex:/\A[a-f0-9]{64}\z/D'],
+        ]);
+
+        return response()->json($this->designer->publish($actor, $site, (int) $data['version'], $data['token']));
+    }
+
+    public function upload(Request $request, int $warehouse): JsonResponse
+    {
+        [, $site] = $this->site($request, $warehouse);
+        $request->validate(['plan' => 'required|file|mimetypes:image/png,image/jpeg,image/webp,application/pdf|max:10240']);
+        $file = $request->file('plan');
+        $extension = self::MEDIA[$file->getMimeType()];
+        $asset = bin2hex(random_bytes(16)).'.'.$extension;
+        $path = WarehouseDesigner::assetPath($site, $asset);
+        abort_unless(Storage::disk('local')->putFileAs(dirname($path), $file, basename($path)), 503, 'No se pudo guardar el fondo.');
+
+        return response()->json(['asset' => $asset, 'kind' => $extension], 201);
+    }
+
+    public function asset(Request $request, int $warehouse, string $asset): StreamedResponse
+    {
+        [, $site] = $this->site($request, $warehouse);
+        $path = WarehouseDesigner::assetPath($site, $asset);
+        $mime = array_search(pathinfo($asset, PATHINFO_EXTENSION), self::MEDIA, true);
+        $disk = Storage::disk('local');
+        abort_unless($mime && $disk->exists($path), 404);
+
+        return $disk->response($path, $asset, ['Content-Type' => $mime, 'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store', 'Content-Security-Policy' => "frame-ancestors 'self'"], 'inline');
+    }
+
+    public function label(Request $request, int $warehouse, int $location): View
+    {
+        [, $site] = $this->site($request, $warehouse, false);
+        $entry = $site->locations()->findOrFail($location);
+        $entry->setRelation('warehouse', $site);
+        abort_unless(LogisticBarcode::supportsLocation($entry->code), 422, 'El código histórico no es compatible con Code 39.');
+
+        return view('warehouse-designer.label', ['location' => $entry,
+            'barcode' => LogisticBarcode::locationSvg($entry->code)]);
+    }
+
+    /** @return array{User, Warehouse} */
+    private function site(Request $request, int $id, bool $configure = true): array
+    {
+        $actor = $request->user();
+        abort_unless($actor?->active, 403);
+        $site = $this->access->warehouses($actor)->findOrFail($id);
+        abort_if($configure && ! $this->permission->canConfigure($actor, $site), 403);
+
+        return [$actor, $site];
+    }
+}
