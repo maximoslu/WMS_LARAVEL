@@ -26,6 +26,8 @@ Se mantienen las 91 tareas y sus estados históricos. La medición vigente exclu
 
 La evidencia de la rama candidata amplía las tareas anteriores sin sumar cierres ni modificar los indicadores de integración. [Matriz de aceptación, pruebas y capturas](docs/research/WMS_OM019_ALMACEN_OPERARIO.md).
 
+Dirección mantiene la autorización de implantación condicionada. El precorte productivo confirma 131 migraciones y sigue pendiente acreditar una copia restaurada de ese esquema. El piloto propuesto es PRUEBA S.L. y su única nave propia activa. Requiere concesión U04 para Almacén, cuenta técnica autorizada, reservas y packing acreditados y hora de inicio efectiva. Se mantiene la clasificación formal. [Acta de implantación y protocolo físico](docs/research/WMS_OM019_IMPLANTACION.md).
+
 ### Aceleración funcional · 20/12/2026
 
 | Tareas relacionadas | Evidencia nueva o pendiente |
