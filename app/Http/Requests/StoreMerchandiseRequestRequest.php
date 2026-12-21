@@ -62,6 +62,8 @@ class StoreMerchandiseRequestRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $user = $this->user();
+        $clientId = $user?->hasRole(Role::CLIENTE) ? $user->client_id : $this->input('client_id');
         $submittedLines = $this->input('lines');
 
         if (! is_array($submittedLines)) {
@@ -84,7 +86,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
             'delivery_address_override' => $this->boolean('delivery_address_override'),
             'delivery_address_text' => trim((string) $this->input('delivery_address_text')) ?: null,
             'service_level' => trim((string) $this->input('service_level')) ?: null,
-            'client_id' => $this->user()?->client_id ?? ($this->input('client_id') === '' ? null : $this->input('client_id')),
+            'client_id' => $clientId === '' ? null : $clientId,
             'submit_action' => $this->input('submit_action') === 'draft' ? 'draft' : 'submit',
             'lines' => collect($submittedLines)
                 ->map(function ($payload) {
@@ -218,7 +220,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user?->client_id !== null ? (int) $user->client_id : (int) $this->input('client_id');
+        return $user?->hasRole(Role::CLIENTE) ? (int) $user->client_id : (int) $this->input('client_id');
     }
 
     public function allowsRequiredUnits(): bool

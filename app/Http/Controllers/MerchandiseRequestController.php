@@ -138,14 +138,15 @@ class MerchandiseRequestController extends Controller
         MerchandiseRequestScheduleService $scheduleService,
     ): View {
         $user = $request->user();
+        $isClient = $user->hasRole(Role::CLIENTE);
 
         abort_unless(
-            ($user->hasRole(Role::CLIENTE) && $user->client_id !== null) || $user->canAccessRole(Role::ALMACEN),
+            $isClient ? $user->client_id !== null : $user->canAccessRole(Role::ALMACEN),
             403
         );
 
-        $canChooseClient = $user->client_id === null && $user->canAccessRole(Role::ALMACEN);
-        $selectedClientId = $user->client_id !== null
+        $canChooseClient = ! $isClient;
+        $selectedClientId = $isClient
             ? (int) $user->client_id
             : $request->integer('client_id');
         $selectedClient = $selectedClientId > 0
@@ -156,7 +157,7 @@ class MerchandiseRequestController extends Controller
             abort(404);
         }
 
-        $recipient = $user->active && $user->hasRole(Role::CLIENTE) && $request->filled('recipient')
+        $recipient = $user->active && $isClient && $request->filled('recipient')
             ? $selectedClient->deliveryRecipients()->findOrFail($request->integer('recipient'))
             : null;
 
@@ -183,7 +184,7 @@ class MerchandiseRequestController extends Controller
                 ? $variantCatalog->hydrateSelections(old('lines', old('quantities', [])), (int) $selectedClient->id, forOrder: true)
                 : [],
             'client' => $selectedClient,
-            'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
+            'clients' => $canChooseClient ? Client::query()->where('active', true)->orderBy('name')->get() : collect(),
             'canChooseClient' => $canChooseClient,
             'selectedClientId' => $selectedClient?->id,
             'allowRequiredUnits' => (bool) ($selectedClient?->allow_order_line_required_units ?? false),
@@ -203,12 +204,14 @@ class MerchandiseRequestController extends Controller
     public function searchItems(Request $request, StockVariantCatalog $variantCatalog): JsonResponse
     {
         $user = $request->user();
+        $isClient = $user->hasRole(Role::CLIENTE);
+
         abort_unless(
-            ($user->hasRole(Role::CLIENTE) && $user->client_id !== null) || $user->canAccessRole(Role::ALMACEN),
+            $isClient ? $user->client_id !== null : $user->canAccessRole(Role::ALMACEN),
             403
         );
 
-        $clientId = $user->client_id !== null
+        $clientId = $isClient
             ? (int) $user->client_id
             : $request->integer('client_id');
 

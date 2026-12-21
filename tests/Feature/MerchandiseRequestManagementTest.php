@@ -768,6 +768,54 @@ class MerchandiseRequestManagementTest extends TestCase
         $this->assertInternalRoleCanCreateRequestForClient(Role::ALMACEN);
     }
 
+    public function test_almacen_con_cliente_historico_puede_elegir_edelvives_y_crear_el_pedido(): void
+    {
+        Bus::fake();
+        $this->seedBaseData();
+
+        $legacyClient = Client::query()->where('code', 'FRIESLAND')->firstOrFail();
+        $edelvives = Client::query()->where('code', 'EDELVIVES')->firstOrFail();
+        $almacen = $this->makeUserWithRole(Role::ALMACEN, $legacyClient);
+        $otherItem = Item::factory()->create(['client_id' => $legacyClient->id, 'sku' => 'INC-WMS-001']);
+        $this->createAvailableStock($otherItem, 5);
+        $item = Item::factory()->create(['client_id' => $edelvives->id, 'sku' => 'INC-WMS-002', 'units_per_pallet' => 100]);
+        $stock = $this->createAvailableStock($item, 2);
+
+        $this->actingAs($almacen)
+            ->get(route('merchandise-requests.create'))
+            ->assertOk()
+            ->assertViewHas('canChooseClient', true)
+            ->assertSee($edelvives->name);
+
+        $this->get(route('merchandise-requests.create', ['client_id' => $edelvives->id]))
+            ->assertOk()
+            ->assertViewHas('selectedClientId', $edelvives->id)
+            ->assertSee('Referencia / SKU');
+
+        $this->getJson(route('merchandise-requests.items.search', ['client_id' => $edelvives->id, 'search' => 'INC-WMS']))
+            ->assertOk()
+            ->assertJsonFragment(['sku' => $item->sku, 'item_id' => $item->id, 'available_pallets' => 2])
+            ->assertJsonMissing(['sku' => $otherItem->sku]);
+
+        $response = $this->post(route('merchandise-requests.store'), [
+            'client_id' => $edelvives->id,
+            'service_level' => 'standard_24h',
+            'lines' => [['item_id' => $item->id, 'stock_pallet_id' => $stock->id, 'line_type' => 'pallet', 'quantity' => 1]],
+        ]);
+
+        $order = MerchandiseRequest::query()->sole();
+        $response->assertRedirect(route('merchandise-requests.show', $order))->assertSessionHasNoErrors();
+        $this->assertSame($edelvives->id, $order->client_id);
+        $this->assertSame($almacen->id, $order->requested_by);
+        $this->assertDatabaseHas('merchandise_request_lines', [
+            'merchandise_request_id' => $order->id,
+            'item_id' => $item->id,
+            'stock_pallet_id' => $stock->id,
+            'requested_pallets' => 1,
+        ]);
+        $this->assertSame(200, (int) $stock->fresh()->quantity_units);
+    }
+
     public function test_administracion_puede_crear_pedido_para_cualquier_cliente(): void
     {
         $this->assertInternalRoleCanCreateRequestForClient(Role::ADMINISTRACION);
