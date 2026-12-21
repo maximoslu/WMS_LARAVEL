@@ -475,6 +475,18 @@ return [
                     ],
                 ],
                 [
+                    'key' => 'warehouse-designer',
+                    'route' => 'warehouse-designer.index',
+                    'path' => '/naves/disenador',
+                    'title' => 'Diseñador de nave',
+                    'icon' => 'warehouses',
+                    'summary' => 'Dibujar, revisar y publicar el plano de ubicaciones por nave.',
+                    'minimum_role' => 'administracion',
+                    'tag' => 'Ubicaciones',
+                    'status' => 'ready',
+                    'active_patterns' => ['warehouse-designer.index', 'warehouse-designer.show'],
+                ],
+                [
                     'key' => 'almacenes',
                     'route' => 'warehouses.index',
                     'path' => '/almacenes',

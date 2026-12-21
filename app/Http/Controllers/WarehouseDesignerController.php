@@ -9,6 +9,7 @@ use App\Services\WarehouseVisual\DesignerGeometry;
 use App\Services\WarehouseVisual\VisualAccess;
 use App\Services\WarehouseVisual\WarehouseDesigner;
 use App\Support\Stock\LogisticBarcode;
+use App\Support\WmsNavigation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +34,7 @@ final class WarehouseDesignerController extends Controller
             ->filter(fn (Warehouse $warehouse) => $this->permission->canConfigure($actor, $warehouse));
 
         return view('warehouse-designer.index', ['warehouses' => $warehouses,
-            'types' => DesignerGeometry::TYPES, 'warehouse' => null]);
+            'types' => DesignerGeometry::TYPES, 'warehouse' => null, 'navigationSections' => WmsNavigation::sectionsForUser($actor)]);
     }
 
     public function show(Request $request, int $warehouse): View
@@ -41,7 +42,7 @@ final class WarehouseDesignerController extends Controller
         [$actor, $site] = $this->site($request, $warehouse);
 
         return view('warehouse-designer.index', ['warehouses' => collect(), 'warehouse' => $site,
-            'types' => DesignerGeometry::TYPES]);
+            'types' => DesignerGeometry::TYPES, 'navigationSections' => WmsNavigation::sectionsForUser($actor)]);
     }
 
     public function state(Request $request, int $warehouse): JsonResponse

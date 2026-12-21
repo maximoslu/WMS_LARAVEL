@@ -72,7 +72,7 @@
 #wd-slot-caption {font-weight:700;overflow-wrap:anywhere;margin:5px 0}
 #wd-stock-detail {max-height:18rem;overflow:auto;margin-top:6px}
 #wd-stock-detail p {margin:5px 0;border-bottom:1px solid var(--wd-line);padding-bottom:4px;overflow-wrap:anywhere}
-.wd-dialog {border:1px solid var(--wd-line);border-radius:13px;width:min(620px,calc(100vw - 28px));color:var(--wd-ink);padding:16px}
+.wd-dialog {border:1px solid var(--wd-line);border-radius:13px;width:min(620px,calc(100vw - 28px));color:var(--wd-ink);margin:auto;padding:16px}
 .wd-dialog::backdrop {background:#0e223594}
 .wd-dialog header {display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .wd-dialog h2 {margin:0;font-size:1.25rem}
