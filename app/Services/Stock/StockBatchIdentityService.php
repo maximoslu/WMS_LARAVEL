@@ -99,6 +99,7 @@ class StockBatchIdentityService
                 fn (Builder $query): Builder => $query->where('location_id', $identity->locationId),
                 fn (Builder $query): Builder => $query
                     ->whereNull('location_id')
+                    ->where('unlocated_warehouse_id', $identity->unlocatedWarehouseId)
                     ->whereRaw("UPPER(TRIM(COALESCE(location_text, ''))) = ?", [$identity->locationTextKey]),
             )
             ->whereRaw("UPPER(TRIM(COALESCE(blocked_reason, ''))) = ?", [$identity->blockedReasonKey]);

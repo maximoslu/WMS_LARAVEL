@@ -57,7 +57,7 @@ class ClientInventoryAnalyticsService
             ->when(filled($lot) || $warehouseId !== null, fn ($query) => $query->whereHas('stockPallets', fn ($stockQuery) => $stockQuery
                 ->where('active', true)
                 ->when(filled($lot), fn ($lotQuery) => $lotQuery->where('lot', $lot))
-                ->when($warehouseId !== null, fn ($warehouseQuery) => $warehouseQuery->whereHas('location', fn ($locationQuery) => $locationQuery->where('warehouse_id', $warehouseId)))))
+                ->when($warehouseId !== null, fn ($warehouseQuery) => $warehouseQuery->inWarehouse($warehouseId))))
             ->whereNotIn('id', $movedItemIds)
             ->withSum(['stockPallets as current_units' => fn ($query) => $query->where('active', true)], 'quantity_units')
             ->orderByDesc('current_units')
@@ -69,7 +69,7 @@ class ClientInventoryAnalyticsService
             ->when($itemId !== null, fn ($query) => $query->where('item_id', $itemId))
             ->when($category !== null, fn ($query) => $query->where('stock_category', $category))
             ->when(filled($lot), fn ($query) => $query->where('lot', $lot))
-            ->when($warehouseId !== null, fn ($query) => $query->whereHas('location', fn ($locationQuery) => $locationQuery->where('warehouse_id', $warehouseId)));
+            ->when($warehouseId !== null, fn ($query) => $query->inWarehouse($warehouseId));
         $availableUnits = 0;
         $reservedUnits = 0;
         $availability = app(StockAvailability::class);

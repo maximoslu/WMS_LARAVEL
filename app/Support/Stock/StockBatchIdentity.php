@@ -18,6 +18,7 @@ final readonly class StockBatchIdentity
         ?string $blockedReason,
         public ?string $shelfLifeKey = null,
         public bool $serialTracked = false,
+        public ?int $unlocatedWarehouseId = null,
     ) {
         $this->lot = LotNormalizer::normalize($lot);
         $this->lotKey = mb_strtoupper($this->lot);
@@ -59,6 +60,7 @@ final readonly class StockBatchIdentity
             blockedReason: $stockPallet->blocked_reason,
             shelfLifeKey: $stockPallet->shelf_life_key,
             serialTracked: (bool) $stockPallet->serial_tracked,
+            unlocatedWarehouseId: $stockPallet->unlocated_warehouse_id === null ? null : (int) $stockPallet->unlocated_warehouse_id,
         );
     }
 
@@ -71,6 +73,7 @@ final readonly class StockBatchIdentity
             'lot' => $this->lotKey,
             'location_id' => $this->locationId,
             'location_text' => $this->locationTextKey,
+            ...($this->unlocatedWarehouseId === null ? [] : ['unlocated_warehouse_id' => $this->unlocatedWarehouseId]),
             'units_per_pallet' => $this->unitsPerPallet,
             'status' => $this->status,
             'stock_category' => $this->stockCategory,

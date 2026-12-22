@@ -16,7 +16,7 @@ class LocationPurgeService
     /** @return array{warehouse: Warehouse|null, location_ids: list<int>, locations: int, stock: int, stock_text: int, items: int, receipt_lines: int, movements: int, warehouses: Collection<int, Warehouse>} */
     public function plan(?Warehouse $warehouse = null): array
     {
-        $locations = Location::query()
+        $locations = Location::query()->catalog()
             ->with('warehouse')
             ->when($warehouse instanceof Warehouse, fn (Builder $query) => $query->where('warehouse_id', $warehouse->id))
             ->get();

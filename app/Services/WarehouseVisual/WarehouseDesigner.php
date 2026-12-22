@@ -89,15 +89,7 @@ final class WarehouseDesigner
                     $links[$entry['key']] = $location->id;
                 }
                 $plan = $review['geometry'];
-                $plan['features'] = array_map(function (array $feature) use ($links): array {
-                    $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height', 'element', 'element_code', 'object', 'level']);
-                    $data['location_id'] = isset($feature['key']) ? $links[$feature['key']] : null;
-                    if ($data['location_id'] !== null) {
-                        $data['label'] = $feature['code'];
-                    }
-
-                    return $data;
-                }, $plan['features']);
+                $plan['features'] = self::catalogFeatures($plan['features'], $links);
                 $published = $review['published_version'] + 1;
                 $this->record($locked, $actor, '', $published, $plan + ['catalog_changes' => $review['catalog_changes']]);
 
@@ -112,6 +104,19 @@ final class WarehouseDesigner
         }
     }
 
+    public static function catalogFeatures(array $features, array $links): array
+    {
+        return array_map(function (array $feature) use ($links): array {
+            $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height', 'element', 'element_code', 'object', 'level']);
+            $data['location_id'] = $links[$feature['key'] ?? ''] ?? null;
+            if ($data['location_id'] !== null) {
+                $data['label'] = $feature['code'];
+            }
+
+            return $data;
+        }, $features);
+    }
+
     private function review(Warehouse $site, array $spec, bool $lock = false): array
     {
         $plan = $this->geometry->project($spec, $site->code);
@@ -124,7 +129,7 @@ final class WarehouseDesigner
         $codes = $locations->groupBy(fn (Location $location) => LocationCode::normalize($location->code));
         $links = collect($spec['links'])->pluck('location_id', 'key')->all();
         $previousSlots = collect($published?->geometry['features'] ?? [])
-            ->filter(fn ($f) => $f['type'] === 'slot')->keyBy('location_id');
+            ->filter(fn ($f) => $f['type'] === 'slot' && isset($f['location_id']))->keyBy('location_id');
         $occupied = StockPallet::query()->whereIn('location_id', $site->locations()->select('id'))
             ->withPhysicalStock()->distinct()->pluck('location_id')->flip();
         $stockTrace = StockPallet::query()->whereIn('location_id', $site->locations()->select('id'))

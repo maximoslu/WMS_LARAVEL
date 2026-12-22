@@ -4,6 +4,7 @@ import { applyScale, arrange, generateAisles, m, makeObject, MAXIMO, metric, mm,
 import { matchLocationPairs, putOverride } from './catalog.js';
 import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
 import { PlanCanvas } from './plan.js';
+import { bindLocationReset } from './reset-locations.js';
 
 const root = document.querySelector('[data-designer]');
 if (root) mount(root);
@@ -765,6 +766,17 @@ function mount(root) {
     }, 'submit');
     on('edit-room', () => { state.inspector = 'room'; render(); });
     on('edit-selection', () => { state.inspector = 'selection'; render(); });
+    if (byId('reset')) {
+        bindLocationReset(byId, api, () => {
+            if (dirty() || state.version !== state.latest) throw new Error('Guarda el borrador vigente antes de reiniciar.');
+            return state.version;
+        }, async (result) => {
+            await load();
+            await refreshStock();
+            status('Reinicio completado. Ubicaciones retiradas (' + result.retired + ') · Nuevas (' + result.created
+                + ') · Partidas que pasaron a estar sin hueco (' + result.unlocated + '). Respaldo interno ' + result.backup + '.');
+        }, status);
+    }
     on('save', save);
     on('review', review);
     on('new-model', () => editModel(null));

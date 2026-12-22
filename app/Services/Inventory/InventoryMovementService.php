@@ -50,7 +50,7 @@ class InventoryMovementService
             'lot' => LotNormalizer::normalize($stockPallet->lot),
             'shelf_life' => $stockPallet->shelf_life,
             'stock_pallet_id' => $stockPallet->exists ? (int) $stockPallet->id : null,
-            'warehouse_id' => $stockPallet->location?->warehouse_id,
+            'warehouse_id' => $stockPallet->location?->warehouse_id ?? $stockPallet->unlocated_warehouse_id,
             'location_id' => $stockPallet->location_id,
             'units' => (int) $stockPallet->quantity_units,
             'full_pallets' => (int) $stockPallet->full_pallets,

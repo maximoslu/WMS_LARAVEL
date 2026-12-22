@@ -1,0 +1,101 @@
+export function bindLocationReset(byId, api, savedVersion, complete, status) {
+    const button = byId('reset');
+    const dialog = byId('reset-dialog');
+    const form = byId('reset-form');
+    const mode = byId('reset-mode');
+    const review = byId('reset-preview');
+    const result = byId('reset-result');
+    const confirmation = byId('reset-confirm');
+    const error = byId('reset-error');
+    const apply = byId('reset-apply');
+    let preview;
+    let busy = false;
+
+    function clear() {
+        preview = null;
+        confirmation.hidden = confirmation.disabled = apply.hidden = apply.disabled = true;
+        form.elements.confirmation.value = '';
+        form.elements.exclusive_window.checked = false;
+        result.replaceChildren();
+        error.textContent = '';
+    }
+
+    function previewList(label, codes) {
+        const details = document.createElement('details');
+        const title = document.createElement('summary');
+        title.textContent = label + ' (' + codes.length + ')';
+        const list = document.createElement('p');
+        list.textContent = codes.join(', ') || 'Ninguna';
+        details.append(title, list);
+        return details;
+    }
+
+    function show(data) {
+        const amounts = document.createElement('p');
+        amounts.textContent = 'Partidas que perderán el hueco (' + data.stock + ') · Ya sin hueco (' + data.unlocated
+            + ') · Ubicaciones por defecto que se limpiarán (' + data.defaults + ').';
+        result.append(amounts, previewList('Ubicaciones que se retirarán', data.retire), previewList('Ubicaciones nuevas', data.create));
+        const blockers = Object.entries(data.blockers);
+        if (!blockers.length) {
+            confirmation.hidden = confirmation.disabled = apply.hidden = apply.disabled = false;
+            return;
+        }
+        const list = document.createElement('ul');
+        for (const [label, count] of blockers) {
+            const item = document.createElement('li');
+            item.textContent = label + ' (' + count + ')';
+            list.append(item);
+        }
+        result.append(list);
+    }
+
+    button.addEventListener('click', () => {
+        try {
+            savedVersion();
+            form.reset();
+            clear();
+            dialog.showModal();
+        } catch (failure) {
+            status(failure.message, true);
+        }
+    });
+    mode.addEventListener('change', clear);
+    byId('reset-cancel').addEventListener('click', () => { if (!busy) dialog.close(); });
+    dialog.addEventListener('cancel', (event) => { if (busy) event.preventDefault(); });
+
+    review.addEventListener('click', async () => {
+        clear();
+        busy = mode.disabled = review.disabled = true;
+        try {
+            const version = savedVersion();
+            const data = await api(button.dataset.preview, { mode: mode.value, version });
+            preview = { mode: mode.value, version, token: data.token };
+            show(data);
+        } catch (failure) {
+            error.textContent = failure.message;
+        } finally {
+            busy = mode.disabled = review.disabled = false;
+        }
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (busy || apply.disabled || !preview) return;
+        const values = new FormData(form);
+        busy = mode.disabled = review.disabled = apply.disabled = true;
+        try {
+            if (savedVersion() !== preview.version) throw new Error('El borrador cambió. Vuelve a revisar.');
+            const response = await api(button.dataset.execute, {
+                ...preview, confirmation: values.get('confirmation'), exclusive_window: values.has('exclusive_window'),
+            });
+            dialog.close();
+            await complete(response);
+        } catch (failure) {
+            clear();
+            if (dialog.open) error.textContent = failure.message;
+            else status('El reinicio se completó. Recarga el diseñador para actualizar la vista.', true);
+        } finally {
+            busy = mode.disabled = review.disabled = false;
+        }
+    });
+}

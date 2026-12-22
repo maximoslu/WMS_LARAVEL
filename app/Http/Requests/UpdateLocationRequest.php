@@ -57,7 +57,7 @@ class UpdateLocationRequest extends FormRequest
 
             $location = $this->route('location');
 
-            $exists = Location::query()
+            $exists = Location::query()->catalog()
                 ->where('warehouse_id', $this->integer('warehouse_id'))
                 ->where('code', (string) $this->string('code'))
                 ->when($location instanceof Location, fn ($query) => $query->whereKeyNot($location->getKey()))

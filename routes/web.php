@@ -544,6 +544,10 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/{warehouse}/borrador', [WarehouseDesignerController::class, 'save'])->whereNumber('warehouse')->name('save');
             Route::post('/{warehouse}/vista-previa', [WarehouseDesignerController::class, 'preview'])->whereNumber('warehouse')->name('preview');
             Route::post('/{warehouse}/publicar', [WarehouseDesignerController::class, 'publish'])->whereNumber('warehouse')->name('publish');
+            Route::post('/{warehouse}/reiniciar/vista-previa', [WarehouseDesignerController::class, 'resetPreview'])
+                ->whereNumber('warehouse')->middleware('minimum.role:'.Role::SUPERADMIN)->name('reset-preview');
+            Route::post('/{warehouse}/reiniciar', [WarehouseDesignerController::class, 'reset'])
+                ->whereNumber('warehouse')->middleware('minimum.role:'.Role::SUPERADMIN)->name('reset');
             Route::post('/{warehouse}/fondo', [WarehouseDesignerController::class, 'upload'])->whereNumber('warehouse')->name('upload');
             Route::get('/{warehouse}/fondo/{asset}', [WarehouseDesignerController::class, 'asset'])->whereNumber('warehouse')
                 ->where('asset', '[0-9a-f]{32}\\.(?:png|jpg|webp|pdf)')->name('asset');

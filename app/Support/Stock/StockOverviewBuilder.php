@@ -329,6 +329,7 @@ class StockOverviewBuilder
                 'item.client',
                 'item.defaultLocation.warehouse',
                 'location.warehouse',
+                'unlocatedWarehouse',
             ])
             ->when($includeDeficits,
                 fn (Builder $query) => $query->withStockOrDeficit(),
@@ -675,6 +676,10 @@ class StockOverviewBuilder
             return trim((string) $locationCode);
         }
 
+        if ($pallet->unlocated_warehouse_id !== null && $pallet->relationLoaded('unlocatedWarehouse') && $pallet->unlocatedWarehouse) {
+            return $pallet->unlocatedWarehouse->name.' · Sin ubicación';
+        }
+
         return trim((string) ($pallet->location_text ?? ''));
     }
 
@@ -868,7 +873,7 @@ class StockOverviewBuilder
             ->map(fn ($id) => (int) $id)
             ->all();
         $batches = StockPallet::query()
-            ->with(['client', 'item.client', 'item.defaultLocation.warehouse', 'location.warehouse'])
+            ->with(['client', 'item.client', 'item.defaultLocation.warehouse', 'location.warehouse', 'unlocatedWarehouse'])
             ->whereIn('id', $stockIds)
             ->get();
         $stockRows = $this->buildStockRows($batches)->keyBy('id');

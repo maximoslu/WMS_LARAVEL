@@ -63,7 +63,7 @@ class LocationCatalogService
         DB::transaction(function () use ($warehouseId, $type, $from, $to, $apply, &$created, &$existing, &$errors): void {
             for ($value = $from; $value <= $to; $value++) {
                 $payload = $this->payload($warehouseId, $type, (string) $value, active: true);
-                $exists = Location::query()
+                $exists = Location::query()->catalog()
                     ->where('warehouse_id', $warehouseId)
                     ->where('code', $payload['code'])
                     ->exists();
@@ -126,7 +126,7 @@ class LocationCatalogService
 
         DB::transaction(function () use ($warehouseId, $prefix, $moduleFrom, $moduleTo, $levels, $expectedCodes, &$created, &$existing): void {
             $now = now();
-            $storedCodes = Location::query()
+            $storedCodes = Location::query()->catalog()
                 ->where('warehouse_id', $warehouseId)
                 ->lockForUpdate()
                 ->pluck('code')

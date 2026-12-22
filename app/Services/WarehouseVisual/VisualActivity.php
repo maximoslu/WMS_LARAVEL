@@ -4,6 +4,7 @@ namespace App\Services\WarehouseVisual;
 
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\OperationalTaskStep;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -26,7 +27,7 @@ final class VisualActivity
         $from = CarbonImmutable::parse($filters['from'] ?? $until->subDays(6)->toDateString(), $zone)->startOfDay();
         abort_if($from > $until || $from->diffInDays($until) > 30, 422, 'El período debe abarcar entre 1 y 31 días.');
         $end = $until->addDay();
-        $ids = $warehouse->locations()->pluck('id')->map(fn ($id) => (int) $id);
+        $ids = Location::query()->where('warehouse_id', $warehouse->id)->pluck('id')->map(fn ($id) => (int) $id);
         $local = $ids->flip();
         $metric = $filters['metric'] ?? 'events';
 

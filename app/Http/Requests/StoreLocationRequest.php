@@ -55,7 +55,7 @@ class StoreLocationRequest extends FormRequest
                 return;
             }
 
-            $exists = Location::query()
+            $exists = Location::query()->catalog()
                 ->where('warehouse_id', $this->integer('warehouse_id'))
                 ->where('code', (string) $this->string('code'))
                 ->exists();

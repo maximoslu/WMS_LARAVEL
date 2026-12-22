@@ -50,8 +50,43 @@
                     <a href="{{ route('warehouses.edit', $warehouse->id) }}" class="wd-button">Ficha de nave</a>
                     <button id="wd-save" type="button" class="wd-button">Guardar borrador</button>
                     <button id="wd-review" type="button" class="wd-primary">Revisar publicación</button>
+                    @if (\App\Services\WarehouseVisual\WarehouseLocationReset::allows(auth()->user()))
+                        <button id="wd-reset" type="button" class="wd-button wd-remove"
+                                data-preview="{{ route('warehouse-designer.reset-preview', $warehouse->id) }}"
+                                data-execute="{{ route('warehouse-designer.reset', $warehouse->id) }}">Reiniciar ubicaciones</button>
+                    @endif
                 </div>
             </header>
+
+            @if (\App\Services\WarehouseVisual\WarehouseLocationReset::allows(auth()->user()))
+                <dialog id="wd-reset-dialog" class="wd-dialog" aria-labelledby="wd-reset-title">
+                    <form id="wd-reset-form">
+                        <h2 id="wd-reset-title">Reiniciar ubicaciones · {{ $warehouse->name }}</h2>
+                        <p>La mercancía quedará sin hueco dentro de esta nave. El plano y el historial de ubicaciones se conservarán.</p>
+                        <label for="wd-reset-mode">Después de retirar las ubicaciones actuales</label>
+                        <select id="wd-reset-mode" name="mode">
+                            <option value="plan">Crearlas automáticamente desde el plano actual</option>
+                            <option value="later">Crearlas posteriormente</option>
+                        </select>
+                        <button type="button" id="wd-reset-preview" class="wd-button">Previsualizar reinicio</button>
+                        <section id="wd-reset-result" aria-live="polite"></section>
+                        <fieldset id="wd-reset-confirm" hidden disabled>
+                            <legend>Confirmación del reinicio</legend>
+                            <label>Escribe el código de la nave, <strong>{{ $warehouse->code }}</strong>
+                                <input name="confirmation" type="text" required autocomplete="off">
+                            </label>
+                            <label><input name="exclusive_window" type="checkbox" required>
+                                He detenido las operaciones, importaciones e integraciones de esta nave.
+                            </label>
+                        </fieldset>
+                        <p id="wd-reset-error" role="alert"></p>
+                        <footer class="wd-dialog-actions">
+                            <button type="button" class="wd-button" id="wd-reset-cancel">Cerrar</button>
+                            <button type="submit" class="wd-button wd-remove" id="wd-reset-apply" hidden disabled>Confirmar reinicio</button>
+                        </footer>
+                    </form>
+                </dialog>
+            @endif
 
             <div class="wd-status" id="wd-status" role="status" aria-live="polite">Cargando plano…</div>
             <section id="wd-link-issues" class="wd-issues" aria-label="Vínculos por resolver" hidden></section>

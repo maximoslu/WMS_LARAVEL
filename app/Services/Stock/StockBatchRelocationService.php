@@ -148,7 +148,7 @@ class StockBatchRelocationService
         $originLocationId = $stockPallet->location_id !== null ? (int) $stockPallet->location_id : null;
         $originWarehouseId = $stockPallet->location?->warehouse_id !== null
             ? (int) $stockPallet->location->warehouse_id
-            : null;
+            : $stockPallet->unlocated_warehouse_id;
         $transfers = [];
         $unitsAtSource = (int) $stockPallet->quantity_units;
 
@@ -235,6 +235,7 @@ class StockBatchRelocationService
             blockedReason: $stockPallet->blocked_reason,
             shelfLifeKey: $stockPallet->shelf_life_key,
             serialTracked: (bool) $stockPallet->serial_tracked,
+            unlocatedWarehouseId: $destination === null ? $stockPallet->unlocated_warehouse_id : null,
         );
     }
 

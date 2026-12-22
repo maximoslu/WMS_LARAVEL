@@ -61,13 +61,14 @@ class LocationIntegrityService
                     $clientQuery
                         ->where('client_id', $client->id)
                         ->orWhereHas('locations.stockPallets', fn (Builder $stockQuery) => $stockQuery->where('client_id', $client->id))
+                        ->orWhereHas('unlocatedStockPallets', fn (Builder $stockQuery) => $stockQuery->where('client_id', $client->id))
                         ->orWhereHas('locations.defaultItems', fn (Builder $itemQuery) => $itemQuery->where('client_id', $client->id))
                         ->orWhereHas('locations.goodsReceiptLines.goodsReceipt', fn (Builder $receiptQuery) => $receiptQuery->where('client_id', $client->id));
                 });
             })
             ->pluck('id');
 
-        $query = Location::query()
+        $query = Location::query()->catalog()
             ->with('warehouse.client')
             ->whereIn('warehouse_id', $warehouseIds)
             ->orderBy('warehouse_id');
@@ -399,6 +400,11 @@ class LocationIntegrityService
             ->join('locations', 'locations.id', '=', 'stock_pallets.location_id')
             ->whereIn('locations.warehouse_id', $warehouseIds)
             ->get(['locations.warehouse_id as warehouse_id', 'stock_pallets.client_id as client_id'])
+            ->each($append);
+
+        DB::table('stock_pallets')
+            ->whereIn('unlocated_warehouse_id', $warehouseIds)->whereNull('location_id')
+            ->get(['unlocated_warehouse_id as warehouse_id', 'client_id'])
             ->each($append);
 
         DB::table('items')

@@ -44,6 +44,7 @@ class StockPallet extends Model
         'goods_receipt_id',
         'stock_import_id',
         'location_id',
+        'unlocated_warehouse_id',
         'location_text',
         'pallet_code',
         'lot',
@@ -128,6 +129,7 @@ class StockPallet extends Model
             $stockPallet->client_id = (int) $itemClientId;
 
             if ($stockPallet->location_id !== null) {
+                $stockPallet->unlocated_warehouse_id = null;
                 $locationCode = $stockPallet->location?->code
                     ?? Location::query()->whereKey($stockPallet->location_id)->value('code');
 
@@ -250,6 +252,19 @@ class StockPallet extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function unlocatedWarehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class, 'unlocated_warehouse_id');
+    }
+
+    public function scopeInWarehouse(Builder $query, int $warehouseId): Builder
+    {
+        return $query->where(fn (Builder $batches) => $batches
+            ->whereHas('location', fn (Builder $location) => $location->where('warehouse_id', $warehouseId))
+            ->orWhere(fn (Builder $unlocated) => $unlocated->whereNull('location_id')
+                ->where('unlocated_warehouse_id', $warehouseId)));
     }
 
     public function canSplitLooseUnits(): bool

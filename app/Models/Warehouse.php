@@ -40,8 +40,13 @@ class Warehouse extends Model
         return $this->belongsTo(Client::class);
     }
 
+    public function unlocatedStockPallets(): HasMany
+    {
+        return $this->hasMany(StockPallet::class, 'unlocated_warehouse_id')->whereNull('location_id');
+    }
+
     public function locations(): HasMany
     {
-        return $this->hasMany(Location::class);
+        return $this->hasMany(Location::class)->catalog();
     }
 }

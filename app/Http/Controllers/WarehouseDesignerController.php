@@ -8,6 +8,7 @@ use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\WarehouseVisual\DesignerGeometry;
 use App\Services\WarehouseVisual\VisualAccess;
 use App\Services\WarehouseVisual\WarehouseDesigner;
+use App\Services\WarehouseVisual\WarehouseLocationReset;
 use App\Support\Stock\LogisticBarcode;
 use App\Support\WmsNavigation;
 use Illuminate\Http\JsonResponse;
@@ -24,6 +25,7 @@ final class WarehouseDesignerController extends Controller
         private readonly VisualAccess $access,
         private readonly LocationAccreditation $permission,
         private readonly WarehouseDesigner $designer,
+        private readonly WarehouseLocationReset $locationReset,
     ) {}
 
     public function index(Request $request): View
@@ -79,6 +81,32 @@ final class WarehouseDesignerController extends Controller
         ]);
 
         return response()->json($this->designer->publish($actor, $site, (int) $data['version'], $data['token'], isset($data['catalog_confirmed'])));
+    }
+
+    public function resetPreview(Request $request, int $warehouse): JsonResponse
+    {
+        abort_unless(WarehouseLocationReset::allows($request->user()), 403);
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate(['mode' => 'required|in:plan,later', 'version' => 'required|integer|min:0']);
+
+        return response()->json($this->locationReset->preview($actor, $site, $data['mode'], (int) $data['version']))
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function reset(Request $request, int $warehouse): JsonResponse
+    {
+        abort_unless(WarehouseLocationReset::allows($request->user()), 403);
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate([
+            'mode' => 'required|in:plan,later',
+            'version' => 'required|integer|min:0',
+            'token' => 'required|string|max:1024',
+            'confirmation' => 'required|string|max:100',
+            'exclusive_window' => 'accepted',
+        ]);
+
+        return response()->json($this->locationReset->execute($actor, $site, $data['mode'],
+            (int) $data['version'], $data['token'], $data['confirmation']));
     }
 
     public function upload(Request $request, int $warehouse): JsonResponse

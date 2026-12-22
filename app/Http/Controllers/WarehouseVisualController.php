@@ -12,6 +12,7 @@ use App\Services\WarehouseVisual\VisualAccess;
 use App\Services\WarehouseVisual\VisualActivity;
 use App\Services\WarehouseVisual\VisualInventory;
 use App\Services\WarehouseVisual\WarehouseDesigner;
+use App\Services\WarehouseVisual\WarehouseLocationReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ final class WarehouseVisualController extends Controller
             'version' => 'nullable|integer|min:1',
         ]);
         $scenario = $filters['scenario'] ?? '';
-        abort_if(strtolower(Str::ascii(trim($scenario))) === WarehouseDesigner::DRAFT, 404);
+        abort_if(strtolower(Str::ascii(trim($scenario))) === WarehouseDesigner::DRAFT || strtolower(Str::ascii(trim($scenario))) === WarehouseLocationReset::BACKUP, 404);
         $revisions = WarehousePlanRevision::query()->where('warehouse_id', $site->id);
         $versions = (clone $revisions)->where('scenario', $scenario)->orderByDesc('version')->pluck('version');
         $plans = (clone $revisions)->where('scenario', '<>', WarehouseDesigner::DRAFT)->where('scenario', $scenario)->orderByDesc('version');
@@ -68,7 +69,7 @@ final class WarehouseVisualController extends Controller
             'occupancy' => (object) $occupancy,
             'geometry' => $plan ? array_diff_key($plan->geometry, ['catalog_changes' => true]) : null,
             'scenario' => $scenario,
-            'scenarios' => (clone $revisions)->whereNotIn('scenario', ['', WarehouseDesigner::DRAFT])->distinct()->orderBy('scenario')->pluck('scenario'),
+            'scenarios' => (clone $revisions)->whereNotIn('scenario', ['', WarehouseDesigner::DRAFT, WarehouseLocationReset::BACKUP])->distinct()->orderBy('scenario')->pluck('scenario'),
             'version' => $plan?->version ?? 0,
             'versions' => $versions,
             'created_at' => $plan?->created_at?->toIso8601String(),
@@ -118,7 +119,7 @@ final class WarehouseVisualController extends Controller
             'geometry' => 'required|array',
         ]);
         $scenario = trim($data['scenario'] ?? '');
-        abort_if(strtolower(Str::ascii($scenario)) === WarehouseDesigner::DRAFT, 422, 'Este borrador pertenece al Diseñador de nave.');
+        abort_if(in_array(strtolower(Str::ascii($scenario)), [WarehouseDesigner::DRAFT, WarehouseLocationReset::BACKUP], true), 422, 'Escenario reservado al Diseñador de nave.');
 
         return DB::transaction(function () use ($actor, $site, $scenario, $geometry, $data): JsonResponse {
             $site = Warehouse::query()->where('active', true)->lockForUpdate()->findOrFail($site->id);

@@ -39,7 +39,7 @@ class LocationController extends Controller
         $search = trim((string) $request->string('search'));
         $status = (string) $request->string('status', 'active');
 
-        $locationsQuery = Location::query()
+        $locationsQuery = Location::query()->catalog()
             ->with(['warehouse.client'])
             ->whereHas('warehouse', fn ($query) => $query->where('active', true))
             ->when($warehouseFilter > 0, fn ($query) => $query->where('warehouse_id', $warehouseFilter))
@@ -181,9 +181,13 @@ class LocationController extends Controller
 
     public function toggleActive(Location $location): RedirectResponse
     {
-        $location->update([
-            'active' => ! $location->active,
-        ]);
+        $location = DB::transaction(function () use ($location): Location {
+            $current = Location::query()->lockForUpdate()->findOrFail($location->id);
+            abort_if($current->retired(), 409, 'La ubicación pertenece al catálogo histórico.');
+            $current->update(['active' => ! $current->active]);
+
+            return $current;
+        });
 
         return redirect()
             ->route('locations.index')
@@ -218,6 +222,7 @@ class LocationController extends Controller
 
     private function requireUnmanaged(Location $location): void
     {
+        abort_if($location->retired(), 409, 'La ubicación pertenece al catálogo histórico.');
         $managed = WarehousePlanRevision::currentPublished($location->warehouse_id)?->catalogLocationIds() ?? [];
         if (in_array($location->id, $managed, true)) {
             throw ValidationException::withMessages(['code' => 'Esta ubicación está vinculada al plano operativo. Gestiona sus datos en el Diseñador de nave.']);

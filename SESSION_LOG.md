@@ -8053,3 +8053,7 @@ Administración / TRABAJO. `codex/ubika-om020` sobre `97ae07fbfb37742b8c43af1273
 ## 22/12/2026 · OM-020.1 · Maestro de ubicaciones
 
 Administración / TRABAJO. El relevo de implantación OM-020 acredita U00 sobre 131 migraciones y Forge `86380612` en `17413a40`. OM-020.1 incorpora nomenclatura MAXIMO, vínculos recuperables, calles diferenciadas, controles de edición, vista 3D y sincronización transaccional del plano y catálogo con revisión específica de equivalencias. En laboratorio se publicaron 29 altas y dos equivalencias manteniendo los ID y las 80 unidades. Sin migraciones. El estándar queda disponible para configurar las cuatro naves con medidas y autorización de Almacén. [Acta previa](https://github.com/maximoslu/WMS_LARAVEL/blob/caba5be515ca80149afc9f97cdb4525b7b82bc9e/docs/research/WMS_OM020_IMPLANTACION.md) · [Guía y evidencia](docs/research/WMS_OM020_1_CATALOGO.md).
+
+## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
+
+Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)

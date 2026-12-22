@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Locations\LocationCode;
 use Database\Factories\LocationFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +39,16 @@ class Location extends Model
         static::saving(function (self $location): void {
             $location->code = LocationCode::normalize($location->code);
         });
+    }
+
+    public function scopeCatalog(Builder $query): Builder
+    {
+        return $query->where('locations.catalog_version', 0);
+    }
+
+    public function retired(): bool
+    {
+        return (int) $this->catalog_version !== 0;
     }
 
     public function warehouse(): BelongsTo

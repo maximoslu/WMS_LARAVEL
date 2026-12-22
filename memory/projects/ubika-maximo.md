@@ -814,3 +814,7 @@ Administración / TRABAJO. Orden `6e7f0853d308a511d117a26596ecc08b7eaaff7b`, can
 ## 21/12/2026 · Prioridad de digitalización de las cuatro naves
 
 OM-020 precede a la activación de PDA avanzada y picking guiado de OM-019. La candidata `codex/ubika-om020` trabaja sobre main `97ae07fb` con Forge `86347828`. Reutiliza el visor y revisiones 2D/3D. La publicación expresa puede crear ubicaciones y conservar los ID vinculados. Cualquier traslado o ajuste de mercancía permanece en su procedimiento de stock habitual. Capacidades y medidas de las cuatro naves siguen pendientes de acreditación. Administración e IT deben cerrar U00 sobre las 131 migraciones y Dirección autorizar OM-020 antes de promover. Almacén debe medir y conciliar por nave. Mantener el avance formal 29/79 y 29/91. [Expediente, procedimiento y evidencias](../../docs/research/WMS_OM020_DISENADOR_NAVE.md).
+
+## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
+
+Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](../../docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)
