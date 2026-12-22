@@ -818,3 +818,7 @@ OM-020 precede a la activación de PDA avanzada y picking guiado de OM-019. La c
 ## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
 
 Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](../../docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)
+
+### 2026-12-22 13:37 Madrid · P0 de expedición parcial
+
+Fix desplegado desde `691b738ab4e8bece1f0028b394945b3cce8e753f`, Forge 86476508, con continuidad 10 → 7 → 3, sin migración. El editor utiliza sólo el albarán abierto, conserva las líneas expedidas y distingue planificación de carga física. [Acta de implantación](../../docs/research/WMS_INC_EXPEDICION_PARCIAL_P0_IMPLANTACION.md). El avance formal se conserva.

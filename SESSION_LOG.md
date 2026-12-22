@@ -8057,3 +8057,7 @@ Administración / TRABAJO. El relevo de implantación OM-020 acredita U00 sobre 
 ## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
 
 Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)
+
+### 2026-12-22 13:37 Madrid · TRABAJO · P0 de expedición parcial
+
+Parche `691b738ab4e8bece1f0028b394945b3cce8e753f` publicado en main y Forge 86476508. Pedido comunicado verificado en lectura con 7 palés expedidos y 3 editables. Sigue habilitada la preparación del siguiente viaje. Laboratorio, producción, recuperación y relevo en [el acta](docs/research/WMS_INC_EXPEDICION_PARCIAL_P0_IMPLANTACION.md).
