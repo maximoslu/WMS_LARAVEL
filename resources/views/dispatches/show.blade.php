@@ -114,7 +114,7 @@
         <div class="wms-detail-actions wms-dispatch-actions">
             <a href="{{ \App\Support\OperationalTable::returnUrl(request(), 'dispatches.index') }}" class="button-secondary compact-button btn-compact">Volver</a>
             @if ($dispatch->merchandiseRequest)
-                <a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}" class="button-secondary compact-button btn-compact">Ver pedido origen</a>
+                <a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}" class="button-secondary compact-button btn-compact">{{ $dispatch->merchandiseRequest->status === \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED ? 'Preparar siguiente viaje' : 'Ver pedido origen' }}</a>
             @endif
             @if (in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true))
                 <a href="{{ route('dispatches.delivery-note', $dispatch) }}" class="button-primary compact-button btn-compact wms-button-with-icon" target="_blank" rel="noopener noreferrer">
@@ -294,7 +294,7 @@
                     <p>Todo lo necesario para revisar el origen y emitir documentación.</p>
 
                     @if ($dispatch->merchandiseRequest)
-                        <a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}" class="button-secondary compact-button btn-compact">Ver pedido origen</a>
+                        <a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}" class="button-secondary compact-button btn-compact">{{ $dispatch->merchandiseRequest->status === \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED ? 'Preparar siguiente viaje' : 'Ver pedido origen' }}</a>
                     @endif
 
                     @if (in_array($dispatch->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true))

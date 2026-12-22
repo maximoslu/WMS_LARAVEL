@@ -10,12 +10,14 @@ use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\Stock\StockReservations;
 use App\Services\Traceability\LotTraceabilityService;
 use App\Support\Stock\StockPhysicalComposition;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PartialDispatchClosureWithDecaTest extends TestCase
@@ -154,6 +156,123 @@ class PartialDispatchClosureWithDecaTest extends TestCase
             ->firstOrFail();
 
         $this->assertSame(5, $secondDispatch->lines()->firstOrFail()->requestedPallets());
+    }
+
+    public function test_ten_pallet_order_continues_after_seven_without_reopening_the_first_trip(): void
+    {
+        [$stock, $order] = $this->createEdelvivesRequest(10);
+        $order->client->forceFill(['stock_reservations_enabled_at' => now()])->save();
+        $orderLine = $order->lines()->sole();
+        $orderLine->update(['lot' => $stock->lot]);
+        $reservation = app(StockReservations::class)->revise(
+            $order, $orderLine->id, $stock->id, 1000, (string) Str::uuid(), $this->warehouseUser,
+        );
+        $first = $this->generateDispatch($order);
+        $this->shipPartialPallets($order, $first, $stock, 7, '1933MYN', 'leave_pending');
+        $this->assertSame(1300, (int) $stock->fresh()->quantity_units);
+        $this->assertSame(300, $reservation->fresh()->remaining_units);
+        $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $order->fresh()->status);
+
+        $history = $first->fresh()->getRawOriginal();
+        $firstLine = $first->lines()->sole();
+        $firstLineBefore = $firstLine->getRawOriginal();
+        $document = $first->fresh()->decaDocument;
+        $firstDocument = $document->getRawOriginal();
+
+        foreach ([Role::ALMACEN, Role::ADMINISTRACION, Role::SUPERADMIN] as $slug) {
+            $operator = User::factory()->withRole(Role::query()->where('slug', $slug)->sole())->create();
+            $this->actingAs($operator)->get(route('merchandise-requests.show', $order))->assertOk()
+                ->assertSeeText('Preparar siguiente viaje')->assertSeeText('Modificar cantidades pendientes');
+            $this->get(route('dispatches.requests.show', $order))->assertOk()
+                ->assertSeeText('Preparar siguiente viaje')->assertSeeText('Modificar cantidades pendientes')
+                ->assertDontSeeText('Marcar como completado');
+        }
+
+        $modify = route('merchandise-requests.lines.update', $order);
+        $pending = fn (int $quantity) => ['pending_only' => true,
+            'lines' => [['line_id' => $orderLine->id, 'quantity' => $quantity]]];
+        $this->patch($modify, $pending(2))->assertSessionHasErrors('lines');
+        $this->assertSame(10, $orderLine->fresh()->requestedPalletsCount());
+        $this->patch($modify, $pending(4))->assertRedirect(route('merchandise-requests.show', $order))->assertSessionHasNoErrors();
+        $this->assertSame(11, $orderLine->fresh()->requestedPalletsCount());
+        $this->assertSame(300, $reservation->fresh()->remaining_units);
+
+        foreach (range(1, 2) as $attempt) {
+            $this->post(route('dispatches.requests.generate', $order), ['return_to_request' => true])
+                ->assertRedirect(route('dispatches.requests.show', $order))->assertSessionHasNoErrors();
+        }
+        $this->assertSame(2, $order->goodsDispatches()->count());
+        $second = $order->goodsDispatches()->where('shipment_sequence', 2)->sole();
+        $this->assertSame(4, $second->lines()->sole()->requestedPallets());
+        $this->patch($modify, $pending(3))->assertSessionHasNoErrors();
+        $this->assertSame(3, $second->lines()->sole()->requestedPallets());
+        $this->assertSame(300, $second->lines()->sole()->requestedUnitsTotal());
+        $this->shipPartialPallets($order, $second, $stock, 3, '5274MZN', mode: 'subcontracted');
+        $this->patch(route('dispatches.update-status', $second), ['status' => GoodsDispatch::STATUS_SENT])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(1000, (int) $stock->fresh()->quantity_units);
+        $this->assertSame(0, $reservation->fresh()->remaining_units);
+        $this->assertSame(MerchandiseRequest::STATUS_SENT, $order->fresh()->status);
+        $this->assertNotSame($first->dispatchNumber(), $second->fresh()->dispatchNumber());
+        $this->assertNotSame($document->id, $second->fresh()->deca_document_id);
+        $this->assertSame('5274MZN', $second->fresh()->transport_data['tractor_plate']);
+        $this->assertSame('subcontracted', $second->fresh()->transport_mode);
+        $this->get(route('dispatches.delivery-note', $second))->assertOk();
+        $this->patch(route('dispatches.update-status', $second), ['status' => GoodsDispatch::STATUS_COMPLETED])
+            ->assertRedirect(route('dispatches.show', $second))->assertSessionHasNoErrors();
+        $this->assertSame(MerchandiseRequest::STATUS_COMPLETED, $order->fresh()->status);
+        $this->assertSame($history, $first->fresh()->getRawOriginal());
+        $this->assertSame($firstLineBefore, $firstLine->fresh()->getRawOriginal());
+        $this->assertSame($firstDocument, $document->fresh()->getRawOriginal());
+        $this->assertSame([-700, -300], InventoryMovement::query()->where('stock_pallet_id', $stock->id)
+            ->where('movement_type', InventoryMovement::DISPATCH)->orderBy('id')->pluck('units_delta')->map(fn ($units) => (int) $units)->all());
+    }
+
+    public function test_a_second_trip_omits_the_already_served_line_of_the_same_article(): void
+    {
+        [$stock, $order] = $this->createEdelvivesRequest(7);
+        $served = $order->lines()->sole();
+        $waiting = $order->lines()->create([
+            'item_id' => $served->item_id, 'stock_pallet_id' => $stock->id, 'line_type' => 'pallet',
+            'units_per_pallet' => 100, 'requested_pallets' => 3, 'requested_units' => 300,
+        ]);
+        $first = $this->generateDispatch($order);
+        $this->shipPartialPallets($order, $first, $stock, 7, '1933MYN', 'leave_pending');
+        $this->assertSame(MerchandiseRequest::STATUS_PARTIALLY_FULFILLED, $order->fresh()->status);
+
+        $this->get(route('merchandise-requests.show', $order))->assertOk()->assertSeeText('Línea expedida')
+            ->assertDontSee('name="lines['.$served->id.'][quantity]"', false)
+            ->assertSee('name="lines['.$waiting->id.'][quantity]" value="3"', false);
+        $this->patch(route('merchandise-requests.lines.update', $order), [
+            'pending_only' => true, 'lines' => [['line_id' => $served->id, 'quantity' => 2]],
+        ])->assertSessionHasErrors('lines.0.quantity');
+
+        $this->post(route('dispatches.requests.generate', $order), ['return_to_request' => true])
+            ->assertRedirect(route('dispatches.requests.show', $order))->assertSessionHasNoErrors();
+        $second = $order->goodsDispatches()->where('shipment_sequence', 2)->sole();
+        $this->assertSame($waiting->id, $second->lines()->sole()->source_request_line_id);
+        $this->assertSame(3, $second->lines()->sole()->requestedPallets());
+        $this->shipPartialPallets($order, $second, $stock, 3, '5274MZN', mode: 'subcontracted');
+        $this->assertSame(1000, (int) $stock->fresh()->quantity_units);
+        $this->assertSame(7, $served->fresh()->requestedPalletsCount());
+    }
+
+    private function shipPartialPallets(MerchandiseRequest $order, GoodsDispatch $dispatch, StockPallet $stock, int $pallets, string $plate, ?string $decision = null, string $mode = 'monge'): void
+    {
+        $lines = $dispatch->lines()->orderBy('id')->get()->values()->mapWithKeys(fn ($line, int $index) => ['line_'.$line->id => [
+            'line_id' => $line->id, 'item_id' => $line->item_id, 'line_type' => 'pallet',
+            'loaded_pallets' => $index === 0 ? $pallets : 0, 'loaded_partial_units' => 0,
+            'allocations' => $index === 0 ? [['stock_pallet_id' => $stock->id, 'loaded_pallets' => $pallets, 'loaded_partial_units' => 0]] : [],
+        ]])->all();
+        $this->patch(route('dispatches.confirm-loading', $dispatch), [
+            'return_to_request' => true, 'finalize_dispatch' => true, 'completion_mode' => $decision,
+            'transport_mode' => $mode,
+            'transport' => ['carrier_key' => $mode === 'monge' ? 'monge' : 'external', 'weight_kg' => '1000', 'tractor_plate' => $plate,
+                'carrier_name' => 'Transporte ficticio', 'carrier_tax_id' => 'B12345678',
+                'transport_date' => today()->toDateString(), 'articulated' => '0', 'special_authorization' => '0'],
+            'lines' => $lines,
+        ])->assertRedirect(route('dispatches.requests.show', $order))->assertSessionHasNoErrors();
     }
 
     public function test_eight_pallet_partial_preparation_can_be_saved_without_deciding_the_final_closure_yet(): void

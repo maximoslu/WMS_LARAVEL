@@ -65,6 +65,11 @@ class MerchandiseRequestFulfillmentService
             $targetPeaks = $line->requestedPeaksCount();
             $pendingBeforeCurrent = max(0, $targetUnits - $servedUnits);
             $pendingAfterCurrent = max(0, $targetUnits - $servedUnits - $currentUnits);
+            $unitSize = self::editableUnitSize($line);
+            $pendingQuantity = $unitSize > 0 && $line->requiredUnits() === null
+                && $targetUnits === $line->requestedQuantity() * $unitSize && $servedUnits % $unitSize === 0
+                ? intdiv($pendingBeforeCurrent, $unitSize)
+                : null;
 
             return [
                 'request_line' => $line,
@@ -80,6 +85,7 @@ class MerchandiseRequestFulfillmentService
                 'current_peaks' => $currentPeaks,
                 'pending_peaks_after_current' => max(0, $targetPeaks - $servedPeaks - $currentPeaks),
                 'pending_units' => $pendingBeforeCurrent,
+                'pending_quantity' => $pendingQuantity,
                 'pending_units_after_current' => $pendingAfterCurrent,
                 'is_fully_served' => $pendingAfterCurrent === 0,
                 'served_picking_locations' => $servedLines
@@ -105,6 +111,19 @@ class MerchandiseRequestFulfillmentService
             'has_pending_before_current' => $pendingUnits > 0,
             'has_pending_after_current' => $pendingAfterCurrent > 0,
         ];
+    }
+
+    public static function editableUnitSize(MerchandiseRequestLine $line): int
+    {
+        if (! $line->isPalletLine() && ! $line->isPeakLine()) {
+            return 1;
+        }
+
+        $size = (int) ($line->isPeakLine() ? $line->units_per_peak : $line->units_per_pallet);
+        $quantity = $line->requestedQuantity();
+        $units = $line->requestedUnitsTotal();
+
+        return $size > 0 ? $size : ($quantity > 0 && $units % $quantity === 0 ? intdiv($units, $quantity) : 0);
     }
 
     private function loadedPeakCount(GoodsDispatchLine $line): int

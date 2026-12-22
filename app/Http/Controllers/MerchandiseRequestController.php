@@ -19,6 +19,7 @@ use App\Services\Audit\AuditLogService;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
+use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
 use App\Services\Stock\GuidedPicking;
@@ -580,6 +581,7 @@ class MerchandiseRequestController extends Controller
         UpdateMerchandiseRequestLinesRequest $request,
         MerchandiseRequest $merchandiseRequest,
         AuditLogService $audit,
+        MerchandiseRequestFulfillmentService $fulfillment,
     ): RedirectResponse {
         if (! $this->canAcceptInternalLines($merchandiseRequest)) {
             return redirect()
@@ -590,7 +592,7 @@ class MerchandiseRequestController extends Controller
         $payload = $request->validated()['lines'];
 
         try {
-            DB::transaction(function () use ($request, $merchandiseRequest, $payload, $audit): void {
+            DB::transaction(function () use ($request, $merchandiseRequest, $payload, $audit, $fulfillment): void {
                 $lockedRequest = MerchandiseRequest::query()
                     ->whereKey($merchandiseRequest->id)
                     ->lockForUpdate()
@@ -605,6 +607,10 @@ class MerchandiseRequestController extends Controller
                 }
 
                 $requestLines = $lockedRequest->lines->keyBy('id');
+                $lockedRequest->load(['goodsDispatches' => fn ($query) => $query->where('client_id', $lockedRequest->client_id)]);
+                $progress = $fulfillment->summary($lockedRequest);
+                $lineProgress = $progress['lines']->keyBy(fn (array $row) => $row['request_line']->id);
+                $hasShipments = $progress['served_units'] > 0;
                 $dispatch = $lockedRequest->openDispatch;
                 $dispatchLines = $dispatch?->lines->keyBy('source_request_line_id') ?? collect();
                 $updates = [];
@@ -628,26 +634,24 @@ class MerchandiseRequestController extends Controller
                     $dispatchLine = $dispatchLines->get($line->id);
                     $remove = (bool) ($linePayload['remove'] ?? false);
                     $quantity = (int) ($linePayload['quantity'] ?? 0);
-                    $loadedUnits = $dispatchLine?->loadedUnitsTotal() ?? 0;
-
-                    if ($dispatchLine?->hasActualLoadedQuantity()) {
+                    if ($dispatchLine?->hasActualLoadedQuantity()
+                        || ($dispatchLine?->confirmed_at !== null && $dispatchLine->loadedUnitsTotal() > 0)) {
                         throw ValidationException::withMessages([
                             "lines.{$rowKey}.quantity" => 'No se puede modificar una línea que ya tiene carga real registrada.',
                         ]);
                     }
 
                     if ($remove) {
+                        if ($hasShipments) {
+                            throw ValidationException::withMessages([
+                                "lines.{$rowKey}.remove" => 'Conserva las líneas de un pedido que ya tiene expediciones. Ajusta la cantidad pendiente.',
+                            ]);
+                        }
                         $remainingLineCount = $lockedRequest->lines->count() - (int) ($updates['removed_count'] ?? 0);
 
                         if ($remainingLineCount <= 1) {
                             throw ValidationException::withMessages([
                                 "lines.{$rowKey}.remove" => 'El pedido debe conservar al menos una línea.',
-                            ]);
-                        }
-
-                        if ($loadedUnits > 0) {
-                            throw ValidationException::withMessages([
-                                "lines.{$rowKey}.remove" => 'No se puede eliminar una línea con cantidades ya cargadas.',
                             ]);
                         }
 
@@ -665,18 +669,28 @@ class MerchandiseRequestController extends Controller
                         ]);
                     }
 
-                    $unitsPerQuantity = $line->isPeakLine()
-                        ? (int) ($line->units_per_peak ?? 0)
-                        : (int) ($line->units_per_pallet ?? 0);
-                    $requestedUnits = $quantity * max(0, $unitsPerQuantity);
-
-                    if ($loadedUnits > $requestedUnits) {
+                    $unitsPerQuantity = $fulfillment::editableUnitSize($line);
+                    $servedUnits = $lineProgress->get($lineId)['served_units'];
+                    if ($hasShipments) {
+                        if (! $lineProgress->get($lineId)['pending_quantity']) {
+                            throw ValidationException::withMessages([
+                                "lines.{$rowKey}.quantity" => 'La línea ya se sirvió o su saldo no se puede ajustar con esta presentación.',
+                            ]);
+                        }
+                        if ($request->boolean('pending_only')) {
+                            $quantity += intdiv($servedUnits, $unitsPerQuantity);
+                        }
+                    }
+                    $requestedUnits = $quantity * $unitsPerQuantity;
+                    if ($unitsPerQuantity <= 0 || $requestedUnits > 2147483647 || ($hasShipments && $requestedUnits <= $servedUnits)) {
                         throw ValidationException::withMessages([
-                            "lines.{$rowKey}.quantity" => 'La cantidad no puede ser inferior a lo ya cargado.',
+                            "lines.{$rowKey}.quantity" => 'La cantidad debe conservar lo expedido y un saldo pendiente válido.',
                         ]);
                     }
+                    $pendingUnits = $requestedUnits - $servedUnits;
+                    $pendingQuantity = intdiv($pendingUnits, $unitsPerQuantity);
 
-                    $this->assertReservationFits($line, $requestedUnits);
+                    $this->assertReservationFits($line, $pendingUnits);
                     $line->update([
                         'requested_pallets' => $line->isPalletLine() ? $quantity : 0,
                         'requested_peaks' => $line->isPeakLine() ? $quantity : 0,
@@ -685,10 +699,10 @@ class MerchandiseRequestController extends Controller
 
                     if ($dispatchLine instanceof GoodsDispatchLine) {
                         $dispatchLine->update([
-                            'requested_pallets' => $line->requestedPalletsCount(),
-                            'requested_peaks' => $line->requestedPeaksCount(),
-                            'requested_units' => $requestedUnits,
-                            'pallets' => $line->requestedPalletsCount(),
+                            'requested_pallets' => $line->isPalletLine() ? $pendingQuantity : 0,
+                            'requested_peaks' => $line->isPeakLine() ? $pendingQuantity : 0,
+                            'requested_units' => $pendingUnits,
+                            'pallets' => $line->isPalletLine() ? $pendingQuantity : 0,
                         ]);
                     }
 

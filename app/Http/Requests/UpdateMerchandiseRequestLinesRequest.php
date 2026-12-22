@@ -34,11 +34,11 @@ class UpdateMerchandiseRequestLinesRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'pending_only' => ['sometimes', 'boolean'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.line_id' => ['required', 'integer'],
-            'lines.*.quantity' => ['nullable', 'integer', 'min:1'],
+            'lines.*.quantity' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'lines.*.remove' => ['boolean'],
         ];
     }
-
 }

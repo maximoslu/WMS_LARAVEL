@@ -27,6 +27,7 @@
             \App\Models\MerchandiseRequest::STATUS_PREPARING,
             \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
         ], true);
+        $isNextTrip = $canGenerateDispatch && $dispatch !== null;
         $hasAuthorizedPallets = $merchandiseRequest->lines->whereNotNull('logistics_authorization')->isNotEmpty();
         $canEditLoading = ! $hasAuthorizedPallets && $dispatch !== null && in_array($dispatch->status, [
             \App\Models\GoodsDispatch::STATUS_DRAFT,
@@ -53,7 +54,7 @@
             ? ($dispatch->hasConfirmedLoading() ? 'Carga confirmada' : 'Carga pendiente')
             : 'Sin salida generada';
         $criticalActionLabel = $canGenerateDispatch
-            ? 'Empezar carga'
+            ? ($isNextTrip ? 'Preparar siguiente viaje' : 'Empezar carga')
             : ($canEditLoading ? 'Guardar o confirmar carga' : $loadingStateLabel);
         $criticalActionHelp = $canGenerateDispatch
             ? 'Genera la salida para registrar la carga real.'
@@ -161,8 +162,8 @@
                 <a href="{{ route('merchandise-requests.show', $merchandiseRequest) }}#anadir-linea-pedido" class="button-secondary compact-button btn-compact">Añadir línea</a>
             @endif
 
-            @if (! $dispatch && auth()->user()?->canAccessRole(\App\Models\Role::ALMACEN))
-                <a href="{{ route('merchandise-requests.show', $merchandiseRequest) }}#editar-lineas-pedido" class="button-secondary compact-button btn-compact">Modificar pedido</a>
+            @if ($canAddInternalLine ?? false)
+                <a href="{{ route('merchandise-requests.show', $merchandiseRequest) }}#editar-lineas-pedido" class="button-secondary compact-button btn-compact">{{ $isNextTrip || $servedUnitsTotal > 0 ? 'Modificar cantidades pendientes' : 'Modificar pedido' }}</a>
             @endif
 
             @if ($canCancelRequest ?? false)
@@ -180,11 +181,12 @@
                 @if ($canEditLoading)
                     @include('dispatches.stock-rotation')
                 @endif
-                    <button type="submit" class="button-primary compact-button btn-compact">Empezar carga</button>
+                    <button type="submit" class="button-primary compact-button btn-compact">{{ $criticalActionLabel }}</button>
                 </form>
             @endif
 
-            @if ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT)
+            @if ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT
+                && ($pendingUnitsAfterCurrent === 0 || $merchandiseRequest->completed_with_shortfall))
                 <form method="POST" action="{{ route('dispatches.update-status', $dispatch) }}">
                     @csrf
                     @method('PATCH')

@@ -315,6 +315,11 @@ class GoodsDispatchController extends Controller
                 return $lockedRequest->openDispatch;
             }
 
+            if ($lockedRequest->remainder_closed_at !== null
+                || in_array($lockedRequest->status, [MerchandiseRequest::STATUS_DRAFT, MerchandiseRequest::STATUS_COMPLETED, MerchandiseRequest::STATUS_CANCELLED], true)) {
+                throw ValidationException::withMessages(['dispatch' => 'No se puede generar otra carga para un pedido cerrado.']);
+            }
+
             app(CommercialHandling::class)->guardPreparation($lockedRequest);
             $pendingLines = $fulfillmentService->pendingLinesForNextDispatch($lockedRequest);
 

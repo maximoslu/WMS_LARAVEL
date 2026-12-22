@@ -150,6 +150,7 @@ class MerchandiseRequest extends Model
             self::STATUS_PREPARING,
             self::STATUS_PARTIALLY_FULFILLED,
         ], true)
+            && $this->remainder_closed_at === null
             && ! in_array($this->openDispatch?->status, [
                 GoodsDispatch::STATUS_SENT,
                 GoodsDispatch::STATUS_COMPLETED,

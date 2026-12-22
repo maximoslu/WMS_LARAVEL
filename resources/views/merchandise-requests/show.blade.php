@@ -20,15 +20,14 @@
             \App\Models\GoodsDispatch::STATUS_DRAFT,
             \App\Models\GoodsDispatch::STATUS_PREPARING,
         ], true);
-        $canEditInternalLines = ! $isClient
-            && $merchandiseRequest->status !== \App\Models\MerchandiseRequest::STATUS_CANCELLED
-            && $merchandiseRequest->status !== \App\Models\MerchandiseRequest::STATUS_COMPLETED
-            && ($dispatch === null || in_array($dispatch->status, [
-                \App\Models\GoodsDispatch::STATUS_DRAFT,
-                \App\Models\GoodsDispatch::STATUS_PREPARING,
-            ], true));
+        $hasShipments = (int) $detail['sent']['units'] > 0;
+        $canStartLoading = $canStartLoading && $detail['pending_units'] > 0;
+        $canEditInternalLines = ! $isClient && $merchandiseRequest->canAcceptInternalLines()
+            && (! $hasShipments || $detail['pending_units'] > 0);
+        $editQuantities = $detail['lines']->keyBy(fn ($row) => $row['request_line']->id);
+        $editLabel = $hasShipments ? 'Modificar cantidades pendientes' : 'Modificar pedido';
         $primaryLoadingLabel = $canStartLoading
-            ? 'Empezar carga'
+            ? ($hasShipments ? 'Preparar siguiente viaje' : 'Empezar carga')
             : ($canContinueLoading ? 'Continuar carga' : 'Ver carga');
     @endphp
 
@@ -119,7 +118,8 @@
                             <input type="hidden" name="return_to_request" value="1">
                             <button type="submit" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</button>
                         </form>
-                    @elseif ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT)
+                    @elseif ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT
+                        && ($detail['pending_units'] === 0 || $merchandiseRequest->completed_with_shortfall))
                         <form method="POST" action="{{ route('merchandise-requests.update-status', $merchandiseRequest) }}">
                             @csrf
                             @method('PATCH')
@@ -156,7 +156,7 @@
 
             @if ($canEditInternalLines)
                 <div class="wms-detail-actions order-primary-action">
-                    <a href="#editar-lineas-pedido" class="button-secondary compact-button btn-compact">Modificar pedido</a>
+                    <a href="#editar-lineas-pedido" class="button-secondary compact-button btn-compact">{{ $editLabel }}</a>
                 </div>
             @endif
             <div class="wms-detail-actions">
@@ -302,10 +302,17 @@
                 <form method="POST" action="{{ route('merchandise-requests.lines.update', $merchandiseRequest) }}" class="surface-card compact-card wms-action-card" id="editar-lineas-pedido">
                     @csrf
                     @method('PATCH')
+                    @if ($hasShipments)
+                        <input type="hidden" name="pending_only" value="1">
+                    @endif
                     <div class="wms-add-order-line-head">
                         <div>
-                            <strong>Modificar pedido</strong>
-                            <p>Ajusta cantidades o elimina líneas no preparadas. No se descuenta stock.</p>
+                            <strong>{{ $editLabel }}</strong>
+                            @if ($hasShipments)
+                                <p>Ajusta la cantidad del próximo viaje. Los albaranes y las cantidades expedidas se conservan.</p>
+                            @else
+                                <p>Ajusta cantidades o elimina líneas no preparadas. No se descuenta stock.</p>
+                            @endif
                         </div>
                     </div>
 
@@ -315,7 +322,7 @@
                                 <tr>
                                     <th>SKU</th>
                                     <th>Tipo</th>
-                                    <th>Cantidad solicitada</th>
+                                    <th>{{ $hasShipments ? 'Cantidad pendiente' : 'Cantidad solicitada' }}</th>
                                     <th>Unidades</th>
                                     <th>Acción</th>
                                 </tr>
@@ -323,26 +330,32 @@
                             <tbody>
                                 @foreach ($merchandiseRequest->lines as $line)
                                     @php
-                                        $dispatchLineForEdit = $dispatch?->lines->firstWhere('source_request_line_id', $line->id);
-                                        $lineHasActualLoad = $dispatchLineForEdit?->hasActualLoadedQuantity() ?? false;
+                                        $dispatchLineForEdit = $merchandiseRequest->openDispatch?->lines->firstWhere('source_request_line_id', $line->id);
+                                        $lineHasActualLoad = $dispatchLineForEdit?->hasActualLoadedQuantity()
+                                            || ($dispatchLineForEdit?->confirmed_at !== null && $dispatchLineForEdit->loadedUnitsTotal() > 0);
                                         $lineHasAuthorization = $line->logistics_authorization !== null;
+                                        $lineProgress = $editQuantities->get($line->id);
+                                        $editableQuantity = $hasShipments ? $lineProgress['pending_quantity'] : $line->requestedQuantity();
+                                        $lineLocked = $lineHasActualLoad || $lineHasAuthorization || ($hasShipments && ! $editableQuantity);
                                     @endphp
                                     <tr>
                                         <td class="order-table-strong">{{ $line->item?->sku ?? 'Artículo eliminado' }}</td>
                                         <td>{{ $line->lineTypeLabel() }}</td>
                                         <td>
-                                            @if ($lineHasActualLoad || $lineHasAuthorization)
-                                                {{ $line->requestedQuantity() }}
+                                            @if ($lineLocked)
+                                                {{ $editableQuantity ?? number_format($lineProgress['pending_units'], 0, ',', '.').' uds' }}
                                             @else
                                                 <input type="hidden" name="lines[{{ $line->id }}][line_id]" value="{{ $line->id }}">
-                                                <input type="number" min="1" step="1" name="lines[{{ $line->id }}][quantity]" value="{{ $line->requestedQuantity() }}" class="auth-input">
+                                                <input type="number" min="1" step="1" name="lines[{{ $line->id }}][quantity]" value="{{ old("lines.{$line->id}.quantity", $editableQuantity) }}" class="auth-input">
                                             @endif
                                         </td>
                                         <td>{{ number_format($line->requestedUnitsTotal(), 0, ',', '.') }} uds</td>
                                         <td>
                                             @if ($lineHasActualLoad || $lineHasAuthorization)
                                                 {{ $lineHasAuthorization ? 'Autorización logística registrada' : 'Carga real registrada' }}
-                                            @else
+                                            @elseif ($lineLocked)
+                                                {{ $lineProgress['pending_units'] === 0 ? 'Línea expedida' : 'Revisar el saldo por unidades' }}
+                                            @elseif (! $hasShipments)
                                                 <label>
                                                     <input type="checkbox" name="lines[{{ $line->id }}][remove]" value="1">
                                                     Eliminar línea
