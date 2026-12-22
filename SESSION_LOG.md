@@ -8057,3 +8057,7 @@ Administración / TRABAJO. El relevo de implantación OM-020 acredita U00 sobre 
 ## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
 
 Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)
+
+## 22/12/2026 · Implantación OM-020.2
+
+Administración / TRABAJO. GitHub main y codex/ubika-om020-2 en c69ec6de30c9f4eea58ce8022fba5be23eba2ad0. Forge 86473851 desplegado con 132 migraciones. Seis huellas iguales, prefijo del libro intacto y cuatro cambios de stock conciliados con cuatro movimientos auditados. PDA avanzada y picking siguen apagados. En Nave 23 se previsualizaron 50 retiradas, 53 partidas sin hueco y 37 altas automáticas, o cero altas en modo posterior. El diálogo se cerró sin confirmar. Ventana exclusiva y confirmación de Dirección pendientes para el reinicio real. [Acta de implantación](docs/research/WMS_OM020_2_IMPLANTACION.md)
