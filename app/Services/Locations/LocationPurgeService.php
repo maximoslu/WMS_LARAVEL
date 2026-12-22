@@ -4,10 +4,12 @@ namespace App\Services\Locations;
 
 use App\Models\Location;
 use App\Models\Warehouse;
+use App\Models\WarehousePlanRevision;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class LocationPurgeService
 {
@@ -50,6 +52,13 @@ class LocationPurgeService
     public function apply(?Warehouse $warehouse = null): array
     {
         return DB::transaction(function () use ($warehouse): array {
+            $ids = Warehouse::query()->when($warehouse, fn ($query) => $query->whereKey($warehouse->id))
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            foreach ($ids as $id) {
+                if (WarehousePlanRevision::currentPublished($id)?->catalogLocationIds()) {
+                    throw ValidationException::withMessages(['warehouse_id' => 'La purga afectaría a ubicaciones vinculadas a un plano operativo.']);
+                }
+            }
             $plan = $this->plan($warehouse);
             $locationIds = $plan['location_ids'];
 

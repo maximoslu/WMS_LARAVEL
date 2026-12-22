@@ -54,6 +54,7 @@
             </header>
 
             <div class="wd-status" id="wd-status" role="status" aria-live="polite">Cargando plano…</div>
+            <section id="wd-link-issues" class="wd-issues" aria-label="Vínculos por resolver" hidden></section>
 
             <section class="wd-layout" aria-label="Espacio de diseño">
                 <aside class="wd-panel wd-library">
@@ -67,6 +68,8 @@
                     </div>
                     <button type="button" id="wd-bulk-aisles" class="wd-button wd-wide">Generar calles</button>
                     <button type="button" id="wd-bulk-racks" class="wd-button wd-wide">Alinear grupo de racks</button>
+                    <button type="button" id="wd-bulk-link" class="wd-button wd-wide">Vincular varias ubicaciones</button>
+                    <button type="button" id="wd-equivalences" class="wd-button wd-wide">Reorganizar códigos</button>
                     <div class="wd-model-heading"><h3>Modelos de rack</h3><button type="button" id="wd-new-model" class="wd-button">Nuevo</button></div>
                     <div id="wd-models"></div>
                     <div class="wd-history">
@@ -85,6 +88,7 @@
                         <div class="wd-tools">
                             <button type="button" id="wd-undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
                             <button type="button" id="wd-redo" title="Rehacer (Ctrl+Y)">Rehacer</button>
+                            <button type="button" id="wd-remove" class="wd-remove" title="Eliminar del plano (Supr)" disabled>Eliminar del plano</button>
                             <button type="button" id="wd-pan" aria-pressed="false">Desplazar</button>
                             <button type="button" id="wd-turn-plan" aria-label="Girar la planta en pantalla">Girar vista</button>
                             <button type="button" id="wd-fit">Ajustar</button>
@@ -132,13 +136,18 @@
                             <label>Orientación<select name="orientation"><option>N</option><option>E</option><option>S</option><option>O</option></select></label>
                         </div>
                         <label>Acceso principal<input name="access" maxlength="80" placeholder="Indica el acceso"></label>
-                        <label>Nomenclatura<input name="pattern" maxlength="90" value="{nave}-{calle}-{lado}-{rack}-{nivel}-{posicion}" required></label>
-                        <small>Campos disponibles {nave}, {calle}, {lado}, {rack}, {nivel}, {posicion}.</small>
+                        <label>Nomenclatura<select name="pattern"><option value="MAXIMO">MAXIMO · N23E1R1H1</option></select></label>
+                        <label>Código MAXIMO de nave<input name="prefix" maxlength="7" pattern="N[1-9][0-9]{0,5}" placeholder="N23"></label>
                         <button type="submit" class="wd-button wd-wide">Aplicar dimensiones</button>
                     </form>
                     <form id="wd-element" hidden>
                         <h2>Elemento seleccionado</h2>
                         <label>Nombre<input name="label" maxlength="55" required></label>
+                        <label>Código personalizado<input name="code" maxlength="48" pattern="[A-Z0-9\-]+" placeholder="Usar el código del plano"></label>
+                        <label id="wd-element-type" hidden>Tipo de calle o pasillo<select name="type">
+                            <option value="aisle">Calle histórica</option><option value="floor-aisle">Calle de suelo</option>
+                            <option value="rack-aisle">Calle de estanterías</option><option value="traffic">Pasillo de circulación</option>
+                        </select></label>
                         <div class="wd-fields">
                             <label>X (m)<input name="x" type="number" min="0" step="0.001" required></label>
                             <label>Y (m)<input name="y" type="number" min="0" step="0.001" required></label>
@@ -156,7 +165,6 @@
                         <button type="button" id="wd-rotate">Girar 90°</button><button type="button" id="wd-duplicate">Duplicar</button>
                         <button type="button" data-align="x">Alinear X</button><button type="button" data-align="y">Alinear Y</button>
                         <button type="button" data-space="x">Separar en X</button><button type="button" data-space="y">Separar en Y</button>
-                        <button type="button" id="wd-remove">Eliminar</button>
                     </div>
                     <div id="wd-front" hidden>
                         <h3>Frontal del rack</h3>
@@ -164,6 +172,7 @@
                     </div>
                     <div id="wd-slot" hidden>
                         <h3>Ubicación</h3><div id="wd-slot-caption"></div>
+                        <button type="button" id="wd-edit-catalog" class="wd-button wd-wide">Editar nombre o código</button>
                         <label>Vincular código existente<input id="wd-link-code" list="wd-location-codes" maxlength="100" autocomplete="off"></label>
                         <datalist id="wd-location-codes"></datalist>
                         <div class="wd-actions"><button type="button" id="wd-link">Vincular</button><button type="button" id="wd-unlink">Quitar vínculo</button></div>

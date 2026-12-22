@@ -1,8 +1,46 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyScale, arrange, generateAisles, makeObject, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
+import { applyScale, arrange, generateAisles, makeObject, numberElements, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
+import { matchLocationPairs, putOverride } from '../../../resources/js/warehouse-designer/catalog.js';
 
 const model = { id: 'm', width: 3000, depth: 1000, height: 4000, bays: 3, positions: 1, levels: [700, 700, 700, 700, 700] };
+
+test('MAXIMO distingue ubicaciones, calles y paredes, y añade profundidad cuando procede', () => {
+    const objects = [makeObject('rack', 'Estantería', 0, 0, model, 'rack'),
+        makeObject('floor-aisle', 'Suelo', 0, 3000, null, 'suelo'),
+        makeObject('rack-aisle', 'Estantes', 0, 6000, null, 'estantes'),
+        makeObject('traffic', 'Pasillo', 0, 9000, null, 'circulacion'), makeObject('wall', 'Pared', 0, 10000, null, 'pared')];
+    numberElements(objects);
+    const document = { pattern: 'MAXIMO', width: 15000, depth: 60000, height: 7000, models: [model], objects, links: [] };
+    const plan = previewGeometry(document, 'N23-ENSAYO');
+    assert.deepEqual(plan.features.filter((f) => !f.key).map((f) => f.element_code), ['N23E1', 'N23C1', 'N23C2', 'N23C3', 'N23P1']);
+    assert.equal(plan.features[1].code, 'N23E1R1H1');
+    assert.equal(plan.features[15].code, 'N23E1R3H5');
+    document.models = [{ ...model, positions: 2 }];
+    document.prefix = 'N19';
+    assert.equal(previewGeometry(document, 'X').features[2].code, 'N19E1R1H1D2');
+    document.objects.push(makeObject('floor', 'Palés en suelo', 3000, 13000, null, 'floor1'));
+    numberElements(document.objects);
+    putOverride(document, 'rack:1:1:2', { code: 'N19ALTERNATIVO', name: 'Hueco profundo' });
+    const updated = previewGeometry(document, 'X');
+    assert.equal(updated.features[2].code, 'N19ALTERNATIVO');
+    assert.equal(updated.features[2].name, 'Hueco profundo');
+    assert.equal(updated.features.at(-1).code, 'N19U1');
+});
+
+test('los vínculos por parejas son atómicos y los datos personalizados se conservan en borrador', () => {
+    const locations = [{ id: 8, code: 'A1' }, { id: 9, code: 'B2' }];
+    const slots = [{ key: 'r1:1:1:1', code: 'N23E1R1H1' }, { key: 'r1:2:1:1', code: 'N23E1R2H1' }];
+    const links = matchLocationPairs('a1;N23E1R1H1', locations, slots, []);
+    assert.deepEqual(links, [{ key: 'r1:1:1:1', location_id: 8 }]);
+    assert.throws(() => matchLocationPairs('B2;N23E1R2H1\nA1;N23E1R2H1', locations, slots, links), /ya está vinculado/);
+    assert.equal(links.length, 1);
+    const draft = {};
+    putOverride(draft, slots[0].key, { code: 'N23E1R1H1', name: 'Etiqueta revisada' });
+    assert.equal(draft.overrides[0].name, 'Etiqueta revisada');
+    putOverride(draft, slots[0].key, {});
+    assert.deepEqual(draft.overrides, []);
+});
 
 test('15 calles en profundidad y tres racks generan 45 posiciones estables', () => {
     let count = 0;

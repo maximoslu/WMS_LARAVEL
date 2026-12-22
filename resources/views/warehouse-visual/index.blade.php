@@ -16,6 +16,8 @@
                 <h1>Plano de almacén</h1>
                 <p id="wv-site-note">Consulta ubicaciones, existencias y actividad registrada.</p>
                 <a id="wv-setup-link" class="button-secondary" href="#wv-layout" hidden>Configurar el plano de esta nave</a>
+                <a id="wv-designer-link" class="button-secondary" href="{{ route('warehouse-designer.index') }}"
+                    data-target="{{ route('warehouse-designer.show', 0) }}" hidden>Abrir Diseñador de nave</a>
             </div>
             <label>Nave
                 <select id="wv-warehouse" @disabled($warehouses->isEmpty())>

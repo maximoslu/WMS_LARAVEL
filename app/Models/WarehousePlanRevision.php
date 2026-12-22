@@ -14,4 +14,21 @@ final class WarehousePlanRevision extends Model
     {
         return ['geometry' => 'array', 'version' => 'integer'];
     }
+
+    public static function currentPublished(int $warehouse): ?self
+    {
+        return self::query()->where('warehouse_id', $warehouse)->where('scenario', '')->latest('version')->first();
+    }
+
+    public function controlsCatalog(): bool
+    {
+        return array_key_exists('catalog_changes', $this->geometry);
+    }
+
+    public function catalogLocationIds(): array
+    {
+        return $this->controlsCatalog()
+            ? array_map('intval', array_filter(array_column($this->geometry['features'], 'location_id')))
+            : [];
+    }
 }

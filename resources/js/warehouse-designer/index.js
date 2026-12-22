@@ -1,6 +1,7 @@
 import '../../css/warehouse-designer.css';
 import { WarehouseScene, stateColors } from '../warehouse-visual/scene.js';
-import { applyScale, arrange, generateAisles, m, makeObject, metric, mm, previewGeometry, rect, uid } from './layout.js';
+import { applyScale, arrange, generateAisles, m, makeObject, MAXIMO, metric, mm, numberElements, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
+import { matchLocationPairs, putOverride } from './catalog.js';
 import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
 import { PlanCanvas } from './plan.js';
 
@@ -25,11 +26,13 @@ function mount(root) {
         pick, move, commit, drop, hover,
         state: slotState, visible: visibleSlot,
     });
-    const scene = new WarehouseScene(byId('scene'), (picked) => {
+    const scene = new WarehouseScene(byId('scene'), (picked, point, event) => {
         if (!picked) return;
-        selection.clear();
-        selection.add(picked.object);
-        state.slot = picked.key ?? null;
+        const multiple = event && (event.shiftKey || event.ctrlKey || event.metaKey);
+        if (!multiple) selection.clear();
+        if (multiple && selection.has(picked.object)) selection.delete(picked.object);
+        else selection.add(picked.object);
+        state.slot = selection.has(picked.object) ? picked.key ?? null : null;
         state.inspector = 'selection';
         render();
         showStock();
@@ -37,12 +40,13 @@ function mount(root) {
     scene.pickStructure = true;
     scene.paint = (f) => ({ color: stateColors[slotState(f)], label: slotCode(f), dim: !visibleSlot(f) });
     scene.slotVisible = (f) => !byId('filter-level').value || f.level === byId('filter-level').value;
+    scene.detailLabels = (f) => f.key === state.slot || Boolean(byId('filter-level').value) || scene.camera.zoom >= 2;
 
     function copy() { return structuredClone(state.document); }
     function dirty() { return JSON.stringify(state.document) !== JSON.stringify(state.baseline); }
     function selected() { return state.document?.objects.find((item) => selection.has(item.id)); }
     function currentSlot() { return state.geometry?.features.find((entry) => entry.key === state.slot); }
-    function slotCode(entry) { return state.catalog.get(entry.location_id)?.code ?? entry.code; }
+    function slotCode(entry) { return entry.customCode || state.catalog.get(entry.location_id)?.code || entry.code; }
 
     async function api(url, data, method = 'POST') {
         const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': root.dataset.csrf };
@@ -84,6 +88,7 @@ function mount(root) {
     function change(action) {
         const before = copy();
         action(state.document);
+        if (state.document.pattern === MAXIMO) numberElements(state.document.objects);
         remember(before);
         render();
     }
@@ -94,9 +99,17 @@ function mount(root) {
         plan.data = state.document;
         plan.selection = selection;
         plan.geometry = state.geometry;
+        plan.structures = new Map(state.geometry.features.filter((feature) => !feature.key || feature.key === feature.object)
+            .map((feature) => [feature.object, feature]));
         plan.slotsVisible = true;
+        const keys = new Set(state.geometry.features.map((feature) => feature.key).filter(Boolean));
+        state.linkIssues = state.document.links.filter((link) => !keys.has(link.key) || state.catalogLoaded && !state.catalog.has(link.location_id))
+            .map((link) => ({ ...link, object: link.key.split(':')[0], missingSlot: !keys.has(link.key) }));
+        const issues = new Set(state.linkIssues.map((link) => link.object));
+        plan.issues = scene.issues = issues;
         scene.geometry = state.geometry;
         scene.selected = currentSlot()?.location_id || null;
+        scene.selectedObjects = selection;
     }
 
     function render() {
@@ -113,6 +126,7 @@ function mount(root) {
         byId('save').disabled = !dirty() || state.version !== state.latest;
         byId('undo').disabled = !state.past.length;
         byId('redo').disabled = !state.future.length;
+        byId('remove').disabled = !chosen;
         byId('recover').hidden = state.version === state.latest;
         byId('room').hidden = active && Boolean(chosen);
         byId('element').hidden = !active || !chosen || selection.size !== 1;
@@ -125,12 +139,22 @@ function mount(root) {
         byId('turn-plan').hidden = state.mode !== '2d';
         byId('plan').hidden = state.mode !== '2d';
         byId('scene').hidden = state.mode !== '3d';
-        assignValues(room, { ...doc, width: m(doc.width), depth: m(doc.depth), height: m(doc.height) });
-        if (chosen) assignValues(element, { ...chosen, x: m(chosen.x), y: m(chosen.y), z: m(chosen.z),
-            width: m(chosen.width), depth: m(chosen.depth), height: m(chosen.height) });
+        const patterns = room.elements.namedItem('pattern');
+        patterns.options[1]?.remove();
+        if (doc.pattern !== MAXIMO) patterns.add(new Option('Nomenclatura del borrador anterior', doc.pattern));
+        assignValues(room, { ...doc, prefix: doc.prefix || warehousePrefix(root.dataset.code),
+            width: m(doc.width), depth: m(doc.depth), height: m(doc.height) });
+        if (chosen) {
+            const type = element.elements.namedItem('type');
+            type.disabled = !['aisle', 'floor-aisle', 'rack-aisle', 'traffic'].includes(chosen.type);
+            byId('element-type').hidden = type.disabled;
+            assignValues(element, { ...chosen, code: chosen.code ?? '', x: m(chosen.x), y: m(chosen.y), z: m(chosen.z),
+                width: m(chosen.width), depth: m(chosen.depth), height: m(chosen.height) });
+        }
         modelList();
         front(chosen);
         renderSlot();
+        renderIssues();
         renderBackground();
         if (state.mode === '3d') scene.draw();
         else plan.draw();
@@ -213,6 +237,7 @@ function mount(root) {
             + (slot.capacity == null ? '' : ' · Capacidad declarada ' + slot.capacity);
         const print = byId('print');
         const exists = state.catalog.get(slot.location_id);
+        byId('unlink').disabled = !slot.location_id;
         print.hidden = !exists;
         if (exists) print.href = locationUrl(root.dataset.label, exists.id);
     }
@@ -251,6 +276,7 @@ function mount(root) {
         if (turn !== state.stockRequest) return;
         state.locations = res.locations;
         state.catalog = new Map(res.locations.map((location) => [location.id, location]));
+        state.catalogLoaded = true;
         state.occupancy = res.occupancy;
         const client = byId('client');
         const old = client.value;
@@ -351,7 +377,8 @@ function mount(root) {
             }
         }
         hit ||= [...state.document.objects].reverse().find((object) => pointIn(point, object));
-        if (event.shiftKey || event.ctrlKey) {
+        byId('plan').focus({ preventScroll: true });
+        if (event.shiftKey || event.ctrlKey || event.metaKey) {
             if (hit && selection.has(hit.id)) selection.delete(hit.id);
             else if (hit) selection.add(hit.id);
         } else if (!hit || !selection.has(hit.id)) {
@@ -465,7 +492,7 @@ function mount(root) {
                 const r = rect(element); return r.x < 0 || r.y < 0 || r.x + r.width > doc.width || r.y + r.depth > doc.depth;
             })) throw new Error('El grupo se sale de la planta. Ajusta el inicio, la orientación o la separación.');
             change((draft) => draft.objects.push(...aisles));
-            status(aisles.filter((item) => item.type === 'aisle').length + ' calles añadidas. Puedes editar cada calle.');
+            status(o.count + ' calles o pasillos añadidos al plano.');
         }, aisleFields);
         assignValues(form, { count: 15, first: 1, width: 0.6, length: 10, gap: 0.3, x: 0.5, y: 1, racks: 1 });
         options(form.elements.namedItem('model'), state.document.models.map((m) => [m.id, m.name]), 'Seleccionar modelo');
@@ -514,25 +541,148 @@ function mount(root) {
         showStock();
     }
 
+    function locate(key, object = key?.split(':')[0]) {
+        if (!state.objects.has(object)) return;
+        selection.clear();
+        selection.add(object);
+        state.slot = state.geometry.features.some((feature) => feature.key === key) ? key : null;
+        state.inspector = 'selection';
+        state.mode = '2d';
+        render();
+        byId('plan').focus({ preventScroll: true });
+        showStock();
+    }
+
+    function repairLink(entry) {
+        const location = state.catalog.get(entry.location_id);
+        const empty = state.geometry.features.filter((slot) => slot.key && !slot.location_id);
+        if (!location || !empty.length) throw new Error('Dibuja o libera primero una posición de destino para este vínculo.');
+        empty.sort((a, b) => Number(b.object === entry.object) - Number(a.object === entry.object));
+        const form = openDialog('Trasladar vínculo de ' + location.code, 'Vincular al borrador', (input) => {
+            const key = input.get('key');
+            if (!empty.some((slot) => slot.key === key)) throw new Error('Indica la posición de destino.');
+            change((doc) => {
+                doc.links = doc.links.filter((link) => link.location_id !== location.id);
+                doc.links.push({ key, location_id: location.id });
+            });
+            locate(key);
+        }, '<label>Posición del plano<select name="key" required></select></label>');
+        options(form.elements.namedItem('key'), empty.map((slot) => [slot.key,
+            (state.objects.get(slot.object)?.label ?? '') + ' · ' + (slot.code || slot.position)]), 'Seleccionar posición');
+    }
+
+    function renderIssues() {
+        const block = byId('link-issues');
+        block.hidden = state.linkIssues.length === 0;
+        if (block.hidden) return;
+        const heading = document.createElement('strong');
+        heading.textContent = 'Vínculos por resolver · ' + state.linkIssues.length;
+        const list = document.createElement('ul');
+        for (const entry of state.linkIssues) {
+            const row = document.createElement('li');
+            const label = state.objects.get(entry.object)?.label || 'Elemento retirado';
+            const location = state.catalog.get(entry.location_id);
+            row.textContent = label + ' · ' + (location?.code ?? 'Ubicación no disponible')
+                + (entry.missingSlot ? ' · posición retirada' : '');
+            if (state.objects.has(entry.object)) row.append(' ', button('Localizar', () => locate(entry.key, entry.object)));
+            if (entry.missingSlot && location) row.append(' ', button('Trasladar vínculo', () => repairLink(entry)));
+            row.append(' ', button('Quitar vínculo', () => bind(entry.key, null)));
+            list.append(row);
+        }
+        block.replaceChildren(heading, list);
+    }
+
+    function editCatalog() {
+        const slot = currentSlot();
+        if (!slot) return;
+        const current = state.catalog.get(slot.location_id);
+        const override = (state.document.overrides || []).find((item) => item.key === slot.key);
+        const form = openDialog('Nombre y código de ubicación', 'Guardar en borrador', (input) => {
+            const code = String(input.get('code')).trim().toUpperCase();
+            const name = String(input.get('name')).trim();
+            change((doc) => {
+                putOverride(doc, slot.key, { code, name });
+                if (!code && slot.key === slot.object) {
+                    delete doc.objects.find((object) => object.id === slot.object).code;
+                }
+            });
+        }, '<p>Deja un campo vacío para conservar el valor del catálogo en una ubicación vinculada.</p>'
+            + '<label>Nuevo nombre<input name="name" maxlength="100"></label>'
+            + '<label>Nuevo código<input name="code" maxlength="48"></label>');
+        const name = form.elements.namedItem('name');
+        const code = form.elements.namedItem('code');
+        name.value = override?.name ?? '';
+        name.placeholder = current?.name || slot.name;
+        code.value = override?.code ?? slot.customCode ?? '';
+        code.placeholder = current?.code || slot.code;
+    }
+
+    function bulkLink() {
+        openDialog('Vincular ubicaciones existentes', 'Preparar vínculos', (input) => {
+            const links = matchLocationPairs(String(input.get('pairs')), state.locations,
+                state.geometry.features.filter((slot) => slot.key), state.document.links);
+            const added = links.length - state.document.links.length;
+            change((doc) => { doc.links = links; });
+            status(added + ' vínculos añadidos al borrador.');
+        }, '<label>Una pareja por línea, código existente; código del plano<textarea name="pairs" rows="9" required placeholder="ANTIGUO-01;N23E1R1H1"></textarea></label>');
+    }
+
+    function reorganize() {
+        if (state.document.pattern !== MAXIMO) throw new Error('Aplica primero la nomenclatura MAXIMO en la ficha Nave.');
+        const rows = state.geometry.features.filter((slot) => slot.key && state.catalog.has(slot.location_id) && slot.proposal)
+            .map((slot) => ({ slot, old: state.catalog.get(slot.location_id) }))
+            .filter(({ slot, old }) => slot.proposal !== old.code || slot.name !== old.name);
+        openDialog('Equivalencias del catálogo', 'Preparar equivalencias', rows.length ? (input) => {
+            const keys = new Set(input.getAll('slot'));
+            if (!keys.size) throw new Error('Marca las equivalencias que has revisado.');
+            change((doc) => {
+                for (const { slot } of rows.filter(({ slot }) => keys.has(slot.key))) {
+                    putOverride(doc, slot.key, { code: slot.proposal, name: slot.name });
+                }
+            });
+            status(keys.size + ' equivalencias anotadas. Revisa la publicación para confirmarlas.');
+        } : null, (body) => {
+            const note = document.createElement('p');
+            note.textContent = rows.length ? 'Marca sólo las ubicaciones contrastadas. Cada equivalencia conserva el identificador de stock.'
+                : 'No hay ubicaciones vinculadas con una propuesta MAXIMO distinta.';
+            const list = document.createElement('div');
+            list.className = 'wd-equivalence';
+            for (const { slot, old } of rows) {
+                const label = document.createElement('label');
+                label.className = 'wd-check';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.name = 'slot';
+                check.value = slot.key;
+                label.append(check, old.code + ' · ' + (old.name || '') + ' → ' + slot.proposal + ' · ' + slot.name);
+                list.append(label);
+            }
+            body.append(note, list);
+        });
+    }
+
     async function review() {
         await save();
         const data = await api(root.dataset.preview, { document: state.document });
         const allowed = data.conflicts.length === 0 && !data.already_published;
         openDialog('Revisar publicación', 'Publicar ubicaciones', allowed ? async (input) => {
             if (!input.has('confirmed')) throw new Error('Confirma expresamente el plano y el catálogo.');
-            const result = await api(root.dataset.publish, { confirmed: true, version: state.version, token: data.token });
+            if (data.catalog_changes.length && !input.has('catalog_confirmed')) throw new Error('Confirma las equivalencias revisadas.');
+            const result = await api(root.dataset.publish, { confirmed: true, version: state.version, token: data.token,
+                ...(input.has('catalog_confirmed') ? { catalog_confirmed: true } : {}) });
             await load();
             await refreshStock();
-            status('Plano v' + result.published_version + ' publicado. ' + result.created + ' ubicaciones creadas.');
+            status('Plano v' + result.published_version + ' publicado. ' + result.created + ' altas y ' + result.updated + ' ubicaciones actualizadas.');
         } : null, (body) => {
             const wrapper = document.createElement('div');
             wrapper.className = 'wd-review';
             for (const [key, title] of Object.entries({ new: 'Nuevas', linked: 'Vinculadas', modified: 'Geometría modificada',
+                catalog_changes: 'Equivalencias del catálogo',
                 detached: 'Desvinculadas del plano', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
                 warnings: 'Advertencias de circulación' })) {
                 const entries = data[key];
                 const section = document.createElement('details');
-                section.open = Boolean(entries.length && ['new', 'conflicts', 'occupied'].includes(key));
+                section.open = Boolean(entries.length && ['new', 'catalog_changes', 'conflicts', 'occupied'].includes(key));
                 const summary = document.createElement('summary');
                 summary.textContent = title + ' · ' + entries.length;
                 section.append(summary);
@@ -541,7 +691,16 @@ function mount(root) {
                 for (const entry of entries) {
                     const row = document.createElement('li');
                     row.textContent = typeof entry === 'string' ? entry : [entry.code, entry.message].filter(Boolean).join(' · ');
-                    if (key === 'conflicts' && entry.key && entry.location_id) {
+                    if (key === 'catalog_changes') {
+                        const desc = (side) => [side.code, side.name, side.aisle, side.rack, side.level, side.position].filter(Boolean).join(' · ');
+                        row.textContent = desc(entry.before) + ' → ' + desc(entry.after) + (entry.occupied ? ' · Ocupada o reservada' : '');
+                    }
+                    if (key === 'conflicts' && entry.object && state.objects.has(entry.object)) {
+                        row.append(' ', button('Localizar', () => { dialog.close(); locate(entry.key, entry.object); }));
+                    }
+                    if (key === 'conflicts' && ['missing_slot', 'detached_location'].includes(entry.kind) && state.catalog.has(entry.location_id)) {
+                        row.append(' ', button('Trasladar vínculo', () => { dialog.close(); repairLink(entry); }));
+                    } else if (key === 'conflicts' && entry.key && entry.location_id) {
                         row.append(' ', button('Vincular existente', () => {
                             const location = state.locations.find((l) => l.id === entry.location_id);
                             if (!location) return;
@@ -549,6 +708,9 @@ function mount(root) {
                             bind(entry.key, location);
                             dialog.close();
                         }));
+                    }
+                    if (key === 'conflicts' && ['missing_slot', 'missing_location'].includes(entry.kind)) {
+                        row.append(' ', button('Quitar vínculo del borrador', () => { dialog.close(); bind(entry.key, null); }));
                     }
                     list.append(row);
                 }
@@ -558,7 +720,7 @@ function mount(root) {
             body.append(wrapper);
             const text = document.createElement('p');
             text.textContent = data.already_published ? 'Esta revisión ya está publicada.'
-                : 'Publicar cambia el plano y crea las ubicaciones nuevas. Los movimientos físicos se realizan en Reubicaciones.';
+                : 'Publicar sincroniza el plano y el catálogo. Las reubicaciones físicas se registran en Stock → Reubicar.';
             body.append(text);
             if (allowed) {
                 const label = document.createElement('label');
@@ -567,8 +729,15 @@ function mount(root) {
                 consent.type = 'checkbox';
                 consent.name = 'confirmed';
                 consent.required = true;
-                label.append(consent, ' Confirmo la publicación de este plano y sus nuevas ubicaciones.');
+                label.append(consent, ' Confirmo la publicación de este plano y su catálogo.');
                 body.append(label);
+                if (data.catalog_changes.length) {
+                    const approval = label.cloneNode(false);
+                    const check = consent.cloneNode(false);
+                    check.name = 'catalog_confirmed';
+                    approval.append(check, ' Confirmo las equivalencias y el cambio de etiquetas de las ubicaciones afectadas.');
+                    body.append(approval);
+                }
             }
         });
     }
@@ -584,7 +753,15 @@ function mount(root) {
         const obj = selected();
         const input = Object.fromEntries(new FormData(element));
         for (const axis of ['x', 'y', 'z', 'width', 'depth', 'height']) input[axis] = mm(input[axis]);
-        change(() => Object.assign(obj, input));
+        input.code = input.code.trim().toUpperCase() || null;
+        const previousLabel = obj.label;
+        change((doc) => {
+            Object.assign(obj, input);
+            if (previousLabel !== obj.label && ['slot', 'floor'].includes(obj.type)) {
+                const override = (doc.overrides || []).find((entry) => entry.key === obj.id);
+                putOverride(doc, obj.id, { code: override?.code, name: obj.label });
+            }
+        });
     }, 'submit');
     on('edit-room', () => { state.inspector = 'room'; render(); });
     on('edit-selection', () => { state.inspector = 'selection'; render(); });
@@ -593,6 +770,9 @@ function mount(root) {
     on('new-model', () => editModel(null));
     on('bulk-aisles', bulkAisles);
     on('bulk-racks', bulkRacks);
+    on('bulk-link', bulkLink);
+    on('equivalences', reorganize);
+    on('edit-catalog', editCatalog);
     on('history', async () => {
         if (dirty() && !window.confirm('¿Abrir otra versión y descartar los cambios sin guardar?')) {
             placeHistory();
@@ -607,10 +787,11 @@ function mount(root) {
     });
     on('rotate', () => change((doc) => doc.objects.filter((obj) => selection.has(obj.id)).forEach((obj) => { obj.turn = (obj.turn + 1) % 4; })));
     on('remove', () => {
-        const keep = state.geometry.features.filter((f) => f.key && !selection.has(f.object)).map((f) => f.key);
         change((doc) => {
             doc.objects = doc.objects.filter((obj) => !selection.has(obj.id));
-            doc.links = doc.links.filter((link) => keep.includes(link.key));
+            const keep = (entry) => !selection.has(entry.key.split(':')[0]);
+            doc.links = doc.links.filter(keep);
+            if (doc.overrides) doc.overrides = doc.overrides.filter(keep);
             selection.clear();
             state.slot = null;
         });
@@ -618,7 +799,7 @@ function mount(root) {
     on('duplicate', () => {
         const duplicates = state.document.objects.filter((obj) => selection.has(obj.id))
             .map((obj) => ({ ...obj, id: uid(), label: (obj.label.slice(0, 40) + ' copia ' + String(state.document.objects.length + 1)),
-                code: null, x: obj.x + rect(obj).width + 250 }));
+                code: null, number: null, x: obj.x + rect(obj).width + 250 }));
         selection.clear();
         duplicates.forEach((obj) => selection.add(obj.id));
         state.slot = null;
@@ -645,7 +826,13 @@ function mount(root) {
         render();
     });
     root.addEventListener('keydown', (event) => {
-        if (!(event.ctrlKey || event.metaKey) || event.target.matches('input,textarea,select')) return;
+        if (dialog.open || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+        if (event.key === 'Delete' && selection.size) {
+            event.preventDefault();
+            byId('remove').click();
+            return;
+        }
+        if (!(event.ctrlKey || event.metaKey)) return;
         if (['z', 'y'].includes(event.key.toLowerCase())) {
             event.preventDefault();
             byId(event.key.toLowerCase() === 'y' || event.shiftKey ? 'redo' : 'undo').click();

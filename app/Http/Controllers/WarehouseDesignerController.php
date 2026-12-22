@@ -74,10 +74,11 @@ final class WarehouseDesignerController extends Controller
         [$actor, $site] = $this->site($request, $warehouse);
         $data = $request->validate([
             'version' => 'required|integer|min:1', 'confirmed' => 'accepted',
+            'catalog_confirmed' => 'sometimes|accepted',
             'token' => ['required', 'regex:/\A[a-f0-9]{64}\z/D'],
         ]);
 
-        return response()->json($this->designer->publish($actor, $site, (int) $data['version'], $data['token']));
+        return response()->json($this->designer->publish($actor, $site, (int) $data['version'], $data['token'], isset($data['catalog_confirmed'])));
     }
 
     public function upload(Request $request, int $warehouse): JsonResponse

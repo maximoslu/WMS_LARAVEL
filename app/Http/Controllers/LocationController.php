@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateLocationRequest;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\Warehouse;
+use App\Models\WarehousePlanRevision;
 use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\LocationCatalogService;
 use App\Services\Locations\LocationIntegrityService;
@@ -20,6 +21,8 @@ use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class LocationController extends Controller
@@ -102,7 +105,16 @@ class LocationController extends Controller
 
     public function update(UpdateLocationRequest $request, Location $location): RedirectResponse
     {
-        $location->update($this->payload($request->validated()));
+        DB::transaction(function () use ($request, $location): void {
+            Warehouse::query()->lockForUpdate()->findOrFail($location->warehouse_id);
+            $current = Location::query()->lockForUpdate()->findOrFail($location->id);
+            abort_if($current->warehouse_id !== $location->warehouse_id, 409);
+            $current->fill($this->payload($request->validated()));
+            if ($current->isDirty(['warehouse_id', 'code', 'name', 'aisle', 'rack', 'level', 'position'])) {
+                $this->requireUnmanaged($current);
+            }
+            $current->save();
+        });
 
         return redirect()
             ->route('locations.index')
@@ -184,19 +196,32 @@ class LocationController extends Controller
     {
         abort_unless($request->user()?->canAccessRole(Role::SUPERADMIN), 403);
 
-        $references = $this->locations->referenceCounts($location->id);
+        $deleted = DB::transaction(function () use ($location): bool {
+            Warehouse::query()->lockForUpdate()->findOrFail($location->warehouse_id);
+            $current = Location::query()->lockForUpdate()->findOrFail($location->id);
+            abort_if($current->warehouse_id !== $location->warehouse_id, 409);
+            $this->requireUnmanaged($current);
 
-        if (array_sum($references) > 0) {
+            return array_sum($this->locations->referenceCounts($current->id)) === 0 && $current->delete();
+        });
+
+        if (! $deleted) {
             return redirect()
                 ->route('locations.index', $request->only(['warehouse_id', 'search', 'status']))
                 ->with('status', 'No se puede borrar esta ubicacion porque tiene stock o movimientos asociados. Puedes desactivarla.');
         }
 
-        $location->delete();
-
         return redirect()
             ->route('locations.index', $request->only(['warehouse_id', 'search', 'status']))
             ->with('status', 'Ubicacion eliminada correctamente.');
+    }
+
+    private function requireUnmanaged(Location $location): void
+    {
+        $managed = WarehousePlanRevision::currentPublished($location->warehouse_id)?->catalogLocationIds() ?? [];
+        if (in_array($location->id, $managed, true)) {
+            throw ValidationException::withMessages(['code' => 'Esta ubicación está vinculada al plano operativo. Gestiona sus datos en el Diseñador de nave.']);
+        }
     }
 
     /**

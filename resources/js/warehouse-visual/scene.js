@@ -4,6 +4,7 @@ export const stateColors = {
 };
 
 const structureColors = { zone: '#263f51', aisle: '#467080', rack: '#647a8a', dock: '#447d80' };
+const elementColors = { 'floor-aisle': '#73a77d', 'rack-aisle': '#629bd8', traffic: '#d1b468', wall: '#bc9f95' };
 const gridSize = 2000;
 
 export class WarehouseScene {
@@ -34,7 +35,7 @@ export class WarehouseScene {
         });
         canvas.addEventListener('pointerup', (event) => {
             if (this.pointer?.id !== event.pointerId) return;
-            if (!this.pointer.moved) this.pick(event.offsetX, event.offsetY);
+            if (!this.pointer.moved) this.pick(event.offsetX, event.offsetY, event);
             this.pointer = null;
         });
         canvas.addEventListener('lostpointercapture', () => { this.pointer = null; });
@@ -124,12 +125,12 @@ export class WarehouseScene {
         return [[x, y, z], [x + width, y, z], [x + width, y + depth, z], [x, y + depth, z]];
     }
 
-    pick(x, y) {
+    pick(x, y, event) {
         const device = window.devicePixelRatio || 1;
         const hit = [...this.picks].reverse().find(({ path }) => this.context.isPointInPath(path, x * device, y * device));
         const point = this.mode === '2d' && this.scale
             ? [(x - this.originX) / this.scale, (y - this.originY) / this.scale] : null;
-        this.onPick(hit?.feature ?? null, point);
+        this.onPick(hit?.feature ?? null, point, event);
     }
 
     draw() {
@@ -184,6 +185,7 @@ export class WarehouseScene {
         }
 
         slots.forEach((feature) => this.drawSlot(feature));
+        if (this.structure) this.drawStructureLabels(geometry);
         this.drawReplay(slots);
     }
 
@@ -200,25 +202,57 @@ export class WarehouseScene {
     }
 
     fillStructure(geometry, types) {
+        const shelves = new Map();
+        if (this.mode === '3d' && types.includes('rack')) {
+            for (const feature of geometry.features) {
+                if (feature.type !== 'slot' || !feature.object) continue;
+                if (!shelves.has(feature.object)) shelves.set(feature.object, new Set());
+                shelves.get(feature.object).add(feature.z);
+            }
+        }
         for (const feature of geometry.features.filter(({ type }) => types.includes(type))) {
             const z = this.mode === '3d' ? feature.z : 0;
-            const path = this.polygon(this.rectangle(feature, z), structureColors[feature.type] + '54', structureColors[feature.type]);
+            const color = elementColors[feature.element] ?? structureColors[feature.type];
+            const highlight = this.issues?.has(feature.object) ? '#ff8e88' : this.selectedObjects?.has(feature.object) ? '#dcf6ff' : color;
+            const path = this.polygon(this.rectangle(feature, z), color + '54', highlight);
             if (this.pickStructure) this.picks.push({ path, feature });
             if (this.mode === '3d' && feature.type === 'rack' && feature.height > 0) {
-                this.frame(feature);
+                this.frame(feature, shelves.get(feature.object), highlight);
             }
-            if (feature.label && feature.type !== 'rack' && feature.width * this.scale > 38) {
-                this.label(feature.label, [feature.x + feature.width / 2, feature.y + feature.depth / 2, z],
-                    '#bed2de', Math.max(35, feature.width * this.scale * 0.83), 10);
+            if (this.mode === '3d' && feature.element === 'wall' && feature.height > 0) {
+                const top = this.rectangle(feature, z + feature.height);
+                const base = this.rectangle(feature, z);
+                this.polygon(top, color, highlight);
+                for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
+                    this.polygon([base[i], base[j], top[j], top[i]], color + '78', highlight);
+                }
             }
         }
     }
 
-    frame(feature) {
+    drawStructureLabels(geometry) {
+        for (const feature of geometry.features) {
+            if (!feature.label || feature.type === 'slot' && feature.element !== 'floor') continue;
+            const span = Math.max(feature.width, feature.depth) * this.scale;
+            if (span < 37) continue;
+            const raised = ['rack', 'wall', 'floor'].includes(feature.element ?? feature.type);
+            const z = this.mode === '3d' ? feature.z + (raised ? feature.height + 350 : 0) : 0;
+            const label = feature.element_code ? feature.element_code + ' · ' + feature.label : feature.label;
+            this.label(label, [feature.x + feature.width / 2, feature.y + feature.depth / 2, z],
+                '#f0f7fc', Math.max(108, span * 0.84), 11, '#0f2233');
+        }
+    }
+
+    frame(feature, levels = [], color = '#678797') {
         const floor = this.rectangle(feature, feature.z);
         const top = this.rectangle(feature, feature.z + feature.height);
-        this.polygon(top, null, '#678797');
+        this.polygon(top, null, color, 1.5);
+        for (const z of levels) {
+            this.polygon(this.rectangle(feature, z), null, color, 1.25);
+        }
         const ctx = this.context;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         floor.forEach((point, index) => {
             ctx.moveTo(...this.project(point));
@@ -230,8 +264,8 @@ export class WarehouseScene {
     drawSlot(feature) {
         const ctx = this.context;
         const paint = this.paint(feature);
-        const selected = this.selected === feature.location_id;
-        const stroke = selected ? '#f5ffff' : '#102232';
+        const selected = this.selected != null && this.selected === feature.location_id;
+        const stroke = this.issues?.has(feature.object) ? '#ff8e88' : selected ? '#f5ffff' : '#102232';
         ctx.globalAlpha = paint.dim ? 0.22 : 1;
         const surface = this.rectangle(feature, this.mode === '3d' ? feature.z + feature.height : 0);
         if (this.mode === '3d') {
@@ -250,20 +284,25 @@ export class WarehouseScene {
         const top = this.polygon(surface, paint.color, stroke, selected ? 2 : 1);
         this.picks.push({ path: top, feature });
 
-        if (feature.width * this.scale > 23 && (!paint.dim || selected)) {
+        if (feature.width * this.scale > 23 && (!paint.dim || selected) && (!this.detailLabels || this.detailLabels(feature))) {
             this.label(paint.label, [feature.x + feature.width / 2, feature.y + feature.depth / 2, surface[0][2]],
                 '#12253a', feature.width * this.scale * 0.78, feature.width * this.scale > 60 ? 10 : 8);
         }
         ctx.globalAlpha = 1;
     }
 
-    label(label, position, color, width, size) {
+    label(label, position, color, width, size, outline = null) {
         const ctx = this.context;
         const [x, y] = this.project(position);
         ctx.fillStyle = color;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '650 ' + size + 'px system-ui';
+        if (outline) {
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = 3;
+            ctx.strokeText(label, x, y, width);
+        }
         ctx.fillText(label, x, y, width);
     }
 

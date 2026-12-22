@@ -2,7 +2,8 @@ import { stateColors } from '../warehouse-visual/scene.js';
 import { metric, rect } from './layout.js';
 
 const colors = {
-    aisle: '#38677f', rack: '#5295cf', floor: '#58a2a3', receipt: '#9884d8', dispatch: '#6a8cc7',
+    aisle: '#38677f', 'floor-aisle': '#72a372', 'rack-aisle': '#678fb8', wall: '#bc9f95',
+    rack: '#5295cf', floor: '#58a2a3', receipt: '#9884d8', dispatch: '#6a8cc7',
     dock: '#67bbbf', obstacle: '#d06672', traffic: '#d2ad60', quarantine: '#b991e9', free: '#5d9d90', slot: '#85a9af',
 };
 
@@ -153,14 +154,24 @@ export class PlanCanvas {
             const color = colors[object.type] ?? colors.free;
             ctx.fillStyle = color + '64';
             ctx.fillRect(left, top, span, run);
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 1;
+            ctx.strokeStyle = this.issues?.has(object.id) ? '#ff8e88' : color;
+            ctx.lineWidth = this.issues?.has(object.id) ? 3 : 1;
             ctx.strokeRect(left, top, span, run);
-            if (span > 38 && run > 10) {
-                ctx.font = '600 10px system-ui';
-                ctx.fillStyle = '#e0edf3';
+            const feature = this.structures.get(object.id);
+            if (Math.max(span, run) > 27 && Math.min(span, run) > 7) {
+                ctx.save();
+                ctx.translate(left + span / 2, top + run / 2);
+                if (run > span * 1.6) ctx.rotate(-Math.PI / 2);
+                ctx.font = '700 11px system-ui';
+                ctx.fillStyle = '#f2f8fc';
+                ctx.strokeStyle = '#102331';
+                ctx.lineWidth = 3;
                 ctx.textAlign = 'center';
-                ctx.fillText(object.label, left + span / 2, top + Math.min(run * .66, 14), span - 4);
+                ctx.textBaseline = 'middle';
+                const label = feature?.element_code ? feature.element_code + ' · ' + object.label : object.label;
+                ctx.strokeText(label, 0, 0, Math.max(span, run) - 5);
+                ctx.fillText(label, 0, 0, Math.max(span, run) - 5);
+                ctx.restore();
             }
         }
         if (this.slotsVisible) {

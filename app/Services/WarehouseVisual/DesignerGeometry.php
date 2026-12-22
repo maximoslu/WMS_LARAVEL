@@ -8,9 +8,10 @@ use Illuminate\Validation\ValidationException;
 final class DesignerGeometry
 {
     public const TYPES = [
-        'aisle' => 'Calle', 'rack' => 'Rack', 'floor' => 'Almacenamiento en suelo',
+        'floor-aisle' => 'Calle de suelo', 'rack-aisle' => 'Calle de estanterías', 'traffic' => 'Pasillo de circulación',
+        'rack' => 'Estantería', 'floor' => 'Almacenamiento en suelo',
         'receipt' => 'Recepción', 'dispatch' => 'Expedición', 'dock' => 'Muelle o puerta',
-        'obstacle' => 'Pilar u obstáculo', 'traffic' => 'Tránsito', 'quarantine' => 'Cuarentena',
+        'wall' => 'Pared', 'obstacle' => 'Pilar u obstáculo', 'quarantine' => 'Cuarentena',
         'free' => 'Espacio libre', 'slot' => 'Ubicación individual',
     ];
 
@@ -29,6 +30,7 @@ final class DesignerGeometry
             'width' => $size, 'depth' => $size, 'height' => 'required|integer|min:1|max:100000',
             'orientation' => 'required|in:N,E,S,O', 'access' => 'nullable|string|max:80',
             'pattern' => ['required', 'string', 'max:90', 'regex:/\A(?:[A-Z0-9-]|\{(?:nave|calle|lado|rack|nivel|posicion)\})+\z/D'],
+            'prefix' => ['nullable', 'regex:/\AN[1-9][0-9]{0,5}\z/D'],
             'background' => 'nullable|array:asset,x,y,width,depth,opacity,visible,locked',
             'background.asset' => ['required_with:background', 'regex:/\A[0-9a-f]{32}\.(?:png|jpg|webp|pdf)\z/D'],
             'background.x' => 'required_with:background|integer|between:-1000000,1000000',
@@ -54,9 +56,9 @@ final class DesignerGeometry
             'models.*.capacities.*.depth' => 'required|integer|between:1,10',
             'models.*.capacities.*.capacity' => 'required|integer|between:0,10000000',
             'objects' => 'present|array|list|max:2500',
-            'objects.*' => 'required|array:id,type,label,x,y,z,width,depth,height,turn,model,aisle,side,direction,code',
+            'objects.*' => 'required|array:id,type,label,x,y,z,width,depth,height,turn,model,aisle,side,direction,code,number',
             'objects.*.id' => self::ID.'|distinct:strict',
-            'objects.*.type' => 'required|in:'.implode(',', array_keys(self::TYPES)),
+            'objects.*.type' => 'required|in:aisle,'.implode(',', array_keys(self::TYPES)),
             'objects.*.label' => 'required|string|max:55',
             'objects.*.x' => 'required|integer|min:0|max:1000000', 'objects.*.y' => 'required|integer|min:0|max:1000000',
             'objects.*.z' => 'required|integer|min:0|max:100000',
@@ -66,11 +68,17 @@ final class DesignerGeometry
             'objects.*.model' => 'nullable|string|max:48',
             'objects.*.aisle' => 'nullable|string|max:30', 'objects.*.side' => 'nullable|in:I,D,C',
             'objects.*.direction' => 'nullable|in:forward,backward,both',
-            'objects.*.code' => 'nullable|string|max:48',
+            'objects.*.code' => ['nullable', 'regex:/\A[A-Z0-9-]{1,48}\z/D'],
+            'objects.*.number' => 'nullable|integer|between:1,999999',
             'links' => 'present|array|list|max:2500',
             'links.*' => 'required|array:key,location_id',
             'links.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
             'links.*.location_id' => 'required|integer|distinct|min:1',
+            'overrides' => 'sometimes|array|list|max:2500',
+            'overrides.*' => 'required|array:key,code,name',
+            'overrides.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
+            'overrides.*.code' => ['nullable', 'regex:/\A[A-Z0-9-]{1,48}\z/D'],
+            'overrides.*.name' => 'nullable|string|max:100',
         ])->validate();
 
         foreach ($data['models'] as $model) {
@@ -88,6 +96,10 @@ final class DesignerGeometry
             }
         }
 
+        if ($data['pattern'] === DesignerCodes::STANDARD) {
+            $data['objects'] = DesignerCodes::assign($data['objects']);
+        }
+
         return $data;
     }
 
@@ -98,6 +110,12 @@ final class DesignerGeometry
     public function project(array $spec, string $warehouseCode): array
     {
         $models = array_column($spec['models'], null, 'id');
+        $standard = $spec['pattern'] === DesignerCodes::STANDARD;
+        $prefix = $standard ? ($spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) : null;
+        if ($standard && ! $prefix && $spec['objects'] !== []) {
+            $this->fail('prefix', 'Indica el código MAXIMO de la nave, por ejemplo N23.');
+        }
+        $overrides = array_column($spec['overrides'] ?? [], null, 'key');
         $features = [];
         foreach ($spec['objects'] as $object) {
             $type = $object['type'];
@@ -107,10 +125,15 @@ final class DesignerGeometry
             $turn = (int) $object['turn'];
             $rect = $this->rotate($box, $box, $turn);
             $rect += ['type' => match ($type) {
-                'slot', 'floor' => 'slot', 'rack', 'aisle', 'dock' => $type, default => 'zone',
+                'slot', 'floor' => 'slot',
+                'floor-aisle', 'rack-aisle', 'traffic' => 'aisle',
+                'rack', 'aisle', 'dock' => $type,
+                default => 'zone',
             }, 'label' => $object['label'], 'object' => $object['id'], 'element' => $type];
+            $elementCode = DesignerCodes::element($object, $prefix);
+            $rect['element_code'] = $elementCode;
             if ($rect['type'] === 'slot') {
-                $rect += $this->slot($spec, $warehouseCode, $object, $object['id'], '01', '01');
+                $rect += $this->slot($spec, $warehouseCode, $object, $object['id'], '01', '01', $elementCode, $overrides);
             }
             $features[] = $rect;
             if ($isRack) {
@@ -118,7 +141,7 @@ final class DesignerGeometry
                 if ($model === null || array_sum($model['levels']) > $box['height']) {
                     $this->fail('objects', 'El rack '.$object['label'].' requiere modelo válido y altura suficiente.');
                 }
-                $this->rack($features, $spec, $warehouseCode, $object, $box, $model, $turn);
+                $this->rack($features, $spec, $warehouseCode, $object, $box, $model, $turn, $elementCode, $overrides);
             }
             if (count($features) > 2500) {
                 $this->fail('objects', 'El plano supera los 2.500 elementos y posiciones.');
@@ -145,7 +168,7 @@ final class DesignerGeometry
             'source' => 'Diseñador de nave', 'features' => $features];
     }
 
-    private function rack(array &$features, array $spec, string $warehouseCode, array $object, array $box, array $model, int $turn): void
+    private function rack(array &$features, array $spec, string $warehouseCode, array $object, array $box, array $model, int $turn, ?string $elementCode, array $edits): void
     {
         $bays = (int) $model['bays'];
         $positions = (int) $model['positions'];
@@ -165,7 +188,8 @@ final class DesignerGeometry
                     $startY = intdiv($box['depth'] * $depth, $positions);
                     $key = $object['id'].':'.($bay + 1).':'.($level + 1).':'.($depth + 1);
                     $number = sprintf('%02d', $bay + 1).($positions > 1 ? sprintf('-%02d', $depth + 1) : '');
-                    $slot = $this->slot($spec, $warehouseCode, $object, $key, sprintf('%02d', $level + 1), $number);
+                    $standardCode = $elementCode ? $elementCode.'R'.($bay + 1).'H'.($level + 1).($positions > 1 ? 'D'.($depth + 1) : '') : null;
+                    $slot = $this->slot($spec, $warehouseCode, $object, $key, sprintf('%02d', $level + 1), $number, $standardCode, $edits);
                     $features[] = $this->rotate($box, [
                         'x' => $box['x'] + $startX, 'y' => $box['y'] + $startY, 'z' => $z,
                         'width' => intdiv($box['width'] * ($bay + 1), $bays) - $startX,
@@ -185,17 +209,25 @@ final class DesignerGeometry
         return $bay.':'.$level.':'.$depth;
     }
 
-    private function slot(array $spec, string $warehouseCode, array $object, string $key, string $level, string $position): array
+    private function slot(array $spec, string $warehouseCode, array $object, string $key, string $level, string $position, ?string $standardCode, array $edits): array
     {
         $token = fn (string $value): string => trim(preg_replace('/[^A-Z0-9]+/', '-', strtoupper($value)), '-');
         $aisle = $token(($object['aisle'] ?? '') ?: '00');
         $rack = $token($object['label']);
-        $code = ($object['type'] === 'slot' ? ($object['code'] ?? null) : null) ?: strtr($spec['pattern'], [
+        $customCode = $edits[$key]['code'] ?? ($object['id'] === $key ? ($object['code'] ?? null) : null);
+        $code = $spec['pattern'] === DesignerCodes::STANDARD ? ($standardCode ?? '') : strtr($spec['pattern'], [
             '{nave}' => $token($warehouseCode), '{calle}' => $aisle, '{lado}' => $object['side'] ?? 'C',
             '{rack}' => $rack, '{nivel}' => $level, '{posicion}' => $position,
         ]);
 
-        return ['key' => $key, 'code' => $code, 'aisle' => $aisle, 'rack' => $rack, 'level' => $level, 'position' => $position];
+        $name = $edits[$key]['name'] ?? null;
+        if ($spec['pattern'] === DesignerCodes::STANDARD && $object['type'] === 'rack') {
+            $rack = DesignerCodes::element($object, $spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) ?? $rack;
+        }
+
+        return ['key' => $key, 'code' => $customCode ?: $code, 'custom_code' => $customCode,
+            'custom_name' => $name, 'name' => $name ?: ($key === $object['id'] ? $object['label'] : $object['label'].' · Altura '.(int) $level.' · Rack '.$position),
+            'aisle' => $aisle, 'rack' => $rack, 'level' => $level, 'position' => $position];
     }
 
     private function rotate(array $base, array $feature, int $turn): array
@@ -216,7 +248,7 @@ final class DesignerGeometry
 
     private function checkStructure(array $features): void
     {
-        $physical = array_values(array_filter($features, fn (array $f) => in_array($f['element'], ['rack', 'obstacle', 'floor'], true)));
+        $physical = array_values(array_filter($features, fn (array $f) => in_array($f['element'], ['rack', 'wall', 'obstacle', 'floor'], true)));
         usort($physical, fn ($a, $b) => $a['x'] <=> $b['x']);
         foreach ($physical as $i => $a) {
             for ($j = $i + 1; isset($physical[$j]) && $physical[$j]['x'] < $a['x'] + $a['width']; $j++) {

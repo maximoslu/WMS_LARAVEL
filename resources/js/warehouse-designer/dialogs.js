@@ -77,6 +77,9 @@ export const modelFields = `
 `;
 
 export const aisleFields = `
+    <label>Tipo de calle o pasillo<select name="type">
+        <option value="rack-aisle">Calle de estanterías</option><option value="floor-aisle">Calle de suelo</option><option value="traffic">Pasillo de circulación</option>
+    </select></label>
 <div class="wd-fields">
     <label>Número de calles<input name="count" type="number" min="1" max="100" required></label>
     <label>Primera numeración<input name="first" type="number" min="1" max="9999" required></label>

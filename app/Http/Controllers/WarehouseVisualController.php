@@ -66,13 +66,14 @@ final class WarehouseVisualController extends Controller
             'clients' => $this->access->clients($actor, $site)->whereKey($clientsWithStock)->orderBy('name')->get(['id', 'name']),
             'locations' => $locations,
             'occupancy' => (object) $occupancy,
-            'geometry' => $plan?->geometry,
+            'geometry' => $plan ? array_diff_key($plan->geometry, ['catalog_changes' => true]) : null,
             'scenario' => $scenario,
             'scenarios' => (clone $revisions)->whereNotIn('scenario', ['', WarehouseDesigner::DRAFT])->distinct()->orderBy('scenario')->pluck('scenario'),
             'version' => $plan?->version ?? 0,
             'versions' => $versions,
             'created_at' => $plan?->created_at?->toIso8601String(),
             'can_configure' => $this->accreditation->canConfigure($actor, $site),
+            'designer_managed' => $scenario === '' && ($plan?->controlsCatalog() ?? false),
         ]);
     }
 
@@ -122,6 +123,8 @@ final class WarehouseVisualController extends Controller
         return DB::transaction(function () use ($actor, $site, $scenario, $geometry, $data): JsonResponse {
             $site = Warehouse::query()->where('active', true)->lockForUpdate()->findOrFail($site->id);
             abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+            abort_if($scenario === '' && WarehousePlanRevision::currentPublished($site->id)?->controlsCatalog(),
+                409, 'El plano operativo se publica desde el Diseñador de nave.');
             $latest = (int) WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', $scenario)->max('version');
             abort_if((int) $data['version'] !== $latest, 409, 'El plano cambió. Abre la versión vigente antes de guardar.');
             $validated = $geometry->validate($data['geometry'], Location::query()->where('warehouse_id', $site->id)->pluck('id')->all());

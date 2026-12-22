@@ -78,6 +78,15 @@
 .wd-dialog h2 {margin:0;font-size:1.25rem}
 .wd-dialog label {margin-bottom:7px}
 .wd-dialog > form > button {margin-top:10px}
+.wd-remove:not(:disabled) {color:#963344}
+.wd-issues {background:#fff0eb;border:1px solid #e6a18e;border-radius:10px;padding:10px 12px;margin:8px 0;color:#7a2c20}
+.wd-issues ul {margin:5px 0;padding-left:22px}
+.wd-issues button,.wd-equivalence button {margin-left:6px}
+.wd-equivalence {display:grid;gap:7px;max-height:52vh;overflow:auto}
+.wd-equivalence .wd-check {align-items:start}
+.wd-object[data-object="floor-aisle"] {--wd-floor-aisle:#86b686}
+.wd-object[data-object="rack-aisle"] {--wd-rack-aisle:#75a7df}
+.wd-object[data-object="wall"] {--wd-wall:#c6a9a2}
 .wd-review {max-height:46vh;overflow:auto;margin:8px 0}
 .wd-review h3 {margin:8px 0 0}
 .wd-review li {overflow-wrap:anywhere}

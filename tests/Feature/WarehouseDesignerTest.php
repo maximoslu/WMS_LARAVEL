@@ -10,12 +10,16 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Models\WarehousePlanRevision;
+use App\Services\Locations\LocationPurgeService;
+use App\Services\WarehouseVisual\DesignerCodes;
 use App\Services\WarehouseVisual\DesignerGeometry;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 final class WarehouseDesignerTest extends TestCase
@@ -136,6 +140,77 @@ final class WarehouseDesignerTest extends TestCase
             ->assertJsonCount(1000, 'new')->assertJsonCount(1010, 'geometry.features')->assertJsonCount(0, 'conflicts');
         $this->assertDatabaseCount('locations', 0);
         $this->assertDatabaseCount('warehouse_plan_revisions', 0);
+    }
+
+    public function test_maximo_review_and_publication_keep_occupied_location_and_require_explicit_equivalences(): void
+    {
+        [$admin, $site] = $this->fixture();
+        $existing = Location::factory()->for($site)->create(['code' => 'LEGADO-01', 'name' => 'Anterior']);
+        $item = Item::factory()->create(['client_id' => $site->client_id]);
+        StockPallet::factory()->for($item)->create(['location_id' => $existing->id, 'quantity_units' => 80]);
+        $before = $this->stockState();
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $document['objects'][0]['type'] = 'floor-aisle';
+        $document['objects'][1]['type'] = 'rack-aisle';
+        $document['objects'][2]['type'] = 'traffic';
+        $document['objects'][] = $this->object('wall', 'wall', 'Pared norte', 0, 0, 1000, 100, 3000);
+        $document['links'] = [['key' => 'r1:1:1:1', 'location_id' => $existing->id]];
+        $document['overrides'] = [['key' => 'r1:1:1:1', 'code' => 'N23E1R1H1', 'name' => 'Estantería 1 · Nivel bajo']];
+        $this->actingAs($admin)->postJson($this->route('save', $site), ['version' => 0, 'document' => $document])->assertCreated();
+        $review = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
+            ->assertJsonPath('geometry.features.0.element_code', 'N23C1')
+            ->assertJsonPath('geometry.features.63.element_code', 'N23P1')
+            ->assertJsonPath('catalog_changes.0.before.code', 'LEGADO-01')
+            ->assertJsonPath('catalog_changes.0.after.code', 'N23E1R1H1')
+            ->assertJsonPath('catalog_changes.0.occupied', true)
+            ->assertJsonCount(44, 'new')->assertJsonCount(0, 'conflicts')->json();
+        $this->assertSame('LEGADO-01', $existing->fresh()->code);
+        $publish = ['version' => 1, 'token' => $review['token'], 'confirmed' => true];
+        $this->postJson($this->route('publish', $site), $publish)->assertUnprocessable();
+        $existing->update(['name' => 'Cambio concurrente']);
+        $this->postJson($this->route('publish', $site), $publish + ['catalog_confirmed' => true])->assertConflict();
+        $review = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()->json();
+        $this->postJson($this->route('publish', $site), array_replace($publish, ['token' => $review['token'], 'catalog_confirmed' => true]))
+            ->assertOk()->assertJsonPath('updated', 1)->assertJsonPath('created', 44);
+        $this->assertSame('N23E1R1H1', $existing->fresh()->code);
+        $this->assertSame('Estantería 1 · Nivel bajo', $existing->fresh()->name);
+        $this->assertSame($before, $this->stockState());
+        $plan = WarehousePlanRevision::currentPublished($site->id);
+        $this->assertSame('LEGADO-01', $plan->geometry['catalog_changes'][0]['before']['code']);
+        $this->assertContains($existing->id, $plan->catalogLocationIds());
+        $this->postJson(route('warehouse-visual.store', $site->id), ['version' => 1, 'geometry' => ['width' => 15000]])->assertConflict();
+        try {
+            app(LocationPurgeService::class)->apply($site);
+            $this->fail('Una purga no puede afectar a las ubicaciones del plano operativo.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('locations', 45);
+        }
+    }
+
+    public function test_orphaned_link_can_be_moved_and_same_warehouse_collisions_remain_blocked(): void
+    {
+        [$admin, $site] = $this->fixture();
+        $existing = Location::factory()->for($site)->create(['code' => 'LEGADO-01']);
+        Location::factory()->for($site)->create(['code' => 'YA-OCUPADO']);
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $document['prefix'] = 'N19';
+        $document['models'][0]['positions'] = 2;
+        $document['links'] = [['key' => 'r2:4:5:1', 'location_id' => $existing->id]];
+        $this->actingAs($admin)->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
+            ->assertJsonPath('conflicts.0.kind', 'missing_slot')->assertJsonPath('conflicts.0.object', 'r2')
+            ->assertJsonPath('conflicts.0.code', 'LEGADO-01');
+        $document['links'][0]['key'] = 'r2:3:5:1';
+        $document['overrides'] = [['key' => 'r2:3:5:1', 'code' => 'YA-OCUPADO']];
+        $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
+            ->assertJsonPath('conflicts.0.code', 'YA-OCUPADO');
+        $document['overrides'] = [];
+        $repaired = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
+            ->assertJsonPath('linked.0.location_id', $existing->id)->assertJsonPath('linked.0.code', 'LEGADO-01')
+            ->assertJsonCount(0, 'conflicts')->json();
+        $this->assertContains('N19E2R3H5D2', array_column($repaired['new'], 'code'));
+        $this->assertSame('LEGADO-01', $existing->fresh()->code);
     }
 
     private function fixture(): array

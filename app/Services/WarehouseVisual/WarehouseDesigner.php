@@ -64,55 +64,63 @@ final class WarehouseDesigner
         return $this->review($site, $spec);
     }
 
-    public function publish(User $actor, Warehouse $site, int $version, string $token): array
+    public function publish(User $actor, Warehouse $site, int $version, string $token, bool $confirmCatalog = false): array
     {
         try {
-            return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $version, $token): array {
+            return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $version, $token, $confirmCatalog): array {
                 $draft = $this->revisions($locked)->first();
                 abort_if($draft === null || $draft->version !== $version, 409, 'Guarda y revisa el borrador vigente.');
                 $spec = $this->validate($locked, $draft->geometry['document']);
-                $review = $this->review($locked, $spec);
+                $review = $this->review($locked, $spec, lock: true);
                 abort_unless(hash_equals($review['token'], $token), 409, 'El catálogo, el plano o la ocupación afectada cambiaron. Revisa de nuevo.');
                 if ($review['conflicts'] !== []) {
                     throw ValidationException::withMessages(['publication' => 'Resuelve todos los conflictos antes de publicar.']);
                 }
                 abort_if($review['already_published'], 409, 'Este borrador ya está publicado.');
+                if ($review['catalog_changes'] && ! $confirmCatalog) {
+                    throw ValidationException::withMessages(['catalog_confirmed' => 'Confirma las equivalencias del catálogo antes de aplicar cambios a ubicaciones existentes.']);
+                }
                 $links = collect($spec['links'])->pluck('location_id', 'key')->all();
+                foreach ($review['catalog_changes'] as $entry) {
+                    $locked->locations()->findOrFail($entry['location_id'])->update($entry['after']);
+                }
                 foreach ($review['new'] as $entry) {
-                    $location = $locked->locations()->create([
-                        'code' => $entry['code'], 'name' => 'Ubicación '.$entry['code'],
-                        'aisle' => substr($entry['aisle'], 0, 25), 'rack' => substr($entry['rack'], 0, 25),
-                        'level' => $entry['level'], 'position' => $entry['position'], 'active' => true,
-                    ]);
+                    $location = $locked->locations()->create($entry['after'] + ['active' => true]);
                     $links[$entry['key']] = $location->id;
                 }
                 $plan = $review['geometry'];
                 $plan['features'] = array_map(function (array $feature) use ($links): array {
-                    $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height']);
+                    $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height', 'element', 'element_code', 'object', 'level']);
                     $data['location_id'] = isset($feature['key']) ? $links[$feature['key']] : null;
+                    if ($data['location_id'] !== null) {
+                        $data['label'] = $feature['code'];
+                    }
 
                     return $data;
                 }, $plan['features']);
                 $published = $review['published_version'] + 1;
-                $this->record($locked, $actor, '', $published, $plan);
+                $this->record($locked, $actor, '', $published, $plan + ['catalog_changes' => $review['catalog_changes']]);
 
                 $spec['links'] = collect($links)->map(fn ($id, $key) => ['key' => $key, 'location_id' => $id])->values()->all();
                 $this->record($locked, $actor, self::DRAFT, $version + 1, ['document' => $spec, 'published_version' => $published]);
 
-                return ['version' => $version + 1, 'published_version' => $published, 'created' => count($review['new']), 'document' => $spec];
+                return ['version' => $version + 1, 'published_version' => $published, 'created' => count($review['new']),
+                    'updated' => count($review['catalog_changes']), 'document' => $spec];
             });
         } catch (UniqueConstraintViolationException) {
             abort(409, 'Otra operación incorporó un código o una revisión. Actualiza la vista previa.');
         }
     }
 
-    private function review(Warehouse $site, array $spec): array
+    private function review(Warehouse $site, array $spec, bool $lock = false): array
     {
         $plan = $this->geometry->project($spec, $site->code);
         $published = $this->revisions($site, '')->first();
         $draft = $this->revisions($site)->first();
         $version = $published?->version ?? 0;
-        $locations = $site->locations()->get(['id', 'code', 'active'])->keyBy('id');
+        $catalogFields = ['code', 'name', 'aisle', 'rack', 'level', 'position'];
+        $locations = $site->locations()->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get(['id', 'active', ...$catalogFields])->keyBy('id');
         $codes = $locations->groupBy(fn (Location $location) => LocationCode::normalize($location->code));
         $links = collect($spec['links'])->pluck('location_id', 'key')->all();
         $previousSlots = collect($published?->geometry['features'] ?? [])
@@ -123,10 +131,18 @@ final class WarehouseDesigner
             ->whereHas('reservations', fn ($query) => $query->active())->distinct()->pluck('location_id');
         $occupied = $occupied->union($stockTrace->flip());
 
-        $result = ['new' => [], 'linked' => [], 'modified' => [], 'detached' => [], 'occupied' => [], 'conflicts' => [], 'warnings' => []];
+        $result = ['new' => [], 'linked' => [], 'modified' => [], 'catalog_changes' => [], 'detached' => [], 'occupied' => [], 'conflicts' => [], 'warnings' => []];
         $found = [];
+        $elements = [];
         $seen = [];
         foreach ($plan['features'] as &$feature) {
+            if ($feature['element_code'] ?? null) {
+                $elementCode = $feature['element_code'];
+                if (isset($elements[$elementCode])) {
+                    $result['conflicts'][] = ['object' => $feature['object'], 'code' => $elementCode, 'message' => 'Código repetido de elemento. Cambia su número o código.'];
+                }
+                $elements[$elementCode] = true;
+            }
             if ($feature['type'] !== 'slot') {
                 continue;
             }
@@ -134,20 +150,32 @@ final class WarehouseDesigner
             $seen[$key] = true;
             $feature['location_id'] = isset($links[$key]) ? (int) $links[$key] : null;
             $location = $locations->get($feature['location_id']);
+            $next = Arr::only($feature, $catalogFields);
+            if ($feature['aisle'] === '00') {
+                unset($next['aisle']);
+            }
             if ($location) {
-                $feature['code'] = $location->code;
+                $before = $location->only($catalogFields);
+                $next = $spec['pattern'] === DesignerCodes::STANDARD ? $next + $before : $before;
+                $next['code'] = $feature['custom_code'] ?: $location->code;
+                $next['name'] = $feature['custom_name'] ?: $location->name;
+                $feature['code'] = $next['code'];
                 $id = $location->id;
-                $entry = ['key' => $key, 'code' => $location->code, 'location_id' => $id];
+                $entry = ['key' => $key, 'object' => $feature['object'], 'code' => $location->code, 'location_id' => $id];
                 $result['linked'][] = $entry;
+                if (array_diff_assoc($next, $before)) {
+                    $result['catalog_changes'][] = $entry + ['before' => $before, 'after' => $next, 'occupied' => $occupied->has($id)];
+                }
                 $old = $previousSlots->get($id);
                 if ($old && $this->dimensions($old) !== $this->dimensions($feature)) {
                     $result['modified'][] = $entry;
                 }
-                if ($occupied->has($id) && (! $old || $this->dimensions($old) !== $this->dimensions($feature))) {
+                if ($occupied->has($id) && (! $old || $this->dimensions($old) !== $this->dimensions($feature) || array_diff_assoc($next, $before))) {
                     $result['occupied'][] = $entry;
                 }
             } elseif (isset($links[$key])) {
-                $result['conflicts'][] = ['key' => $key, 'message' => 'La ubicación vinculada no pertenece a esta nave.'];
+                $result['conflicts'][] = ['key' => $key, 'object' => $feature['object'], 'kind' => 'missing_location',
+                    'message' => 'La ubicación vinculada ya no está disponible en esta nave. Sustituye el vínculo o quítalo.'];
             } else {
                 $code = LocationCode::normalize($feature['code']);
                 $feature['code'] = $code;
@@ -156,13 +184,17 @@ final class WarehouseDesigner
                 } elseif ($codes->has($code)) {
                     $matches = $codes->get($code);
                     $result['conflicts'][] = ['key' => $key, 'code' => $code,
-                        'location_id' => $matches->count() === 1 ? $matches->first()->id : null,
+                        'object' => $feature['object'], 'location_id' => $matches->count() === 1 ? $matches->first()->id : null,
                         'message' => 'El código ya existe en esta nave. Vincula su ubicación o cambia la nomenclatura.'];
                 } else {
-                    $result['new'][] = Arr::only($feature, ['key', 'code', 'aisle', 'rack', 'level', 'position']);
+                    $result['new'][] = ['key' => $key, 'object' => $feature['object'], 'code' => $code, 'after' => $next];
                 }
             }
             $code = LocationCode::normalize($feature['code']);
+            if ($location && $code !== LocationCode::normalize($location->code) && $codes->has($code)) {
+                $result['conflicts'][] = ['key' => $key, 'object' => $feature['object'], 'code' => $code,
+                    'message' => 'El nuevo código pertenece a otra ubicación de esta nave. Elige un código libre.'];
+            }
             if (isset($found[$code])) {
                 $result['conflicts'][] = ['key' => $key, 'code' => $code, 'message' => 'Código repetido dentro del plano.'];
             }
@@ -170,11 +202,12 @@ final class WarehouseDesigner
         }
         unset($feature);
 
-        foreach (array_diff_key($links, $seen) as $key => $unused) {
-            $result['conflicts'][] = ['key' => $key, 'message' => 'Se conserva un vínculo de una posición que ya no existe en el borrador.'];
+        foreach (array_diff_key($links, $seen) as $key => $id) {
+            $result['conflicts'][] = ['key' => $key, 'object' => explode(':', $key)[0], 'kind' => 'missing_slot', 'location_id' => $id,
+                'code' => $locations->get($id)?->code, 'message' => 'La posición de este vínculo ya no existe en el borrador. Traslada el vínculo o quítalo del plano.'];
         }
         foreach ($previousSlots->except(array_values($links)) as $id => $removed) {
-            $entry = ['location_id' => $id, 'code' => $locations->get($id)?->code ?? $removed['label']];
+            $entry = ['location_id' => $id, 'code' => $locations->get($id)?->code ?? $removed['label'], 'kind' => 'detached_location'];
             $result['detached'][] = $entry;
             if ($occupied->has($id)) {
                 $result['occupied'][] = $entry;
@@ -182,8 +215,8 @@ final class WarehouseDesigner
             }
         }
 
-        $paths = array_filter($plan['features'], fn ($f) => in_array($f['element'], ['aisle', 'traffic'], true));
-        $obstacles = array_filter($plan['features'], fn ($f) => in_array($f['element'], ['rack', 'obstacle', 'floor'], true));
+        $paths = array_filter($plan['features'], fn ($f) => $f['type'] === 'aisle');
+        $obstacles = array_filter($plan['features'], fn ($f) => in_array($f['element'], ['rack', 'wall', 'obstacle', 'floor'], true));
         foreach ($paths as $path) {
             foreach ($obstacles as $obstacle) {
                 if ($this->geometry->overlap($path, $obstacle)) {
@@ -194,7 +227,7 @@ final class WarehouseDesigner
         }
 
         return $result + ['geometry' => $plan, 'published_version' => $version,
-            'already_published' => ($draft?->geometry['published_version'] ?? null) === $version && $draft?->geometry['document'] == $spec,
+            'already_published' => ! $result['catalog_changes'] && ($draft?->geometry['published_version'] ?? null) === $version && $draft?->geometry['document'] == $spec,
             'token' => hash('sha256', json_encode($this->canonical([$spec, $version, $result]), JSON_THROW_ON_ERROR)),
         ];
     }
@@ -224,11 +257,11 @@ final class WarehouseDesigner
         $links = [];
         foreach (($plan['features'] ?? []) as $i => $f) {
             $id = 'visual-'.($i + 1);
-            $type = match ($f['type']) {
+            $type = $f['element'] ?? match ($f['type']) {
                 'zone' => 'free', default => $f['type'],
             };
             $objects[] = Arr::only($f, ['x', 'y', 'z', 'width', 'depth', 'height']) + [
-                'id' => $id, 'type' => $type, 'label' => $f['label'] ?: DesignerGeometry::TYPES[$type], 'turn' => 0,
+                'id' => $id, 'type' => $type, 'label' => $f['label'] ?: (DesignerGeometry::TYPES[$type] ?? 'Calle'), 'turn' => 0,
             ];
             if (isset($f['location_id'])) {
                 $links[] = ['key' => $id, 'location_id' => $f['location_id']];
@@ -236,7 +269,7 @@ final class WarehouseDesigner
         }
 
         return ['width' => $plan['width'] ?? null, 'depth' => $plan['depth'] ?? null, 'height' => $plan['height'] ?? null,
-            'orientation' => 'N', 'access' => null, 'pattern' => DesignerGeometry::PATTERN, 'background' => null,
+            'orientation' => 'N', 'access' => null, 'pattern' => $plan ? DesignerGeometry::PATTERN : DesignerCodes::STANDARD, 'background' => null,
             'objects' => $objects, 'links' => $links, 'models' => [],
         ];
     }

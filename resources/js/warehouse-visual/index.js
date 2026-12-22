@@ -112,7 +112,15 @@ function initialise() {
             options(scenario, data.scenarios.map((value) => [value, value]), 'Plano vigente', data.scenario);
             options(version, data.versions.map((value) => [value, 'Versión ' + value]), 'Última', version.value);
             options(byId('location'), data.locations.map(({ id, code, name }) => [id, code + (name ? ' · ' + name : '')]), 'Selecciona un hueco', state.selection);
-            byId('editor').hidden = !data.can_configure || (data.versions.length > 0 && data.version !== data.versions[0]);
+            byId('editor').hidden = !data.can_configure || data.designer_managed
+                || (data.versions.length > 0 && data.version !== data.versions[0]);
+            const designer = byId('designer-link');
+            if (designer) {
+                designer.hidden = !data.can_configure || !data.designer_managed;
+                if (!designer.hidden && designer.dataset.target) {
+                    designer.href = designer.dataset.target.replace(/\/0$/, '/' + data.warehouse.id);
+                }
+            }
             selectOptions();
             renderEditor();
             renderMetrics();
@@ -476,8 +484,9 @@ function initialise() {
         const draft = state.draft ?? { width: null, depth: null, height: null, source: '', features: [] };
         const plan = {
             warehouse_code: state.map.warehouse.code, unit: 'mm',
-            geometry: { ...draft, features: draft.features.map(({ location_id, ...entry }) => ({
-                ...entry, location_code: state.locations.get(location_id)?.code ?? null,
+            geometry: { width: draft.width, depth: draft.depth, height: draft.height, source: draft.source,
+                features: draft.features.map(({ location_id, type, label, x, y, z, width, depth, height }) => ({
+                    type, label, x, y, z, width, depth, height, location_code: state.locations.get(location_id)?.code ?? null,
             })) },
         };
         const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + '\n'], { type: 'application/json' }));
