@@ -8053,3 +8053,8 @@ Administración / TRABAJO. `codex/ubika-om020` sobre `97ae07fbfb37742b8c43af1273
 ## 22/12/2026 · OM-020.1 · Maestro de ubicaciones
 
 Administración / TRABAJO. El relevo de implantación OM-020 acredita U00 sobre 131 migraciones y Forge `86380612` en `17413a40`. OM-020.1 incorpora nomenclatura MAXIMO, vínculos recuperables, calles diferenciadas, controles de edición, vista 3D y sincronización transaccional del plano y catálogo con revisión específica de equivalencias. En laboratorio se publicaron 29 altas y dos equivalencias manteniendo los ID y las 80 unidades. Sin migraciones. El estándar queda disponible para configurar las cuatro naves con medidas y autorización de Almacén. [Acta previa](https://github.com/maximoslu/WMS_LARAVEL/blob/caba5be515ca80149afc9f97cdb4525b7b82bc9e/docs/research/WMS_OM020_IMPLANTACION.md) · [Guía y evidencia](docs/research/WMS_OM020_1_CATALOGO.md).
+
+
+## 22/12/2026 · Implantación OM-020.1
+
+Administración / TRABAJO. Main y candidata `codex/ubika-om020-1` en `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`, Forge `86469698` desplegado. U00 del 21/12 revalidado por huella y descifrado autenticado. PHP 8.4.29, 131 migraciones, siete huellas de stock/catálogo iguales, 25/25 HTTP 200 para salud y acceso, un worker y scheduler cada minuto. PDA avanzada y automatizaciones de picking apagadas. En Chrome de producción, Nave 23 muestra un vínculo huérfano localizable. Su destino físico y las equivalencias de cada nave requieren validación de Almacén antes de publicar. Sin cambios productivos de stock, ubicación ni planos por la implantación. Avance formal 29/79 y 29/91. [Acta](docs/research/WMS_OM020_1_IMPLANTACION.md)

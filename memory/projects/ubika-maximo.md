@@ -814,3 +814,8 @@ Administración / TRABAJO. Orden `6e7f0853d308a511d117a26596ecc08b7eaaff7b`, can
 ## 21/12/2026 · Prioridad de digitalización de las cuatro naves
 
 OM-020 precede a la activación de PDA avanzada y picking guiado de OM-019. La candidata `codex/ubika-om020` trabaja sobre main `97ae07fb` con Forge `86347828`. Reutiliza el visor y revisiones 2D/3D. La publicación expresa puede crear ubicaciones y conservar los ID vinculados. Cualquier traslado o ajuste de mercancía permanece en su procedimiento de stock habitual. Capacidades y medidas de las cuatro naves siguen pendientes de acreditación. Administración e IT deben cerrar U00 sobre las 131 migraciones y Dirección autorizar OM-020 antes de promover. Almacén debe medir y conciliar por nave. Mantener el avance formal 29/79 y 29/91. [Expediente, procedimiento y evidencias](../../docs/research/WMS_OM020_DISENADOR_NAVE.md).
+
+
+## 22/12/2026 · Implantación OM-020.1
+
+Administración / TRABAJO. Main y candidata `codex/ubika-om020-1` en `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`, Forge `86469698` desplegado. U00 del 21/12 revalidado por huella y descifrado autenticado. PHP 8.4.29, 131 migraciones, siete huellas de stock/catálogo iguales, 25/25 HTTP 200 para salud y acceso, un worker y scheduler cada minuto. PDA avanzada y automatizaciones de picking apagadas. En Chrome de producción, Nave 23 muestra un vínculo huérfano localizable. Su destino físico y las equivalencias de cada nave requieren validación de Almacén antes de publicar. Sin cambios productivos de stock, ubicación ni planos por la implantación. Avance formal 29/79 y 29/91. [Acta](../../docs/research/WMS_OM020_1_IMPLANTACION.md)
