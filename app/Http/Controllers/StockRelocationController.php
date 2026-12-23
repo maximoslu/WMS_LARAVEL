@@ -84,6 +84,7 @@ class StockRelocationController extends Controller
                 ->update([
                     'location_id' => $destination->id,
                     'location_text' => $destination->code,
+                    'unlocated_warehouse_id' => null,
                     'updated_at' => now(),
                 ]);
 
@@ -315,7 +316,7 @@ class StockRelocationController extends Controller
     private function relocatableStock(int $clientId, int $itemId): Builder
     {
         $query = StockPallet::query()
-            ->with(['item', 'client', 'location.warehouse'])
+            ->with(['item', 'client', 'location.warehouse', 'unlocatedWarehouse'])
             ->where('client_id', $clientId)
             ->where('item_id', $itemId);
 

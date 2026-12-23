@@ -65,13 +65,14 @@
                         <p>La mercancía quedará sin hueco dentro de esta nave. El plano y el historial de ubicaciones se conservarán.</p>
                         <label for="wd-reset-mode">Después de retirar las ubicaciones actuales</label>
                         <select id="wd-reset-mode" name="mode">
-                            <option value="plan">Crearlas automáticamente desde el plano actual</option>
+                            <option value="plan">Crearlas desde el último borrador guardado</option>
                             <option value="later">Crearlas posteriormente</option>
                         </select>
                         <button type="button" id="wd-reset-preview" class="wd-button">Previsualizar reinicio</button>
                         <section id="wd-reset-result" aria-live="polite"></section>
                         <fieldset id="wd-reset-confirm" hidden disabled>
                             <legend>Confirmación del reinicio</legend>
+                            <p>La previsualización indica qué catálogo generará el borrador. Al confirmar se guardará un respaldo cifrado de esta nave.</p>
                             <label>Escribe el código de la nave, <strong>{{ $warehouse->code }}</strong>
                                 <input name="confirmation" type="text" required autocomplete="off">
                             </label>
@@ -188,7 +189,8 @@
                             <label>Y (m)<input name="y" type="number" min="0" step="0.001" required></label>
                             <label>Anchura (m)<input name="width" type="number" min="0.001" step="0.001" required></label>
                             <label>Longitud (m)<input name="depth" type="number" min="0.001" step="0.001" required></label>
-                            <label>Altura (m)<input name="height" type="number" min="0" step="0.001" required></label>
+                            <label><span id="wd-element-height-label">Altura (m)</span><input name="height" type="number" min="0" max="100" step="0.001" required>
+                                <small id="wd-element-height-help" hidden>0 si aún no está medida.</small></label>
                             <label>Elevación (m)<input name="z" type="number" min="0" step="0.001" required></label>
                             <label>Calle<input name="aisle" maxlength="30"></label>
                             <label>Lateral<select name="side"><option value="I">Izquierdo</option><option value="D">Derecho</option><option value="C">Centro</option></select></label>

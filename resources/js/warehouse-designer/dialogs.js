@@ -85,6 +85,8 @@ export const aisleFields = `
     <label>Primera numeración<input name="first" type="number" min="1" max="9999" required></label>
     <label>Anchura (m)<input name="width" type="number" min="0.001" step="0.001" required></label>
     <label>Longitud (m)<input name="length" type="number" min="0.001" step="0.001" required></label>
+    <label hidden>Altura útil (m)<input name="height" type="number" min="0" max="100" step="0.001" disabled>
+        <small>0 si aún no está medida.</small></label>
     <label>Separación (m)<input name="gap" type="number" min="0" step="0.001" required></label>
     <label>Orientación<select name="orientation"><option value="longitudinal">Longitudinal</option><option value="transversal">Transversal</option></select></label>
     <label>Inicio X (m)<input name="x" type="number" min="0" step="0.001" required></label>

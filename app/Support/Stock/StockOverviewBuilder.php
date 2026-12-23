@@ -187,12 +187,7 @@ class StockOverviewBuilder
         ];
 
         $batches = $this->stockQuery($baseFilters, includeDeficits: false)
-            ->when($normalized['warehouse_id'] !== null, function (Builder $query) use ($normalized): void {
-                $query->whereHas(
-                    'location',
-                    fn (Builder $locationQuery) => $locationQuery->where('warehouse_id', $normalized['warehouse_id'])
-                );
-            })
+            ->when($normalized['warehouse_id'] !== null, fn (Builder $query) => $query->inWarehouse($normalized['warehouse_id']))
             ->when($hasLocationSubset, fn (Builder $query) => $query->whereIn('location_id', $scopeLocationIds->isEmpty() ? [-1] : $scopeLocationIds))
             ->when($normalized['item_state'] !== 'all', function (Builder $query) use ($normalized): void {
                 $query->whereHas(
@@ -282,7 +277,10 @@ class StockOverviewBuilder
             ->pluck('warehouse')
             ->filter()
             ->concat($canSeeLocations
-                ? Warehouse::query()->where('client_id', $client->id)->where('active', true)->get()
+                ? Warehouse::query()->where('active', true)->where(fn (Builder $query) => $query
+                    ->where('client_id', $client->id)
+                    ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $client->id)))
+                    ->get()
                 : collect())
             ->unique('id')
             ->sortBy(fn (Warehouse $warehouse): array => [
@@ -524,7 +522,7 @@ class StockOverviewBuilder
         $item = $pallet->item;
         $defaultLocation = $item?->defaultLocation;
         $fullLocationLabel = $pallet->fullLocationLabel() ?? 'Sin ubicacion';
-        $warehouse = $pallet->location?->warehouse;
+        $warehouse = $pallet->location?->warehouse ?? $pallet->unlocatedWarehouse;
         $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
             ->sum(fn (int $number): int => (int) $pallet->{'peak_'.$number});
 
@@ -676,11 +674,7 @@ class StockOverviewBuilder
             return trim((string) $locationCode);
         }
 
-        if ($pallet->unlocated_warehouse_id !== null && $pallet->relationLoaded('unlocatedWarehouse') && $pallet->unlocatedWarehouse) {
-            return $pallet->unlocatedWarehouse->name.' · Sin ubicación';
-        }
-
-        return trim((string) ($pallet->location_text ?? ''));
+        return $pallet->unlocatedWarehouseLabel() ?? trim((string) ($pallet->location_text ?? ''));
     }
 
     private function unitsPerPalletLabel(int $unitsPerPallet): string

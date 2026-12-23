@@ -6,6 +6,7 @@ export const stateColors = {
 const structureColors = { zone: '#263f51', aisle: '#467080', rack: '#647a8a', dock: '#447d80' };
 const elementColors = { 'floor-aisle': '#73a77d', 'rack-aisle': '#629bd8', traffic: '#d1b468', wall: '#bc9f95' };
 const gridSize = 2000;
+const floorStorage = new Set(['floor-aisle', 'floor']);
 
 export class WarehouseScene {
     constructor(canvas, onPick) {
@@ -219,7 +220,7 @@ export class WarehouseScene {
             if (this.mode === '3d' && feature.type === 'rack' && feature.height > 0) {
                 this.frame(feature, shelves.get(feature.object), highlight);
             }
-            if (this.mode === '3d' && feature.element === 'wall' && feature.height > 0) {
+            if (this.mode === '3d' && (feature.element === 'wall' || floorStorage.has(feature.element)) && feature.height > 0) {
                 const top = this.rectangle(feature, z + feature.height);
                 const base = this.rectangle(feature, z);
                 this.polygon(top, color, highlight);
@@ -232,12 +233,15 @@ export class WarehouseScene {
 
     drawStructureLabels(geometry) {
         for (const feature of geometry.features) {
-            if (!feature.label || feature.type === 'slot' && feature.element !== 'floor') continue;
+            const storage = floorStorage.has(feature.element);
+            const name = storage ? feature.display_name || feature.name || feature.label : feature.label;
+            if (!name || (feature.type === 'slot' && !storage)) continue;
             const span = Math.max(feature.width, feature.depth) * this.scale;
             if (span < 37) continue;
-            const raised = ['rack', 'wall', 'floor'].includes(feature.element ?? feature.type);
+            const raised = storage || ['rack', 'wall'].includes(feature.element ?? feature.type);
             const z = this.mode === '3d' ? feature.z + (raised ? feature.height + 350 : 0) : 0;
-            const label = feature.element_code ? feature.element_code + ' · ' + feature.label : feature.label;
+            const code = storage && feature.location_id ? feature.code || feature.label : feature.element_code;
+            const label = code && code !== name ? code + ' · ' + name : name;
             this.label(label, [feature.x + feature.width / 2, feature.y + feature.depth / 2, z],
                 '#f0f7fc', Math.max(108, span * 0.84), 11, '#0f2233');
         }
@@ -268,7 +272,7 @@ export class WarehouseScene {
         const stroke = this.issues?.has(feature.object) ? '#ff8e88' : selected ? '#f5ffff' : '#102232';
         ctx.globalAlpha = paint.dim ? 0.22 : 1;
         const surface = this.rectangle(feature, this.mode === '3d' ? feature.z + feature.height : 0);
-        if (this.mode === '3d') {
+        if (this.mode === '3d' && feature.height > 0) {
             const base = this.rectangle(feature, feature.z);
             const faces = [0, 1, 2, 3].filter((i) => {
                 const from = this.point(surface[i]);
@@ -284,7 +288,7 @@ export class WarehouseScene {
         const top = this.polygon(surface, paint.color, stroke, selected ? 2 : 1);
         this.picks.push({ path: top, feature });
 
-        if (feature.width * this.scale > 23 && (!paint.dim || selected) && (!this.detailLabels || this.detailLabels(feature))) {
+        if (!(this.structure && floorStorage.has(feature.element)) && feature.width * this.scale > 23 && (!paint.dim || selected) && (!this.detailLabels || this.detailLabels(feature))) {
             this.label(paint.label, [feature.x + feature.width / 2, feature.y + feature.depth / 2, surface[0][2]],
                 '#12253a', feature.width * this.scale * 0.78, feature.width * this.scale > 60 ? 10 : 8);
         }

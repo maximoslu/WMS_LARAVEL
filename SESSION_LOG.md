@@ -8057,3 +8057,7 @@ Administración / TRABAJO. El relevo de implantación OM-020 acredita U00 sobre 
 ## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
 
 Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)
+
+### 23/12/2026 · TRABAJO · Corrección OM-020.2
+
+El reinicio toma el último borrador guardado, respeta códigos personalizados, genera las calles de almacenamiento en suelo y coteja el catálogo transaccionalmente. Inventario mantiene las partidas sin hueco en su nave. El procedimiento y el alcance están en [OM-020.2](docs/research/WMS_OM020_2_CORRECCION_REINICIO.md).

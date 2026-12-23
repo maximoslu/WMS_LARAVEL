@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\OperationalTaskScope;
@@ -16,6 +18,7 @@ use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
+use App\Services\Inventory\InventoryMovementService;
 use App\Services\WarehouseVisual\WarehouseLocationReset;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
@@ -163,6 +166,112 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertTrue($location->fresh()->active);
     }
 
+    public function test_latest_saved_plan_replaces_the_catalog_twice_and_keeps_stock_available_to_its_warehouse(): void
+    {
+        [$manager, $site, $old, $batch, $item] = $this->nave();
+        $this->actingAs($manager);
+        $other = Warehouse::factory()->create(['code' => 'N19', 'client_id' => $site->client_id]);
+        $otherLocation = Location::factory()->for($other)->create(['code' => 'N19-KEEP']);
+        $otherBatch = StockPallet::factory()->for($item)->create(['location_id' => $otherLocation->id, 'lot' => 'OTRA-NAVE']);
+        $otherBefore = $otherBatch->fresh()->getRawOriginal();
+        $unit = LogisticUnit::query()->create(['client_id' => $site->client_id, 'stock_pallet_id' => $batch->id,
+            'code' => 'LAB-001', 'status' => LogisticUnit::ACTIVE, 'kind' => 'pallet', 'contents' => ['pieces' => [['slot' => 0, 'units' => 80, 'serials' => []]]],
+            'operation_key' => 'lab-reset-unit', 'operation_fingerprint' => str_repeat('a', 64)]);
+        $unitBefore = $unit->fresh()->getRawOriginal();
+        $receipt = GoodsReceipt::factory()->create(['client_id' => $site->client_id, 'status' => GoodsReceipt::STATUS_CONFIRMED]);
+        $receiptLine = GoodsReceiptLine::factory()->create(['goods_receipt_id' => $receipt->id, 'location_id' => $old->id]);
+        StockPallet::query()->whereKey($batch->id)->update(['serial_tracked' => true]);
+        $batch->refresh();
+        $serialId = DB::table('stock_serials')->insertGetId(['item_id' => $item->id, 'stock_pallet_id' => $batch->id,
+            'goods_receipt_line_id' => $receiptLine->id, 'number' => 'SERIE-LAB', 'number_key' => hash('sha256', 'SERIE-LAB')]);
+        $serialBefore = DB::table('stock_serials')->find($serialId);
+        $movement = app(InventoryMovementService::class);
+        $opening = $movement->record($movement->snapshot(null), $movement->snapshot($batch), InventoryMovement::OPENING_BALANCE,
+            'lab-reset-opening', 'lab-reset');
+        $openingBefore = $opening->fresh()->getRawOriginal();
+
+        $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 0])->assertConflict();
+        $document = $this->savePlan($site);
+        $oldInactive = Location::factory()->for($site)->create(['code' => 'NO-RECREAR', 'active' => false]);
+        $earlier = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])->assertOk()->json();
+        $document['objects'][0]['label'] = 'Zona temporal';
+        $document['objects'][0]['height'] = 0;
+        $document['objects'][0]['code'] = 'N23-ESPERA';
+        $document['objects'][] = ['id' => 'c1', 'type' => 'floor-aisle', 'label' => 'Calle norte', 'x' => 2500, 'y' => 1000,
+            'z' => 0, 'width' => 1000, 'depth' => 4500, 'height' => 2300, 'turn' => 0];
+        $document['objects'][] = ['id' => 'paso', 'type' => 'traffic', 'label' => 'Paso', 'x' => 4000, 'y' => 1000,
+            'z' => 0, 'width' => 1000, 'depth' => 4500, 'height' => 0, 'turn' => 0];
+        $document['overrides'] = [['key' => 'c1', 'code' => 'N23-CALLE-NORTE', 'name' => 'Suelo norte'],
+            ['key' => 'antiguo', 'code' => 'NO-RECREAR', 'name' => 'Histórico']];
+        $this->postJson($this->route('save', $site), ['document' => $document, 'version' => 1])->assertCreated();
+        $this->reset($site, $earlier['token'])->assertConflict();
+        $this->assertSame($old->id, $batch->fresh()->location_id);
+
+        $preview = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 2])
+            ->assertOk()->assertJsonPath('version', 2)->assertExactJsonStructure([
+                'warehouse' => ['id', 'name', 'code'], 'version', 'retire', 'create', 'stock', 'defaults', 'unlocated', 'blockers', 'token',
+            ])->json();
+        $this->assertSame(['N23-ESPERA', 'N23-CALLE-NORTE'], $preview['create']);
+        $first = $this->reset($site, $preview['token'], version: 2)->assertOk()->assertJsonPath('retired', 2)
+            ->assertJsonPath('created', 2)->assertJsonPath('unlocated', 1)->json();
+        $firstIds = $site->locations()->orderBy('id')->pluck('id')->all();
+        $this->assertTrue($oldInactive->fresh()->retired());
+        $this->assertTrue($old->fresh()->retired());
+        $this->assertSame('N23', $batch->fresh()->unlocatedWarehouse->code);
+        $this->get(route('stock.index', ['client_id' => $site->client_id]))->assertOk()->assertSee('Nave 23 · Sin ubicación');
+        $this->get(route('stock.inventory.index', ['client_id' => $site->client_id, 'warehouse_id' => $site->id]))
+            ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$batch->id]);
+        $this->get(route('stock.relocations.create', ['client_id' => $site->client_id, 'item_id' => $item->id, 'stock_pallet_id' => $batch->id]))
+            ->assertOk()->assertSee('Nave 23 · Sin ubicación')
+            ->assertViewHas('locations', fn ($locations) => $locations->where('warehouse_id', $site->id)->pluck('id')->sort()->values()->all() === $firstIds);
+        $this->getJson(route('warehouse-visual.map', $site->id))->assertOk()
+            ->assertJsonPath('geometry.features.0.height', 0)
+            ->assertJsonPath('geometry.features.1.display_name', 'Suelo norte')
+            ->assertJsonPath('geometry.features.1.height', 2300)
+            ->assertJsonPath('geometry.features.2.location_id', null);
+
+        $document = $this->getJson($this->route('state', $site))->assertJsonCount(2, 'document.links')
+            ->assertJsonCount(1, 'document.overrides')->json('document');
+        array_shift($document['objects']);
+        $this->postJson($this->route('save', $site), ['document' => $document, 'version' => 3])->assertCreated();
+        $next = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 4])
+            ->assertOk()->assertJsonPath('unlocated', 1)->assertJsonPath('stock', 0)->json();
+        $second = $this->reset($site, $next['token'], version: 4)->assertOk()->assertJsonPath('retired', 2)
+            ->assertJsonPath('created', 1)->assertJsonPath('unlocated', 0)->json();
+
+        $last = $site->locations()->sole();
+        $this->assertSame('N23-CALLE-NORTE', $last->code);
+        $this->assertNotContains($last->id, $firstIds);
+        $this->assertSame(2, Location::query()->whereIn('id', $firstIds)->where('active', false)->count());
+        $this->assertSame([$last->id], WarehousePlanRevision::currentPublished($site->id)->catalogLocationIds());
+        $this->assertSame(80, $batch->fresh()->quantity_units);
+        $this->assertSame($unitBefore, $unit->fresh()->getRawOriginal());
+        $this->assertSame($openingBefore, $opening->fresh()->getRawOriginal());
+        $this->assertEquals($serialBefore, DB::table('stock_serials')->find($serialId));
+        $this->assertEquals($otherBefore, $otherBatch->fresh()->getRawOriginal());
+        $this->assertTrue($otherLocation->fresh()->active);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->artisan('wms:locations:recover', ['reference' => $first['backup']])->assertFailed();
+        $this->artisan('wms:locations:recover', ['reference' => $second['backup'], '--apply' => true])->assertSuccessful();
+        $this->assertSame($firstIds, $site->locations()->orderBy('id')->pluck('id')->all());
+        $this->assertSame($site->id, $batch->fresh()->unlocated_warehouse_id);
+    }
+
+    public function test_duplicate_catalog_codes_in_the_saved_plan_are_rejected_without_writing(): void
+    {
+        [$manager, $site, $old, $batch] = $this->nave();
+        $this->actingAs($manager);
+        $document = $this->savePlan($site);
+        $document['objects'][] = array_replace($document['objects'][0], ['id' => 'other', 'x' => 3000]);
+        $document['overrides'] = [['key' => 'u1', 'code' => 'N23-DUP'], ['key' => 'other', 'code' => 'N23-DUP']];
+        $this->postJson($this->route('save', $site), ['document' => $document, 'version' => 1])->assertCreated();
+        $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 2])
+            ->assertUnprocessable()->assertJsonPath('errors.mode.0', 'Corrige los códigos repetidos en el borrador: N23-DUP.');
+        $this->assertSame($old->id, $site->locations()->sole()->id);
+        $this->assertSame($old->id, $batch->fresh()->location_id);
+        $this->assertDatabaseCount('warehouse_plan_revisions', 2);
+    }
+
     private function nave(): array
     {
         $this->seed(RoleSeeder::class);
@@ -196,10 +305,10 @@ final class WarehouseLocationResetTest extends TestCase
         return route('warehouse-designer.'.$action, $warehouse->id);
     }
 
-    private function reset(Warehouse $site, string $token, string $mode = 'plan')
+    private function reset(Warehouse $site, string $token, string $mode = 'plan', int $version = 1)
     {
         return $this->postJson($this->route('reset', $site), [
-            'mode' => $mode, 'version' => 1, 'token' => $token,
+            'mode' => $mode, 'version' => $version, 'token' => $token,
             'confirmation' => $site->code, 'exclusive_window' => true,
         ]);
     }

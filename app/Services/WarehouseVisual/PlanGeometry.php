@@ -13,7 +13,7 @@ final class PlanGeometry
      * All dimensions and elevations are integer millimetres. Rectangles are axis aligned.
      * Decorative elements may overlap. Physical slots must have disjoint volumes.
      */
-    public function validate(array $geometry, array $locationIds): array
+    public function validate(array $geometry, array $locationIds, array $flatStorageIds = []): array
     {
         $data = Validator::make($geometry, [
             'width' => 'required|integer|min:1|max:1000000',
@@ -34,6 +34,7 @@ final class PlanGeometry
         ])->validate();
 
         $allowed = array_fill_keys($locationIds, true);
+        $flatStorage = array_fill_keys($flatStorageIds, true);
         $seen = [];
         $slots = [];
 
@@ -58,7 +59,7 @@ final class PlanGeometry
             }
 
             $id = $feature['location_id'];
-            if (! isset($allowed[$id]) || isset($seen[$id]) || $feature['height'] === 0) {
+            if (! isset($allowed[$id]) || isset($seen[$id]) || ($feature['height'] === 0 && ! isset($flatStorage[$id]))) {
                 $this->fail($index, 'Selecciona una ubicación única de la nave y una altura positiva.');
             }
 

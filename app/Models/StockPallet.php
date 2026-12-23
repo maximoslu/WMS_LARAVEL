@@ -290,7 +290,16 @@ class StockPallet extends Model
 
         $locationText = trim((string) $this->location_text);
 
-        return $locationText !== '' ? $locationText : null;
+        return $this->unlocatedWarehouseLabel() ?? ($locationText !== '' ? $locationText : null);
+    }
+
+    public function unlocatedWarehouseLabel(): ?string
+    {
+        $warehouse = $this->relationLoaded('unlocatedWarehouse') ? $this->getRelation('unlocatedWarehouse') : null;
+
+        return $this->location_id === null && $warehouse
+            && ($warehouse->client_id === null || (int) $warehouse->client_id === (int) $this->client_id)
+                ? $warehouse->name.' · Sin ubicación' : null;
     }
 
     public function pickingLocationLabel(): ?string

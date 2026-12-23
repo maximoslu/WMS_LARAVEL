@@ -818,3 +818,7 @@ OM-020 precede a la activación de PDA avanzada y picking guiado de OM-019. La c
 ## 22/12/2026 · OM-020.2 · Reinicio de ubicaciones
 
 Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0ce173010c03cd`. Superadministración dispone de previsualización, confirmación por nave y dos modos. Se conserva el historial, el plano, las partidas y su nave, con copia cifrada recuperable en ensayo. El primer reinicio real de Nave 23 corresponde a Dirección. Avance formal 29/79 y 29/91. [Procedimiento](../../docs/research/WMS_OM020_2_REINICIO_UBICACIONES.md)
+
+### 23/12/2026 · OM-020.2 · Reinicio desde borrador y altura útil
+
+[Continuidad de la corrección](../../docs/research/WMS_OM020_2_CORRECCION_REINICIO.md). La clasificación «Calle de suelo» genera una ubicación. El cero en la altura útil mantiene la huella plana. Inventario utiliza el ámbito de nave incluso si la partida queda sin hueco. Dirección conserva la ejecución real. Avance formal sin cambio.

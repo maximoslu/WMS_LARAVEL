@@ -15,6 +15,8 @@ final class DesignerGeometry
         'free' => 'Espacio libre', 'slot' => 'Ubicación individual',
     ];
 
+    private const FLOOR_STORAGE = ['floor-aisle', 'floor'];
+
     public const PATTERN = '{nave}-{calle}-{lado}-{rack}-{nivel}-{posicion}';
 
     private const SIZE = 'required|integer|min:1|max:1000000';
@@ -125,8 +127,8 @@ final class DesignerGeometry
             $turn = (int) $object['turn'];
             $rect = $this->rotate($box, $box, $turn);
             $rect += ['type' => match ($type) {
-                'slot', 'floor' => 'slot',
-                'floor-aisle', 'rack-aisle', 'traffic' => 'aisle',
+                'slot', 'floor-aisle', 'floor' => 'slot',
+                'rack-aisle', 'traffic' => 'aisle',
                 'rack', 'aisle', 'dock' => $type,
                 default => 'zone',
             }, 'label' => $object['label'], 'object' => $object['id'], 'element' => $type];
@@ -150,17 +152,21 @@ final class DesignerGeometry
 
         $wire = [];
         $slots = [];
+        $flatStorage = [];
         foreach ($features as $i => $f) {
             $v = array_intersect_key($f, array_flip(['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height']));
             if ($v['type'] === 'slot') {
                 $v['location_id'] = $i + 1;
                 $slots[] = $i + 1;
+                if (in_array($f['element'], self::FLOOR_STORAGE, true)) {
+                    $flatStorage[] = $i + 1;
+                }
             }
             $wire[] = $v;
         }
         $this->geometry->validate(array_intersect_key($spec, array_flip(['width', 'depth', 'height'])) + [
             'source' => 'Diseñador de nave', 'features' => $wire,
-        ], $slots);
+        ], $slots, $flatStorage);
 
         $this->checkStructure($features);
 
@@ -212,7 +218,7 @@ final class DesignerGeometry
     private function slot(array $spec, string $warehouseCode, array $object, string $key, string $level, string $position, ?string $standardCode, array $edits): array
     {
         $token = fn (string $value): string => trim(preg_replace('/[^A-Z0-9]+/', '-', strtoupper($value)), '-');
-        $aisle = $token(($object['aisle'] ?? '') ?: '00');
+        $aisle = $token(($object['aisle'] ?? '') ?: ($object['type'] === 'floor-aisle' ? ($standardCode ?? '00') : '00'));
         $rack = $token($object['label']);
         $customCode = $edits[$key]['code'] ?? ($object['id'] === $key ? ($object['code'] ?? null) : null);
         $code = $spec['pattern'] === DesignerCodes::STANDARD ? ($standardCode ?? '') : strtr($spec['pattern'], [

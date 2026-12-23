@@ -13,7 +13,9 @@ test('MAXIMO distingue ubicaciones, calles y paredes, y añade profundidad cuand
     numberElements(objects);
     const document = { pattern: 'MAXIMO', width: 15000, depth: 60000, height: 7000, models: [model], objects, links: [] };
     const plan = previewGeometry(document, 'N23-ENSAYO');
-    assert.deepEqual(plan.features.filter((f) => !f.key).map((f) => f.element_code), ['N23E1', 'N23C1', 'N23C2', 'N23C3', 'N23P1']);
+    assert.deepEqual(plan.features.filter((f) => !f.key).map((f) => f.element_code), ['N23E1', 'N23C2', 'N23C3', 'N23P1']);
+    const floorAisle = plan.features.find((f) => f.key === 'suelo');
+    assert.deepEqual([floorAisle.code, floorAisle.type, floorAisle.height], ['N23C1', 'slot', 0]);
     assert.equal(plan.features[1].code, 'N23E1R1H1');
     assert.equal(plan.features[15].code, 'N23E1R3H5');
     document.models = [{ ...model, positions: 2 }];
@@ -58,6 +60,16 @@ test('15 calles en profundidad y tres racks generan 45 posiciones estables', () 
     assert.equal(slots[0].location_id, 7);
     assert.deepEqual(previewGeometry(JSON.parse(JSON.stringify(document)), 'N23'), plan);
     assert.equal(slots.at(-1).z, 2800);
+});
+
+test('generar calles conserva la altura medida y permite dejarla pendiente', () => {
+    const input = { count: 1, width: 1200, length: 6000, height: 2300, gap: 0,
+        x: 0, y: 0, first: 1, orientation: 'longitudinal', direction: 'both', sides: 'none', racks: 1 };
+    const [floor] = generateAisles({ ...input, type: 'floor-aisle' }, null, () => 'suelo');
+    const [traffic] = generateAisles({ ...input, type: 'traffic' }, null, () => 'paso');
+    assert.equal(floor.height, 2300);
+    assert.equal(traffic.height, 0);
+    assert.equal(makeObject('floor', 'Zona', 0, 0, null, 'zona').height, 0);
 });
 
 test('la rotación de un rack rota juntas la planta y sus posiciones', () => {

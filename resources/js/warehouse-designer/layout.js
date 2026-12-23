@@ -5,6 +5,7 @@ export const uid = () => crypto.randomUUID();
 const pad = (value) => String(value).padStart(2, '0');
 const codePiece = (text) => String(text).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const MAXIMO = 'MAXIMO';
+export const floorStorage = new Set(['floor-aisle', 'floor']);
 export const warehousePrefix = (code) => {
     const match = String(code).trim().match(/^(?:NAVE[ -]*|N)?0*([1-9][0-9]{0,5})(?:$|[- ])/i);
     return match ? 'N' + match[1] : '';
@@ -35,7 +36,7 @@ export function numberElements(objects) {
 
 export const dims = {
     aisle: [1800, 10000, 0], 'floor-aisle': [1800, 10000, 0], 'rack-aisle': [1800, 10000, 0],
-    rack: [3000, 1000, 3500], floor: [3000, 2400, 1200], wall: [3000, 200, 3000],
+    rack: [3000, 1000, 3500], floor: [3000, 2400, 0], wall: [3000, 200, 3000],
     receipt: [3600, 3000, 0], dispatch: [3600, 3000, 0], dock: [2700, 1500, 0],
     obstacle: [500, 500, 3000], traffic: [1600, 5000, 0], quarantine: [2400, 2000, 0],
     free: [3000, 3000, 0], slot: [1100, 1200, 1500],
@@ -75,11 +76,11 @@ export function previewGeometry(document, warehouseCode) {
         const elementCode = object.code || (prefix && families[object.type] && object.number ? prefix + families[object.type] + object.number : '');
         const box = { ...rect(object), z: object.z, height: object.height, label: object.label,
             object: object.id, element: object.type, element_code: elementCode };
-        if (['floor', 'slot'].includes(object.type)) {
+        if (floorStorage.has(object.type) || object.type === 'slot') {
             features.push({ ...box, ...slotData(document, object, object.id, '01', '01', warehouseCode, links, elementCode, overrides), element: object.type });
             continue;
         }
-        const type = ['floor-aisle', 'rack-aisle', 'traffic'].includes(object.type) ? 'aisle' : object.type;
+        const type = ['rack-aisle', 'traffic'].includes(object.type) ? 'aisle' : object.type;
         features.push({ ...box, type: ['aisle', 'rack', 'dock'].includes(type) ? type : 'zone' });
         const model = object.type === 'rack' && models.get(object.model);
         if (!model || features.length + model.bays * model.positions * model.levels.length > 2500) continue;
@@ -115,7 +116,8 @@ export function makeObject(type, label, x, y, model = null, id = uid()) {
 }
 
 export function generateAisles(options, model = null, nextId = uid) {
-    const { count, width, length, gap, x, y, first, orientation, direction, sides, racks } = options;
+    const { count, width, length, gap, x, y, first, orientation, direction, sides, racks, height = 0 } = options;
+    if (!Number.isSafeInteger(height) || height < 0 || height > 100000) throw new Error('Revisa la altura útil.');
     if (![count, width, length, gap, x, y, first, racks].every(Number.isSafeInteger) || count < 1 || count > 100
         || racks < 1 || racks > 80 || count * racks * 2 > 900 || width < 1 || length < 1 || gap < 0 || first < 1) {
         throw new Error('Revisa la cantidad, el inicio y las medidas de las calles.');
@@ -133,7 +135,8 @@ export function generateAisles(options, model = null, nextId = uid) {
         const type = options.type || 'aisle';
         const labels = { 'floor-aisle': 'Calle de suelo', 'rack-aisle': 'Calle de estanterías', traffic: 'Pasillo', aisle: 'Calle' };
         result.push({ ...makeObject(type, labels[type] + ' ' + num, left, top, null, nextId()),
-            width: longitudinal ? width : length, depth: longitudinal ? length : width, aisle: num, direction });
+            width: longitudinal ? width : length, depth: longitudinal ? length : width,
+            height: floorStorage.has(type) ? height : 0, aisle: num, direction });
         if (!useModel) continue;
         const rackSides = sides === 'both' ? ['I', 'D'] : [sides === 'left' ? 'I' : 'D'];
         for (const side of rackSides) {

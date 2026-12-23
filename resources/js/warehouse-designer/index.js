@@ -1,6 +1,6 @@
 import '../../css/warehouse-designer.css';
 import { WarehouseScene, stateColors } from '../warehouse-visual/scene.js';
-import { applyScale, arrange, generateAisles, m, makeObject, MAXIMO, metric, mm, numberElements, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
+import { applyScale, arrange, floorStorage, generateAisles, m, makeObject, MAXIMO, metric, mm, numberElements, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
 import { matchLocationPairs, putOverride } from './catalog.js';
 import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
 import { PlanCanvas } from './plan.js';
@@ -149,6 +149,8 @@ function mount(root) {
             const type = element.elements.namedItem('type');
             type.disabled = !['aisle', 'floor-aisle', 'rack-aisle', 'traffic'].includes(chosen.type);
             byId('element-type').hidden = type.disabled;
+            byId('element-height-label').textContent = floorStorage.has(chosen.type) ? 'Altura útil (m)' : 'Altura (m)';
+            byId('element-height-help').hidden = !floorStorage.has(chosen.type);
             assignValues(element, { ...chosen, code: chosen.code ?? '', x: m(chosen.x), y: m(chosen.y), z: m(chosen.z),
                 width: m(chosen.width), depth: m(chosen.depth), height: m(chosen.height) });
         }
@@ -487,16 +489,22 @@ function mount(root) {
             const o = Object.fromEntries(inputs);
             const model = state.document.models.find(({ id }) => id === o.model);
             const aisles = generateAisles({ ...o, count: Number(o.count), first: Number(o.first), racks: Number(o.racks),
-                width: mm(o.width), length: mm(o.length), gap: mm(o.gap), x: mm(o.x), y: mm(o.y) }, model);
+                width: mm(o.width), length: mm(o.length), height: mm(o.height), gap: mm(o.gap), x: mm(o.x), y: mm(o.y) }, model);
             const doc = state.document;
             if (aisles.some((element) => {
-                const r = rect(element); return r.x < 0 || r.y < 0 || r.x + r.width > doc.width || r.y + r.depth > doc.depth;
-            })) throw new Error('El grupo se sale de la planta. Ajusta el inicio, la orientación o la separación.');
+                const r = rect(element); return r.x < 0 || r.y < 0 || r.x + r.width > doc.width || r.y + r.depth > doc.depth
+                    || element.z + element.height > doc.height;
+            })) throw new Error('El grupo se sale de la nave. Revisa el inicio, las medidas y la separación.');
             change((draft) => draft.objects.push(...aisles));
             status(o.count + ' calles o pasillos añadidos al plano.');
         }, aisleFields);
-        assignValues(form, { count: 15, first: 1, width: 0.6, length: 10, gap: 0.3, x: 0.5, y: 1, racks: 1 });
+        assignValues(form, { count: 15, first: 1, width: 0.6, length: 10, gap: 0.3, height: 0, x: 0.5, y: 1, racks: 1 });
         options(form.elements.namedItem('model'), state.document.models.map((m) => [m.id, m.name]), 'Seleccionar modelo');
+        const type = form.elements.namedItem('type');
+        const height = form.elements.namedItem('height');
+        const toggleHeight = () => { height.disabled = height.parentElement.hidden = !floorStorage.has(type.value); };
+        type.addEventListener('change', toggleHeight);
+        toggleHeight();
     }
 
     function bulkRacks() {
@@ -758,7 +766,7 @@ function mount(root) {
         const previousLabel = obj.label;
         change((doc) => {
             Object.assign(obj, input);
-            if (previousLabel !== obj.label && ['slot', 'floor'].includes(obj.type)) {
+            if (previousLabel !== obj.label && (obj.type === 'slot' || floorStorage.has(obj.type))) {
                 const override = (doc.overrides || []).find((entry) => entry.key === obj.id);
                 putOverride(doc, obj.id, { code: override?.code, name: obj.label });
             }

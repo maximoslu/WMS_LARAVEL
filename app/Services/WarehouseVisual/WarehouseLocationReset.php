@@ -45,6 +45,7 @@ final class WarehouseLocationReset
 
             return [
                 'warehouse' => $site->only(['id', 'name', 'code']),
+                'version' => $version,
                 'retire' => $plan['locations']->pluck('code')->values(),
                 'create' => array_column($plan['new'], 'code'),
                 'stock' => $plan['stock']->count(),
@@ -67,10 +68,11 @@ final class WarehouseLocationReset
             $plan = $this->plan($site, $mode, $version);
             abort_unless($confirmation === $site->code, 422, 'El código de confirmación no coincide con esta nave.');
             try {
-                [$expires, $digest] = explode(':', Crypt::decryptString($token), 2);
+                $payload = Crypt::decryptString($token);
             } catch (DecryptException) {
                 abort(409, 'La previsualización no es válida. Vuelve a revisar.');
             }
+            [$expires, $digest] = array_pad(explode(':', $payload, 2), 2, '');
             abort_unless(now()->timestamp <= (int) $expires && hash_equals($this->digest($user, $site, $mode, $plan), $digest),
                 409, 'La previsualización caducó o el plano, el catálogo o las operaciones cambiaron. Vuelve a revisar.');
             abort_if($plan['blockers'] !== [], 422, 'Resuelve las operaciones pendientes antes de reiniciar.');
@@ -113,6 +115,12 @@ final class WarehouseLocationReset
                 $location = $site->locations()->create($attributes + ['active' => true]);
                 $links[$entry['key']] = $location->id;
             }
+            $expected = collect($plan['new'])->mapWithKeys(fn (array $entry) => [$entry['code'] => $links[$entry['key']]])->sortKeys()->all();
+            $actual = $site->locations()->orderBy('id')->lockForUpdate()->get(['id', 'code', 'active']);
+            abort_unless($actual->every(fn (Location $location) => $location->active)
+                && $actual->count() === count($expected) && $actual->pluck('id', 'code')->sortKeys()->all() === $expected,
+                409, 'El catálogo no coincide con la previsualización. El reinicio se ha revertido.');
+
             $spec['links'] = collect($links)->map(fn (int $id, string $key) => ['key' => $key, 'location_id' => $id])->values()->all();
             $published = $plan['geometry'];
             $published['features'] = WarehouseDesigner::catalogFeatures($published['features'], $links);
@@ -132,28 +140,26 @@ final class WarehouseLocationReset
     {
         $current = $this->designer->open($site, null);
         abort_unless($current['latest'] === $version, 409, 'Abre el borrador vigente y repite la revisión.');
+        abort_if($mode === self::FROM_PLAN && $version === 0, 409, 'Guarda el plano como borrador antes de reiniciar desde él.');
         $document = $current['document'];
         $document['pattern'] = DesignerCodes::STANDARD;
         $document['links'] = [];
-        foreach ($document['objects'] as &$object) {
-            if (DesignerCodes::family($object['type']) !== '') {
-                unset($object['code']);
-            }
-        }
-        unset($object);
-        $document['overrides'] = array_values(array_filter(array_map(
-            fn (array $override) => ['key' => $override['key'], 'code' => null, 'name' => $override['name'] ?? null],
-            $document['overrides'] ?? [],
-        ), fn (array $override) => filled($override['name'])));
 
         $document = $this->geometry->validate($document);
         $geometry = $this->geometry->project($document, $site->code);
         $new = $mode === self::FROM_PLAN
             ? array_values(array_filter($geometry['features'], fn (array $feature) => $feature['type'] === 'slot'))
             : [];
+        $slots = collect($geometry['features'])->where('type', 'slot')->keyBy('key');
+        $document['overrides'] = array_values(array_filter($document['overrides'] ?? [], fn (array $entry) => $slots->has($entry['key'])));
         $codes = array_column($new, 'code');
-        if ($mode === self::FROM_PLAN && ($codes === [] || count($codes) !== count(array_unique($codes)))) {
-            throw ValidationException::withMessages(['mode' => 'El plano debe contener posiciones MAXIMO con códigos únicos.']);
+        if ($mode === self::FROM_PLAN) {
+            $duplicates = array_keys(array_filter(array_count_values($codes), fn (int $count) => $count > 1));
+            if ($codes === [] || $duplicates !== []) {
+                throw ValidationException::withMessages(['mode' => $codes === []
+                    ? 'El borrador no contiene ubicaciones logísticas.'
+                    : 'Corrige los códigos repetidos en el borrador: '.implode(', ', array_slice($duplicates, 0, 10)).'.']);
+            }
         }
 
         $locations = $site->locations()->orderBy('id')->lockForUpdate()->get(['id', 'code', 'active', 'catalog_version']);
@@ -219,6 +225,9 @@ final class WarehouseLocationReset
 
     private function digest(User $actor, Warehouse $site, string $mode, array $plan): string
     {
+        $source = Arr::only($plan['previous'], ['document', 'version']);
+        $plan['previous'] = $source;
+
         return hash('sha256', json_encode([$actor->id, $site->id, $site->code, $mode, $plan], JSON_THROW_ON_ERROR));
     }
 

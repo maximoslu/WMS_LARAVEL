@@ -31,10 +31,13 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
     }
 
     function show(data) {
+        const source = document.createElement('p');
+        source.textContent = data.version > 0 ? 'Borrador guardado v' + data.version + ' · ' + data.warehouse.name
+            : 'Plano conservado · ' + data.warehouse.name;
         const amounts = document.createElement('p');
         amounts.textContent = 'Partidas que perderán el hueco (' + data.stock + ') · Ya sin hueco (' + data.unlocated
             + ') · Ubicaciones por defecto que se limpiarán (' + data.defaults + ').';
-        result.append(amounts, previewList('Ubicaciones que se retirarán', data.retire), previewList('Ubicaciones nuevas', data.create));
+        result.append(source, amounts, previewList('Ubicaciones que se retirarán', data.retire), previewList('Ubicaciones nuevas', data.create));
         const blockers = Object.entries(data.blockers);
         if (!blockers.length) {
             confirmation.hidden = confirmation.disabled = apply.hidden = apply.disabled = false;
@@ -68,6 +71,7 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
         busy = mode.disabled = review.disabled = true;
         try {
             const version = savedVersion();
+            if (mode.value === 'plan' && !version) throw new Error('Guarda el plano como borrador antes de reiniciar desde él.');
             const data = await api(button.dataset.preview, { mode: mode.value, version });
             preview = { mode: mode.value, version, token: data.token };
             show(data);

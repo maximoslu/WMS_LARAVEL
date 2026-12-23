@@ -164,7 +164,7 @@ final class WarehouseDesignerTest extends TestCase
             ->assertJsonPath('catalog_changes.0.before.code', 'LEGADO-01')
             ->assertJsonPath('catalog_changes.0.after.code', 'N23E1R1H1')
             ->assertJsonPath('catalog_changes.0.occupied', true)
-            ->assertJsonCount(44, 'new')->assertJsonCount(0, 'conflicts')->json();
+            ->assertJsonCount(45, 'new')->assertJsonCount(0, 'conflicts')->json();
         $this->assertSame('LEGADO-01', $existing->fresh()->code);
         $publish = ['version' => 1, 'token' => $review['token'], 'confirmed' => true];
         $this->postJson($this->route('publish', $site), $publish)->assertUnprocessable();
@@ -172,7 +172,7 @@ final class WarehouseDesignerTest extends TestCase
         $this->postJson($this->route('publish', $site), $publish + ['catalog_confirmed' => true])->assertConflict();
         $review = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()->json();
         $this->postJson($this->route('publish', $site), array_replace($publish, ['token' => $review['token'], 'catalog_confirmed' => true]))
-            ->assertOk()->assertJsonPath('updated', 1)->assertJsonPath('created', 44);
+            ->assertOk()->assertJsonPath('updated', 1)->assertJsonPath('created', 45);
         $this->assertSame('N23E1R1H1', $existing->fresh()->code);
         $this->assertSame('Estantería 1 · Nivel bajo', $existing->fresh()->name);
         $this->assertSame($before, $this->stockState());
@@ -184,7 +184,7 @@ final class WarehouseDesignerTest extends TestCase
             app(LocationPurgeService::class)->apply($site);
             $this->fail('Una purga no puede afectar a las ubicaciones del plano operativo.');
         } catch (ValidationException) {
-            $this->assertDatabaseCount('locations', 45);
+            $this->assertDatabaseCount('locations', 46);
         }
     }
 

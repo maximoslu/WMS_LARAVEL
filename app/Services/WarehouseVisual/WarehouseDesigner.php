@@ -108,6 +108,9 @@ final class WarehouseDesigner
     {
         return array_map(function (array $feature) use ($links): array {
             $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height', 'element', 'element_code', 'object', 'level']);
+            if (in_array($feature['element'] ?? null, ['floor-aisle', 'floor'], true)) {
+                $data['display_name'] = $feature['name'];
+            }
             $data['location_id'] = $links[$feature['key'] ?? ''] ?? null;
             if ($data['location_id'] !== null) {
                 $data['label'] = $feature['code'];
@@ -266,7 +269,7 @@ final class WarehouseDesigner
                 'zone' => 'free', default => $f['type'],
             };
             $objects[] = Arr::only($f, ['x', 'y', 'z', 'width', 'depth', 'height']) + [
-                'id' => $id, 'type' => $type, 'label' => $f['label'] ?: (DesignerGeometry::TYPES[$type] ?? 'Calle'), 'turn' => 0,
+                'id' => $id, 'type' => $type, 'label' => $f['display_name'] ?? ($f['label'] ?: (DesignerGeometry::TYPES[$type] ?? 'Calle')), 'turn' => 0,
             ];
             if (isset($f['location_id'])) {
                 $links[] = ['key' => $id, 'location_id' => $f['location_id']];

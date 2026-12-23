@@ -3,6 +3,30 @@ import { readFile } from 'node:fs/promises';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { WarehouseScene } from '../../../resources/js/warehouse-visual/scene.js';
+
+test('la calle y la zona de suelo dibujan su altura y mantienen el nombre publicado', () => {
+    const polygons = [];
+    const labels = [];
+    const scene = Object.assign(Object.create(WarehouseScene.prototype), {
+        mode: '3d', scale: 0.1, angle: Math.PI / 5, context: {}, picks: [], structure: true,
+        paint: () => ({ color: '#50cdb9', label: 'N23C1', dim: false }),
+        polygon: (points) => { polygons.push(points); },
+        label: (name, point) => { labels.push([name, point[2]]); },
+    });
+    const street = { type: 'slot', element: 'floor-aisle', location_id: 1, label: 'N23C1',
+        display_name: 'Suelo norte', width: 1000, depth: 2000, height: 2300, x: 0, y: 0, z: 0 };
+    const floor = { ...street, element: 'floor', label: 'N23U1', display_name: 'Zona espera', height: 0 };
+    scene.drawSlot(street);
+    assert.ok(polygons.some((points) => points.some((point) => point[2] === 2300)
+        && points.some((point) => point[2] === 0)));
+    polygons.length = 0;
+    scene.drawSlot(floor);
+    assert.equal(polygons.length, 1);
+    assert.ok(polygons[0].every((point) => point[2] === 0));
+    scene.drawStructureLabels({ features: [street, floor] });
+    assert.deepEqual(labels, [['N23C1 · Suelo norte', 2650], ['N23U1 · Zona espera', 350]]);
+});
 
 const moduleSource = await readFile(new URL('../../../resources/js/warehouse-visual/index.js', import.meta.url), 'utf8');
 // Exercise the real entry point without loading CSS or drawing a canvas in Node.
