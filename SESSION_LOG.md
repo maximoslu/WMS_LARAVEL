@@ -8061,3 +8061,5 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ### 23/12/2026 · TRABAJO · Corrección OM-020.2
 
 El reinicio toma el último borrador guardado, respeta códigos personalizados, genera las calles de almacenamiento en suelo y coteja el catálogo transaccionalmente. Inventario mantiene las partidas sin hueco en su nave. El procedimiento y el alcance están en [OM-020.2](docs/research/WMS_OM020_2_CORRECCION_REINICIO.md).
+
+La corrección de OM-020.2 quedó desplegada el 23/12/2026 en Forge 86585553, SHA `721ffe5260e1a8af35327855948e7ae8212db8bc`. Nave 23 previsualizada en v64 sin confirmar. [Acta de implantación](docs/research/WMS_OM020_2_CORRECCION_IMPLANTACION.md).

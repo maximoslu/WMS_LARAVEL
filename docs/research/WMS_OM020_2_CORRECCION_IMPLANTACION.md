@@ -1,0 +1,14 @@
+# OM-020.2 · Acta de implantación de la corrección
+
+23/12/2026, 13:33 Madrid · Administración / TRABAJO. [Alcance y procedimiento](WMS_OM020_2_CORRECCION_REINICIO.md).
+
+- Base anterior `691b738ab4e8bece1f0028b394945b3cce8e753f` y Forge 86476508. GitHub `main` y `codex/ubika-om020-2-correccion` coinciden en `721ffe5260e1a8af35327855948e7ae8212db8bc`.
+- [Forge 86585553](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86585553) muestra ese SHA como **Desplegado**. Registró 96 módulos, ninguna migración pendiente, activación y señal de reinicio de los workers. Salud y acceso HTTP 200 tras la activación.
+- La previsualización autenticada de Nave 23 usó el borrador guardado **v64**. Mostró 78 ubicaciones que retirar, 38 que crear y 53 partidas que se conservarían sin hueco dentro de la nave. El catálogo propuesto contiene 32 códigos de estantería MAXIMO y un código de calle de formato MAXIMO. Las cinco posiciones restantes usan otros códigos. Se cerró el cuadro sin confirmar. La verificación no aplicó el reinicio, cambios de stock, medidas ni activaciones.
+- Respaldo U00 del 21/12 cotejado con su evidencia de restauración. Se verificaron tamaño, huella y descifrado autenticado en custodia, con salida descartada. La reversión de software utiliza la release 86476508 con el mismo esquema. Para un reinicio futuro, la recuperación interna se probó sobre MySQL y SQLite. Rechaza referencias de una revisión superada.
+- Suite general Laravel con 1.426 casos ejercitados. 1.424 pasaron, uno se omitió por una condición heredada y una aserción del nuevo fixture comparaba un objeto recién creado con una fila persistida. Se corrigió el fixture y su fichero completo pasó **7 pruebas / 163 aserciones** en SQLite. El código de aplicación se mantuvo durante esa corrección. MySQL 8.4.13 propio **48 / 648**, JavaScript **57 / 57**, Pint y diff conformes.
+- Chrome con datos ficticios verificó 3D con altura medida y nombre para calle y zona, pasillo a nivel de suelo y dos códigos propuestos. Los ensayos consecutivos verificaron el catálogo exacto, lotes, partidas, matrículas, series, saldo, libro de movimientos, bloqueos de reservas, recuperación, la consulta por nave en Inventario y una nave de control intacta.
+
+El worktree de aplicación de TRABAJO está limpio y la candidata sincronizada. El checkout principal queda en `39d4212a` con seis cambios versionados y 3.865 entradas ajenas sin seguimiento. CASA no estuvo accesible. Laboratorios propios detenidos. Avance formal sin cambios.
+
+Antes de confirmar en Nave 23, Administración y Almacén deben cotejar los **38 destinos** previstos con el plano físico. Si falta una calle destinada a almacenamiento, marcarla como **Calle de suelo**, aplicar altura medida cuando esté disponible, guardar y previsualizar de nuevo. La ejecución queda reservada a Dirección en ventana exclusiva.
