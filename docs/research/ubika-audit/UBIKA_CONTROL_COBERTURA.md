@@ -1,5 +1,34 @@
 # UBIKA-AUDIT-02 · Control de cobertura
 
+## Indicadores del cierre del corte
+
+La unidad es la fila funcional con ID propio de la [matriz comparativa](UBIKA_MATRIZ_COMPARATIVA.md). Se conservaron las 40 filas previas y se añadieron 11. Las 51 están identificadas y documentadas al menos en la matriz. Los cuatro estados de prueba son excluyentes por fila. **Probada** supone al menos un caso ejecutado en el alcance acreditado, aunque queden variantes. **Pendiente** indica que sólo se observó el control o se leyó su contrato. **Bloqueada** exige un recurso de ensayo no demostrado aquí. **No aplicable al ensayo** excluye una conexión externa que no está autorizada. Los recuentos de configuraciones y excepciones se refieren a los elementos enumerados en cada celda y son independientes de las filas.
+
+| Módulo | Identificadas y documentadas | Probadas en un caso al menos | Pendientes de probar | Bloqueadas | No aplicables al ensayo | Configuraciones abiertas | Excepciones abiertas |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| AUD-01 | 6 | 2 | 3 | 1 | 0 | 2 · precedencia técnica, preferencias | 2 · navegación a distinta resolución, cronometraje comparable |
+| AUD-02 | 11 | 8 | 3 | 0 | 0 | 2 · reglas de conteo, medición por usos | 3 · ajuste aprobado, series sueltas, recomposición de palés |
+| AUD-03 | 6 | 6 | 0 | 0 | 0 | 3 · prioridad, zonas, puesto/plazos | 4 · lector/cámara, desconexión, respuesta perdida, carrera por una tarea |
+| AUD-04 | 6 | 5 | 1 | 0 | 0 | 2 · remontado y medidas validadas | 3 · abandono del asistente, ocupación histórica, rutas reales |
+| AUD-05 | 6 | 5 | 1 | 0 | 0 | 2 · delegación, roles/entitlements | 3 · PDF descargado, alta ASN portal, Excel en portal |
+| AUD-06 | 5 | 4 | 1 | 0 | 0 | 2 · calendario y corte, costes | 2 · comparativa de productividad, exportación conciliada |
+| AUD-07 | 5 | 4 | 0 | 1 | 0 | 2 · cursor estable, alcance de clave | 3 · webhook real, cambios durante paginación, puente de impresión |
+| AUD-08 | 6 | 4 | 1 | 0 | 1 | 2 · política de parciales y firma por modo | 4 · 7+3 completo, recogida, entrega física, destino distinto al reingreso |
+| **Total** | **51** | **38** | **10** | **2** | **1** | 17 líneas de configuración | 24 líneas de excepción |
+
+- **AUD-01.** Probadas 01.02, 01.04. Pendientes 01.01, 01.03, 01.05. Bloqueadas 01.06. No aplicables ninguna.
+- **AUD-02.** Probadas 02.01, 02.02, 02.03, 02.04, 02.05, 02.06, 02.08, 02.10. Pendientes 02.07, 02.09, 02.11. Bloqueadas ninguna. No aplicables ninguna.
+- **AUD-03.** Probadas 03.01, 03.02, 03.03, 03.04, 03.05, 03.06. Pendientes ninguna. Bloqueadas ninguna. No aplicables ninguna.
+- **AUD-04.** Probadas 04.01, 04.02, 04.03, 04.04, 04.05. Pendientes 04.06. Bloqueadas ninguna. No aplicables ninguna.
+- **AUD-05.** Probadas 05.01, 05.02, 05.03, 05.05, 05.06. Pendientes 05.04. Bloqueadas ninguna. No aplicables ninguna.
+- **AUD-06.** Probadas 06.02, 06.03, 06.04, 06.05. Pendientes 06.01. Bloqueadas ninguna. No aplicables ninguna.
+- **AUD-07.** Probadas 07.01, 07.02, 07.03, 07.05. Pendientes ninguna. Bloqueadas 07.04. No aplicables ninguna.
+- **AUD-08.** Probadas 08.01, 08.02, 08.04, 08.06. Pendientes 08.03. Bloqueadas ninguna. No aplicables 08.05.
+
+No hay un módulo con cobertura exhaustiva de todas sus variantes. Hay **37 entradas de evidencia** y 12 fichas de especificación por familias de flujo. Para la prioridad inmediata, B3 acredita preparación y recuperación parcial pero no dos viajes. C4 acredita el recorrido con fechas invertidas hasta expedición y reingreso para una sola configuración. No se repitieron Laravel/Vite ni se ejecutaron migraciones, por ser cambios documentales. No hubo cambios de aplicación, producción, main, credenciales ni paquetes. El plan mantiene **29/79 vigentes y 29/91 histórico**.
+
+**Próxima sesión.** Primero, resolver con las funciones ordinarias disponibles y el proveedor si B3 admite un primer viaje de siete sin comunicar una falta. No volver a recoger las siete unidades registradas. Segundo, en una nueva fixture propia, comparar FIFO, FEFO y LIFO manteniendo iguales ubicaciones, fechas contrapuestas y stock. Repetir adquisición sobre una única tarea con dos terminales y comprobante tras pérdida de respuesta. Después, validar XLSX del portal, recuento ciego, documentos descargados y las métricas de rendimiento en un MAXIMO aislado verificable.
+
 ## Control 1 · 24/12/2026, Madrid
 
 Dirección / Administración · TRABAJO. Rama documental `codex/ubika-audit-2026`, partida `9cd58c83a6c44bcfcbd2622baba521327ee3154f`. Worktree `C:/Users/jorge/.codex/worktrees/ubika-audit-2026/WMS_LARAVEL`, Git común de `C:/DEV/WMS_LARAVEL_PORTATIL`. GitHub main y Forge 86585553 Desplegado cotejados con `721ffe5260e1a8af35327855948e7ae8212db8bc`. Principal `39d4212`, 558 por detrás, seis cambios versionados y 3.865 archivos ajenos conservados. CASA no accesible. No se inició un WMS local.

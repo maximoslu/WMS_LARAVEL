@@ -8065,3 +8065,7 @@ El reinicio toma el último borrador guardado, respeta códigos personalizados, 
 ### 24/12/2026 · TRABAJO · UBIKA-AUDIT
 
 Auditoría documental aislada desde main 721ffe5, cotejado con Forge 86585553. Ocho bloques de investigación, cuatro portales, cinco accesos PDA, seis GET de API y tres recorridos ficticios medidos. A llegó a un manifiesto pendiente de firma, B dejó stock y remanente diferenciados en incidencia y C continuó con aviso FEFO. B3 y C4 tienen pasos de continuación definidos. No altera avance formal. Evidencias, matriz y paso de reanudación en [UBIKA-AUDIT](docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md).
+
+### 24/12/2026 · TRABAJO · UBIKA-AUDIT-02
+
+Misma rama documental aislada. B3 quedó en preparación con 7/10, sin dos viajes acreditados. C4 priorizó el vencimiento anterior, acreditó firma y salida con portal/API y reingresó la unidad al mismo lote. Se comprobó recuperación PDA, dos terminales, selección con cabecera de nave discordante, Excel atómico por pedido, cifras espurias en lector de correo y salto reproducible del cursor entre páginas con el mismo timestamp. 51 funcionalidades documentadas, 38 con caso probado, 10 pendientes, 2 bloqueadas y 1 fuera del ensayo. GitHub main 721ffe5 y Forge 86585553 cotejados. Sin cambios de aplicación, producción o avance formal. [Cobertura y reanudación](docs/research/ubika-audit/UBIKA_CONTROL_COBERTURA.md).

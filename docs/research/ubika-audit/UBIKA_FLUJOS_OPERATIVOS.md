@@ -20,7 +20,7 @@ En la tarea de carretillero, la PDA mostró **144 unidades / 6 palés**, capacid
 
 ### Salida con transporte propio
 
-En `AUD-A-20261224`, dos confirmaciones de una unidad en picking desde `N3-C17` dejaron dos movimientos SALIDA −1 y bajaron ENV-TAP38 de **1.104 a 1.102** antes de packing. La estación completó 2/2, primero mediante la opción sin etiqueta y después con el recuento de la unidad restante. Se formó un bulto con referencia de transporte propia de la demo. La zona de expedición lo mostró como **Expedido → MAN-0052, falta firma**, con un bulto. El detalle del pedido, tras recarga, seguía mostrando **Listo para enviar**. Las dos vistas se comprobaron por separado. Quedan por verificar la transición documental, la firma y el significado de la diferencia de estados. No se observó otro descuento atribuible al manifiesto.
+En `AUD-A-20261224`, dos confirmaciones de una unidad en picking desde `N3-C17` dejaron dos movimientos SALIDA −1 y bajaron ENV-TAP38 de **1.104 a 1.102** antes de packing. La estación completó 2/2, primero mediante la opción sin etiqueta y después con el recuento de la unidad restante. Se formó un bulto con referencia de transporte propia de la demo. La zona de expedición lo mostró como **Expedido → MAN-0052, falta firma**, con un bulto. El detalle del pedido, tras recarga, seguía mostrando **Listo para enviar**. Las dos vistas se comprobaron por separado. En la segunda fase una firma sintética llevó MAN-0052 a Firmado/en tránsito y el pedido a Enviado. La diferencia de estados separa en este caso la asignación del bulto al manifiesto y la salida comercial firmada. No se observó otro descuento atribuible al manifiesto.
 
 ## B · Cliente mixto · traslado, picking e incidencia acreditados
 
@@ -30,7 +30,7 @@ Separadamente, el rol picker de Nave 1 ofreció una primera línea de 160 unidad
 
 **B2, salida mixta.** Pedido propio `AUD-B-20261224`, Distribuciones Ejemplo, DIS-ACEI1, **85 unidades** como un palé y 10 unidades. Tras una confirmación la PDA dejó 1/85 y el libro registró SALIDA −1 en N1-E03-A1-H1, con físico **6.311 → 6.310** antes de packing. La toma rápida de las 84 restantes se rechazó porque se repartían entre ubicaciones. Se registró el faltante sólo en el pedido de prueba. Éste quedó en incidencia de picking, con reposición pendiente y sin etiqueta habilitada. El desenlace acredita el manejo observado de este faltante.
 
-**B3, punto de continuación.** Usar el caso B tras resolver su reposición o preparar otro pedido ficticio con un reparto legítimo en dos viajes. Anotar físico, reservado, preparado y disponible por partida y ubicación antes y después de cada tanda. Cotejar packing, carga, albaranes, saldo y cierre del remanente con el acta MAXIMO P0 (7 + 3).
+**B3, segunda fase.** `AUD02-B3-20261224`, 10 unidades. Tras el alta seguían 6.310 físicas. Picking desde N1-E03-A1-H1 dejó 7/10, siete registros y 6.303 físicas. Hubo 3 pendientes de recoger y 0 expedidas en el punto de parada. El portal mostró En preparación, 7/10, físico agregado 6.303, 6.186 disponibles y 117 reservadas del artículo. Esos dos últimos totales abarcan otros pedidos y no se atribuyen a B3. Recarga y liberación conservaron el avance. La acción visible para continuar con menos abría una incidencia de falta con recuento y se canceló. Quedan por acreditar dos viajes, documentos y cierre del remanente con el mismo pedido. MAXIMO acredita ese escenario en `PartialDispatchClosureWithDecaTest`: 700 y 300 unidades de salida, dos albaranes y DECA, primera tanda intacta.
 
 ## C · Cliente avanzado · lote, caducidad y excepción comprobados
 
@@ -40,7 +40,15 @@ En Informes → Retirada de lote, periodo 24/11–24/12 y lote ficticio L261120,
 
 **C3, aviso FEFO.** En `AUD-C-20261224`, la PDA propuso `L260925`, con caducidad anterior y origen `N2-E04-A3-H2`. Se escaneó el lote válido `L261218` del mismo artículo. La pantalla avisó que debía salir antes el prioritario y permitió continuar. Packing contó la unidad mediante emulación de lector por teclado y dejó el pedido listo. El libro registró SALIDA −1 desde `N2-E02-A2-H3`; físico de leche **9.120 → 9.119**. La última consulta fiable de expedición seguía en Listo. Quedan por confirmar su cierre y firma.
 
-**C4, punto de continuación.** Contraponer fecha de entrada y fecha de vencimiento de dos lotes ficticios y repetir el recorrido desde la sugerencia al manifiesto. Así se podrá distinguir FIFO de FEFO, documentar si la excepción depende del perfil y conciliar la trazabilidad tras expedir.
+**C4, segunda fase.** Artículo propio `AUD02-C4-LOTE`, dos lotes de dos unidades. ANT entró primero y vence el 18/06/2027. NUE entró después y vence antes, el 18/02/2027. Después de ubicar ANT en H2 y NUE en H3, la PDA propuso NUE. La técnica avanzada mostraba FIFO y lote/caducidad activado. El ensayo acredita una selección FEFO para este artículo y esta configuración. Queda por comprobar la precedencia bajo técnicas explícitas alternativas y si la excepción deja motivo auditado. La prueba de C3 con aviso no bloqueante no resuelve esa auditoría.
+
+| Fase C4 | Físico | ANT / NUE | Hecho registrado |
+| --- | ---: | --- | --- |
+| Recepciones A y B | 4 | 2 / 2 en playa | +2, +2, ambos albaranes Completado. |
+| Ubicar | 4 | 2 en H2 / 2 en H3 | Dos traslados sin delta. La estantería exigió informar unidades/palé. |
+| Picking, packing, firma | 3 | 2 / 1 | Salida −1 en picking. Un bulto C4, MAN-0053 firmado, pedido Enviado / SHIPPED. Sin segundo descuento. |
+| Reingreso tras inspeccionar | 4 | 2 / 2 | Una devolución del mismo pedido y lote, sin reembolso. |
+| Retener y liberar ANT | 4 | 2 / 2 | Bloqueo y liberación de dos unidades, delta cero. Disponible 1→3 con una reserva en el control de portal. |
 
 ## Criterios para MAXIMO en los tres casos
 

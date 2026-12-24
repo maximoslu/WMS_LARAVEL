@@ -2,6 +2,13 @@
 
 24/12/2026 · Dirección / Administración · TRABAJO. Corte de investigación del entorno de demostración, con una segunda ronda operativa delimitada. El proveedor comunicó acceso hasta el 23/03/2027.
 
+## UBIKA-AUDIT-02 · Resultados de la segunda fase
+
+- **Stock y expedición.** En B3 se acreditaron 7/10, siete descuentos antes de packing, recuperación tras recarga y devolución a cola. En el portal seguía En preparación con 7/10. Sigue pendiente el segundo viaje comercial. En C4 se ejecutó recepción, ubicación, selección por caducidad, packing, firma de ensayo, trazabilidad y devolución. La firma trasladó el estado comercial a Enviado, observado también en A.
+- **Reglas que conviene separar.** La técnica avanzada mostraba FIFO y exigía lote/caducidad, mientras la PDA propuso el lote recibido después que vencía antes. El ensayo acredita esa precedencia en el caso probado. La cola de Administración ofreció desde un terminal que mostraba Nave 1 un pedido cuyos hueco, nave comercial y preferencia de oficina eran Nave 2. La sesión con PIN de Nave 1 tomó B3.
+- **Importación y API.** El lector de correo llegó a usar el CP como cantidad, mientras el Excel excluyó entero un pedido si una de sus filas fallaba. En la API, dos pedidos del mismo manifiesto compartieron marca temporal. Avanzar el cursor sin drenar sus páginas dejó uno fuera en el ensayo.
+- **DEC-002.** Se publicaron tres controles recuperables en el mismo worktree. El [control de cobertura](UBIKA_CONTROL_COBERTURA.md) separa las funcionalidades probadas de las visitas y bloqueos. La [especificación consolidada](UBIKA_ESPECIFICACION_FUNCIONAL.md) expone contratos y [preguntas para el proveedor](UBIKA_ESPECIFICACION_FUNCIONAL.md#preguntas-para-el-proveedor).
+
 ## Decisión ejecutiva
 
 1. **Primero, saldo y tarea.** Antes de adaptar la experiencia PDA, comparar cuándo cambian saldo, reserva, preparado y expedición. En Ubika se midieron altas por cotejo de recepción y descuentos físicos por confirmación en picking, previos a packing y manifiesto. MAXIMO acredita contabilización al confirmar y conservación del físico al reservar o preparar. Mantener el libro y las reglas de MAXIMO. Estudiar una vista de saldo operativo con fases explícitas y una única acción «Siguiente tarea» con adquisición atómica. La prueba de cantidad negativa también fija un requisito de aceptación de alto valor.
@@ -47,4 +54,4 @@ Tres subagentes analizaron en paralelo fuentes y pruebas versionadas de MAXIMO, 
 - [Propuesta de evolución y encargos](UBIKA_BACKLOG_MEJORAS.md)
 - [Registro de evidencias y cambios sintéticos](UBIKA_EVIDENCIAS.md)
 
-**Continuidad desde CASA o TRABAJO.** Aplicar DEC-001/002/003, comprobar la rama documental remota y abrir un worktree allí. Empezar por B3 en los flujos operativos, con un pedido ficticio identificado y el stock basal de dos tandas. Para C4, contraponer las fechas de entrada y caducidad y cotejar una salida completa. Reutilizar la recepción y salida A y los tramos B/C ya medidos.
+**Continuidad desde CASA o TRABAJO.** Aplicar DEC-001/002/003, comprobar la rama documental remota y abrir un worktree allí. Para B3, comprobar con el proveedor si se puede cerrar una primera expedición sin declarar falta ni anular el pedido, y continuar el mismo ID con el remanente. No reescanee las siete unidades registradas. C4 ya tiene trazabilidad hasta firma y reingreso. La ampliación debe contrastar técnicas FIFO/FEFO/LIFO en un ámbito propio y probar el motivo de excepción. Usar [control y pendientes](UBIKA_CONTROL_COBERTURA.md).
