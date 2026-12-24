@@ -822,3 +822,7 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ### 23/12/2026 · OM-020.2 · Reinicio desde borrador y altura útil
 
 [Continuidad de la corrección](../../docs/research/WMS_OM020_2_CORRECCION_REINICIO.md). La clasificación «Calle de suelo» genera una ubicación. El cero en la altura útil mantiene la huella plana. Inventario utiliza el ámbito de nave incluso si la partida queda sin hueco. Dirección conserva la ejecución real. Avance formal sin cambio.
+
+### 24/12/2026 · UBIKA-AUDIT
+
+[Expediente maestro](../../docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md). Conservar contabilización, ámbitos e idempotencia MAXIMO, con prioridad para conciliación por fase, siguiente tarea y capacidad acreditada. El estudio no cierra tareas; continúan Factusol, Entradas desde cliente y hoja de ruta Monge. Rama documental separada de producción.

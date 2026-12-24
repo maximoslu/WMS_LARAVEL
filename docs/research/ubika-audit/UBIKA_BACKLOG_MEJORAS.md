@@ -1,0 +1,23 @@
+# UBIKA-AUDIT · Backlog y propuestas para Dirección
+
+La prioridad se refiere al próximo **encargo explícito**. No cambia el estado de ninguna de las 91 tareas.
+
+| Orden | Propuesta y enlace a matriz | Dependencias | Criterios de aceptación |
+| --- | --- | --- | --- |
+| P1.01 | Equivalencia de saldos y validación de cantidades (02.03, 02.04, 03.02). | Guion A/B/C, aceptación Almacén, libro y permisos existentes. | Mismo artículo y ámbito antes/después, saldo conciliado en cada fase, rechazo de negativos/exceso, sin doble descuento, sin saltarse la confirmación. Fixtures de dos naves y dos clientes. |
+| P1.02 | Acción «Siguiente tarea» con cola y recuperación (03.01–03.05). | Resolver perfiles permitidos, ámbito nominal, lector y dispositivos U15.4. | Una toma atómica entre dos terminales, una acción desde inicio, salida libera la cola, error retiene el contexto, reintento devuelve el mismo comprobante. Flujo a 320/390 sin desbordamiento en la acción principal. |
+| P1.03 | Retirada de lote con prueba de origen y salidas (02.06). | Libro, inventario de lotes, documentos vigentes y reversión. | Entradas y salidas del ámbito enlazadas, cantidades netas y saldo distinto del conjunto expedido. Exportación sobre los mismos filtros y sin destinatarios ajenos. |
+| P1.04 | Capacidad acreditada y advertencias en el plano (04.01–04.04). | Medidas, familias, estado de acreditación y conciliación de ocupación. | Una cifra en su unidad y fecha, altura desconocida sin capacidad inventada, no sugerir mezcla prohibida, detectar destino obsoleto y preservar diseño/catalogación de otras naves. |
+| P2.01 | Búsqueda, favoritos y aviso accionable por papel (01.01–01.04). | Benchmark 02, telemetría autorizada o banco común de tareas, mismas dimensiones y datos. | Visibilidad del corte, incidencias y cinco filas en 1366/1920, volver con filtros, acciones de teclado, preferencias individuales, cero accesos nuevos. |
+| P2.02 | Portal por fases y documentación (05.01–05.05). | Permisos clásicos, piloto por cliente, aceptación titular y equipo. | Llegar a pedido, stock o documento en dos acciones desde inicio, exportación y consulta con mismo scope, confirmación Excel auditable, sin romper las 62 rutas clásicas acreditadas. |
+| P2.03 | Indicadores de turno y salud de datos (06.01–06.02). | Fuentes de despacho, costes acreditados para lo económico y glosario de corte. | SLA y unidades/operario reproducibles desde la fuente, desglose por nave/cliente, evidencia de si incluye pausas, comparar CSV con reporte en el mismo cierre. |
+| P3.01 | Sincronización incremental e intercambio neutral (07.01–07.04). | Contrato estable, aplicaciones consumidoras autorizadas y permiso expreso de piloto. | Reproceso idempotente, límites por cliente, diferencias conciliadas, reintento sin duplicar, sin dependencia de agencia externa. |
+| Aplazada | Prefacturación y simulación reproducible (06.03). | Dirección define tarifa, unidad, corte, redondeo, exclusiones y enlace Factusol. | Reproducir conceptos desde operaciones verificadas, prueba de un palé·día adicional y reapertura sin duplicar. Factusol sigue emitiendo. |
+| Estratégica | Transporte propio/recogida y Monge (08.01–08.03). | Matriz de modos actual, decisiones de Monge 2027, integración 2028 y DECA. | Separar preparado, cargado, expedido y entregado, dos viajes por pedido sin tocar históricos, recuperación documentada. |
+| Fuera / sustituida | Usos avanzados de devolución y conectores de agencia (08.04–08.05). | Decisiones vigentes de Dirección. | Mantener Entradas desde cliente y el circuito documental. El resultado de la auditoría no reactiva esas tareas. |
+
+## Propuesta de actualización del maestro
+
+Añadir enlaces como evidencia comparativa a U01/U02 para navegación y hábitos, U03/U07 para saldo y trazabilidad, U04/U05/U06/U11 para tarea y progresión física, U05/U12/U13 para ocupación y límites, U08 para piloto, U10 para interoperabilidad y U15 para aceptación. Mantener el cómputo **29/79** y **29/91**. Mantener intactas las exclusiones U07.4–6/U08.3, U10.4, U06.5 y U09.1–6 conforme a su motivación en el maestro vigente.
+
+Propuesta de futuras líneas independientes: **Almacén** (P1.01–P1.03, un solo propietario del circuito físico); **Ingeniería de ubicaciones** (P1.04, exclusivo sobre diseñador); **Oficina/Portal** (P2.01–P2.02), **Dirección e integración** (P2.03 y P3.01, contratos comunes). Las dependencias compartidas de saldo, autenticación, riesgo y compatibilidad pasan revisión del maestro antes de integrar.

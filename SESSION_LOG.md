@@ -8061,3 +8061,7 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ### 23/12/2026 · TRABAJO · Corrección OM-020.2
 
 El reinicio toma el último borrador guardado, respeta códigos personalizados, genera las calles de almacenamiento en suelo y coteja el catálogo transaccionalmente. Inventario mantiene las partidas sin hueco en su nave. El procedimiento y el alcance están en [OM-020.2](docs/research/WMS_OM020_2_CORRECCION_REINICIO.md).
+
+### 24/12/2026 · TRABAJO · UBIKA-AUDIT
+
+Auditoría documental aislada desde main 721ffe5, cotejado con Forge 86585553. Ocho bloques de investigación, cuatro portales, cinco accesos PDA, seis GET de API y recepción/traslados ficticios documentados. No altera avance formal. Evidencias, matriz y paso de reanudación en [UBIKA-AUDIT](docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md).
