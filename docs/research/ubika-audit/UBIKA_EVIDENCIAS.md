@@ -18,12 +18,17 @@ Fecha del corte 24/12/2026, Madrid. Perfiles de la demo habilitados por el prove
 | E12 | API de cliente ficticio | `info`, dos lecturas de stock paginado, listados entrada/salida y SKU inexistente. | 5×200, 1×404. Dos páginas declaran total 494; entradas 8 y salidas 23. Ver análisis técnico para campos y límites. |
 | E13 | Administración | Abrir panel turno, importadores, flujos, informes, expedición, manifiestos, devoluciones, transportistas y visor. | Inventario de controles efectivamente abiertos y distinción entre estado visto y flujo verificado. |
 | E14 | Coordinación | Cotejo de Git, Forge y plan raíz. | main 721ffe5, Forge 86585553 Desplegado, 29/79 vigentes. Se consultó el estado, sin cambios de producción. |
+| E15 | Oficina, PDA Nave 3 y packing | `AUD-A-20261224`, recogida de 2 unidades, un bulto, transporte propio. | Dos SALIDA −1 en picking, físico 1.104→1.102. Zona Expedido y MAN-0052 pendiente de firma. Detalle del pedido aún Listo para enviar. |
+| E16 | Oficina y PDA Nave 1 | `AUD-B-20261224`, pedido mixto de 85 unidades, primera lectura y faltante simulado del resto. | Tras 1/85, físico 6.311→6.310. Toma rápida rechazada con stock en ubicaciones distintas. Pedido de prueba en incidencia, sin etiqueta ni salida por transporte. |
+| E17 | Oficina y PDA Nave 2 | `ENT-C-HOY`, probar lote y caducidad requeridos, completar recepción y ubicar un palé. | Ambas ausencias rechazadas con cero recibidas. Entradas +720/+320/+120. Traslado 120, con 600 en playa y físico constante. |
+| E18 | Oficina, PDA Nave 2 y packing | `AUD-C-20261224`, elegir lote válido de vencimiento posterior y contar en packing. | Aviso FEFO visible, continuó, una salida física de picking de 9.120 a 9.119 desde el lote alternativo. Última vista verificada Listo. |
 
 ## Cambios hechos en la demo
 
 1. Nave 3, albarán de Envases sin código de barras. Recepción +144/+216/+3.000 en playa, cerrada. Primera línea ubicada por traslado de 144. Las tareas de las otras líneas quedan en la cola normal.
 2. Nave 4, ubicación de MAT-CEM25. Primera toma liberada. Segunda toma completada, traslado de cinco unidades y saldo global intacto.
 3. Nave 1, se tomó y devolvió una tarea de picking sin confirmar recogidas. Se usaron selectores de ámbito y autenticaciones normales. El simulador volvió de 51 a 50, valor inicial del supuesto.
-4. Sin nuevos roles, credenciales, reglas, agencias, tarifas guardadas, devoluciones, facturas, operaciones API de escritura ni comunicaciones enviadas.
+4. Tres pedidos de auditoría identificados en E15, E16 y E18 y la recepción avanzada E17. A figura expedido en la zona y pendiente de firma. B quedó en incidencia y C listo. Los cambios se mantienen en el ámbito ficticio de la demo.
+5. Sin nuevos roles, credenciales, reglas, agencias, tarifas guardadas, devoluciones, facturas, operaciones API de escritura ni comunicaciones enviadas. La oficina quedó cerrada y el selector volvió a Nave 1.
 
 No se incluyeron nombres de usuarios, datos de negocio reales o material gráfico de tercero. Un enlace del proveedor que contiene acceso al terminal se trata como secreto y no se incorpora al expediente. El registro no reproduce paquetes, pantallas ni código propietario.

@@ -2,9 +2,9 @@
 
 Las cifras son ejemplos de la demo, en unidades. El stock visible de Catálogo se midió con la misma referencia antes y después. Los movimientos de traslado anotan una cantidad trasladada, que no debe sumarse como entrada neta.
 
-## A · Cliente sencillo · recepción y ubicación acreditadas
+## A · Cliente sencillo · desde recepción hasta expedición
 
-Albarán ficticio sin código de barras, Nave 3. Oficina → Recepción permitió ver previsto, recibido y pendiente. PDA → Nave 3 → Recepción → Siguiente tarea abrió el cotejo, con SKU o cantidad escrita y sugerencia de playa. El pedido de salida posterior queda pendiente de prueba para este caso.
+Albarán ficticio sin código de barras, Nave 3. Oficina → Recepción permitió ver previsto, recibido y pendiente. PDA → Nave 3 → Recepción → Siguiente tarea abrió el cotejo, con SKU o cantidad escrita y sugerencia de playa. La salida posterior se probó con un pedido propio de dos unidades.
 
 | Paso | ENV-TAP38 | ENV-FIL500 | ENV-ESQ100 | Evidencia |
 | --- | ---: | ---: | ---: | --- |
@@ -14,23 +14,33 @@ Albarán ficticio sin código de barras, Nave 3. Oficina → Recepción permiti�
 | Cerrar recepción | 1.104 | 2.916 | 63.000 | El terminal confirmó creación de tareas de ubicación. El libro ya contenía las entradas. |
 | Ubicar la primera línea | 1.104 | 2.916 | 63.000 | Traslado 144 de playa a calle sugerida, sin nuevo asiento de entrada. Las otras dos líneas quedan para ubicación. |
 
-El teatro de prueba de cantidades usa `-1` sólo como entrada operativa inválida. El resultado fue una unidad positiva, conservada en el libro como parte de las 144 previstas. El saldo quedó conciliado al completar 143 restantes. Este hallazgo corresponde a la demo. Su causa interna queda sin confirmar y no implica una incidencia en MAXIMO.
+El caso de prueba de cantidades usa `-1` sólo como entrada operativa inválida. El resultado fue una unidad positiva, conservada en el libro como parte de las 144 previstas. El saldo quedó conciliado al completar 143 restantes. Este hallazgo corresponde a la demo. Su causa interna queda sin confirmar y no implica una incidencia en MAXIMO.
 
 En la tarea de carretillero, la PDA mostró **144 unidades / 6 palés**, capacidad sugerida de 32 palés más y dos escaneos. El código erróneo de artículo fue rechazado. Tras aceptar el SKU, borrar el destino precargado y escribir un hueco inexistente rechazó el segundo escaneo. El destino correcto completó la tarea desde la entrada manual. Esto no acredita una cámara ni lector físico.
 
-## B · Cliente mixto · traslado acreditado y salida parcial pendiente
+### Salida con transporte propio
+
+En `AUD-A-20261224`, dos confirmaciones de una unidad en picking desde `N3-C17` dejaron dos movimientos SALIDA −1 y bajaron ENV-TAP38 de **1.104 a 1.102** antes de packing. La estación completó 2/2, primero mediante la opción sin etiqueta y después con el recuento de la unidad restante. Se formó un bulto con referencia de transporte propia de la demo. La zona de expedición lo mostró como **Expedido → MAN-0052, falta firma**, con un bulto. El detalle del pedido, tras recarga, seguía mostrando **Listo para enviar**. Las dos vistas se comprobaron por separado. Quedan por verificar la transición documental, la firma y el significado de la diferencia de estados. No se observó otro descuento atribuible al manifiesto.
+
+## B · Cliente mixto · traslado, picking e incidencia acreditados
 
 En Nave 4, la PDA asignó cinco unidades de MAT-CEM25 desde playa a N4-C01. La ficha de calles mostró para esa calle **10 de fondo × 2 alturas, 19/20 ocupadas**, un palé libre con esa referencia. En una primera pasada, al alternar sesión oficina/PDA en el mismo Chrome, la propia calle sugerida fue rechazada como inexistente. Se soltó la tarea y la oficina confirmó **5.413** unidades intactas. En una sesión PIN independiente, la misma tarea, EAN y destino se aceptaron. Libro: un traslado de cinco unidades y **5.413** antes y después. La relación causal entre sesiones, preferencia de nave y rechazo no quedó demostrada.
 
 Separadamente, el rol picker de Nave 1 ofreció una primera línea de 160 unidades/4 palés y un origen de código N3. El encabezado seguía en Nave 1. La tarea se devolvió a la cola mediante la salida confirmada y se dejó sin preparación física. Esto plantea un cotejo de relación nave de tarea, expedición y origen. Por sí solo no demuestra un error de ámbito ni prueba el pedido mixto anunciado en la guía.
 
-**B2, punto de continuación.** En oficina, filtrar Distribuciones Ejemplo y Nave 1, identificar un pedido de palé y cajas sueltas y registrar su referencia de auditoría. Anotar antes físico, reservado, preparado y disponible por línea y ubicación. Contrastar con la siguiente tarea en el PIN de Nave 1 antes de confirmar. Si el primer pedido de la cola es otro, soltarlo mediante el flujo normal. Hacer dos tandas y usar transporte propio de laboratorio, comprobar saldo y documentos por viaje, con packing, carga, salida y cierre separados. Comparar conservar el remanente con el acta MAXIMO P0 (7 + 3).
+**B2, salida mixta.** Pedido propio `AUD-B-20261224`, Distribuciones Ejemplo, DIS-ACEI1, **85 unidades** como un palé y 10 unidades. Tras una confirmación la PDA dejó 1/85 y el libro registró SALIDA −1 en N1-E03-A1-H1, con físico **6.311 → 6.310** antes de packing. La toma rápida de las 84 restantes se rechazó porque se repartían entre ubicaciones. Se registró el faltante sólo en el pedido de prueba. Éste quedó en incidencia de picking, con reposición pendiente y sin etiqueta habilitada. El desenlace acredita el manejo observado de este faltante.
 
-## C · Cliente avanzado · trazabilidad histórica acreditada
+**B3, punto de continuación.** Usar el caso B tras resolver su reposición o preparar otro pedido ficticio con un reparto legítimo en dos viajes. Anotar físico, reservado, preparado y disponible por partida y ubicación antes y después de cada tanda. Cotejar packing, carga, albaranes, saldo y cierre del remanente con el acta MAXIMO P0 (7 + 3).
+
+## C · Cliente avanzado · lote, caducidad y excepción comprobados
 
 En Informes → Retirada de lote, periodo 24/11–24/12 y lote ficticio L261120, el resultado enlazó un albarán de origen con cuatro referencias y mostró **20 pedidos / 400 unidades** de ALI-ARROZ1 expedidas, con fecha, pedido y destinatario en el ámbito de la demo. En ese informe, el arroz figuraba con 576 unidades de entrada. La resta 576−400 sólo describe el tramo mostrado. No equivale por sí sola a saldo físico actual. Caducidades del portal mostró filas con lote, ubicación, cantidad y vencimiento, ordenadas por fecha según su descripción.
 
-**C2, punto de continuación.** Seleccionar un artículo trazado y usar dos lotes nuevos y distinguibles. Registrar una entrada cuya fecha de recepción y vencimiento tengan órdenes opuestos. Configurar sólo dentro del ámbito autorizado del caso, conforme al perfil pactado. Comprobar qué lote propone la tarea, si hay una excepción con motivo y cómo se refleja en salida e informe. Distinguir FIFO (antigüedad de entrada) de FEFO (vencimiento). El informe estableció rastreo histórico, no una prueba causal de la selección FIFO/FEFO ni una expedición nueva.
+**C2, entrada trazada y ubicación.** En `ENT-C-HOY`, Nave 2, el cotejo de pasta rechazó primero lote vacío y después caducidad vacía, con cero unidades recibidas en ambos controles. Con datos completos se incorporaron +720 leche, +320 pasta y +120 cacao. Los saldos quedaron en **9.120 / 3.840 / 2.280**. La ubicación posterior movió un palé de leche de 120 unidades a `N2-E02-A2-H3`, dejó 600 en playa y mantuvo el físico total.
+
+**C3, aviso FEFO.** En `AUD-C-20261224`, la PDA propuso `L260925`, con caducidad anterior y origen `N2-E04-A3-H2`. Se escaneó el lote válido `L261218` del mismo artículo. La pantalla avisó que debía salir antes el prioritario y permitió continuar. Packing contó la unidad mediante emulación de lector por teclado y dejó el pedido listo. El libro registró SALIDA −1 desde `N2-E02-A2-H3`; físico de leche **9.120 → 9.119**. La última consulta fiable de expedición seguía en Listo. Quedan por confirmar su cierre y firma.
+
+**C4, punto de continuación.** Contraponer fecha de entrada y fecha de vencimiento de dos lotes ficticios y repetir el recorrido desde la sugerencia al manifiesto. Así se podrá distinguir FIFO de FEFO, documentar si la excepción depende del perfil y conciliar la trazabilidad tras expedir.
 
 ## Criterios para MAXIMO en los tres casos
 

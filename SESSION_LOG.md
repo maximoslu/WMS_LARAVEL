@@ -8064,4 +8064,4 @@ El reinicio toma el último borrador guardado, respeta códigos personalizados, 
 
 ### 24/12/2026 · TRABAJO · UBIKA-AUDIT
 
-Auditoría documental aislada desde main 721ffe5, cotejado con Forge 86585553. Ocho bloques de investigación, cuatro portales, cinco accesos PDA, seis GET de API y recepción/traslados ficticios documentados. No altera avance formal. Evidencias, matriz y paso de reanudación en [UBIKA-AUDIT](docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md).
+Auditoría documental aislada desde main 721ffe5, cotejado con Forge 86585553. Ocho bloques de investigación, cuatro portales, cinco accesos PDA, seis GET de API y tres recorridos ficticios medidos. A llegó a un manifiesto pendiente de firma, B dejó stock y remanente diferenciados en incidencia y C continuó con aviso FEFO. B3 y C4 tienen pasos de continuación definidos. No altera avance formal. Evidencias, matriz y paso de reanudación en [UBIKA-AUDIT](docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md).

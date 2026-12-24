@@ -825,4 +825,4 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 
 ### 24/12/2026 · UBIKA-AUDIT
 
-[Expediente maestro](../../docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md). Conservar contabilización, ámbitos e idempotencia MAXIMO, con prioridad para conciliación por fase, siguiente tarea y capacidad acreditada. El estudio no cierra tareas; continúan Factusol, Entradas desde cliente y hoja de ruta Monge. Rama documental separada de producción.
+[Expediente maestro](../../docs/research/ubika-audit/UBIKA_AUDITORIA_MAESTRO.md). Conservar contabilización, ámbitos e idempotencia MAXIMO, con prioridad para conciliación por fase, siguiente tarea y capacidad acreditada. La demo descontó físico durante picking y permitió continuar tras un aviso FEFO en el caso observado. Reanudar por B3 (dos tandas) y C4 (FIFO frente a FEFO). El estudio no cierra tareas. Continúan Factusol, Entradas desde cliente y hoja de ruta Monge. Rama documental separada de producción.
