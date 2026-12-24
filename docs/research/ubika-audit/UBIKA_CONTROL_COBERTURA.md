@@ -1,4 +1,12 @@
-# UBIKA-AUDIT-02 · Control de cobertura
+# UBIKA-AUDIT · Control de cobertura
+
+## Inicio AUD-03 · DEC-001 y DEC-002
+
+24/12/2026, Dirección / Administración, TRABAJO. Worktree aislado de C:/DEV/WMS_LARAVEL_PORTATIL, remoto maximoslu/WMS_LARAVEL. Rama local y remota codex/ubika-audit-2026 en e3987c2ff7a052177faab7a708a3ed667157c92a. Main remoto 721ffe5260e1a8af35327855948e7ae8212db8bc. El checkout principal queda en 39d4212, 558 por detrás, con sus seis cambios versionados y 3.865 entradas ajenas sin seguimiento. CASA no accesible. Forge se cotejará de nuevo antes del cierre. Los servicios locales en puertos compartidos carecen de acreditación de aislamiento para esta entrega y quedan fuera de uso.
+
+Reparto: CSS y control visual, Academia y formación, plan y preguntas, y coordinación con observaciones en la demo. Se mantienen los 38 ensayos previos sin repetir salvo para resolver una diferencia. B3 conserva 7/10, sin reescaneo, y no se cambiarán técnicas de clientes de ejemplo para contrastar C4.
+
+Reanudar por DEC-001 y DEC-002 sobre la rama de auditoría. Comprobar Forge, medir anchura CSS efectiva antes de acreditar cada viewport, leer ayudas y buscar evidencia sobre configuraciones pendientes. Registrar sólo descripciones y resultados agregados, sin publicar pantallas propietarias, credenciales ni datos de sesiones. DEC-003, producción y código funcional fuera de esta entrega.
 
 ## Indicadores del cierre del corte
 
