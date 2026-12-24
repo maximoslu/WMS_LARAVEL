@@ -8,7 +8,13 @@ Reparto: CSS y control visual, Academia y formación, plan y preguntas, y coordi
 
 Reanudar por DEC-001 y DEC-002 sobre la rama de auditoría. Comprobar Forge, medir anchura CSS efectiva antes de acreditar cada viewport, leer ayudas y buscar evidencia sobre configuraciones pendientes. Registrar sólo descripciones y resultados agregados, sin publicar pantallas propietarias, credenciales ni datos de sesiones. DEC-003, producción y código funcional fuera de esta entrega.
 
-## Indicadores del cierre del corte
+### Control visual inicial AUD-03
+
+Chrome de TRABAJO. Nueve viewports efectivos para Pedidos, ejes y filas en pantallas principales, y cuatro tamaños efectivos de PDA. Para Pedidos a 1366 la tabla empezó en Y 366 con 4 filas completas; a 390 empezó en Y 735 con 0 completas. PDA mostró acción Siguiente tarea visible entre 320 y 430. Ayuda autenticada buscable y contextual sin adquirir tarea. [Benchmark de usabilidad](UBIKA_BENCHMARK_USABILIDAD.md).
+
+Forge, lectura verificada en listado, despliegue 86585553 Desplegado sobre main 721ffe5. El acta OM020 acredita un MySQL sintético previo ya detenido. Durante este corte Docker Desktop no expuso motor Linux y no apareció una referencia verificable de base compatible que pueda remontarse sin migrar. Reutilizar código y resultados visuales históricos de MAXIMO, con fecha, SHA y fixture, sin probar en puertos compartidos. Próximo tramo: portal titular, formación por rol, preferencias reversibles, ensayos de inventario solo con datos de auditoría.
+
+## Indicadores del cierre del corte anterior (AUD-02)
 
 La unidad es la fila funcional con ID propio de la [matriz comparativa](UBIKA_MATRIZ_COMPARATIVA.md). Se conservaron las 40 filas previas y se añadieron 11. Las 51 están identificadas y documentadas al menos en la matriz. Los cuatro estados de prueba son excluyentes por fila. **Probada** supone al menos un caso ejecutado en el alcance acreditado, aunque queden variantes. **Pendiente** indica que sólo se observó el control o se leyó su contrato. **Bloqueada** exige un recurso de ensayo no demostrado aquí. **No aplicable al ensayo** excluye una conexión externa que no está autorizada. Los recuentos de configuraciones y excepciones se refieren a los elementos enumerados en cada celda y son independientes de las filas.
 
