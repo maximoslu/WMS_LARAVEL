@@ -31,6 +31,12 @@ Se contrastó un pedido propio de Alimentación en escritorio, portal y API. El 
 - **Observado.** La importación de pedidos muestra previsualización y una variante de lectura del correo. La ficha de configuración ofrece perfiles por cliente y plantillas de técnica. Queda por probar su persistencia y qué efectos tienen al cambiar sobre pedidos ya iniciados.
 - **Límite.** No se tuvo acceso al backend, esquema de datos, repositorio ni lógica privada de Ubika. Los resultados de la demo no establecen tablas internas, mecanismos de concurrencia, proveedor de identidad, tecnología 3D o algoritmo de asignación. No se conservaron bundles, capturas de red ni respuestas brutas.
 
+## UBIKA-AUDIT-03 · Superficies y límites
+
+Se consultó DOM visible y CSS computado, sin descargar hojas propietarias ni acceder a código privado. Varios listados de Ubika comparten estilado de cabecera y scroll local, pero tienen una densidad condicionada por el contenido y filtros. El ancho del documento por sí solo no prueba que cada descendiente sea accesible. La ayuda autenticada enlaza acciones por rol y el portal titular tiene FAQ propia. La UI de Oficina describe el selector de nave como preferencia personal, mientras una ayuda habla de cambio para todos. El contraste con la tarea ofertada a Administración en AUD-02 exige aclarar el contrato antes de replicar. [Auditoría de CSS](UBIKA_AUDITORIA_VISUAL_CSS.md) · [Preguntas priorizadas](UBIKA_PREGUNTAS_PROVEEDOR.md).
+
+Las pruebas de AUD-03 no repitieron el ejercicio API delta ni las escrituras HTTP ya acreditadas. Compra, recuento, cartera de stock y cambios de vista se usaron por la interfaz normal. No se atribuye al backend una tecnología, esquema, algoritmo de arrendamiento o sistema de formación.
+
 ## Arquitectura recomendada en MAXIMO
 
 1. **Libro y elegibilidad.** Proyectar disponibilidad y alertas reutilizando `StockAvailability`, `StockPallet`, `InventoryMovementService`, `LocationEligibility` y `WarehouseCapacity`. Guardar los movimientos por interfaces actuales, con operación identificada y scope cliente/nave. Conservar lecturas separadas para documento, saldo físico y tareas.

@@ -110,6 +110,18 @@ El diagrama resume A, B3 y C4. En Ubika se midió el descuento en B. La transici
 - **Errores y recuperación.** E12/E26–E28/E31. Dos envíos con mismo milisegundo hacen insuficiente un cursor de fecha si se avanza a mitad de página. Dedupe por identidad/versionado, confirmar perfil compatible y vigilar cambios durante paginación. Ningún webhook ni reintento por caídas se ejecutó.
 - **MAXIMO y aceptación.** La API MAXIMO está limitada a laboratorio y usa ámbito, bloqueo por conexión y huella de carga. El reconciliador produce instantáneas y tombstones. Ensayar empate de timestamps/IDs, replay, borrados lógicos, duplicación de evento, failover y reanudación. AUD-07.01–02/05.
 
+## Complemento AUD-03 · interacción, recuento y formación
+
+### EF-13 · Preferencias y recuperación visual
+
+E39/E40 acreditan persistencia de columna en el puesto y dos problemas de foco en el flujo observado de Ubika. Aceptación propia: botón inicial, foco al abrir, navegación confinada si es diálogo modal, Escape cuando sea seguro, retorno de foco y preferencia recuperable. Auxiliares visibles sin apilar hasta ocultar la tarea. [Design System](MAXIMO_WMS_DESIGN_SYSTEM_PROPUESTA.md) · [Control visual](MAXIMO_WMS_CONTROL_CALIDAD_VISUAL.md).
+### EF-14 · Recuento ciego y compra separada del libro
+
+Administración crea una tarea por ubicación cubierta por el SKU de su nave; el controlador no ve esperado al contabilizar. E43 acredita creación y prioridad observada, sin confirmar diferencia. La compra E44 en borrador no es un asiento. Aceptación propia: tarea recuperable, alcance de nave explícito, aprobación segregada de diferencias y libro intacto hasta la operación autorizada.
+### EF-15 · Ayuda por perfil y Academia
+
+E41 acredita ayuda buscable en oficina y FAQ para titulares. Propuesta propia: catálogo versionado, fichas por operación y nueve itinerarios con objetivos y evaluación, además de un entorno aislado para ejercicios transaccionales. El progreso interno no debe servir como autorización de inventario. [Academia](MAXIMO_WMS_ACADEMIA_PROPUESTA.md).
+
 ## Preguntas para el proveedor
 
 1. ¿Cómo se crean dos expediciones comerciales para un pedido sin registrar falta, y cómo se representa el remanente por línea en oficina, portal y API?

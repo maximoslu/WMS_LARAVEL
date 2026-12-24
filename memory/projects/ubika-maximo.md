@@ -830,3 +830,7 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ### 24/12/2026 · UBIKA-AUDIT-02
 
 [Especificación consolidada](../../docs/research/ubika-audit/UBIKA_ESPECIFICACION_FUNCIONAL.md) y [control de cobertura](../../docs/research/ubika-audit/UBIKA_CONTROL_COBERTURA.md). Cambio de estados tras firma ficticia, precedencia observada por vencimiento en C4, continuidad de recogida 7/10 en B3, cuarentena delta cero, ámbitos de terminal y riesgos de lector de correo/cursor. Priorizar contratos físicos, recuperación de PDA e importación con confirmación humana. Para B3, verificar dos viajes sin declarar faltante. Reutilizar C4 antes de contrastar variantes. Sin actualización de cierre formal.
+
+### 24/12/2026 · UBIKA-AUDIT-03
+
+[Cierre integral](../../docs/research/ubika-audit/UBIKA_CIERRE_INVESTIGACION.md). 55 funciones, 46 con caso, 6 pendientes, 2 bloqueadas y 1 fuera del ensayo. Confirmar con Javi el 7+3 de B3 sin reescaneo ni falta ficticia. Conservar contrato de saldo, reserva e idempotencia. Primera propuesta A1, con E1 y F1 paralelos, de [plan A–J](../../docs/research/ubika-audit/MAXIMO_WMS_PLAN_EVOLUCION_PROPUESTA.md). La pareja nueva de mediciones visuales exige MySQL aislado y fixture acreditada. Mantener Factusol, DECA, Entradas desde cliente y Monge. Sólo documentación, avance formal intacto.

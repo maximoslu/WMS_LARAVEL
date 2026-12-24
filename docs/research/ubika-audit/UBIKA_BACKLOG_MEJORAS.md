@@ -25,6 +25,10 @@ La prioridad se refiere al próximo **encargo explícito**. No cambia el estado 
 5. **P2 · Métricas de Dirección y comparación de recorridos.** Glosario de universos, series, exclusiones y aperturas de portal. Aceptación: tres repeticiones por tarea, mismo equipo/resolución/datos, historial y cálculo en corte reproducible. Utilizar como evidencia separada métricas simuladas y realmente registradas.
 6. **P3 · Intercambio incremental.** Sólo tras aprobar el contrato por cliente y los consumidores. Aceptación: página truncada con dos pedidos de misma marca, reanudación, deduplicación y eventos atrasados sin huecos. Sin activar integración o emitir facturas.
 
+## Secuencia consolidada AUD-03
+
+Empezar por A1: proteger el contrato de libro, reserva y salida parcial 7+3. En paralelo, E1 prepara fundamentos y un piloto visual con propietario único de CSS, y F1 prepara ayuda por rol y recetas sobre pantallas estables. Una nueva toma PDA y una práctica transaccional dependen de la conciliación y de un laboratorio compatible. El criterio visual incluye foco, área útil y ausencia de recortes, con comparación en resolución idéntica. La línea de integración espera un contrato de cursor, ámbitos y recuperación precisos. [Plan A–J y encargos independientes](MAXIMO_WMS_PLAN_EVOLUCION_PROPUESTA.md).
+
 ## Propuesta de actualización del maestro
 
 Añadir enlaces como evidencia comparativa a U01/U02 para navegación y hábitos, U03/U07 para saldo y trazabilidad, U04/U05/U06/U11 para tarea y progresión física, U05/U12/U13 para ocupación y límites, U08 para piloto, U10 para interoperabilidad y U15 para aceptación. Mantener el cómputo **29/79** y **29/91**. Mantener intactas las exclusiones U07.4–6/U08.3, U10.4, U06.5 y U09.1–6 conforme a su motivación en el maestro vigente.

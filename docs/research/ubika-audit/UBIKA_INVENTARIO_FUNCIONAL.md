@@ -26,6 +26,15 @@
 | Dirección | 13 informes preparados, filtros fechas/cliente/nave y acciones Excel/CSV/PDF. Preparación medida desde entrada hasta salida en horas laborables según la UI. Retirada presenta destino y origen, separado del saldo actual. Programación visible sin envío. La factura demo consultada por API permite cuadrar base, IVA, liquidado y saldo pendiente. |
 | Transporte | Reparto propio y recogida por cliente aparecen como distintos modos. Enrutar a zona, manifestar y firmar pueden dejar estados diferentes en distintos objetos; la firma de los dos casos propios hizo aparecer Enviado. Solicitud de devolución, inspección, destino y reembolso son pasos separados. Ninguna agencia conectada ni prueba de envío comercial. |
 
+## Superficies ampliadas en AUD-03
+
+- Ayuda de procesos con buscador y enlaces que varían según el perfil; guía PDA por capítulos y ayuda del paso. Cuatro centros de ayuda para titulares con 12 preguntas cada uno. Ningún itinerario evaluado o certificado localizado. [Academia](MAXIMO_WMS_ACADEMIA_PROPUESTA.md)
+- Equipo de almacén: modelos, dimensiones, peso, velocidades y alturas que la interfaz declara usar en simulación. El catálogo no acredita condiciones, modelos homologados ni capacidades reales de MAXIMO.
+- El recuento ciego se puede enviar por hueco o referencia. Se encolaron dos partidas propias por SKU en Nave 2; una tarea anterior tuvo precedencia y se devolvió, sin contar. No hay cierre validado ni ajuste.
+- Preparación de compra, proveedores y apertura son circuitos distintos. Se guardó un PO de una unidad sólo en Borrador. El asiento de apertura documenta validación, confirmación y recuperación; no se probó.
+- El registro de matrículas muestra pedido, tracking, área, estado, marcas de creación/cierre y reimpresión de bulto. No se acreditó división física desde ese listado.
+- Preferencias y teclado: columna EAN persistente y restaurada, foco al cuerpo tras Escape en buscador. Formulario de pedido con un panel visual sin semántica de diálogo detectada en el caso examinado. [Benchmark y métricas](UBIKA_BENCHMARK_USABILIDAD.md)
+
 ## Plantas de la demo
 
 | Nave | Estanterías mostradas | Calles de suelo | Capacidad mostrada en palés | Ocupación mostrada |

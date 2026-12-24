@@ -2,6 +2,22 @@
 
 24/12/2026 · Dirección / Administración · TRABAJO. Corte de investigación del entorno de demostración, con una segunda ronda operativa delimitada. El proveedor comunicó acceso hasta el 23/03/2027.
 
+## UBIKA-AUDIT-03 · Cierre y propuesta de evolución
+
+El corte final aporta **55 funciones, 46 con al menos un caso probado, 6 pendientes, 2 bloqueadas y 1 fuera del ensayo**, con 46 evidencias y 15 fichas agrupadas. La geometría de Ubika se midió en Chrome y los componentes de MAXIMO en el árbol `721ffe5`, con referencias visuales previas. En el caso de Pedidos el listado mostró 4 filas completas a 1366 y 11 a 1920, pero ninguna al inicio a 390. En el caso de la PDA, la acción siguiente quedó visible entre 320 y 430. El formulario Nuevo pedido abrió con foco en el cuerpo y Escape no cerró en la prueba. En MAXIMO las causas verificadas de divergencia incluyen reglas de ancho de shell por módulo, escalas locales de tabla y foco dependiente de la especificidad.
+
+- [Cierre ejecutivo y primera acción](UBIKA_CIERRE_INVESTIGACION.md)
+- [Cobertura funcional, visual y formativa](UBIKA_CONTROL_COBERTURA.md)
+- [Diagnóstico visual, 24 fichas y referencias CSS](UBIKA_AUDITORIA_VISUAL_CSS.md)
+- [Benchmark de nueve resoluciones y recorridos](UBIKA_BENCHMARK_USABILIDAD.md)
+- [Sistema de diseño y adopción](MAXIMO_WMS_DESIGN_SYSTEM_PROPUESTA.md)
+- [Control visual permanente propuesto](MAXIMO_WMS_CONTROL_CALIDAD_VISUAL.md)
+- [Academia de nueve perfiles y entorno de prácticas](MAXIMO_WMS_ACADEMIA_PROPUESTA.md)
+- [Plan de evolución A–J y encargos propuestos](MAXIMO_WMS_PLAN_EVOLUCION_PROPUESTA.md)
+- [Preguntas priorizadas para el proveedor](UBIKA_PREGUNTAS_PROVEEDOR.md)
+
+A1 conserva el contrato de libro y parciales. E1 y F1 pueden avanzar en paralelo previa orden con propiedad separada. No se inició ningún desarrollo ni se cambiaron el plan formal, main o producción.
+
 ## UBIKA-AUDIT-02 · Resultados de la segunda fase
 
 - **Stock y expedición.** En B3 se acreditaron 7/10, siete descuentos antes de packing, recuperación tras recarga y devolución a cola. En el portal seguía En preparación con 7/10. Sigue pendiente el segundo viaje comercial. En C4 se ejecutó recepción, ubicación, selección por caducidad, packing, firma de ensayo, trazabilidad y devolución. La firma trasladó el estado comercial a Enviado, observado también en A.

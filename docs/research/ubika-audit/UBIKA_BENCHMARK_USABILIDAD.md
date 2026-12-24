@@ -8,7 +8,7 @@ MAXIMO se contrastó por código exacto de `721ffe5` y evidencias propias con su
 
 ## Pedidos, nueve resoluciones
 
-| Viewport CSS | Tabla comienza (Y) | Filas completas | Ancho tabla/contendor de scroll, en orden de contenedor y contenido |
+| Viewport CSS | Tabla comienza (Y) | Filas completas | Scroll local, ancho del contenedor / ancho del contenido |
 | --- | ---: | ---: | --- |
 | 320 × 800 | 876 | 0 | 255 / 1.160 |
 | 360 × 800 | 876 | 0 | 295 / 1.160 |
@@ -41,7 +41,13 @@ La cabecera de tabla medía 47 px y la primera fila, 92 px hasta 1440 y 74 px a 
 | Portal, vista de oficina | Tabla Y 244 | Tabla Y 650 y scroll local de 340/720 | Esta muestra pertenece a Administración en la entrada al portal. No se compara con el titular MAXIMO. |
 | Importación y calidad | Tablas de calidad Y 430; botón principal 36 px | Tablas de calidad Y 713 | No confundir un control de archivo técnicamente visible con un objetivo táctil; se mide el botón accionable. |
 
-Los 20 puntos de observación incluyen el listado principal de Pedidos y la ayuda PDA separada. Preparación y packing se sustentan en sus flujos operativos previos, no en un benchmark simultáneo; stock de titular y oficina se miden por separado. El inventario de 23 zonas funcionales está en [auditoría de CSS y pantallas](UBIKA_AUDITORIA_VISUAL_CSS.md).
+Los 20 puntos de observación incluyen el listado principal de Pedidos y la ayuda PDA separada. Se añadieron Inicio, Pedidos, Stock y Ayuda desde el titular de Alimentación a 1366, 390 y 320. En Stock con datos cargados, a 1366 el listado comenzó en Y 158, 9 filas completas, ancho 1.057/1.057. A 390 comenzó en Y 363, 3 filas completas y scroll local 325/729; a 320, Y 446, 2 filas, 255/729. Sin desbordamiento de la raíz en esos tres puntos. Las otras vistas se registraron como carcasa cuando el listado aún no había cargado. Preparación y packing se sustentan en sus flujos operativos previos, no en un benchmark simultáneo; stock de titular y oficina se miden por separado. El inventario de 23 zonas funcionales está en [auditoría de CSS y pantallas](UBIKA_AUDITORIA_VISUAL_CSS.md).
+
+## Preferencias, foco y formulario
+
+- **Catálogo.** EAN visible inicialmente. Ocultarlo en Columnas retiró su cabecera y seguía oculto al recargar. Se restauró al final. No se comprobó sincronización entre dispositivos.
+- **Buscador.** Abrirlo enfocó el campo. Flecha abajo mantuvo el foco en el campo, comportamiento compatible con navegación interna. Escape cerró y el foco quedó en `BODY`, no en el botón de origen en esta prueba. Diseñar la restitución de foco en MAXIMO y probarla explícitamente.
+- **Nuevo pedido, fuera del guardado.** Al abrir, foco inicial en `BODY`, sin un `dialog` abierto ni `role=dialog` detectado en esa vista. Tab fue al botón Cerrar; Escape mantuvo abierto el formulario. A 1366 el panel midió 858 × 138 y el selector alineó su borde superior 2 px por encima del input (37 frente a 36 px de alto). A 390 el panel fue 351 × 205 y ambos campos iniciaron en X 31. El selector ocupó 313 px y referencia quedó en 200 px. A 320, panel 281 × 220, selector 243 px y referencia 200 px. Son puntos reproducibles de alineación y recuperación, no una calificación de accesibilidad completa.
 
 ## PDA y accesibilidad
 
@@ -73,7 +79,7 @@ Muestras sólidas de Pedidos: título 21 px/900, contraste 12,63:1. Cabecera tab
 | Inventario e incidencia | Conteo separa ciego/aprobación/historial. El faltante PDA propone recuento y explica su efecto. | Probar registro, aprobación y recuperación de tarea, con una diferencia no contabilizada hasta resolución. |
 | Documentación | Portal → Pedidos → referencia → Albarán. El control de impresión apareció; no se verificó el PDF guardado. | Medir documento ya emitido y documento sin permiso. Objetivo de dos acciones hacia pedido/documento desde inicio cuando exista acceso directo. |
 
-El único valor instrumental histórico de apertura de listado fue aproximadamente 75 ms entre automatización y presencia visual del encabezado, muestra aislada de AUD-02. No representa tiempo humano ni comparación de producto. Para medir repetibilidad, usar tres pasadas por producto con idéntico perfil, datos, resolución y punto inicial; publicar mediana y rango, contar navegación y escritura por separado y reportar los reintentos. Las capturas propias de Benchmark 02 y OM-010 no pueden emplearse como muestras simultáneas. [Benchmark 02 versionado](https://github.com/maximoslu/WMS_LARAVEL/blob/67491a123dcc0d949a48fdee1b2e936e9ed651e7/docs/research/UBIKA_BENCHMARK_02_2026-12-20.md)
+En AUD-03 se hicieron tres pasadas de una acción de Inicio a la fila C4 visible en Stock del titular, con sesión iniciada, datos constantes y 1366 × 768. Los tiempos instrumentales fueron 371, 374 y 378 ms (mediana 374, rango 7). Incluyen navegador, red y espera de la fila. Comienzo confirmado en Inicio cada vez. La muestra histórica de 75 ms de apertura de otro listado se conserva separada. Estos tiempos no representan tiempo humano ni comparan MAXIMO. Para medir repetibilidad, usar tres pasadas por producto con idéntico perfil, datos, resolución y punto inicial; publicar mediana y rango, contar navegación y escritura por separado y reportar los reintentos. Las capturas propias de Benchmark 02 y OM-010 no pueden emplearse como muestras simultáneas. [Benchmark 02 versionado](https://github.com/maximoslu/WMS_LARAVEL/blob/67491a123dcc0d949a48fdee1b2e936e9ed651e7/docs/research/UBIKA_BENCHMARK_02_2026-12-20.md)
 
 ## Referencias externas limitadas
 

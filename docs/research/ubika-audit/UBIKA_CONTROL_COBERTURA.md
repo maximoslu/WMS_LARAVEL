@@ -14,6 +14,47 @@ Chrome de TRABAJO. Nueve viewports efectivos para Pedidos, ejes y filas en panta
 
 Forge, lectura verificada en listado, despliegue 86585553 Desplegado sobre main 721ffe5. El acta OM020 acredita un MySQL sintético previo ya detenido. Durante este corte Docker Desktop no expuso motor Linux y no apareció una referencia verificable de base compatible que pueda remontarse sin migrar. Reutilizar código y resultados visuales históricos de MAXIMO, con fecha, SHA y fixture, sin probar en puertos compartidos. Próximo tramo: portal titular, formación por rol, preferencias reversibles, ensayos de inventario solo con datos de auditoría.
 
+## Cobertura final del corte AUD-03
+
+La matriz se amplió en cuatro capacidades distintas. Se cuentan como probadas cuando existe al menos un caso de esa función. Los ensayos de envío de recuento y borrador de compra se consideran parciales por su límite operativo. Los estados de excepción dentro de una función no desaparecen al pasar su fila a «probada». No comparar este total con el avance del plan formal.
+
+| Módulo | Documentadas | Probadas al menos en un caso | Pendientes | Bloqueadas | Fuera del ensayo |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| AUD-01 Oficina | 7 | 5 | 1 | 1 | 0 |
+| AUD-02 Stock | 11 | 10 | 1 | 0 | 0 |
+| AUD-03 PDA | 7 | 7 | 0 | 0 | 0 |
+| AUD-04 Naves | 7 | 5 | 2 | 0 | 0 |
+| AUD-05 Portal | 7 | 6 | 1 | 0 | 0 |
+| AUD-06 Dirección | 5 | 5 | 0 | 0 | 0 |
+| AUD-07 API | 5 | 4 | 0 | 1 | 0 |
+| AUD-08 Transporte | 6 | 4 | 1 | 0 | 1 |
+| **Total** | **55** | **46** | **6** | **2** | **1** |
+
+**Diez pendientes de partida.**
+
+| ID previo | Disposición al cierre |
+| --- | --- |
+| 01.01 · Hoy | Probada la reacción del resumen por ámbito, E42. Queda contraste de cortes y ritmo con los mismos datos en ambos productos. |
+| 01.03 · Preferencias | Probada persistencia de columna y restitución, E40. Quedan favoritos entre equipos y navegación completa con filtros. |
+| 01.05 · Configuración avanzada | Pendiente aplicar técnicas explícitas FIFO, FEFO y LIFO a un caso dedicado por variante y verificar cambios con trabajo en curso. No se cambiaron políticas globales. |
+| 02.07 · Recuento | Parcialmente probado el envío de dos tareas por SKU y nave, E43. Pendiente completar conteo ciego, aprobar diferencia y acreditar su libro. |
+| 02.09 · Aprovisionamiento y apertura | Parcialmente probado: PO en Borrador, sin mover stock, E44. Pendientes recepción del PO y asiento de apertura completo, idempotente y reversible. |
+| 02.11 · Recomposición | Pendiente dividir y reagrupar conservando matrícula, composición, lote y cantidades. E45 sólo acredita el registro del bulto. |
+| 04.06 · Asistente de nave | Pendiente guardar/abandonar un plano de ensayo aislado. Se observó el paso en que la pantalla declara que crea la fila real. |
+| 05.04 · Delegación y servicios | Pendiente delegación real, revocación y servicios en un piloto de ensayo autorizado, sin activar puertas globales. |
+| 06.01 · Indicadores | Probado filtrado en Hoy y conciliación del desglose de pendientes, E42, junto con SLA propio de C4 anterior. Faltan definiciones de pausa, ritmos y población. |
+| 08.03 · Transporte propio y costes | Pendiente el circuito de asignar vehículo, recogida, entrega y costes. El bulto firmado y el equipo del simulador son objetos diferentes. |
+
+**Dos bloqueadas desde AUD-02.** 01.06 continúa bloqueada para la comparación entre los dos productos en la misma fixture aislada. El lado Ubika sí se midió en nueve tamaños y la PDA en cuatro. 07.04 continúa bloqueada para el puente de impresión, impresora, lector y dispositivo real. **Fuera:** 08.05, integración real con agencias.
+
+**Cuatro altas.** 01.07 (foco y formulario), 03.07 (ayuda contextual PDA) y 05.07 (FAQ del portal) tienen al menos un caso. 04.07 (equipos de simulación) es observación, pendiente de verificar con medidas y operación. Estas cuatro altas y las cinco conversiones de pendientes dan 46 capacidades con al menos un caso probado. E38–E46 amplían a **46 evidencias**. La [especificación](UBIKA_ESPECIFICACION_FUNCIONAL.md) contiene 15 fichas agrupadas.
+
+**Cobertura visual.** 24 fichas comparativas documentales de MAXIMO, con revisión de su árbol productivo de referencia y tres capturas históricas propias contrastadas. 20 superficies observadas mediante geometría viva de Ubika con rol oficina, vista staff o PDA y cuatro vistas adicionales del titular a tres anchuras. Nueve resoluciones verificadas en Pedidos, cuatro en PDA, ambos con CSS efectivo confirmado. Sin pareja de mediciones recién ejecutada para los dos productos. [Fichas visuales y CSS](UBIKA_AUDITORIA_VISUAL_CSS.md) · [Mediciones](UBIKA_BENCHMARK_USABILIDAD.md).
+
+**Cobertura formativa.** Siete superficies/roles autenticados: Administración, Almacén, PDA y cuatro titulares. Ayuda en los siete, con evidencia de buscador en oficina, guía de 22 capítulos, explicación contextual en PDA y 12 preguntas en cada portal. Las actividades de ayuda no acreditan evaluaciones, certificación o itinerarios seguidos. [Propuesta de Academia, nueve perfiles](MAXIMO_WMS_ACADEMIA_PROPUESTA.md).
+
+**Criterios todavía parciales.** B3, dos viajes sin falta simulada y sin reescaneo. C4, precedencia por técnica alternativa y criterio de excepción. Toma de la misma tarea, pérdida ordinaria de red con comprobante y validación física. Comparación nueva MAXIMO/Ubika con el mismo conjunto de datos y resolución. Cierre del conteo ciego, apertura, divisiones y devoluciones con daño. Portal delegado, PDF obtenido y auditoría profunda. [Cierre y decisiones](UBIKA_CIERRE_INVESTIGACION.md).
+
 ## Indicadores del cierre del corte anterior (AUD-02)
 
 La unidad es la fila funcional con ID propio de la [matriz comparativa](UBIKA_MATRIZ_COMPARATIVA.md). Se conservaron las 40 filas previas y se añadieron 11. Las 51 están identificadas y documentadas al menos en la matriz. Los cuatro estados de prueba son excluyentes por fila. **Probada** supone al menos un caso ejecutado en el alcance acreditado, aunque queden variantes. **Pendiente** indica que sólo se observó el control o se leyó su contrato. **Bloqueada** exige un recurso de ensayo no demostrado aquí. **No aplicable al ensayo** excluye una conexión externa que no está autorizada. Los recuentos de configuraciones y excepciones se refieren a los elementos enumerados en cada celda y son independientes de las filas.

@@ -50,6 +50,10 @@ En Informes → Retirada de lote, periodo 24/11–24/12 y lote ficticio L261120,
 | Reingreso tras inspeccionar | 4 | 2 / 2 | Una devolución del mismo pedido y lote, sin reembolso. |
 | Retener y liberar ANT | 4 | 2 / 2 | Bloqueo y liberación de dos unidades, delta cero. Disponible 1→3 con una reserva en el control de portal. |
 
+## Continuidad AUD-03
+
+B3 se conserva en 7/10, sin reescaneo ni cierre forzado. El ajuste visible de reparto de pedidos entre naves no demuestra una segunda expedición parcial del mismo pedido. Para C4 se reutilizó el stock de dos lotes para un recuento preventivo. Desde Nave 1 no se observó alta de tareas por su SKU; desde Nave 2 se crearon dos tareas de recuento en H2/H3. La PDA de inventario ofreció antes un trabajo anterior, que se soltó sin contar. No hubo ajustes y las dos tareas propias quedan en cola. El nuevo PO de una unidad se dejó en Borrador sin envío ni recepción. Portal confirmó 4 físicas, 2 disponibles y 2 reservadas. E43–E45.
+
 ## Criterios para MAXIMO en los tres casos
 
 - `GoodsReceiptConfirmationService` e `InventoryMovementService` conservan la contabilización al confirmar. `StockAvailability` separa elegible, reserva, preparado y solape. Conservar físico sin descuento antes de expedir. Una reubicación debe mover ubicación con delta global cero, preservando la identidad.
