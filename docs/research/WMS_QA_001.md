@@ -15,6 +15,6 @@ Dos recorridos Laravel en navegador confirmaron 1.000 unidades recibidas, dos vi
 
 Después de cerrar el primer viaje, el resumen mostraba 600 expedidas mientras la tarjeta del palé mostraba 0 cargadas y 600 por cargar. La asignación dinámica recalculaba una tarjeta de consulta con el stock disponible tras la expedición. Se limitó el cálculo a las salidas editables. La repetición mostró el hueco, el lote, 600 cargadas y 0 por cargar. Se amplió la prueba de expediciones independientes. Las pruebas de operaciones diarias y reubicación usan aserciones compatibles con MySQL y datos de prueba deterministas.
 
-JavaScript 60/60, Vite 100 módulos y Pint correctos. Suite MySQL de la candidata en curso. El circuito en la empresa de pruebas de producción requiere la sesión activa y la verificación de su recinto. El expediente operativo queda en el servidor central.
+JavaScript 60/60, Vite 100 módulos y Pint correctos. Suite MySQL de la candidata 1.453 superadas, una omitida, 15.544 aserciones y cero fallos. La reversión ensayada en un índice independiente recupera el árbol de la base. El circuito en la empresa de pruebas de producción requiere la sesión activa y la verificación de su recinto. El expediente operativo queda en el servidor central.
 
 DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suite y revisar el diff de la candidata. Antes de registrar operaciones en producción, verificar la empresa, la nave de pruebas y los avisos o integraciones del circuito.
