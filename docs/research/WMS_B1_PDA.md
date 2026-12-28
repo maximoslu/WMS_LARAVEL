@@ -28,10 +28,11 @@ Las operaciones guiadas conservan las habilitaciones de cada cliente, nave y pil
 
 - MySQL aislado. Dos pruebas de concurrencia y 22 aserciones. Dos operarios compitieron por una sola tarea. Se registró una adquisición y el reintento devolvió el resultado original. Dos terminales compitieron por un único comprobante físico y se conservó el saldo esperado.
 - Chromium en 320, 360, 390 y 430 px con vistas Laravel y recursos Vite, API simulada en loopback. Verificados foco, área táctil, escaneos correctos, incorrectos y repetidos, recuperación tras respuesta ambigua, corte antes del envío y recarga. Una sola operación en el servidor simulado por recorrido. Se probaron preparación, oleada, ubicación y cámara simulada.
-- JavaScript 60/60, Vite 100 módulos, Pint completo y diff conformes. Suite Laravel con datos ficticios en ejecución. La primera serie focal detectó una expectativa de prueba que confundía acceso desde sesión web (403) con invitado PDA (401). Se corrigió la prueba para comprobar el contrato de acceso vigente.
+- Laravel/MySQL completo con datos ficticios. 1.454 casos, 1.453 aprobados, 15.539 aserciones y una omisión prevista. La primera serie focal confundía en una aserción el acceso desde sesión web (403) con invitado PDA (401). Se corrigió y la suite final aprobó la prueba de recepción con C1. Incluye la regresión A1 de remanente en el manifiesto y las pruebas de permisos, recuento y reubicación.
+- JavaScript 60/60, Vite 100 módulos, Pint completo y revisión del diff conformes.
 - El delta de B1 carece de migraciones y dependencias nuevas. Para revertir, cotejar el main activo y crear un commit inverso del único commit B1. Permitir que Forge lo active y verificar el SHA, salud, login y worker. Referencia anterior C1 en 842decd9 y Forge 86894228.
 
-**DEC-001.** Cotejar main 842decd9 y Forge 86894228 desde Servidor_MONGE. **DEC-002.** Recuperar la candidata de `codex/b1-pda`, consultar la suite en `LOGS/B1/mysql` y preservar los demás árboles. Primera acción exacta si se interrumpe el trabajo, leer el resultado de la suite y comprobar el árbol inverso antes de decidir la publicación.
+**DEC-001.** Cotejar main 842decd9 y Forge 86894228 desde Servidor_MONGE. **DEC-002.** Recuperar la candidata de `codex/b1-pda`, consultar la suite en `LOGS/B1/mysql` y preservar los demás árboles. Primera acción exacta si se interrumpe el trabajo, verificar el árbol inverso y el estado de GitHub/Forge antes de publicar o continuar la verificación de producción.
 
 ## Homologación física pendiente
 

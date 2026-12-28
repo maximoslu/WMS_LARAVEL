@@ -826,3 +826,8 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ### 23/12/2026 · OM-020.2 · Reinicio desde borrador y altura útil
 
 [Continuidad de la corrección](../../docs/research/WMS_OM020_2_CORRECCION_REINICIO.md). La clasificación «Calle de suelo» genera una ubicación. El cero en la altura útil mantiene la huella plana. Inventario utiliza el ámbito de nave incluso si la partida queda sin hueco. Dirección conserva la ejecución real. Avance formal sin cambio.
+
+
+## 28/12/2026 · B1 · Operativa PDA
+
+Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 86894228. El terminal PDA incorpora Mi turno, toma y reanudación, recuperación del comprobante UUID, lectura asistida, destinos C1 en Recepción y progreso A1 en Carga. Agenda de guías y capturas actualizada. Laravel/MySQL 1.453 aprobadas, 15.539 aserciones y una omisión prevista. Dos carreras MySQL, 22 aserciones, Chromium 320/360/390/430, JavaScript 60/60, Vite 100 y Pint conformes. Queda el ensayo físico ALM-001. [Expediente](../../docs/research/WMS_B1_PDA.md).
