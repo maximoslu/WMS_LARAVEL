@@ -56,3 +56,13 @@ ALM-001 conserva el ensayo con dos terminales, lector y cámara reales. Acredita
 3. **G1 · Portal piloto por cliente.** Seguimiento de preparación, remanente, salida y entrega con los datos de A1 y el contrato de D1. Validar que el detalle y los documentos descargados coinciden.
 4. **H1 · Indicadores operativos conciliados.** Medir tiempos de ciclo, tareas recuperadas y causas de incidencia con eventos de B1, y cumplimiento por pedido con A1. Vincular cada indicador con su detalle, período, nave y población.
 5. **I1 · Intercambio incremental.** Ensayar un contrato neutral en laboratorio para publicar cambios por cliente y reanudar la sincronización desde el último punto confirmado sin duplicar operaciones.
+
+## Cierre en producción · 28/12/2026, 12:52 Madrid
+
+B1 publicada en GitHub main 5fe9d43857bae5fa2cebfedf0efcd55e3bf74e76 sobre C1. El árbol 9969315355efb187390de874ddb65323d64941f8 coincide con la candidata cfb6e458. Forge 86902759 completó Push to deploy, compiló los 100 módulos Vite, activó la release y reinició el worker database/default, comprobado en ejecución. Forge registró cero migraciones pendientes. [Commit](https://github.com/maximoslu/WMS_LARAVEL/commit/5fe9d43857bae5fa2cebfedf0efcd55e3bf74e76) · [Despliegue](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86902759).
+
+En producción, /up, /login, /terminal-pda y el JavaScript B1 respondieron 200. Las rutas de sesión, tareas, sugerencias de destino y Academia PDA respondieron 401 como invitado. La verificación productiva fue de solo lectura y las transacciones se probaron en el laboratorio ficticio. El clon base permanece limpio en 721ffe52 y el recinto MySQL de B1 se detuvo al concluir. El parche inverso ensayado en un índice independiente recupera exactamente el árbol de C1.
+
+Evidencia local en LOGS/B1: suite MySQL `20261228-124322-suite-efb5f8b60c64.txt`, carreras `20261228-124223-pda-races-939a659a4c45.txt`, resultados Chromium de turno y recorridos especializados, `produccion-despues.txt` y `reversion.txt`.
+
+**DEC-001.** Abrir Servidor_MONGE, cotejar este SHA y Forge, y conservar el clon base y los demás árboles. **DEC-002.** Primera acción con orden de ALM-001, preparar dos terminales, lector, cámara y tarea ficticia en una nave de ensayo. Recuperar el mismo UUID y cotejar el único resultado físico. El bloque estratégico se cierra con la homologación física registrada como pendiente.

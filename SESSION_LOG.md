@@ -8070,3 +8070,8 @@ El reinicio toma el último borrador guardado, respeta códigos personalizados, 
 ## 28/12/2026 · B1 · Operativa PDA
 
 Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 86894228. El terminal PDA incorpora Mi turno, toma y reanudación, recuperación del comprobante UUID, lectura asistida, destinos C1 en Recepción y progreso A1 en Carga. Agenda de guías y capturas actualizada. Laravel/MySQL 1.453 aprobadas, 15.539 aserciones y una omisión prevista. Dos carreras MySQL, 22 aserciones, Chromium 320/360/390/430, JavaScript 60/60, Vite 100 y Pint conformes. Queda el ensayo físico ALM-001. [Expediente](docs/research/WMS_B1_PDA.md).
+
+
+### B1 · Cierre productivo · 28/12/2026, 12:52 Madrid
+
+Publicado en GitHub main 5fe9d438 sobre C1 y desplegado en Forge 86902759. El worker database/default está en ejecución. Salud, login y terminal B1 verificados en lectura, con las API y Academia PDA protegidas por sesión. Ensayo físico de terminal, lector y cámara pendiente en ALM-001. [Commit](https://github.com/maximoslu/WMS_LARAVEL/commit/5fe9d43857bae5fa2cebfedf0efcd55e3bf74e76) · [Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/86902759).
