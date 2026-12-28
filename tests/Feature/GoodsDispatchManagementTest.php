@@ -22,9 +22,12 @@ use App\Support\Stock\StockOverviewBuilder;
 use Database\Seeders\ClientSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class GoodsDispatchManagementTest extends TestCase
@@ -1942,9 +1945,15 @@ class GoodsDispatchManagementTest extends TestCase
         );
     }
 
-    public function test_delivery_note_is_sent_to_additional_dispatch_email_recipients(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_delivery_note_is_sent_to_additional_dispatch_email_recipients(bool $brevoEnabled): void
     {
         Notification::fake();
+        if ($brevoEnabled) {
+            $this->fakeBrevoNotifications();
+        }
+
         $this->seedBaseData();
 
         $client = Client::query()->where('code', 'EDELVIVES')->firstOrFail();
@@ -1983,6 +1992,14 @@ class GoodsDispatchManagementTest extends TestCase
         ))->handle(app(MerchandiseRequestNotificationService::class));
 
         Notification::assertSentTo($cliente, CustomerDispatchDeliveryNoteNotification::class);
+        if ($brevoEnabled) {
+            Http::assertSent(fn (Request $request): bool => $request->data()['to'] === [['email' => 'carretillero@edelvives.test']]
+                && ($request->data()['attachment'][0]['name'] ?? null) === $dispatch->dispatchNumber().'.pdf'
+                && str_starts_with(base64_decode($request->data()['attachment'][0]['content'] ?? '', true) ?: '', '%PDF-'));
+
+            return;
+        }
+
         Notification::assertSentOnDemand(
             CustomerDispatchDeliveryNoteNotification::class,
             function ($notification, array $channels, object $notifiable): bool {
@@ -3990,6 +4007,19 @@ class GoodsDispatchManagementTest extends TestCase
             'role_id' => $role->id,
             'client_id' => $client?->id,
         ]);
+    }
+
+    private function fakeBrevoNotifications(): void
+    {
+        config([
+            'services.brevo.notification_mail_enabled' => true,
+            'services.brevo.key' => 'test-brevo-key',
+            'services.brevo.base_url' => 'https://brevo.example.test/v3',
+            'mail.from.address' => 'system@example.test',
+            'mail.from.name' => 'MAXIMO WMS',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['https://brevo.example.test/v3/smtp/email' => Http::response(['messageId' => 'notification-test'], 201)]);
     }
 
     private function extractArticleContaining(string $html, string $needle): string

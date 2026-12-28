@@ -16,6 +16,10 @@ class NotificationDeliveryService
 {
     private const PROCESSING_LEASE_SECONDS = 90;
 
+    public function __construct(
+        private readonly BrevoNotificationMailService $brevoMail,
+    ) {}
+
     /**
      * @param  list<string>  $channels
      * @param  Closure(list<string>): object  $notification
@@ -28,6 +32,7 @@ class NotificationDeliveryService
         User $recipient,
         array $channels,
         Closure $notification,
+        bool $brevoEligible = true,
     ): void {
         foreach ($channels as $channel) {
             if ($channel === 'mail' && filter_var($recipient->email, FILTER_VALIDATE_EMAIL) === false) {
@@ -45,7 +50,16 @@ class NotificationDeliveryService
                 $eventVersion,
                 $channel,
                 $recipientIdentity,
-                function () use ($recipient, $notification, $channel): ?string {
+                function (NotificationDelivery $delivery) use ($recipient, $notification, $channel, $brevoEligible): ?string {
+                    if ($channel === 'mail' && $brevoEligible && config('services.brevo.notification_mail_enabled') === true) {
+                        return $this->brevoMail->send(
+                            notifiable: $recipient,
+                            notification: $notification(['mail']),
+                            recipientEmail: (string) $recipient->email,
+                            idempotencyKey: $delivery->provider_idempotency_key,
+                        );
+                    }
+
                     $recipient->notify($notification([$channel]));
 
                     return null;
@@ -62,6 +76,7 @@ class NotificationDeliveryService
         ?string $eventVersion,
         string $email,
         Closure $notification,
+        bool $brevoEligible = true,
     ): void {
         $email = Str::lower(trim($email));
 
@@ -76,8 +91,19 @@ class NotificationDeliveryService
             $eventVersion,
             'mail',
             $email,
-            function () use ($email, $notification): ?string {
-                Notification::route('mail', $email)->notify($notification(['mail']));
+            function (NotificationDelivery $delivery) use ($email, $notification, $brevoEligible): ?string {
+                $notifiable = Notification::route('mail', $email);
+
+                if ($brevoEligible && config('services.brevo.notification_mail_enabled') === true) {
+                    return $this->brevoMail->send(
+                        notifiable: $notifiable,
+                        notification: $notification(['mail']),
+                        recipientEmail: $email,
+                        idempotencyKey: $delivery->provider_idempotency_key,
+                    );
+                }
+
+                $notifiable->notify($notification(['mail']));
 
                 return null;
             },

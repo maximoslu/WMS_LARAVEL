@@ -17,9 +17,11 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ClientGoodsReceiptDocumentTest extends TestCase
@@ -526,9 +528,18 @@ class ClientGoodsReceiptDocumentTest extends TestCase
         Notification::assertSentTo($clienteUser, ClientGoodsReceiptDocumentAvailableNotification::class);
     }
 
-    public function test_entrada_edelvives_con_documento_notifica_usuarios_y_emails_adicionales_edelvives(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_entrada_edelvives_con_documento_notifica_usuarios_y_emails_adicionales_edelvives(bool $brevoEnabled): void
     {
         Notification::fake();
+        config([
+            'services.brevo.notification_mail_enabled' => $brevoEnabled,
+            'services.brevo.key' => 'test-brevo-key',
+            'services.brevo.base_url' => 'https://brevo.example.test/v3',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake();
         [$edelvives] = $this->seedClients();
 
         $almacen = $this->makeUserWithRole(Role::ALMACEN);
@@ -548,6 +559,7 @@ class ClientGoodsReceiptDocumentTest extends TestCase
             ClientGoodsReceiptDocumentAvailableNotification::class,
             fn ($notification, array $channels, $notifiable): bool => $notifiable->routeNotificationFor('mail', $notification) === 'administracion@edelvives-externo.com'
         );
+        Http::assertNothingSent();
     }
 
     public function test_emails_adicionales_de_friesland_no_reciben_aviso_de_entrada_edelvives(): void

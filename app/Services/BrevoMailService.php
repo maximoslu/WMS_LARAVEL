@@ -183,6 +183,58 @@ class BrevoMailService
     }
 
     /**
+     * Sends a fully rendered notification email through the Brevo transactional API.
+     *
+     * @param  string|list<string>  $toEmails
+     * @param  list<array{content: string, name: string}>  $attachments
+     * @param  array{sender?: array{email: string, name?: string}, replyTo?: array{email: string, name?: string}, cc?: list<array{email: string, name?: string}>, bcc?: list<array{email: string, name?: string}>}  $messageOptions
+     *
+     * @throws BrevoMailConfigurationException
+     */
+    public function sendHtmlMessage(
+        string|array $toEmails,
+        string $subject,
+        string $htmlContent,
+        array $attachments = [],
+        ?string $idempotencyKey = null,
+        array $messageOptions = [],
+    ): ?string {
+        $this->assertConfigured();
+
+        $recipients = $this->recipients($toEmails);
+
+        if ($recipients === []) {
+            throw new PermanentNotificationDeliveryException('No hay destinatarios validos para el envio de correo.');
+        }
+
+        $payload = [
+            'sender' => $messageOptions['sender'] ?? [
+                'email' => (string) config('mail.from.address'),
+                'name' => (string) config('mail.from.name'),
+            ],
+            'to' => $recipients,
+            'subject' => $subject,
+            'htmlContent' => $htmlContent,
+            'textContent' => trim(preg_replace('/\s+/', ' ', strip_tags($htmlContent)) ?? ''),
+            'headers' => $idempotencyKey === null ? [] : [
+                'idempotencyKey' => $idempotencyKey,
+            ],
+        ];
+
+        if ($attachments !== []) {
+            $payload['attachment'] = $attachments;
+        }
+
+        foreach (['replyTo', 'cc', 'bcc'] as $option) {
+            if (filled($messageOptions[$option] ?? null)) {
+                $payload[$option] = $messageOptions[$option];
+            }
+        }
+
+        return $this->sendPayload($payload);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      *
      * @throws BrevoMailConfigurationException
@@ -196,42 +248,40 @@ class BrevoMailService
     ): ?string {
         $this->assertConfigured();
 
-        $recipients = collect(is_array($toEmails) ? $toEmails : [$toEmails])
+        return $this->sendHtmlMessage(
+            toEmails: $toEmails,
+            subject: $subject,
+            htmlContent: View::make($htmlView, $data)->render(),
+            idempotencyKey: $idempotencyKey,
+        );
+    }
+
+    /** @return list<array{email: string}> */
+    private function recipients(string|array $toEmails): array
+    {
+        return collect(is_array($toEmails) ? $toEmails : [$toEmails])
             ->filter(fn (?string $email) => filled($email) && filter_var(trim($email), FILTER_VALIDATE_EMAIL) !== false)
             ->map(fn (string $email): array => ['email' => Str::lower(trim($email))])
             ->unique('email')
             ->values()
             ->all();
+    }
 
-        if ($recipients === []) {
-            throw new PermanentNotificationDeliveryException('No hay destinatarios validos para el envio de correo.');
-        }
-
-        $htmlContent = View::make($htmlView, $data)->render();
-        $textContent = trim(preg_replace('/\s+/', ' ', strip_tags($htmlContent)) ?? '');
-
+    /** @param array<string, mixed> $payload */
+    private function sendPayload(array $payload): ?string
+    {
         $response = Http::baseUrl((string) config('services.brevo.base_url'))
             ->acceptJson()
             ->withHeaders([
                 'api-key' => (string) config('services.brevo.key'),
             ])
-            ->post('/smtp/email', [
-                'sender' => [
-                    'email' => (string) config('mail.from.address'),
-                    'name' => (string) config('mail.from.name'),
-                ],
-                'to' => $recipients,
-                'subject' => $subject,
-                'htmlContent' => $htmlContent,
-                'textContent' => $textContent,
-                'headers' => $idempotencyKey === null ? [] : [
-                    'idempotencyKey' => $idempotencyKey,
-                ],
-            ]);
+            ->post('/smtp/email', $payload);
 
         if ($response->failed()) {
             $isDuplicate = $response->status() === 400
-                && str_contains(Str::lower((string) $response->body()), 'duplicate_parameter');
+                && isset($payload['headers']['idempotencyKey'])
+                && $response->json('code') === 'duplicate_parameter'
+                && $response->json('message') === 'Email for the idempotency key has already been processed';
 
             if ($isDuplicate) {
                 return 'duplicate-idempotency-key';

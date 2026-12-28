@@ -69,6 +69,7 @@ class GoodsReceiptDocumentNotificationService
                 $recipient,
                 ['database', 'mail'],
                 fn (array $channels) => new ClientGoodsReceiptDocumentAvailableNotification($receipt, $channels),
+                brevoEligible: false,
             );
         }
 
@@ -80,6 +81,7 @@ class GoodsReceiptDocumentNotificationService
                 $eventVersion,
                 $email,
                 fn (array $channels) => new ClientGoodsReceiptDocumentAvailableNotification($receipt, $channels),
+                brevoEligible: false,
             );
         }
     }

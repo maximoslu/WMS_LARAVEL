@@ -30,6 +30,7 @@ return [
 
     'brevo' => [
         'key' => env('BREVO_API_KEY'),
+        'notification_mail_enabled' => env('BREVO_NOTIFICATION_MAIL_ENABLED', false),
         'base_url' => env('BREVO_BASE_URL', 'https://api.brevo.com/v3'),
     ],
 
