@@ -27,11 +27,48 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 final class LocationReceiptCompatibilityTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_receipt_confirmation_rolls_back_if_two_lines_together_exceed_the_capacity(): void
+    {
+        $client = Client::factory()->create();
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $location = Location::factory()->for($warehouse)->create();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 100]);
+        $actor = User::factory()->create();
+        $receipt = GoodsReceipt::factory()->for($client)->create(['notify_on_confirmation' => false]);
+        $lines = collect(['C1-A', 'C1-B'])->map(fn (string $lot) => GoodsReceiptLine::factory()
+            ->for($receipt)->for($item)->for($location)->create([
+                'sku' => $item->sku, 'description' => $item->description, 'lot' => $lot,
+                'quantity_units' => 60, 'units_per_pallet' => 100, 'pallet_count' => 0, 'pico_units' => 60,
+            ]));
+        LocationCapacitySetting::query()->create([
+            'location_id' => $location->id, 'version' => 1,
+            'facts' => ['product_units' => ['status' => 'accredited', 'value' => 100]],
+        ]);
+
+        try {
+            app(GoodsReceiptConfirmationService::class)->confirm($receipt, $actor);
+            $this->fail('La segunda línea superaba la capacidad residual.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('goods_receipt', $exception->errors());
+        }
+
+        $this->assertNull($receipt->fresh()->stock_applied_at);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $lines->last()->update(['quantity_units' => 40, 'pico_units' => 40]);
+        app(GoodsReceiptConfirmationService::class)->confirm($receipt->fresh(), $actor);
+        $this->assertNotNull($receipt->fresh()->stock_applied_at);
+        $this->assertSame(100, (int) $location->stockPallets()->sum('quantity_units'));
+        $this->assertDatabaseCount('inventory_movements', 2);
+    }
 
     public function test_a_held_receipt_occupies_capacity_even_when_unavailable_and_release_does_not_free_it(): void
     {
@@ -41,7 +78,7 @@ final class LocationReceiptCompatibilityTest extends TestCase
         $client = Client::factory()->create();
         $warehouse = Warehouse::factory()->for($client)->create(['code' => 'NAVE-U054', 'name' => 'Nave de prueba']);
         $location = Location::factory()->for($warehouse)->create(['code' => '7', 'name' => 'Calle 7']);
-        $item = Item::factory()->for($client)->create(['units_per_pallet' => 100]);
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 100, 'catalog' => ['family' => 'F01']]);
         $actor = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ADMINISTRACION)->valueOrFail('id')]);
         OperationalTaskScope::query()->create([
             'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'user_id' => $actor->id, 'enabled' => true,

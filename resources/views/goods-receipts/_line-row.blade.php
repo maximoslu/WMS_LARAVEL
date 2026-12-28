@@ -239,5 +239,7 @@
         </label>
     </div>
 
+    <x-location-recommendations operation="receipt" />
+
     <p class="goods-receipt-line-warning" data-line-new-item-warning hidden></p>
 </article>

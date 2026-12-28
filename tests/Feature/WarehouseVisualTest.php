@@ -187,15 +187,54 @@ final class WarehouseVisualTest extends TestCase
 
         $this->actingAs($worker)->getJson(route('warehouse-visual.map', $warehouse))
             ->assertOk()->assertJsonPath('can_configure', false)->assertJsonCount(1, 'clients')
+            ->assertJsonPath('can_view_capacity', false)
             ->assertJsonPath('occupancy.'.$visible->id.'.state', 'occupied')
             ->assertJsonPath('occupancy.'.$hidden->id.'.state', 'unknown')->assertJsonMissing(['sku' => 'PRIVADO-B']);
         $this->getJson(route('warehouse-visual.detail', [$warehouse, $hidden]))->assertOk()->assertJsonCount(0, 'batches')
             ->assertJsonPath('stock_url', null);
         $this->getJson(route('warehouse-visual.detail', [$warehouse, $foreign]))->assertNotFound();
         $this->getJson(route('warehouse-visual.map', $dedicated))->assertNotFound();
+        $this->getJson(route('warehouse-visual.capacity', $warehouse))->assertForbidden();
+        $this->getJson(route('warehouse-visual.capacity', $dedicated))->assertNotFound();
         $this->postJson(route('warehouse-visual.store', $warehouse), ['version' => 0, 'geometry' => $this->geometry([])])->assertForbidden();
 
         $this->actingAs($this->user(Role::CLIENTE, $other))->getJson(route('warehouse-visual.map', $warehouse))->assertForbidden();
+    }
+
+    public function test_live_capacity_for_dedicated_warehouse_respects_positive_stock_and_permissions(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $location = Location::factory()->for($warehouse)->create(['zone' => 'Norte', 'aisle' => '03']);
+        $item = Item::factory()->for($client)->create();
+        $worker = $this->user(Role::ALMACEN);
+        OperationalTaskScope::query()->create(['user_id' => $worker->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true]);
+        LocationCapacitySetting::query()->create(['location_id' => $location->id, 'version' => 3, 'facts' => [
+            'product_units' => ['status' => 'accredited', 'value' => 50, 'source' => 'Medición ficticia'],
+            'use' => ['status' => 'accredited', 'value' => 'available'],
+            'logistic_units' => ['status' => 'not_applicable'],
+            'weight_g' => ['status' => 'not_applicable'],
+            'volume_cm3' => ['status' => 'not_applicable'],
+            'dimensions' => ['status' => 'not_applicable'],
+        ]]);
+        $batch = $this->stock($item, $location, ['quantity_units' => 30]);
+        $this->reserve($batch, 20);
+
+        $route = route('warehouse-visual.capacity', $warehouse);
+        $this->actingAs($worker)->getJson(route('warehouse-visual.map', $warehouse))->assertOk()->assertJsonPath('can_view_capacity', true);
+        $this->getJson($route)->assertOk()
+            ->assertJsonPath("locations.{$location->id}.metrics.product_units.total", 50)
+            ->assertJsonPath("locations.{$location->id}.metrics.product_units.occupied", 30)
+            ->assertJsonPath("locations.{$location->id}.metrics.product_units.available", 20)
+            ->assertJsonPath("locations.{$location->id}.revision", 3);
+
+        $foreignItem = Item::factory()->create();
+        $this->stock($foreignItem, $location, ['quantity_units' => 7]);
+        $this->getJson($route)->assertForbidden();
+        $this->actingAs($this->user(Role::CLIENTE, $client))->getJson($route)->assertForbidden();
+        $this->actingAs($this->user(Role::SUPERADMIN))->getJson($route)->assertOk()
+            ->assertJsonPath("locations.{$location->id}.metrics.product_units.occupied", 37);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     public function test_replay_and_heat_use_ledger_events_and_only_confirmed_task_evidence(): void

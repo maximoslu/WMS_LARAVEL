@@ -7,10 +7,13 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
+use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
@@ -29,6 +32,8 @@ class GoodsReceiptStockApplicationService
         private readonly StockBatchIdentityService $batchIdentities,
         private readonly InboundNotices $inboundNotices,
         private readonly ReceiptQuarantine $quarantine,
+        private readonly LocationCapacityLock $locationLock,
+        private readonly OperationalCapacity $operationalCapacity,
     ) {}
 
     /**
@@ -45,6 +50,20 @@ class GoodsReceiptStockApplicationService
 
         $holds = $this->quarantine->pendingForApply($receipt, $user);
         $returnQuarantine = $holds->isNotEmpty() && $receipt->returnLine()->exists();
+        $locations = $this->locationLock->acquire($receipt->lines->pluck('location_id')->filter()->unique()->values()->all())->keyBy('id');
+        foreach ($receipt->lines as $line) {
+            if ($line->location_id === null) {
+                continue;
+            }
+
+            $location = $locations->get($line->location_id);
+            if (! $location instanceof Location) {
+                throw ValidationException::withMessages(['goods_receipt' => 'La ubicación de la línea ya no está disponible.']);
+            }
+
+            $line->setRelation('location', $location);
+        }
+
         $identities = $receipt->lines->map(function (GoodsReceiptLine $line) use ($receipt, $newReceipt, $holds, $returnQuarantine): StockBatchIdentity {
             $item = $this->resolveItem($receipt, $line);
             if ($newReceipt) {
@@ -299,6 +318,17 @@ class GoodsReceiptStockApplicationService
             throw ValidationException::withMessages([
                 'goods_receipt' => "La linea {$line->id} no genera una partida valida.",
             ]);
+        }
+
+        if ($line->location instanceof Location) {
+            // Previous lines in this transaction already contribute to the current occupation.
+            $this->operationalCapacity->assertAdmission(
+                $line->location,
+                $item,
+                $this->operationalCapacity->receiptLoad($item, $quantityUnits, unitHandled: $unitsPerPallet <= 0),
+                'goods_receipt',
+                quarantine: $hold !== null,
+            );
         }
 
         $stockPallet = $this->resolveTargetBatch($receipt, $item, $line, $unitsPerPallet, $hold);

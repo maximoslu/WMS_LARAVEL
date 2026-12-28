@@ -131,7 +131,7 @@ final class StockPutaway
         }
         [$batch] = $this->loadUnit($task, $row, currentRead: true);
         if ($replenishment) {
-            $this->relocation->lockForRelocation($batch->id, $locations->find($replenishmentDestination));
+            $this->relocation->lockForRelocation($batch->id, $locations->find($replenishmentDestination), validateCapacity: false);
             $this->assertNoPreparation($batch);
         }
         $step = $task->steps->sole();
@@ -211,7 +211,7 @@ final class StockPutaway
             $this->invalid('Actualiza la propuesta o solicita un desvío autorizado.');
         }
         $type = $this->checkCapacity($task, $row, $unit, $destination);
-        $this->relocation->lockForRelocation($batch->id, $destination);
+        $this->relocation->lockForRelocation($batch->id, $destination, validateCapacity: false);
         if ($row->replenishment_destination_id !== null) {
             $this->assertNoPreparation($batch);
         }

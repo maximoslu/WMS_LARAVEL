@@ -1,4 +1,4 @@
-﻿# C1 · Capacidad y ubicación inteligente
+# C1 · Capacidad y ubicación inteligente
 
 ## Inicio · 2026-12-28 10:33:49 +01:00 Madrid
 
@@ -7,3 +7,11 @@ Dirección, Administración y Almacén · Servidor_MONGE. C1 parte de GitHub mai
 Cambio de este control: este informe. Pendientes: capacidad acreditada, visor 3D, operaciones, pruebas aisladas, publicación y verificación. Sin pruebas de C1 ni cambios operativos.
 
 DEC-001. Reanudar en Servidor_MONGE, cotejar GitHub y Forge y abrir WORKTREES/c1-capacidad. DEC-002. Preservar todos los demás árboles y publicar los controles en desarrollo. Primera acción: integrar por separado capacidad, visor y operaciones sobre 97cbfe11 y validar con datos ficticios. Continuar con la publicación autorizada solo tras superar los controles. B1 queda fuera.
+
+## Integración y control previo a MySQL
+
+Servidor_MONGE · Dirección, Administración y Almacén · 28/12/2026. Forge 86892097 cotejado en sesión autenticada como último despliegue de GitHub main 97cbfe11. Publicado el control inicial en codex/c1-capacidad. Se integraron cálculo y admisión, visor y recomendaciones en la candidata local 4ae6fb4d. Vite compila 98 módulos. No requiere migraciones.
+
+Se usan los límites de la ficha vigente y el stock físico registrado, incluyendo unidades comprometidas sin duplicarlas. Los totales parciales indican la cobertura. La ficha de artículo permite medir unidades sueltas y detectar exceso mínimo del artículo. La verificación del bulto completo queda pendiente si falta su medición. La capacidad no se deduce del dibujo ni de modelos de proyección. Las confirmaciones mantienen bloqueos de ubicación y el operario elige el destino. Los recuentos y regularizaciones siguen registrando lo observado.
+
+DEC-001. Reanudar en WORKTREES/c1-capacidad sobre 97cbfe11 y cotejar GitHub y Forge. DEC-002. Preservar el resto de árboles. Primera acción exacta: ejecutar el foco MySQL, la carrera de capacidad, la suite Laravel y JavaScript, y verificar Chromium, Pint, diff y reversión. No actualizar main hasta completar estos controles. B1 queda preparado para un encargo propio.

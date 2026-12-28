@@ -275,6 +275,7 @@
                                         <span>Matrículas del destino (si corresponde)</span>
                                         <textarea class="auth-input" rows="2" name="allocations[{{ $index }}][logistic_unit_codes]">{{ $allocation['logistic_unit_codes'] ?? '' }}</textarea>
                                     </label>
+                                    <x-location-recommendations operation="split" />
                                 </div>
                             @endforeach
                         </div>
@@ -311,6 +312,7 @@
                                     <span>Matrículas del destino (si corresponde)</span>
                                     <textarea class="auth-input" rows="2" data-name-template="allocations[__INDEX__][logistic_unit_codes]"></textarea>
                                 </label>
+                                <x-location-recommendations operation="split" />
                             </div>
                         </template>
                     </div>
@@ -327,6 +329,7 @@
                                 @endforeach
                             </select>
                         </label>
+                        <x-location-recommendations operation="whole" />
                     </div>
 
                     <div class="wms-relocation-confirm">
@@ -454,7 +457,7 @@
                 panels.forEach((panel) => {
                     const active = panel.dataset.relocationPanel === mode;
                     panel.hidden = !active;
-                    panel.querySelectorAll('select, input').forEach((input) => {
+                    panel.querySelectorAll('select[name], input[name]').forEach((input) => {
                         input.disabled = !active;
                         input.required = active;
                     });

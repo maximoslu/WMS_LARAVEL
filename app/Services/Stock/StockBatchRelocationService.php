@@ -5,6 +5,8 @@ namespace App\Services\Stock;
 use App\Models\Location;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
+use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Support\Stock\StockBatchIdentity;
 use Closure;
 use Illuminate\Validation\ValidationException;
@@ -13,15 +15,28 @@ class StockBatchRelocationService
 {
     public function __construct(
         private readonly StockBatchIdentityService $batchIdentities,
+        private readonly LocationCapacityLock $locationLock,
+        private readonly OperationalCapacity $operationalCapacity,
     ) {}
 
     /**
-     * Locks both the current and destination identities in deterministic order,
-     * then locks the stock row. The caller must already be in a transaction.
+     * The caller keeps the transaction open through the transfer. Guided pilots pass
+     * `validateCapacity: false` as they already lock locations and check a stricter profile.
      */
-    public function lockForRelocation(int $stockPalletId, ?Location $destination, string $destinationErrorKey = 'destination_location_id'): StockPallet
-    {
+    public function lockForRelocation(
+        int $stockPalletId,
+        ?Location $destination,
+        string $destinationErrorKey = 'destination_location_id',
+        bool $validateCapacity = true,
+    ): StockPallet {
         $candidate = StockPallet::query()->findOrFail($stockPalletId);
+        if ($validateCapacity) {
+            $locations = $this->locationLock->acquire(array_values(array_filter([$candidate->location_id, $destination?->id])));
+            if ($destination !== null) {
+                $destination = $this->lockedDestination($destination, $locations->find($destination->id), $destinationErrorKey);
+            }
+        }
+
         $sourceIdentity = StockBatchIdentity::fromStockPallet($candidate);
         $destinationIdentity = $this->destinationIdentity($candidate, $destination);
 
@@ -46,6 +61,15 @@ class StockBatchRelocationService
 
         $stockPallet->assertOutsideReceiptQuarantine($destinationErrorKey);
         GuidedPicking::assertBatchRelocatable($stockPallet->id, $destinationErrorKey);
+
+        if ($validateCapacity && $destination !== null && $destination->id !== $stockPallet->location_id) {
+            $this->operationalCapacity->assertAdmission(
+                $destination,
+                $stockPallet->item,
+                $this->operationalCapacity->stockLoad($stockPallet),
+                $destinationErrorKey,
+            );
+        }
 
         $destinationIdentity = $this->destinationIdentity($stockPallet, $destination);
         $collisions = $this->batchIdentities->getAfterLock($destinationIdentity)
@@ -75,6 +99,16 @@ class StockBatchRelocationService
         $candidate = StockPallet::query()
             ->with('location.warehouse')
             ->findOrFail($stockPalletId);
+        $locations = $this->locationLock->acquire(array_values(array_filter([
+            $candidate->location_id,
+            ...array_map(fn (array $allocation): int => (int) $allocation['location']->id, $allocations),
+        ])))->keyBy('id');
+        foreach ($allocations as &$allocation) {
+            $destination = $allocation['location'];
+            $allocation['location'] = $this->lockedDestination($destination, $locations->get($destination->id), $allocation['error_key']);
+        }
+        unset($allocation);
+
         $sourceIdentity = StockBatchIdentity::fromStockPallet($candidate);
         $destinationIdentities = collect($allocations)
             ->map(fn (array $allocation): StockBatchIdentity => $this->destinationIdentity($candidate, $allocation['location']));
@@ -174,6 +208,13 @@ class StockBatchRelocationService
 
             $pallets = (int) $allocation['pallets'];
             $units = $loose ? (int) $allocation['units'] : $pallets * $unitsPerPallet;
+            $codes = $allocation['logistic_unit_codes'] ?? [];
+            $this->operationalCapacity->assertAdmission(
+                $destination,
+                $stockPallet->item,
+                $this->operationalCapacity->stockLoad($stockPallet, $units, $codes),
+                $allocation['error_key'],
+            );
             $serials = StockSerials::take($stockPallet, $allocation['serial_numbers'] ?? [], $units, $allocation['error_key']);
             $destinationStock = $destinationBatches->first();
 
@@ -187,7 +228,6 @@ class StockBatchRelocationService
                 $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units);
             }
             StockSerials::register($destinationStock, $serials, $allocation['error_key']);
-            $codes = $allocation['logistic_unit_codes'] ?? [];
             app(LogisticUnits::class)->relocate($stockPallet, $destinationStock, $codes, $pallets, array_column($serials, 'number'));
 
             $unitsAtSource -= $units;
@@ -219,6 +259,15 @@ class StockBatchRelocationService
             'origin_warehouse_id' => $originWarehouseId,
             'transfers' => $transfers,
         ];
+    }
+
+    private function lockedDestination(Location $selected, ?Location $current, string $errorKey): Location
+    {
+        if ($current === null || $current->code !== $selected->code || $current->warehouse_id !== $selected->warehouse_id) {
+            throw ValidationException::withMessages([$errorKey => 'La ubicación destino ha cambiado. Selecciónala de nuevo.']);
+        }
+
+        return $current;
     }
 
     private function destinationIdentity(StockPallet $stockPallet, ?Location $destination): StockBatchIdentity

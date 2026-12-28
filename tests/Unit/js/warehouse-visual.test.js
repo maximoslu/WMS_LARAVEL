@@ -37,7 +37,7 @@ class Element extends EventTarget {
     textContent = '';
     children = [];
     selectedIndex = 0;
-    style = {};
+    style = { setProperty() {} };
     dataset = {};
 
     replaceChildren(...children) { this.children = children; }
@@ -79,7 +79,7 @@ async function setup() {
     element('save-form').elements = formFields('new_scenario');
     element('import-form').elements = formFields('plan');
 
-    const north = {...map(1, 'Norte ficticia', [slot(11, 0)]), scenarios: ['Ensayo'], versions: [2, 1], version: 2};
+    const north = {...map(1, 'Norte ficticia', [slot(11, 0)]), scenarios: ['Ensayo'], versions: [2, 1], version: 2, can_view_capacity: true};
     const scenario = {...map(1, 'Norte, variante ficticia', [slot(11, 3000), slot(12, 5000)]), scenario: 'Ensayo'};
     const south = map(2, 'Sur ficticia', [slot(21, 5000), slot(22, 7000)]);
     let finishSouth;
@@ -90,6 +90,9 @@ async function setup() {
     const pendingScenario = new Promise((resolve) => { finishScenario = resolve; });
     let finishHistorical;
     const pendingHistorical = new Promise((resolve) => { finishHistorical = resolve; });
+    let finishCapacity;
+    const pendingCapacity = new Promise((resolve) => { finishCapacity = resolve; });
+    const requests = [];
     let scene;
     class Scene {
         mode = '2d';
@@ -111,11 +114,13 @@ async function setup() {
         FormData: class { constructor() { return []; } },
         structuredClone, URL, Intl, clearInterval,
         fetch: async (url) => {
+            requests.push(url.pathname);
             if (url.pathname === '/almacen-visual/1' && url.searchParams.has('scenario')) return pendingScenario;
             if (url.pathname === '/almacen-visual/1' && url.searchParams.has('version')) return pendingHistorical;
             if (url.pathname === '/almacen-visual/1') return response(north);
             if (url.pathname === '/almacen-visual/2') return pendingSouth;
             if (url.pathname === '/almacen-visual/1/planos/validar') return pendingImport;
+            if (url.pathname === '/almacen-visual/1/capacidad') return pendingCapacity;
             return response({ message: 'Ficha omitida en este ensayo.' }, false);
         },
     });
@@ -132,7 +137,7 @@ async function setup() {
         await setImmediate();
     }
 
-    return {element, scene, north, south, scenario, finishSouth, changeToSouth, importNorth, finishImport, finishScenario, finishHistorical};
+    return {element, scene, north, south, scenario, finishSouth, changeToSouth, importNorth, finishImport, finishScenario, finishHistorical, requests, finishCapacity};
 }
 
 test('la importación exige un escenario nuevo y se descarta al cambiar de nave', async () => {
@@ -226,4 +231,50 @@ test('una revisión histórica fallida no permite ver o editar la revisión ante
     assert.equal(element('editor').hidden, true);
     assert.equal(element('site-note').textContent, '');
     assert.equal(element('version').value, '1');
+});
+
+const capacity = {
+    as_of: '2026-12-28T10:00:00+01:00',
+    warehouse: {
+        label: 'Norte ficticia', locations_count: 1, metrics: {
+            product_units: {total: 50, occupied: 50, available: 0, configured_count: 1, complete_count: 1, applicable_count: 1},
+        },
+    },
+    zones: [{label: 'Zona A', locations_count: 1, metrics: {}}],
+    aisles: [{label: 'Zona A · Calle 1', locations_count: 1, metrics: {}}],
+    locations: {11: {
+        code: 'FIC-11', status: 'full', label: 'Saturada', percent: 100, source: 'Ensayo', revision: 3,
+        metrics: {product_units: {total: 50, occupied: 50, available: 0}},
+    }},
+};
+
+test('la capa de capacidad consulta bajo demanda y señala la saturación con texto y símbolo', async () => {
+    const {element, scene, north, requests, finishCapacity} = await setup();
+    assert.equal(element('capacity-layer').hidden, false);
+    assert.equal(requests.includes('/almacen-visual/1/capacidad'), false);
+    element('layer').value = 'capacity';
+    element('layer').dispatchEvent(new Event('change'));
+    finishCapacity(response(capacity));
+    await setImmediate();
+    assert.equal(scene.paint(north.geometry.features[0]).label, '■ FIC-11');
+    assert.match(element('location').children[1].text, /Saturada/);
+    assert.match(element('capacity-summary').children[0].textContent, /Norte ficticia/);
+    scene.pick(north.geometry.features[0], null);
+    assert.equal(element('capacity-location').hidden, false);
+    assert.match(element('capacity-location').children[1].textContent, /■ Saturada/);
+    assert.match(element('capacity-location').children[2].textContent, /100 %/);
+});
+
+test('una capacidad de la nave anterior nunca se muestra tras cambiar de ámbito', async () => {
+    const {element, south, finishSouth, changeToSouth, finishCapacity} = await setup();
+    element('layer').value = 'capacity';
+    element('layer').dispatchEvent(new Event('change'));
+    changeToSouth();
+    finishSouth(response(south));
+    finishCapacity(response(capacity));
+    await setImmediate();
+    assert.equal(element('capacity').hidden, true);
+    assert.equal(element('capacity-location').hidden, true);
+    assert.deepEqual(element('capacity-summary').children, []);
+    assert.equal(element('layer').value, 'state');
 });

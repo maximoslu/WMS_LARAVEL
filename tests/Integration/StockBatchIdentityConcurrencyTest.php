@@ -7,8 +7,11 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Support\Stock\LotNormalizer;
@@ -16,6 +19,7 @@ use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -165,6 +169,48 @@ class StockBatchIdentityConcurrencyTest extends TestCase
         $this->assertNotNull($receipt->fresh()->stock_applied_at);
     }
 
+    public function test_two_receipts_for_distinct_lots_serialize_on_the_last_capacity(): void
+    {
+        [$user, $client, $item] = $this->fixture();
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $location = Location::factory()->for($warehouse)->create();
+        LocationCapacitySetting::query()->create([
+            'location_id' => $location->id, 'version' => 1,
+            'facts' => ['product_units' => ['status' => 'accredited', 'value' => 100]],
+        ]);
+        $first = $this->receipt($user, $client, $item, 'CAPACIDAD-A', 100, 100);
+        $second = $this->receipt($user, $client, $item, 'CAPACIDAD-B', 100, 100);
+        $first->lines()->update(['location_id' => $location->id]);
+        $second->lines()->update(['location_id' => $location->id]);
+
+        DB::beginTransaction();
+        $worker = null;
+        try {
+            app(GoodsReceiptConfirmationService::class)->confirm($first->fresh(), $user);
+            $worker = $this->startWorker($second, $user);
+            $this->waitForWorker($worker);
+            usleep(300_000);
+            $this->assertTrue($worker['process']->isRunning(), 'The second receipt did not wait for the shared location.');
+            DB::commit();
+
+            $this->finishWorker($worker, ValidationException::class);
+            $this->assertSame(100, (int) $location->stockPallets()->sum('quantity_units'));
+            $this->assertNotNull($first->fresh()->stock_applied_at);
+            $this->assertNull($second->fresh()->stock_applied_at);
+            $this->assertSame(1, InventoryMovement::query()->where('location_id', $location->id)
+                ->where('movement_type', InventoryMovement::RECEIPT)->count());
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            if ($worker !== null) {
+                $worker['process']->stop();
+                @unlink($worker['ready']);
+                @unlink($worker['result']);
+            }
+        }
+    }
+
     /** @return array{User, Client, Item} */
     private function fixture(?User $user = null): array
     {
@@ -304,7 +350,7 @@ class StockBatchIdentityConcurrencyTest extends TestCase
     }
 
     /** @param array{process: Process, ready: string, result: string} $worker */
-    private function finishWorker(array $worker): void
+    private function finishWorker(array $worker, ?string $expectedError = null): void
     {
         $worker['process']->wait();
         $payload = is_file($worker['result'])
@@ -314,8 +360,9 @@ class StockBatchIdentityConcurrencyTest extends TestCase
         @unlink($worker['ready']);
         @unlink($worker['result']);
 
-        $this->assertSame(0, $worker['process']->getExitCode(), $worker['process']->getErrorOutput());
         $this->assertIsArray($payload);
-        $this->assertTrue((bool) ($payload['ok'] ?? false), (string) ($payload['message'] ?? 'Worker failed without a result.'));
+        $this->assertSame($expectedError === null ? 0 : 1, $worker['process']->getExitCode(), $worker['process']->getErrorOutput());
+        $this->assertSame($expectedError === null, (bool) ($payload['ok'] ?? false), (string) ($payload['message'] ?? 'Worker failed without a result.'));
+        $this->assertSame($expectedError, $payload['type'] ?? null);
     }
 }

@@ -28,6 +28,7 @@ use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\GoodsReceipts\ReceiptQuarantine;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Returns\ReturnAccess;
 use App\Services\Stock\StockSerials;
@@ -431,6 +432,14 @@ class GoodsReceiptController extends Controller
                 $oldValues = $goodsReceipt->only(['client_id', 'supplier_id', 'receipt_number', 'external_document_number', 'received_at', 'status', 'has_incident', 'incident_notes', 'camion_propio', 'vehicle_type']);
                 $mustReapplyStock = $wasConfirmed && $hadStockApplied;
                 $mustApplyConfirmedStock = $wasConfirmed && ! $hadStockApplied;
+
+                if ($mustReapplyStock || $mustApplyConfirmedStock || $confirmAfterSave) {
+                    // Preserve notice → location → stock ordering before replacing lines or reversing stock.
+                    if ($goodsReceipt->inbound_notice_id !== null) {
+                        $goodsReceipt->inboundNotice()->lockForUpdate()->firstOrFail();
+                    }
+                    app(LocationCapacityLock::class)->acquire(collect($validated['lines'])->pluck('location_id')->filter()->unique()->values()->all());
+                }
 
                 if ($mustReapplyStock) {
                     $this->stockApplicationService->revert($goodsReceipt, $request->user(), $correlationId);

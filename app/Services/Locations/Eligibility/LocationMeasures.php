@@ -15,6 +15,7 @@ final readonly class LocationMeasures
         public ?int $widthMm = null,
         public ?int $heightMm = null,
         public ?string $orientation = null,
+        public bool $physicalLoadKnown = true,
     ) {
         foreach ($amounts as $unit => $amount) {
             if (! in_array($unit, ['product_units', 'logistic_units', 'weight_g', 'volume_cm3'], true)

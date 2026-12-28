@@ -152,7 +152,7 @@ final class GuidedPilotTransfer
             abort_if($this->accreditation->operationalUse($origin, currentRead: true) === LocationUse::Quarantine,
                 409, 'El origen pertenece al circuito de cuarentena.');
 
-            $batch = $this->relocation->lockForRelocation((int) $intent->stock_pallet_id, $destination);
+            $batch = $this->relocation->lockForRelocation((int) $intent->stock_pallet_id, $destination, validateCapacity: false);
             abort_unless((int) $batch->client_id === $clientId && (int) $batch->location_id === $originId
                 && (int) $batch->quantity_units === (int) $intent->expected_units && (int) $batch->quantity_units > 0
                 && $batch->status === StockPallet::STATUS_AVAILABLE && $batch->stock_category === StockPallet::CATEGORY_IN_USE,
