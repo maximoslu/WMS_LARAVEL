@@ -78,6 +78,9 @@ class GoodsDispatchWorkflowService
                 ->whereKey($dispatch->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if ($dispatch->status === GoodsDispatch::STATUS_CANCELLED) {
+                throw ValidationException::withMessages(['dispatch' => 'No se puede guardar la carga de una salida anulada.']);
+            }
             if (GuidedPickingRun::query()->where('goods_dispatch_id', $dispatch->id)->exists()) {
                 throw ValidationException::withMessages(['dispatch' => 'La carga viene de un comprobante de picking. Concilia la preparación antes de editar el albarán.']);
             }
@@ -91,6 +94,11 @@ class GoodsDispatchWorkflowService
             $dispatch->load(['lines.allocations', 'merchandiseRequest']);
 
             $isCorrection = $dispatch->status === GoodsDispatch::STATUS_SENT;
+            $previousLoadedUnits = $isCorrection
+                ? $dispatch->lines->whereNotNull('source_request_line_id')->groupBy('source_request_line_id')
+                    ->map(fn ($lines): int => (int) $lines->sum(fn (GoodsDispatchLine $line): int => $line->loadedUnitsTotal()))
+                    ->all()
+                : [];
 
             if ($dispatch->deca_document_id !== null) {
                 throw ValidationException::withMessages(['dispatch' => 'Esta salida tiene un DECA emitido. No se puede modificar su carga sin un proceso de rectificación documental.']);
@@ -257,7 +265,12 @@ class GoodsDispatchWorkflowService
             }
 
             if ($isCorrection) {
-                $this->stockAllocationService->apply($dispatch->fresh(), $user, $correlationId);
+                $corrected = $dispatch->fresh();
+                if ($corrected->merchandiseRequest !== null) {
+                    $fulfillment = $this->fulfillmentService->summary($corrected->merchandiseRequest, $corrected);
+                    $this->guardShipmentQuantities($corrected, $fulfillment, $previousLoadedUnits);
+                }
+                $this->stockAllocationService->apply($corrected, $user, $correlationId);
                 if ($dispatch->merchandiseRequest?->status === MerchandiseRequest::STATUS_SENT) {
                     app(StockReservations::class)->releaseOrder($dispatch->merchandiseRequest, $user, 'Rectificación de salida de pedido cerrado');
                 }
@@ -468,7 +481,12 @@ class GoodsDispatchWorkflowService
                     && in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)
                     && $lockedDispatch->deca_document_id === null;
                 $this->guardStatusTransition($lockedDispatch, $newStatus);
-                $previousRequestStatus = $lockedDispatch->merchandiseRequest?->status;
+                $merchandiseRequest = $lockedDispatch->merchandiseRequest;
+                $previousRequestStatus = $merchandiseRequest?->status;
+                $isDeparture = in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
+                $fulfillment = $isDeparture && $merchandiseRequest !== null
+                    ? $this->fulfillmentService->summary($merchandiseRequest, $lockedDispatch)
+                    : null;
                 $dispatchPayload = [
                     'status' => $newStatus,
                 ];
@@ -481,10 +499,10 @@ class GoodsDispatchWorkflowService
                     $dispatchPayload['completed_at'] = now();
                 }
 
-                if (
-                    in_array($newStatus, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true)
-                    && ! $lockedDispatch->hasStockApplied()
-                ) {
+                if ($isDeparture && ! $lockedDispatch->hasStockApplied()) {
+                    if ($fulfillment !== null) {
+                        $this->guardShipmentQuantities($lockedDispatch, $fulfillment);
+                    }
                     $this->stockAllocationService->apply($lockedDispatch, $user, $correlationId);
 
                     $dispatchPayload['stock_applied_at'] = now();
@@ -511,8 +529,6 @@ class GoodsDispatchWorkflowService
 
                 app(IntegrationEvents::class)->recordShipmentChange($lockedDispatch);
 
-                $merchandiseRequest = $lockedDispatch->merchandiseRequest;
-
                 if ($merchandiseRequest === null) {
                     if ($shouldIssueDeca) {
                         $issuedDocument = app(DispatchDecaService::class)->issue($lockedDispatch, $user);
@@ -529,9 +545,7 @@ class GoodsDispatchWorkflowService
                     $requestPayload['prepared_at'] = $merchandiseRequest->prepared_at ?? now();
                 }
 
-                if (in_array($newStatus, [MerchandiseRequest::STATUS_SENT, MerchandiseRequest::STATUS_COMPLETED], true)) {
-                    $fulfillment = $this->fulfillmentService->summary($merchandiseRequest, $lockedDispatch);
-
+                if ($fulfillment !== null) {
                     if ($fulfillment['has_pending_after_current'] && ! (
                         $newStatus === MerchandiseRequest::STATUS_COMPLETED
                         && $merchandiseRequest->status === MerchandiseRequest::STATUS_COMPLETED
@@ -573,8 +587,14 @@ class GoodsDispatchWorkflowService
                 }
 
                 if ($newStatus === MerchandiseRequest::STATUS_CANCELLED) {
-                    $requestPayload['status'] = MerchandiseRequest::STATUS_CANCELLED;
-                    $requestPayload['cancelled_at'] = $merchandiseRequest->cancelled_at ?? now();
+                    if (! $this->hasOtherFinalizedShipment($lockedDispatch)) {
+                        $requestPayload['status'] = MerchandiseRequest::STATUS_CANCELLED;
+                        $requestPayload['cancelled_at'] = $merchandiseRequest->cancelled_at ?? now();
+                    } elseif (in_array($merchandiseRequest->status, [MerchandiseRequest::STATUS_PENDING, MerchandiseRequest::STATUS_PREPARING], true)
+                        && $merchandiseRequest->remainder_closed_at === null
+                        && $this->fulfillmentService->summary($merchandiseRequest, $lockedDispatch)['has_pending_before_current']) {
+                        $requestPayload['status'] = MerchandiseRequest::STATUS_PARTIALLY_FULFILLED;
+                    }
                 }
 
                 if ($requestPayload !== []) {
@@ -768,6 +788,42 @@ class GoodsDispatchWorkflowService
     {
         if ($dispatch->merchandise_request_id !== null) {
             MerchandiseRequest::query()->lockForUpdate()->findOrFail($dispatch->merchandise_request_id);
+        }
+    }
+
+    private function hasOtherFinalizedShipment(GoodsDispatch $dispatch): bool
+    {
+        return $dispatch->merchandiseRequest->goodsDispatches->contains(fn (GoodsDispatch $previous): bool => $previous->id !== $dispatch->id
+            && $previous->client_id === $dispatch->client_id
+            && in_array($previous->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true));
+    }
+
+    /**
+     * @param  array<string, mixed>  $fulfillment
+     * @param  array<int, int>  $previousLoadedUnits
+     */
+    private function guardShipmentQuantities(GoodsDispatch $dispatch, array $fulfillment, array $previousLoadedUnits = []): void
+    {
+        $isContinuation = $this->hasOtherFinalizedShipment($dispatch);
+
+        foreach ($fulfillment['lines'] as $row) {
+            $line = $row['request_line'];
+            $authorized = $line->logistics_authorization['authorized_units'] ?? null;
+
+            // The first classic shipment can record an operational difference in pallets or peaks.
+            if ($row['current_units'] === 0 || (! $isContinuation && $line->lineType() !== WmsLineType::UNIT && $authorized === null)) {
+                continue;
+            }
+
+            $limit = $authorized ?? max($line->requestedUnitsTotal(), $line->requiredUnits() ?? 0);
+            $previousTotal = $row['served_units'] + ($previousLoadedUnits[$line->id] ?? 0);
+            $ceiling = max($limit, $previousTotal);
+
+            if ($ceiling < $row['served_units'] + $row['current_units']) {
+                throw ValidationException::withMessages([
+                    'dispatch' => 'La carga de '.($line->item?->sku ?? $line->sku).' supera las unidades pendientes autorizadas.',
+                ]);
+            }
         }
     }
 

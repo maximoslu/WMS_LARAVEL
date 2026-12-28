@@ -8,15 +8,21 @@
                     <strong>{{ $associated->dispatchNumber() }}</strong>
                     <small>{{ $associated->shipmentLabel() }}</small>
                 </div>
-                <span>{{ $associated->statusLabel() }}</span>
+                <span>{{ $shipment['delivered_at'] !== null ? 'Entregado' : $associated->statusLabel() }}</span>
                 @if ($shipment['units'] !== null)
                     <span>{{ number_format($shipment['units'], 0, ',', '.') }} uds. {{ $shipment['sent'] ? 'expedidas' : 'preparadas' }}</span>
                 @endif
                 @if ($associated->sent_at)
                     <time datetime="{{ $associated->sent_at->toAtomString() }}">{{ $associated->sent_at->timezone(config('app.business_timezone', 'Europe/Madrid'))->format('d/m/Y H:i') }}</time>
                 @endif
+                @if ($shipment['delivered_at'] !== null)
+                    <small>Entrega confirmada {{ $shipment['delivered_at']->timezone(config('app.business_timezone', 'Europe/Madrid'))->format('d/m/Y H:i') }}</small>
+                @endif
                 @unless ($isClient)
                     <a class="button-secondary compact-button" href="{{ route('dispatches.show', $associated) }}">Ver salida {{ $associated->dispatchNumber() }}</a>
+                    @if ($shipment['transport_url'])
+                        <a href="{{ $shipment['transport_url'] }}">Ver transporte</a>
+                    @endif
                 @endunless
                 @foreach ($shipment['actual'] as $actualLine)
                     @if ($actualLine->is_extra_line || $actualLine->source_request_line_id === null || (! $isClient && filled($actualLine->loading_notes)))

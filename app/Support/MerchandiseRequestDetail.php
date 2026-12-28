@@ -6,16 +6,23 @@ use App\Models\AuditLog;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\MerchandiseRequest;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
+use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Support\Collection;
 
 class MerchandiseRequestDetail
 {
-    public function __construct(private MerchandiseRequestFulfillmentService $fulfillment) {}
+    public function __construct(
+        private MerchandiseRequestFulfillmentService $fulfillment,
+        private MerchandiseRequestProgress $progress,
+        private TaskAccess $transportAccess,
+    ) {}
 
-    public function build(MerchandiseRequest $order, bool $internal): array
+    public function build(MerchandiseRequest $order, User $viewer): array
     {
+        $internal = $viewer->canAccessRole(Role::ALMACEN);
         $order->load(['goodsDispatches' => fn ($query) => $query->where('client_id', $order->client_id),
             'goodsDispatches.lines.item',
             'goodsDispatches.lines.allocations.stockPallet.location.warehouse',
@@ -23,18 +30,19 @@ class MerchandiseRequestDetail
             'goodsDispatches.decaDocument', 'remainderClosedBy',
         ]);
         $fulfillment = $this->fulfillment->summary($order);
-        $shipments = $order->goodsDispatches->map(function (GoodsDispatch $dispatch): array {
-            $sent = in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
-            $active = in_array($dispatch->status, [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING], true);
-            $actual = $sent ? $dispatch->lines : $dispatch->lines->filter(
-                fn (GoodsDispatchLine $line) => $active && ($line->hasActualLoadedQuantity()
-                    || ($line->confirmed_at !== null && ($line->loaded_pallets !== null
-                        || $line->loaded_peaks !== null || $line->loaded_partial_units !== null))),
-            );
+        $progress = $this->progress->forOrders([$order])->get($order->id);
+        $shipments = $order->goodsDispatches->map(function (GoodsDispatch $dispatch) use ($internal, $viewer): array {
+            $sent = MerchandiseRequestProgress::isSent($dispatch);
+            $actual = $sent ? $dispatch->lines : MerchandiseRequestProgress::preparedLines($dispatch);
+            $manifest = $internal ? $dispatch->manifestShipment?->manifest : null;
 
             return [
                 'dispatch' => $dispatch,
                 'sent' => $sent,
+                'delivered_at' => $sent ? MerchandiseRequestProgress::deliveredAt($dispatch) : null,
+                'transport_url' => $manifest !== null && $manifest->client_id === $dispatch->client_id
+                    && $this->transportAccess->allows($viewer, (int) $manifest->client_id, (int) $manifest->warehouse_id)
+                    ? route('dispatch-manifests.show', $manifest) : null,
                 'actual' => $actual,
                 'units' => $actual->isEmpty() ? null : $actual->sum(fn (GoodsDispatchLine $line) => $line->loadedUnitsTotal()),
                 'delivery_note' => $sent && $dispatch->hasConfirmedLoading() && $dispatch->hasDeliveredLine(),
@@ -46,7 +54,8 @@ class MerchandiseRequestDetail
         $shippedByRequestLine = $sent->whereNotNull('source_request_line_id')->groupBy('source_request_line_id');
 
         return [
-            'requested_units' => $order->lines->sum(fn ($line) => $line->requestedUnitsTotal()),
+            'progress' => $progress,
+            'requested_units' => $progress['requested_units'],
             'prepared' => $this->composition($prepared),
             'sent' => $this->composition($sent),
             'pending_units' => $fulfillment['pending_units'],
@@ -55,7 +64,6 @@ class MerchandiseRequestDetail
                 $line = $row['request_line'];
                 $loaded = $loadedByRequestLine->get($line->id, collect());
                 $shipped = $shippedByRequestLine->get($line->id, collect());
-                $row['prepared'] = $this->composition($loaded);
                 $row['actual_lots'] = $loaded->concat($shipped)->flatMap(
                     fn (GoodsDispatchLine $dispatchLine) => $dispatchLine->hasLoadingAllocations()
                         ? $dispatchLine->allocations->pluck('lot')

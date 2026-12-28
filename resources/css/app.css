@@ -16046,6 +16046,25 @@ body.brand-body.app-shell-body .wms-load-progress span.is-complete {
     }
 }
 
+@media (min-width: 1181px) {
+    body.brand-body.app-shell-body .wms-load-header--order {
+        grid-template-columns: minmax(13rem, 0.85fr) minmax(0, 2fr);
+    }
+
+    body.brand-body.app-shell-body .wms-load-header--order .wms-load-meta {
+        grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+    }
+
+    body.brand-body.app-shell-body .wms-load-header--order .wms-load-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+
+    body.brand-body.app-shell-body .wms-load-summary--order {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
 /* Fase funcional 4M: reubicacion rapida de stock. */
 body.brand-body.app-shell-body .wms-relocation-page {
     display: grid;

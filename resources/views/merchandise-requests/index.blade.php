@@ -19,7 +19,7 @@
         ])->filter();
         $totalPallets = $requests->getCollection()->sum(fn ($request) => $request->requestedPalletsCount());
         $totalPeaks = $requests->getCollection()->sum(fn ($request) => $request->requestedPeaksCount());
-        $totalUnits = $requests->getCollection()->sum(fn ($request) => (int) $request->lines->sum('requested_units'));
+        $totalUnits = $progressByOrder->sum('requested_units');
     @endphp
     <x-breadcrumbs :items="$breadcrumbs" />
 
@@ -94,12 +94,9 @@
                     <span>Estado</span>
                     <select name="status" class="auth-input">
                         <option value="all" @selected($filters['status'] === 'all')>Todos</option>
-                        <option value="draft" @selected($filters['status'] === 'draft')>Borrador</option>
-                        <option value="pending" @selected($filters['status'] === 'pending')>Pendiente</option>
-                        <option value="preparing" @selected($filters['status'] === 'preparing')>En preparacion</option>
-                        <option value="sent" @selected($filters['status'] === 'sent')>Enviado</option>
-                        <option value="completed" @selected($filters['status'] === 'completed')>Completado</option>
-                        <option value="cancelled" @selected($filters['status'] === 'cancelled')>Cancelado</option>
+                        @foreach ($operationalTable->statuses as $status => $label)
+                            <option value="{{ $status }}" @selected($filters['status'] === $status)>{{ $label }}</option>
+                        @endforeach
                     </select>
                 </label>
 
@@ -169,7 +166,7 @@
                                 <th>Resumen</th>
                                 <th class="wms-table-number">Pallets</th>
                                 <th class="wms-table-number">Picos</th>
-                                <th class="wms-table-number">Unidades</th>
+                                <th>Progreso</th>
                                 <th>Salida</th>
                                 <th>Estado</th>
                                 <th class="wms-table-actions-cell">Acciones</th>
@@ -177,6 +174,11 @@
                         </thead>
                         <tbody>
                             @foreach ($requests as $merchandiseRequest)
+                                @php
+                                    $progress = $progressByOrder[$merchandiseRequest->id];
+                                    $latestDispatch = $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
+                                    $latestDispatch = $latestDispatch?->client_id === $merchandiseRequest->client_id ? $latestDispatch : null;
+                                @endphp
                                 <tr>
                                     <td>
                                         <div class="wms-request-code">
@@ -207,18 +209,31 @@
                                     </td>
                                     <td class="wms-table-number">{{ number_format($merchandiseRequest->requestedPalletsCount(), 0, ',', '.') }}</td>
                                     <td class="wms-table-number">{{ number_format($merchandiseRequest->requestedPeaksCount(), 0, ',', '.') }}</td>
-                                    <td class="wms-table-number">{{ number_format((int) $merchandiseRequest->lines->sum('requested_units'), 0, ',', '.') }}</td>
                                     <td>
-                                        @if ($merchandiseRequest->dispatch)
+                                        <div class="wms-request-summary">
+                                            <strong>{{ number_format($progress['requested_units'], 0, ',', '.') }} uds. solicitadas</strong>
+                                            @unless ($merchandiseRequest->isDraft())
+                                                <span>{{ number_format($progress['served_units'], 0, ',', '.') }} uds. expedidas · {{ number_format($progress['unserved_units'] ?: $progress['pending_units'], 0, ',', '.') }} {{ $progress['unserved_units'] > 0 ? 'sin servir' : 'pendientes' }}</span>
+                                                @if ($progress['reserved_units'] > 0 || $progress['prepared_units'] !== null)
+                                                    <span>{{ number_format($progress['reserved_units'], 0, ',', '.') }} reservadas · {{ $progress['prepared_units'] === null ? 'preparación sin registro' : number_format($progress['prepared_units'], 0, ',', '.').' preparadas' }}</span>
+                                                @endif
+                                            @endunless
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if ($latestDispatch)
                                             @unless ($isClient)
-                                                <a href="{{ route('dispatches.show', $merchandiseRequest->dispatch) }}" class="wms-line-type-pill wms-line-type-pill--pallet">
-                                                    {{ $merchandiseRequest->dispatch->dispatchNumber() }}
+                                                <a href="{{ route('dispatches.show', $latestDispatch) }}" class="wms-line-type-pill wms-line-type-pill--pallet">
+                                                    {{ $latestDispatch->dispatchNumber() }}
                                                 </a>
                                             @else
-                                                <span class="wms-line-type-pill wms-line-type-pill--pallet">{{ $merchandiseRequest->dispatch->dispatchNumber() }}</span>
+                                                <span class="wms-line-type-pill wms-line-type-pill--pallet">{{ $latestDispatch->dispatchNumber() }}</span>
                                             @endunless
                                         @else
                                             <span class="wms-muted-value">Sin salida</span>
+                                        @endif
+                                        @if ($progress['sent_shipments'] > 0)
+                                            <small>{{ $progress['delivered_shipments'] }} de {{ $progress['sent_shipments'] }} viajes entregados</small>
                                         @endif
                                     </td>
                                     <td>
@@ -238,7 +253,7 @@
                                             @endif
                                             @unless ($isClient || $merchandiseRequest->isDraft())
                                                 <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-secondary compact-button btn-table">
-                                                    Gestionar
+                                                    {{ $progress['pending_units'] > 0 && $progress['sent_shipments'] > 0 ? 'Continuar pedido' : 'Gestionar' }}
                                                 </a>
                                             @endunless
                                         </div>

@@ -1,6 +1,9 @@
 <ul class="order-operation-list" aria-labelledby="order-lines-title">
     @forelse ($detail['lines'] as $row)
-        @php($line = $row['request_line'])
+        @php
+            $line = $row['request_line'];
+            $progress = $detail['progress']['lines'][$line->id];
+        @endphp
         <li class="order-operation-line">
             <div>
                 <strong>{{ $line->item?->sku ?? 'Artículo eliminado' }}</strong>
@@ -18,10 +21,14 @@
                     @if ($line->requiredUnits())
                         <small>{{ $line->requiredUnitsLabel() }}</small>
                     @endif
+                    @if (isset($line->logistics_authorization['authorized_units']) && $progress['target_units'] !== ($line->requiredUnits() ?? $progress['requested_units']))
+                        <small>Objetivo autorizado: {{ number_format($progress['target_units'], 0, ',', '.') }} uds.</small>
+                    @endif
                 </div>
-                <div><dt>Preparadas</dt><dd>{{ $row['prepared']['units'] === null ? 'Sin registro' : number_format($row['prepared']['units'], 0, ',', '.').' uds.' }}</dd></div>
-                <div><dt>Expedidas</dt><dd>{{ number_format($row['served_units'], 0, ',', '.') }} uds.</dd></div>
-                <div><dt>{{ $merchandiseRequest->remainder_closed_at ? 'Sin servir' : 'Pendientes' }}</dt><dd>{{ number_format($row['pending_units'], 0, ',', '.') }} uds.</dd></div>
+                <div><dt>Reservadas</dt><dd>{{ number_format($progress['reserved_units'], 0, ',', '.') }} uds.</dd></div>
+                <div><dt>Preparadas</dt><dd>{{ $progress['prepared_units'] === null ? 'Sin registro' : number_format($progress['prepared_units'], 0, ',', '.').' uds.' }}</dd></div>
+                <div><dt>Expedidas</dt><dd>{{ number_format($progress['served_units'], 0, ',', '.') }} uds.</dd></div>
+                <div><dt>{{ $progress['unserved_units'] > 0 ? 'Sin servir' : 'Pendientes' }}</dt><dd>{{ number_format($progress['unserved_units'] ?: $progress['pending_units'], 0, ',', '.') }} uds.</dd></div>
             </dl>
             @if (filled($line->lot) || filled($line->destination_location) || $row['locations']->isNotEmpty() || $row['actual_lots']->isNotEmpty() || $row['requested_location'])
                 <div class="order-operation-trace">

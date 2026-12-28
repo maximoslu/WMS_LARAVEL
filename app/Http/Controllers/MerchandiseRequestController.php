@@ -25,6 +25,7 @@ use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockAvailability;
 use App\Support\MerchandiseRequestDetail;
+use App\Support\MerchandiseRequestProgress;
 use App\Support\OperationalTable;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockVariantCatalog;
@@ -44,7 +45,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MerchandiseRequestController extends Controller
 {
-    public function index(Request $request): View|StreamedResponse
+    public function index(Request $request, MerchandiseRequestProgress $progress): View|StreamedResponse
     {
         $user = $request->user();
         $isClient = $user->hasRole(Role::CLIENTE);
@@ -119,9 +120,12 @@ class MerchandiseRequestController extends Controller
             'shipped_on' => $shipmentDate,
         ];
 
+        $orders = $list->query()->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
+            ->paginate(12)->appends([...$filters, 'sort' => $list->sort]);
+
         return view('merchandise-requests.index', [
-            'requests' => $list->query()->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
-                ->paginate(12)->appends([...$filters, 'sort' => $list->sort]),
+            'requests' => $orders,
+            'progressByOrder' => $progress->forOrders($orders->getCollection()),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
@@ -461,7 +465,7 @@ class MerchandiseRequestController extends Controller
         return view('merchandise-requests.show', [
             'merchandiseRequest' => $merchandiseRequest,
             'isClient' => $user->hasRole(Role::CLIENTE),
-            'detail' => $detail->build($merchandiseRequest, $user->canAccessRole(Role::ALMACEN)),
+            'detail' => $detail->build($merchandiseRequest, $user),
             'canCancel' => $user->hasRole(Role::CLIENTE) && $cancellationService->canCancel($merchandiseRequest),
             'canAddInternalLine' => $canAddInternalLine,
             'canReserve' => $canReserve,

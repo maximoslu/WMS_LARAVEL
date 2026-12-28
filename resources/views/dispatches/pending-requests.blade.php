@@ -9,11 +9,9 @@
     @endif
     @php
         $breadcrumbs = [
-
-
-        ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
-        ['label' => 'Salidas', 'href' => route('dispatches.index')],
-        ['label' => 'Pedidos pendientes'],
+            ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
+            ['label' => 'Salidas', 'href' => route('dispatches.index')],
+            ['label' => 'Pedidos pendientes'],
         ];
     @endphp
     <x-breadcrumbs :items="$breadcrumbs" />
@@ -23,6 +21,10 @@
             <h2 class="ops-page-title page-title-compact">Pedidos pendientes</h2>
             <span class="ops-page-meta">{{ $requests->total() }} solicitudes</span>
         </div>
+        <nav class="inline-actions" aria-label="Filtrar pedidos pendientes">
+            <a href="{{ route('dispatches.requests.index') }}" class="{{ $partialOnly ? 'button-secondary' : 'button-primary' }} compact-button" @if (! $partialOnly) aria-current="page" @endif>Todos</a>
+            <a href="{{ route('dispatches.requests.index', ['status' => \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED]) }}" class="{{ $partialOnly ? 'button-primary' : 'button-secondary' }} compact-button" @if ($partialOnly) aria-current="page" @endif>Parcialmente expedidos</a>
+        </nav>
     </section>
 
     <section class="surface-card stock-table-shell compact-card">
@@ -34,30 +36,52 @@
                         <th>Cliente</th>
                         <th>Fecha</th>
                         <th>Estado</th>
-                        <th>Total pallets</th>
+                        <th>Progreso en unidades</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($requests as $merchandiseRequest)
+                        @php
+                            $row = $progressByOrder[$merchandiseRequest->id];
+                            $openDispatch = $merchandiseRequest->openDispatch;
+                            $latestDispatch = $merchandiseRequest->dispatch;
+                            $canContinue = $merchandiseRequest->status === \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED && $row['pending_units'] > 0;
+                        @endphp
                         <tr>
                             <td><strong>{{ $merchandiseRequest->referenceCode() }}</strong></td>
                             <td>{{ $merchandiseRequest->client?->name ?? 'Sin cliente' }}</td>
                             <td>{{ $merchandiseRequest->submittedAt()?->format('d/m/Y H:i') }}</td>
                             <td><span class="status-badge merchandise-request-status merchandise-request-status--{{ $merchandiseRequest->status }}">{{ $merchandiseRequest->statusLabel() }}</span></td>
-                            <td>{{ number_format($merchandiseRequest->requestedPalletsCount(), 0, ',', '.') }}</td>
+                            <td>
+                                <strong>{{ number_format($row['served_units'], 0, ',', '.') }} de {{ number_format($row['target_units'], 0, ',', '.') }} expedidas</strong><br>
+                                <small>
+                                    {{ number_format($row['pending_units'], 0, ',', '.') }} pendientes de expedir
+                                    @if ($row['reserved_units'] > 0)
+                                        · {{ number_format($row['reserved_units'], 0, ',', '.') }} reservadas
+                                    @endif
+                                    @if ($row['prepared_units'] !== null)
+                                        · {{ number_format($row['prepared_units'], 0, ',', '.') }} preparadas
+                                    @endif
+                                    @if ($row['delivered_shipments'] > 0)
+                                        · {{ $row['delivered_shipments'] }} {{ $row['delivered_shipments'] === 1 ? 'viaje entregado' : 'viajes entregados' }}
+                                    @endif
+                                </small>
+                            </td>
                             <td>
                                 <div class="inline-actions action-buttons">
-                                    <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-secondary compact-button btn-table">Ver pedido</a>
-                                    @if ($merchandiseRequest->dispatch)
-                                        <a href="{{ route('dispatches.show', $merchandiseRequest->dispatch) }}" class="button-secondary compact-button btn-table">Ver salida</a>
+                                    <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="{{ $canContinue ? 'button-primary' : 'button-secondary' }} compact-button btn-table">{{ $canContinue ? 'Continuar pedido' : 'Ver pedido' }}</a>
+                                    @if ($openDispatch && (int) $openDispatch->client_id === (int) $merchandiseRequest->client_id)
+                                        <a href="{{ route('dispatches.show', $openDispatch) }}" class="button-secondary compact-button btn-table">Abrir salida {{ $openDispatch->dispatchNumber() }}</a>
+                                    @elseif ($latestDispatch && (int) $latestDispatch->client_id === (int) $merchandiseRequest->client_id)
+                                        <a href="{{ route('dispatches.show', $latestDispatch) }}" class="button-secondary compact-button btn-table">Ver salida {{ $latestDispatch->dispatchNumber() }}</a>
                                     @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">No hay pedidos pendientes.</td>
+                            <td colspan="6">{{ $partialOnly ? 'No hay pedidos parcialmente expedidos.' : 'No hay pedidos pendientes.' }}</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -71,8 +95,3 @@
         </div>
     @endif
 @endsection
-
-
-
-
-

@@ -11,7 +11,7 @@
             ['label' => 'Pedidos pendientes', 'href' => route('dispatches.requests.index')],
             ['label' => $merchandiseRequest->referenceCode()],
         ];
-        $dispatch = $activeDispatch ?? $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
+        $dispatch = $activeDispatch;
         $fulfillmentSummary = $fulfillmentSummary ?? ['target_units' => 0, 'served_units' => 0, 'current_units' => 0, 'pending_units_after_current' => 0, 'lines' => collect()];
         $fulfillmentLines = collect($fulfillmentSummary['lines'] ?? [])->keyBy(fn ($line) => (int) $line['request_line']->id);
         $unitRequestGroups = $merchandiseRequest->lines
@@ -22,7 +22,7 @@
         $onlyUnits = $unitRequestGroups->sum->count() === $merchandiseRequest->lines->count();
         $requestedPallets = $merchandiseRequest->requestedPalletsCount();
         $requestedPeaks = $merchandiseRequest->requestedPeaksCount();
-        $canGenerateDispatch = $merchandiseRequest->openDispatch === null && ($fulfillmentSummary['has_pending_after_current'] ?? true) && in_array($merchandiseRequest->status, [
+        $canGenerateDispatch = $merchandiseRequest->openDispatch === null && $merchandiseRequest->remainder_closed_at === null && ($fulfillmentSummary['has_pending_after_current'] ?? true) && in_array($merchandiseRequest->status, [
             \App\Models\MerchandiseRequest::STATUS_PENDING,
             \App\Models\MerchandiseRequest::STATUS_PREPARING,
             \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
@@ -43,12 +43,8 @@
         $statusOrder = array_keys($statusSteps);
         $currentStatusIndex = array_search($merchandiseRequest->status, $statusOrder, true);
         $stockOptionsByItem = $stockOptionsByItem ?? [];
-        $requestedUnitsTotal = (int) ($fulfillmentSummary['target_units'] ?? $merchandiseRequest->lines->sum(fn ($requestLine) => (int) ($requestLine->requested_units ?? 0)));
-        $loadedUnitsTotal = $dispatch?->loadedUnitsCount() ?? 0;
         $servedUnitsTotal = (int) ($fulfillmentSummary['served_units'] ?? 0);
         $pendingUnitsAfterCurrent = (int) ($fulfillmentSummary['pending_units_after_current'] ?? 0);
-        $loadedPalletsTotal = $dispatch?->loadedPalletsCount() ?? 0;
-        $loadedPeaksTotal = $dispatch?->loadedPeaksCount() ?? 0;
         $dispatchNumber = $dispatch?->dispatchNumber() ?? 'Sin salida';
         $loadingStateLabel = $dispatch
             ? ($dispatch->hasConfirmedLoading() ? 'Carga confirmada' : 'Carga pendiente')
@@ -56,9 +52,6 @@
         $criticalActionLabel = $canGenerateDispatch
             ? ($isNextTrip ? 'Preparar siguiente viaje' : 'Empezar carga')
             : ($canEditLoading ? 'Guardar o confirmar carga' : $loadingStateLabel);
-        $criticalActionHelp = $canGenerateDispatch
-            ? 'Genera la salida para registrar la carga real.'
-            : ($canEditLoading ? 'Confirmar envío descuenta stock y deja el albarán disponible.' : 'La carga ya no está en edición.');
     @endphp
 
     <x-breadcrumbs :items="$breadcrumbs" />
@@ -84,12 +77,6 @@
     @endif
 
     @if($hasAuthorizedPallets)
-        @php
-            $shippedByLine = $merchandiseRequest->goodsDispatches
-                ->filter(fn ($row) => $row->hasStockApplied()
-                    && in_array($row->status, [\App\Models\GoodsDispatch::STATUS_SENT, \App\Models\GoodsDispatch::STATUS_COMPLETED], true))
-                ->flatMap(fn ($row) => $row->lines)->groupBy('source_request_line_id');
-        @endphp
         <section class="surface-card compact-card">
             <h2>Cantidades autorizadas</h2>
             @if($dispatch && $dispatch->status === \App\Models\GoodsDispatch::STATUS_PREPARING)
@@ -102,13 +89,12 @@
                     @endphp
                     <li>{{ $line->item?->sku ?? $line->sku }} · {{ number_format($authorization['requested_units'], 0, ',', '.') }} solicitadas
                         · {{ number_format($authorization['authorized_units'], 0, ',', '.') }} autorizadas
-                        · {{ number_format($shippedByLine->get($line->id, collect())->sum(fn ($row) => $row->loadedUnitsTotal()), 0, ',', '.') }} expedidas
                         <br>{{ $authorization['reason'] }}</li>
                 @endforeach
             </ul>
         </section>
     @endif
-    <section class="surface-card compact-card warehouse-request-toolbar wms-detail-header wms-load-header">
+    <section class="surface-card compact-card warehouse-request-toolbar wms-detail-header wms-load-header wms-load-header--order">
         <div class="warehouse-request-identity">
             <small>Pedido {{ $merchandiseRequest->referenceCode() }}</small>
             <strong>{{ $merchandiseRequest->client?->name ?? 'Sin cliente' }}</strong>
@@ -146,14 +132,6 @@
             <div>
                 <dt>Líneas</dt>
                 <dd>{{ number_format($visibleLineCount, 0, ',', '.') }}</dd>
-            </div>
-            <div>
-                <dt>Unidades</dt>
-                <dd>{{ number_format($requestedUnitsTotal, 0, ',', '.') }}</dd>
-            </div>
-            <div>
-                <dt>Cargado</dt>
-                <dd>{{ number_format($loadedUnitsTotal, 0, ',', '.') }} uds</dd>
             </div>
         </dl>
 
@@ -204,6 +182,10 @@
                 </a>
             @endif
 
+            @if ($progress['sent_shipments'] > 0)
+                <a href="{{ route('merchandise-requests.show', $merchandiseRequest) }}#order-shipments-title" class="button-secondary compact-button btn-compact">Historial de viajes</a>
+            @endif
+
             <a href="{{ route('merchandise-requests.preparation-pdf', $merchandiseRequest) }}" class="button-secondary compact-button btn-compact wms-button-with-icon" target="_blank" rel="noopener noreferrer">
                 <span class="wms-button-icon" aria-hidden="true"><x-module-icon name="printer" /></span>
                 Imprimir preparación
@@ -212,30 +194,29 @@
         </div>
     </section>
 
-    <section class="surface-card compact-card wms-load-summary" aria-label="Resumen operativo de carga">
+    <section class="surface-card compact-card wms-load-summary wms-load-summary--order" aria-label="Resumen operativo de carga">
         <div>
-            <span>Pedido / salida</span>
-            <strong>{{ $merchandiseRequest->referenceCode() }} · {{ $dispatchNumber }}</strong>
-            <small>{{ $merchandiseRequest->client?->name ?? 'Sin cliente' }}</small>
-        </div>
-        <div>
-            <span>Carga real</span>
-            @if ($onlyUnits)
-                <strong>{{ number_format($servedUnitsTotal + $loadedUnitsTotal, 0, ',', '.') }} de {{ number_format($requestedUnitsTotal, 0, ',', '.') }} unidades</strong>
-            @else
-                <strong>{{ number_format($loadedPalletsTotal, 0, ',', '.') }} pallets · {{ number_format($loadedPeaksTotal, 0, ',', '.') }} picos</strong>
-                <small>{{ number_format($servedUnitsTotal + $loadedUnitsTotal, 0, ',', '.') }} de {{ number_format($requestedUnitsTotal, 0, ',', '.') }} unidades</small>
+            <span>Solicitadas</span>
+            <strong>{{ number_format($progress['requested_units'], 0, ',', '.') }} uds</strong>
+            @if ($progress['target_units'] !== $progress['requested_units'])
+                <small>{{ number_format($progress['target_units'], 0, ',', '.') }} uds a servir</small>
             @endif
         </div>
         <div>
-            <span>Pendiente</span>
-            <strong>{{ number_format($pendingUnitsAfterCurrent, 0, ',', '.') }} uds</strong>
-            <small>Balance acumulado del pedido original</small>
+            <span>Preparación</span>
+            <strong>{{ $progress['prepared_units'] === null ? 'Sin carga registrada' : number_format($progress['prepared_units'], 0, ',', '.').' uds preparadas' }}</strong>
+            <small>{{ number_format($progress['reserved_units'], 0, ',', '.') }} uds reservadas</small>
         </div>
         <div>
-            <span>Acción crítica</span>
-            <strong>{{ $criticalActionLabel }}</strong>
-            <small>{{ $criticalActionHelp }}</small>
+            <span>Expedición y entrega</span>
+            <strong>{{ number_format($progress['served_units'], 0, ',', '.') }} uds expedidas</strong>
+            @if ($progress['sent_shipments'] > 0)
+                <small>{{ $progress['delivered_shipments'] }} de {{ $progress['sent_shipments'] }} viajes con entrega acreditada</small>
+            @endif
+        </div>
+        <div>
+            <span>{{ $progress['unserved_units'] > 0 ? 'Sin servir al cierre' : 'Pendientes de expedir' }}</span>
+            <strong>{{ number_format($progress['unserved_units'] ?: $progress['pending_units'], 0, ',', '.') }} uds</strong>
         </div>
     </section>
 
@@ -301,6 +282,7 @@
                         $unitRequested = (int) $unitSummaries->sum('target_units');
                         $unitServed = (int) $unitSummaries->sum('served_units');
                         $unitLoaded = $unitDispatchLines->sum->loadedUnitsTotal();
+                        $unitProgress = collect($progress['lines'])->only($unitLines->modelKeys());
                     @endphp
                     @include('dispatches.partials.unit-loading', [
                         'unitDispatchLine' => $unitDispatchLines->first(),
@@ -309,6 +291,7 @@
                         'unitPending' => max(0, $unitRequested - $unitServed - $unitLoaded),
                         'unitConfirmed' => $unitDispatchLines->isNotEmpty() && $unitDispatchLines->every(fn ($unitLine) => $unitLine->confirmed_at !== null),
                         'unitEditable' => $canEditLoading,
+                        'unitProgress' => $unitProgress,
                     ])
                     @continue
                 @endif
@@ -322,6 +305,7 @@
                     );
                     $lineKey = $dispatchLine ? 'line_'.$dispatchLine->id : null;
                     $lineFulfillment = $fulfillmentLines->get((int) $line->id);
+                    $lineProgress = $progress['lines'][$line->id];
                     $requestedUnits = (int) ($lineFulfillment['target_units'] ?? ($dispatchLine?->requestedUnitsTotal() ?? $line->requestedUnitsTotal()));
                     $servedUnits = (int) ($lineFulfillment['served_units'] ?? 0);
                     $loadedUnits = $dispatchLine?->loadedUnitsTotal() ?? 0;
@@ -453,7 +437,7 @@
                                     </dd>
                                 </div>
                                 <div class="wms-load-progress-item wms-load-progress-item--pending">
-                                    <dt>Falta por cargar</dt>
+                                    <dt>{{ $lineProgress['unserved_units'] > 0 ? 'Sin cargar al cierre' : 'Falta por cargar' }}</dt>
                                     <dd>
                                         <span data-pending-load-summary>{{ number_format($pendingPallets, 0, ',', '.') }} {{ $pendingPallets === 1 ? 'pallet' : 'pallets' }} · {{ number_format($pendingPeaks, 0, ',', '.') }} {{ $pendingPeaks === 1 ? 'pico' : 'picos' }}</span>
                                     </dd>
@@ -466,7 +450,13 @@
                                 @endif
                                 <div class="wms-load-units-detail">
                                     <dt>Detalle en unidades</dt>
-                                    <dd><span data-loaded-units>{{ number_format($totalLoadedUnits, 0, ',', '.') }}</span> cargadas · <span data-pending-units>{{ number_format($pendingUnits, 0, ',', '.') }}</span> pendientes</dd>
+                                    <dd>{{ number_format($lineProgress['requested_units'], 0, ',', '.') }} solicitadas · {{ number_format($lineProgress['reserved_units'], 0, ',', '.') }} reservadas</dd>
+                                    <dd>{{ $lineProgress['prepared_units'] === null ? 'Sin carga registrada' : number_format($lineProgress['prepared_units'], 0, ',', '.').' preparadas' }} · {{ number_format($lineProgress['served_units'], 0, ',', '.') }} expedidas</dd>
+                                    <dd>{{ number_format($lineProgress['unserved_units'] ?: $lineProgress['pending_units'], 0, ',', '.') }} {{ $lineProgress['unserved_units'] > 0 ? 'sin servir al cierre' : 'pendientes de expedir' }}</dd>
+                                </div>
+                                <div class="wms-load-units-detail">
+                                    <dt>Cobertura con esta carga</dt>
+                                    <dd><span data-loaded-units>{{ number_format($totalLoadedUnits, 0, ',', '.') }}</span> cargadas · <span data-pending-units>{{ number_format($pendingUnits, 0, ',', '.') }}</span> por cargar</dd>
                                 </div>
                                 <div class="wms-load-excess" data-excess-summary @if ($unitDifference <= 0) hidden @endif>
                                     <dt data-difference-label>{{ $differenceLabel }}</dt>

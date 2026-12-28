@@ -22,6 +22,7 @@ use App\Services\Stock\CommercialHandling;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\OrderProcesses;
 use App\Services\Stock\StockRotation;
+use App\Support\MerchandiseRequestProgress;
 use App\Support\OperationalTable;
 use App\Support\Stock\StockVariantCatalog;
 use App\Support\TransportMode;
@@ -143,22 +144,26 @@ class GoodsDispatchController extends Controller
             ->with('status', 'Salida manual creada correctamente.');
     }
 
-    public function pendingRequests(Request $request): View
+    public function pendingRequests(Request $request, MerchandiseRequestProgress $progress): View
     {
+        $partialOnly = $request->query('status') === MerchandiseRequest::STATUS_PARTIALLY_FULFILLED;
         $requests = MerchandiseRequest::query()
-            ->with(['client', 'requestedBy', 'dispatch', 'openDispatch'])
+            ->with(['client', 'dispatch', 'openDispatch'])
             ->whereIn('status', [
                 MerchandiseRequest::STATUS_PENDING,
                 MerchandiseRequest::STATUS_PREPARING,
                 MerchandiseRequest::STATUS_SENT,
                 MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
             ])
+            ->when($partialOnly, fn ($query) => $query->where('status', MerchandiseRequest::STATUS_PARTIALLY_FULFILLED))
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
 
         return view('dispatches.pending-requests', [
             'requests' => $requests,
+            'progressByOrder' => $progress->forOrders($requests->getCollection()),
+            'partialOnly' => $partialOnly,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -168,6 +173,7 @@ class GoodsDispatchController extends Controller
         MerchandiseRequest $merchandiseRequest,
         MerchandiseRequestFulfillmentService $fulfillmentService,
         MerchandiseRequestCancellationService $cancellationService,
+        MerchandiseRequestProgress $progress,
     ): View {
         abort_unless(! $merchandiseRequest->isDraft(), 404);
 
@@ -176,19 +182,25 @@ class GoodsDispatchController extends Controller
             'requestedBy',
             'lines.item',
             'lines.stockPallet.location.warehouse',
+            'dispatch' => fn ($query) => $query->where('goods_dispatches.client_id', $merchandiseRequest->client_id),
             'dispatch.lines.item',
             'dispatch.lines.stockPallet.location.warehouse',
             'dispatch.lines.allocations.stockPallet.location.warehouse',
             'dispatch.lines.sourceRequestLine',
+            'openDispatch' => fn ($query) => $query->where('goods_dispatches.client_id', $merchandiseRequest->client_id),
             'openDispatch.lines.item',
             'openDispatch.lines.stockPallet.location.warehouse',
             'openDispatch.lines.allocations.stockPallet.location.warehouse',
             'openDispatch.lines.sourceRequestLine',
+            'goodsDispatches' => fn ($query) => $query->where('goods_dispatches.client_id', $merchandiseRequest->client_id),
             'goodsDispatches.lines.allocations',
             'goodsDispatches.lines.sourceRequestLine',
         ]);
 
-        $activeDispatch = $merchandiseRequest->openDispatch ?? $merchandiseRequest->dispatch;
+        $activeDispatch = $merchandiseRequest->openDispatch
+            ?? $merchandiseRequest->goodsDispatches->last(MerchandiseRequestProgress::isSent(...))
+            ?? $merchandiseRequest->dispatch;
+        $currentDispatch = $activeDispatch?->status === GoodsDispatch::STATUS_CANCELLED ? null : $activeDispatch;
         $canAddInternalLine = ! $request->user()->hasRole(Role::CLIENTE)
             && $request->user()->canAccessRole(Role::ALMACEN)
             && $merchandiseRequest->canAcceptInternalLines();
@@ -197,7 +209,8 @@ class GoodsDispatchController extends Controller
             'merchandiseRequest' => $merchandiseRequest,
             'activeDispatch' => $activeDispatch,
             'rotationOptions' => $activeDispatch ? app(StockRotation::class)->options($activeDispatch) : [],
-            'fulfillmentSummary' => $fulfillmentService->summary($merchandiseRequest, $activeDispatch),
+            'fulfillmentSummary' => $fulfillmentService->summary($merchandiseRequest, $currentDispatch),
+            'progress' => $progress->forOrders(collect([$merchandiseRequest]))->get($merchandiseRequest->id),
             'stockOptionsByItem' => $this->stockOptionsByItem($merchandiseRequest->client_id, $merchandiseRequest->lines->pluck('item_id')),
             'canCancelRequest' => $request->user()->canAccessRole(Role::ALMACEN)
                 && $cancellationService->canCancel($merchandiseRequest),

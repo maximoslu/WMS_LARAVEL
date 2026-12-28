@@ -21,7 +21,7 @@
             \App\Models\GoodsDispatch::STATUS_PREPARING,
         ], true);
         $hasShipments = (int) $detail['sent']['units'] > 0;
-        $canStartLoading = $canStartLoading && $detail['pending_units'] > 0;
+        $canStartLoading = $canStartLoading && $detail['progress']['pending_units'] > 0;
         $canEditInternalLines = ! $isClient && $merchandiseRequest->canAcceptInternalLines()
             && (! $hasShipments || $detail['pending_units'] > 0);
         $editQuantities = $detail['lines']->keyBy(fn ($row) => $row['request_line']->id);
@@ -132,8 +132,9 @@
                         <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-primary compact-button btn-compact">{{ $primaryLoadingLabel }}</a>
                     @endif
 
-                    @if ($dispatch)
-                        <a href="{{ route('dispatches.requests.show', $merchandiseRequest) }}" class="button-secondary compact-button btn-compact">Ver salida</a>
+                    @if ($dispatch && ($canStartLoading || $dispatch->status === \App\Models\GoodsDispatch::STATUS_SENT
+                        && ($detail['pending_units'] === 0 || $merchandiseRequest->completed_with_shortfall)))
+                        <a href="#order-shipments-title" class="button-secondary compact-button btn-compact">Ver expediciones</a>
                     @endif
                 </div>
             @endunless

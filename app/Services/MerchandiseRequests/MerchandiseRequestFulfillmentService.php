@@ -34,17 +34,15 @@ class MerchandiseRequestFulfillmentService
 
         $finalizedStatuses = [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED];
         $finalizedDispatches = $request->goodsDispatches
-            ->filter(fn (GoodsDispatch $dispatch): bool => in_array($dispatch->status, $finalizedStatuses, true))
+            ->filter(fn (GoodsDispatch $dispatch): bool => $dispatch->client_id === $request->client_id
+                && in_array($dispatch->status, $finalizedStatuses, true))
             ->reject(fn (GoodsDispatch $dispatch): bool => $currentDispatch !== null && (int) $dispatch->id === (int) $currentDispatch->id);
 
         $currentLinesByRequestLine = $currentDispatch
             ? $currentDispatch->loadMissing(['lines.allocations.stockPallet.location.warehouse', 'lines.stockPallet.location.warehouse'])->lines->groupBy('source_request_line_id')
             : collect();
 
-        $servedLinesByRequestLine = $finalizedDispatches
-            ->flatMap(fn (GoodsDispatch $dispatch): Collection => $dispatch->lines)
-            ->filter(fn (GoodsDispatchLine $line): bool => $line->source_request_line_id !== null)
-            ->groupBy('source_request_line_id');
+        $servedLinesByRequestLine = self::servedLinesByRequestLine($finalizedDispatches);
 
         $lineSummaries = $request->lines->map(function (MerchandiseRequestLine $line) use ($servedLinesByRequestLine, $currentLinesByRequestLine): array {
             $targetUnits = $line->fulfillmentTargetUnits();
@@ -111,6 +109,14 @@ class MerchandiseRequestFulfillmentService
             'has_pending_before_current' => $pendingUnits > 0,
             'has_pending_after_current' => $pendingAfterCurrent > 0,
         ];
+    }
+
+    /** @param Collection<int, GoodsDispatch> $finalizedDispatches */
+    public static function servedLinesByRequestLine(Collection $finalizedDispatches): Collection
+    {
+        return $finalizedDispatches->flatMap(fn (GoodsDispatch $dispatch): Collection => $dispatch->lines)
+            ->whereNotNull('source_request_line_id')
+            ->groupBy('source_request_line_id');
     }
 
     public static function editableUnitSize(MerchandiseRequestLine $line): int
