@@ -15,6 +15,7 @@ use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationUse;
+use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
@@ -37,6 +38,7 @@ final class ReceiptQuarantine
         private readonly InventoryMovementService $movements,
         private readonly StockBatchIdentityService $identities,
         private readonly LocationCapacityLock $locationLock,
+        private readonly OperationalCapacity $operationalCapacity,
         private readonly LocationAccreditation $locationAccreditation,
     ) {}
 
@@ -198,6 +200,12 @@ final class ReceiptQuarantine
             $before = $this->movements->snapshot($batch);
             $correlationId = $this->audit->correlationId();
             if ($relocation !== []) {
+                $this->operationalCapacity->assertAdmission(
+                    $destination,
+                    $batch->item,
+                    $this->operationalCapacity->stockLoad($batch),
+                    'reason',
+                );
                 StockPallet::query()->whereKey($batch->id)->update($relocation);
                 $moved = $this->movements->snapshot($batch->refresh());
                 $this->movements->record(

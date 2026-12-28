@@ -141,8 +141,6 @@ class StockRelocationController extends Controller
             $locations = Location::query()
                 ->with('warehouse')
                 ->whereIn('id', collect($requestedAllocations)->pluck('location_id'))
-                ->orderBy('id')
-                ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
             $allocations = collect($requestedAllocations)

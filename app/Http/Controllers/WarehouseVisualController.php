@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Location;
+use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
 use App\Services\Locations\Eligibility\LocationAccreditation;
+use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\WarehouseVisual\PlanGeometry;
 use App\Services\WarehouseVisual\VisualAccess;
 use App\Services\WarehouseVisual\VisualActivity;
@@ -74,8 +76,30 @@ final class WarehouseVisualController extends Controller
             'versions' => $versions,
             'created_at' => $plan?->created_at?->toIso8601String(),
             'can_configure' => $this->accreditation->canConfigure($actor, $site),
+            'can_view_capacity' => $this->access->canReadCapacity($actor, $site),
             'designer_managed' => $scenario === '' && ($plan?->controlsCatalog() ?? false),
         ]);
+    }
+
+    public function capacity(Request $request, int $warehouse, OperationalCapacity $capacity): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $site = $this->access->warehouses($actor)->findOrFail($warehouse);
+        abort_unless($this->access->canReadCapacity($actor, $site), 403);
+
+        $snapshot = DB::transaction(function () use ($actor, $site, $capacity): array {
+            if (! $this->access->unrestricted($actor)) {
+                abort_if(StockPallet::query()->withPhysicalStock()->where('client_id', '<>', $site->client_id)
+                    ->whereIn('location_id', $site->locations()->select('id'))->exists(), 403);
+                abort_if(DB::table('stock_putaways')->join('operational_tasks', 'operational_tasks.id', '=', 'stock_putaways.operational_task_id')
+                    ->where('operational_tasks.client_id', '<>', $site->client_id)
+                    ->whereIn('held_location_id', $site->locations()->select('id'))->exists(), 403);
+            }
+
+            return $capacity->snapshot($site);
+        });
+
+        return response()->json($snapshot)->header('Cache-Control', 'private, no-store');
     }
 
     public function detail(Request $request, int $warehouse, int $location): JsonResponse

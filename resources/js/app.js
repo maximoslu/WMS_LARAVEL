@@ -7,6 +7,7 @@ import './dispatch-deca';
 import './global-search';
 import './operational-tables';
 import './inbound-notices';
+import './location-recommendations';
 
 const setupAppDrawer = () => {
     const body = document.body;

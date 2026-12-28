@@ -55,6 +55,7 @@
                         <label>Nivel <select id="wv-level"><option value="">Todos</option></select></label>
                         <label>Capa <select id="wv-layer">
                             <option value="state">Estado</option><option value="client">Cliente</option><option value="occupation">Ocupación</option>
+                            <option value="capacity" id="wv-capacity-layer" hidden disabled>Capacidad acreditada</option>
                             <option value="heat">Actividad</option><option value="abc">ABC</option>
                         </select></label>
                         <label class="wv-check"><input type="checkbox" id="wv-structure" checked> Estructura</label>
@@ -78,6 +79,7 @@
                         <h2>Ubicación</h2>
                         <select id="wv-location" aria-label="Buscar ubicación por código"><option value="">Selecciona un hueco</option></select>
                     </div>
+                    <div id="wv-capacity-location" class="wv-capacity-location" hidden></div>
                     <div id="wv-detail" class="wv-detail-body" aria-live="polite">
                         <p>Selecciona un hueco del plano para consultar su mercancía.</p>
                     </div>
@@ -87,6 +89,26 @@
         </div>
 
         <div class="wv-bottom">
+            <details class="wv-surface wv-section" id="wv-capacity" hidden>
+                <summary>Capacidad operativa</summary>
+                <p>Medidas acreditadas y ocupación física de la nave, con las reservas ya incluidas en el stock. Consulta independiente de los filtros del plano.</p>
+                <div class="wv-form">
+                    <label>Ámbito
+                        <select id="wv-capacity-scope">
+                            <option value="warehouse">Nave</option>
+                            <option value="zones">Zona</option>
+                            <option value="aisles">Calle</option>
+                        </select>
+                    </label>
+                    <label id="wv-capacity-group-label" hidden>Seleccionar zona o calle
+                        <select id="wv-capacity-group"></select>
+                    </label>
+                    <button type="button" id="wv-capacity-refresh">Actualizar capacidad</button>
+                </div>
+                <p id="wv-capacity-status" aria-live="polite"></p>
+                <div id="wv-capacity-summary"></div>
+            </details>
+
             <details class="wv-surface wv-section" id="wv-activity">
                 <summary>Histórico y reproducción</summary>
                 <form id="wv-activity-form" class="wv-form">

@@ -10,6 +10,18 @@ const clientColors = ['#7abdf4', '#d2a4f5', '#efad7a', '#8bd5a7', '#f4a8ba', '#e
 const abcColors = { A: '#ed9886', B: '#f0d275', C: '#83d7ca' };
 const heatColors = ['#52647a', '#e4bd76', '#f08c57', '#ee6370'];
 const occupationColors = ['#71d1b2', '#8dbbf7', '#edcc76', '#ee7686'];
+const capacityStates = {
+    available: { icon: '✓', label: 'Disponible', color: '#78d1a2' },
+    attention: { icon: '!', label: 'Atención', color: '#f0d275' },
+    high: { icon: '↑', label: 'Ocupación elevada', color: '#f29d65' },
+    full: { icon: '■', label: 'Saturada', color: '#ee7686' },
+    blocked: { icon: '⊘', label: 'Bloqueada o en cuarentena', color: '#ec7281' },
+    pending: { icon: '?', label: 'Datos pendientes', color: '#a3aeba' },
+};
+const capacityUnits = {
+    product_units: 'Unidades de producto', logistic_units: 'Plazas logísticas',
+    weight_g: 'Peso (g)', volume_cm3: 'Volumen (cm³)',
+};
 const movementLabels = {
     receipt: 'Entrada', dispatch: 'Expedición', transfer: 'Traslado', reversal: 'Reversión',
     manual_adjustment: 'Ajuste', correction: 'Corrección', block: 'Bloqueo', unblock: 'Desbloqueo',
@@ -18,6 +30,7 @@ const movementLabels = {
 };
 const integer = new Intl.NumberFormat('es-ES');
 const meters = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 });
+const madridTime = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid' });
 const node = (tag, content, className) => {
     const element = document.createElement(tag);
     if (content !== undefined && content !== null) element.textContent = content;
@@ -52,9 +65,14 @@ function initialise() {
     const playbackForm = byId('activity-form');
     const range = byId('time');
     const scene = new WarehouseScene(byId('canvas'), onPick);
+    const capacityPanel = byId('capacity');
+    const capacityScope = byId('capacity-scope');
+    const capacityGroup = byId('capacity-group');
+    const capacityOption = byId('capacity-layer');
+    const capacityRefresh = byId('capacity-refresh');
     const state = {
         map: null, draft: null, activity: null, selection: null, filter: false, geometryPending: false, imported: false,
-        placing: false, distance: null, requests: { map: 0, detail: 0, activity: 0, compare: 0 },
+        placing: false, distance: null, capacity: null, requests: { map: 0, detail: 0, activity: 0, compare: 0, capacity: 0 },
     };
     const mode = byId('layer');
     let timer = null;
@@ -111,7 +129,10 @@ function initialise() {
             options(byId('client'), data.clients.map(({ id, name }) => [id, name]), 'Todos', filterValues.client);
             options(scenario, data.scenarios.map((value) => [value, value]), 'Plano vigente', data.scenario);
             options(version, data.versions.map((value) => [value, 'Versión ' + value]), 'Última', version.value);
-            options(byId('location'), data.locations.map(({ id, code, name }) => [id, code + (name ? ' · ' + name : '')]), 'Selecciona un hueco', state.selection);
+            capacityPanel.hidden = !data.can_view_capacity;
+            capacityOption.hidden = capacityOption.disabled = capacityPanel.hidden || data.scenario !== '' || (data.version > 0 && !currentPlan(data));
+            if (capacityOption.disabled && mode.value === 'capacity') mode.value = 'state';
+            renderLocationOptions();
             byId('editor').hidden = !data.can_configure || data.designer_managed
                 || (data.versions.length > 0 && data.version !== data.versions[0]);
             const designer = byId('designer-link');
@@ -141,6 +162,7 @@ function initialise() {
             status((state.filter ? matched + (matched === 1 ? ' ubicación coincidente. ' : ' ubicaciones coincidentes. ') : '') +
                 (unplaced ? unplaced + ' ubicaciones sin coordenadas. Se pueden consultar en la ficha.' : ''));
             if (state.selection) selectLocation(state.selection);
+            if (!capacityPanel.hidden && !state.capacity && (capacityPanel.open || mode.value === 'capacity')) loadCapacity();
         } catch (error) {
             if (id === state.requests.map) status(error.message, true);
         }
@@ -170,7 +192,11 @@ function initialise() {
         const label = state.locations?.get(feature.location_id)?.code ?? feature.label;
         if (!info) return { color: stateColors.unknown, label };
         let color = stateColors[info.state];
-        if (mode.value === 'client') {
+        if (mode.value === 'capacity' && !state.geometryPending) {
+            const reading = state.capacity?.locations[feature.location_id];
+            const indicator = capacityStates[reading?.status] ?? capacityStates.pending;
+            return { color: indicator.color, label: indicator.icon + ' ' + label, dim: false };
+        } else if (mode.value === 'client') {
             const [client] = info.clients;
             color = info.clients.length > 1 ? '#d9e3ec' : client ? clientColors[client % clientColors.length] : stateColors.unknown;
         } else if (mode.value === 'occupation') {
@@ -212,6 +238,8 @@ function initialise() {
     }
 
     function legendEntries() {
+        if (mode.value === 'capacity' && !state.geometryPending) return Object.values(capacityStates)
+            .map(({ icon, label, color }) => [icon + ' ' + label, color]);
         if (mode.value === 'client') return [
             ...(state.map?.clients ?? []).filter(({ id }) =>
                 Object.values(state.map.occupancy).some(({ clients }) => clients.includes(id)))
@@ -237,6 +265,7 @@ function initialise() {
         byId('location').value = String(id ?? '');
         const box = byId('detail');
         const requestId = ++state.requests.detail;
+        renderCapacityLocation();
         renderStage();
         if (!id) {
             box.replaceChildren(node('p', 'Selecciona un hueco del plano para consultar su mercancía.'));
@@ -249,6 +278,124 @@ function initialise() {
         } catch (error) {
             if (requestId === state.requests.detail) box.replaceChildren(node('p', error.message));
         }
+    }
+
+    function renderLocationOptions() {
+        const values = (state.map?.locations ?? []).map(({ id, code, name }) => {
+            const reading = mode.value === 'capacity' && state.capacity?.locations[id];
+            return [id, [code, name, reading && reading.label].filter(Boolean).join(' · ')];
+        });
+        options(byId('location'), values, 'Selecciona un hueco', state.selection ?? '');
+    }
+
+    async function loadCapacity() {
+        if (!state.map?.can_view_capacity || capacityRefresh.disabled) return;
+        const requestId = ++state.requests.capacity;
+        capacityRefresh.disabled = true;
+        status('Consultando capacidad acreditada…', false, 'capacity-status');
+        try {
+            const snapshot = await request('/' + state.map.warehouse.id + '/capacidad');
+            if (requestId !== state.requests.capacity) return;
+            state.capacity = snapshot;
+            status('Lectura del ' + madridTime.format(new Date(snapshot.as_of)) + ' · hora de Madrid', false, 'capacity-status');
+        } catch (error) {
+            if (requestId !== state.requests.capacity) return;
+            state.capacity = null;
+            status(error.message, true, 'capacity-status');
+        }
+        capacityRefresh.disabled = false;
+        renderCapacityGroups();
+        renderCapacityLocation();
+        if (mode.value === 'capacity') {
+            renderLocationOptions();
+            renderStage();
+        }
+    }
+
+    function renderCapacityGroups(reset = false) {
+        const scope = capacityScope.value || 'warehouse';
+        const groups = scope === 'warehouse' ? [] : (state.capacity?.[scope] ?? []);
+        byId('capacity-group-label').hidden = !groups.length;
+        options(capacityGroup, groups.map((group, index) => [index, group.label]), 'Selecciona un ámbito', reset ? '0' : capacityGroup.value || '0');
+        renderCapacitySummary();
+    }
+
+    function renderCapacitySummary() {
+        const snapshot = state.capacity;
+        const scope = capacityScope.value || 'warehouse';
+        const groups = scope === 'warehouse' ? [] : (snapshot?.[scope] ?? []);
+        const group = scope === 'warehouse' ? snapshot?.warehouse
+            : capacityGroup.value === '' ? null : groups[Number(capacityGroup.value)];
+        const summary = byId('capacity-summary');
+        summary.replaceChildren();
+        if (group) {
+            const count = integer.format(group.locations_count) + (group.locations_count === 1 ? ' ubicación' : ' ubicaciones');
+            summary.append(node('h2', group.label + ' · ' + count), metricGrid(group.metrics));
+        } else if (snapshot && !groups.length) {
+            summary.append(node('p', 'No hay ubicaciones registradas para este ámbito.'));
+        }
+    }
+
+    function renderCapacityLocation() {
+        const box = byId('capacity-location');
+        const entry = state.capacity?.locations[state.selection];
+        box.hidden = !entry;
+        box.replaceChildren();
+        if (!entry) return;
+
+        const indicator = capacityStates[entry.status] ?? capacityStates.pending;
+        const title = node('span', indicator.icon + ' ' + (entry.label || indicator.label), 'wv-capacity-badge');
+        title.style.setProperty('--wv-capacity-tone', indicator.color);
+        const headline = node('strong', entry.code + ' · Capacidad');
+        box.append(headline, title);
+        if (entry.percent !== null) box.append(node('p', integer.format(entry.percent) + ' % del límite más ocupado'));
+        if (entry.reason) box.append(node('p', entry.reason));
+        if (entry.revision != null) {
+            box.append(node('p', 'Ficha acreditada · revisión ' + entry.revision));
+        }
+        box.append(metricGrid(entry.metrics, indicator.color));
+    }
+
+    function metricGrid(metrics, color = null) {
+        const grid = node('div', null, 'wv-capacity-grid');
+        for (const [unit, metric] of Object.entries(metrics)) {
+            const card = node('div', null, 'wv-capacity-metric');
+            const heading = capacityUnits[unit];
+            card.append(node('strong', heading));
+            if (metric.applicable === false || metric.applicable_count === 0) {
+                card.append(node('p', 'No aplica'));
+            } else {
+                const format = (value) => value == null ? 'Pendiente' : integer.format(value);
+                const amounts = node('dl');
+                for (const [label, value] of [['Total', metric.total], ['Ocupada', metric.occupied], ['Disponible', metric.available]]) {
+                    amounts.append(node('dt', label), node('dd', format(value)));
+                }
+                card.append(amounts);
+                if (metric.total > 0 && metric.occupied != null) {
+                    const percent = Math.floor(metric.occupied / metric.total * 100);
+                    const bar = node('meter', null, 'wv-capacity-bar');
+                    bar.min = 0;
+                    bar.max = 100;
+                    bar.value = Math.min(100, percent);
+                    const tone = percent >= 100 ? 'full' : percent >= 90 ? 'high' : percent >= 75 ? 'attention' : 'available';
+                    bar.style.setProperty('--wv-capacity-tone', color ?? capacityStates[tone].color);
+                    bar.setAttribute('aria-label', heading + ', ocupación');
+                    bar.setAttribute('aria-valuetext', integer.format(percent) + ' %');
+                    card.append(bar, node('span', integer.format(percent) + ' % ocupado'));
+                }
+                if (metric.complete_count !== undefined) {
+                    const partial = metric.complete_count < metric.applicable_count;
+                    card.append(node('p', (partial ? 'Subtotal medido · ' : '') + integer.format(metric.complete_count) + ' de '
+                        + integer.format(metric.applicable_count) + ' ubicaciones aplicables · '
+                        + integer.format(metric.configured_count) + ' con límite acreditado.'));
+                } else if (metric.source || metric.date) {
+                    card.append(node('p', [metric.source, metric.date].filter(Boolean).join(' · ')));
+                }
+            }
+            grid.append(card);
+        }
+        if (!grid.childElementCount) grid.append(node('p', 'Pendiente de configurar.'));
+        return grid;
     }
 
     function renderDetail(box, { location, batches, stock_url: stockUrl, page, more, occupancy: info }) {
@@ -372,6 +519,13 @@ function initialise() {
 
     function loadSelectedPlan() {
         state.map = null;
+        state.capacity = null;
+        ++state.requests.capacity;
+        capacityRefresh.disabled = false;
+        capacityPanel.hidden = true;
+        capacityOption.hidden = capacityOption.disabled = true;
+        status('', false, 'capacity-status');
+        renderCapacityGroups(true);
         state.draft = null;
         state.locations = new Map();
         state.filter = false;
@@ -679,8 +833,16 @@ function initialise() {
     level.addEventListener('change', renderStage);
     mode.addEventListener('change', () => {
         if (mode.value === 'heat') loadActivity();
+        if (mode.value === 'capacity' && !state.capacity) loadCapacity();
+        renderLocationOptions();
         renderStage();
     });
+    capacityPanel.addEventListener('toggle', () => {
+        if (capacityPanel.open && !state.capacity) loadCapacity();
+    });
+    capacityScope.addEventListener('change', () => renderCapacityGroups(true));
+    capacityGroup.addEventListener('change', renderCapacitySummary);
+    capacityRefresh.addEventListener('click', loadCapacity);
 
     playbackForm.addEventListener('submit', (event) => {
         event.preventDefault();

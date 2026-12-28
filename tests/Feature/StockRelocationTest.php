@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -106,6 +107,82 @@ class StockRelocationTest extends TestCase
         $this->assertSame(0, $movement->units_delta);
         $this->assertSame(0, $movement->full_pallets_delta);
         $this->assertSame('0.00', (string) $movement->warehouse_pallets_delta);
+    }
+
+    public function test_capacity_is_rechecked_before_a_whole_relocation_and_exact_fit_preserves_the_stock(): void
+    {
+        [$client, $item, $batch, $source, $destination] = $this->stockFixture(['quantity_units' => 700]);
+        StockPallet::factory()->for($item)->for($destination)->create([
+            'client_id' => $client->id, 'lot' => 'EXISTENTE', 'quantity_units' => 400, 'units_per_pallet' => 100,
+            'full_pallets' => 4, 'peak_1' => 0, 'peaks_count' => 0,
+        ]);
+        $setting = $this->productCapacity($destination, 1000);
+        $payload = [
+            'client_id' => $client->id, 'item_id' => $item->id,
+            'stock_pallet_id' => $batch->id, 'destination_location_id' => $destination->id,
+        ];
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN));
+
+        $this->post(route('stock.relocations.store'), $payload)->assertSessionHasErrors('destination_location_id');
+        $this->assertSame($source->id, $batch->fresh()->location_id);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $setting->update(['version' => 2, 'facts' => ['product_units' => ['status' => 'accredited', 'value' => 1100]]]);
+        $this->post(route('stock.relocations.store'), $payload)->assertSessionDoesntHaveErrors();
+        $this->assertSame($destination->id, $batch->fresh()->location_id);
+        $this->assertEquals(1100, $destination->stockPallets()->sum('quantity_units'));
+        $this->assertDatabaseHas('inventory_movements', ['to_location_id' => $destination->id, 'units_delta' => 0]);
+
+        $this->put(route('stock.batches.update', $batch), ['location_id' => $destination->id])->assertSessionDoesntHaveErrors();
+        $this->assertEquals(1100, $destination->stockPallets()->sum('quantity_units'));
+    }
+
+    public function test_editing_a_unit_deficit_location_does_not_consume_capacity(): void
+    {
+        [$client, , $batch, , $destination] = $this->stockFixture([
+            'quantity_units' => -5, 'units_per_pallet' => 0, 'full_pallets' => 0, 'warehouse_pallets' => 0,
+        ]);
+        $client->update(['allow_unit_stock_deficit' => true, 'merchandise_management_mode' => 'units']);
+        $this->productCapacity($destination, 10);
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->put(route('stock.batches.update', $batch), ['location_id' => $destination->id])
+            ->assertSessionDoesntHaveErrors();
+        $this->assertSame($destination->id, $batch->fresh()->location_id);
+        $this->assertSame(-5, $batch->fresh()->quantity_units);
+        $this->assertSame(0, $destination->stockPallets()->withPhysicalStock()->count());
+        $this->assertDatabaseHas('inventory_movements', ['to_location_id' => $destination->id, 'units_delta' => 0]);
+    }
+
+    public function test_a_saturated_destination_rolls_back_the_entire_split(): void
+    {
+        [$client, $item, $batch, $source, $free] = $this->stockFixture(['quantity_units' => 200]);
+        $limited = $this->locationForClient($client, 'FIXTURE-LIMITED');
+        $this->productCapacity($limited, 90);
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->post(route('stock.relocations.store'), [
+                'client_id' => $client->id, 'item_id' => $item->id, 'stock_pallet_id' => $batch->id,
+                'relocation_mode' => 'split',
+                'allocations' => [
+                    ['location_id' => $free->id, 'pallets' => 1],
+                    ['location_id' => $limited->id, 'pallets' => 1],
+                ],
+            ])->assertSessionHasErrors('allocations.1.location_id');
+
+        $this->assertSame($source->id, $batch->fresh()->location_id);
+        $this->assertSame(200, (int) $batch->fresh()->quantity_units);
+        $this->assertDatabaseCount('stock_pallets', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    private function productCapacity(Location $location, int $limit): LocationCapacitySetting
+    {
+        return LocationCapacitySetting::query()->create([
+            'location_id' => $location->id,
+            'version' => 1,
+            'facts' => ['product_units' => ['status' => 'accredited', 'value' => $limit]],
+        ]);
     }
 
     public function test_internal_user_can_split_five_pallets_into_five_locations_without_changing_total_stock(): void

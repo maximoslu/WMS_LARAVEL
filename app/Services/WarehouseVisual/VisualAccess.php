@@ -15,6 +15,12 @@ final class VisualAccess
         return $actor->isSuperAdmin() && $actor->client_id === null;
     }
 
+    /** The caller first resolves the warehouse from warehouses($actor). */
+    public function canReadCapacity(User $actor, Warehouse $warehouse): bool
+    {
+        return $actor->client_id === null && ($this->unrestricted($actor) || $warehouse->client_id !== null);
+    }
+
     public function warehouses(User $actor): Builder
     {
         return Warehouse::query()->where('active', true)

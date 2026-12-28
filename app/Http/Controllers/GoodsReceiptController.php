@@ -432,6 +432,18 @@ class GoodsReceiptController extends Controller
                 $mustReapplyStock = $wasConfirmed && $hadStockApplied;
                 $mustApplyConfirmedStock = $wasConfirmed && ! $hadStockApplied;
 
+                if ($mustReapplyStock || $mustApplyConfirmedStock || $confirmAfterSave) {
+                    // Preserve notice → location → stock ordering before replacing lines or reversing stock.
+                    if ($goodsReceipt->inbound_notice_id !== null) {
+                        $goodsReceipt->inboundNotice()->lockForUpdate()->firstOrFail();
+                    }
+                    $this->stockApplicationService->lockReceiptUpdateLocations(
+                        $goodsReceipt,
+                        collect($validated['lines'])->pluck('location_id')->filter()->all(),
+                        $mustReapplyStock,
+                    );
+                }
+
                 if ($mustReapplyStock) {
                     $this->stockApplicationService->revert($goodsReceipt, $request->user(), $correlationId);
                 }

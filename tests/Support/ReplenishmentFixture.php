@@ -43,10 +43,6 @@ final class ReplenishmentFixture
         foreach ([$waiting, $origin, ...$destinations] as $location) {
             $slots = $location->is($waiting) ? 6 : ($location->is($origin) && $initialAtOrigin ? 2 : 1);
             PutawayFixture::capacity($location, $slots * 10);
-            $setting = LocationCapacitySetting::query()->findOrFail($location->id);
-            $facts = $setting->facts;
-            $facts['logistic_units'] = ['status' => 'accredited', 'value' => $slots];
-            $setting->update(['facts' => $facts]);
         }
 
         $units = [];
@@ -68,6 +64,15 @@ final class ReplenishmentFixture
             $batch = StockPallet::query()->findOrFail($movement->stock_pallet_id);
             $unit = app(LogisticUnits::class)->issue($batch, 0, $serials, (string) Str::uuid(), $admin);
             $units[$tag] = compact('movement', 'batch', 'unit', 'serials');
+        }
+
+        // Accredit physical places after the opening stock has received its labels.
+        // Draft receipt arithmetic does not establish how many places a load occupies.
+        foreach ([$waiting, $origin, ...$destinations] as $location) {
+            $setting = LocationCapacitySetting::query()->findOrFail($location->id);
+            $facts = $setting->facts;
+            $facts['logistic_units'] = ['status' => 'accredited', 'value' => intdiv($facts['product_units']['value'], 10)];
+            $setting->update(['facts' => $facts]);
         }
 
         PutawayFixture::protect($origin, ...$destinations);

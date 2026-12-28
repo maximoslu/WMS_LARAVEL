@@ -42,6 +42,7 @@ use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LocationCapacityController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\LocationRecommendationController;
 use App\Http\Controllers\LogisticsBillingController;
 use App\Http\Controllers\LogisticsPreparationController;
 use App\Http\Controllers\MerchandiseRequestController;
@@ -540,6 +541,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/', [WarehouseVisualController::class, 'index'])->name('index');
         Route::get('/{warehouse}', [WarehouseVisualController::class, 'map'])->whereNumber('warehouse')->name('map');
         Route::get('/{warehouse}/ubicaciones/{location}', [WarehouseVisualController::class, 'detail'])->whereNumber(['warehouse', 'location'])->name('detail');
+        Route::get('/{warehouse}/capacidad', [WarehouseVisualController::class, 'capacity'])->whereNumber('warehouse')->name('capacity');
         Route::get('/{warehouse}/actividad', [WarehouseVisualController::class, 'activity'])->whereNumber('warehouse')->name('activity');
         Route::post('/{warehouse}/planos/validar', [WarehouseVisualController::class, 'previewImport'])->whereNumber('warehouse')->name('preview-import');
         Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->name('store');
@@ -657,6 +659,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/ubicaciones', [LocationController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('locations.index');
+    Route::post('/ubicaciones/recomendaciones', LocationRecommendationController::class)
+        ->middleware(['minimum.role:'.Role::ALMACEN, 'throttle:30,1'])
+        ->name('locations.recommendations');
     Route::get('/ubicaciones/crear', [LocationController::class, 'create'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('locations.create');
