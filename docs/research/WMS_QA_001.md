@@ -7,3 +7,14 @@ Base `5fe9d43857bae5fa2cebfedf0efcd55e3bf74e76`. Rama de trabajo `codex/qa-001`.
 La compilación de Vite procesó 100 módulos y las 60 pruebas JavaScript pasaron en el árbol base. El circuito de navegador requiere una sesión autorizada y la comprobación previa del perímetro de pruebas.
 
 DEC-001. Cotejar GitHub y Forge con el relevo de operaciones. DEC-002. Continuar con el diagnóstico del ciclo 1 desde el expediente QA-001. Después de verificar el perímetro, ejecutar recepción, ubicación y expediciones de 600 y 200 unidades sobre el pedido de 800, con dos documentos independientes y 200 unidades de saldo físico. Registrar la conciliación observada antes de preparar correcciones.
+
+
+## 28/12/2026 · Reproducción y regresión en laboratorio
+
+Dos recorridos Laravel en navegador confirmaron 1.000 unidades recibidas, dos viajes de 600 y 200, cero pendientes y 200 unidades físicas del lote B por recorrido. El primer albarán conservó texto e imagen tras el segundo viaje. La trazabilidad mostró cuatro recepciones de partida y cuatro salidas. El portal del cliente confirmó el avance y ambos documentos.
+
+Después de cerrar el primer viaje, el resumen mostraba 600 expedidas mientras la tarjeta del palé mostraba 0 cargadas y 600 por cargar. La asignación dinámica recalculaba una tarjeta de consulta con el stock disponible tras la expedición. Se limitó el cálculo a las salidas editables. La repetición mostró el hueco, el lote, 600 cargadas y 0 por cargar. Se amplió la prueba de expediciones independientes. Las pruebas de operaciones diarias y reubicación usan aserciones compatibles con MySQL y datos de prueba deterministas.
+
+JavaScript 60/60, Vite 100 módulos y Pint correctos. Suite MySQL de la candidata en curso. El circuito en la empresa de pruebas de producción requiere la sesión activa y la verificación de su recinto. El expediente operativo queda en el servidor central.
+
+DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suite y revisar el diff de la candidata. Antes de registrar operaciones en producción, verificar la empresa, la nave de pruebas y los avisos o integraciones del circuito.

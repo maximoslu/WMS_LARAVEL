@@ -12,6 +12,7 @@ use App\Models\LogisticUnit;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Stock\LogisticUnits;
 use App\Services\Stock\StockBatchRelocationService;
@@ -146,7 +147,7 @@ class LogisticUnitsTest extends TestCase
         $batch = $this->stock();
         $operator = $this->actor(Role::ALMACEN);
         $unit = app(LogisticUnits::class)->issue($batch, 0, [], (string) Str::uuid(), $operator);
-        $destination = Location::factory()->create();
+        $destination = Location::factory()->for(Warehouse::factory()->state(['client_id' => $batch->client_id]))->create();
         $result = DB::transaction(fn () => app(StockBatchRelocationService::class)->splitFullPallets($batch->id, [
             ['location' => $destination, 'pallets' => 1, 'error_key' => 'destination', 'logistic_unit_codes' => [$unit->code]],
         ]));

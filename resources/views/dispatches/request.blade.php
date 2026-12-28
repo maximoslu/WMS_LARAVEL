@@ -260,7 +260,7 @@
         </div>
 
         @if ($dispatch)
-            <form method="POST" action="{{ route('dispatches.confirm-loading', $dispatch) }}" class="warehouse-request-preparation-form" data-warehouse-request-allocations>
+            <form method="POST" action="{{ route('dispatches.confirm-loading', $dispatch) }}" class="warehouse-request-preparation-form" @if ($canEditLoading) data-warehouse-request-allocations @endif>
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="return_to_request" value="1">

@@ -427,11 +427,11 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(2161, $day->expected_pallets_tomorrow);
         $this->assertSame(500, $otherDay->opening_pallets);
 
-        $this->assertSame(11, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
-        $this->assertSame(12, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_CARGA)->sum('pallets'));
-        $this->assertSame(10, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
-        $this->assertSame(3, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+        $this->assertSame('11', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
+        $this->assertSame('12', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_CARGA)->sum('pallets'));
+        $this->assertSame('10', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
+        $this->assertSame('3', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
     }
 
     public function test_stock_fisico_para_ocupacion_y_facturacion_incluye_las_cuatro_categorias_y_export_oficial_solo_dos(): void
@@ -573,9 +573,9 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(1124, $day->stored_pallets_today);
         $this->assertSame(12, $day->moved_pallets_today);
         $this->assertSame(1112, $day->expected_pallets_tomorrow);
-        $this->assertSame(12, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
-        $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+        $this->assertSame('12', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
+        $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
     }
 
     public function test_historical_recalculate_rebuilds_contaminated_opening_from_prior_trusted_anchor(): void
@@ -791,8 +791,8 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(1044, $day->stored_pallets_today);
         $this->assertSame(9, $day->moved_pallets_today);
         $this->assertSame(1035, $day->expected_pallets_tomorrow);
-        $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->assertSame(0, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+        $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('0', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
     }
 
     public function test_current_day_recalculate_excludes_internal_relocations_from_edelvives_billing_base(): void
@@ -944,11 +944,11 @@ class DailyOperationsTest extends TestCase
             $this->assertSame(1079, $day->stored_pallets_today);
             $this->assertSame(10, $day->moved_pallets_today);
             $this->assertSame(1069, $day->expected_pallets_tomorrow);
-            $this->assertSame(0, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
-            $this->assertSame(10, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
-            $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-            $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
-            $this->assertSame(1079, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ALMACENAJE)->sum('pallets'));
+            $this->assertSame('0', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
+            $this->assertSame('10', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
+            $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+            $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+            $this->assertSame('1079', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ALMACENAJE)->sum('pallets'));
             $this->assertSame(4, DailyOperationLine::query()->where('day_id', $day->id)->where('is_auto_generated', true)->count());
         } finally {
             Carbon::setTestNow();
@@ -1142,8 +1142,8 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(81, $day->moved_pallets_today);
         $this->assertSame(1079, $day->expected_pallets_tomorrow);
         $this->assertSame(1079, app(DailyOperationTotalsService::class)->stockBaseForClient($client->id));
-        $this->assertSame(67, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
-        $this->assertSame(14, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
+        $this->assertSame('67', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
+        $this->assertSame('14', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->sum('pallets'));
 
         $this->assertDatabaseHas('daily_operation_lines', [
             'day_id' => $day->id,
@@ -1203,7 +1203,7 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(21, $day->stored_pallets_today);
         $this->assertSame(21, $day->moved_pallets_today);
         $this->assertSame(21, $day->expected_pallets_tomorrow);
-        $this->assertSame(21, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
+        $this->assertSame('21', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
         $this->assertSame(10, $secondLine->fresh()->pallet_count);
     }
 
@@ -1375,8 +1375,8 @@ class DailyOperationsTest extends TestCase
             ->where('client_id', $client->id)
             ->firstOrFail();
 
-        $this->assertSame(4, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->assertSame(2, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+        $this->assertSame('4', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('2', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
     }
 
     public function test_recalculate_builds_automatic_lines_and_preserves_manual_lines_without_duplicates(): void
@@ -1671,9 +1671,9 @@ class DailyOperationsTest extends TestCase
         $this->assertSame($pallets, $day->stored_pallets_today);
         $this->assertSame($pallets, $day->moved_pallets_today);
         $this->assertSame($pallets, $day->expected_pallets_tomorrow);
-        $this->assertSame($pallets, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
+        $this->assertSame((string) $pallets, (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->sum('pallets'));
         $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_DESCARGA)->count());
-        $this->assertSame(1, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('1', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
         $this->assertSame(3, DailyOperationLine::query()->where('day_id', $day->id)->count());
 
         return $day;
@@ -1749,8 +1749,8 @@ class DailyOperationsTest extends TestCase
         $this->assertSame(5, $day->moved_pallets_today);
         $this->assertSame(7, $day->expected_pallets_tomorrow);
         $this->assertSame(2, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_ENVIO)->count());
-        $this->assertSame(2, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
-        $this->assertSame(2, DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
+        $this->assertSame('2', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_GESTION_CAMION)->sum('pallets'));
+        $this->assertSame('2', (string) DailyOperationLine::query()->where('day_id', $day->id)->where('section', DailyOperationLine::SECTION_VIAJE_CAMION)->sum('pallets'));
     }
 
     private function createHistoricalAnchor(Client $client, string $date, int $opening, User $user): DailyOperationDay
@@ -1862,6 +1862,7 @@ class DailyOperationsTest extends TestCase
     ): void {
         $item ??= Item::factory()->create([
             'client_id' => $client->id,
+            'sku' => fake()->unique()->numerify('SKU-########'),
             'units_per_pallet' => 1,
             'stock_category' => $stockCategory,
             'status' => match ($stockCategory) {

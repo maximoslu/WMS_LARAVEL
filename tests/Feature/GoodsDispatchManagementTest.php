@@ -3518,6 +3518,14 @@ class GoodsDispatchManagementTest extends TestCase
         $this->assertSame(400, (int) $stock->fresh()->quantity_units);
 
         $this->actingAs($almacen)
+            ->get(route('dispatches.requests.show', $merchandiseRequest))
+            ->assertOk()
+            ->assertDontSee('data-warehouse-request-allocations', false)
+            ->assertSee('data-loaded-units>100</span> cargadas', false)
+            ->assertSee('data-pending-units>200</span> por cargar', false)
+            ->assertSeeText('Preparar siguiente viaje');
+
+        $this->actingAs($almacen)
             ->post(route('dispatches.requests.generate', $merchandiseRequest->fresh()))
             ->assertRedirect();
 
