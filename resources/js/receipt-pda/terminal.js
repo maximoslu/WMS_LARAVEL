@@ -1,6 +1,6 @@
 import {receiptScan, validateReceiptDraft} from './draft.js';
 
-export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReading) {
+export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReading, recommendDestinations, rejectReading) {
     const node = name => root.querySelector('[data-pda-' + name + ']');
     const panel = node('receipt');
     const select = node('receipt-line');
@@ -12,6 +12,22 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
     let drafts = new Map();
     let reviewed;
     let damageAttempt;
+    let recommendationRequest = 0;
+    const suggestButton = node('receipt-suggest');
+    const suggestions = node('receipt-destinations');
+    const suggestionStatus = node('receipt-suggestion-status');
+
+    function clearSuggestions(line) {
+        recommendationRequest++;
+        if (!suggestButton) return;
+        const segregated = line?.pending_retention != null || drafts.get(line?.id)?.condition === 'damaged';
+        suggestButton.hidden = !line || segregated;
+        suggestButton.disabled = false;
+        fields.locationCode.disabled = Boolean(segregated);
+        suggestions.hidden = true;
+        suggestions.replaceChildren();
+        suggestionStatus.textContent = '';
+    }
 
     function showDamage(line) {
         const pending = line?.pending_retention;
@@ -49,6 +65,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         }
         fields.condition.disabled = line.pending_retention != null;
         showDamage(line);
+        clearSuggestions(line);
         status.textContent = '';
         node('scan').value = '';
     }
@@ -57,6 +74,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         receipt = snapshot;
         resetReview();
         drafts = new Map();
+        clearSuggestions(null);
         select.replaceChildren();
         for (const field of Object.values(fields)) field.value = '';
         node('damage-reason').value = '';
@@ -77,7 +95,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         for (const line of receipt.lines) {
             select.add(new Option([line.sku, line.description, line.lot, line.location].filter(Boolean).join(' · '), line.id));
             drafts.set(line.id, {
-                articleCode: '', quantity: String(line.quantity), lot: line.lot ?? '',
+                articleCode: '', quantity: String(line.quantity), lot: line.lot ?? '', locationCode: '',
                 expiry: line.shelf_life?.expiry === 'unknown' ? '' : line.shelf_life?.expiry ?? '',
                 bestBefore: line.shelf_life?.best_before === 'unknown' ? '' : line.shelf_life?.best_before ?? '',
                 serials: line.serials.join('\n'), condition: line.pending_retention != null ? 'damaged' : '',
@@ -98,8 +116,62 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
     panel.addEventListener('input', event => {
         const key = event.target.dataset.field;
         if (key) drafts.get(Number(select.value))[key] = event.target.value;
-        if (key === 'condition') showDamage(receipt.lines.find(row => row.id === Number(select.value)));
+        const line = receipt.lines.find(row => row.id === Number(select.value));
+        if (key === 'condition') {
+            showDamage(line);
+            if (event.target.value === 'damaged' && fields.locationCode) {
+                drafts.get(line.id).locationCode = fields.locationCode.value = '';
+            }
+        }
+        if (key === 'quantity' || key === 'condition') clearSuggestions(line);
         resetReview();
+    });
+
+    suggestButton?.addEventListener('click', async () => {
+        if (!canEdit()) return;
+        const line = receipt.lines.find(row => row.id === Number(select.value));
+        if (!line) return;
+        const input = drafts.get(line.id).quantity.trim();
+        const quantity = Number(input);
+        clearSuggestions(line);
+        if (!/^\d+$/.test(input) || !Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 4294967294) {
+            suggestionStatus.textContent = 'Indica las unidades recibidas para consultar destinos.';
+            fields.quantity.focus();
+            return;
+        }
+        const requested = recommendationRequest;
+        suggestButton.disabled = true;
+        suggestionStatus.textContent = 'Consultando destinos…';
+        try {
+            const result = await recommendDestinations(line.id, quantity);
+            if (requested !== recommendationRequest || !canEdit()) return;
+            for (const candidate of result.recommendations) {
+                const eligible = candidate.status === 'eligible';
+                const choice = document.createElement(eligible ? 'button' : 'p');
+                choice.className = eligible ? 'pda-button pda-button--secondary' : 'pda-help';
+                choice.textContent = candidate.code + ' · ' + candidate.message;
+                if (eligible) {
+                    choice.type = 'button';
+                    choice.addEventListener('click', () => {
+                        if (requested !== recommendationRequest || !canEdit()) return;
+                        fields.locationCode.value = drafts.get(line.id).locationCode = candidate.code;
+                        resetReview();
+                        fields.locationCode.focus();
+                    });
+                }
+                suggestions.append(choice);
+            }
+            suggestions.hidden = result.recommendations.length === 0;
+            suggestionStatus.textContent = result.recommendations.some(row => row.status === 'eligible')
+                ? 'Elige el destino o escanea su código. La capacidad se comprueba al confirmar.'
+                : 'No hay destinos acreditados para esta carga. Revisa la ubicación del albarán.';
+        } catch (error) {
+            if (requested === recommendationRequest) {
+                suggestionStatus.textContent = error.message || 'No se pudieron consultar destinos. Reintenta o usa el código de ubicación.';
+            }
+        } finally {
+            if (requested === recommendationRequest) suggestButton.disabled = false;
+        }
     });
 
     root.addEventListener('pda:scan', event => {
@@ -110,6 +182,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         status.textContent = '';
         if (!result.accepted || !line || (result.fields.articleCode && !line.articleCodes.includes(result.fields.articleCode))) {
             scanStatus.textContent = result.error ?? 'El código no corresponde a la línea seleccionada.';
+            rejectReading?.(scanStatus.textContent);
             draft.articleCode = '';
             fields.articleCode.value = '';
             resetReview();
@@ -123,6 +196,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         for (const [key, value] of Object.entries({articleCode, quantity, lot})) {
             if (value !== undefined && !fields[key].readOnly) fields[key].value = draft[key] = String(value);
         }
+        if (quantity !== undefined) clearSuggestions(line);
         let repeatedSerial = false;
         if (serial && !fields.serials.readOnly) {
             const values = draft.serials.split(/\r?\n/).filter(Boolean);
@@ -164,10 +238,14 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
                 id: line.id, article: data.articleCode, quantity: data.quantity, lot: data.lot || null,
                 expiry: data.expiry || null, best_before: data.bestBefore || null,
                 serials: data.serials, condition: draft.condition,
+                ...(draft.locationCode.trim() ? {location_code: draft.locationCode.trim()} : {}),
             });
         }
         reviewed = lines;
-        status.textContent = 'Revisión lista. Confirma la entrada de ' + lines.reduce((total, line) => total + line.quantity, 0) + ' unidades.';
+        const destinations = lines.filter(line => line.location_code)
+            .map(line => line.quantity + ' uds. → ' + line.location_code);
+        status.textContent = 'Revisión lista. Confirma la entrada de ' + lines.reduce((total, line) => total + line.quantity, 0)
+            + ' unidades.' + (destinations.length ? ' Destinos indicados: ' + destinations.join(' · ') + '.' : '');
         node('receipt-confirm').disabled = false;
         node('receipt-confirm').focus();
     });

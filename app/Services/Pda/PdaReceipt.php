@@ -4,14 +4,20 @@ namespace App\Services\Pda;
 
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
+use App\Models\Location;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
+use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\GoodsReceipts\ReceiptQuarantine;
+use App\Services\Locations\Eligibility\OperationalCapacity;
+use App\Services\Locations\LocationIntegrityService;
 use App\Services\OperationalTasks\TaskOrigin;
+use App\Support\Locations\LocationCode;
 use App\Support\Stock\LotNormalizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -24,6 +30,9 @@ final class PdaReceipt
         private readonly GoodsReceiptConfirmationService $confirmation,
         private readonly TaskOrigin $origins,
         private readonly ReceiptQuarantine $quarantine,
+        private readonly GoodsReceiptStockApplicationService $stock,
+        private readonly OperationalCapacity $capacity,
+        private readonly LocationIntegrityService $locations,
     ) {}
 
     public function guided(GoodsReceipt $receipt, OperationalTaskStep $step): bool
@@ -72,6 +81,44 @@ final class PdaReceipt
         ];
     }
 
+    public function recommend(User $actor, GoodsReceipt $receipt, OperationalTask $task, OperationalTaskStep $step, int $lineId, int $quantity): array
+    {
+        abort_unless($this->guided($receipt, $step) && $step->status === OperationalTask::IN_PROGRESS, 409);
+        $this->origins->validateStep($receipt, $task, $step);
+        $this->notices->findFor($actor, $task->client_id, $task->warehouse_id, $receipt->inbound_notice_id);
+        if ($block = $this->block($receipt)) {
+            $this->invalid('receipt_lines', $block);
+        }
+
+        $line = $receipt->lines()->with(['item', 'location'])->findOrFail($lineId);
+        abort_unless((int) $line->location?->warehouse_id === (int) $task->warehouse_id
+            && (int) $line->item?->client_id === (int) $task->client_id, 404);
+        if ($this->pendingQuarantine($receipt)->has($lineId)) {
+            $this->invalid('receipt_lines', 'Mantén la ubicación de la línea segregada.');
+        }
+
+        $warehouse = Warehouse::query()->where('active', true)->findOrFail($task->warehouse_id);
+        $load = $this->capacity->receiptLoad(
+            $line->item,
+            $quantity,
+            unitHandled: $this->stock->receiptCapacity($line->item, $line) <= 0,
+        );
+        $choices = $this->capacity->recommend(
+            $warehouse,
+            $line->item,
+            $load,
+            candidateIds: $this->destinations($task)->pluck('id')->all(),
+        );
+
+        return collect($choices)->groupBy('status')
+            ->flatMap(fn ($group, string $status) => $group->take($status === 'eligible' ? 3 : 1))
+            ->map(fn (array $candidate) => [
+                'code' => $candidate['code'],
+                'status' => $candidate['status'],
+                'message' => $candidate['message'],
+            ])->values()->all();
+    }
+
     public function recordDamage(User $actor, GoodsReceipt $receipt, OperationalTask $task, array $data, UploadedFile $evidence): ReceiptQuarantineCase
     {
         $this->notices->findFor($actor, $task->client_id, $task->warehouse_id, $receipt->inbound_notice_id);
@@ -103,6 +150,7 @@ final class PdaReceipt
             $this->invalid('receipt_lines', 'Revisa todas las líneas de este albarán antes de confirmar.');
         }
 
+        $destinations = null;
         foreach ($lines as $line) {
             $data = $input->get($line->id);
             $retained = $pending->get($line->id);
@@ -115,7 +163,11 @@ final class PdaReceipt
             if ((int) $line->location?->warehouse_id !== (int) $task->warehouse_id) {
                 $this->invalid('receipt_lines', 'Corrige la ubicación del albarán. Debe pertenecer a la nave de la tarea.');
             }
+            $locationCode = LocationCode::normalize($data['location_code'] ?? null);
             if ($retained !== null) {
+                if ($locationCode !== '') {
+                    $this->invalid('receipt_lines', 'Mantén la ubicación de la línea segregada.');
+                }
                 if ($data['quantity'] !== $retained || $line->quantity_units !== $retained) {
                     $this->invalid('receipt_lines', 'La cantidad dañada debe coincidir con la línea segregada registrada.');
                 }
@@ -129,6 +181,14 @@ final class PdaReceipt
             }
             if ($data['quantity'] !== $line->quantity_units && ($line->pallet_count || $line->peakUnits() !== [] || $line->pico_units !== null)) {
                 $this->invalid('receipt_lines', 'Ajusta en Entradas la composición física de palés y picos antes de cambiar esta cantidad.');
+            }
+            if ($locationCode !== '') {
+                $destinations ??= $this->destinations($task)->keyBy(fn (Location $location): string => LocationCode::normalize($location->code));
+                $destination = $destinations->get($locationCode);
+                if ($destination === null) {
+                    $this->invalid('receipt_lines', 'El código de destino no corresponde a una ubicación activa de esta nave y cliente.');
+                }
+                $line->location_id = $destination->id;
             }
             $line->fill([
                 'quantity_units' => $data['quantity'],
@@ -157,6 +217,12 @@ final class PdaReceipt
             'confirmed_by' => $confirmed->confirmed_by,
             'confirmed_at' => $confirmed->confirmed_at->toJSON(),
         ]];
+    }
+
+    private function destinations(OperationalTask $task): Collection
+    {
+        return $this->locations->compatibleLocationOptionsForClient((int) $task->client_id)
+            ->where('warehouse_id', $task->warehouse_id)->reject->retired();
     }
 
     private function pendingQuarantine(GoodsReceipt $receipt, bool $lock = false): Collection

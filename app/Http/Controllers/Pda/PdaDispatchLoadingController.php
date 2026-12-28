@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Pda;
 
 use App\Http\Controllers\Controller;
 use App\Models\DispatchManifest;
+use App\Models\GoodsDispatch;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
+use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
 use App\Services\Pda\PdaIdentity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -38,12 +40,31 @@ final class PdaDispatchLoadingController extends Controller
         return view('dispatch-manifests.pda', ['manifests' => $manifests, 'manifest' => null]);
     }
 
-    public function show(Request $request, int $manifest): View
+    public function show(Request $request, int $manifest, MerchandiseRequestFulfillmentService $fulfillment): View
     {
-        $record = $this->scope($this->identity->context($request))->with('transportService', 'shipments.units', 'shipments.dispatch')
+        $context = $this->identity->context($request);
+        $record = $this->scope($context)->with('transportService', 'shipments.units', 'shipments.dispatch.merchandiseRequest')
             ->findOrFail($manifest);
+        $progress = [];
+        foreach ($record->shipments as $shipment) {
+            $dispatch = $shipment->dispatch;
+            $order = $dispatch->merchandiseRequest;
+            $clientId = (int) $context['client_id'];
+            if ($order === null || (int) $dispatch->client_id !== $clientId || (int) $order->client_id !== $clientId) {
+                continue;
+            }
 
-        return view('dispatch-manifests.pda', ['manifest' => $record]);
+            $departed = in_array($dispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true);
+            $summary = $fulfillment->summary($order, $departed ? null : $dispatch);
+            $progress[$shipment->id] = [
+                'reference' => $order->referenceCode(),
+                'served' => $summary['served_units'],
+                'current' => $summary['current_units'],
+                'pending' => $summary['pending_units_after_current'],
+            ];
+        }
+
+        return view('dispatch-manifests.pda', ['manifest' => $record, 'progress' => $progress]);
     }
 
     public function scan(Request $request, int $manifest): RedirectResponse

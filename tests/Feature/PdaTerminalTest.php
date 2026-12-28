@@ -32,6 +32,49 @@ class PdaTerminalTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_shift_board_recommends_an_authorized_task_and_recovers_the_acquisition_receipt(): void
+    {
+        [$client, $warehouse, $scope, $admin, $operator, $login] = $this->terminalFixture();
+        $dispatch = GoodsDispatch::factory()->for($client)->create();
+        $makeTask = fn (array $attributes) => OperationalTask::query()->create($attributes + $scope + [
+            'assignee_id' => $operator->id, 'created_by' => $admin->id,
+            'kind' => 'preparacion', 'source_type' => 'dispatch', 'source_id' => $dispatch->id,
+            'occurrence' => (string) Str::uuid(), 'creation_key' => (string) Str::uuid(),
+            'priority' => 3, 'status' => OperationalTask::PENDING, 'version' => 1,
+        ]);
+        $available = $makeTask(['assignee_id' => null, 'priority' => 2]);
+        $makeTask(['assignee_id' => null]);
+        $makeTask(['assignee_id' => null, 'client_id' => Client::factory()->create()->id, 'priority' => 1]);
+        $makeTask(['assignee_id' => null, 'warehouse_id' => Warehouse::factory()->for($client)->create()->id, 'priority' => 1]);
+        $makeTask(['assignee_id' => $admin->id, 'priority' => 1]);
+        $makeTask([]);
+        $running = $makeTask(['status' => OperationalTask::IN_PROGRESS]);
+        $makeTask(['status' => OperationalTask::PAUSED]);
+        $today = now('Europe/Madrid')->startOfDay();
+        $completed = $makeTask(['status' => OperationalTask::CLOSED, 'closed_at' => $today->copy()->utc()]);
+        $makeTask(['status' => OperationalTask::CLOSED, 'closed_at' => $today->copy()->subSecond()->utc()]);
+        $login();
+
+        $this->getJson(route('pda.tasks.index', ['queue' => 'completed']))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $completed->id)
+            ->assertJsonPath('shift', ['pending' => 2, 'assigned' => 1, 'running' => 2, 'completed' => 1])
+            ->assertJsonPath('next_task.id', $available->id)->assertJsonPath('resume_task.id', $running->id);
+        $this->getJson(route('pda.tasks.show', $completed))->assertOk()->assertJsonPath('step', null)
+            ->assertJsonPath('warehouse', $warehouse->name)->assertJsonPath('task.source_id', $dispatch->id);
+
+        $key = (string) Str::uuid();
+        $payload = ['operation_key' => $key, 'version' => $available->version];
+        $receipt = route('pda.tasks.receipt', [$available, $key]);
+        $this->getJson($receipt)->assertOk()->assertExactJson(['receipt' => null]);
+        $acquire = route('pda.tasks.acquire', $available);
+        $reply = $this->postJson($acquire, $payload)->assertOk()->assertJsonPath('assignment.id', $key)->json();
+        $this->getJson($receipt)->assertOk()->assertJsonPath('action', 'acquire')
+            ->assertJsonPath('receipt.task_id', $available->id)->assertJsonPath('receipt.version', 2);
+        $this->postJson($acquire, $payload)->assertOk()->assertExactJson($reply);
+        $this->assertDatabaseCount('operational_task_events', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_the_exception_queue_is_read_only_and_respects_the_terminal_scope_and_priority(): void
     {
         [$client, , $scope, $admin, $operator, $login] = $this->terminalFixture();

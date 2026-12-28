@@ -27,14 +27,55 @@ use Tests\TestCase;
 
 class PdaConfirmationConcurrencyTest extends TestCase
 {
+    public function test_two_operators_cannot_acquire_the_same_available_task(): void
+    {
+        $this->requireRaceDatabase();
+        $this->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $dispatch = GoodsDispatch::factory()->for($client)->create();
+        $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
+        $role = Role::query()->where('slug', Role::ALMACEN)->valueOrFail('id');
+        $first = User::factory()->create(['role_id' => $role]);
+        $second = User::factory()->create(['role_id' => $role]);
+        foreach ([$first, $second] as $operator) {
+            OperationalTaskScope::query()->create($scope + ['user_id' => $operator->id, 'enabled' => true]);
+        }
+        $task = OperationalTask::query()->create($scope + [
+            'kind' => 'preparacion', 'source_type' => 'dispatch', 'source_id' => $dispatch->id,
+            'occurrence' => (string) Str::uuid(), 'priority' => 3, 'status' => OperationalTask::PENDING, 'version' => 1,
+            'creation_key' => (string) Str::uuid(), 'created_by' => $first->id,
+        ]);
+        $input = ['version' => 1, 'operation_key' => (string) Str::uuid()];
+        $session = hash('sha256', Str::random(32));
+        $competing = $this->worker([
+            'action' => 'acquire', 'task' => $task->id, 'user' => $second->id, 'session' => hash('sha256', Str::random(32)),
+            'body' => ['version' => 1, 'operation_key' => (string) Str::uuid()],
+        ]);
+        DB::beginTransaction();
+        try {
+            $receipt = app(TaskCommands::class)->acquire($first, $task->id, $input, $session);
+            $competing->start();
+            $this->assertTrue($competing->waitUntil(fn (string $type, string $output) => str_contains($output, 'ready')));
+            $this->assertTrue($competing->isRunning());
+            DB::commit();
+
+            $this->assertSame(409, $this->workerResult($competing)['status']);
+            $this->assertSame($first->id, $task->fresh()->assignee_id);
+            $this->assertSame(2, $task->fresh()->version);
+            $this->assertEquals($receipt, app(TaskCommands::class)->acquire($first, $task->id, $input, $session));
+            $this->assertSame(1, $task->events()->where('action', 'acquire')->count());
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $competing->stop();
+        }
+    }
+
     public function test_two_terminals_cannot_claim_one_physical_effect_and_replay_returns_the_committed_receipt(): void
     {
-        if (DB::getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'wms_u045_h1_race'
-            || config('database.connections.mysql.host') !== '127.0.0.1' || (int) config('database.connections.mysql.port') !== 33327
-            || config('database.connections.mysql.url')) {
-            $this->markTestSkipped('Run against the isolated U04.5 MySQL concurrency schema.');
-        }
-
+        $this->requireRaceDatabase();
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create();
         $warehouse = Warehouse::factory()->for($client)->create();
@@ -81,6 +122,20 @@ class PdaConfirmationConcurrencyTest extends TestCase
             }
             $competing->stop();
             $replay->stop();
+        }
+    }
+
+    private function requireRaceDatabase(): void
+    {
+        $database = config('database.connections.mysql.database');
+        $port = (int) config('database.connections.mysql.port');
+        $central = $port === 33320 && $database === getenv('WMS_C003C_DATABASE')
+            && preg_match('/^wms_recovery_c003c_[a-f0-9]{12}$/D', $database) && getenv('WMS_C003C_PDA_RACE') === '1';
+        $legacy = $port === 33327 && $database === 'wms_u045_h1_race';
+        if (! app()->environment('testing') || DB::getDriverName() !== 'mysql'
+            || config('database.connections.mysql.host') !== '127.0.0.1' || config('database.connections.mysql.url')
+            || (! $central && ! $legacy)) {
+            $this->markTestSkipped('Run against the isolated PDA MySQL concurrency schema.');
         }
     }
 

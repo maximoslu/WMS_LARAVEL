@@ -9,6 +9,7 @@ use App\Models\InboundNotice;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\PdaSession;
@@ -199,6 +200,62 @@ class GuidedPdaReceiptTest extends TestCase
         $this->assertSame(['expiry' => '2027-12-31', 'best_before' => '2027-11-30'], $line->fresh()->shelf_life);
         $this->assertSame($operator->id, $receipt->fresh()->confirmed_by);
         $this->assertDatabaseCount('inventory_movements', 2);
+    }
+
+    public function test_destination_from_pda_is_scoped_and_rechecked_at_confirmation(): void
+    {
+        [$client, $warehouse, $item, $admin, , $notice, $login] = $this->fixture();
+        [$receipt, $line, $task] = $this->receiptTask($notice, $item, $admin, 8);
+        $destination = Location::factory()->for($warehouse)->create(['code' => 'DESTINO-LAB']);
+        $foreignWarehouse = Warehouse::factory()->for($client)->create(['code' => 'NAVE-LAB-AJENA']);
+        $foreign = Location::factory()->for($foreignWarehouse)->create(['code' => 'DESTINO-AJENO']);
+        $fact = static fn ($value) => ['status' => 'accredited', 'value' => $value];
+        $facts = [
+            'use' => $fact('available'),
+            'type' => $fact('estanteria'),
+            'families' => $fact(['*']),
+            'clients' => $fact([$client->id]),
+            'product_units' => $fact(10),
+            'logistic_units' => ['status' => 'not_applicable'],
+            'volume_cm3' => ['status' => 'not_applicable'],
+            'weight_g' => ['status' => 'not_applicable'],
+            'dimensions' => ['status' => 'not_applicable'],
+        ];
+        $capacity = LocationCapacitySetting::query()->create([
+            'location_id' => $destination->id, 'version' => 1, 'facts' => $facts,
+        ]);
+        $path = route('pda.tasks.receipt-destinations', ['task' => $task->id, 'line_id' => $line->id, 'quantity' => 8]);
+        $this->getJson($path)->assertForbidden();
+        $login();
+        $this->getJson($path)->assertNotFound();
+        $assignment = $this->start($task);
+        $this->getJson($path)->assertOk()
+            ->assertJsonPath('recommendations.0.code', $destination->code)
+            ->assertJsonPath('recommendations.0.status', 'eligible')
+            ->assertJsonMissing(['code' => $foreign->code]);
+        $this->getJson(route('pda.tasks.receipt-destinations', ['task' => $task->id, 'line_id' => $line->id + 1, 'quantity' => 8]))
+            ->assertNotFound();
+
+        $input = $this->payload($task, [
+            'assignment_id' => $assignment, 'action' => 'confirm_step', 'step_id' => $task->steps()->sole()->id,
+            'receipt_lines' => [$this->lineInput($line, 8) + ['location_code' => $foreign->code]],
+        ]);
+        $command = route('pda.tasks.command', $task);
+        $this->postJson($command, $input)->assertUnprocessable()->assertJsonValidationErrors('receipt_lines');
+
+        $input['receipt_lines'][0]['location_code'] = $destination->code;
+        $capacity->update(['version' => 2, 'facts' => array_replace($facts, ['product_units' => $fact(4)])]);
+        $this->postJson($command, $input)->assertUnprocessable()->assertJsonValidationErrors('goods_receipt');
+        $this->assertSame($line->location_id, $line->fresh()->location_id);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $capacity->update(['version' => 3, 'facts' => $facts]);
+        $this->postJson($command, $input)->assertOk()->assertJsonPath('confirmation.quantity_units', 8);
+        $this->postJson($command, $input)->assertOk()->assertJsonPath('confirmation.quantity_units', 8);
+        $this->assertSame($destination->id, $line->fresh()->location_id);
+        $this->assertSame($destination->id, StockPallet::query()->sole()->location_id);
+        $this->assertSame($destination->id, InventoryMovement::query()->sole()->location_id);
+        $this->assertSame(GoodsReceipt::STATUS_CONFIRMED, $receipt->fresh()->status);
     }
 
     private function fixture(): array

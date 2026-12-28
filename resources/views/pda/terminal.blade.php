@@ -45,8 +45,26 @@
 
             <section data-pda-queue>
                 <div class="pda-heading pda-section-heading">
-                    <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
+                    <div><h1 tabindex="-1" data-pda-queue-heading>Mi turno</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
+                </div>
+                <div class="pda-turn-actions" data-pda-turn-actions hidden>
+                    <div class="pda-card" data-pda-resume-card hidden>
+                        <p class="pda-help" data-pda-resume-summary></p>
+                        <button class="pda-button pda-button--primary" type="button" data-pda-turn-resume>Volver a la tarea</button>
+                    </div>
+                    <div class="pda-card" data-pda-next-card hidden>
+                        <p class="pda-help" data-pda-next-summary></p>
+                        <button class="pda-button pda-button--primary" type="button" data-pda-turn-next>Tomar siguiente</button>
+                    </div>
+                </div>
+                <div class="pda-shift" role="group" aria-label="Estado de las tareas" data-pda-shift hidden>
+                    @foreach (['pending' => 'Pendientes', 'assigned' => 'Asignadas', 'running' => 'En curso', 'completed' => 'Completadas hoy'] as $state => $label)
+                        <button class="pda-button pda-button--secondary pda-shift-filter" type="button" data-pda-queue-{{ $state }}
+                            data-state="{{ ['pending' => 'pending', 'assigned' => 'reserved', 'running' => 'in_progress', 'completed' => 'closed'][$state] }}" aria-pressed="false">
+                            <strong data-pda-count-{{ $state }}>0</strong><span>{{ $label }}</span>
+                        </button>
+                    @endforeach
                 </div>
                 <nav class="pda-quick-links" aria-label="Operaciones de almacén">
                     <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.academy') }}">Academia MAXIMO</a>
@@ -57,7 +75,7 @@
                     @endif
                 </nav>
                 <div class="pda-pagination pda-queue-controls" role="group" aria-label="Bandeja de la nave">
-                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
+                    <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas abiertas</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-exceptions aria-pressed="false">Excepciones</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false" hidden>Preparación</button>
                 </div>
@@ -83,6 +101,7 @@
                             <span class="pda-tag" data-pda-task-state></span>
                         </div>
                         <h1 tabindex="-1" data-pda-task-heading>Siguiente instrucción</h1>
+                        <p class="pda-help" data-pda-task-warehouse></p>
                     </div>
                     <div class="pda-progress">
                         <p class="pda-help" data-pda-progress></p>
@@ -102,6 +121,20 @@
                 </details>
 
                 <div class="pda-actions" data-pda-actions>
+                    <div class="pda-card pda-form" data-pda-scanner role="group" aria-labelledby="pda-code-label" hidden>
+                        <label for="pda-code" id="pda-code-label">Código <span class="pda-muted" data-pda-scan-optional>(opcional)</span></label>
+                        <input id="pda-code" form="pda-step-form" name="code" type="text" maxlength="513" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-scan aria-describedby="pda-scan-status">
+                        <p id="pda-scan-status" class="pda-help" data-pda-scan-status role="status">Escanea o escribe el código del paso.</p>
+                        <div class="pda-camera" data-pda-camera-controls>
+                            <div class="pda-scan-buttons">
+                                <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-scan-read>Leer código</button>
+                                <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-start>Abrir cámara</button>
+                                <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-stop hidden>Cerrar cámara</button>
+                            </div>
+                            <video data-pda-camera-preview aria-label="Vista de la cámara" playsinline muted hidden></video>
+                            <p class="pda-help" data-pda-camera-status role="status"></p>
+                        </div>
+                    </div>
                     <section class="pda-card pda-form" data-pda-wave hidden>
                         <h2 data-pda-wave-heading></h2>
                         <p data-pda-wave-tote></p>
@@ -110,27 +143,18 @@
                             <label>Código de cubeta <input name="tote" maxlength="48" autocomplete="off" required></label>
                             <label>Código de ubicación <input name="location" maxlength="120" autocomplete="off" required></label>
                             <label data-pda-wave-order-row>Código del pedido <input name="order_reference" maxlength="120" autocomplete="off"></label>
-                            <button type="submit" class="pda-button pda-button--primary">Confirmar lectura</button>
+                            <button type="submit" class="pda-button pda-button--primary" data-pda-scan-handoff>Confirmar lectura</button>
                         </form>
                     </section>
                     <button type="button" class="pda-button pda-button--primary" data-pda-primary hidden></button>
 
-                    <form class="pda-card pda-form" data-pda-step-form hidden>
-                        <label for="pda-code">Código <span class="pda-muted" data-pda-scan-optional>(opcional)</span></label>
-                        <input id="pda-code" name="code" type="text" maxlength="513" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-scan aria-describedby="pda-scan-status">
-                        <p id="pda-scan-status" class="pda-help" data-pda-scan-status role="status">Escanea o escribe el código del paso.</p>
+                    <form id="pda-step-form" class="pda-card pda-form" data-pda-step-form hidden>
                         <div data-pda-evidence-panel hidden>
                             <label for="pda-evidence">Comprobante de origen</label>
                             <select id="pda-evidence" name="evidence"></select>
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
-                        <div class="pda-camera" data-pda-camera-controls hidden>
-                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-start>Abrir cámara</button>
-                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-stop hidden>Cerrar cámara</button>
-                            <video data-pda-camera-preview aria-label="Vista de la cámara" playsinline muted hidden></video>
-                            <p class="pda-help" data-pda-camera-status role="status"></p>
-                        </div>
                         <fieldset class="pda-receipt" data-pda-picking hidden disabled>
                             <legend>Preparación del pedido</legend>
                             <p data-pda-picking-matricula class="pda-help"></p>
@@ -143,7 +167,7 @@
                             <label>Unidades realmente preparadas <input type="number" min="0" step="1" inputmode="numeric" data-pda-picking-count></label>
                             <label>Motivo del faltante <textarea data-pda-picking-shortage maxlength="1000" rows="2"></textarea></label>
                             <p data-pda-picking-message role="status"></p>
-                            <button type="button" class="pda-button pda-button--primary" data-pda-picking-confirm>Confirmar preparación</button>
+                            <button type="button" class="pda-button pda-button--primary" data-pda-picking-confirm data-pda-scan-handoff>Confirmar preparación</button>
                             <button type="button" class="pda-button pda-button--secondary" data-pda-picking-pause>Pausar preparación</button>
                         </fieldset>
                         <fieldset class="pda-receipt" data-pda-putaway hidden>
@@ -169,6 +193,8 @@
                             <div class="pda-receipt-fields" data-pda-receipt-fields>
                                 <label>Código del artículo <input type="text" data-field="articleCode" maxlength="120" autocomplete="off"></label>
                                 <label>Unidades recibidas <input type="text" data-field="quantity" inputmode="numeric" autocomplete="off"></label>
+                                <label>Código de destino <input type="text" data-field="locationCode" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="pda-destination-help"></label>
+                                <p class="pda-help" id="pda-destination-help">Escanea o escribe el código. Si lo dejas vacío, se utiliza la ubicación del albarán.</p>
                                 <label>Lote <input type="text" data-field="lot" maxlength="120" autocomplete="off"></label>
                                 <label>Caducidad <input type="date" data-field="expiry"></label>
                                 <label>Consumo preferente <input type="date" data-field="bestBefore"></label>
@@ -186,6 +212,9 @@
                                 <label>Evidencia privada de la línea <input type="file" data-pda-damage-evidence accept="image/jpeg,image/png,application/pdf"></label>
                                 <button class="pda-button pda-button--secondary" type="button" data-pda-damage-save data-pda-scan-handoff>Registrar daño y evidencia</button>
                             </div>
+                            <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-suggest>Sugerir destino</button>
+                            <p class="pda-help" data-pda-receipt-suggestion-status role="status"></p>
+                            <div class="pda-list" data-pda-receipt-destinations hidden></div>
                             <p class="pda-help" data-pda-receipt-status role="status"></p>
                             <button class="pda-button pda-button--secondary" type="button" data-pda-receipt-review>Revisar datos</button>
                             <button class="pda-button pda-button--primary" type="button" data-pda-receipt-confirm data-pda-scan-handoff disabled>Confirmar entrada y contabilizar</button>

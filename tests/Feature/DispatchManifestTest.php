@@ -315,6 +315,9 @@ final class DispatchManifestTest extends TestCase
             ->assertNotFound();
 
         $this->loginPda();
+        $this->get(route('pda.dispatch-loading.show', $manifest))->assertOk()->assertSee($order->referenceCode())
+            ->assertSee('0 uds. expedidas')->assertSee('10 uds. en esta tanda')
+            ->assertSee('20 uds. pendientes tras esta tanda');
         $this->post(route('pda.dispatch-loading.scan', $manifest), ['code' => $codes[0]])->assertRedirect();
         $this->post(route('pda.dispatch-loading.sign', $manifest), ['signed_name' => 'Firma ficticia', 'attestation' => '1'])->assertRedirect();
         $this->actingAs($this->admin)->get($route)->assertOk()->assertSee('Cargado');

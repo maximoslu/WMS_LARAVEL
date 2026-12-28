@@ -70,12 +70,24 @@ class PdaTaskController extends Controller
         $context = $this->identity->context($request);
         $picking = GuidedPicking::enabled();
         $filter = $request->input('queue', 'all');
-        abort_unless(in_array($filter, ['all', 'exceptions'], true) || ($picking && $filter === 'picking'), 404);
+        $shiftFilters = ['pending', 'assigned', 'running', 'completed'];
+        abort_unless(in_array($filter, ['all', 'exceptions', ...$shiftFilters], true) || ($picking && $filter === 'picking'), 404);
         $at = now()->startOfSecond();
-        $tasks = OperationalTask::query()->where('operational_tasks.client_id', $context['client_id'])
+        $scope = OperationalTask::query()->where('operational_tasks.client_id', $context['client_id'])
             ->where('operational_tasks.warehouse_id', $context['warehouse_id'])
             ->when(! $this->putaway->enabled(), fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', StockPutaway::SOURCE))
-            ->when(! $picking, fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', GuidedPicking::SOURCE))
+            ->when(! $picking, fn (Builder $query) => $query->where('operational_tasks.source_type', '<>', GuidedPicking::SOURCE));
+        $actor = $context['user']->id;
+        $today = now('Europe/Madrid')->startOfDay();
+        $shift = [
+            'pending' => (clone $scope)->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING),
+            'assigned' => (clone $scope)->where('operational_tasks.assignee_id', $actor)->where('operational_tasks.status', OperationalTask::PENDING),
+            'running' => (clone $scope)->where('operational_tasks.assignee_id', $actor)->whereIn('operational_tasks.status', [OperationalTask::IN_PROGRESS, OperationalTask::PAUSED]),
+            'completed' => (clone $scope)->where('operational_tasks.assignee_id', $actor)->where('operational_tasks.status', OperationalTask::CLOSED)
+                ->where('operational_tasks.closed_at', '>=', $today->copy()->utc())
+                ->where('operational_tasks.closed_at', '<', $today->copy()->addDay()->utc()),
+        ];
+        $tasks = isset($shift[$filter]) ? clone $shift[$filter] : (clone $scope)
             ->when($filter === 'picking', fn (Builder $query) => $query->where('operational_tasks.source_type', GuidedPicking::SOURCE))
             ->when($filter === 'exceptions', fn (Builder $query) => $query->where(fn (Builder $exceptions) => $exceptions
                 ->where('operational_tasks.status', OperationalTask::INCIDENT)
@@ -83,13 +95,25 @@ class PdaTaskController extends Controller
                     ->where('operational_tasks.assignment_expires_at', '<=', $at))))
             ->where('operational_tasks.status', '<>', OperationalTask::CLOSED)
             ->where(fn (Builder $query) => $query->where('operational_tasks.assignee_id', $context['user']->id)
-                ->orWhere(fn (Builder $free) => $free->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING)))
-            ->select(['operational_tasks.id', 'operational_tasks.kind', 'operational_tasks.priority', 'operational_tasks.status',
-                'operational_tasks.version', 'operational_tasks.source_type', 'operational_tasks.source_id', 'operational_tasks.assignee_id'])
+                ->orWhere(fn (Builder $free) => $free->whereNull('operational_tasks.assignee_id')->where('operational_tasks.status', OperationalTask::PENDING)));
+        $columns = ['operational_tasks.id', 'operational_tasks.kind', 'operational_tasks.priority', 'operational_tasks.status',
+            'operational_tasks.version', 'operational_tasks.source_type', 'operational_tasks.source_id', 'operational_tasks.assignee_id'];
+        $tasks->select($columns)
             ->selectRaw('CASE WHEN operational_tasks.assignment_id IS NOT NULL AND operational_tasks.assignment_expires_at <= ? THEN 1 ELSE 0 END AS assignment_expired', [$at])
             ->orderBy('operational_tasks.priority');
 
-        $extra = [];
+        $next = (clone $shift['pending'])->select($columns)->orderBy('operational_tasks.priority');
+        if ($picking) {
+            $queue->byLocation($queue->withNextLocation($next, $context['client_id'], $context['warehouse_id'], 'operational_tasks'));
+        }
+        $extra = [
+            'shift' => array_map(fn (Builder $query) => $query->count(), $shift),
+            'next_task' => $next->orderBy('operational_tasks.created_at')->orderBy('operational_tasks.id')->first(),
+            'resume_task' => (clone $shift['running'])->select($columns)
+                ->orderByRaw('CASE WHEN operational_tasks.status = ? THEN 0 ELSE 1 END', [OperationalTask::IN_PROGRESS])
+                ->orderByDesc('operational_tasks.updated_at')->orderByDesc('operational_tasks.id')->first()
+                ?? (clone $shift['assigned'])->select($columns)->orderBy('operational_tasks.priority')->orderBy('operational_tasks.id')->first(),
+        ];
         if ($picking) {
             $queue->byLocation($queue->withNextLocation($tasks, $context['client_id'], $context['warehouse_id'], 'operational_tasks'));
             $extra['picking_workload'] = $queue->workload($context['client_id'], $context['warehouse_id'], $context['user']->id)
@@ -103,12 +127,14 @@ class PdaTaskController extends Controller
     {
         $context = $this->identity->context($request);
         $record = $this->task($context, $task)->load('steps');
-        $closedPutaway = $record->source_type === StockPutaway::SOURCE && $record->status === OperationalTask::CLOSED;
-        $step = $closedPutaway ? null : $record->nextStep();
+        $closed = $record->status === OperationalTask::CLOSED;
+        $closedPutaway = $record->source_type === StockPutaway::SOURCE && $closed;
+        $step = $closed ? null : $record->nextStep();
         $identity = $this->commands->assignment($record, $context['user'], $context['session_hash']);
 
         return $this->json([
             'task' => $record->only(['id', 'kind', 'status', 'version', 'source_type', 'source_id']),
+            'warehouse' => Warehouse::query()->whereKey($record->warehouse_id)->value('name'),
             'assignment' => $identity,
             'wave' => app(PickingWaves::class)->instruction($record, $step),
             'step' => $step === null ? null : $this->stepDetails($record, $step, $context['user'], $identity['status'] === 'current'),
@@ -168,6 +194,26 @@ class PdaTaskController extends Controller
         }, 3));
     }
 
+    public function receiptDestinations(Request $request, int $task): JsonResponse
+    {
+        $data = $request->validate([
+            'line_id' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:4294967294'],
+        ]);
+        $context = $this->identity->context($request);
+        $record = $this->task($context, $task)->load('steps');
+        $assignment = $this->commands->assignment($record, $context['user'], $context['session_hash']);
+        $step = $record->nextStep();
+        abort_unless($assignment['status'] === 'current' && $record->status === OperationalTask::IN_PROGRESS
+            && $step?->status === OperationalTask::IN_PROGRESS, 409, 'Recupera la asignación y el paso de recepción vigente.');
+        $origin = $this->origins->resolve($record);
+        abort_unless($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step), 404);
+
+        return $this->json([
+            'recommendations' => $this->receipts->recommend($context['user'], $origin, $record, $step, (int) $data['line_id'], (int) $data['quantity']),
+        ]);
+    }
+
     public function command(Request $request, int $task): JsonResponse
     {
         $data = $request->validate([
@@ -189,7 +235,8 @@ class PdaTaskController extends Controller
             'observations.serials.*' => ['required', 'string', 'max:120', 'distinct:strict'],
             'observations.logistic_unit' => ['sometimes', 'required', 'string', 'max:120'],
             'receipt_lines' => ['prohibited_unless:action,confirm_step,review_receipt', 'sometimes', 'required', 'array', 'list'],
-            'receipt_lines.*' => ['required', 'array:id,article,quantity,lot,expiry,best_before,serials,condition'],
+            'receipt_lines.*' => ['required', 'array:id,article,quantity,lot,expiry,best_before,serials,condition,location_code'],
+            'receipt_lines.*.location_code' => ['nullable', 'string', 'max:120'],
             'receipt_lines.*.id' => ['required', 'integer', 'min:1', 'distinct'],
             'receipt_lines.*.article' => ['required', 'string', 'max:120'],
             'receipt_lines.*.quantity' => ['required', 'integer', 'min:1', 'max:4294967294'],
@@ -284,11 +331,11 @@ class PdaTaskController extends Controller
     {
         return $this->json(DB::transaction(function () use ($request, $task, $operation): array {
             $context = $this->identity->context($request, lock: true);
-            $record = $this->task($context, $task, lock: true);
+            $record = $this->task($context, $task, allowUnassigned: true, lock: true);
             $event = $record->events()->where('operation_key', strtolower($operation))->where('actor_id', $context['user']->id)
-                ->whereIn('action', ['confirm_step', 'start_step', 'review_receipt'])->lockForUpdate()->first();
+                ->whereIn('action', ['acquire', 'confirm_step', 'start_step', 'review_receipt'])->lockForUpdate()->first();
 
-            return ['receipt' => $event?->result];
+            return ['receipt' => $event?->result] + ($event?->action === 'acquire' ? ['action' => 'acquire'] : []);
         }, 3));
     }
 

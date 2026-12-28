@@ -1,4 +1,5 @@
 import { createCameraScanner, inspectCamera } from './camera.js';
+import { createScanFeedback } from './feedback.js';
 import { createPdaScanAdapter } from './pda-adapter.js';
 import { bindScanInput, decodeBarcode } from './scanner.js';
 
@@ -17,6 +18,10 @@ const cameraMessages = {
 };
 
 const readingErrors = {
+    empty: 'Introduce un código.',
+    'invalid-input': 'El código supera la longitud admitida o incluye caracteres inválidos.',
+    'unsupported-aim': 'Formato de lector no admitido.',
+    'invalid-code-39': 'Código Code 39 inválido.',
     'gs1-invalid-check-digit': 'Dígito de control GS1 incorrecto.',
     'gs1-invalid-value': 'Campo GS1 con longitud o caracteres inválidos.',
     'gs1-invalid-separator': 'Separador GS1 inválido.',
@@ -33,24 +38,58 @@ export function attachPdaReading(root, canCapture) {
     const preview = node('camera-preview');
     const cameraStatus = node('camera-status');
     const adapter = createPdaScanAdapter(root);
-    let captured = '';
+    const feedback = createScanFeedback();
+    const captured = new Map();
+    let readingInProgress = false;
+    let markedField = input;
 
-    function read(raw, metadata) {
+    function showReading(state, message, field = input) {
+        status.dataset.state = state;
+        status.textContent = message;
+        markedField.removeAttribute('aria-invalid');
+        markedField = field;
+        if (state === 'invalid') field.setAttribute('aria-invalid', 'true');
+    }
+
+    function reject(message) {
+        showReading('invalid', message, markedField);
+        captured.delete(markedField);
+        adapter.reset();
+        if (!readingInProgress) void feedback.signal('invalid');
+    }
+
+    function read(raw, { source = 'manual', field = input, ...metadata } = {}) {
         if (!canCapture()) return;
 
-        const result = adapter.submit(raw, metadata);
-        if (result.status === 'duplicate' && metadata.source === 'keyboard') {
-            input.value = captured;
-            input.select();
+        readingInProgress = true;
+        let result;
+        try {
+            result = adapter.submit(raw, { ...metadata, source, field });
+        } finally {
+            readingInProgress = false;
+        }
+
+        if (result.status === 'duplicate') {
+            if (source !== 'camera') {
+                field.value = captured.get(field) ?? '';
+                if (field === field.ownerDocument.activeElement) field.select();
+            }
+            showReading('duplicate', 'Lectura repetida omitida.', field);
+            return result;
         }
         if (result.status === 'invalid') {
-            if (metadata.source === 'keyboard') {
-                input.value = raw;
-                input.select();
+            if (source !== 'camera') {
+                field.value = typeof raw === 'string' ? raw : '';
+                if (field === field.ownerDocument.activeElement) field.select();
             }
             const reason = readingErrors[result.reason] ?? 'No se pudo interpretar el código.';
-            status.textContent = reason + ' Repite la lectura o escribe el código.';
+            const retry = result.reason === 'empty' ? '' : ' Repite la lectura o escribe el código.';
+            showReading('invalid', reason + retry, field);
+        } else if (status.dataset.state === 'accepted') {
+            captured.set(field, field.value);
         }
+        void feedback.signal(status.dataset.state);
+        return result;
     }
 
     const camera = createCameraScanner({
@@ -64,19 +103,33 @@ export function attachPdaReading(root, canCapture) {
             cameraStatus.textContent = state === 'stopped' ? '' : (cameraMessages[reason ?? state] ?? 'La cámara no está disponible.');
             if (state === 'unavailable' || state === 'error') {
                 cameraStatus.textContent += ' Escribe el código o usa un lector.';
-                start.focus();
+                if (canCapture() && !input.hidden) input.focus({ preventScroll: true });
             }
         },
     });
 
-    bindScanInput(input, raw => read(raw, { source: 'keyboard' }));
+    function bindField(field) {
+        bindScanInput(field, raw => read(raw, { source: 'keyboard', field }));
+        field.addEventListener('input', () => {
+            if (markedField === field && status.dataset.state !== 'idle') {
+                showReading('idle', 'Pulsa Intro para leer el código.', field);
+            }
+        });
+    }
+
+    bindField(input);
+    node('scan-read')?.addEventListener('click', () => {
+        if (!canCapture()) return;
+        input.focus({ preventScroll: true });
+        read(input.value);
+    });
     root.addEventListener('pda:scan', event => {
-        const raw = event.detail?.raw;
+        const { raw, field = input } = event.detail ?? {};
         if (!canCapture() || typeof raw !== 'string' || raw.length > 512 || /[\r\n]/.test(raw)) return;
-        captured = raw;
-        input.value = raw;
-        status.textContent = 'Código capturado. Confirma el paso cuando esté listo.';
-        if (input === input.ownerDocument.activeElement) input.select();
+        captured.set(field, raw);
+        field.value = raw;
+        showReading('accepted', 'Código capturado. Revisa los datos del paso.', field);
+        if (field === field.ownerDocument.activeElement) field.select();
     });
 
     // A reader may type while the confirmation button has keyboard focus.
@@ -91,9 +144,19 @@ export function attachPdaReading(root, canCapture) {
         });
     }
 
-    start.addEventListener('click', () => { if (canCapture()) camera.start(); });
-    stop.addEventListener('click', () => { camera.stop(); start.focus(); });
+    start.addEventListener('click', () => {
+        if (!canCapture()) return;
+        void feedback.prepare();
+        void camera.start();
+    });
+    stop.addEventListener('click', () => {
+        camera.stop();
+        (canCapture() && !input.hidden ? input : start).focus({ preventScroll: true });
+    });
     window.addEventListener('pagehide', camera.stop);
+    input.ownerDocument.addEventListener?.('visibilitychange', () => {
+        if (input.ownerDocument.hidden) camera.stop();
+    });
     inspectCamera().then(capability => {
         if (!capability.available) {
             cameraStatus.textContent = cameraMessages[capability.reason] + ' Escribe el código o usa un lector.';
@@ -105,10 +168,13 @@ export function attachPdaReading(root, canCapture) {
         reset() {
             camera.stop();
             adapter.reset();
-            captured = '';
+            captured.clear();
             input.value = '';
-            status.textContent = 'Escanea o escribe el código del paso.';
+            showReading('idle', 'Escanea o escribe el código del paso.');
         },
+        read,
+        reject,
+        bindField,
         stopCamera: camera.stop,
     };
 }
