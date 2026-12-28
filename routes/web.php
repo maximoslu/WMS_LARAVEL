@@ -225,6 +225,7 @@ Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::post('/api/tareas/{task}/comandos', [PdaTaskController::class, 'command'])->whereNumber('task')->name('tasks.command');
     Route::post('/api/tareas/{task}/oleada', [PdaTaskController::class, 'wave'])->whereNumber('task')->name('tasks.wave');
     Route::post('/api/tareas/{task}/danos', [PdaTaskController::class, 'damage'])->whereNumber('task')->name('tasks.damage');
+    Route::get('/api/tareas/{task}/destinos-recepcion', [PdaTaskController::class, 'receiptDestinations'])->whereNumber('task')->name('tasks.receipt-destinations');
     Route::get('/api/tareas/{task}/comprobantes/{operation}', [PdaTaskController::class, 'receipt'])
         ->whereNumber('task')->whereUuid('operation')->name('tasks.receipt');
 });

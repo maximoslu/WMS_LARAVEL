@@ -48,7 +48,8 @@ final class AcademyCatalog
             $entries = require resource_path("academy/{$department}.php");
             foreach ($entries as $slug => $guide) {
                 $allowed = $permissions[$guide['access']] ??= $user->canAccessRole($guide['access']);
-                if (! $allowed || ($terminal && $guide['route'] !== 'pda.terminal')) {
+                $availableOnTerminal = $guide['route'] === 'pda.terminal' || ($guide['show_on_terminal'] ?? false);
+                if (! $allowed || ($terminal && ! $availableOnTerminal)) {
                     continue;
                 }
 

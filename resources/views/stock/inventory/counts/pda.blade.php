@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Recuentos de inventario · Terminal PDA</title>
-    @vite('resources/css/pda-terminal.css')
+    @vite(['resources/css/pda-terminal.css', 'resources/js/pda-terminal.js'])
 </head>
 <body class="pda-body">
 <div class="pda-shell">
@@ -33,20 +33,20 @@
                             <strong>{{ $identity['location_code'] }} · {{ $identity['sku'] }}</strong>
                             <span class="pda-help">{{ $identity['label'] ?? $identity['lot'] }} · {{ $line->state === 'second' ? 'Segundo recuento' : 'Primer conteo' }}</span>
                         </summary>
-                        <form class="pda-form" method="post" action="{{ route('pda.inventory.read', [$inventory->id, $line->id]) }}" data-count-scan>
+                        <form class="pda-form" method="post" action="{{ route('pda.inventory.read', [$inventory->id, $line->id]) }}" data-pda-operation>
                             @csrf
                             <input type="hidden" name="version" value="{{ $line->version }}">
                             <input type="hidden" name="round" value="{{ $line->state === 'second' ? 2 : 1 }}">
                             <label for="location-{{ $line->id }}">Ubicación</label>
-                            <input id="location-{{ $line->id }}" name="location" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                            <input id="location-{{ $line->id }}" name="location" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-operation-code @if ($loop->first) autofocus @endif required>
                             <label for="item-{{ $line->id }}">Artículo · SKU o código de barras</label>
-                            <input id="item-{{ $line->id }}" name="item" type="text" maxlength="191" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                            <input id="item-{{ $line->id }}" name="item" type="text" maxlength="191" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-operation-code required>
                             @if ($identity['label'] !== null)
                                 <label for="label-{{ $line->id }}">Matrícula</label>
-                                <input id="label-{{ $line->id }}" name="label" type="text" maxlength="191" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                                <input id="label-{{ $line->id }}" name="label" type="text" maxlength="191" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-operation-code required>
                             @elseif ($identity['lot'] !== \App\Support\Stock\LotNormalizer::NO_LOT)
                                 <label for="lot-{{ $line->id }}">Lote</label>
-                                <input id="lot-{{ $line->id }}" name="lot" type="text" maxlength="191" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+                                <input id="lot-{{ $line->id }}" name="lot" type="text" maxlength="191" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-operation-code required>
                             @endif
                             <label for="physical-{{ $line->id }}">Cantidad física en unidades</label>
                             <input id="physical-{{ $line->id }}" name="physical" type="number" inputmode="numeric" min="0" max="2147483647" required>
@@ -74,17 +74,6 @@
         @endisset
     </main>
 </div>
-<script>
-    for (const form of document.querySelectorAll('[data-count-scan]')) {
-        const fields = Array.from(form.querySelectorAll('input[type="text"], input[type="number"]'));
-        for (const [index, field] of fields.entries()) {
-            field.addEventListener('keydown', (event) => {
-                if (event.key !== 'Enter' || index === fields.length - 1) return;
-                event.preventDefault();
-                if (field.reportValidity()) fields[index + 1].focus();
-            });
-        }
-    }
-</script>
+
 </body>
 </html>

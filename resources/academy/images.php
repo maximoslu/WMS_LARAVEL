@@ -108,12 +108,12 @@ return [
     ],
     'tareas-operativas' => [
         'file' => 'pda-bandeja.png',
-        'alt' => 'Bandeja del Terminal PDA con las tareas y sus estados.',
-        'caption' => 'Comprueba cliente, nave y estado al elegir una tarea.',
+        'alt' => 'Mi turno en la PDA, con Tomar siguiente, los cuatro estados y una tarea ficticia de inventario.',
+        'caption' => 'Coteja la nave y la referencia de la tarea antes de tomarla.',
     ],
     'pda-lectores' => [
         'file' => 'pda-recuperar.png',
-        'alt' => 'Mensaje de confirmación pendiente con Consultar estado y Reintentar.',
+        'alt' => 'Tarea ficticia de inventario sin conexión y botones Consultar estado y Reintentar.',
         'caption' => 'Consulta primero el estado de la operación. Sigue el resultado antes de reintentar.',
     ],
     'diferencias-incidencias' => [

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Carga de vehículos · MAXIMO WMS</title>
-    @vite('resources/css/dispatch-manifests.css')
+    @vite(['resources/css/dispatch-manifests.css', 'resources/js/pda-terminal.js'])
 </head>
 <body class="manifest-pda-body">
     <main class="manifest-pda">
@@ -35,17 +35,17 @@
                 @if ($manifest->signed_at)
                     <p class="manifest-muted">Firma registrada para {{ $manifest->signed_name }}.</p>
                 @elseif ($total > 0 && $verified === $total)
-                    <form method="POST" action="{{ route('pda.dispatch-loading.sign', $manifest) }}" class="manifest-pda-form">
+                    <form method="POST" action="{{ route('pda.dispatch-loading.sign', $manifest) }}" class="manifest-pda-form" data-pda-operation>
                         @csrf
                         <label>Nombre de quien recibe la carga <input name="signed_name" maxlength="120" autocomplete="off" required></label>
                         <label class="manifest-check"><input type="checkbox" name="attestation" value="1" required> Confirmo la recepción de los bultos verificados.</label>
                         <button class="manifest-button" type="submit">Firmar carga</button>
                     </form>
                 @elseif ($total > 0)
-                    <form method="POST" action="{{ route('pda.dispatch-loading.scan', $manifest) }}" class="manifest-pda-form">
+                    <form method="POST" action="{{ route('pda.dispatch-loading.scan', $manifest) }}" class="manifest-pda-form" data-pda-operation>
                         @csrf
                         <label for="manifest-scan">Matrícula o código de bulto</label>
-                        <input id="manifest-scan" name="code" maxlength="120" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus required>
+                        <input id="manifest-scan" name="code" maxlength="120" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus data-pda-operation-code data-pda-submit-scan required>
                         <button class="manifest-button" type="submit">Registrar lectura</button>
                     </form>
                 @else
@@ -56,8 +56,21 @@
                 <h2>Expediciones</h2>
                 <ul class="manifest-pda-list">
                     @foreach ($manifest->shipments as $shipment)
-                        <li><strong>{{ $shipment->dispatch->dispatchNumber() }}</strong>
-                            <span>{{ $shipment->units->whereNotNull('verified_at')->count() }} / {{ $shipment->units->count() }}</span></li>
+                        <li>
+                            <div>
+                                <strong>{{ $shipment->dispatch->dispatchNumber() }}</strong>
+                                @if ($orderProgress = $progress[$shipment->id] ?? null)
+                                    <small>{{ $orderProgress['reference'] }} · {{ $orderProgress['served'] }} uds. expedidas</small>
+                                    @if ($orderProgress['current'] > 0)
+                                        <small>{{ $orderProgress['current'] }} uds. en esta tanda</small>
+                                    @endif
+                                    @if ($orderProgress['pending'] > 0)
+                                        <small class="manifest-partial">{{ $orderProgress['pending'] }} uds. pendientes {{ $orderProgress['current'] > 0 ? 'tras esta tanda' : 'del pedido' }}</small>
+                                    @endif
+                                @endif
+                            </div>
+                            <span>{{ $shipment->units->whereNotNull('verified_at')->count() }} / {{ $shipment->units->count() }}</span>
+                        </li>
                     @endforeach
                 </ul>
             </section>

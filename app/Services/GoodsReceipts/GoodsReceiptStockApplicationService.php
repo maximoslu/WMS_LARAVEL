@@ -494,7 +494,7 @@ class GoodsReceiptStockApplicationService
         ]);
     }
 
-    private function receiptCapacity(Item $item, GoodsReceiptLine $line): int
+    public function receiptCapacity(Item $item, GoodsReceiptLine $line): int
     {
         $mode = $item->effectiveMerchandiseManagementMode();
         $capacity = $line->units_per_pallet;

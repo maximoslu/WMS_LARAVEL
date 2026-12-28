@@ -2,6 +2,7 @@ import {confirmationInput, matchesStepReceipt, mayHaveCommitted, readPdaResponse
 import {attachPdaReading} from './scan/pda-reading.js';
 import {decodeBarcode} from './scan/scanner.js';
 import {attachGuidedReceipt} from './receipt-pda/terminal.js';
+import './pda-operation-forms.js';
 
 for (const scope of document.querySelectorAll('select[data-pda-scope]')) {
     const sync = () => {
@@ -22,7 +23,7 @@ function setupTerminal(root) {
     const show = (name, visible) => { node(name).hidden = !visible; };
     const statusLabels = {
         pending: 'Pendiente', in_progress: 'En curso', paused: 'Pausada',
-        incident: 'Con incidencia', closed: 'Cerrada', reserved: 'Asignada',
+        incident: 'Con incidencia', closed: 'Completada', reserved: 'Asignada',
     };
     const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación', picking: 'Preparación'};
     const priorities = {1: 'Urgente', 2: 'Alta', 3: 'Normal', 4: 'Baja'};
@@ -34,16 +35,20 @@ function setupTerminal(root) {
     let currentPage = 1;
     let queueMode = 'all';
     let viewRequest = 0;
-    const queueModes = ['all', 'exceptions', 'picking'];
+    const shiftModes = ['pending', 'assigned', 'running', 'completed'];
+    const queueModes = ['all', 'exceptions', 'picking', ...shiftModes];
+    let nextTask, resumeTask;
     let heartbeat;
     let primaryAction;
     let working = false;
     let pending = null;
     const reading = attachPdaReading(root, () => Boolean(session && activeTask && !working && !pending
-        && !node('step-form').hidden && !node('scan').hidden));
+        && !node('detail').hidden && !node('scanner').hidden));
     const guidedReceipt = attachGuidedReceipt(root, (action, lines) => command(action, {
         step_id: activeTask.step.id, receipt_lines: lines,
-    }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden), reading.reset);
+    }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden), reading.reset,
+    (line_id, quantity) => request(api + '/tareas/' + activeTask.task.id + '/destinos-recepcion?' + new URLSearchParams({line_id, quantity})),
+    reading.reject);
 
     async function request(url, method = 'GET', body = null) {
         const headers = {Accept: 'application/json', 'X-CSRF-TOKEN': csrf};
@@ -177,6 +182,8 @@ function setupTerminal(root) {
         list.replaceChildren();
         show('queue-loading', true);
         show('pager', false);
+        show('turn-actions', false);
+        show('shift', false);
         for (const name of queueModes) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
         let queue;
         try {
@@ -190,6 +197,16 @@ function setupTerminal(root) {
         if (requestNumber !== viewRequest) return;
         if (page > queue.last_page) return loadQueue(queue.last_page, focus, focusTask);
         currentPage = queue.current_page;
+        nextTask = queue.next_task;
+        resumeTask = queue.resume_task;
+        show('turn-actions', Boolean(nextTask || resumeTask));
+        show('next-card', Boolean(nextTask));
+        show('resume-card', Boolean(resumeTask));
+        for (const [name, task] of [['next', nextTask], ['resume', resumeTask]]) {
+            text(name + '-summary', task ? [taskReference(task), session.warehouse, task.picking_location].filter(Boolean).join(' · ') : '');
+        }
+        show('shift', Boolean(queue.shift));
+        for (const mode of shiftModes) text('count-' + mode, queue.shift?.[mode] ?? 0);
         const load = queue.picking_workload;
         show('queue-picking', Boolean(load));
         show('queue-workload', Boolean(load) && mode !== 'exceptions');
@@ -219,12 +236,12 @@ function setupTerminal(root) {
             button.type = 'button';
             button.dataset.task = task.id;
             button.dataset.version = task.version;
-            button.dataset.available = String(task.assignee_id === null);
+            button.dataset.available = String(task.status === 'pending' && task.assignee_id === null);
             const summary = document.createElement('div');
             const title = document.createElement('strong');
             title.textContent = taskReference(task);
             const subtitle = document.createElement('span');
-            subtitle.textContent = ['Tarea ' + task.id, priorities[task.priority] ?? 'Normal', task.picking_location,
+            subtitle.textContent = [session.warehouse, 'Tarea ' + task.id, priorities[task.priority] ?? 'Normal', task.picking_location,
                 task.assignment_expired ? 'Asignación vencida' : null,
                 task.assignee_id === null ? 'Tomar tarea' : null].filter(Boolean).join(' · ');
             const label = document.createElement('span');
@@ -241,7 +258,8 @@ function setupTerminal(root) {
             const empty = document.createElement('p');
             empty.className = 'pda-empty';
             empty.textContent = mode === 'exceptions' ? 'No hay tareas con incidencias ni asignaciones vencidas en esta nave.'
-                : 'No hay tareas disponibles en esta nave.';
+                : mode === 'completed' ? 'Todavía no tienes tareas completadas hoy en esta nave.'
+                    : 'No hay tareas en este estado para esta nave.';
             list.append(empty);
         }
         show('pager', queue.last_page > 1);
@@ -297,6 +315,7 @@ function setupTerminal(root) {
         show('queue', false);
         show('detail', true);
         text('reference', taskReference(task) + ' · Tarea ' + task.id);
+        text('task-warehouse', activeTask.warehouse ?? session.warehouse);
         const state = taskStatus(task.status, assignment.status === 'current');
         node('task-state').dataset.state = state;
         text('task-state', statusLabels[state] ?? state);
@@ -336,7 +355,7 @@ function setupTerminal(root) {
         text('assignment', assignmentCopy);
         primaryAction = null;
         if (!current && !requiresReconciliation && ['unclaimed', 'expired'].includes(assignment.status) && task.status !== 'incident') {
-            primaryAction = ['acquire', 'Tomar tarea'];
+            primaryAction = ['acquire', assignment.status === 'expired' ? 'Recuperar tarea' : 'Tomar tarea'];
         } else if (current && task.status === 'pending') {
             primaryAction = ['start', 'Empezar tarea'];
         } else if (current && task.status === 'paused') {
@@ -351,7 +370,7 @@ function setupTerminal(root) {
         const wave = activeTask.wave;
         const needsWave = current && running && Boolean(wave?.required);
         const heading = step ? step.instruction || 'Siguiente instrucción'
-            : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas';
+            : task.status === 'closed' ? 'Tarea completada' : 'Instrucciones completadas';
         text('task-heading', needsWave ? 'Preparación de oleada' : heading);
         if (needsWave) {
             primaryAction = null;
@@ -375,26 +394,25 @@ function setupTerminal(root) {
         show('evidence-panel', chooseProof);
         show('evidence-help', needsProof && proof.options.length === 1);
         text('evidence-help', 'Si la acción física ya se ejecutó, actualiza y comprueba su registro antes de continuar.');
-        const needsCode = Boolean(putaway || (ready && !picking && (isReceipt ? !step.receipt.block : step.codes.length)));
+        const needsWaveCode = needsWave && wave.required !== 'unavailable';
+        const needsStepCode = !needsWave && Boolean(putaway || picking?.booked
+            || (ready && !picking && (isReceipt ? !step.receipt.block : step.codes.length)));
         const scan = node('scan');
         reading.reset();
-        scan.hidden = !needsCode;
-        scan.labels[0].hidden = !needsCode;
-        show('scan-status', needsCode);
-        show('camera-controls', needsCode);
+        show('scanner', needsWaveCode || needsStepCode);
         renderPutaway(putaway, task.kind === 'reposicion');
         show('confirm', !isReceipt && !putaway && !picking);
         renderPicking(picking);
         node('confirm').disabled = !ready || isReceipt || Boolean(putaway || picking) || (needsProof && proof.options.length === 1);
         guidedReceipt.set(isReceipt ? step.receipt : null, session);
-        scan.required = needsCode && step.kind === 'check';
-        show('scan-optional', !isReceipt && !scan.required);
+        scan.required = needsStepCode && !isReceipt && !putaway && !picking && step.kind === 'check';
+        show('scan-optional', needsStepCode && !isReceipt && !putaway && !picking && !scan.required);
         proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
             let target = node('task-heading');
-            if (needsWave && !node('wave-form').hidden) target = node('wave-form').elements.tote;
+            if (needsWaveCode) target = node('wave-form').elements.tote;
             else if (picking) target = node(picking.booked ? 'picking-location' : 'picking-shortage');
-            else if (needsCode) target = scan;
+            else if (needsStepCode) target = scan;
             target.focus({preventScroll: true});
             target.scrollIntoView({block: 'nearest'});
         }
@@ -498,6 +516,13 @@ function setupTerminal(root) {
                 return;
             }
             const result = await request(record.url, 'POST', record.body);
+            if (isAcquisition(record)) {
+                if (!matchesAcquisition(result, record) || result.assignment?.id !== record.body.operation_key) {
+                    throw new Error('La respuesta no acredita la toma de la tarea.');
+                }
+                await refreshAcknowledged(record, 'Tarea asignada.');
+                return;
+            }
             if (hasReceipt(record)) {
                 if (!matchesStepReceipt(result, record)) throw new Error('La respuesta no acredita el resultado del paso.');
                 await refreshAcknowledged(record, record.body.action === 'review_receipt'
@@ -535,7 +560,7 @@ function setupTerminal(root) {
                     text('receipt-status', error.message);
                     if (error.fields?.excess_reason) guidedReceipt.requireAuthorization();
                     else node('receipt-review').focus();
-                } else if (error.status === 422 && !node('scan').hidden) {
+                } else if (error.status === 422 && !node('scanner').hidden) {
                     scanError(error.message);
                 } else {
                     errorMessage(error);
@@ -593,13 +618,22 @@ function setupTerminal(root) {
     function scanError(message) {
         const scan = node('scan');
         notice('');
-        text('scan-status', message);
+        reading.reject(message);
         scan.focus({preventScroll: true});
         scan.select();
     }
 
     function hasReceipt(record) {
         return ['start_step', 'confirm_step', 'review_receipt'].includes(record.body.action);
+    }
+
+    function isAcquisition(record) {
+        return record.url.endsWith('/asignacion');
+    }
+
+    function matchesAcquisition(result, record) {
+        return result?.task_id === record.task && result?.version === record.body.version + 1
+            && result?.assignee_id === session.operator_id;
     }
 
     async function refreshAcknowledged(record, message) {
@@ -611,7 +645,18 @@ function setupTerminal(root) {
     }
 
     async function recover(record) {
-        const {receipt} = await request(api + '/tareas/' + record.task + '/comprobantes/' + record.body.operation_key);
+        const {receipt, action} = await request(api + '/tareas/' + record.task + '/comprobantes/' + record.body.operation_key);
+        if (isAcquisition(record)) {
+            if (receipt === null) {
+                notice('No consta la asignación. Puedes reintentar la misma toma.', true);
+                return;
+            }
+            if (action !== 'acquire' || !matchesAcquisition(receipt, record)) {
+                throw new Error('La respuesta no corresponde a la asignación pendiente.');
+            }
+            await refreshAcknowledged(record, 'Tarea asignada. Comprobante recuperado.');
+            return;
+        }
         if (receipt !== null && !matchesStepReceipt(receipt, record)) {
             throw new Error('La respuesta no corresponde al comprobante pendiente.');
         }
@@ -644,7 +689,7 @@ function setupTerminal(root) {
                 await refreshAcknowledged(pending, 'Tarea actualizada. La acción ya estaba registrada.');
                 return;
             }
-            if (pending && hasReceipt(pending)) {
+            if (pending && (hasReceipt(pending) || isAcquisition(pending))) {
                 await recover(pending);
                 return;
             }
@@ -709,6 +754,12 @@ function setupTerminal(root) {
             loadQueue(1).catch(errorMessage);
         });
     }
+    node('turn-next').addEventListener('click', () => {
+        if (nextTask && !working) send(nextTask.id, 'asignacion', {version: nextTask.version});
+    });
+    node('turn-resume').addEventListener('click', () => {
+        if (resumeTask && !working && !pending) loadTask(resumeTask.id, true).catch(errorMessage);
+    });
     node('tasks').addEventListener('click', (event) => {
         const button = event.target.closest('[data-task]');
         if (!button || working) return;
@@ -725,60 +776,81 @@ function setupTerminal(root) {
     });
     const waveForm = node('wave-form');
     const waveInputs = ['tote', 'location', 'order_reference'].map(name => waveForm.elements[name]);
-    for (const [index, input] of waveInputs.entries()) {
-        input.addEventListener('keydown', event => {
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            const next = waveInputs.slice(index + 1).find(field => !field.closest('label').hidden);
-            (next ?? waveForm.querySelector('button')).focus();
-        });
+    const pickingInputs = ['location', 'article', 'lot', 'unit'].map(name => node('picking-' + name));
+    const putawayInputs = ['unit', 'location'].map(name => node('putaway-' + name));
+    const visibleFields = fields => fields.filter(field => !field.closest('label').hidden);
+    for (const field of [...waveInputs, ...pickingInputs, ...putawayInputs]) reading.bindField(field);
+
+    function checkedScan(field, value) {
+        if (!value || value.length > field.maxLength) {
+            throw new Error('El código no corresponde a este campo. Revisa la etiqueta.');
+        }
+        return value;
     }
+
     function waveCode(raw, field) {
         const scan = confirmationInput(raw, decodeBarcode);
-        return (field === 'location' ? scan.observations?.location : null) ?? scan.code ?? '';
+        return checkedScan(field, (field.name === 'location' ? scan.observations?.location : null) ?? scan.code);
     }
     waveForm.addEventListener('submit', event => {
         event.preventDefault();
         if (!activeTask || working || pending || waveForm.hidden) return;
         const {task, assignment} = activeTask;
         try {
-            const readings = Object.fromEntries(waveInputs.filter(input => !input.closest('label').hidden)
-                .map(input => [input.name, waveCode(input.value.trim(), input.name)]));
+            const readings = Object.fromEntries(visibleFields(waveInputs)
+                .map(input => [input.name, waveCode(input.value.trim(), input)]));
             send(task.id, 'oleada', {version: task.version, assignment_id: assignment.id, ...readings});
         } catch (error) {
             notice(error.message);
         }
     });
     root.addEventListener('pda:scan', event => {
-        if (!waveForm.hidden && !working && !pending) {
-            try {
-                const input = waveInputs.includes(document.activeElement) ? document.activeElement
-                    : waveInputs.find(field => !field.closest('label').hidden && !field.value);
-                if (!input) return;
-                input.value = waveCode(event.detail.raw, input.name);
-                const next = waveInputs.slice(waveInputs.indexOf(input) + 1).find(field => !field.closest('label').hidden);
-                (next ?? waveForm.querySelector('button')).focus();
-            } catch (error) {
-                notice(error.message);
-            }
-            return;
-        }
-
-        if (!node('picking').hidden && !working && !pending && document.activeElement?.dataset.pickingCode) {
-            document.activeElement.value = event.detail.raw;
-            advancePickingInput(document.activeElement);
-            return;
-        }
-        if (node('putaway').hidden) return;
+        if (!activeTask || working || pending) return;
+        const { raw, field } = event.detail;
         try {
-            const scan = confirmationInput(event.detail.raw, decodeBarcode);
-            const unit = scan.observations?.logistic_unit;
-            if (unit) node('putaway-unit').value = unit;
-            else if (activeTask.step.putaway.held) node('putaway-location').value = scan.observations?.location ?? scan.code ?? '';
+            if (!waveForm.hidden) {
+                const fields = visibleFields(waveInputs);
+                const decoded = confirmationInput(raw, decodeBarcode);
+                const eligible = decoded.observations?.location ? fields.filter(input => input.name === 'location') : fields;
+                const input = selectScanField(eligible, fields, field);
+                input.value = waveCode(raw, input);
+                if (field === input) fields.slice(fields.indexOf(input) + 1).find(candidate => !candidate.value)?.focus();
+                return;
+            }
+            if (!node('picking').hidden && activeTask.step.picking.booked) {
+                const fields = visibleFields(pickingInputs);
+                const { observations, code } = confirmationInput(raw, decodeBarcode);
+                const eligible = code ? fields : fields.filter(input => observations?.[input.dataset.pickingCode]);
+                const input = selectScanField(eligible, fields, field);
+                input.value = raw;
+                if (field === input) {
+                    fields.slice(fields.indexOf(input) + 1)
+                        .find(candidate => !candidate.value && observations?.[candidate.dataset.pickingCode] == null)?.focus();
+                }
+                return;
+            }
+            if (!node('putaway').hidden) {
+                const [unit, location] = putawayInputs;
+                const fields = visibleFields(putawayInputs);
+                const { observations, code } = confirmationInput(raw, decodeBarcode);
+                const input = putawayInputs.includes(field) ? field
+                    : observations?.logistic_unit || fields.length === 1 ? unit : location;
+                const value = input === unit ? observations?.logistic_unit : observations?.location;
+                input.value = checkedScan(input, value ?? code);
+                if (field === unit && fields.includes(location) && !location.value) location.focus();
+            }
         } catch (error) {
-            text('putaway-decision', error.message);
+            if (field && field !== node('scan')) field.value = '';
+            reading.reject(error.message);
         }
     });
+    function selectScanField(eligible, editable, field) {
+        const input = editable.includes(field)
+            ? eligible.find(candidate => candidate === field)
+            : eligible.find(candidate => !candidate.value);
+        if (!input) throw new Error('Comprueba el código y selecciona su campo para volver a leerlo.');
+        return input;
+    }
     node('putaway-commit').addEventListener('click', () => {
         if (working || pending || node('putaway').hidden) return;
         const held = activeTask.step.putaway.held;
@@ -802,31 +874,9 @@ function setupTerminal(root) {
             else node('putaway-reason').focus();
         });
     }
-    const pickingInputs = ['location', 'article', 'lot', 'unit'].map(name => node('picking-' + name));
-    function advancePickingInput(input) {
-        if (!input.value.trim()) return;
-        try {
-            const {observations} = confirmationInput(input.value.trim(), decodeBarcode);
-            const next = pickingInputs.slice(pickingInputs.indexOf(input) + 1)
-                .find(field => !field.closest('label').hidden && observations?.[field.dataset.pickingCode] == null);
-            (next ?? node(activeTask.step.picking.serials ? 'picking-serials' : 'picking-count')).focus();
-        } catch (error) {
-            text('picking-message', error.message);
-        }
-    }
-
-    for (const input of pickingInputs) {
-        input.addEventListener('keydown', event => {
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            advancePickingInput(input);
-        });
-    }
     node('picking-count').addEventListener('input', pickingButtonText);
     node('picking-count').addEventListener('keydown', event => {
-        if (event.key !== 'Enter' || event.repeat) return;
-        event.preventDefault();
-        node('picking-confirm').click();
+        if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
     });
     node('picking-pause').addEventListener('click', () => command('pause', {reason: 'Pausa de preparación'}));
     node('picking-confirm').addEventListener('click', () => {

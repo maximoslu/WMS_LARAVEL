@@ -119,6 +119,28 @@ class AcademyTest extends TestCase
             ->assertSee('Cómo reubicar mercancía')->assertSee(route('academy.show', 'reubicaciones'));
     }
 
+    public function test_b1_guides_cover_shift_claim_recovery_and_warehouse_operations(): void
+    {
+        $operator = $this->user(Role::ALMACEN);
+        $this->actingAs($operator);
+
+        $this->get(route('academy.index', ['q' => 'tomar siguiente', 'operacion' => 'pda']))
+            ->assertOk()->assertViewHas('guides', fn (array $guides): bool => array_keys($guides) === ['tareas-operativas']);
+        $this->get(route('academy.show', 'tareas-operativas'))->assertOk()
+            ->assertSee('Mi turno')->assertSee('Completadas hoy')->assertSee('Recuperar tarea');
+        $this->get(route('academy.show', 'recepcion-mercancia'))->assertOk()
+            ->assertSee('Sugerir destino')->assertSee('Código de destino');
+        $this->get(route('academy.show', 'pda-lectores'))->assertOk()
+            ->assertSee('Consultar estado')->assertSee('Reintentar')->assertSee('ceros iniciales');
+
+        $terminalGuides = app(AcademyCatalog::class)->guides($operator, terminal: true);
+        $this->assertArrayHasKey('recepcion-mercancia', $terminalGuides);
+        $this->assertArrayHasKey('carga-expedicion', $terminalGuides);
+        $this->assertArrayHasKey('inventarios-almacen', $terminalGuides);
+        $this->assertArrayHasKey('diferencias-incidencias', $terminalGuides);
+        $this->assertArrayNotHasKey('clientes', $terminalGuides);
+    }
+
     private function user(string $role, array $attributes = []): User
     {
         return User::factory()->withRole(Role::whereSlug($role)->firstOrFail())->create($attributes);

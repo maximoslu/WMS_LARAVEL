@@ -2,6 +2,8 @@
 
 return [
     'recepcion-mercancia' => [
+        'version' => '1.1',
+        'show_on_terminal' => true,
         'title' => 'Recepción de mercancía',
         'summary' => 'Comprueba lo que llega y registra la entrada con sus cantidades reales.',
         'route' => 'goods-receipts.index',
@@ -12,12 +14,13 @@ return [
             'En Entradas, busca el documento por cliente y referencia. Si todavía no consta, selecciona Nueva entrada.',
             'Comprueba cliente, nave y proveedor. Coteja cada línea con la mercancía y anota las unidades recibidas, el lote y la caducidad cuando el artículo lo requiera.',
             'Pulsa Guardar entrada para revisar el registro. Si está conforme, abre su ficha y usa Guardar y confirmar entrada cuando esté disponible.',
-            'Si la recepción guiada está habilitada y hay una tarea en la PDA, coteja cada línea en la tarea y pulsa Revisar datos antes de Confirmar entrada y contabilizar.',
+            'Si hay una tarea de recepción en la PDA, toma la tarea y coteja el artículo, el lote y la cantidad de cada línea. Usa Sugerir destino para consultar huecos y sus motivos. Escanea o escribe el código del hueco elegido en Código de destino. Si lo dejas vacío, se conserva la ubicación del albarán. Revisa los datos antes de Confirmar entrada y contabilizar.',
         ],
         'result' => 'La ficha muestra Confirmada en verde. Coteja las partidas de Stock con las referencias, lotes y cantidades de la entrada.',
         'errors' => [
             'Si existe un borrador de esa entrega, continúa en su ficha para evitar duplicados.',
-            'Si hay un exceso que requiere autorización o mercancía dañada, registra la diferencia y sigue el circuito de revisión o cuarentena antes de continuar.',
+            'Si hay un exceso que requiere autorización, guarda la diferencia para revisión.',
+            'Si el destino sugerido deja de estar disponible, revisa los huecos con la PDA y elige otro permitido. Para la mercancía en cuarentena sigue su circuito y conserva su ubicación.',
         ],
     ],
     'identificar-partidas' => [
@@ -58,6 +61,7 @@ return [
         ],
     ],
     'ubicacion-mercancia' => [
+        'version' => '1.1',
         'title' => 'Ubicar mercancía con la PDA',
         'summary' => 'Lleva una unidad a la ubicación autorizada y verifica el traslado.',
         'route' => 'pda.terminal',
@@ -65,7 +69,7 @@ return [
         'aliases' => ['ubicación guiada', 'puesto', 'hueco', 'destino', 'putaway', 'carretilla'],
         'requirements' => ['Necesitas un terminal habilitado, una tarea de ubicación guiada y una unidad identificada en su origen.'],
         'steps' => [
-            'En Tareas, abre la ubicación guiada correspondiente y toma la tarea si está libre.',
+            'En Mi turno, abre la tarea de ubicación guiada y comprueba cliente, nave y origen. Toma la tarea si está disponible para ti.',
             'Comprueba el origen y lee la matrícula. Si la pantalla pide series, lee las de la unidad y solicita la instrucción con Obtener instrucción de traslado.',
             'Verifica el destino indicado. Tras colocar la unidad allí, lee el código de ubicación y pulsa Confirmar traslado.',
             'Comprueba el resultado de la tarea y que la partida o unidad figura en el destino en Stock.',
@@ -73,10 +77,11 @@ return [
         'result' => 'La unidad queda en el destino registrado y conserva su identificación y cantidad.',
         'errors' => [
             'Si el hueco está ocupado, bloqueado o no admite la unidad, pausa y escribe el motivo. Espera una instrucción válida antes de trasladarla.',
-            'Si el cliente o la nave de la tarea no coincide con lo que tienes delante, actualiza la bandeja y avisa al responsable.',
+            'Si el cliente, la nave o el origen de la tarea difieren de lo que tienes delante, actualiza la ficha y avisa al responsable.',
         ],
     ],
     'reubicaciones' => [
+        'version' => '1.1',
         'title' => 'Reubicar mercancía',
         'summary' => 'Mueve una partida completa o reparte una cantidad entre ubicaciones habilitadas.',
         'route' => 'stock.relocations.create',
@@ -85,7 +90,7 @@ return [
         'requirements' => ['Conoce cliente, referencia, lote, ubicación de origen, destino y cantidad física a mover.'],
         'steps' => [
             'En Reubicar stock, selecciona cliente y referencia. Elige la partida por lote y ubicación de origen.',
-            'Elige si mueves la partida completa o repartes cantidad. En un reparto, revisa las unidades indicadas para cada destino.',
+            'Elige si mueves la partida completa o repartes cantidad. Usa Sugerir ubicación para consultar destinos y el motivo de cada sugerencia. En un reparto, revisa las unidades de cada destino.',
             'Comprueba origen, destinos y cantidades en el resumen. Cuando el traslado físico esté hecho, envía el formulario.',
             'Vuelve a Stock y filtra por la misma referencia y lote. Verifica las cantidades que quedan en origen y las que aparecen en destino.',
         ],
@@ -96,6 +101,7 @@ return [
         ],
     ],
     'preparacion-pedidos' => [
+        'version' => '1.1',
         'title' => 'Preparar un pedido',
         'summary' => 'Abre un pedido de la bandeja y comprueba qué falta por preparar o cargar.',
         'route' => 'dispatches.requests.index',
@@ -106,7 +112,7 @@ return [
             'En Preparar pedidos, localiza la referencia y abre Ver pedido o Continuar pedido.',
             'Lee las líneas y coteja cantidades solicitadas, reservas y expediciones anteriores. Revisa la ubicación y el lote asignados cuando figuren.',
             'Pulsa Empezar carga para la primera tanda o Preparar siguiente viaje si quedan unidades tras una expedición parcial y la acción está disponible.',
-            'Separa la mercancía de esa tanda y coteja el recuento con las líneas. Si el circuito usa picking guiado, sigue la tarea correspondiente en la PDA.',
+            'Separa la mercancía de esa tanda y coteja el recuento con las líneas. Si hay una tarea de picking en la PDA, retómala desde el panel del turno.',
         ],
         'result' => 'La tanda abierta corresponde al pedido, y las cantidades pendientes se distinguen de las ya expedidas. Un estado parcial en naranja indica que debes leer el saldo pendiente antes de continuar.',
         'errors' => [
@@ -115,6 +121,7 @@ return [
         ],
     ],
     'picking' => [
+        'version' => '1.1',
         'title' => 'Picking con la PDA',
         'summary' => 'Recoge el artículo indicado y registra las unidades realmente preparadas.',
         'route' => 'pda.terminal',
@@ -122,7 +129,7 @@ return [
         'aliases' => ['preparación guiada', 'recogida', 'faltante', 'cubeta', 'picking parcial'],
         'requirements' => ['Necesitas un terminal habilitado, una tarea de preparación guiada y acceso a la ubicación indicada.'],
         'steps' => [
-            'En Tareas, abre Preparación si está disponible y toma la tarea libre que corresponda.',
+            'Desde el panel del turno, localiza la tarea de preparación por referencia, nave y origen. Si ya está asignada a ti, retoma el paso pendiente.',
             'Lee la ubicación. Coteja el artículo y registra lote, matrícula o series según los campos que muestre el paso.',
             'Cuenta las unidades realmente preparadas. Si falta mercancía, escribe el motivo en Motivo del faltante.',
             'Pulsa el botón de confirmación de la preparación. Comprueba el siguiente paso o el estado actualizado de la tarea.',
@@ -134,6 +141,8 @@ return [
         ],
     ],
     'carga-expedicion' => [
+        'version' => '1.1',
+        'show_on_terminal' => true,
         'title' => 'Cargar y expedir',
         'summary' => 'Coteja la carga real del vehículo y comprueba el registro de la salida.',
         'route' => 'dispatches.index',
@@ -141,18 +150,20 @@ return [
         'aliases' => ['muelle', 'carga real', 'enviar', 'transportista', 'albarán', 'manifiesto'],
         'requirements' => ['Ten una salida abierta, la mercancía separada para esa tanda y los datos del vehículo o del transporte.'],
         'steps' => [
-            'En Salidas, abre la expedición y comprueba pedido, destino y referencias. Separa cualquier bulto que corresponda a otra salida.',
+            'En Salidas, abre la expedición y comprueba pedido, destino y referencias. En la PDA abre Carga de vehículos y elige el manifiesto de tu nave cuando esté disponible. Separa los bultos por salida y registra su matrícula en el formulario de carga.',
             'Cuenta lo que realmente sube al vehículo. Registra las cantidades y los datos de transporte que pide la ficha. Pulsa Confirmar carga real cuando cuadren.',
             'Cuando el vehículo vaya a salir, usa Confirmar envío en el pedido o la acción de envío de la ficha de salida, según el circuito. Para una carga asignada a un manifiesto, sigue sus comprobaciones en Expediciones y transporte.',
-            'Abre el albarán de esa tanda y coteja las unidades expedidas. Si quedan unidades, comprueba el saldo pendiente en el pedido.',
+            'Abre el albarán de esa tanda y coteja las unidades expedidas. Para un pedido parcial, la PDA distingue las unidades expedidas, las de esta tanda y las pendientes. Comprueba también el saldo en el pedido.',
         ],
         'result' => 'La salida registra las cantidades de la tanda y su albarán. La carga confirmada y el envío quedan identificados por separado.',
         'errors' => [
-            'Si queda mercancía pendiente, deja constancia de la cantidad real. Continúa otra tanda desde el pedido si la operación lo requiere.',
+            'Si queda mercancía pendiente, deja constancia de la cantidad real. Para la siguiente tanda, vuelve al mismo pedido y lee el saldo pendiente antes de preparar o cargar.',
             'Si el documento, vehículo o bultos difieren del plan, detén la confirmación y corrige el dato antes de expedir.',
         ],
     ],
     'inventarios-almacen' => [
+        'version' => '1.1',
+        'show_on_terminal' => true,
         'title' => 'Comprobar ubicaciones en inventario',
         'summary' => 'Contrasta el contenido físico de cada hueco y comunica las diferencias.',
         'route' => 'stock.inventory.index',
@@ -162,7 +173,7 @@ return [
         'steps' => [
             'En Inventario, abre la sesión en curso. Si te corresponde iniciarla, selecciona las ubicaciones y pulsa Iniciar inventario.',
             'En cada hueco, coteja el código, las referencias, los lotes y las cantidades físicas. Puedes usar Comprobar paso a paso.',
-            'Marca la ubicación como comprobada cuando cuadre. Si hay una diferencia, regístrala para revisión. Si te asignan un recuento físico, ábrelo desde Recuentos de inventario en la PDA.',
+            'Marca la ubicación como comprobada cuando cuadre. Si te asignan un recuento físico, ábrelo en Recuentos de inventario desde la PDA. Lee la referencia solicitada y registra la cantidad contada. Pulsa Intro para avanzar al siguiente campo cuando corresponda y confirma desde el botón de la pantalla.',
             'Revisa el resumen de ubicaciones comprobadas y las diferencias pendientes antes de finalizar la sesión.',
         ],
         'result' => 'La sesión refleja cada ubicación revisada y las diferencias comunicadas. Administración puede revisar esas diferencias en Recuentos físicos.',
@@ -172,25 +183,27 @@ return [
         ],
     ],
     'tareas-operativas' => [
+        'version' => '1.1',
         'title' => 'Tomar y retomar tareas operativas',
-        'summary' => 'Trabaja en la tarea asignada y comprueba el avance de sus pasos.',
+        'summary' => 'Organiza el turno, toma trabajo disponible y retoma el paso que dejaste pendiente.',
         'route' => 'pda.terminal',
         'access' => 'almacen',
-        'aliases' => ['bandeja', 'turno', 'asignación', 'tomar tarea', 'retomar', 'comprobante'],
+        'aliases' => ['bandeja', 'mi turno', 'asignación', 'tomar siguiente', 'retomar', 'comprobante'],
         'requirements' => ['Identifícate en un terminal habilitado y comprueba el cliente y la nave de la sesión.'],
         'steps' => [
-            'En Tareas, pulsa Actualizar y elige una tarea libre o una que ya tengas asignada.',
-            'Pulsa Tomar tarea si procede. Revisa la referencia y lee Siguiente instrucción antes de actuar.',
-            'Introduce el código y el comprobante de origen si aparecen como requisitos. Pulsa Confirmar paso cuando el trabajo físico esté cotejado.',
-            'Comprueba la barra de pasos confirmados. Al retomar, abre la misma tarea y sigue la instrucción que figure.',
+            'En Mi turno, consulta Pendientes, Asignadas, En curso y Completadas hoy. Comprueba el cliente y la nave de la sesión.',
+            'Pulsa Tomar siguiente para adquirir una tarea disponible cuando se ofrezca. Usa Volver a la tarea para continuar el trabajo que ya tienes asignado. Antes de leer, coteja la referencia, la nave y el origen de la tarea.',
+            'Sigue la instrucción y aporta el código o comprobante de origen que se pida. Confirma cuando coincidan los datos y el trabajo físico. Comprueba que la PDA muestra el resultado antes de continuar.',
+            'Si interrumpiste la tarea, vuelve a su ficha. Pulsa Reanudar si está pausada o Recuperar tarea si el terminal ofrece esa acción. Continúa por el paso que muestre la PDA.',
         ],
         'result' => 'La tarea muestra el progreso registrado y la siguiente instrucción, o el cierre si ya se han completado todos sus pasos.',
         'errors' => [
             'Si vence la asignación, actualiza la tarea para ver qué acciones tienes disponibles. Coordina el relevo si ya tiene otro responsable.',
-            'Si surge una excepción, abre Comunicar incidencia y describe qué observaste y en qué paso.',
+            'Si surge una excepción, abre Comunicar incidencia e indica qué observaste y en qué paso. Comprueba en pantalla que se registró.',
         ],
     ],
     'pda-lectores' => [
+        'version' => '1.1',
         'title' => 'Usar el lector y recuperar una operación PDA',
         'summary' => 'Lee un código con el terminal y comprueba si se guardó una confirmación tras un corte.',
         'route' => 'pda.terminal',
@@ -198,18 +211,20 @@ return [
         'aliases' => ['escáner', 'cámara', 'lector', 'sin conexión', 'reintentar', 'recuperar', 'doble envío'],
         'requirements' => ['Usa el terminal registrado para la nave y tu propio PIN. Para probar una lectura, usa una etiqueta de prueba.'],
         'steps' => [
-            'Entra con tu correo de operario y PIN. En la tarea, comprueba el campo activo y escanea la etiqueta. Si aparece Abrir cámara, puedes usarla. También puedes escribir el código respetando sus ceros iniciales.',
-            'Lee el mensaje que deja el escaneo y coteja el dato con la instrucción antes de pulsar el botón de confirmación.',
-            'Si la respuesta queda pendiente, conserva la tarea abierta, recupera conexión y pulsa Consultar estado.',
-            'Si aparece el comprobante, comprueba el resultado y sigue el paso que indique la PDA. Si falta el comprobante y aparece Reintentar, usa ese botón para reenviar la misma operación.',
+            'Identifícate con tu correo y PIN. Escanea en el campo que pide la tarea. Si aparece Abrir cámara, puedes usarla con un navegador compatible y permiso de cámara. También puedes escribir el código conservando sus ceros iniciales.',
+            'Coteja el código con la instrucción y lee el aviso de la PDA. El sonido o la vibración pueden acompañar la lectura en equipos compatibles. Comprueba el resultado de la confirmación en pantalla.',
+            'Si la respuesta queda pendiente, detén el trabajo físico de ese paso. Al recuperar conexión, abre la misma tarea con tu sesión y pulsa Consultar estado.',
+            'Si aparece el comprobante, comprueba el resultado y sigue el paso que indique la PDA. Si aparece Reintentar, usa ese botón para reenviar la misma operación y conservar su identificador.',
         ],
         'result' => 'Puedes distinguir una lectura de una confirmación registrada. Un envío pendiente se comprueba desde la misma tarea y conserva su referencia.',
         'errors' => [
-            'Si la PDA rechaza la lectura, busca el motivo junto al campo. Revisa la etiqueta y vuelve a leerla o escribe el código.',
+            'Si la PDA rechaza o marca la lectura como repetida, lee el aviso y coteja la etiqueta con el campo activo. Si falla el lector o la cámara, escribe el código. Prueba las funciones del dispositivo con etiquetas de ensayo antes de incorporarlo al turno.',
             'Si el estado sigue incierto o tu sesión ha cambiado, comunica la tarea y el último paso confirmado al responsable. Evita iniciar una operación equivalente desde otro terminal.',
         ],
     ],
     'diferencias-incidencias' => [
+        'version' => '1.1',
+        'show_on_terminal' => true,
         'title' => 'Gestionar diferencias e incidencias',
         'summary' => 'Deja constancia de un daño, un faltante o un descuadre para que pueda revisarse.',
         'route' => 'goods-receipts.index',
@@ -219,7 +234,7 @@ return [
         'steps' => [
             'Coteja la cantidad esperada con la real. Si hay daño, separa la mercancía afectada y conserva su identificación.',
             'En Entradas, abre el albarán. Registra la incidencia en su ficha cuando corresponda. Para daño en una línea con circuito de cuarentena disponible, usa el registro de cuarentena y adjunta la evidencia solicitada.',
-            'Para un problema de tarea, abre Comunicar incidencia en la PDA y describe qué esperabas y qué observaste. Para un faltante de picking, usa el campo Motivo del faltante.',
+            'Para un problema de tarea, abre Comunicar incidencia en la PDA e indica paso, ubicación y diferencia. Para un faltante de picking, usa Motivo del faltante junto al paso.',
             'Comprueba que la observación o el estado queda visible y comunica la referencia a quien deba resolverla. Si buscas el caso desde Entradas, aplica el filtro de entradas con incidencia.',
         ],
         'result' => 'El responsable puede abrir el documento o la tarea, ver la diferencia y comprobar qué parte quedó retenida o pendiente de revisión.',

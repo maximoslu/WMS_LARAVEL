@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Reposición · MAXIMO WMS</title>
-    @vite('resources/css/pda-terminal.css')
+    @vite(['resources/css/pda-terminal.css', 'resources/js/pda-terminal.js'])
 </head>
 <body class="pda-body">
 <header class="pda-topbar">
@@ -30,20 +30,20 @@
             @elseif($record->pda_device_id && $record->pda_device_id !== $deviceId)
                 <p role="status">Acción física iniciada desde otra PDA. Consulta con Administración.</p>
             @else
-                <form method="post" class="pda-form" action="{{ route('pda.replenishments.execute', $record) }}">
+                <form method="post" class="pda-form" action="{{ route('pda.replenishments.execute', $record) }}" data-pda-operation>
                     @csrf
                     <input type="hidden" name="action" value="{{ $record->started_at ? 'confirm' : 'start' }}">
                     <input type="hidden" name="operation_key" value="{{ old('operation_key', (string) Str::uuid()) }}">
                     <label>Código {{ $record->started_at ? 'del destino' : 'del origen' }}
-                        <input name="location" value="{{ old('location') }}" required maxlength="120" autocomplete="off" autofocus>
+                        <input name="location" value="{{ old('location') }}" required maxlength="120" autocomplete="off" autofocus data-pda-operation-code>
                     </label>
                     @if ($record->started_at)
                         <p role="status">La instrucción está abierta. Comprueba el resultado físico antes de registrar la entrega.</p>
                         <label>Unidades entregadas <input name="quantity" type="number" min="1" inputmode="numeric" required></label>
                     @else
-                        <label>Código de artículo <input name="sku" value="{{ old('sku') }}" required maxlength="191" autocomplete="off"></label>
+                        <label>Código de artículo <input name="sku" value="{{ old('sku') }}" required maxlength="191" autocomplete="off" data-pda-operation-code></label>
                         @if ($record->batch->lot !== \App\Support\Stock\LotNormalizer::NO_LOT)
-                            <label>Lote <input name="lot" value="{{ old('lot') }}" required maxlength="191" autocomplete="off"></label>
+                            <label>Lote <input name="lot" value="{{ old('lot') }}" required maxlength="191" autocomplete="off" data-pda-operation-code></label>
                         @endif
                     @endif
                     <button class="pda-button pda-button--primary">{{ $record->started_at ? 'Confirmar en destino' : 'Iniciar traslado' }}</button>
@@ -51,7 +51,7 @@
                 @if ($record->started_at)
                     <details class="pda-disclosure pda-exception">
                         <summary>Comunicar incidencia</summary>
-                        <form method="post" class="pda-form" action="{{ route('pda.replenishments.execute', $record) }}">
+                        <form method="post" class="pda-form" action="{{ route('pda.replenishments.execute', $record) }}" data-pda-operation>
                             @csrf
                             <input type="hidden" name="action" value="incident">
                             <input type="hidden" name="operation_key" value="{{ Str::uuid() }}">

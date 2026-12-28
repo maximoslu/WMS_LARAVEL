@@ -1,3 +1,5 @@
+@import './operational-colors.css';
+
 .manifest-workbench, .manifest-pda {
     --manifest-ink: #122835;
     --manifest-muted: #52636f;
@@ -127,6 +129,8 @@
 .manifest-pda-list { list-style: none; margin: 0; padding: 0; }
 .manifest-pda-list li { align-items: baseline; border-bottom: 1px solid var(--manifest-border); display: flex; gap: .5rem; justify-content: space-between; padding: .7rem 0; }
 .manifest-pda-form label + input { margin-top: -.5rem; }
+.manifest-pda .manifest-partial { color: var(--wms-state-partial-ink); font-weight: 700; }
+.manifest-pda-list li > span { flex-shrink: 0; }
 @media (max-width: 57rem) {
     .manifest-grid, .manifest-summary { grid-template-columns: 1fr; }
 }

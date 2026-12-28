@@ -2,14 +2,14 @@
 
 return [
     'Preguntas frecuentes' => [
-        ['title' => '¿Qué indican los colores?', 'text' => 'Lee siempre la etiqueta de estado. El azul identifica información o un proceso en curso, el verde un resultado correcto, el amarillo una revisión, el naranja una expedición parcial y el rojo un error o una acción crítica.'],
+        ['title' => '¿Qué indican los colores?', 'text' => 'Lee siempre la etiqueta de estado. Verde indica un resultado correcto, azul un proceso en curso, amarillo una revisión, naranja una expedición parcial, rojo un error o una incidencia, gris una tarea pendiente y morado una asignación o reserva.'],
         ['title' => '¿Qué cliente y nave debo elegir?', 'text' => 'Usa el cliente del documento y la nave donde se realiza el trabajo. Comprueba ambos antes de confirmar y vuelve a comprobarlos al cambiar de terminal o ficha.'],
         ['title' => '¿Por qué faltan botones en mi pantalla?', 'text' => 'Las acciones disponibles dependen del rol, del ámbito y del estado de la operación. Abre la referencia correcta y pide al responsable que compruebe tu habilitación si la acción te corresponde.'],
         ['title' => '¿Cómo sé si un pedido está completo?', 'text' => 'Abre el pedido y revisa su estado y las cantidades solicitadas, expedidas y pendientes. El naranja indica una operación parcial si aparece la etiqueta Parcial pendiente.'],
     ],
     'Incidencias habituales' => [
-        ['title' => 'El lector no reconoce una etiqueta', 'text' => 'Comprueba que el foco esté en el campo que pide la pantalla y que estés leyendo la matrícula, lote o ubicación que corresponde. Si la etiqueta está dañada, conserva la mercancía identificada y avisa al responsable.'],
-        ['title' => 'El terminal pierde conexión al confirmar', 'text' => 'Detén la operación física y usa Consultar estado cuando aparezca. Comprueba el resultado de la confirmación y sigue el mensaje del terminal antes de reintentar.'],
+        ['title' => 'El lector no reconoce una etiqueta', 'text' => 'Comprueba que el foco esté en el campo que pide la pantalla y que estés leyendo la matrícula, lote o ubicación que corresponde. Si el lector no responde, puedes escribir el código con sus ceros iniciales. Si la etiqueta está dañada, conserva la mercancía identificada y avisa al responsable.'],
+        ['title' => 'El terminal pierde conexión al confirmar', 'text' => 'Detén el trabajo físico de ese paso, vuelve a la misma tarea y pulsa Consultar estado cuando aparezca. Si el terminal ofrece Reintentar, usa ese botón para conservar el identificador de la operación.'],
         ['title' => 'El stock físico no coincide con la pantalla', 'text' => 'Vuelve a contar en la nave y ubicación correctas. Anota cliente, artículo, lote, cantidad y documento. Comunica la diferencia por el circuito autorizado antes de mover mercancía o ajustar cantidades.'],
     ],
     'Glosario logístico' => [

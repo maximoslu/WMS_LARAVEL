@@ -117,6 +117,16 @@
 .pda-pagination { margin-top: 12px; }
 .pda-queue-controls { flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-block: 10px; border-block-start: 1px solid var(--pda-border); padding-block-start: 10px; }
 .pda-queue-controls [aria-pressed="true"] { background: var(--pda-ink); color: #fff; }
+.pda-turn-actions, .pda-shift { display: grid; gap: 8px; margin-block: 0 12px; }
+.pda-turn-actions .pda-card { display: grid; gap: 8px; padding: 10px 12px; }
+.pda-turn-actions .pda-help { margin: 0; }
+.pda-shift { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pda-shift-filter { display: grid; justify-items: start; gap: 3px; text-align: start; background: var(--pda-status-bg, var(--wms-state-pending-bg)); color: var(--pda-status-ink, var(--wms-state-pending-ink)); }
+.pda-shift-filter strong { font-size: 1.25rem; line-height: 1; }
+.pda-shift-filter[aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+[data-pda-scan-status][data-state="accepted"] { color: var(--wms-state-success-ink); }
+[data-pda-scan-status][data-state="duplicate"] { color: var(--wms-state-review-ink); }
+[data-pda-scan-status][data-state="invalid"] { color: var(--wms-state-error-ink); }
 .pda-empty { margin: 0; color: var(--pda-muted); }
 .pda-task-summary { border-block-start: 3px solid var(--pda-accent); }
 .pda-task-context { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; overflow-wrap: anywhere; }
@@ -137,6 +147,7 @@
 [data-pda-wave-instruction]:empty, [data-pda-assignment]:empty { display: none; }
 .pda-step-form .pda-help, .pda-form .pda-help { margin-top: 0; }
 .pda-camera { display: grid; justify-items: start; gap: 8px; }
+.pda-scan-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .pda-camera video { width: 100%; max-height: 240px; border-radius: 8px; background: var(--pda-header); }
 .pda-camera p:empty { display: none; }
 .pda-disclosure { padding-block: 0; }
@@ -174,6 +185,8 @@
 }
 @media (min-width: 660px) {
     .pda-main { padding-top: 26px; }
+    .pda-turn-actions { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+    .pda-shift { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .pda-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pda-list > :is(h2, .pda-empty) { grid-column: 1 / -1; }
 }
