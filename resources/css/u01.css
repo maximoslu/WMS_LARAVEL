@@ -1,3 +1,5 @@
+@import './academy.css';
+
 /* U01 visual system. Loaded after the existing operational styles. */
 body.brand-body.app-shell-body.u01-shell {
     --u01-ink: #172d40;

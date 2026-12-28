@@ -49,6 +49,7 @@
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
                 <nav class="pda-quick-links" aria-label="Operaciones de almacén">
+                    <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.academy') }}">Academia MAXIMO</a>
                     <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.dispatch-loading.index') }}">Carga de vehículos</a>
                     <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
                     @if (\App\Services\Stock\PickingReplenishments::enabled())
@@ -94,6 +95,11 @@
                     </dl>
                     <p class="pda-help" data-pda-assignment></p>
                 </div>
+
+                <details class="academy-context">
+                    <summary>Cómo recuperar una operación PDA</summary>
+                    <p>Si la confirmación queda pendiente, detén el movimiento físico. Cuando el terminal lo ofrezca, pulsa Consultar estado. Usa Reintentar solo cuando la pantalla lo permita. Si no puedes comprobar el resultado, avisa al responsable con la referencia de la tarea.</p>
+                </details>
 
                 <div class="pda-actions" data-pda-actions>
                     <section class="pda-card pda-form" data-pda-wave hidden>

@@ -4,6 +4,12 @@
 ])
 
 @switch($name)
+    @case('academy')
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {{ $attributes->merge(['class' => trim('module-link-icon-svg '.$class)]) }}>
+            <path d="M12 5.5C9.4 3.9 6.8 3.6 3.5 4.5v13c3.3-.9 5.9-.6 8.5 1 2.6-1.6 5.2-1.9 8.5-1v-13c-3.3-.9-5.9-.6-8.5 1Zm0 0v13" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        @break
+
     @case('dashboard')
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {{ $attributes->merge(['class' => trim('module-link-icon-svg '.$class)]) }}>
             <rect x="4.5" y="4.5" width="6.75" height="6.75" rx="1.5" stroke="currentColor" stroke-width="1.5"/>

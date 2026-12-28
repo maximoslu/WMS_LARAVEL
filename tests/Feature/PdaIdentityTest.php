@@ -123,6 +123,22 @@ class PdaIdentityTest extends TestCase
         $this->getJson('/terminal-pda/identity-test')->assertForbidden();
     }
 
+    public function test_academy_help_is_bound_to_the_active_pda_session(): void
+    {
+        $this->withoutVite();
+        $session = $this->connect()->identify('012739');
+
+        $this->withCookie(PdaIdentity::SESSION_COOKIE, $session)->get(route('pda.academy'))
+            ->assertOk()->assertSee('Guías del terminal PDA')->assertSee('Consultar estado')->assertDontSee('Alta de clientes');
+        $this->get(route('pda.academy.image', 'pda-lectores'))->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+        $this->get(route('pda.academy.image', 'clientes'))->assertNotFound();
+
+        OperationalTaskScope::query()->where('user_id', $this->operator->id)->update(['enabled' => false]);
+        $this->get(route('pda.academy'))->assertForbidden();
+        $this->get(route('pda.academy.image', 'pda-lectores'))->assertForbidden();
+    }
+
     public function test_failed_pins_rate_limit_the_account_across_terminal_devices(): void
     {
         $result = $this->actingAs($this->admin)->postJson(route('pda.devices.store'), $this->scope() + ['label' => 'Terminal de prueba dos'])

@@ -106,6 +106,9 @@
             <div class="wms-command-hero-copy">
                 <h1 id="dashboard-title">El almacén hoy</h1>
                 <p>Horario de Madrid</p>
+                @if (\App\Support\AcademyCatalog::allows(auth()->user()))
+                    <a class="button-secondary compact-button" href="{{ route('academy.index') }}">Academia MAXIMO</a>
+                @endif
                 @if (empty($todayIndicators))
                     <p>Los indicadores operativos no están disponibles para esta cuenta.</p>
                 @endif

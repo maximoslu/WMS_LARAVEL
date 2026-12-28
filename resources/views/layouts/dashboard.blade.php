@@ -71,6 +71,12 @@
                         <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="dashboard" /></span><strong>Hoy</strong></span>
                     </a>
 
+                    @if (\App\Support\AcademyCatalog::allows($user))
+                        <a href="{{ route('academy.index') }}" class="ops-nav-link{{ request()->routeIs('academy.*') ? ' is-active' : '' }}" @if(request()->routeIs('academy.*')) aria-current="page" @endif>
+                            <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="academy" /></span><strong>Academia MAXIMO</strong></span>
+                        </a>
+                    @endif
+
                     @if (\App\Http\Middleware\TrainingLabEnabled::enabled() && $user->active)
                         <a href="{{ route('training.index') }}" class="ops-nav-link{{ request()->routeIs('training.*') ? ' is-active' : '' }}" @if(request()->routeIs('training.*')) aria-current="page" @endif>
                             <span class="module-link-body"><span class="module-link-icon" aria-hidden="true"><x-module-icon name="module" /></span><strong>Formación</strong></span>
@@ -238,6 +244,7 @@
 
             <main class="app-main" id="main-content" tabindex="-1">
                 <div class="ops-content">
+                    @include('academy.context')
                     @yield('content')
                 </div>
             </main>

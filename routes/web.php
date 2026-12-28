@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademyController;
 use App\Http\Controllers\AccessRequestController;
 use App\Http\Controllers\AjaxSearchController;
 use App\Http\Controllers\AuditController;
@@ -198,6 +199,8 @@ Route::post('/gestion/expediciones/{goodsDispatch}/proceso', [OrderProcessContro
 
 Route::prefix('terminal-pda')->name('pda.')->group(function (): void {
     Route::get('/', [PdaTaskController::class, 'page'])->name('terminal');
+    Route::get('/academia', [AcademyController::class, 'terminal'])->name('academy');
+    Route::get('/academia/{guide}/captura', [AcademyController::class, 'terminalImage'])->name('academy.image');
     Route::prefix('carga')->name('dispatch-loading.')->group(function (): void {
         Route::get('/', [PdaDispatchLoadingController::class, 'index'])->name('index');
         Route::get('/{manifest}', [PdaDispatchLoadingController::class, 'show'])->whereNumber('manifest')->name('show');
@@ -402,6 +405,12 @@ Route::middleware('auth')->group(function (): void {
     })->middleware('minimum.role:'.Role::ADMINISTRACION)->name('lab.joint');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    Route::prefix('academia')->name('academy.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
+        Route::get('/', [AcademyController::class, 'index'])->name('index');
+        Route::get('/{guide}', [AcademyController::class, 'show'])->name('show');
+        Route::get('/{guide}/captura', [AcademyController::class, 'image'])->name('image');
+    });
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
         if (class_exists(ClientIntegrationCatalog::class) && method_exists(ClientIntegrationCatalog::class, 'orderSync')) {
