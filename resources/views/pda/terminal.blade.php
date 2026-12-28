@@ -12,13 +12,16 @@
     <header class="pda-topbar">
         <img src="{{ asset('brand/maximo-logo-horizontal.png') }}" width="108" height="46" alt="Máximo Servicios Logísticos">
         <span class="pda-product">Terminal PDA</span>
-        <span class="pda-connection" data-pda-connection>Conectando</span>
+        <span class="pda-connection" data-pda-connection role="status">Conectando</span>
     </header>
 
     <main class="pda-main">
         <div class="pda-notice" data-pda-notice role="status" aria-live="polite" hidden>
             <span data-pda-message></span>
-            <div class="pda-notice-actions"><button type="button" class="pda-button pda-button--small" data-pda-retry hidden>Reintentar</button><button type="button" class="pda-button pda-button--small" data-pda-recover hidden>Consultar estado</button></div>
+            <div class="pda-notice-actions">
+                <button type="button" class="pda-button pda-button--primary pda-button--small" data-pda-recover hidden>Consultar estado</button>
+                <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-retry hidden>Reintentar</button>
+            </div>
         </div>
 
         <section class="pda-card pda-login" data-pda-login-panel hidden>
@@ -41,21 +44,24 @@
             </aside>
 
             <section data-pda-queue>
-                <p><a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.dispatch-loading.index') }}">Carga de vehículos</a></p>
                 <div class="pda-heading pda-section-heading">
                     <div><span class="pda-eyebrow">Almacén</span><h1 tabindex="-1" data-pda-queue-heading>Tareas</h1></div>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-refresh>Actualizar</button>
                 </div>
-                <a class="pda-button pda-button--secondary" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
-                @if (\App\Services\Stock\PickingReplenishments::enabled())
-                    <a class="pda-button pda-button--secondary" href="{{ route('pda.replenishments.index') }}">Reposiciones de picking</a>
-                @endif
+                <nav class="pda-quick-links" aria-label="Operaciones de almacén">
+                    <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.dispatch-loading.index') }}">Carga de vehículos</a>
+                    <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.inventory.index') }}">Recuentos de inventario</a>
+                    @if (\App\Services\Stock\PickingReplenishments::enabled())
+                        <a class="pda-button pda-button--secondary pda-button--small" href="{{ route('pda.replenishments.index') }}">Reposiciones de picking</a>
+                    @endif
+                </nav>
                 <div class="pda-pagination pda-queue-controls" role="group" aria-label="Bandeja de la nave">
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-all aria-pressed="true">Todas</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-exceptions aria-pressed="false">Excepciones</button>
                     <button class="pda-button pda-button--secondary pda-button--small" type="button" data-pda-queue-picking aria-pressed="false" hidden>Preparación</button>
                 </div>
                 <p class="pda-help" data-pda-queue-workload hidden></p>
+                <p class="pda-empty" data-pda-queue-loading role="status" hidden>Cargando tareas…</p>
                 <div class="pda-list" data-pda-tasks></div>
                 <nav aria-label="Páginas de tareas" class="pda-pagination" data-pda-pager hidden>
                     <button type="button" class="pda-button pda-button--secondary" data-pda-prev>Anterior</button>
@@ -67,13 +73,20 @@
             <section class="pda-task" data-pda-detail hidden>
                 <div class="pda-task-nav">
                     <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-back>Volver a tareas</button>
-                    <span class="pda-tag" data-pda-task-state></span>
                     <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-refresh-task>Actualizar</button>
                 </div>
-                <div class="pda-card">
-                    <div class="pda-heading"><span class="pda-eyebrow" data-pda-reference></span><h1 tabindex="-1" data-pda-task-heading>Siguiente instrucción</h1></div>
-                    <p class="pda-help" data-pda-progress></p>
-                    <p class="pda-instruction" data-pda-instruction></p>
+                <div class="pda-card pda-task-summary">
+                    <div class="pda-heading">
+                        <div class="pda-task-context">
+                            <span class="pda-eyebrow" data-pda-reference></span>
+                            <span class="pda-tag" data-pda-task-state></span>
+                        </div>
+                        <h1 tabindex="-1" data-pda-task-heading>Siguiente instrucción</h1>
+                    </div>
+                    <div class="pda-progress">
+                        <p class="pda-help" data-pda-progress></p>
+                        <progress value="0" max="1" data-pda-progress-bar aria-label="Pasos confirmados" hidden></progress>
+                    </div>
                     <dl class="pda-facts" data-pda-facts hidden>
                         <div data-pda-article-block hidden><dt>Artículo</dt><dd><strong data-pda-article></strong><span data-pda-description></span></dd></div>
                         <div data-pda-quantity-block hidden><dt>Cantidad solicitada</dt><dd class="pda-quantity" data-pda-quantity></dd></div>
@@ -100,18 +113,18 @@
                         <label for="pda-code">Código <span class="pda-muted" data-pda-scan-optional>(opcional)</span></label>
                         <input id="pda-code" name="code" type="text" maxlength="513" autocomplete="off" autocapitalize="off" spellcheck="false" data-pda-scan aria-describedby="pda-scan-status">
                         <p id="pda-scan-status" class="pda-help" data-pda-scan-status role="status">Escanea o escribe el código del paso.</p>
-                        <div class="pda-camera" data-pda-camera-controls hidden>
-                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-start>Abrir cámara</button>
-                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-stop hidden>Cerrar cámara</button>
-                            <video data-pda-camera-preview aria-label="Vista de la cámara" playsinline muted hidden></video>
-                            <p class="pda-help" data-pda-camera-status role="status"></p>
-                        </div>
                         <div data-pda-evidence-panel hidden>
                             <label for="pda-evidence">Comprobante de origen</label>
                             <select id="pda-evidence" name="evidence"></select>
                         </div>
                         <p class="pda-help" data-pda-evidence-help hidden></p>
                         <button class="pda-button pda-button--primary" type="submit" data-pda-confirm data-pda-scan-handoff>Confirmar paso</button>
+                        <div class="pda-camera" data-pda-camera-controls hidden>
+                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-start>Abrir cámara</button>
+                            <button type="button" class="pda-button pda-button--secondary pda-button--small" data-pda-camera-stop hidden>Cerrar cámara</button>
+                            <video data-pda-camera-preview aria-label="Vista de la cámara" playsinline muted hidden></video>
+                            <p class="pda-help" data-pda-camera-status role="status"></p>
+                        </div>
                         <fieldset class="pda-receipt" data-pda-picking hidden disabled>
                             <legend>Preparación del pedido</legend>
                             <p data-pda-picking-matricula class="pda-help"></p>
@@ -173,7 +186,7 @@
                         </fieldset>
                     </form>
 
-                    <details class="pda-card pda-exception" data-pda-incident hidden>
+                    <details class="pda-card pda-disclosure pda-exception" data-pda-incident hidden>
                         <summary>Comunicar incidencia</summary>
                         <form class="pda-form" data-pda-incident-form>
                             <label for="pda-reason">Motivo</label>

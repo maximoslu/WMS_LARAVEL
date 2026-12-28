@@ -25,7 +25,7 @@
         </div>
 
         @if ($errors->has('goods_receipt'))
-            <div class="alert alert-error">{{ $errors->first('goods_receipt') }}</div>
+            <div class="alert alert-error" role="alert">{{ $errors->first('goods_receipt') }}</div>
         @endif
 
         <form
@@ -44,8 +44,9 @@
 
             <div class="form-grid form-grid--tight">
                 <label class="auth-field">
-                    <span>Cliente</span>
-                    <select name="client_id" class="auth-input" required data-receipt-client>
+                    <span>Cliente <small class="u01-required" aria-hidden="true">(obligatorio)</small></span>
+                    <select name="client_id" class="auth-input" required data-receipt-client
+                        @error('client_id') aria-invalid="true" aria-describedby="receipt-client-error" @enderror>
                         <option value="">Selecciona cliente</option>
                         @foreach ($clients as $client)
                             <option value="{{ $client->id }}" data-requires-vehicle-type="{{ $client->requiresVehicleType() ? 1 : 0 }}" @selected((string) old('client_id', $receipt->client_id) === (string) $client->id)>
@@ -54,7 +55,7 @@
                         @endforeach
                     </select>
                     @error('client_id')
-                        <small class="form-error">{{ $message }}</small>
+                        <small id="receipt-client-error" class="form-error">{{ $message }}</small>
                     @enderror
                 </label>
 
@@ -62,22 +63,24 @@
 
                 <label class="auth-field">
                     <span>Número de albarán</span>
-                    <input type="text" name="receipt_number" value="{{ old('receipt_number', $receipt->receipt_number) }}" class="auth-input" maxlength="150">
+                    <input type="text" name="receipt_number" value="{{ old('receipt_number', $receipt->receipt_number) }}" class="auth-input" maxlength="150"
+                        @error('receipt_number') aria-invalid="true" aria-describedby="receipt-number-error" @enderror>
                     @error('receipt_number')
-                        <small class="form-error">{{ $message }}</small>
+                        <small id="receipt-number-error" class="form-error">{{ $message }}</small>
                     @enderror
                 </label>
 
                 <label class="auth-field">
-                    <span>Fecha recepcion</span>
+                    <span>Fecha de recepción</span>
                     <input
                         type="date"
                         name="received_at"
                         value="{{ old('received_at', optional($receipt->received_at)->format('Y-m-d')) }}"
                         class="auth-input"
+                        @error('received_at') aria-invalid="true" aria-describedby="receipt-date-error" @enderror
                     >
                     @error('received_at')
-                        <small class="form-error">{{ $message }}</small>
+                        <small id="receipt-date-error" class="form-error">{{ $message }}</small>
                     @enderror
                 </label>
 

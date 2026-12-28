@@ -1,0 +1,24 @@
+:root {
+    --wms-focus: #18509a;
+    --wms-state-pending-ink: #384b5c;
+    --wms-state-pending-bg: #edf2f6;
+    --wms-state-pending-accent: #64788a;
+    --wms-state-process-ink: #154e6f;
+    --wms-state-process-bg: #e4f0fa;
+    --wms-state-process-accent: #21669a;
+    --wms-state-review-ink: #79500a;
+    --wms-state-review-bg: #fff3d3;
+    --wms-state-review-accent: #996200;
+    --wms-state-partial-ink: #8b3a12;
+    --wms-state-partial-bg: #ffecdf;
+    --wms-state-partial-accent: #b94d15;
+    --wms-state-success-ink: #14653c;
+    --wms-state-success-bg: #e4f3e9;
+    --wms-state-success-accent: #237b53;
+    --wms-state-error-ink: #96231c;
+    --wms-state-error-bg: #ffedea;
+    --wms-state-error-accent: #af3229;
+    --wms-state-reserved-ink: #5c397d;
+    --wms-state-reserved-bg: #f1e9fa;
+    --wms-state-reserved-accent: #765399;
+}

@@ -22,7 +22,7 @@ function setupTerminal(root) {
     const show = (name, visible) => { node(name).hidden = !visible; };
     const statusLabels = {
         pending: 'Pendiente', in_progress: 'En curso', paused: 'Pausada',
-        incident: 'Con incidencia', closed: 'Cerrada',
+        incident: 'Con incidencia', closed: 'Cerrada', reserved: 'Asignada',
     };
     const sources = {dispatch: 'Expedición', receipt: 'Recepción', inventory: 'Inventario', putaway: 'Ubicación', picking: 'Preparación'};
     const priorities = {1: 'Urgente', 2: 'Alta', 3: 'Normal', 4: 'Baja'};
@@ -76,7 +76,11 @@ function setupTerminal(root) {
     function connection() {
         const online = navigator.onLine;
         text('connection', online ? 'En línea' : 'Sin conexión');
-        node('connection').toggleAttribute('data-offline', !online);
+        node('connection').dataset.state = online ? 'online' : 'offline';
+    }
+
+    function taskStatus(status, assigned) {
+        return status === 'pending' && assigned ? 'reserved' : status;
     }
 
     function remember(value) {
@@ -171,6 +175,7 @@ function setupTerminal(root) {
         const mode = queueMode;
         const list = node('tasks');
         list.replaceChildren();
+        show('queue-loading', true);
         show('pager', false);
         for (const name of queueModes) node('queue-' + name).setAttribute('aria-pressed', String(mode === name));
         let queue;
@@ -179,6 +184,8 @@ function setupTerminal(root) {
         } catch (error) {
             if (requestNumber !== viewRequest) return;
             throw error;
+        } finally {
+            if (requestNumber === viewRequest) show('queue-loading', false);
         }
         if (requestNumber !== viewRequest) return;
         if (page > queue.last_page) return loadQueue(queue.last_page, focus, focusTask);
@@ -222,7 +229,9 @@ function setupTerminal(root) {
                 task.assignee_id === null ? 'Tomar tarea' : null].filter(Boolean).join(' · ');
             const label = document.createElement('span');
             label.className = 'pda-tag';
-            label.textContent = statusLabels[task.status] ?? task.status;
+            const state = taskStatus(task.status, task.assignee_id !== null && !task.assignment_expired);
+            button.dataset.state = state;
+            label.textContent = statusLabels[state] ?? state;
             summary.append(title, subtitle);
             button.append(summary, label);
             list.append(button);
@@ -288,13 +297,17 @@ function setupTerminal(root) {
         show('queue', false);
         show('detail', true);
         text('reference', taskReference(task) + ' · Tarea ' + task.id);
-        text('task-state', statusLabels[task.status] ?? task.status);
-        text('task-heading', step ? 'Siguiente instrucción' : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas');
+        const state = taskStatus(task.status, assignment.status === 'current');
+        node('task-state').dataset.state = state;
+        text('task-state', statusLabels[state] ?? state);
         text('progress', ({
             origin: 'Mercancía confirmada en origen. Tarea cerrada sin traslado.',
             not_started: 'Tarea cerrada sin emitir una instrucción.',
         })[outcome] ?? (confirmed + ' de ' + total + ' pasos confirmados'));
-        text('instruction', step?.instruction ?? '');
+        const meter = node('progress-bar');
+        meter.max = Math.max(total, 1);
+        meter.value = confirmed;
+        show('progress-bar', total > 0 && !outcome);
         text('article', step?.sku);
         text('description', step?.description);
         text('quantity', step?.quantity);
@@ -337,12 +350,12 @@ function setupTerminal(root) {
         }
         const wave = activeTask.wave;
         const needsWave = current && running && Boolean(wave?.required);
+        const heading = step ? step.instruction || 'Siguiente instrucción'
+            : task.status === 'closed' ? 'Tarea cerrada' : 'Instrucciones completadas';
+        text('task-heading', needsWave ? 'Preparación de oleada' : heading);
         if (needsWave) {
             primaryAction = null;
             show('facts', false);
-            show('instruction', false);
-        } else {
-            show('instruction', Boolean(step));
         }
         renderWave(wave, needsWave);
         show('primary', Boolean(primaryAction));
@@ -378,10 +391,12 @@ function setupTerminal(root) {
         show('scan-optional', !isReceipt && !scan.required);
         proof.required = chooseProof && proof.options.length > 1;
         if (focus) {
-            if (needsWave && !node('wave-form').hidden) node('wave-form').elements.tote.focus({preventScroll: true});
-            else if (picking) node(picking.booked ? 'picking-location' : 'picking-shortage').focus({preventScroll: true});
-            else if (needsCode) scan.focus({preventScroll: true});
-            else node('task-heading').focus();
+            let target = node('task-heading');
+            if (needsWave && !node('wave-form').hidden) target = node('wave-form').elements.tote;
+            else if (picking) target = node(picking.booked ? 'picking-location' : 'picking-shortage');
+            else if (needsCode) target = scan;
+            target.focus({preventScroll: true});
+            target.scrollIntoView({block: 'nearest'});
         }
     }
 

@@ -11,7 +11,7 @@ const assets = new Map([
 ]);
 
 for (const path of [
-    'resources/css/pda-terminal.css', 'resources/js/pda-confirmation.js',
+    'resources/css/pda-terminal.css', 'resources/css/operational-colors.css', 'resources/js/pda-confirmation.js',
     'resources/js/scan/gs1.js', 'resources/js/scan/scanner.js', 'resources/js/scan/pda-adapter.js',
     'resources/js/receipt-pda/draft.js', 'resources/js/receipt-pda/flow.js', 'resources/js/receipt-pda/step.js',
 ]) {

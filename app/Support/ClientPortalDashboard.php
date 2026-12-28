@@ -14,7 +14,10 @@ use Carbon\CarbonImmutable;
 
 final class ClientPortalDashboard
 {
-    public function __construct(private readonly StockOverviewBuilder $stock) {}
+    public function __construct(
+        private readonly StockOverviewBuilder $stock,
+        private readonly MerchandiseRequestProgress $progress,
+    ) {}
 
     public function forUser(User $user, CarbonImmutable $today): array
     {
@@ -31,6 +34,8 @@ final class ClientPortalDashboard
             MerchandiseRequest::STATUS_PREPARING,
             MerchandiseRequest::STATUS_PARTIALLY_FULFILLED,
         ]);
+        $latestOrders = (clone $orders)->latest('id')->limit(5)->get();
+        $partialOrders = $latestOrders->where('status', MerchandiseRequest::STATUS_PARTIALLY_FULFILLED);
         $arrivals = TodayDashboard::upcoming(TodayDashboard::bookingsFor($user))
             ->whereIn('type', [Booking::TYPE_ENTRY, Booking::TYPE_MIXED])
             ->whereBetween('scheduled_date', [$today->toDateString(), $end->toDateString()]);
@@ -54,7 +59,8 @@ final class ClientPortalDashboard
             'client' => $client,
             'storedPallets' => $client->show_stock_total_to_client ? $this->stock->clientPhysicalPalletTotal($user) : null,
             'orderCount' => (clone $orders)->count(),
-            'orders' => $orders->latest('id')->limit(5)->get(),
+            'orders' => $latestOrders,
+            'orderProgress' => $this->progress->forOrders($partialOrders),
             'recentDispatches' => $recentDispatches,
             'arrivalCount' => (clone $arrivals)->count(),
             'arrivals' => $arrivals->orderBy('scheduled_date')->orderBy('scheduled_time_from')->orderBy('id')->limit(4)->get(),

@@ -1,6 +1,7 @@
 @php($progress = $detail['progress'])
 <section class="surface-card compact-card order-operation-card" aria-labelledby="order-summary-title">
     <h3 id="order-summary-title">Resumen operativo</h3>
+    <x-shipment-progress :progress="$progress" />
     <dl class="order-operation-grid">
         <div>
             <dt>Solicitadas</dt>
@@ -10,22 +11,22 @@
                 <small>Objetivo de servicio: {{ number_format($progress['target_units'], 0, ',', '.') }} uds.</small>
             @endif
         </div>
-        <div>
+        <div class="order-operation-reserved">
             <dt>Reservadas vigentes</dt>
             <dd>{{ number_format($progress['reserved_units'], 0, ',', '.') }} uds.</dd>
         </div>
-        <div>
+        <div class="order-operation-prepared">
             <dt>Preparadas en salidas abiertas</dt>
             <dd>{{ $progress['prepared_units'] === null ? 'Sin registro' : number_format($progress['prepared_units'], 0, ',', '.').' uds.' }}</dd>
         </div>
-        <div>
+        <div class="order-operation-shipped">
             <dt>Expedidas</dt>
             <dd>{{ number_format($progress['served_units'], 0, ',', '.') }} uds.</dd>
             @if ($progress['sent_shipments'] > 0)
                 <small>{{ $progress['sent_shipments'] }} {{ $progress['sent_shipments'] === 1 ? 'viaje expedido' : 'viajes expedidos' }}</small>
             @endif
         </div>
-        <div>
+        <div @class(['order-operation-shortfall' => $progress['unserved_units'] > 0])>
             <dt>{{ $progress['unserved_units'] > 0 ? 'Sin servir al cierre' : 'Pendientes de expedir' }}</dt>
             <dd>{{ number_format($progress['unserved_units'] ?: $progress['pending_units'], 0, ',', '.') }} uds.</dd>
             @if ($merchandiseRequest->remainder_closed_at)

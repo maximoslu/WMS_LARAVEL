@@ -121,21 +121,19 @@
                 </div>
             </div>
 
-            <div class="wms-filter-summary" aria-label="Filtros aplicados">
-                @if ($filters['client_id'])
-                    <span class="wms-filter-token">Cliente seleccionado</span>
-                @endif
-                @if ($filters['search'])
-                    <span class="wms-filter-token">Busqueda: {{ $filters['search'] }}</span>
-                @endif
-                <span class="wms-filter-muted">Estado: {{ match($filters['status']) {
-                    'blocked' => 'Bloqueados',
-                    'obsolete' => 'Obsoletos',
-                    'all' => 'Todos',
-                    default => 'Activos',
-                } }}</span>
-                <span class="wms-filter-muted">Vista: {{ $isCardsView ? 'Tarjetas' : 'Lista' }}</span>
-            </div>
+            <x-active-filters :filters="[
+                $filters['client_id'] ? 'Cliente seleccionado' : null,
+                filled($filters['search']) ? 'Búsqueda: '.$filters['search'] : null,
+                match ($filters['status']) {
+                    'blocked' => 'Estado: bloqueados',
+                    'obsolete' => 'Estado: obsoletos',
+                    'all' => 'Estado: todos',
+                    default => null,
+                },
+            ]" :context="array_filter([
+                $filters['status'] === 'active' ? 'Estado: activos' : null,
+                $isCardsView ? 'Vista: tarjetas' : 'Vista: lista',
+            ])" />
         </section>
 
         @if ($items->isEmpty())
@@ -206,7 +204,7 @@
                     </div>
                 </div>
 
-                <div class="data-table-wrap wms-table-wrap">
+                <div class="data-table-wrap wms-table-wrap ops-table-scroll">
                     <table class="data-table table-compact wms-stock-data-table" aria-label="Vista lista de articulos">
                         <thead>
                             <tr>
@@ -214,7 +212,7 @@
                                 <th>SKU</th>
                                 <th>Descripcion</th>
                                 <th>Ubicación por defecto</th>
-                                <th>Cantidad por palet</th>
+                                <th class="wms-table-number">Cantidad por palet</th>
                                 <th>Estado</th>
                                 <th>Acciones</th>
                             </tr>
@@ -226,7 +224,7 @@
                                     <td><strong>{{ $item->sku }}</strong></td>
                                     <td>{{ $item->description }}</td>
                                     <td>{{ $item->defaultLocation?->code ?: 'Sin ubicación' }}</td>
-                                    <td>{{ $item->effectiveMerchandiseManagementMode() === \App\Enums\MerchandiseManagementMode::Units ? 'Por unidades' : number_format($item->units_per_pallet, 0, ',', '.').' uds/palet' }}</td>
+                                    <td class="wms-table-number">{{ $item->effectiveMerchandiseManagementMode() === \App\Enums\MerchandiseManagementMode::Units ? 'Por unidades' : number_format($item->units_per_pallet, 0, ',', '.').' uds/palet' }}</td>
                                     <td>
                                         <span class="status-badge item-status-badge item-status-badge--{{ $item->status }} wms-status-chip wms-status-chip--{{ $item->status }}">
                                             {{ $item->statusLabel() }}

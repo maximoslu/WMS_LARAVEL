@@ -132,6 +132,7 @@ class UbikaOrderDetailTest extends TestCase
         $customer = User::factory()->withRole($customerRole)->create(['client_id' => $order->client_id]);
         $this->actingAs($customer)->get(route('merchandise-requests.show', $order))->assertOk()
             ->assertSee(route('client-goods-receipts.dispatches.download', $first))->assertSee('Entrega confirmada')
+            ->assertSee('200 de 500 uds. expedidas')
             ->assertDontSee(route('dispatch-manifests.show', $manifest))
             ->assertDontSee(route('dispatches.show', $first))->assertDontSee(route('dispatches.delivery-note', $first))
             ->assertDontSee('Operaria de prueba')->assertDontSee('Nota interna ficticia');
@@ -139,6 +140,10 @@ class UbikaOrderDetailTest extends TestCase
         $listing->assertOk()->assertSee('200 uds. expedidas · 300 pendientes')
             ->assertDontSee($otherOrder->referenceCode())->assertDontSee(route('dispatches.requests.show', $order));
         $this->assertEquals($detail['progress'], $listing->viewData('progressByOrder')[$order->id]);
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSee('200 de 500 uds. expedidas')
+            ->assertDontSee($otherOrder->referenceCode())
+            ->assertDontSee('Nota interna ficticia');
 
         $order->update(['status' => MerchandiseRequest::STATUS_COMPLETED, 'remainder_closed_at' => now()]);
         $closed = $this->get(route('merchandise-requests.show', $order));
@@ -148,6 +153,9 @@ class UbikaOrderDetailTest extends TestCase
 
         $outsider = User::factory()->withRole($customerRole)->for(Client::factory())->create();
         $this->actingAs($outsider)->get(route('merchandise-requests.show', $order))->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()
+            ->assertDontSee($order->referenceCode())
+            ->assertDontSee('200 de 500 uds. expedidas');
     }
 
     public function test_a_completed_order_displays_the_saved_deca_and_allocated_physical_quantities(): void

@@ -247,8 +247,8 @@
                         <strong>Vista previa</strong>
                         <span>Mostrando {{ number_format($paginator->firstItem() ?? 0, 0, ',', '.') }}-{{ number_format($paginator->lastItem() ?? 0, 0, ',', '.') }} de {{ number_format($paginator->total(), 0, ',', '.') }} líneas</span>
                     </div>
-                    <div class="data-table-wrap">
-                        <table class="data-table table-compact wms-inventory-table">
+                    <div class="data-table-wrap ops-table-scroll">
+                        <table class="data-table table-compact wms-inventory-table" aria-label="Vista previa del inventario">
                             <thead>
                                 <tr>
                                     <th>Almacén</th>

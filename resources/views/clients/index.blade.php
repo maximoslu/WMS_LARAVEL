@@ -80,16 +80,14 @@
                 </div>
             </form>
 
-            <div class="wms-filter-summary">
-                @if ($filters['search'])
-                    <span class="wms-filter-token">Busqueda: {{ $filters['search'] }}</span>
-                @endif
-                <span class="wms-filter-muted">Estado: {{ match($filters['status']) {
-                    'inactive' => 'Solo inactivos',
-                    'all' => 'Todos',
-                    default => 'Solo activos',
-                } }}</span>
-            </div>
+            <x-active-filters :filters="[
+                filled($filters['search']) ? 'Búsqueda: '.$filters['search'] : null,
+                match ($filters['status']) {
+                    'inactive' => 'Estado: solo inactivos',
+                    'all' => 'Estado: todos',
+                    default => null,
+                },
+            ]" :context="$filters['status'] === 'active' ? ['Estado: solo activos'] : []" />
         </section>
 
         @if ($clients->isEmpty())
@@ -113,12 +111,12 @@
                     </div>
                 </div>
 
-                <div class="data-table-wrap">
+                <div class="data-table-wrap ops-table-scroll">
                     <table id="operational-clients" class="data-table table-compact wms-admin-table" aria-label="Listado de clientes">
                         <thead>
                             <tr>
-                                <th>Cliente</th>
-                                <th>Codigo</th>
+                                <th @if (in_array($operationalTable->sort, ['name-asc', 'name-desc'], true)) aria-sort="{{ $operationalTable->sort === 'name-asc' ? 'ascending' : 'descending' }}" @endif>Cliente</th>
+                                <th @if ($operationalTable->sort === 'code') aria-sort="ascending" @endif>Codigo</th>
                                 <th>Direccion de entrega</th>
                                 <th>Estado</th>
                                 <th>Acciones</th>

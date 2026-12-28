@@ -28,7 +28,7 @@
     </section>
 
     <section class="surface-card stock-table-shell compact-card">
-        <div class="data-table-wrap">
+        <div class="data-table-wrap ops-table-scroll" data-pin-first-column="true">
             <table class="data-table table-compact" aria-label="Pedidos pendientes">
                 <thead>
                     <tr>
@@ -36,7 +36,7 @@
                         <th>Cliente</th>
                         <th>Fecha</th>
                         <th>Estado</th>
-                        <th>Progreso en unidades</th>
+                        <th class="ops-table-quantity">Progreso en unidades</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
@@ -53,7 +53,7 @@
                             <td>{{ $merchandiseRequest->client?->name ?? 'Sin cliente' }}</td>
                             <td>{{ $merchandiseRequest->submittedAt()?->format('d/m/Y H:i') }}</td>
                             <td><span class="status-badge merchandise-request-status merchandise-request-status--{{ $merchandiseRequest->status }}">{{ $merchandiseRequest->statusLabel() }}</span></td>
-                            <td>
+                            <td class="ops-table-quantity">
                                 <strong>{{ number_format($row['served_units'], 0, ',', '.') }} de {{ number_format($row['target_units'], 0, ',', '.') }} expedidas</strong><br>
                                 <small>
                                     {{ number_format($row['pending_units'], 0, ',', '.') }} pendientes de expedir

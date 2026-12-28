@@ -10,8 +10,22 @@
 <div class="ops-table-controls" data-operational-controls="{{ $table }}">
     <nav aria-label="{{ $label }}" class="ops-table-states">
         @foreach (['all' => 'Todos', ...$list->statuses] as $key => $name)
+            @php
+                $tone = match ($key) {
+                    'draft', 'without_stock' => 'pending',
+                    'preparing', 'pending_review' => 'process',
+                    'pending' => 'review',
+                    'partially_fulfilled' => 'partial',
+                    'completed', 'confirmed', 'active', 'with_stock' => 'success',
+                    'cancelled', 'inactive' => 'error',
+                    'sent' => 'reserved',
+                    default => null,
+                };
+            @endphp
             <a href="{{ request()->url() }}?{{ http_build_query([...$query, $statusParam => $key]) }}"
+                @if ($tone) class="ops-table-state--{{ $tone }}" @endif
                 @if ($list->status === $key) aria-current="true" @endif>
+                @if ($tone)<i aria-hidden="true"></i>@endif
                 {{ $name }} <span>{{ $counts[$key] ?? 0 }}</span>
             </a>
         @endforeach
@@ -30,9 +44,12 @@
             </select>
             <button type="submit" class="button-secondary">Ordenar</button>
         </form>
+        <a class="button-secondary" href="{{ request()->url() }}?{{ http_build_query([...$query, 'export' => 'csv']) }}">CSV filtrado</a>
         <button type="button" class="button-secondary" data-operational-columns hidden
             aria-expanded="false" aria-controls="{{ $table }}-columns">Columnas</button>
-        <div id="{{ $table }}-columns" data-operational-options hidden></div>
-        <a class="button-secondary" href="{{ request()->url() }}?{{ http_build_query([...$query, 'export' => 'csv']) }}">CSV filtrado</a>
+        @if ($list->sort !== '')
+            <p class="ops-table-order">Orden actual: <strong>{{ $list->sorts[$list->sort][0] }}</strong></p>
+        @endif
+        <div id="{{ $table }}-columns" data-operational-options role="group" aria-label="Columnas visibles" hidden></div>
     </div>
 </div>

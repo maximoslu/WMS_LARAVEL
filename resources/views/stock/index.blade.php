@@ -157,7 +157,7 @@
                 </label>
             @else
                 <div class="auth-field">
-                    <span>SKU o descripcion</span>
+                    <span id="stock-item-filter-label">SKU o descripción</span>
                     <div
                         class="ajax-autocomplete"
                         data-ajax-autocomplete
@@ -177,6 +177,7 @@
                                 value="{{ $filters['search'] }}"
                                 class="auth-input"
                                 placeholder="Buscar referencia"
+                                aria-labelledby="stock-item-filter-label"
                                 autocomplete="off"
                                 data-autocomplete-input
                             >
@@ -190,7 +191,7 @@
                 </div>
 
                 <div class="auth-field">
-                    <span>Lote</span>
+                    <span id="stock-lot-filter-label">Lote</span>
                     <div
                         class="ajax-autocomplete"
                         data-ajax-autocomplete
@@ -209,6 +210,7 @@
                                 value="{{ $filters['lot'] }}"
                                 class="auth-input"
                                 placeholder="Filtrar por lote"
+                                aria-labelledby="stock-lot-filter-label"
                                 autocomplete="off"
                                 data-autocomplete-input
                             >
@@ -253,7 +255,7 @@
 
             @unless ($isClient)
                 <div class="auth-field">
-                    <span>Ubicación concreta</span>
+                    <span id="stock-location-filter-label">Ubicación concreta</span>
                     <div
                         class="ajax-autocomplete"
                         data-ajax-autocomplete
@@ -273,6 +275,7 @@
                                 value="{{ $filters['location'] }}"
                                 class="auth-input"
                                 placeholder="Buscar ubicacion"
+                                aria-labelledby="stock-location-filter-label"
                                 autocomplete="off"
                                 data-autocomplete-input
                             >
@@ -326,6 +329,31 @@
                 <a href="{{ route('stock.index') }}" class="button-secondary compact-button btn-compact wms-action-secondary">Limpiar</a>
             </div>
         </form>
+
+        <x-active-filters :filters="[
+            $canFilterClients && filled($filters['client_id']) ? 'Cliente seleccionado' : null,
+            filled($filters['search']) ? 'Búsqueda: '.$filters['search'] : (filled($filters['item_id'] ?? null) ? 'Artículo seleccionado' : null),
+            filled($filters['lot']) ? 'Lote: '.$filters['lot'] : null,
+            match ($filters['stock_state']) {
+                'without_stock' => 'Sin stock',
+                'all' => 'Con y sin stock',
+                default => null,
+            },
+            match ($filters['batch_status']) {
+                'available' => 'Disponibles',
+                'blocked' => 'Bloqueados',
+                'obsolete' => 'Obsoletos',
+                default => null,
+            },
+            \App\Models\StockPallet::stockCategoryOptions()[$filters['stock_category'] ?? 'all'] ?? null,
+            ! $isClient && filled($filters['location']) ? 'Ubicación: '.$filters['location'] : (! $isClient && filled($filters['location_id'] ?? null) ? 'Ubicación seleccionada' : null),
+            match ($filters['location_state'] ?? 'all') {
+                'with_location' => 'Con ubicación',
+                'without_location' => 'Sin ubicación',
+                default => null,
+            },
+            ! $isClient && $filters['only_peaks'] ? 'Solo con picos' : null,
+        ]" :context="$filters['stock_state'] === 'with_stock' ? ['Vista: con stock'] : []" />
     </section>
 
     @if ($rows->isEmpty())
@@ -345,23 +373,23 @@
                 @endif
             </div>
 
-            <div class="data-table-wrap stock-table-wrap">
+            <div class="data-table-wrap stock-table-wrap ops-table-scroll" data-pin-first-column="true">
                 <table id="operational-stock" class="data-table stock-table table-compact stock-table--master{{ $isClient ? ' stock-table--client' : '' }}" aria-label="Vista operativa de stock por partidas">
                     <thead>
                         <tr>
                             <th class="stock-column-sticky">SKU</th>
                             <th>Descripcion</th>
-                            <th>Lote</th>
+                            <th @if (in_array($operationalTable->sort, ['lot-asc', 'lot-desc'], true)) aria-sort="{{ $operationalTable->sort === 'lot-asc' ? 'ascending' : 'descending' }}" @endif>Lote</th>
                             @if ($isClient)
                                 <th class="stock-table-number">Palés totales</th>
                             @endif
                             <th class="stock-table-number">Cantidad</th>
                             @unless ($isClient)
-                                <th class="stock-table-center">Pallets almacen</th>
+                                <th class="stock-table-number">Pallets almacen</th>
                                 <th class="stock-table-center">Picos</th>
                             @endunless
                             <th>Estado</th>
-                            <th class="stock-table-center">{{ $isClient ? 'Detalle' : 'Accion' }}</th>
+                            <th class="stock-table-center" data-operational-essential>{{ $isClient ? 'Detalle' : 'Accion' }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -406,7 +434,7 @@
                                     @endif
                                 </td>
                                 @unless ($isClient)
-                                    <td class="stock-table-center">{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</td>
+                                    <td class="stock-table-number">{{ number_format($row['warehouse_pallets'], 2, ',', '.') }}</td>
                                     <td class="stock-table-center">
                                         @if ($row['peaks_count'] > 0)
                                             <span class="stock-peak-badge">{{ number_format($row['peaks_count'], 0, ',', '.') }} {{ $row['peaks_count'] === 1 ? 'pico' : 'picos' }}</span>

@@ -101,7 +101,7 @@
                 </label>
 
                 <label class="auth-field wms-filter-search">
-                    <span>Pedido, SKU o descripcion</span>
+                    <span>Pedido, SKU o descripción</span>
                     <input
                         type="text"
                         name="search"
@@ -117,15 +117,7 @@
                 </div>
             </form>
 
-            <div class="wms-filter-summary" aria-label="Filtros aplicados">
-                @if ($visibleFilters->isNotEmpty())
-                    @foreach ($visibleFilters as $visibleFilter)
-                        <span class="wms-filter-token">{{ $visibleFilter }}</span>
-                    @endforeach
-                @else
-                    <span class="wms-filter-muted">Sin filtros aplicados</span>
-                @endif
-            </div>
+            <x-active-filters :filters="$visibleFilters" />
         </section>
 
         @if ($requests->isEmpty())
@@ -153,7 +145,7 @@
                     </div>
                 </div>
 
-                <div class="wms-table-wrap">
+                <div class="wms-table-wrap ops-table-scroll" data-pin-first-column="true">
                     <table id="operational-orders" class="wms-data-table wms-request-table" aria-label="Listado de pedidos">
                         <thead>
                             <tr>
@@ -168,7 +160,7 @@
                                 <th class="wms-table-number">Picos</th>
                                 <th>Progreso</th>
                                 <th>Salida</th>
-                                <th>Estado</th>
+                                <th @if ($operationalTable->sort === 'status') aria-sort="other" @endif>Estado</th>
                                 <th class="wms-table-actions-cell">Acciones</th>
                             </tr>
                         </thead>

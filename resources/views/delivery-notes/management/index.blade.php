@@ -144,15 +144,7 @@
                 </div>
             </form>
 
-            <div class="wms-filter-summary" aria-label="Filtros aplicados">
-                @if ($visibleFilters->isNotEmpty())
-                    @foreach ($visibleFilters as $visibleFilter)
-                        <span class="wms-filter-token">{{ $visibleFilter }}</span>
-                    @endforeach
-                @else
-                    <span class="wms-filter-muted">Sin filtros aplicados</span>
-                @endif
-            </div>
+            <x-active-filters :filters="$visibleFilters" />
         </section>
 
         @if (! $hasClientFilter)
@@ -180,7 +172,7 @@
                     </div>
                 </div>
 
-                <div class="wms-table-wrap delivery-notes-table-wrap">
+                <div class="wms-table-wrap delivery-notes-table-wrap ops-table-scroll">
                     <table class="wms-data-table delivery-notes-table goods-receipts-table" aria-label="Gestion interna de albaranes">
                     <thead>
                         <tr>

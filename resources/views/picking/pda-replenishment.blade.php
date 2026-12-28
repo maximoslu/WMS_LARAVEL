@@ -49,14 +49,14 @@
                     <button class="pda-button pda-button--primary">{{ $record->started_at ? 'Confirmar en destino' : 'Iniciar traslado' }}</button>
                 </form>
                 @if ($record->started_at)
-                    <details>
+                    <details class="pda-disclosure pda-exception">
                         <summary>Comunicar incidencia</summary>
                         <form method="post" class="pda-form" action="{{ route('pda.replenishments.execute', $record) }}">
                             @csrf
                             <input type="hidden" name="action" value="incident">
                             <input type="hidden" name="operation_key" value="{{ Str::uuid() }}">
                             <label>Motivo <textarea name="reason" maxlength="500" required></textarea></label>
-                            <button class="pda-button pda-button--secondary">Registrar incidencia</button>
+                            <button class="pda-button pda-button--alert">Registrar incidencia</button>
                         </form>
                     </details>
                 @endif
@@ -67,9 +67,9 @@
         <h1>Reposiciones asignadas</h1>
         <div class="pda-list">
             @forelse ($jobs as $job)
-                <a class="pda-task-row" href="{{ route('pda.replenishments.show', $job) }}">
+                <a class="pda-task-row" data-state="{{ $job->incident_reason ? 'incident' : ($job->started_at ? 'in_progress' : 'reserved') }}" href="{{ route('pda.replenishments.show', $job) }}">
                     <strong>{{ $job->rule->item->sku }} · {{ $job->quantity_units }} uds.</strong>
-                    <span>{{ $job->incident_reason ? 'Incidencia' : ($job->started_at ? 'En curso' : 'Pendiente') }}</span>
+                    <span class="pda-tag">{{ $job->incident_reason ? 'Incidencia' : ($job->started_at ? 'En curso' : 'Asignada') }}</span>
                 </a>
             @empty
                 <p>No tienes reposiciones pendientes.</p>

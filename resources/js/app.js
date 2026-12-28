@@ -17,6 +17,8 @@ const setupAppDrawer = () => {
 
     const drawer = document.querySelector('[data-app-drawer]');
     const backdrop = document.querySelector('[data-drawer-backdrop]');
+    const shell = document.querySelector('[data-app-shell]');
+    const skipLink = document.querySelector('[data-skip-link]');
     const toggles = document.querySelectorAll('[data-drawer-toggle]');
     const closers = document.querySelectorAll('[data-drawer-close]');
     const desktopToggle = document.querySelector('[data-drawer-desktop]');
@@ -42,18 +44,36 @@ const setupAppDrawer = () => {
         isOpen = isOpen && !desktop.matches;
         const wasOpen = body.classList.contains('drawer-open');
         if (isOpen && !wasOpen) returnFocus = document.activeElement;
+        const visible = desktop.matches ? !collapsed : isOpen;
+        if (visible) {
+            drawer.inert = false;
+            drawer.removeAttribute('aria-hidden');
+        }
+        if (isOpen) {
+            drawer.setAttribute('role', 'dialog');
+            drawer.setAttribute('aria-label', 'Menú de MAXIMO WMS');
+            drawer.setAttribute('aria-modal', 'true');
+        } else {
+            drawer.removeAttribute('role');
+            drawer.removeAttribute('aria-label');
+            drawer.removeAttribute('aria-modal');
+            if (shell) shell.inert = false;
+            if (skipLink) skipLink.inert = false;
+            if (wasOpen && !desktop.matches && returnFocus?.isConnected) returnFocus.focus();
+        }
         body.classList.toggle('drawer-open', isOpen);
         drawer.classList.toggle('is-open', isOpen);
-        const visible = desktop.matches ? !collapsed : isOpen;
-        drawer.setAttribute('aria-hidden', String(!visible));
-        drawer.inert = !visible;
+        if (backdrop) backdrop.hidden = !isOpen;
 
-        if (backdrop) {
-            backdrop.hidden = !isOpen;
+        if (isOpen && !wasOpen) {
+            drawer.querySelector('[data-drawer-close]')?.focus();
+            if (shell) shell.inert = true;
+            if (skipLink) skipLink.inert = true;
         }
-
-        if (isOpen && !wasOpen) drawer.querySelector('[data-drawer-close]')?.focus();
-        if (!isOpen && wasOpen && !desktop.matches && returnFocus?.isConnected) returnFocus.focus();
+        if (!visible) {
+            drawer.inert = true;
+            drawer.setAttribute('aria-hidden', 'true');
+        }
         toggles.forEach((toggle) => {
             toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         });
@@ -102,19 +122,22 @@ const setupAppDrawer = () => {
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Tab' && body.classList.contains('drawer-open')) {
             const focusable = Array.from(drawer.querySelectorAll('a[href], button, summary, [tabindex="0"]'))
-                .filter((element) => element.getClientRects().length > 0 && !element.disabled);
+                .filter((element) => !element.disabled && (element.checkVisibility?.() ?? element.getClientRects().length > 0));
             const first = focusable[0];
             const last = focusable.at(-1);
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         }
         if (event.key === 'Escape' && body.classList.contains('drawer-open')) {
+            event.preventDefault();
             closeDrawer();
         }
     });
 
     const syncViewport = () => {
-        const hadDrawerFocus = drawer.contains(document.activeElement);
+        const activeElement = document.activeElement;
+        const hadDrawerFocus = drawer.contains(activeElement);
+        const switchFocus = desktop.matches ? Array.from(toggles).includes(activeElement) : desktopToggle === activeElement;
         const wasMobileOpen = body.classList.contains('drawer-open');
         sections.forEach((section) => {
             section.open = section.classList.contains('is-active-section')
@@ -122,7 +145,7 @@ const setupAppDrawer = () => {
         });
         syncDesktop();
         closeDrawer();
-        if ((hadDrawerFocus && drawer.inert) || (desktop.matches && wasMobileOpen)) {
+        if (switchFocus || (hadDrawerFocus && drawer.inert) || (desktop.matches && wasMobileOpen)) {
             const visibleToggle = desktop.matches ? desktopToggle : toggles[0];
             visibleToggle?.focus();
         }

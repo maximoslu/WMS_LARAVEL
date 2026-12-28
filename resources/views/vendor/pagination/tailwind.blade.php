@@ -1,5 +1,5 @@
 @if ($paginator->hasPages())
-    <nav role="navigation" aria-label="Navegacion de paginas" class="wms-pagination">
+    <nav aria-label="Navegación de páginas" class="wms-pagination">
         <div class="wms-pagination-mobile">
             @if ($paginator->onFirstPage())
                 <span class="wms-pagination-link wms-pagination-link--disabled">
@@ -10,6 +10,10 @@
                     Anterior
                 </a>
             @endif
+
+            <p class="wms-pagination-summary ops-table-page" aria-current="page">
+                Página <strong>{{ $paginator->currentPage() }}</strong> de {{ $paginator->lastPage() }}
+            </p>
 
             @if ($paginator->hasMorePages())
                 <a href="{{ $paginator->nextPageUrl() }}" rel="next" class="wms-pagination-link">
@@ -68,7 +72,7 @@
                                     <span class="wms-pagination-link wms-pagination-link--active">{{ $page }}</span>
                                 </span>
                             @else
-                                <a href="{{ $url }}" class="wms-pagination-link" aria-label="Ir a la pagina {{ $page }}">
+                                <a href="{{ $url }}" class="wms-pagination-link" aria-label="Ir a la página {{ $page }}">
                                     {{ $page }}
                                 </a>
                             @endif

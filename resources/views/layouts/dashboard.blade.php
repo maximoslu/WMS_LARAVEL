@@ -25,7 +25,7 @@
         @php($userInitials = collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn (string $chunk) => strtoupper(substr($chunk, 0, 1)))->implode(''))
         @php($notificationsAriaLabel = $unreadNotificationsCount > 0 ? 'Notificaciones, '.$unreadNotificationsCount.' sin leer' : 'Notificaciones')
 
-        <a class="u01-skip-link" href="#main-content">Saltar al contenido</a>
+        <a class="u01-skip-link" href="#main-content" data-skip-link>Saltar al contenido</a>
         <div class="app-drawer-backdrop" data-drawer-backdrop hidden></div>
 
         <aside class="app-drawer" id="app-drawer" data-app-drawer aria-hidden="true">
@@ -47,7 +47,7 @@
                         class="app-menu-toggle"
                         data-drawer-close
                         aria-controls="app-drawer"
-                        aria-label="Cerrar menu"
+                        aria-label="Cerrar menú"
                     >
                         <span></span>
                         <span></span>
@@ -88,10 +88,9 @@
                         <details class="ops-nav-section{{ $sectionActive ? ' is-active-section' : '' }}" data-navigation-section="{{ $section['key'] }}" @if($sectionActive) open @endif>
                             <summary class="ops-nav-summary">
                                 <span class="ops-nav-section-title">
-                                    <span class="ops-nav-section-marker" aria-hidden="true"></span>
                                     <strong>{{ $section['title'] }}</strong>
                                 </span>
-                                <span class="ops-status badge-compact">{{ count($section['children']) }}</span>
+                                <span class="u01-nav-chevron" aria-hidden="true"></span>
                             </summary>
 
                             <div class="ops-nav-list">
@@ -123,14 +122,14 @@
                 </nav>
 
                 <div class="app-drawer-utilities">
-                    <a href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('profile.*') ? ' is-active' : '' }}">
+                    <a href="{{ route('profile.edit') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('profile.*') ? ' is-active' : '' }}" @if(request()->routeIs('profile.*')) aria-current="page" @endif>
                         <span class="app-action-icon" aria-hidden="true">
                             <x-module-icon name="profile" />
                         </span>
                         <span>Mi perfil</span>
                     </a>
 
-                    <a href="{{ route('notifications.index') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('notifications.*') ? ' is-active' : '' }}" aria-label="{{ $notificationsAriaLabel }}">
+                    <a href="{{ route('notifications.index') }}" class="button-secondary compact-button btn-compact app-utility-link{{ request()->routeIs('notifications.*') ? ' is-active' : '' }}" aria-label="{{ $notificationsAriaLabel }}" @if(request()->routeIs('notifications.*')) aria-current="page" @endif>
                         <span class="app-action-icon" aria-hidden="true">
                             <x-module-icon name="notifications" />
                         </span>
@@ -146,14 +145,14 @@
                             <span class="app-action-icon" aria-hidden="true">
                                 <x-module-icon name="logout" />
                             </span>
-                            <span>Cerrar sesion</span>
+                            <span>Cerrar sesión</span>
                         </button>
                     </form>
                 </div>
             </div>
         </aside>
 
-        <div class="app-shell">
+        <div class="app-shell" data-app-shell>
             <header class="app-topbar surface-card">
                 <div class="app-topbar-start">
                     <button
@@ -162,7 +161,7 @@
                         data-drawer-toggle
                         aria-controls="app-drawer"
                         aria-expanded="false"
-                        aria-label="Abrir menu"
+                        aria-label="Abrir menú"
                     >
                         <span></span>
                         <span></span>
@@ -177,7 +176,10 @@
                         aria-expanded="true"
                         aria-label="Ocultar menú lateral"
                         title="Ocultar menú lateral"
-                    >Menú</button>
+                    >
+                        <span class="u01-menu-icon" aria-hidden="true"></span>
+                        <span>Menú</span>
+                    </button>
 
                     <a href="{{ route('dashboard') }}" class="app-topbar-brand" aria-label="Ir al panel de control">
                         <img

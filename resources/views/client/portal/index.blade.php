@@ -84,14 +84,17 @@
                     <h3 class="portal-order-group" id="portal-active-orders">Pedidos activos</h3>
                     <ul class="portal-list" aria-labelledby="portal-active-orders">
                         @forelse ($portal['orders'] as $order)
-                            <li>
+                            <li class="portal-order-row">
                                 <a class="portal-list-title" href="{{ route('merchandise-requests.show', $order) }}">
                                     <strong>{{ $order->referenceCode() }}</strong>
                                     @if ($order->submittedAt())
                                         <small>{{ $order->submittedAt()->timezone('Europe/Madrid')->format('d/m/Y · H:i') }}</small>
                                     @endif
                                 </a>
-                                <span class="portal-status">{{ $order->statusLabel() }}</span>
+                                <span class="portal-status merchandise-request-status--{{ $order->status }}">{{ $order->statusLabel() }}</span>
+                                @if ($progress = $portal['orderProgress']->get($order->id))
+                                    <x-shipment-progress :progress="$progress" :label="'Progreso de expedición de '.$order->referenceCode()" />
+                                @endif
                             </li>
                         @empty
                             <li class="portal-empty">No tienes pedidos activos.</li>
@@ -111,7 +114,7 @@
                                         Ver albarán<span class="sr-only"> de {{ $dispatch->dispatchNumber() }}</span>
                                     </a>
                                 </div>
-                                <span class="portal-status">{{ $dispatch->statusLabel() }}</span>
+                                <span class="portal-status dispatch-status--{{ $dispatch->status }}">{{ $dispatch->statusLabel() }}</span>
                             </li>
                         @empty
                             <li class="portal-empty">Todavía no hay expediciones de pedidos para mostrar.</li>

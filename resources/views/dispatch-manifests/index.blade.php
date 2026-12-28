@@ -61,8 +61,8 @@
             <section class="manifest-card">
                 <h2>Expediciones pendientes</h2>
                 <p class="manifest-muted">Preparadas y disponibles para asignar a un vehículo.</p>
-                <div class="manifest-table-wrap">
-                    <table class="manifest-table">
+                <div class="manifest-table-wrap ops-table-scroll">
+                    <table class="manifest-table" aria-label="Expediciones pendientes">
                         <thead><tr><th>Salida</th><th>Preparadas</th><th>Estado</th></tr></thead>
                         <tbody>
                             @forelse ($pending as $dispatch)
@@ -82,8 +82,8 @@
 
             <section class="manifest-card">
                 <h2>Manifiestos por vehículo</h2>
-                <div class="manifest-table-wrap">
-                    <table class="manifest-table">
+                <div class="manifest-table-wrap ops-table-scroll">
+                    <table class="manifest-table" aria-label="Manifiestos por vehículo">
                         <thead><tr><th>Vehículo / servicio</th><th>Corte local</th><th>Lecturas</th></tr></thead>
                         <tbody>
                             @forelse ($manifests as $reference)

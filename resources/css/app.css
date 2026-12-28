@@ -1,5 +1,6 @@
 @import url('https://fonts.bunny.net/css?family=manrope:400,500,600,700,800|space-grotesk:500,700');
 @import 'tailwindcss';
+@import './operational-colors.css';
 @import './deca.css';
 @import './client-portal.css';
 
@@ -7364,6 +7365,12 @@ body.brand-body.app-shell-body .goods-receipt-workbench {
     border: 1px solid rgba(21, 78, 111, 0.14);
 }
 
+.merchandise-request-status--partially_fulfilled {
+    background: var(--wms-state-partial-bg);
+    color: var(--wms-state-partial-ink);
+    border: 1px solid currentColor;
+}
+
 .merchandise-request-status--completed {
     background: #deefe4;
     color: #14653c;
@@ -11210,6 +11217,12 @@ body.brand-body.app-shell-body .wms-status-chip--sent {
     border-color: #c4b5fd;
     color: #5b21b6;
     background: #f5f3ff;
+}
+
+body.brand-body.app-shell-body .wms-status-chip--partially_fulfilled {
+    border-color: var(--wms-state-partial-accent);
+    color: var(--wms-state-partial-ink);
+    background: var(--wms-state-partial-bg);
 }
 
 body.brand-body.app-shell-body .wms-status-chip--completed {
@@ -17604,6 +17617,54 @@ body.brand-body.app-shell-body .app-desktop-menu-toggle {
     margin: 0;
 }
 
+.shipment-progress {
+    --shipment-fill: var(--wms-state-partial-accent);
+    display: grid;
+    gap: .3rem;
+    min-width: 0;
+    margin-block: .4rem .8rem;
+    color: var(--wms-state-pending-ink);
+    font-size: .82rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.shipment-progress[data-progress="complete"] {
+    --shipment-fill: var(--wms-state-success-accent);
+}
+
+.shipment-progress p {
+    margin: 0;
+}
+
+.shipment-progress progress {
+    width: 100%;
+    height: .55rem;
+    accent-color: var(--shipment-fill);
+}
+
+@media (forced-colors: none) {
+    .shipment-progress progress {
+        appearance: none;
+        overflow: hidden;
+        border: 0;
+        border-radius: 999px;
+        background: var(--wms-state-pending-bg);
+    }
+
+    .shipment-progress progress::-webkit-progress-bar {
+        background: var(--wms-state-pending-bg);
+    }
+
+    .shipment-progress progress::-webkit-progress-value {
+        background: var(--shipment-fill);
+    }
+
+    .shipment-progress progress::-moz-progress-bar {
+        background: var(--shipment-fill);
+    }
+}
+
 .order-operation-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
@@ -17622,6 +17683,19 @@ body.brand-body.app-shell-body .app-desktop-menu-toggle {
     margin: .2rem 0 0;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+}
+
+.order-operation-reserved dt {
+    color: var(--wms-state-reserved-ink);
+}
+
+.order-operation-prepared dt,
+.order-operation-shipped dt {
+    color: var(--wms-state-process-ink);
+}
+
+.order-operation-shortfall dt {
+    color: var(--wms-state-error-ink);
 }
 
 .order-operation-list {

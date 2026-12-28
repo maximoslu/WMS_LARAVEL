@@ -30,9 +30,9 @@
                 </label>
                 <button class="button-secondary">Filtrar</button>
             </form>
-            <div class="overflow-x-auto">
-                <table class="data-table table-compact w-full">
-                    <thead><tr><th>Sesión</th><th>Cliente y zona</th><th>Operarios</th><th>Resueltas</th><th>Estado</th></tr></thead>
+            <div class="overflow-x-auto ops-table-scroll">
+                <table class="data-table table-compact w-full" aria-label="Sesiones de recuento">
+                    <thead><tr><th>Sesión</th><th>Cliente y zona</th><th>Operarios</th><th class="wms-table-number">Resueltas</th><th>Estado</th></tr></thead>
                     <tbody>
                         @forelse ($sessions as $inventory)
                             <tr>
@@ -40,7 +40,7 @@
                                     <div class="text-sm">{{ $inventory->started_at->format('d/m/Y H:i') }}</div></td>
                                 <td>{{ $inventory->client->name }} · {{ $inventory->scope_filters['zone'] }}</td>
                                 <td>{{ $inventory->counter?->name ?? 'Pendiente' }} / {{ $inventory->recounter?->name ?? 'Pendiente' }}</td>
-                                <td>{{ $inventory->resolved_count }} de {{ $inventory->count_lines_count }}</td>
+                                <td class="wms-table-number">{{ $inventory->resolved_count }} de {{ $inventory->count_lines_count }}</td>
                                 <td>{{ $inventory->isInProgress() ? 'Abierta' : 'Cerrada' }}</td>
                             </tr>
                         @empty

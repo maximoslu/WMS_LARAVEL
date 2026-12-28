@@ -326,7 +326,7 @@
                     </div>
                 </div>
 
-                <div class="data-table-wrap wms-table-wrap">
+                <div class="data-table-wrap wms-table-wrap ops-table-scroll">
                     <table class="data-table table-compact wms-stock-data-table" aria-label="Listado de ubicaciones">
                         <thead>
                             <tr>

@@ -69,9 +69,9 @@
         @if ($historyOrder === null && $operatorFilter === null && in_array($stage, ['all', 'pending', 'risk'], true))
         <section class="surface-card ops-section-card grid gap-4">
             <h2 class="ops-page-title">Pedidos pendientes</h2>
-            <div class="data-table-wrap">
-                <table class="data-table">
-                    <thead><tr><th>Pedido</th><th>Fecha solicitada</th><th>Prioridad</th><th>Líneas</th><th>Operario de {{ $warehouse->name }}</th></tr></thead>
+            <div class="data-table-wrap ops-table-scroll">
+                <table class="data-table" aria-label="Pedidos pendientes de asignar">
+                    <thead><tr><th>Pedido</th><th>Fecha solicitada</th><th>Prioridad</th><th class="wms-table-number">Líneas</th><th>Operario de {{ $warehouse->name }}</th></tr></thead>
                     <tbody>
                         @forelse ($orders as $order)
                             <tr>
@@ -84,7 +84,7 @@
                                     @endif
                                 </td>
                                 <td>{{ \App\Services\Stock\GuidedPicking::priority($order) === 'urgent' ? 'Urgente' : 'Normal' }}</td>
-                                <td>{{ $order->lines_count }}</td>
+                                <td class="wms-table-number">{{ $order->lines_count }}</td>
                                 <td>
                                     @if ($operators->isNotEmpty())
                                         <form method="post" action="{{ route('picking.store') }}" class="inline-actions">

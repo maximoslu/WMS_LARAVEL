@@ -153,15 +153,7 @@
                 </div>
             </form>
 
-            <div class="wms-filter-summary" aria-label="Filtros aplicados">
-                @if ($visibleFilters->isNotEmpty())
-                    @foreach ($visibleFilters as $visibleFilter)
-                        <span class="wms-filter-token">{{ $visibleFilter }}</span>
-                    @endforeach
-                @else
-                    <span class="wms-filter-muted">Sin filtros aplicados</span>
-                @endif
-            </div>
+            <x-active-filters :filters="$visibleFilters" />
         </section>
 
         @if ($receipts->isEmpty())
@@ -185,14 +177,14 @@
                     </div>
                 </div>
 
-                <div class="wms-table-wrap goods-receipts-table-wrap">
+                <div class="wms-table-wrap goods-receipts-table-wrap ops-table-scroll" data-pin-first-column="true">
                     <table id="operational-receipts" class="wms-data-table goods-receipts-table" aria-label="Listado de entradas">
                         <thead>
                             <tr>
-                                <th>Entrada</th>
+                                <th @if ($operationalTable->sort === 'reference') aria-sort="ascending" @endif>Entrada</th>
                                 <th>Cliente</th>
                                 <th>Proveedor</th>
-                                <th>Recepcion</th>
+                                <th @if (in_array($operationalTable->sort, ['date-asc', 'date-desc'], true)) aria-sort="{{ $operationalTable->sort === 'date-asc' ? 'ascending' : 'descending' }}" @endif>Recepcion</th>
                                 <th>Creada por</th>
                                 <th class="wms-table-number">Lineas</th>
                                 <th class="wms-table-number">Partidas</th>

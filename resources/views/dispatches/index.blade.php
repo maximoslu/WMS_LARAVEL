@@ -129,26 +129,36 @@
             @endif
         </section>
 
-        <section class="surface-card compact-card">
+        <section class="surface-card compact-card wms-filter-panel">
             <x-operational-table-controls table="operational-dispatches" :list="$operationalTable" :counts="$operationalCounts"
                 :filters="['client_id' => $filterClientId ?: null, 'search' => $filterSearch]" />
             <form method="GET" action="{{ route('dispatches.index') }}" class="wms-filter-grid">
                 <input type="hidden" name="status" value="{{ $operationalTable->status }}">
                 <input type="hidden" name="sort" value="{{ $operationalTable->sort }}">
-                <label>Cliente
-                    <select name="client_id">
-                        <option value="">Todos</option>
+                <label class="auth-field">
+                    <span>Cliente</span>
+                    <select name="client_id" class="auth-input">
+                        <option value="">Todos los clientes</option>
                         @foreach ($filterClients as $client)
                             <option value="{{ $client->id }}" @selected($filterClientId === $client->id)>{{ $client->name }}</option>
                         @endforeach
                     </select>
                 </label>
-                <label>Salida o referencia del pedido
-                    <input type="search" name="search" value="{{ $filterSearch }}" maxlength="100">
+                <label class="auth-field wms-filter-search">
+                    <span>Salida o referencia del pedido</span>
+                    <input type="search" name="search" class="auth-input" value="{{ $filterSearch }}" maxlength="100">
                 </label>
-                <button type="submit" class="button-primary">Filtrar</button>
-                <a class="button-secondary" href="{{ route('dispatches.index') }}">Limpiar</a>
+                <div class="wms-filter-actions">
+                    <button type="submit" class="button-primary compact-button btn-compact">Filtrar</button>
+                    <a class="button-secondary compact-button btn-compact" href="{{ route('dispatches.index') }}">Limpiar</a>
+                </div>
             </form>
+
+            <x-active-filters :filters="[
+                $filterClientId ? 'Cliente seleccionado' : null,
+                filled($filterSearch) ? 'Búsqueda: '.$filterSearch : null,
+                isset($operationalTable->statuses[$operationalTable->status]) ? 'Estado: '.$operationalTable->statuses[$operationalTable->status] : null,
+            ]" />
         </section>
 
         @if ($dispatches->isEmpty())
@@ -174,11 +184,11 @@
                     </div>
                 </div>
 
-                <div class="wms-table-wrap dispatch-table-wrap">
+                <div class="wms-table-wrap dispatch-table-wrap ops-table-scroll">
                     <table id="operational-dispatches" class="wms-data-table dispatch-table" aria-label="Listado de salidas">
                         <thead>
                             <tr>
-                                <th>Salida</th>
+                                <th @if ($operationalTable->sort === 'reference') aria-sort="ascending" @endif>Salida</th>
                                 <th>Cliente</th>
                                 <th>Origen</th>
                                 <th>Pedido</th>

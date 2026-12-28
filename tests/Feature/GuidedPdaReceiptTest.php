@@ -149,7 +149,7 @@ class GuidedPdaReceiptTest extends TestCase
         $other = $line->replicate();
         $other->fill(['lot' => '00SEGUNDO', 'quantity_units' => 1])->save();
         $receipt->update(['ai_status' => GoodsReceipt::AI_STATUS_COMPLETED, 'ai_extracted_data' => ['proposal' => true]]);
-        $otherWarehouse = Warehouse::factory()->for($client)->create();
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'PDA-LAB-OTRA']);
         $wrongWarehouse = $task->replicate();
         $wrongWarehouse->forceFill(['warehouse_id' => $otherWarehouse->id, 'creation_key' => (string) Str::uuid()])->save();
         $wrongClient = $task->replicate();

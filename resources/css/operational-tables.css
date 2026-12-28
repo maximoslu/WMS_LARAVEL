@@ -1,11 +1,250 @@
-.ops-table-controls { display: grid; gap: .75rem; margin-block: .85rem; min-width: 0; }
-.ops-table-states, .ops-table-tools, .ops-table-tools form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-.ops-table-states a { display: inline-flex; gap: .45rem; align-items: center; min-height: 36px; border: 1px solid #cddbe4; background: #fff; color: #172d40; border-radius: .5rem; padding: .3rem .6rem; }
-.ops-table-states a[aria-current="true"] { background: #086e83; border-color: #086e83; color: #fff; }
-.ops-table-states span { background: #e7f0f4; color: #172d40; padding: .05rem .4rem; border-radius: 2rem; }
-.ops-table-tools [data-operational-options] { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: .35rem .65rem; }
-.ops-table-tools [hidden] { display: none !important; }
-.ops-table-tools [data-operational-options] label { display: inline-flex; align-items: center; gap: .3rem; }
-.ops-table-tools [data-operational-options] input { min-height: 0 !important; }
-.ops-column-hidden { display: none !important; }
-@media (max-width: 640px) { .ops-table-states a { min-height: 44px; } .ops-table-tools form { width: 100%; } }
+.ops-table-controls {
+    display: grid;
+    gap: .65rem;
+    margin-block: .85rem;
+    min-width: 0;
+}
+
+.ops-table-states,
+.ops-table-tools,
+.ops-table-tools form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem;
+}
+
+.ops-table-states a {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 36px;
+    padding: .3rem .6rem;
+    border: 1px solid #c9d9e3;
+    border-radius: .5rem;
+    background: #fff;
+    color: #172d40;
+    font-weight: 650;
+}
+
+.ops-table-states a:hover {
+    background: #eef6fa;
+}
+
+.ops-table-states a[aria-current="true"] {
+    background: #086e83;
+    border-color: #086e83;
+    color: #fff;
+}
+
+.ops-table-states i {
+    flex: none;
+    inline-size: .5rem;
+    block-size: .5rem;
+    border-radius: 50%;
+    background: var(--ops-state-dot);
+}
+
+.ops-table-states a[aria-current="true"] i {
+    outline: 1px solid white;
+    outline-offset: 1px;
+}
+
+.ops-table-state--pending { --ops-state-dot: var(--wms-state-pending-accent, #64748b); }
+.ops-table-state--process { --ops-state-dot: var(--wms-state-process-accent, #2563a0); }
+.ops-table-state--review { --ops-state-dot: var(--wms-state-review-accent, #a16503); }
+.ops-table-state--partial { --ops-state-dot: var(--wms-state-partial-accent, #b45309); }
+.ops-table-state--success { --ops-state-dot: var(--wms-state-success-accent, #167047); }
+.ops-table-state--error { --ops-state-dot: var(--wms-state-error-accent, #b8322b); }
+.ops-table-state--reserved { --ops-state-dot: var(--wms-state-reserved-accent, #7349a9); }
+
+.ops-table-states span {
+    padding: .04rem .4rem;
+    border-radius: 2rem;
+    background: #e7f0f4;
+    color: #172d40;
+    font-variant-numeric: tabular-nums;
+}
+
+.ops-table-tools :is(form, select) {
+    max-inline-size: 100%;
+}
+
+.ops-table-order {
+    margin: 0;
+    color: var(--u01-muted, #526579);
+    font-size: .8125rem;
+}
+
+.ops-table-tools [data-operational-options] {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: .25rem .8rem;
+    padding: .4rem .65rem;
+    border: 1px solid #c9d9e3;
+    border-radius: .5rem;
+    background: #fff;
+}
+
+.ops-table-tools [data-operational-options] label {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.ops-table-tools [data-operational-options] input {
+    inline-size: 1rem;
+    min-height: 0 !important;
+}
+
+.ops-table-tools [hidden],
+.ops-column-hidden {
+    display: none !important;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: auto;
+    scroll-padding-block-start: var(--ops-table-head-height, 0px);
+    scroll-padding-inline-start: var(--ops-table-pin-width, 0px);
+}
+
+.ops-table-scroll:focus-visible {
+    outline: 3px solid var(--wms-focus, #18509a);
+    outline-offset: -3px;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > :is(thead, tbody) > tr > :is(th, td) {
+    padding: .5rem .65rem;
+    border-block-end: 1px solid #dde7ed;
+    font-size: .8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > thead > tr > th {
+    background: #e8f1f7;
+    color: #263f54;
+    font-weight: 800;
+    letter-spacing: .01em;
+    overflow-wrap: normal;
+    text-transform: none;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll .wms-request-code > strong {
+    white-space: nowrap;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll .stock-table--master .stock-cell-main {
+    min-inline-size: 8.5rem;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll .stock-table--master > :is(thead, tbody) > tr > :is(th, td):nth-child(3) {
+    min-inline-size: 6rem;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > thead > tr > th[aria-sort] {
+    background: #d7ecf4;
+    box-shadow: inset 0 -2px #087c91;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > tbody > tr:where(:not(.stock-detail-row, .stock-row--blocked, .stock-row--obsolete, .stock-row--misc)) {
+    --ops-table-row-bg: #fff;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > tbody > tr:where(:not(.stock-detail-row, .stock-row--blocked, .stock-row--obsolete, .stock-row--misc):nth-child(even of :not(.stock-detail-row))) {
+    --ops-table-row-bg: #f5f8fb;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > tbody > tr:where(:not(.stock-detail-row, .stock-row--blocked, .stock-row--obsolete, .stock-row--misc)):is(:hover, :focus-within) {
+    --ops-table-row-bg: #eaf5fa;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > tbody > tr:where(:not(.stock-detail-row, .stock-row--blocked, .stock-row--obsolete, .stock-row--misc)) > td {
+    background: var(--ops-table-row-bg);
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > :is(thead, tbody) > tr > :is(.wms-table-number, .stock-table-number, .ops-table-quantity) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+body.brand-body.app-shell-body .ops-table-scroll > table > :is(thead, tbody) > tr > :is(.wms-table-number, .stock-table-number) {
+    white-space: nowrap;
+}
+
+body.brand-body.app-shell-body .wms-pagination-link--active {
+    background: #086e83;
+    border-color: #086e83;
+    color: white;
+    font-weight: 800;
+}
+
+.wms-pagination .ops-table-page {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 64rem) and (min-height: 40rem) {
+    body.brand-body.app-shell-body .ops-table-scroll {
+        max-block-size: min(65vh, 42rem);
+    }
+
+    body.brand-body.app-shell-body .ops-table-scroll > table > thead > tr > th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+    }
+}
+
+/* Preserve the reference while wide rows scroll horizontally on desktop. */
+@media (min-width: 64rem) {
+    body.brand-body.app-shell-body .ops-table-scroll[data-pin-first-column] > table > :is(thead, tbody) > tr > :first-child:not([colspan]) {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        border-inline-end: 1px solid #d5e1e9;
+    }
+
+    body.brand-body.app-shell-body .ops-table-scroll[data-pin-first-column] > table > thead > tr > th:first-child {
+        z-index: 3;
+    }
+}
+
+@media (max-width: 40rem), (pointer: coarse) {
+    .ops-table-states a,
+    .ops-table-tools [data-operational-options] label,
+    body.brand-body.app-shell-body .ops-table-scroll :is(a.btn-table, button.btn-table),
+    body.brand-body.app-shell-body .wms-pagination a.wms-pagination-link {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 40rem) {
+    body.brand-body.app-shell-body .ops-table-tools {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ops-table-tools :is(form, .ops-table-order, [data-operational-options]) {
+        grid-column: 1 / -1;
+    }
+
+    .ops-table-tools form {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .ops-table-tools .button-secondary {
+        min-height: 44px;
+    }
+}
