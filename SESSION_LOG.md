@@ -2,7 +2,7 @@
 
 ## 28/12/2026 · C1 · Capacidad y ubicación inteligente
 
-Dirección, Administración y Almacén · Servidor_MONGE. Candidata C1 sobre F1 97cbfe11 en WORKTREES/c1-capacidad. Usa la ficha acreditada de capacidad, stock físico y matrículas vigentes. Mantiene el piloto guiado y revalida las admisiones ordinarias bajo bloqueo; los límites pendientes quedan señalados. Visor bajo demanda y recomendaciones de Entradas y Reubicaciones. [Informe y continuidad](docs/research/MAXIMO_C1_CAPACIDAD.md).
+Dirección, Administración y Almacén · Servidor_MONGE. C1 cerrada en GitHub main 842decd9 y Forge 86894228. Capacidad acreditada por ubicación, calle, zona y nave, capa 3D bajo demanda y recomendaciones en Entradas y Reubicaciones. La validación transaccional conserva el piloto guiado y protege los límites acreditados. MySQL 1.450 aprobadas, una omisión prevista y 15.462 aserciones, carreras 7/63, JavaScript 59/59, Vite 98, Pint y reversión conformes. Producción en lectura. B1 queda preparada con A1 y C1. [Informe y continuidad](docs/research/MAXIMO_C1_CAPACIDAD.md).
 
 ## 18/12/2026 · U15.2 y U15.3 técnica · Carga y recuperación · Hilo 4
 
