@@ -28,7 +28,6 @@ use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\GoodsReceiptSupplierResolver;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\GoodsReceipts\ReceiptQuarantine;
-use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Returns\ReturnAccess;
 use App\Services\Stock\StockSerials;
@@ -438,7 +437,11 @@ class GoodsReceiptController extends Controller
                     if ($goodsReceipt->inbound_notice_id !== null) {
                         $goodsReceipt->inboundNotice()->lockForUpdate()->firstOrFail();
                     }
-                    app(LocationCapacityLock::class)->acquire(collect($validated['lines'])->pluck('location_id')->filter()->unique()->values()->all());
+                    $this->stockApplicationService->lockReceiptUpdateLocations(
+                        $goodsReceipt,
+                        collect($validated['lines'])->pluck('location_id')->filter()->all(),
+                        $mustReapplyStock,
+                    );
                 }
 
                 if ($mustReapplyStock) {

@@ -62,7 +62,10 @@ class StockBatchRelocationService
         $stockPallet->assertOutsideReceiptQuarantine($destinationErrorKey);
         GuidedPicking::assertBatchRelocatable($stockPallet->id, $destinationErrorKey);
 
-        if ($validateCapacity && $destination !== null && $destination->id !== $stockPallet->location_id) {
+        // An accounting deficit without physical stock does not consume warehouse space.
+        $occupiesSpace = $stockPallet->quantity_units > 0 || $stockPallet->full_pallets > 0
+            || $stockPallet->peaks_count > 0 || (float) $stockPallet->warehouse_pallets > 0;
+        if ($validateCapacity && $destination !== null && $destination->id !== $stockPallet->location_id && $occupiesSpace) {
             $this->operationalCapacity->assertAdmission(
                 $destination,
                 $stockPallet->item,

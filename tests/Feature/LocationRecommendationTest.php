@@ -44,9 +44,13 @@ final class LocationRecommendationTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('warehouse_id', $warehouse->id)
             ->assertJsonCount(1, 'warehouses')
-            ->assertJsonFragment(['id' => $compatible->id, 'status' => 'eligible', 'revision' => 3])
-            ->assertJsonFragment(['id' => $pending->id, 'status' => 'review'])
-            ->assertJsonFragment(['id' => $reserved->id, 'status' => 'rejected'])
+            ->assertJsonPath('recommendations.0.id', $compatible->id)
+            ->assertJsonPath('recommendations.0.status', 'eligible')
+            ->assertJsonPath('recommendations.0.revision', 3)
+            ->assertJsonPath('recommendations.1.id', $pending->id)
+            ->assertJsonPath('recommendations.1.status', 'review')
+            ->assertJsonPath('recommendations.2.id', $reserved->id)
+            ->assertJsonPath('recommendations.2.status', 'rejected')
             ->assertJsonMissing(['code' => 'B-01'])
             ->assertJsonMissing(['source' => 'Medición interna de ensayo']);
         self::assertStringContainsString('no-store', $response->headers->get('Cache-Control', ''));
@@ -82,9 +86,11 @@ final class LocationRecommendationTest extends TestCase
         $input = ['client_id' => $client->id, 'item_id' => $item->id, 'stock_pallet_id' => $batch->id];
 
         $this->actingAs($operator)->postJson(route('locations.recommendations'), $input + ['operation' => 'whole'])
-            ->assertOk()->assertJsonFragment(['id' => $destination->id, 'status' => 'rejected']);
+            ->assertOk()->assertJsonPath('recommendations.0.id', $destination->id)
+            ->assertJsonPath('recommendations.0.status', 'rejected');
         $this->postJson(route('locations.recommendations'), $input + ['operation' => 'split', 'quantity' => 1])
-            ->assertOk()->assertJsonFragment(['id' => $destination->id, 'status' => 'eligible']);
+            ->assertOk()->assertJsonPath('recommendations.0.id', $destination->id)
+            ->assertJsonPath('recommendations.0.status', 'eligible');
         $this->postJson(route('locations.recommendations'), $input + ['operation' => 'split', 'quantity' => 3])
             ->assertUnprocessable()->assertJsonValidationErrors('quantity');
 

@@ -47,7 +47,7 @@
 .wv-key {display:inline-flex;align-items:center;gap:5px}
 .wv-key i {display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid #18384b36}
 .wv-detail {border-left:1px solid var(--wv-line);min-width:0;background:#f8fbfd}
-.wv-detail-head {display:grid;gap:5px;padding:11px;border-bottom:1px solid var(--wv-line);background:#fff}
+.wv-detail-head {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:11px;border-bottom:1px solid var(--wv-line);background:#fff}
 .wv-detail h2,.wv-section h2 {font-size:.98rem;font-weight:760;margin:0}
 .wv-detail-body {padding:12px;max-height:clamp(370px,53vh,580px);overflow:auto;overflow-wrap:anywhere}
 .wv-detail-title {display:flex;align-items:start;gap:5px;justify-content:space-between}

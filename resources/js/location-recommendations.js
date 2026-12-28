@@ -16,7 +16,7 @@ const metricLabels = {
 function statusLabel(result) {
     if (result.status === 'eligible') return '✓ Compatible';
     if (result.status === 'review') return '? Datos pendientes';
-    if (['blocked', 'quarantine', 'inactive', 'held'].includes(result.reason)) return '× Bloqueada';
+    if (['blocked', 'quarantine', 'inactive', 'held', 'pilot'].includes(result.reason)) return '× Bloqueada';
     if (['insufficient_capacity', 'full', 'saturated'].includes(result.reason)) return '× Capacidad insuficiente';
     return '× Incompatible';
 }
@@ -136,7 +136,7 @@ async function query(panel, button) {
     }
 
     const signature = JSON.stringify(context);
-    button.disabled = true;
+    button.setAttribute('aria-disabled', 'true');
     setNotice(panel, 'Consultando huecos…');
 
     try {
@@ -192,7 +192,7 @@ async function query(panel, button) {
     } catch {
         setNotice(panel, 'No se pudo consultar la capacidad. Inténtalo de nuevo.');
     } finally {
-        button.disabled = false;
+        button.removeAttribute('aria-disabled');
     }
 }
 
@@ -216,7 +216,7 @@ document.addEventListener('click', (event) => {
 
     const queryButton = event.target.closest('[data-recommendation-query]');
     if (queryButton) {
-        query(panel, queryButton);
+        if (queryButton.getAttribute('aria-disabled') !== 'true') query(panel, queryButton);
         return;
     }
 
@@ -237,6 +237,10 @@ document.addEventListener('click', (event) => {
     field.focus();
     setNotice(panel, 'Ubicación seleccionada en el formulario. Revisa y confirma la operación cuando corresponda.');
 });
+
+document.addEventListener('toggle', (event) => {
+    if (event.target.matches(selector + '[open]')) invalidateResults(event.target);
+}, true);
 
 for (const eventName of ['input', 'change']) {
     document.addEventListener(eventName, (event) => {

@@ -70,6 +70,34 @@ final class LocationReceiptCompatibilityTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 2);
     }
 
+    public function test_a_calculated_pallet_count_cannot_replace_the_measurement_of_logistic_places(): void
+    {
+        $client = Client::factory()->create();
+        $location = Location::factory()->for(Warehouse::factory()->for($client))->create();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 100]);
+        $actor = User::factory()->create();
+        $receipt = GoodsReceipt::factory()->for($client)->create(['notify_on_confirmation' => false]);
+        GoodsReceiptLine::factory()->for($receipt)->for($item)->for($location)->create([
+            'sku' => $item->sku, 'description' => $item->description, 'lot' => 'C1-SIN-MATRICULA',
+            'quantity_units' => 100, 'units_per_pallet' => 100, 'pallet_count' => 1, 'pico_units' => null,
+        ]);
+        LocationCapacitySetting::query()->create([
+            'location_id' => $location->id, 'version' => 1,
+            'facts' => ['logistic_units' => ['status' => 'accredited', 'value' => 1]],
+        ]);
+
+        try {
+            app(GoodsReceiptConfirmationService::class)->confirm($receipt, $actor);
+            $this->fail('El cálculo de palés no acredita las plazas de la carga.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('plazas logísticas', $exception->errors()['goods_receipt'][0]);
+        }
+
+        $this->assertNull($receipt->fresh()->stock_applied_at);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
     public function test_a_held_receipt_occupies_capacity_even_when_unavailable_and_release_does_not_free_it(): void
     {
         $this->seed(RoleSeeder::class);

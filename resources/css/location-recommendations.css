@@ -40,6 +40,11 @@
     display: none;
 }
 
+.wms-location-recommendations button[aria-disabled='true'] {
+    cursor: wait;
+    opacity: 0.75;
+}
+
 .wms-location-recommendations__results {
     display: grid;
     gap: 0.4rem;

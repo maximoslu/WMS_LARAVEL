@@ -36,6 +36,22 @@ class GoodsReceiptStockApplicationService
         private readonly OperationalCapacity $operationalCapacity,
     ) {}
 
+    /** @param  list<int>  $newLocationIds */
+    public function lockReceiptUpdateLocations(GoodsReceipt $receipt, array $newLocationIds, bool $reversing): void
+    {
+        $locations = collect($newLocationIds);
+        if ($reversing) {
+            $receivedBatchIds = InventoryMovement::query()->where('source_type', $receipt->getMorphClass())
+                ->where('source_id', $receipt->id)->where('movement_type', InventoryMovement::RECEIPT)
+                ->select('stock_pallet_id');
+            $locations = $locations->merge($receipt->lines()->pluck('location_id'))
+                ->merge(StockPallet::query()->where('goods_receipt_id', $receipt->id)
+                    ->orWhereIn('id', $receivedBatchIds)->pluck('location_id'));
+        }
+
+        $this->locationLock->acquire($locations->filter()->unique()->values()->all());
+    }
+
     /**
      * Applies the stock impact of a confirmed receipt.
      * Must be called inside a DB transaction.

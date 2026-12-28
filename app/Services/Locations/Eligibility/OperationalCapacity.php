@@ -176,6 +176,10 @@ final class OperationalCapacity
     public function stockLoad(StockPallet $batch, ?int $quantity = null, ?array $logisticUnitCodes = null): LocationMeasures
     {
         $quantity ??= (int) $batch->quantity_units;
+        if ($quantity <= 0) {
+            return new LocationMeasures(physicalLoadKnown: false);
+        }
+
         $labels = $batch->logisticUnits()->inStock()->when($logisticUnitCodes !== null, fn ($query) => $query->whereIn('code', $logisticUnitCodes))
             ->orderBy('id')->when($batch->getConnection()->transactionLevel() > 0, fn ($query) => $query->sharedLock())->get(['id', 'contents']);
         $identified = $quantity > 0 && $labels->sum(fn (LogisticUnit $unit) => $unit->quantity()) === $quantity;

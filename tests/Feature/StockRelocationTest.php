@@ -137,6 +137,23 @@ class StockRelocationTest extends TestCase
         $this->assertEquals(1100, $destination->stockPallets()->sum('quantity_units'));
     }
 
+    public function test_editing_a_unit_deficit_location_does_not_consume_capacity(): void
+    {
+        [$client, , $batch, , $destination] = $this->stockFixture([
+            'quantity_units' => -5, 'units_per_pallet' => 0, 'full_pallets' => 0, 'warehouse_pallets' => 0,
+        ]);
+        $client->update(['allow_unit_stock_deficit' => true, 'merchandise_management_mode' => 'units']);
+        $this->productCapacity($destination, 10);
+
+        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+            ->put(route('stock.batches.update', $batch), ['location_id' => $destination->id])
+            ->assertSessionDoesntHaveErrors();
+        $this->assertSame($destination->id, $batch->fresh()->location_id);
+        $this->assertSame(-5, $batch->fresh()->quantity_units);
+        $this->assertSame(0, $destination->stockPallets()->withPhysicalStock()->count());
+        $this->assertDatabaseHas('inventory_movements', ['to_location_id' => $destination->id, 'units_delta' => 0]);
+    }
+
     public function test_a_saturated_destination_rolls_back_the_entire_split(): void
     {
         [$client, $item, $batch, $source, $free] = $this->stockFixture(['quantity_units' => 200]);
