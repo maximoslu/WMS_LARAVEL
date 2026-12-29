@@ -8070,3 +8070,7 @@ El reinicio toma el último borrador guardado, respeta códigos personalizados, 
 ## 28/12/2026 · B1 · Operativa PDA
 
 Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 86894228. El terminal PDA incorpora Mi turno, toma y reanudación, recuperación del comprobante UUID, lectura asistida, destinos C1 en Recepción y progreso A1 en Carga. Agenda de guías y capturas actualizada. Laravel/MySQL 1.453 aprobadas, 15.539 aserciones y una omisión prevista. Dos carreras MySQL, 22 aserciones, Chromium 320/360/390/430, JavaScript 60/60, Vite 100 y Pint conformes. Queda el ensayo físico ALM-001. [Expediente](docs/research/WMS_B1_PDA.md).
+
+## INC-004 · 29/12/2026 21:11:03 +01:00 Madrid
+
+Gestión integral de ubicaciones desplegada sobre 7d944782a6e3dc21b5a8102a5f84ee0109556254 en Forge 87036786 y verificada con 18102. [Expediente técnico](docs/research/WMS_INC_004_UBICACIONES.md).
