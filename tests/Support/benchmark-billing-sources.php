@@ -42,6 +42,10 @@ foreach ($blobs as $file => $blob) {
 
 $app = require $run.'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+set_exception_handler(static function (Throwable $exception): never {
+    fwrite(STDERR, $exception::class.': '.$exception->getMessage().PHP_EOL);
+    exit(1);
+});
 $start = LogisticsBillingFixture::MONTH.'-01';
 
 if (isset($argv[2])) {
@@ -112,7 +116,7 @@ $client = DB::transaction(function () use ($population): int {
             'sent_at' => $late,
             'created_by' => $admin->id,
         ]);
-        $dispatchLines = GoodsDispatchLine::factory()->for($dispatch)->for($item)->count(2)->create([
+        $dispatchLines = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->count(2)->create([
             'sku' => $item->sku, 'units_per_pallet' => 100, 'pallets' => 1, 'requested_units' => 100,
             'requested_pallets' => 1, 'loaded_pallets' => 1, 'loaded_peaks' => 0, 'loaded_partial_units' => 0,
         ]);
