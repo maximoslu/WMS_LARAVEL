@@ -48,8 +48,12 @@ Candidata en la rama de desarrollo. Reversión validada en un índice Git aislad
 
 ## Integración del segundo corte
 
-La rama de pedidos reúne 97d8d503 con d7c532bf, que incluye Servicios, la corrección de cabeceras D1, Alertas, Visor y UX. La combinación conserva byte a byte el importador, sus rutas de formulario y beneficio de la corrección de cabeceras. Los cambios del corte conservan el CSV de pedidos seleccionados y el formato de oficina filtrado.
+La rama de pedidos reúne 97d8d503 con d7c532bf, que incluye Servicios, la corrección de cabeceras D1, Alertas, Visor y UX. Los archivos del importador y sus pruebas coinciden byte a byte con d7c532bf, que incluye la corrección de cabeceras d5e7f6b. El lector de Servicios coincide con d7c532bf. Los cambios del corte conservan el CSV de pedidos seleccionados y el formato de oficina filtrado.
 
 DEC-001. Trabajar en WORKTREES/master-2027-masivas-pedidos. Publicación de desarrollo en codex/master-2027-masivas-pedidos.
 
 DEC-002. Punto anterior a MySQL. Verificar compilación Vite. Con la guarda CENTRAL-003C disponible, ejecutar selección CSV, tablas operativas, importador D1 y ZIP de albaranes en esquema ficticio. Registrar resultado, verificar reversión del delta sobre d7c532bf y publicar la candidata.
+
+La combinación bd38b35e compiló 101 módulos Vite. MySQL CENTRAL-003C pasó 25 pruebas y 392 aserciones. El foco incluye OfficeOrderImportTest, MerchandiseRequestSelectionTest, UbikaOperationalTableTest y DeliveryNoteArchiveTest. El arnés retiró el esquema y la cuenta temporales y detuvo el motor. Evidencia local LOGS/CENTRAL-003C/mysql/20261229-152104-focus-4da4c374968b.txt.
+
+Chrome de escritorio y móvil quedó acreditado en 97d8d503. La selección CSV mantiene la misma implementación en la combinación y la diferencia de estilos se limita a añadir sus clases al conjunto heredado. Se comprobó el reverso de la candidata sobre el árbol exacto de d7c532bf en un índice aislado. Siguiente control, suite general del árbol de integración.
