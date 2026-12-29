@@ -1344,6 +1344,7 @@ const setupGoodsDispatchBuilder = () => {
         buildParams: () => ({
             client_id: clientSelect?.value ?? '',
             active_only: '1',
+            include_boxes: '1',
             limit: '10',
         }),
         renderOption: (item) => renderVariantAutocompleteOption(item),

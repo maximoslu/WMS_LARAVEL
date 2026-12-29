@@ -92,7 +92,7 @@ class GoodsDispatchController extends Controller
         return view('dispatches.create', [
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
             'selectedItems' => $variantCatalog->hydrateSelections(old('lines', old('quantities', []))),
-            'searchEndpoint' => route('ajax.stock-variants', ['include_boxes' => 1]),
+            'searchEndpoint' => route('ajax.stock-variants'),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
