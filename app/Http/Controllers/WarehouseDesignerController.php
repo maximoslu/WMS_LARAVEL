@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\WarehouseVisual\DesignerGeometry;
 use App\Services\WarehouseVisual\VisualAccess;
 use App\Services\WarehouseVisual\WarehouseDesigner;
@@ -23,7 +22,6 @@ final class WarehouseDesignerController extends Controller
 
     public function __construct(
         private readonly VisualAccess $access,
-        private readonly LocationAccreditation $permission,
         private readonly WarehouseDesigner $designer,
         private readonly WarehouseLocationReset $locationReset,
     ) {}
@@ -31,9 +29,8 @@ final class WarehouseDesignerController extends Controller
     public function index(Request $request): View
     {
         $actor = $request->user();
-        abort_unless($actor?->active, 403);
-        $warehouses = $this->access->warehouses($actor)->orderBy('name')->get()
-            ->filter(fn (Warehouse $warehouse) => $this->permission->canConfigure($actor, $warehouse));
+        abort_unless(WarehouseLocationReset::allows($actor), 403);
+        $warehouses = $this->access->warehouses($actor)->orderBy('name')->get();
 
         return view('warehouse-designer.index', ['warehouses' => $warehouses,
             'types' => DesignerGeometry::TYPES, 'warehouse' => null, 'navigationSections' => WmsNavigation::sectionsForUser($actor)]);
@@ -65,22 +62,32 @@ final class WarehouseDesignerController extends Controller
 
     public function preview(Request $request, int $warehouse): JsonResponse
     {
-        [, $site] = $this->site($request, $warehouse);
-        $data = $request->validate(['document' => 'required|array']);
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate(['document' => 'required|array', 'version' => 'sometimes|integer|min:0']);
 
-        return response()->json($this->designer->preview($site, $data['document']));
+        return response()->json($this->designer->preview($actor, $site, $data['document'], $data['version'] ?? null));
     }
 
     public function publish(Request $request, int $warehouse): JsonResponse
     {
         [$actor, $site] = $this->site($request, $warehouse);
         $data = $request->validate([
-            'version' => 'required|integer|min:1', 'confirmed' => 'accepted',
+            'version' => 'required|integer|min:0', 'confirmed' => 'accepted',
             'catalog_confirmed' => 'sometimes|accepted',
+            'confirm_stock' => 'sometimes|accepted',
+            'document' => 'sometimes|required|array',
             'token' => ['required', 'regex:/\A[a-f0-9]{64}\z/D'],
         ]);
 
-        return response()->json($this->designer->publish($actor, $site, (int) $data['version'], $data['token'], isset($data['catalog_confirmed'])));
+        return response()->json($this->designer->publish(
+            $actor,
+            $site,
+            (int) $data['version'],
+            $data['token'],
+            isset($data['catalog_confirmed']),
+            $data['document'] ?? null,
+            isset($data['confirm_stock']),
+        ));
     }
 
     public function resetPreview(Request $request, int $warehouse): JsonResponse
@@ -149,9 +156,8 @@ final class WarehouseDesignerController extends Controller
     private function site(Request $request, int $id, bool $configure = true): array
     {
         $actor = $request->user();
-        abort_unless($actor?->active, 403);
+        abort_unless($actor?->active && (! $configure || WarehouseLocationReset::allows($actor)), 403);
         $site = $this->access->warehouses($actor)->findOrFail($id);
-        abort_if($configure && ! $this->permission->canConfigure($actor, $site), 403);
 
         return [$actor, $site];
     }

@@ -70,6 +70,7 @@ export function previewGeometry(document, warehouseCode) {
     const models = new Map(document.models.map((model) => [model.id, model]));
     const links = new Map(document.links.map((link) => [link.key, link.location_id]));
     const overrides = new Map((document.overrides || []).map((entry) => [entry.key, entry]));
+    const excluded = new Set(document.excluded_slots || []);
     const prefix = document.pattern === MAXIMO ? (document.prefix || warehousePrefix(warehouseCode)) : '';
     const features = [];
     for (const object of document.objects) {
@@ -94,6 +95,7 @@ export function previewGeometry(document, warehouseCode) {
                     const width = Math.floor(object.width * (bay + 1) / model.bays) - x;
                     const run = Math.floor(object.depth * (depth + 1) / model.positions) - y;
                     const key = [object.id, bay + 1, level + 1, depth + 1].join(':');
+                    if (excluded.has(key)) continue;
                     const position = pad(bay + 1) + (model.positions > 1 ? '-' + pad(depth + 1) : '');
                     const code = elementCode ? elementCode + 'R' + (bay + 1) + 'H' + (level + 1)
                         + (model.positions > 1 ? 'D' + (depth + 1) : '') : '';

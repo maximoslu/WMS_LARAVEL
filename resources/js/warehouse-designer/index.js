@@ -125,6 +125,7 @@ function mount(root) {
         byId('badge').textContent = dirty() ? 'Cambios sin guardar'
             : 'Borrador ' + state.version + (state.published ? ' · Publicado v' + state.published : '');
         byId('save').disabled = !dirty() || state.version !== state.latest;
+        byId('review').disabled = state.version !== state.latest;
         byId('undo').disabled = !state.past.length;
         byId('redo').disabled = !state.future.length;
         byId('remove').disabled = !chosen;
@@ -218,6 +219,8 @@ function mount(root) {
     function front(object) {
         const model = state.document.models.find((m) => m.id === object?.model);
         byId('front').hidden = !model || state.inspector !== 'selection';
+        const excluded = state.document.excluded_slots || [];
+        byId('restore-slots').hidden = !model || !excluded.some((key) => key.startsWith(object.id + ':'));
         if (!model) return;
         const slots = state.geometry.features.filter((f) => f.object === object.id && f.type === 'slot');
         const grid = byId('front-grid');
@@ -240,7 +243,7 @@ function mount(root) {
             + (slot.capacity == null ? '' : ' · Capacidad declarada ' + slot.capacity);
         const print = byId('print');
         const exists = state.catalog.get(slot.location_id);
-        byId('unlink').disabled = !slot.location_id;
+        byId('unlink').disabled = !slot.location_id || (state.baseline?.links || []).some((link) => link.key === slot.key && link.location_id === slot.location_id);
         print.hidden = !exists;
         if (exists) print.href = locationUrl(root.dataset.label, exists.id);
     }
@@ -670,28 +673,72 @@ function mount(root) {
         });
     }
 
-    async function review() {
-        await save();
-        const data = await api(root.dataset.preview, { document: state.document });
-        const allowed = data.conflicts.length === 0 && !data.already_published;
-        openDialog('Revisar publicación', 'Publicar ubicaciones', allowed ? async (input) => {
-            if (!input.has('confirmed')) throw new Error('Confirma expresamente el plano y el catálogo.');
-            if (data.catalog_changes.length && !input.has('catalog_confirmed')) throw new Error('Confirma las equivalencias revisadas.');
-            const result = await api(root.dataset.publish, { confirmed: true, version: state.version, token: data.token,
-                ...(input.has('catalog_confirmed') ? { catalog_confirmed: true } : {}) });
+    async function review(candidate = copy()) {
+        const version = state.version;
+        if (version !== state.latest) throw new Error('Recupera primero esta revisión como nuevo borrador.');
+        const data = await api(root.dataset.preview, { document: candidate, version });
+        const impact = data.retirement;
+        const blockers = Object.entries(impact?.blockers || {});
+        const allowed = data.conflicts.length === 0 && blockers.length === 0 && !data.already_published;
+        const retiring = data.detached.length > 0;
+        const title = retiring ? 'Retirar elementos y ubicaciones' : 'Aplicar cambios en nave y catálogo';
+        const text = documentText(data, retiring);
+        openDialog(title, retiring ? 'Confirmar retirada' : 'Confirmar cambios', allowed ? async (input) => {
+            const result = await api(root.dataset.publish, { confirmed: true, document: candidate, version, token: data.token,
+                ...(input.has('catalog_confirmed') ? { catalog_confirmed: true } : {}),
+                ...(input.has('confirm_stock') ? { confirm_stock: true } : {}) });
             await load();
             await refreshStock();
-            status('Plano v' + result.published_version + ' publicado. ' + result.created + ' altas y ' + result.updated + ' ubicaciones actualizadas.');
+            status('Plano v' + result.published_version + ' aplicado. ' + result.created + ' altas, ' + result.updated
+                + ' actualizadas y ' + result.retired + ' retiradas.');
         } : null, (body) => {
+            const question = document.createElement('p');
+            question.textContent = text;
+            body.append(question);
+            if (impact) {
+                const details = document.createElement('p');
+                details.textContent = impact.warehouses.map(({ name, destination }) => name + ' · Destino: ' + destination).join(' · ');
+                const totals = document.createElement('p');
+                totals.textContent = [
+                    impact.locations + ' ubicaciones a retirar', impact.occupied + ' ocupadas',
+                    impact.batches + ' partidas (' + impact.units + ' uds.)', impact.reservations + ' reservas (' + impact.reserved_units + ' uds.)',
+                    impact.tasks + ' tareas afectadas',
+                ].join(' · ');
+                body.append(details, totals);
+                if (impact.merchandise?.length) {
+                    const items = document.createElement('details');
+                    const label = document.createElement('summary');
+                    label.textContent = 'Mercancía afectada · ' + impact.merchandise_total;
+                    const rows = document.createElement('ul');
+                    for (const { sku, client, lot, units } of impact.merchandise) {
+                        const row = document.createElement('li');
+                        row.textContent = [client, sku, lot, units + ' uds.'].filter(Boolean).join(' · ');
+                        rows.append(row);
+                    }
+                    items.append(label, rows);
+                    if (impact.merchandise_total > impact.merchandise.length) {
+                        const remaining = document.createElement('p');
+                        remaining.textContent = 'Se muestran las primeras ' + impact.merchandise.length + ' referencias.';
+                        items.append(remaining);
+                    }
+                    body.append(items);
+                }
+                if (blockers.length) {
+                    const warning = document.createElement('p');
+                    warning.className = 'wd-danger';
+                    warning.textContent = blockers.map(([label, count]) => label + ' (' + count + ')').join(' · ');
+                    body.append(warning);
+                }
+            }
             const wrapper = document.createElement('div');
             wrapper.className = 'wd-review';
-            for (const [key, title] of Object.entries({ new: 'Nuevas', linked: 'Vinculadas', modified: 'Geometría modificada',
+            for (const [key, title] of Object.entries({ new: 'Nuevas', linked: 'Identificadores conservados', modified: 'Geometría modificada',
                 catalog_changes: 'Equivalencias del catálogo',
-                detached: 'Desvinculadas del plano', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
+                detached: 'Ubicaciones que se retirarán', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
                 warnings: 'Advertencias de circulación' })) {
                 const entries = data[key];
                 const section = document.createElement('details');
-                section.open = Boolean(entries.length && ['new', 'catalog_changes', 'conflicts', 'occupied'].includes(key));
+                section.open = Boolean(entries.length && ['new', 'catalog_changes', 'detached', 'conflicts', 'occupied'].includes(key));
                 const summary = document.createElement('summary');
                 summary.textContent = title + ' · ' + entries.length;
                 section.append(summary);
@@ -727,19 +774,17 @@ function mount(root) {
                 wrapper.append(section);
             }
             body.append(wrapper);
-            const text = document.createElement('p');
-            text.textContent = data.already_published ? 'Esta revisión ya está publicada.'
-                : 'Publicar sincroniza el plano y el catálogo. Las reubicaciones físicas se registran en Stock → Reubicar.';
-            body.append(text);
-            if (allowed) {
+            if (allowed && (impact?.occupied || data.catalog_changes.length)) {
                 const label = document.createElement('label');
                 label.className = 'wd-check';
                 const consent = document.createElement('input');
                 consent.type = 'checkbox';
-                consent.name = 'confirmed';
                 consent.required = true;
-                label.append(consent, ' Confirmo la publicación de este plano y su catálogo.');
-                body.append(label);
+                if (impact?.occupied) {
+                    consent.name = 'confirm_stock';
+                    label.append(consent, ' Confirmo trasladar la mercancía a SIN UBICAR de esta nave.');
+                    body.append(label);
+                }
                 if (data.catalog_changes.length) {
                     const approval = label.cloneNode(false);
                     const check = consent.cloneNode(false);
@@ -749,6 +794,15 @@ function mount(root) {
                 }
             }
         });
+        byId('dialog-close').textContent = 'Cancelar';
+    }
+
+    function documentText(data, retiring) {
+        if (data.already_published) return 'El plano y el catálogo ya están sincronizados.';
+        if (data.retirement?.occupied) return 'Estas ubicaciones contienen mercancía. ¿Deseas trasladarla a SIN UBICAR y eliminar las ubicaciones seleccionadas?';
+        if (retiring) return '¿Deseas eliminar los elementos y las ubicaciones indicadas?';
+        if (data.new.length) return '¿Deseas crear las ubicaciones correspondientes a este elemento?';
+        return '¿Deseas aplicar los cambios del plano y el catálogo?';
     }
 
     on('room', (event) => {
@@ -786,7 +840,7 @@ function mount(root) {
         }, status);
     }
     on('save', save);
-    on('review', review);
+    on('review', () => review());
     on('new-model', () => editModel(null));
     on('bulk-aisles', bulkAisles);
     on('bulk-racks', bulkRacks);
@@ -806,15 +860,28 @@ function mount(root) {
         await save();
     });
     on('rotate', () => change((doc) => doc.objects.filter((obj) => selection.has(obj.id)).forEach((obj) => { obj.turn = (obj.turn + 1) % 4; })));
-    on('remove', () => {
-        change((doc) => {
-            doc.objects = doc.objects.filter((obj) => !selection.has(obj.id));
-            const keep = (entry) => !selection.has(entry.key.split(':')[0]);
-            doc.links = doc.links.filter(keep);
-            if (doc.overrides) doc.overrides = doc.overrides.filter(keep);
-            selection.clear();
-            state.slot = null;
-        });
+    on('remove', async () => {
+        const candidate = copy();
+        const removed = new Set(selection);
+        const streets = new Set(candidate.objects.filter((object) => removed.has(object.id)
+            && ['rack-aisle', 'aisle'].includes(object.type) && object.aisle).map((object) => String(object.aisle).trim().toUpperCase()));
+        for (const object of candidate.objects) {
+            if (object.type === 'rack' && streets.has(String(object.aisle).trim().toUpperCase())) removed.add(object.id);
+        }
+        candidate.objects = candidate.objects.filter((object) => !removed.has(object.id));
+        const keep = (key) => !removed.has(key.split(':')[0]);
+        candidate.links = candidate.links.filter((entry) => keep(entry.key));
+        if (candidate.overrides) candidate.overrides = candidate.overrides.filter((entry) => keep(entry.key));
+        if (candidate.excluded_slots) candidate.excluded_slots = candidate.excluded_slots.filter(keep);
+        if (!state.baseline.objects.some((object) => removed.has(object.id))) {
+            change((doc) => Object.assign(doc, candidate));
+            return;
+        }
+        await review(candidate);
+    });
+    on('restore-slots', () => {
+        const object = selected();
+        change((doc) => { doc.excluded_slots = doc.excluded_slots.filter((key) => !key.startsWith(object.id + ':')); });
     });
     on('duplicate', () => {
         const duplicates = state.document.objects.filter((obj) => selection.has(obj.id))

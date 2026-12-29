@@ -26,6 +26,7 @@ export function editorDialog(dialog) {
 
     return (title, label, handler, fields) => {
         dialog.querySelector('#wd-dialog-title').textContent = title;
+        dialog.querySelector('#wd-dialog-close').textContent = 'Cerrar';
         body.replaceChildren();
         if (typeof fields === 'string') body.innerHTML = fields;
         else fields(body);
