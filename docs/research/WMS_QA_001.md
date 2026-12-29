@@ -18,3 +18,9 @@ Después de cerrar el primer viaje, el resumen mostraba 600 expedidas mientras l
 JavaScript 60/60, Vite 100 módulos y Pint correctos. Suite MySQL de la candidata 1.453 superadas, una omitida, 15.544 aserciones y cero fallos. La reversión ensayada en un índice independiente recupera el árbol de la base. El circuito en la empresa de pruebas de producción requiere la sesión activa y la verificación de su recinto. El expediente operativo queda en el servidor central.
 
 DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suite y revisar el diff de la candidata. Antes de registrar operaciones en producción, verificar la empresa, la nave de pruebas y los avisos o integraciones del circuito.
+
+## 29/12/2026 · Publicación y validación productiva parcial
+
+La corrección de carga histórica `0bebf3de` se desplegó desde main. El recorte de SKU y lote observado en una etiqueta se corrigió en `c77246f9` y se verificó con 151 pruebas focalizadas en MySQL y una nueva descarga en producción. La validación productiva acreditó recepciones, traslados, preparación, anulación y conciliación. El cierre de expediciones y albaranes en producción sigue pendiente de un circuito de ensayo sin correo real ni DECA productivo. El expediente operativo y el relevo están en el servidor central.
+
+DEC-001. Cotejar GitHub main y Forge. DEC-002. Continuar desde el perímetro verificado y los registros identificados en el expediente. No repetir las operaciones acreditadas y no iniciar D1.
