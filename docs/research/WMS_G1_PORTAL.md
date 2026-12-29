@@ -37,3 +37,11 @@ MySQL local aislado en esquema G1, 3 pruebas y 76 aserciones. La verificación d
 **DEC-001.** Cotejar el último `main`, Forge y la instancia permanente antes de integrar. Conservar los expedientes y worktrees de QA y D1.
 
 **DEC-002.** Primera acción, integrar `a15a8c0` cuando corresponda a la secuencia del coordinador y repetir el foco `ClientStockAvailabilityTest` y `ClientPortalReleaseGateTest` sobre el integrado. Llevar este informe al árbol de entrega y actualizar el registro central con el despliegue verificado. Reversión de código por el commit G1, sin migración ni escritura de existencias. El seguimiento de otros flujos de G1 continúa por bloques.
+
+## Segundo incremento · Seguimiento de pedidos · 29/12/2026 13:57 Madrid
+
+Dirección y Administración · Servidor_MONGE. Rama `codex/master-2027-g1-seguimiento` en árbol propio desde `e7330aa8`. El listado clásico muestra el estado A1, pero el CSV del titular conserva sólo pedido, fecha y estado, y el buscador ignora la referencia de entrega. El detalle del pedido ya separa preparación, expediciones y albaranes por viaje.
+
+**DEC-001.** Cotejar GitHub, Forge y los árboles de integración de QA, D1 y G1 desde la raíz central. Conservar su trabajo.
+
+**DEC-002.** Primera acción, extender la búsqueda de Pedidos del titular por referencia de entrega y usar `MerchandiseRequestProgress` para el CSV por grupos, con acceso directo al detalle de viajes. Reutilizar la autorización existente de pedido y documento. Pruebas pendientes de ventana con el coordinador.
