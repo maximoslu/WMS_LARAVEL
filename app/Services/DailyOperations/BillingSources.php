@@ -44,7 +44,7 @@ final class BillingSources
             ->where('received_at', '>=', $month)->where('received_at', '<', $end)->with('lines');
         foreach ($receipts->lazyById(self::DOCUMENT_BATCH_SIZE)->chunk(self::DOCUMENT_BATCH_SIZE) as $batch) {
             $movements = $this->movements(
-                (new GoodsReceipt)->getMorphClass(), (new GoodsReceiptLine)->getMorphClass(), InventoryMovement::RECEIPT, $batch->pluck('id')->all(),
+                $client, (new GoodsReceipt)->getMorphClass(), (new GoodsReceiptLine)->getMorphClass(), InventoryMovement::RECEIPT, $batch->pluck('id')->all(),
             );
             foreach ($batch as $receipt) {
                 yield ['receipt', 'receipt:'.$receipt->id, $receipt->received_at->toDateString(), $receipt->receipt_number, [
@@ -91,7 +91,7 @@ final class BillingSources
             ->with('lines.allocations')->addSelect(['operating_parcel_count' => $parcelCount]);
         foreach ($dispatches->lazyById(self::DOCUMENT_BATCH_SIZE)->chunk(self::DOCUMENT_BATCH_SIZE) as $batch) {
             $movements = $this->movements(
-                (new GoodsDispatch)->getMorphClass(), (new GoodsDispatchLine)->getMorphClass(), InventoryMovement::DISPATCH, $batch->pluck('id')->all(),
+                $client, (new GoodsDispatch)->getMorphClass(), (new GoodsDispatchLine)->getMorphClass(), InventoryMovement::DISPATCH, $batch->pluck('id')->all(),
             );
             foreach ($batch as $dispatch) {
                 $measures = [
@@ -107,9 +107,9 @@ final class BillingSources
         }
     }
 
-    private function movements(string $source, string $lineType, string $type, array $ids): Collection
+    private function movements(int $client, string $source, string $lineType, string $type, array $ids): Collection
     {
-        return InventoryMovement::query()->where('source_type', $source)->where('movement_type', $type)
+        return InventoryMovement::query()->where('client_id', $client)->where('source_type', $source)->where('movement_type', $type)
             ->whereIn('source_id', $ids)->latest('recorded_at')->latest('id')
             ->select('source_id', 'source_line_id', 'warehouse_pallets_delta')
             ->selectRaw('case when source_line_type = ? then ? end as source_line_type', [$lineType, $lineType])

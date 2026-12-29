@@ -303,6 +303,7 @@ class DailyOperationTotalsService
     private function receiptMovementWarehousePalletsForCurrentLine(GoodsReceipt $receipt, GoodsReceiptLine $line): int
     {
         $delta = (float) InventoryMovement::query()
+            ->where('client_id', $receipt->client_id)
             ->where('source_type', $receipt->getMorphClass())
             ->where('source_id', $receipt->getKey())
             ->where('source_line_type', $line->getMorphClass())
@@ -333,6 +334,7 @@ class DailyOperationTotalsService
     private function movementWarehousePallets(GoodsReceipt|GoodsDispatch $source, string $movementType): int
     {
         $delta = (float) InventoryMovement::query()
+            ->where('client_id', $source->client_id)
             ->where('source_type', $source->getMorphClass())
             ->where('source_id', $source->getKey())
             ->where('movement_type', $movementType)
@@ -347,6 +349,7 @@ class DailyOperationTotalsService
         string $movementType,
     ): int {
         $delta = (float) InventoryMovement::query()
+            ->where('client_id', $source->client_id)
             ->where('source_type', $source->getMorphClass())
             ->where('source_id', $source->getKey())
             ->where('source_line_type', $line->getMorphClass())

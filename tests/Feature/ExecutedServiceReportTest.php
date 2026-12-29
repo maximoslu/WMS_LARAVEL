@@ -8,8 +8,10 @@ use App\Models\InventoryMovement;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\DailyOperations\BillingSources;
+use App\Services\DailyOperations\DailyOperationTotalsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\LogisticsBillingFixture;
 use Tests\TestCase;
 
@@ -34,6 +36,22 @@ class ExecutedServiceReportTest extends TestCase
             ]);
         }
         $receipt->update(['receipt_number' => '=ENT-FICTICIA']);
+        $line = $receipt->lines()->firstOrFail();
+        DB::table('inventory_movements')->insert([
+            'uuid' => (string) Str::uuid(),
+            'correlation_id' => (string) Str::uuid(),
+            'idempotency_key' => 'inconsistent-fixture-'.Str::uuid(),
+            'client_id' => $other->id,
+            'movement_type' => InventoryMovement::RECEIPT,
+            'source_type' => $receipt->getMorphClass(),
+            'source_id' => $receipt->id,
+            'source_line_type' => $line->getMorphClass(),
+            'source_line_id' => $line->id,
+            'units_delta' => 0,
+            'warehouse_pallets_delta' => 200,
+            'effective_at' => '2026-11-18 17:00:00',
+            'recorded_at' => '2026-11-18 17:00:00',
+        ]);
         $movements = InventoryMovement::count();
         $audits = DB::table('audit_logs')->count();
 
@@ -42,6 +60,7 @@ class ExecutedServiceReportTest extends TestCase
             ->assertDontSee('PROPIA-DIC')->assertDontSee('PROPIA-BORRADOR');
         $summary = $response->viewData('summary');
         $this->assertSame(['records' => 1, 'units' => ['pallet' => 8, 'unit' => 800, 'movement' => 1]], $summary['receipt']);
+        $this->assertSame(8, app(DailyOperationTotalsService::class)->receiptLogisticUnits($receipt));
         $this->assertSame(['records' => 30, 'units' => ['pallet_day' => 240]], $summary['storage']);
         $this->assertSame(['records' => 1, 'units' => ['unit' => 126, 'movement' => 1]], $summary['picking']);
         $this->assertSame(['records' => 1, 'units' => ['parcel' => 2, 'movement' => 1]], $summary['packing']);
