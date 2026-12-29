@@ -17,3 +17,9 @@ El build de partida completa 100 módulos. Recinto propio SQLite 18109 con usuar
 Sobre el control `370065c0`, Chrome enfoca la consulta con Ctrl+K desde los controles de menú de escritorio y móvil. Sin cambiar de ancho, Escape devuelve el foco al control de partida. Si el ancho cambia de 1366 a 390 px, o de 390 a 1366 px, Escape cierra la búsqueda y el foco queda en BODY en ambos sentidos. El control de origen se conserva en el DOM, aunque deja de estar disponible para el teclado.
 
 El arnés `tests/Support/ux-search-focus-chrome.mjs` mide ambos cruces y comprueba la navegación por dos pedidos ficticios. El primer recorrido alcanzó el pedido y usó una comprobación demasiado amplia de encabezado para esa vista. El arnés comprueba ahora el código visible del pedido. Quedan el ajuste de foco, la repetición de Chrome y la prueba de rutas, búsqueda y navegación en SQLite.
+
+## Candidata · 29/12/2026, 14:40 Madrid
+
+El control `73249b51` incorpora la comprobación de navegador. Su ejecución completa sobre el build de partida llega a ambos tamaños, sigue el enlace del primer pedido con Intro y conserva el flujo del menú móvil. Falla exclusivamente en las dos restituciones al cambiar de ancho.
+
+El ajuste está en `resources/js/global-search.js`. Al cerrar, conserva el elemento que abrió la búsqueda cuando recibe el foco. Si ya no es utilizable, devuelve el foco al botón Buscar del encabezado. La prueba JavaScript de regresión general pasó 60 de 60. Están pendientes el build, el recorrido de la candidata y el resultado del foco PHP ya iniciado en SQLite.
