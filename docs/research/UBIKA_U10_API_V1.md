@@ -1,5 +1,13 @@
 # U10 · API y conectores de laboratorio
 
+## MASTER-2027 · I1 · 29/12/2026 14:19 Madrid
+
+Dirección y Administración · Servidor_MONGE. Rama `codex/master-2027-i1` desde `54d52b8a`, cotejado con `main`. El cursor incremental de U10 ordena por ID y ya evita los empates de fecha. Si se publican cambios entre la lectura de la última página y su reintento, el mismo cursor puede devolver una página más larga o prolongar el drenado.
+
+**DEC-001.** Cotejar `main`, Forge y laboratorio desde la raíz central. Conservar los worktrees concurrentes y la configuración de producción.
+
+**DEC-002.** Primera acción, fijar un límite de ronda opcional en `/changes`, comprobar que pertenece al ámbito vigente y documentar su recuperación. Probar con dos conciliaciones intercaladas, cambios con la misma fecha y conexiones ficticias separadas. Ventana de suite pendiente.
+
 La API sólo responde en `local` o `testing` con `WMS_INTEGRATIONS_LAB_ENABLED=true`. Para reproducirla, use un checkout sin `.env` ni configuración cacheada, una base ficticia aislada recién creada y un servidor ligado a `127.0.0.1`. Aplique `php artisan migrate` a esa base y prepare un usuario de Administración y un cliente ficticio con stock. [Contrato OpenAPI](UBIKA_U10_API_V1.openapi.json).
 
 ## Primer pedido desde un ERP simulado
