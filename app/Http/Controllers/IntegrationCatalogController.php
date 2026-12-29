@@ -7,6 +7,7 @@ use App\Services\Integrations\ClientIntegrationCatalog;
 use App\Services\Integrations\IntegrationReadModels;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 final class IntegrationCatalogController extends Controller
 {
@@ -30,8 +31,15 @@ final class IntegrationCatalogController extends Controller
         $connection = $this->connection($request);
         $topics = collect(IntegrationReadModels::SCOPES)->filter($connection->permits(...))->keys();
         [$after, $limit] = $this->pagination($request);
-        $changes = $connection->changes()->whereIn('topic', $topics)->where('id', '>', $after)
-            ->orderBy('id')->limit($limit + 1)->get();
+        $requestedThrough = $request->validate(['through_id' => ['sometimes', 'required', 'integer', 'min:0']])['through_id'] ?? null;
+        $visible = $connection->changes()->whereIn('topic', $topics)->where('id', '>', $after);
+        $through = $requestedThrough === null ? max($after, (int) (clone $visible)->max('id')) : (int) $requestedThrough;
+
+        if ($requestedThrough !== null && ($through < $after || ($through > $after && ! (clone $visible)->whereKey($through)->exists()))) {
+            throw ValidationException::withMessages(['through_id' => 'Usa un límite de cambios de esta conexión y alcance.']);
+        }
+
+        $changes = $visible->where('id', '<=', $through)->orderBy('id')->limit($limit + 1)->get();
         $page = $changes->take($limit);
 
         return response()->json([
@@ -40,8 +48,9 @@ final class IntegrationCatalogController extends Controller
                 'observed_at' => $change->observed_at->toISOString(), 'data' => $change->payload,
             ])->values(),
             'next_after_id' => $page->last()?->id ?? $after,
+            'through_id' => $through,
             'has_more' => $changes->count() > $limit,
-        ]);
+        ], headers: ['Cache-Control' => 'private, no-store']);
     }
 
     private function records(string $topic, Request $request, IntegrationReadModels $reads): JsonResponse
