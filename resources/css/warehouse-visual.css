@@ -31,6 +31,11 @@
 .wv-filters {padding:11px;border-bottom:1px solid var(--wv-line)}
 .wv-filters label {flex:1 1 88px}
 .wv-filters label input {width:100%}
+.wv-match-results {display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:end;gap:8px;max-width:780px;padding:0 11px 11px}
+.wv-match-results select {width:100%;min-width:0;text-overflow:ellipsis}
+.wv-match-results :is(select,button) {min-height:44px}
+.wv-match-results button:disabled {opacity:.55;cursor:not-allowed}
+.wv-match-results .wv-status {grid-column:1/-1;padding:0}
 .wv-workspace {display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,29%);align-items:stretch}
 .wv-plan {min-width:0}
 .wv-toolbar {padding:8px 11px;background:#f3f7fa;border-bottom:1px solid var(--wv-line)}
@@ -91,4 +96,9 @@
     .wv-heading select {min-width:0}
     #wv-capacity :is(summary,button,select),.wv-toolbar #wv-layer,.wv-detail-head select {min-height:44px}
     #wv-capacity summary {display:list-item;align-content:center}
+}
+
+@container (max-width:480px) {
+    .wv-match-results {grid-template-columns:minmax(0,1fr)}
+    .wv-match-results button {justify-self:start}
 }

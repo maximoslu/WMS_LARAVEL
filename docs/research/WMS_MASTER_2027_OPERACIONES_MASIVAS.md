@@ -45,3 +45,11 @@ SQLite aislado, 81 pruebas y 634 aserciones. Se conciliaron los datos del CSV co
 Chrome a 1.366 y 390 píxeles. En 15 pedidos de un cliente, se eligió un pedido de cada página y se cotejaron las dos filas del CSV. La tabla de revisión entra en ambas vistas, se pudo limpiar la selección y las rutas de revisión denegaron Almacén. Los 16 pedidos ficticios y los recuentos de reservas, movimientos, expediciones y cola conservaron sus valores. Evidencia local LAB/MASTER-2027-MASIVAS-PEDIDOS/browser-evidence.txt.
 
 Candidata en la rama de desarrollo. Reversión validada en un índice Git aislado al árbol de 8813327f. Siguiente control, revisar la integración y verificar de nuevo los dos formatos CSV en el entorno autorizado.
+
+## Integración del segundo corte
+
+La rama de pedidos reúne 97d8d503 con d7c532bf, que incluye Servicios, la corrección de cabeceras D1, Alertas, Visor y UX. La combinación conserva byte a byte el importador, sus rutas de formulario y beneficio de la corrección de cabeceras. Los cambios del corte conservan el CSV de pedidos seleccionados y el formato de oficina filtrado.
+
+DEC-001. Trabajar en WORKTREES/master-2027-masivas-pedidos. Publicación de desarrollo en codex/master-2027-masivas-pedidos.
+
+DEC-002. Punto anterior a MySQL. Verificar compilación Vite. Con la guarda CENTRAL-003C disponible, ejecutar selección CSV, tablas operativas, importador D1 y ZIP de albaranes en esquema ficticio. Registrar resultado, verificar reversión del delta sobre d7c532bf y publicar la candidata.

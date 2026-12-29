@@ -180,8 +180,8 @@ final class WarehouseVisualTest extends TestCase
         $visible = Location::factory()->for($warehouse)->create();
         $hidden = Location::factory()->for($warehouse)->create();
         $foreign = Location::factory()->for($dedicated)->create();
-        $this->stock(Item::factory()->for($allowed)->create(['sku' => 'VISIBLE-A']), $visible);
-        $this->stock(Item::factory()->for($other)->create(['sku' => 'PRIVADO-B']), $hidden);
+        $this->stock(Item::factory()->for($allowed)->create(['sku' => 'VISIBLE-A']), $visible, ['pallet_code' => 'ETIQUETA-VISIBLE']);
+        $this->stock(Item::factory()->for($other)->create(['sku' => 'PRIVADO-B']), $hidden, ['pallet_code' => 'ETIQUETA-AJENA']);
         $worker = $this->user(Role::ALMACEN);
         OperationalTaskScope::query()->create(['user_id' => $worker->id, 'client_id' => $allowed->id, 'warehouse_id' => $warehouse->id, 'enabled' => true]);
 
@@ -190,6 +190,11 @@ final class WarehouseVisualTest extends TestCase
             ->assertJsonPath('can_view_capacity', false)
             ->assertJsonPath('occupancy.'.$visible->id.'.state', 'occupied')
             ->assertJsonPath('occupancy.'.$hidden->id.'.state', 'unknown')->assertJsonMissing(['sku' => 'PRIVADO-B']);
+        $this->getJson(route('warehouse-visual.map', ['warehouse' => $warehouse, 'label' => 'etiqueta-visible']))
+            ->assertOk()->assertJsonPath('geometry', null)
+            ->assertJsonPath('occupancy.'.$visible->id.'.matches', true)->assertJsonPath('occupancy.'.$hidden->id.'.matches', false);
+        $this->getJson(route('warehouse-visual.map', ['warehouse' => $warehouse, 'label' => 'etiqueta-ajena']))
+            ->assertOk()->assertJsonPath('occupancy.'.$visible->id.'.matches', false)->assertJsonPath('occupancy.'.$hidden->id.'.matches', false);
         $this->getJson(route('warehouse-visual.detail', [$warehouse, $hidden]))->assertOk()->assertJsonCount(0, 'batches')
             ->assertJsonPath('stock_url', null);
         $this->getJson(route('warehouse-visual.detail', [$warehouse, $foreign]))->assertNotFound();

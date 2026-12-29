@@ -78,3 +78,11 @@ DEC-001. Cotejar rama de mapeo y commit de fecha separado del primer incremento 
 Foco CENTRAL-003C MySQL completado con 91 pruebas y 1.210 aserciones. Cubrió importación de oficina, portal, Academia, pedidos y oleadas con la migración aplicada en un esquema ficticio. Registro local LOGS/CENTRAL-003C/mysql/20261229-140541-focus-e0b1f6951009.txt. Se detuvo el motor de ensayo y se liberó la guarda. La inversión del diff de código en un índice independiente recuperó el árbol e865f28e de bd2185e0.
 
 Mapeo 92314eb4 y fecha 31355530 son commits separados en codex/master-2027-d1-mapeo. Se preservaron los cambios concurrentes de coordinación en el worktree master-2027-d1. Quedan la integración en el main vigente y la validación de la release en Forge y en la instancia permanente. La fecha informativa no se usa como fecha comprometida.
+
+## Importar cajas desde oficina
+
+El tipo CAJA usa la presentación exacta del catálogo y el lote del artículo para el cliente elegido. Si el mismo lote figura en varias ubicaciones, el código del hueco permite determinar la partida. Si hay varias partidas en el mismo hueco, se utiliza la selección directa del formulario de pedido. Para mercancía sin lote, se escribe NO LOTE.
+
+La previsualización indica la conversión a unidades. El servidor vuelve a validar el archivo y la partida antes de guardar. Si el catálogo cambia entre la revisión y la confirmación, Administración debe comprobar la nueva equivalencia. El borrador conserva la presentación y la conversión que se revisaron. Las columnas de cajas se aplican al importador de oficina. El contrato de Excel del titular sigue usando los tipos UNIDAD y PALÉ.
+
+Chrome en 1366 y 390 px verificó dos borradores de dos cajas de seis unidades en el lote ficticio L-2027. Se rechazó el lote ambiguo hasta introducir el hueco. Los dos borradores conservaron 12 unidades y el factor seis. La conciliación registró cero movimientos, reservas y trabajos en cola. SQLite focal 14 pruebas y 507 aserciones. La primera pasada detectó que la fábrica ajustaba automáticamente el titular de la partida al del artículo. La prueba pasó tras crear un artículo propio del segundo cliente con el mismo SKU.

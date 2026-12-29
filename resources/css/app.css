@@ -11128,6 +11128,19 @@ body.brand-body.app-shell-body .wms-data-table {
     border-spacing: 0;
 }
 
+body.brand-body.app-shell-body .wms-data-table.executed-services-summary {
+    min-width: 0;
+}
+
+body.brand-body.app-shell-body .executed-services-summary th[scope="row"] {
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+body.brand-body.app-shell-body .wms-data-table.executed-services-detail {
+    min-width: 36rem;
+}
+
 body.brand-body.app-shell-body .wms-data-table th,
 body.brand-body.app-shell-body .wms-data-table td {
     padding: 0.58rem 0.65rem;

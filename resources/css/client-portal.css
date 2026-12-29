@@ -114,6 +114,11 @@ body.brand-body.app-shell-body.u01-shell .portal-hero .portal-button:focus-visib
 .portal-form { display: grid; align-content: start; gap: .7rem; }
 .portal-form label { display: grid; gap: .25rem; font-weight: 700; }
 .portal-form-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.portal-arrival-filter { display: flex; flex-wrap: wrap; align-items: end; margin-bottom: .85rem; }
+.portal-list .portal-notice-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
+.portal-notice-arrivals { grid-column: 1 / -1; margin: 0; padding: 0 0 0 .75rem; list-style: none; }
+.portal-notice-arrivals li { display: grid; gap: .15rem; min-height: 0; padding: .35rem 0; }
+.portal-notice-arrivals small { color: var(--portal-muted); }
 .portal-recipient-actions { display: flex; flex-wrap: wrap; gap: .35rem .7rem; align-items: center; justify-content: end; }
 .portal-address { white-space: pre-line; }
 

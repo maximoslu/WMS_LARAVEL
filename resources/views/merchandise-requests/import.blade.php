@@ -15,6 +15,7 @@
             <div class="wms-list-heading">
                 <h2 class="ops-page-title page-title-compact">Importar pedidos</h2>
                 <p class="wms-list-subtitle">Carga hasta 500 filas de un cliente. Cada referencia se guarda como un borrador de pedido.</p>
+                <p class="wms-list-subtitle">Para el tipo CAJA, indica la presentación del catálogo y el lote. Añade el código de ubicación si el lote figura en varias partidas.</p>
             </div>
             <div class="wms-list-actions">
                 <a class="button-secondary compact-button" href="{{ route('merchandise-requests.import.template', 'xlsx') }}">Plantilla Excel</a>
@@ -124,6 +125,9 @@
                             <form method="POST" action="{{ route('merchandise-requests.import.confirm') }}">
                                 @csrf
                                 <input type="hidden" name="token" value="{{ $state['token'] }}">
+                                @if ($preview['box_review'] !== null)
+                                    <input type="hidden" name="box_review" value="{{ $preview['box_review'] }}">
+                                @endif
                                 <button class="button-primary compact-button" type="submit">Crear {{ count($preview['orders']) }} {{ count($preview['orders']) === 1 ? 'borrador' : 'borradores' }}</button>
                             </form>
                         @endif
@@ -149,7 +153,7 @@
                                 <tr id="fila-{{ $number }}">
                                     <th scope="row">{{ $number }}</th>
                                     @foreach ($columns as $field => $label)
-                                        <td>{{ $row[$field] }}</td>
+                                        <td>{{ $row[$field] ?? '' }}</td>
                                     @endforeach
                                     <td>
                                         @if ($messages === [])
@@ -175,7 +179,7 @@
                                                 @foreach ($columns as $field => $label)
                                                     <label class="auth-field">
                                                         {{ $label }}
-                                                        <input class="auth-input" name="values[{{ $field }}]" value="{{ $row[$field] }}" maxlength="256" type="text">
+                                                        <input class="auth-input" name="values[{{ $field }}]" value="{{ $row[$field] ?? '' }}" maxlength="256" type="text">
                                                     </label>
                                                 @endforeach
                                                 <button class="button-secondary compact-button" type="submit">Guardar corrección</button>

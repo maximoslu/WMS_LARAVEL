@@ -30,7 +30,7 @@ final class OfficeOrderImport
             ];
         }
 
-        $preview = $this->workbook->inspect($client->id, $normalized, matchAlternateCodes: true);
+        $preview = $this->workbook->inspect($client->id, $normalized, matchAlternateCodes: true, includeBoxes: true);
         $recipients = $client->deliveryRecipients()->get()->groupBy(fn ($recipient) => mb_strtoupper(trim($recipient->name)));
         $groups = collect($normalized)->groupBy('reference', preserveKeys: true);
         $metadata = [];
@@ -57,6 +57,10 @@ final class OfficeOrderImport
                 if ($row['date'] !== '' && ! isset($preview['errors'][$number])) {
                     $warnings[$number][] = 'La fecha solicitada queda registrada para revisión del pedido.';
                 }
+                if (isset($preview['boxes'][$number]) && ! isset($preview['errors'][$number])) {
+                    $factor = $preview['boxes'][$number]['units_per_box'];
+                    $warnings[$number][] = (int) $row['quantity'].' cajas × '.$factor.' uds = '.((int) $row['quantity'] * $factor).' uds.';
+                }
             }
 
             $metadata[$reference] = [
@@ -66,12 +70,14 @@ final class OfficeOrderImport
             ];
         }
 
-        return [...$preview, 'rows' => $rows, 'metadata' => $metadata, 'warnings' => $warnings];
+        $boxReview = $preview['boxes'] === [] ? null : hash('sha256', json_encode($preview['boxes'], JSON_THROW_ON_ERROR));
+
+        return [...$preview, 'rows' => $rows, 'metadata' => $metadata, 'warnings' => $warnings, 'box_review' => $boxReview];
     }
 
-    public function confirm(Client $client, User $actor, array $rows, string $batch): array
+    public function confirm(Client $client, User $actor, array $rows, string $batch, ?string $boxReview = null): array
     {
-        return DB::transaction(function () use ($client, $actor, $rows, $batch): array {
+        return DB::transaction(function () use ($client, $actor, $rows, $batch, $boxReview): array {
             $locked = Client::query()->where('active', true)->lockForUpdate()->findOrFail($client->id);
             $previous = AuditLog::query()->where('correlation_id', $batch)
                 ->where('client_id', $locked->id)->where('user_id', $actor->id)
@@ -83,7 +89,7 @@ final class OfficeOrderImport
             }
 
             $preview = $this->inspect($locked, $rows);
-            if ($preview['errors'] !== []) {
+            if ($preview['errors'] !== [] || $preview['box_review'] !== $boxReview) {
                 return ['created' => [], 'preview' => $preview];
             }
 
