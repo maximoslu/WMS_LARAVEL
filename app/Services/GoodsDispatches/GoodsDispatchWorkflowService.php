@@ -165,6 +165,20 @@ class GoodsDispatchWorkflowService
                         continue;
                     }
 
+                    if ($line->box_package !== null && $loadedPartialUnits > 0) {
+                        $factor = $line->box_package['units_per_box'];
+                        $allocations = collect($payload['allocations'] ?? []);
+                        if (($payload['automatic_unit_allocation'] ?? false) || $loadedPallets > 0 || $loadedPeaks > 0
+                            || $loadedPartialUnits > $line->requestedUnitsTotal()
+                            || $allocations->sum('loaded_partial_units') !== $loadedPartialUnits
+                            || $allocations->contains(fn (array $allocation): bool => empty($allocation['stock_pallet_id'])
+                                || (int) $allocation['loaded_partial_units'] % $factor !== 0)) {
+                            throw ValidationException::withMessages([
+                                "lines.$rowKey.loaded_boxes" => 'Confirma cajas completas de la presentación y las partidas elegidas.',
+                            ]);
+                        }
+                    }
+
                     if ($payload['automatic_unit_allocation'] ?? false) {
                         if (! $line->automatic_unit_allocation && $line->confirmed_at !== null
                             && $line->loadedUnitsTotal() === $loadedPartialUnits) {

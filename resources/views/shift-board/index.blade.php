@@ -295,6 +295,9 @@
             <nav class="topnav" aria-label="Secciones del tablero">
                 <a href="#resumen">Resumen</a>
                 <a href="#tareas">Tareas</a>
+                @unless ($demo)
+                    <a href="{{ route('shift-board.proposals', \Illuminate\Support\Arr::only($filters, ['client_id', 'warehouse_id'])) }}">Propuestas</a>
+                @endunless
                 <a href="#carga">Carga de trabajo</a>
             </nav>
         </div>

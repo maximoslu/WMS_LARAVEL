@@ -64,6 +64,7 @@ return [
             'Busca cada artículo, selecciónalo, indica la cantidad en la unidad que muestra el formulario y añade la línea.',
             'Revisa el listado de líneas, el nivel de servicio y la dirección de entrega. Usa Guardar borrador si aún faltan datos.',
             'Pulsa Enviar pedido cuando esté completo. Abre su ficha desde Pedidos y compara las líneas con la solicitud original.',
+            'Como titular, busca el pedido por referencia de entrega y abre Viajes y albaranes. Usa CSV filtrado para conciliar lo expedido, lo pendiente y las unidades sin servir al cierre.',
         ],
         'result' => 'El pedido tiene su referencia y aparece en Pedidos con las cantidades solicitadas y su estado operativo.',
         'errors' => ['Si una referencia no se ofrece, revisa el cliente seleccionado y el estado del artículo.', 'Si se interrumpe la respuesta después de enviar, busca el pedido existente antes de volver a enviarlo.'],
@@ -86,7 +87,7 @@ return [
     ],
     'consulta-stock' => [
         'title' => 'Consultar e interpretar el stock',
-        'summary' => 'Distingue las existencias físicas de las unidades reservadas y disponibles.',
+        'summary' => 'Distingue las existencias físicas de las unidades reservadas, preparadas y disponibles.',
         'route' => 'stock.index',
         'access' => Role::CLIENTE,
         'aliases' => ['existencias', 'saldo', 'disponibilidad', 'reserva', 'bloqueado', 'stock físico', 'picos'],
@@ -94,7 +95,8 @@ return [
         'steps' => [
             'Abre Stock, selecciona el cliente y filtra por artículo, lote, almacén o ubicación según necesites.',
             'Revisa las filas de las partidas. Comprueba el SKU, el lote, la ubicación y el estado antes de interpretar el saldo.',
-            'Lee las unidades reservadas y disponibles junto con el estado. Disponible indica lo que se puede comprometer en esa partida según su situación.',
+            'Lee las unidades reservadas, preparadas y disponibles junto con el estado. Disponible indica lo que se puede comprometer. Una unidad preparada también puede figurar como reservada.',
+            'Si accedes como titular, usa Disponibilidad para localizar los lotes con unidades disponibles, reservadas o preparadas. Usa CSV filtrado para guardar esos lotes y sus cantidades.',
             'Para conciliar, comprueba que estás comparando el mismo cliente, almacén, estado y unidad. Los picos se muestran como unidades sueltas.',
         ],
         'result' => 'Puedes identificar las partidas del artículo y explicar qué unidades figuran disponibles, reservadas o no utilizables por su estado.',

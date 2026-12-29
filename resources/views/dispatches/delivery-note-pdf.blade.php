@@ -176,7 +176,9 @@
                             @endif
                         </td>
                         <td class="col-delivered">
-                            @if ($automaticLot !== null)
+                            @if ($line->box_package !== null)
+                                {{ $line->loadedQuantityLabel() }}
+                            @elseif ($automaticLot !== null)
                                 Por unidades
                             @elseif ($line->allocations->isNotEmpty())
                                 @foreach ($line->allocations as $allocation)

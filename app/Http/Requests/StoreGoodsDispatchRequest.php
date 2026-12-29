@@ -79,6 +79,7 @@ class StoreGoodsDispatchRequest extends FormRequest
                     return [
                         'item_id' => $payload['item_id'] ?? null,
                         'line_type' => $payload['line_type'] ?? WmsLineType::PALLET,
+                        'box_name' => $payload['box_name'] ?? null,
                         'stock_pallet_id' => $payload['stock_pallet_id'] ?? null,
                         'stock_peak_index' => $payload['stock_peak_index'] ?? null,
                         'quantity' => ($payload['quantity'] ?? '') === '' ? null : ($payload['quantity'] ?? null),
@@ -101,6 +102,7 @@ class StoreGoodsDispatchRequest extends FormRequest
             'lines' => ['required', 'array'],
             'lines.*.item_id' => ['nullable', 'integer'],
             'lines.*.line_type' => ['required', 'string'],
+            'lines.*.box_name' => ['nullable', 'string', 'max:80'],
             'lines.*.stock_pallet_id' => ['nullable', 'integer'],
             'lines.*.stock_peak_index' => ['nullable', 'integer', 'min:1'],
             'lines.*.quantity' => ['nullable', 'integer', 'min:0'],
@@ -166,7 +168,7 @@ class StoreGoodsDispatchRequest extends FormRequest
 
         /** @var StockLinePayloadResolver $resolver */
         $resolver = app(StockLinePayloadResolver::class);
-        $resolved = $resolver->resolve($this->integer('client_id'), $this->input('lines', []), true);
+        $resolved = $resolver->resolve($this->integer('client_id'), $this->input('lines', []), includeBoxes: true);
 
         $this->resolvedLines = $resolved['lines'];
         $this->resolvedErrors = $resolved['errors'];
