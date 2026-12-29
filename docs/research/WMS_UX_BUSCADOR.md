@@ -11,3 +11,9 @@ El build de partida completa 100 módulos. Recinto propio SQLite 18109 con usuar
 **Primera acción**. Abrir la búsqueda con Ctrl+K desde el control de menú, cruzar 1024 px en ambos sentidos con el diálogo abierto y registrar el foco al pulsar Escape.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol propio. DEC-002 conserva expediente y ramas de trabajo, publica cada punto seguro y entrega relevo al alcanzar los umbrales registrados. Confirma la reproducción del foco del buscador entre 1366 y 390 px en SQLite aislado 18109. Si se acredita, devuelve el foco al control disponible, prueba la navegación y avisa al responsable de integración. Mantén intactos main, Forge y el recinto permanente.
+
+## Reproducción · 29/12/2026, 14:39 Madrid
+
+Sobre el control `370065c0`, Chrome enfoca la consulta con Ctrl+K desde los controles de menú de escritorio y móvil. Sin cambiar de ancho, Escape devuelve el foco al control de partida. Si el ancho cambia de 1366 a 390 px, o de 390 a 1366 px, Escape cierra la búsqueda y el foco queda en BODY en ambos sentidos. El control de origen se conserva en el DOM, aunque deja de estar disponible para el teclado.
+
+El arnés `tests/Support/ux-search-focus-chrome.mjs` mide ambos cruces y comprueba la navegación por dos pedidos ficticios. El primer recorrido alcanzó el pedido y usó una comprobación demasiado amplia de encabezado para esa vista. El arnés comprueba ahora el código visible del pedido. Quedan el ajuste de foco, la repetición de Chrome y la prueba de rutas, búsqueda y navegación en SQLite.
