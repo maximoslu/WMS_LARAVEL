@@ -235,6 +235,23 @@ final class LogisticUnits
         return $codes;
     }
 
+    /** @param array<int, int> $selectedPeaks
+     * @return array{pallets: int, peaks: array<int, int>}
+     */
+    public function boxCompositionForDispatch(StockPallet $batch, array $codes, int $units, array $selectedPeaks): array
+    {
+        $this->assertCovered($batch);
+        $pieces = $this->selected($batch, $codes)->flatMap(fn (LogisticUnit $unit) => $unit->contents['pieces']);
+        $peaks = $pieces->where('slot', '>', 0)->pluck('quantity', 'slot')->all();
+        ksort($peaks);
+        ksort($selectedPeaks);
+        if ($pieces->sum('quantity') !== $units || ($selectedPeaks !== [] && $selectedPeaks !== $peaks)) {
+            $this->invalid('Las matrículas deben cubrir todas las unidades de las cajas y coincidir con los picos elegidos.');
+        }
+
+        return ['pallets' => $pieces->where('slot', 0)->count(), 'peaks' => $peaks];
+    }
+
     public function dispatch(StockPallet $batch, array $codes, int $pallets, array $peaks, int $partial, array $serials): void
     {
         if ($codes === []) {
