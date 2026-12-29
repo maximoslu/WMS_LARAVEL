@@ -6,6 +6,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\OperationalTask;
 use App\Models\User;
+use App\Services\Stock\StockAvailability;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,8 @@ use Illuminate\Support\Str;
 final class RetirementTasks
 {
     private const REASON = 'Ubicación retirada. La mercancía permanece en SIN UBICAR de la misma nave. Comprueba su nueva ubicación antes de preparar.';
+
+    public function __construct(private readonly StockAvailability $availability) {}
 
     public function inspect(array $locations, array $batches): array
     {
@@ -55,6 +58,8 @@ final class RetirementTasks
             'Pasos físicos iniciados que requieren conciliación' => $inProgress->count(),
             'Preparaciones abiertas con extracción registrada' => $pickedOpen->count(),
             'Reservas con mercancía ya extraída para entrega' => $prepared->count(),
+            'Salidas con carga física confirmada' => $this->availability->preparations(collect($batches), current: true)
+                ->flatten(1)->pluck('dispatch_id')->unique()->count(),
             'Reposiciones iniciadas que requieren conciliación' => $openReplenishments->whereNotNull('started_at')->count(),
         ]);
 

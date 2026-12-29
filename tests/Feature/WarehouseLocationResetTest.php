@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
@@ -11,6 +13,7 @@ use App\Models\Location;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
+use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -19,6 +22,8 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\OperationalTasks\TaskOrigin;
+use App\Services\Stock\StockAvailability;
 use App\Services\WarehouseVisual\WarehouseLocationReset;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
@@ -26,6 +31,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 final class WarehouseLocationResetTest extends TestCase
@@ -145,6 +152,7 @@ final class WarehouseLocationResetTest extends TestCase
         $reservation = StockReservation::query()->create(['client_id' => $site->client_id, 'merchandise_request_id' => $order->id,
             'merchandise_request_line_id' => $line->id, 'stock_pallet_id' => $batch->id, 'remaining_units' => 1]);
         $before = $reservation->fresh()->getRawOriginal();
+        $availability = app(StockAvailability::class)->forBatches([$batch])->get($batch->id);
         $this->reset($site, $preview['token'])->assertConflict();
         $review = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
             ->assertOk()->assertJsonPath('impact.reservations', 1)->assertJsonCount(0, 'blockers')->json();
@@ -154,6 +162,7 @@ final class WarehouseLocationResetTest extends TestCase
         $this->reset($site, $review['token'])->assertOk();
         $this->assertSame($before, $reservation->fresh()->getRawOriginal());
         $this->assertSame($site->id, $batch->fresh()->unlocated_warehouse_id);
+        $this->assertSame($availability, app(StockAvailability::class)->forBatches([$batch->fresh()])->get($batch->id));
     }
 
     public function test_blocks_open_receipts_linked_to_the_warehouse_and_checks_the_confirmation(): void
@@ -172,6 +181,34 @@ final class WarehouseLocationResetTest extends TestCase
         ])->assertUnprocessable()->assertJsonPath('message', 'El código de confirmación no coincide con esta nave.');
         $this->assertSame($location->id, $batch->fresh()->location_id);
         $this->assertTrue($location->fresh()->active);
+    }
+
+    public function test_reset_invalidates_dispatch_instructions_and_preserves_pending_demand(): void
+    {
+        [$manager, $site, $location, $batch, $item] = $this->nave();
+        $this->actingAs($manager);
+        $dispatch = GoodsDispatch::factory()->create(['client_id' => $site->client_id, 'created_by' => $manager->id]);
+        $line = GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create(['stock_pallet_id' => $batch->id, 'requested_units' => 80]);
+        $task = OperationalTask::query()->create([
+            'client_id' => $site->client_id, 'warehouse_id' => $site->id, 'created_by' => $manager->id,
+            'kind' => 'preparacion', 'source_type' => 'dispatch', 'source_id' => $dispatch->id,
+            'occurrence' => 'LAB-INC004', 'creation_key' => (string) Str::uuid(), 'priority' => 3,
+            'status' => OperationalTask::PENDING, 'version' => 1,
+        ]);
+        $this->savePlan($site);
+        $review = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
+            ->assertOk()->assertJsonPath('impact.tasks', 1)->assertJsonCount(0, 'blockers')->json();
+        $this->reset($site, $review['token'])->assertOk();
+        $this->assertSame(OperationalTask::INCIDENT, $task->fresh()->status);
+        $this->assertSame(2, $task->fresh()->version);
+        $this->assertSame('location_retirement', $task->events()->sole()->action);
+        $this->assertSame(GoodsDispatch::STATUS_DRAFT, $dispatch->fresh()->status);
+        $this->assertSame(80, $line->fresh()->requested_units);
+        $this->assertSame(80, $batch->fresh()->quantity_units);
+        $this->assertTrue($location->fresh()->retired());
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('mercancía pendiente de ubicar');
+        app(TaskOrigin::class)->requireLocatedDispatchStock($dispatch);
     }
 
     public function test_latest_saved_plan_replaces_the_catalog_twice_and_keeps_stock_available_to_its_warehouse(): void

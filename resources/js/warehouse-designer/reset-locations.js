@@ -43,6 +43,10 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
             + ' · Unidades: ' + impact.units + ' · Reservas: ' + impact.reservations + ' (' + impact.reserved_units
             + ' uds.) · Tareas: ' + impact.tasks + ' · Destino: SIN UBICAR de ' + data.warehouse.name + '.';
         result.append(source, amounts, previewList('Ubicaciones que se retirarán', data.retire), previewList('Ubicaciones nuevas', data.create));
+        if (impact.merchandise.length) {
+            const rows = impact.merchandise.map(batch => [batch.client, batch.sku, batch.lot, batch.units + ' uds.'].filter(Boolean).join(' · '));
+            result.append(previewList('Mercancía afectada · ' + impact.merchandise_total + ' referencias/lotes', rows));
+        }
         const blockers = Object.entries(data.blockers);
         if (!blockers.length) {
             confirmation.hidden = confirmation.disabled = apply.hidden = apply.disabled = false;
