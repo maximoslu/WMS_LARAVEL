@@ -10,8 +10,13 @@ final class PortalExperience
 {
     public function availableFor(?User $user): bool
     {
-        return (bool) ($user?->active && $user->hasRole(Role::CLIENTE)
-            && $user->portal_permissions === null && $user->client?->active);
+        if (! $user?->active || ! $user->hasRole(Role::CLIENTE) || $user->portal_permissions !== null) {
+            return false;
+        }
+
+        return $user->relationLoaded('client')
+            ? (bool) $user->getRelation('client')?->active
+            : $user->client()->where('active', true)->exists();
     }
 
     public function forUser(User $user, bool $includeHistory = false): array
