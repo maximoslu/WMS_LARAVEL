@@ -64,15 +64,21 @@ final class ClientAcademyProgress
 
         $result = DB::transaction(function () use ($user, $customerId, $slug, $challenge, $revision, $answer, $check): string {
             $attempt = $this->lockedAttempt($user, $customerId, $slug);
+            $correct = $check['correct'] === $answer;
             if ($attempt->revision !== $revision) {
+                $earned = $challenge ? $attempt->challenge_completed_at : $attempt->assessment_passed_at;
+
+                if ($revision < $attempt->revision && $correct && $earned !== null) {
+                    return 'stale-earned';
+                }
+
                 return 'stale';
             }
             abort_if($challenge && ! $attempt->passed_in_attempt, 409);
             if ($challenge ? $attempt->challenge_in_attempt : $attempt->passed_in_attempt) {
-                return 'passed';
+                return $correct ? 'passed' : 'stale';
             }
 
-            $correct = $check['correct'] === $answer;
             $attempt->revision++;
             if ($correct && $challenge) {
                 $attempt->challenge_in_attempt = true;
@@ -86,7 +92,7 @@ final class ClientAcademyProgress
             return $correct ? 'passed' : 'retry';
         }, attempts: 3);
 
-        if ($result === 'passed') {
+        if (in_array($result, ['passed', 'stale-earned'], true)) {
             if ($challenge) {
                 $this->award($user, $customerId, 'challenge_completed', 'academy:challenge:'.$module['challenge']['slug']);
             } else {
@@ -95,7 +101,7 @@ final class ClientAcademyProgress
             }
         }
 
-        return $result;
+        return $result === 'stale-earned' ? 'stale' : $result;
     }
 
     public function restart(User $user, int $customerId, string $slug, int $revision): string

@@ -34,13 +34,14 @@ final class ClientAcademyCatalog
     public function applyEdition(array $module, ?ClientAcademyEdition $edition): array
     {
         $content = $edition?->content ?? [];
-        foreach (['summary', 'example', 'steps'] as $field) {
+        foreach (['summary', 'steps'] as $field) {
             $module[$field] = $content[$field] ?? $module[$field];
         }
+        $module['editorial_example'] = $content['example'] ?? null;
 
         if (isset($module['challenge'])) {
             $module['challenge']['title'] = $content['challenge_title'] ?? $module['challenge']['title'];
-            $module['challenge']['example'] = $content['challenge_example'] ?? $module['challenge']['example'];
+            $module['challenge']['editorial_example'] = $content['challenge_example'] ?? null;
         }
 
         return $module;

@@ -17,8 +17,9 @@
         <section class="academy-reference surface-card" aria-label="Configuración del módulo">
             <form method="post" action="{{ route('client-experience.admin.academy.update', $slug) }}" class="grid gap-3">
                 @csrf
+                @method('PUT')
                 <label class="auth-field">Resumen<textarea class="auth-input" name="summary" maxlength="350" rows="2" required>{{ old('summary', $lesson['summary']) }}</textarea></label>
-                <label class="auth-field">Ejemplo ficticio<textarea class="auth-input" name="example" maxlength="1000" rows="3" required>{{ old('example', $lesson['example']) }}</textarea></label>
+                <label class="auth-field">Ejemplo complementario ficticio<textarea class="auth-input" name="example" maxlength="1000" rows="3">{{ old('example', $lesson['editorial_example']) }}</textarea></label>
                 <label class="auth-field">Instrucciones, un paso por línea<textarea class="auth-input" name="steps" maxlength="1800" rows="5" required>{{ old('steps', implode("\n", $lesson['steps'])) }}</textarea></label>
                 <label class="auth-field">Publicar desde (Europe/Madrid)
                     <input class="auth-input" type="datetime-local" name="publish_at" value="{{ old('publish_at', $edition?->publish_at?->timezone('Europe/Madrid')->format('Y-m-d\TH:i')) }}">
@@ -28,7 +29,7 @@
                 <input type="hidden" name="challenge_published" value="0">
                 @isset($lesson['challenge'])
                     <label class="auth-field">Título del reto<input class="auth-input" name="challenge_title" maxlength="100" value="{{ old('challenge_title', $lesson['challenge']['title']) }}"></label>
-                    <label class="auth-field">Ejemplo del reto<textarea class="auth-input" name="challenge_example" maxlength="1000" rows="3">{{ old('challenge_example', $lesson['challenge']['example']) }}</textarea></label>
+                    <label class="auth-field">Ejemplo complementario ficticio del reto<textarea class="auth-input" name="challenge_example" maxlength="1000" rows="3">{{ old('challenge_example', $lesson['challenge']['editorial_example']) }}</textarea></label>
                     <label><input type="checkbox" name="challenge_published" value="1" @checked(old('challenge_published', $edition?->challenge_published ?? true))> Mostrar reto con el módulo</label>
                 @endisset
                 <div class="flex flex-wrap gap-2">
@@ -42,8 +43,13 @@
             <section class="academy-reference surface-card">
                 <h2>Vista previa</h2>
                 <p>{{ $lesson['summary'] }}</p>
+                <h3>Caso fijo de la evaluación</h3>
+                <p>{{ $lesson['example'] }}</p>
                 @if (isset($lesson['challenge']) && $edition?->challenge_published)
                     <h3>{{ $lesson['challenge']['title'] }}</h3>
+                    @if (filled($lesson['challenge']['editorial_example']))
+                        <p>Ejemplo complementario. {{ $lesson['challenge']['editorial_example'] }}</p>
+                    @endif
                     <p>{{ $lesson['challenge']['example'] }}</p>
                 @endif
             </section>
