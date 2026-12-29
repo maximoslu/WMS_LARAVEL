@@ -8,3 +8,11 @@ OM-020.2 aporta catálogo versionado, revisiones y stock sin hueco asociado a na
 
 DEC-001. Reanudar en Servidor_MONGE. Cotejar rama, main, Forge y 18102 y preservar los demás árboles.
 DEC-002. Registrar y publicar avances seguros en desarrollo. Completar la incidencia y sus criterios antes de integrar. Primera acción: revisar el contrato de retirada, ubicaciones virtuales y sincronización y continuar en la rama indicada.
+
+## Retirada transaccional · 29/12/2026 20:31:37 +01:00 Madrid
+
+Forge confirmó en sesión 87015303 desplegado desde main 133dabcf. 18102 fue iniciado y auditado en el mismo SHA. Dos clientes ficticios, una nave, 202 unidades, tres albaranes, 17 correos capturados y cero trabajos pendientes o fallidos.
+
+El núcleo de retirada, reinicio OM-020.2, confirmación y recuperación conserva el ID de partida, reservas, matrículas, series y saldo. Emite un movimiento de traslado con delta cero. Los borradores de recepción con destino afectado, inventarios abiertos y acciones físicas sin conciliar aparecen como conflictos. El trabajo de catálogo, diseño y operativa avanza en ramas hermanas. Compilación preliminar de 102 módulos. Pendientes integración, pruebas de datos y comprobación visual antes de main.
+
+DEC-001. Cotejar los cortes y preservar los worktrees. DEC-002. Continuar con el foco WarehouseLocationResetTest en el árbol integrador, incorporar las tres ramas y repetir la suite y la auditoría en 18102.

@@ -103,10 +103,11 @@ final class WarehouseDesignerController extends Controller
             'token' => 'required|string|max:1024',
             'confirmation' => 'required|string|max:100',
             'exclusive_window' => 'accepted',
+            'confirm_stock' => 'sometimes|boolean',
         ]);
 
         return response()->json($this->locationReset->execute($actor, $site, $data['mode'],
-            (int) $data['version'], $data['token'], $data['confirmation']));
+            (int) $data['version'], $data['token'], $data['confirmation'], $request->boolean('confirm_stock')));
     }
 
     public function upload(Request $request, int $warehouse): JsonResponse

@@ -62,7 +62,7 @@
                 <dialog id="wd-reset-dialog" class="wd-dialog" aria-labelledby="wd-reset-title">
                     <form id="wd-reset-form">
                         <h2 id="wd-reset-title">Reiniciar ubicaciones · {{ $warehouse->name }}</h2>
-                        <p>La mercancía quedará sin hueco dentro de esta nave. El plano y el historial de ubicaciones se conservarán.</p>
+                        <p>Las partidas trasladadas quedarán en SIN UBICAR de esta nave. Su historial seguirá disponible.</p>
                         <label for="wd-reset-mode">Después de retirar las ubicaciones actuales</label>
                         <select id="wd-reset-mode" name="mode">
                             <option value="plan">Crearlas desde el último borrador guardado</option>
@@ -78,6 +78,10 @@
                             </label>
                             <label><input name="exclusive_window" type="checkbox" required>
                                 He detenido las operaciones, importaciones e integraciones de esta nave.
+                            </label>
+                            <label id="wd-reset-stock-consent" hidden>
+                                <input name="confirm_stock" type="checkbox" disabled>
+                                {{ \App\Services\Locations\LocationRetirement::CONFIRMATION }}
                             </label>
                         </fieldset>
                         <p id="wd-reset-error" role="alert"></p>

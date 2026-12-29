@@ -2,9 +2,13 @@
 
 namespace App\Services\WarehouseVisual;
 
+use App\Models\InventoryMovement;
 use App\Models\Location;
+use App\Models\StockPallet;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
+use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\LocationIntegrityService;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +16,10 @@ use RuntimeException;
 
 final class WarehouseResetRecovery
 {
-    public function __construct(private readonly LocationIntegrityService $locations) {}
+    public function __construct(
+        private readonly LocationIntegrityService $locations,
+        private readonly InventoryMovementService $movements,
+    ) {}
 
     public function run(int $reference, bool $apply): array
     {
@@ -26,6 +33,8 @@ final class WarehouseResetRecovery
             $this->require($before['format'] === 1 && (int) $before['warehouse'] === $site->id
                 && $published?->version === $record->version && $draft?->version === $before['draft_version'] + 1,
                 'El plano cambió después del reinicio.');
+            $this->require(($before['affected_tasks'] ?? 0) === 0,
+                'El reinicio afectó a tareas operativas. La recuperación requiere una conciliación operativa.');
 
             $activeIds = array_values(array_filter(array_column($published->geometry['features'], 'location_id')));
             $catalog = $site->locations()->orderBy('id')->lockForUpdate()->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -50,8 +59,10 @@ final class WarehouseResetRecovery
                 $expected = array_replace($batch, ['location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $site->id]);
                 $this->require($expected == (array) $stock->get($batch['id']), 'Alguna partida cambió después del reinicio.');
             }
+            $operation = $before['retirement_operation'] ?? null;
             $this->require(! DB::table('inventory_movements')->where('id', '>', $before['last_movement'])
-                ->whereIn('stock_pallet_id', $stock->keys())->lockForUpdate()->first(), 'Hay movimientos posteriores al reinicio.');
+                ->whereIn('stock_pallet_id', $stock->keys())->when($operation, fn ($query) => $query->where('correlation_id', '<>', $operation))
+                ->lockForUpdate()->first(), 'Hay movimientos posteriores al reinicio.');
             $this->require(! DB::table('stock_reservations')->whereIn('stock_pallet_id', $stock->keys())
                 ->where('remaining_units', '>', 0)->lockForUpdate()->first(), 'Hay reservas activas.');
 
@@ -82,6 +93,18 @@ final class WarehouseResetRecovery
                     'location_id' => $batch['location_id'], 'location_text' => $batch['location_text'],
                     'unlocated_warehouse_id' => $batch['unlocated_warehouse_id'],
                 ]);
+            }
+            if ($operation !== null) {
+                $actor = User::query()->findOrFail($record->created_by);
+                $originalMovements = InventoryMovement::query()->where('correlation_id', $operation)->orderBy('id')->get()->keyBy('stock_pallet_id');
+                foreach (StockPallet::query()->whereKey($stock->keys())->with(['item', 'client', 'location.warehouse'])->orderBy('id')->get() as $batch) {
+                    $after = $this->movements->snapshot($batch);
+                    $movement = $originalMovements->get($batch->id);
+                    $this->require($movement instanceof InventoryMovement, 'Falta el movimiento original de retirada.');
+                    $this->movements->record(array_replace($after, ['location_id' => null]), $after, InventoryMovement::TRANSFER,
+                        'location-reset-recovery:'.$record->id.':'.$batch->id, $operation,
+                        user: $actor, metadata: ['reason' => 'location_reset_recovery'], reversalOfId: $movement->id);
+                }
             }
             foreach ($before['defaults'] as $item) {
                 DB::table('items')->where('id', $item['id'])->update(['default_location_id' => $item['default_location_id']]);

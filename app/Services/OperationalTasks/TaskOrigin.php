@@ -12,6 +12,7 @@ use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\StockInventoryLocation;
 use App\Models\StockInventorySession;
+use App\Models\StockPallet;
 use App\Models\StockReservationEvent;
 use App\Services\Stock\GuidedPicking;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,6 +96,20 @@ final class TaskOrigin
         return $task->exists
             ? $latest->operational_task_id === $task->id && $latest->continued_from_id !== null && $latest->handed_off_at === null
             : $latest->handed_off_at !== null && ! empty($latest->handoff['pending']);
+    }
+
+    public function requireLocatedDispatchStock(Model $origin): void
+    {
+        if (! $origin instanceof GoodsDispatch || $origin->hasStockApplied()) {
+            return;
+        }
+
+        $origin->loadMissing(['lines.stockPallet', 'lines.allocations.stockPallet']);
+        $batches = $origin->lines->flatMap(fn ($line) => [$line->stockPallet, ...$line->allocations->pluck('stockPallet')]);
+        if ($batches->contains(fn (?StockPallet $batch) => $batch !== null
+            && $batch->location_id === null && $batch->unlocated_warehouse_id !== null)) {
+            $this->invalid('La salida contiene mercancía pendiente de ubicar. Reubícala en su nave antes de iniciar la preparación.');
+        }
     }
 
     public function validateStep(Model $origin, OperationalTask $task, OperationalTaskStep $step): void

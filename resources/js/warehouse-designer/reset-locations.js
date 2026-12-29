@@ -6,6 +6,7 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
     const review = byId('reset-preview');
     const result = byId('reset-result');
     const confirmation = byId('reset-confirm');
+    const stockConsent = byId('reset-stock-consent');
     const error = byId('reset-error');
     const apply = byId('reset-apply');
     let preview;
@@ -16,6 +17,8 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
         confirmation.hidden = confirmation.disabled = apply.hidden = apply.disabled = true;
         form.elements.confirmation.value = '';
         form.elements.exclusive_window.checked = false;
+        form.elements.confirm_stock.checked = false;
+        stockConsent.hidden = form.elements.confirm_stock.disabled = true;
         result.replaceChildren();
         error.textContent = '';
     }
@@ -35,12 +38,16 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
         source.textContent = data.version > 0 ? 'Borrador guardado v' + data.version + ' · ' + data.warehouse.name
             : 'Plano conservado · ' + data.warehouse.name;
         const amounts = document.createElement('p');
-        amounts.textContent = 'Partidas que perderán el hueco (' + data.stock + ') · Ya sin hueco (' + data.unlocated
-            + ') · Ubicaciones por defecto que se limpiarán (' + data.defaults + ').';
+        const impact = data.impact;
+        amounts.textContent = 'Ubicaciones ocupadas: ' + impact.occupied + ' · Partidas afectadas: ' + impact.batches
+            + ' · Unidades: ' + impact.units + ' · Reservas: ' + impact.reservations + ' (' + impact.reserved_units
+            + ' uds.) · Tareas: ' + impact.tasks + ' · Destino: SIN UBICAR de ' + data.warehouse.name + '.';
         result.append(source, amounts, previewList('Ubicaciones que se retirarán', data.retire), previewList('Ubicaciones nuevas', data.create));
         const blockers = Object.entries(data.blockers);
         if (!blockers.length) {
             confirmation.hidden = confirmation.disabled = apply.hidden = apply.disabled = false;
+            stockConsent.hidden = form.elements.confirm_stock.disabled = impact.occupied === 0;
+            form.elements.confirm_stock.required = impact.occupied > 0;
             return;
         }
         const list = document.createElement('ul');
@@ -91,6 +98,7 @@ export function bindLocationReset(byId, api, savedVersion, complete, status) {
             if (savedVersion() !== preview.version) throw new Error('El borrador cambió. Vuelve a revisar.');
             const response = await api(button.dataset.execute, {
                 ...preview, confirmation: values.get('confirmation'), exclusive_window: values.has('exclusive_window'),
+                confirm_stock: values.has('confirm_stock'),
             });
             dialog.close();
             await complete(response);

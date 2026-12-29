@@ -103,7 +103,7 @@ class StockDispatchAllocationService
             throw $this->unresolvedStockError($line);
         }
 
-        $this->guardSameClient($dispatch, $stockPallet);
+        $this->guardPhysicalDispatch($dispatch, $stockPallet);
         if (($stockPallet->serial_tracked || $line->lineType() === WmsLineType::UNIT)
             && (int) $stockPallet->item_id !== (int) $line->item_id) {
             throw $this->unresolvedStockError($line);
@@ -210,7 +210,7 @@ class StockDispatchAllocationService
             throw $this->unresolvedStockError($line);
         }
 
-        $this->guardSameClient($dispatch, $stockPallet);
+        $this->guardPhysicalDispatch($dispatch, $stockPallet);
         $this->requireSerialAllocation($stockPallet);
         $before = $this->movements->snapshot($stockPallet);
 
@@ -361,7 +361,7 @@ class StockDispatchAllocationService
                 throw $this->unresolvedStockError($line);
             }
 
-            $this->guardSameClient($dispatch, $stockPallet);
+            $this->guardPhysicalDispatch($dispatch, $stockPallet);
             $this->requireSerialAllocation($stockPallet);
             $before = $this->movements->snapshot($stockPallet);
 
@@ -570,7 +570,7 @@ class StockDispatchAllocationService
             throw $this->unresolvedStockError($line);
         }
 
-        $this->guardSameClient($dispatch, $stockPallet);
+        $this->guardPhysicalDispatch($dispatch, $stockPallet);
         $before = $this->movements->snapshot($stockPallet);
 
         if ($this->warehousePallets($stockPallet) < $pallets) {
@@ -685,13 +685,18 @@ class StockDispatchAllocationService
         }
     }
 
-    private function guardSameClient(GoodsDispatch $dispatch, StockPallet $stockPallet): void
+    private function guardPhysicalDispatch(GoodsDispatch $dispatch, StockPallet $stockPallet): void
     {
         $stockPallet->assertOutsideReceiptQuarantine();
 
         if ((int) $stockPallet->client_id !== (int) $dispatch->client_id) {
             throw ValidationException::withMessages([
                 'status' => 'No se puede enviar la salida: una linea hace referencia a stock de otro cliente.',
+            ]);
+        }
+        if ($stockPallet->location_id === null && $stockPallet->unlocated_warehouse_id !== null) {
+            throw ValidationException::withMessages([
+                'status' => 'Hay mercancía en SIN UBICAR. Reubícala en su nave antes de confirmar la salida física.',
             ]);
         }
     }

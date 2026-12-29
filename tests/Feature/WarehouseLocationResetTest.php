@@ -68,7 +68,10 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertNotSame($location->id, $new->id);
         $this->assertSame($location->code, $new->code);
         $this->assertNull($item->fresh()->default_location_id);
-        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseHas('inventory_movements', [
+            'stock_pallet_id' => $batch->id, 'movement_type' => InventoryMovement::TRANSFER, 'units_delta' => 0,
+            'from_location_id' => $location->id, 'to_location_id' => null, 'to_warehouse_id' => $site->id,
+        ]);
         $this->getJson($this->route('state', $site))->assertJsonPath('document.objects.0.x', $draft['objects'][0]['x'])
             ->assertJsonPath('document.links.0.location_id', $new->id);
         $this->getJson(route('warehouse-visual.map', $site->id).'?scenario=__reinicio_ubicaciones')->assertNotFound();
@@ -97,7 +100,8 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertSame($location->id, $site->locations()->sole()->id);
         $this->assertSame($location->id, $item->fresh()->default_location_id);
         $this->assertEquals($before, $batch->fresh()->getRawOriginal());
-        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertSame(0, (int) InventoryMovement::query()->sum('units_delta'));
         $this->artisan('wms:locations:recover', ['reference' => $result['backup'], '--apply' => true])->assertFailed();
     }
 
@@ -123,13 +127,13 @@ final class WarehouseLocationResetTest extends TestCase
         DB::table('stock_pallets')->where('id', $batch->id)->update(['location_id' => $location->id]);
     }
 
-    public function test_blocks_reservations_including_after_preview_and_forbids_non_superadministration(): void
+    public function test_rechecks_preview_preserves_active_reservations_and_forbids_non_superadministration(): void
     {
         [$manager, $site, $location, $batch] = $this->nave();
         $admin = User::factory()->create(['role_id' => Role::query()->where('slug', Role::ADMINISTRACION)->firstOrFail()->id, 'client_id' => null]);
         OperationalTaskScope::query()->create(['user_id' => $admin->id, 'warehouse_id' => $site->id, 'client_id' => $site->client_id, 'enabled' => true]);
         $this->actingAs($admin)->get(route('warehouse-designer.show', $site->id))
-            ->assertOk()->assertDontSee('Reiniciar ubicaciones');
+            ->assertForbidden();
         $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])->assertForbidden();
         $this->reset($site, str_repeat('0', 64))->assertForbidden();
 
@@ -138,14 +142,18 @@ final class WarehouseLocationResetTest extends TestCase
         $preview = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])->assertOk()->json();
         $order = MerchandiseRequest::factory()->create(['client_id' => $site->client_id]);
         $line = MerchandiseRequestLine::factory()->create(['merchandise_request_id' => $order->id, 'item_id' => $batch->item_id]);
-        StockReservation::query()->create(['client_id' => $site->client_id, 'merchandise_request_id' => $order->id,
+        $reservation = StockReservation::query()->create(['client_id' => $site->client_id, 'merchandise_request_id' => $order->id,
             'merchandise_request_line_id' => $line->id, 'stock_pallet_id' => $batch->id, 'remaining_units' => 1]);
+        $before = $reservation->fresh()->getRawOriginal();
         $this->reset($site, $preview['token'])->assertConflict();
-        $blocked = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
-            ->assertOk()->assertJsonPath('blockers.Reservas activas', 1)->json();
-        $this->reset($site, $blocked['token'])->assertUnprocessable();
+        $review = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
+            ->assertOk()->assertJsonPath('impact.reservations', 1)->assertJsonCount(0, 'blockers')->json();
+        $this->reset($site, $review['token'], confirmed: false)->assertUnprocessable();
         $this->assertSame($location->id, $batch->fresh()->location_id);
         $this->assertDatabaseCount('warehouse_plan_revisions', 1);
+        $this->reset($site, $review['token'])->assertOk();
+        $this->assertSame($before, $reservation->fresh()->getRawOriginal());
+        $this->assertSame($site->id, $batch->fresh()->unlocated_warehouse_id);
     }
 
     public function test_blocks_open_receipts_linked_to_the_warehouse_and_checks_the_confirmation(): void
@@ -156,7 +164,7 @@ final class WarehouseLocationResetTest extends TestCase
         $receipt = GoodsReceipt::factory()->create(['client_id' => $site->client_id, 'status' => GoodsReceipt::STATUS_DRAFT]);
         GoodsReceiptLine::factory()->create(['goods_receipt_id' => $receipt->id, 'location_id' => $location->id]);
         $preview = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
-            ->assertOk()->assertJsonPath('blockers.Entradas pendientes', 1)->json();
+            ->assertOk()->assertJsonPath('blockers.Entradas pendientes con destino en la selección', 1)->json();
         $this->reset($site, $preview['token'])->assertUnprocessable();
         $this->postJson($this->route('reset', $site), [
             'mode' => 'plan', 'version' => 1, 'token' => $preview['token'],
@@ -209,7 +217,7 @@ final class WarehouseLocationResetTest extends TestCase
 
         $preview = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 2])
             ->assertOk()->assertJsonPath('version', 2)->assertExactJsonStructure([
-                'warehouse' => ['id', 'name', 'code'], 'version', 'retire', 'create', 'stock', 'defaults', 'unlocated', 'blockers', 'token',
+                'warehouse' => ['id', 'name', 'code'], 'version', 'retire', 'create', 'stock', 'defaults', 'unlocated', 'blockers', 'impact', 'token',
             ])->json();
         $this->assertSame(['N23-ESPERA', 'N23-CALLE-NORTE'], $preview['create']);
         $first = $this->reset($site, $preview['token'], version: 2)->assertOk()->assertJsonPath('retired', 2)
@@ -218,11 +226,11 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertTrue($oldInactive->fresh()->retired());
         $this->assertTrue($old->fresh()->retired());
         $this->assertSame('N23', $batch->fresh()->unlocatedWarehouse->code);
-        $this->get(route('stock.index', ['client_id' => $site->client_id]))->assertOk()->assertSee('Nave 23 · Sin ubicación');
+        $this->get(route('stock.index', ['client_id' => $site->client_id]))->assertOk()->assertSee('Nave 23 · SIN UBICAR');
         $this->get(route('stock.inventory.index', ['client_id' => $site->client_id, 'warehouse_id' => $site->id]))
             ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$batch->id]);
         $this->get(route('stock.relocations.create', ['client_id' => $site->client_id, 'item_id' => $item->id, 'stock_pallet_id' => $batch->id]))
-            ->assertOk()->assertSee('Nave 23 · Sin ubicación')
+            ->assertOk()->assertSee('Nave 23 · SIN UBICAR')
             ->assertViewHas('locations', fn ($locations) => $locations->where('warehouse_id', $site->id)->pluck('id')->sort()->values()->all() === $firstIds);
         $this->getJson(route('warehouse-visual.map', $site->id))->assertOk()
             ->assertJsonPath('geometry.features.0.height', 0)
@@ -250,7 +258,7 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertEquals($serialBefore, DB::table('stock_serials')->find($serialId));
         $this->assertEquals($otherBefore, $otherBatch->fresh()->getRawOriginal());
         $this->assertTrue($otherLocation->fresh()->active);
-        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
         $this->artisan('wms:locations:recover', ['reference' => $first['backup']])->assertFailed();
         $this->artisan('wms:locations:recover', ['reference' => $second['backup'], '--apply' => true])->assertSuccessful();
         $this->assertSame($firstIds, $site->locations()->orderBy('id')->pluck('id')->all());
@@ -305,11 +313,11 @@ final class WarehouseLocationResetTest extends TestCase
         return route('warehouse-designer.'.$action, $warehouse->id);
     }
 
-    private function reset(Warehouse $site, string $token, string $mode = 'plan', int $version = 1)
+    private function reset(Warehouse $site, string $token, string $mode = 'plan', int $version = 1, bool $confirmed = true)
     {
         return $this->postJson($this->route('reset', $site), [
             'mode' => $mode, 'version' => $version, 'token' => $token,
-            'confirmation' => $site->code, 'exclusive_window' => true,
+            'confirmation' => $site->code, 'exclusive_window' => true, 'confirm_stock' => $confirmed,
         ]);
     }
 }
