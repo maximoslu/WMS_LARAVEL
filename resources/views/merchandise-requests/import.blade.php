@@ -55,6 +55,52 @@
             <p class="wms-list-subtitle">Usa UNIDAD o PALÉ. En Excel, incluye una sola hoja. En CSV, usa codificación UTF-8.</p>
         </section>
 
+        @if ($mappingColumns !== [])
+            <section class="surface-card compact-card wms-filter-panel">
+                <details @if ($preview === null || $errors->has('mapping') || $errors->has('mapping.*')) open @endif>
+                    <summary>Asignar columnas · {{ $client->name }}</summary>
+                    <p class="wms-list-subtitle">
+                        Relaciona cada columna del archivo con un campo del pedido o elige Excluir columna.
+                        Para continuar, asigna Pedido, SKU, Tipo y Cantidad.
+                    </p>
+                    <form method="POST" action="{{ route('merchandise-requests.import.map') }}">
+                        @csrf
+                        <input type="hidden" name="token" value="{{ $state['token'] }}">
+                        <div class="wms-filter-grid">
+                            @foreach ($mappingColumns as $column => $details)
+                                @php
+                                    $selected = old('mapping.'.$column, $state['mapping'][$column] ?? $details['suggested']);
+                                @endphp
+                                <label class="auth-field">
+                                    <span class="break-words">Columna {{ $column + 1 }} · {{ $details['label'] }}</span>
+                                    <select class="auth-input" name="mapping[{{ $column }}]" required>
+                                        <option value="">Selecciona un campo</option>
+                                        @foreach ($columns as $field => $label)
+                                            <option value="{{ $field }}" @selected($selected === $field)>{{ $label }}</option>
+                                        @endforeach
+                                        <option value="exclude" @selected($selected === 'exclude')>Excluir columna</option>
+                                    </select>
+                                    <small class="break-words">
+                                        {{ $details['count'] }} {{ $details['count'] === 1 ? 'valor' : 'valores' }}
+                                        @if ($details['example'] !== null)
+                                            · Ejemplo {{ $details['example'] }}
+                                        @endif
+                                    </small>
+                                </label>
+                            @endforeach
+                        </div>
+                        @if ($state['has_corrections'] ?? false)
+                            <label class="auth-checkbox">
+                                <input name="reset_corrections" type="checkbox" value="1" required @checked(old('reset_corrections'))>
+                                Volver a los valores del archivo y descartar las correcciones anteriores.
+                            </label>
+                        @endif
+                        <button class="button-secondary compact-button" type="submit">Aplicar columnas y revisar filas</button>
+                    </form>
+                </details>
+            </section>
+        @endif
+
         @if ($preview !== null)
             @php
                 $incorrect = count($preview['errors']);
@@ -67,7 +113,7 @@
                         <h3 id="office-import-preview">Previsualización · {{ $client->name }}</h3>
                         <p>{{ $correct }} correctas · {{ $warnings }} con advertencias · {{ $incorrect }} incorrectas</p>
                         @if ($state['ignored'] !== [])
-                            <p>Columnas sin importar: {{ implode(', ', $state['ignored']) }}</p>
+                            <p>Columnas excluidas: {{ implode(', ', $state['ignored']) }}</p>
                         @endif
                     </div>
                     <div class="wms-list-actions">

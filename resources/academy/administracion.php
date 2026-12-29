@@ -78,7 +78,8 @@ return [
         'steps' => [
             'Abre Pedidos y pulsa Importar pedidos. Descarga la plantilla CSV o Excel.',
             'Completa una fila por artículo y repite la referencia del pedido para agrupar sus líneas. Usa UNIDAD o PALÉ.',
-            'Elige el cliente, carga el fichero y comprueba la previsualización. Usa Corregir fila para resolver incidencias y guarda cada corrección.',
+            'Elige el cliente y carga el fichero. Si la cabecera usa otros nombres, asigna cada columna al campo del pedido o exclúyela expresamente.',
+            'Comprueba la previsualización. Usa Corregir fila para resolver incidencias y guarda cada corrección.',
             'Pulsa Crear borradores y abre el resultado. Revisa cada pedido en el circuito habitual antes de enviarlo.',
         ],
         'result' => 'Cada referencia genera un único borrador para el cliente seleccionado. El stock sigue disponible hasta que el circuito ordinario lo comprometa.',

@@ -51,3 +51,12 @@ Completar la asignación explícita de columnas de Excel y CSV con sugerencia au
 DEC-001. Cotejar equipo, Git, worktrees y última release desde Servidor_MONGE. Conservar los cambios de master-2027-d1.
 
 DEC-002. Continuar en WORKTREES/master-2027-d1-mapeo. Primera acción exacta. Revisar OrderImportFile, OfficeOrderImportController y el formulario de previsualización para capturar las columnas de origen y aplicar un mapeo validado. Ejecutar pruebas de laboratorio en la ventana coordinada. Publicar controles en esta rama. La integración y el despliegue corresponden a coordinación del mandato.
+
+### Mapeo · Candidata verificada en SQLite
+
+- Las columnas con cabeceras inequívocas mantienen la previsualización automática. Para el resto se abre el selector con la posición de cada columna, la cantidad de valores y un ejemplo. Se asigna un campo por columna o se indica su exclusión. Las posiciones repetidas de Excel se distinguen aunque el título sea idéntico.
+- El servidor conserva las filas y columnas de origen en la sesión de importación, vuelve a validar el mapeo y rota el token. Las filas con datos solo en columnas excluidas siguen visibles y bloquean la confirmación hasta su corrección. Reasignar exige confirmar la reposición de los valores de origen si ya hubo correcciones. Al confirmar se retira de la sesión la copia del archivo.
+- Se conservan 2 MiB, 500 filas y 24 columnas. Se reconocen CSV UTF-8 con o sin BOM y XLSX de una hoja. Se rechazan datos fuera de la cabecera y fórmulas en campos de pedido. La guía de Academia incorpora el paso de asignación.
+- Foco SQLite 7 pruebas y 140 aserciones. La primera pasada detectó un error de compilación Blade en el selector y se corrigió. Se probaron CSV con cabeceras libres, Excel con cabeceras duplicadas, exclusión, reintento, aislamiento y recuperación de filas. Candidato sin cambios de esquema.
+
+DEC-001. Cotejar el HEAD de codex/master-2027-d1-mapeo y el primer incremento que coordinación desplegó. DEC-002. Continuar con fecha solicitada separada en un commit posterior y con la validación MySQL y de navegador coordinadas.
