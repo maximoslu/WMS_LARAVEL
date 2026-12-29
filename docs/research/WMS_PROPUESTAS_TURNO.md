@@ -38,3 +38,19 @@ La bandeja suma una propuesta por partida física activa en estado Disponible, s
 El acceso de superadministrador global preselecciona la partida en Reubicar stock, sin enviar la operación. Los usuarios de ámbito parcial ven la ficha con la indicación para tramitarla con un responsable autorizado. El circuito guiado sigue exigiendo una ubicación de origen. Archivos funcionales `ShiftBoardProposals.php` y `shift-board/proposals.blade.php`, más regresiones en `ShiftBoardProposalsTest.php`.
 
 El foco SQLite de propuestas, turno, reubicación, piloto y reinicio de ubicaciones completó 48 pruebas y 835 aserciones. Vite compiló 100 módulos y Pint pasó. Pendiente completar Chrome a 390 px, verificar el acceso global y comparar el estado antes de consultar, tras consultar y tras guardar en Stock.
+
+### Cierre de ubicación pendiente · 29/12/2026 15:02 Madrid
+
+Dirección, Administración y Almacén en Servidor_MONGE. Candidata `b4ce88ca` y ajuste posterior de presentación del lote en la rama `codex/master-2027-propuestas-ubicacion`. Se presenta el lote cuando es real según el normalizador de Stock.
+
+Chrome a 1366 × 768 y emulación móvil de 390 × 844. La cuenta de Administración vio la partida de 40 unidades en su nave acreditada, con SKU, lote y referencia. El filtro y la ficha conservaron su ámbito. El superadministrador global vio partidas elegibles de dos clientes y tres naves. Abrió Reubicar stock con la partida preseleccionada. Se comparó el estado previo con el estado tras ambas consultas y la apertura del formulario. Las huellas coincidieron.
+
+La confirmación aparte en Stock colocó sólo la partida elegida. El estado final conserva 40 unidades, registra una transferencia con la nave de origen, origen sin ubicación y destino físico, y mantiene cero tareas. La propuesta desapareció y las otras siguieron visibles. Recinto web temporal 18111 detenido.
+
+SQLite aislado, 48 pruebas y 836 aserciones. Comprueba exclusiones por estado, categoría, ausencia o incompatibilidad de nave, baja del artículo, inconsistencia de cliente y ausencia de stock físico. El piloto rechazó con 422 la falta de ubicación de origen. El formulario clásico rechazó un destino inactivo y aceptó la ubicación autorizada. Vite 100 módulos, Node 60/60, Pint y diff conformes. Las evidencias son sintéticas y quedan pendientes las comprobaciones MySQL de integración.
+
+Evidencia Chrome y estado en `LAB/MASTER-2027-PROPUESTAS-UBICACION`. Resultado PHPUnit en `LAB/MASTER-2027-PROPUESTAS-UBICACION-SQLITE/logs`.
+
+**Primera acción**. Integrar la rama en el corte coordinado y repetir el foco de propuestas y reubicación con la candidata conjunta.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra la rama de ubicación pendiente. Coteja la propuesta con dos titulares y naves, el permiso de salida a Stock, la ausencia de escrituras en consulta y la desaparición tras confirmar el traslado en laboratorio.

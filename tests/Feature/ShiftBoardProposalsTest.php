@@ -124,7 +124,7 @@ final class ShiftBoardProposalsTest extends TestCase
 
         $visible = $this->unlocatedBatch($item, $shared, ['lot' => 'LOTE-VISIBLE']);
         $otherClient = $this->unlocatedBatch($otherItem, $shared);
-        $otherNave = $this->unlocatedBatch($item, $elsewhere);
+        $otherNave = $this->unlocatedBatch($item, $elsewhere, ['lot' => null]);
         $located = $this->unlocatedBatch($item, $shared, ['location_id' => Location::factory()->for($shared)->create()->id]);
         DB::table('stock_pallets')->where('id', $located->id)->update(['unlocated_warehouse_id' => $shared->id]);
         $this->unlocatedBatch($item, $shared, ['unlocated_warehouse_id' => null]);
@@ -149,7 +149,8 @@ final class ShiftBoardProposalsTest extends TestCase
             ->assertOk()->assertSee('No hay propuestas pendientes');
         $this->actingAs($this->staff(Role::SUPERADMIN))->get($url)->assertOk()
             ->assertViewHas('proposals', fn (Paginator $page) => $page->getCollection()->pluck('source_id')->map(intval(...))->sort()->values()->all()
-                === [$visible->id, $otherClient->id, $otherNave->id]);
+                === [$visible->id, $otherClient->id, $otherNave->id])
+            ->assertDontSee('Lote NO LOTE');
         $scopedSuperadmin = $this->staff(Role::SUPERADMIN);
         $scopedSuperadmin->forceFill(['client_id' => $client->id])->save();
         $this->actingAs($scopedSuperadmin)->get($url)->assertOk()->assertSee('SKU-SIN-UBICAR')->assertDontSee('SKU-OTRO-TITULAR')

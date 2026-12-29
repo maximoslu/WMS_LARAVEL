@@ -59,9 +59,9 @@
                     <p>{{ $proposal->client_name }} · {{ $proposal->warehouse_name }}</p>
                     @if ($isUnlocated)
                         <p>
-                            @if (filled($proposal->lot))
+                            @unless (\App\Support\Stock\LotNormalizer::isNoLotAlias($proposal->lot))
                                 Lote {{ $proposal->lot }} ·
-                            @endif
+                            @endunless
                             {{ number_format((int) $proposal->quantity_units, 0, ',', '.') }} unidades registradas
                         </p>
                         @unless ($canOpenStockRelocation)
