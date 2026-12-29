@@ -65,7 +65,7 @@ final class ExperienceProgress
         } catch (Throwable $exception) {
             $this->unavailable($exception);
 
-            return ExperienceProgressCatalog::PREFERENCES;
+            return [];
         }
     }
 

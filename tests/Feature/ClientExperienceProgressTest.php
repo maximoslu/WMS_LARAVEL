@@ -16,8 +16,8 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Tests\TestCase;
 
@@ -194,7 +194,12 @@ final class ClientExperienceProgressTest extends TestCase
         $client = Client::factory()->create(['active' => true]);
         $owner = $this->user(Role::CLIENTE, $client);
         $article = Item::factory()->for($client)->create();
-        Schema::rename('client_experience_awards', 'temporary_unavailable_awards');
+        $unavailableTable = 'client_experience_awards';
+        DB::connection()->beforeExecuting(function (string $query) use (&$unavailableTable): void {
+            if ($unavailableTable !== null && str_contains($query, $unavailableTable)) {
+                throw new RuntimeException('Fallo sintético del libro de progreso.');
+            }
+        });
         try {
             $order = DB::transaction(function () use ($client, $owner, $article): MerchandiseRequest {
                 $this->progress->award($owner, $client->id, 'module_completed', 'academy:module:bienvenida');
@@ -208,12 +213,24 @@ final class ClientExperienceProgressTest extends TestCase
             $this->assertSame(MerchandiseRequest::STATUS_PENDING, $order->fresh()->status);
             $this->assertSame(2, (int) $order->lines()->sole()->requested_units);
             $this->assertDatabaseCount('client_experience_profiles', 0);
+            $this->progress->updatePreferences($owner, $client->id, ['show_reflection' => false]);
+            $this->assertFalse($this->progress->summary($owner, $client->id)['enabled']);
+            $this->assertFalse($this->progress->preferences($owner, $client->id)['show_reflection']);
+            $unavailableTable = 'client_experience_profiles';
+            $this->assertSame([], $this->progress->preferences($owner, $client->id));
+            try {
+                $this->progress->updatePreferences($owner, $client->id, ['show_reflection' => true]);
+                $this->fail('Se informó éxito después del fallo de escritura.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('preferences', $exception->errors());
+            }
             $this->assertDatabaseCount('inventory_movements', 0);
             $this->assertDatabaseCount('stock_reservations', 0);
         } finally {
-            Schema::rename('temporary_unavailable_awards', 'client_experience_awards');
+            $unavailableTable = null;
         }
 
+        $this->assertFalse($this->progress->preferences($owner, $client->id)['show_reflection']);
         $this->progress->award($owner, $client->id, 'module_completed', 'academy:module:bienvenida');
         $this->assertSame(50, $this->progress->summary($owner, $client->id)['points']);
     }

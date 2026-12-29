@@ -19,3 +19,12 @@ Dirección global activa puede guardar puntuaciones, seis niveles e insignias me
 El perfil, el primer pedido, la primera importación y las sugerencias conservan puntuaciones reservadas. El email vigente requiere una verificación independiente antes de premiar el perfil. El primer pedido y la importación real requieren una prueba de calidad y no duplicidad ajena al volumen. Las simulaciones de Academia se acreditan como aprendizaje.
 
 Primer foco SQLite aislado, 9 pruebas y 82 aserciones. Vite compiló 101 módulos. Pendiente el foco de regresión de portal, pedidos y D1 con la última comprobación del catálogo.
+
+## Candidata verificada
+
+SQLite aislado, 96 pruebas y 952 aserciones. Se comprobó el progreso propio, las cuentas ajenas y delegadas, la retirada del consentimiento, el tope diario de Madrid, el tope acumulado, el cambio de nivel, los logros históricos, la auditoría y el acceso normal a pedidos con un fallo simulado del libro de puntos. El foco incluye las regresiones de portal, pedidos y D1. La lectura normal del resumen usó hasta seis consultas en el escenario de ensayo. Vite compiló 101 módulos y Pint y el diff pasaron sus comprobaciones.
+
+Una lectura fallida de preferencias devuelve un arreglo vacío para que el portal oculte elementos opcionales mientras duren los fallos. El guardado informa de la incidencia y conserva la preferencia que estaba confirmada. La prueba simula el error en la conexión, sin cambios de esquema dentro de una transacción.
+
+La inversión del delta de la rama recuperó el árbol exacto de adaa76a9 en un índice aislado. La reversión de código puede conservar las tablas de progreso si ya registran preferencias o reconocimientos. El siguiente paso es comprobar los consumidores de Academia y del portal en el árbol integrado.
+Evidencia local LOGS/MASTER-2027-G2-PROGRESO/sqlite/20261229-161533-sqlite-8855347d0de2.txt.
