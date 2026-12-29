@@ -55,14 +55,14 @@ final class OfficeOrderImport
                     $preview['errors'][$number][] = 'Indica la fecha solicitada en formato AAAA-MM-DD.';
                 }
                 if ($row['date'] !== '' && ! isset($preview['errors'][$number])) {
-                    $warnings[$number][] = 'La fecha solicitada se guarda en las notas del pedido.';
+                    $warnings[$number][] = 'La fecha solicitada queda registrada para revisión del pedido.';
                 }
             }
 
             $metadata[$reference] = [
                 'delivery_address_override' => $recipient !== null,
                 'delivery_address_text' => $recipient?->deliveryAddress(),
-                'notes' => $date !== null ? 'Fecha solicitada por el cliente: '.$date : null,
+                'requested_delivery_date' => $date,
             ];
         }
 
@@ -99,7 +99,11 @@ final class OfficeOrderImport
                     ],
                     $lines,
                     draft: true,
-                    auditContext: ['import_reference' => (string) $reference, 'import_channel' => 'office'],
+                    auditContext: [
+                        'import_reference' => (string) $reference,
+                        'import_channel' => 'office',
+                        'requested_delivery_date' => $preview['metadata'][$reference]['requested_delivery_date'],
+                    ],
                     auditCorrelationId: $batch,
                 );
                 $created[] = $order->id;
@@ -115,6 +119,6 @@ final class OfficeOrderImport
             return false;
         }
 
-        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
+        return (int) $parts[1] >= 1000 && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
     }
 }

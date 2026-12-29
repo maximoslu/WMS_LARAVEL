@@ -41,6 +41,7 @@ class MerchandiseRequest extends Model
         'delivery_address_text',
         'camion_propio',
         'requested_date',
+        'requested_delivery_date',
         'notes',
         'prepared_by',
         'prepared_at',
@@ -59,6 +60,7 @@ class MerchandiseRequest extends Model
     {
         return [
             'requested_date' => 'date',
+            'requested_delivery_date' => 'date',
             'service_level' => MerchandiseRequestServiceLevel::class,
             'prepared_at' => 'datetime',
             'shipped_at' => 'datetime',
