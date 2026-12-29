@@ -54,6 +54,11 @@
                     </div>
                 </dl>
 
+                @if (auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                    <a href="{{ route('merchandise-requests.import.index') }}" class="button-secondary compact-button btn-compact">
+                        Importar pedidos
+                    </a>
+                @endif
                 @if ($canCreate)
                     <a href="{{ route('merchandise-requests.create') }}" class="button-primary compact-button btn-compact wms-list-primary-action">
                         Nuevo pedido

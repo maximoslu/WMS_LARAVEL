@@ -90,6 +90,7 @@ final class AcademyCatalog
     public function context(User $user, ?string $route): array
     {
         $links = match ($route) {
+            'merchandise-requests.import.index' => ['importar-pedidos' => 'Cómo importar pedidos desde Excel o CSV'],
             'merchandise-requests.create' => ['pedidos-salida' => 'Cómo crear un pedido de salida'],
             'merchandise-requests.index', 'merchandise-requests.show', 'dispatches.requests.show' => [
                 'preparacion-pedidos' => 'Cómo preparar un pedido',
