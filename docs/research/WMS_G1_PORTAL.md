@@ -81,3 +81,17 @@ Chrome en la base mostró 120 unidades previstas y dos llegadas, sin fecha, esta
 La candidata modifica `ClientPortalInboundController`, la vista `client.portal.inbound` y su CSS de portal. Distingue En revisión y Confirmada, con fecha de recepción y unidades registradas de líneas de artículos del titular. Si esos datos faltan, se indica en el renglón. El filtro conserva el aviso entero y su desglose cuando alguna llegada coincide con el estado seleccionado. Los borradores, canceladas y vínculos ajenos quedan fuera del desglose y del filtro. Las notas y rutas internas quedan fuera de la consulta pública. Los enlaces de descarga conservan la ruta existente.
 
 El foco añade escenarios a `ClientPortalSelfServiceTest` con dos titulares y la misma referencia de artículo, delegada de informes, cruces históricos y paginación. Pint conforme. Pendientes el build, el recorrido de 1366 y 390 px con la candidata y la regresión PHP.
+
+### Seguimiento de recepciones validado · 29/12/2026 14:52 Madrid
+
+Dirección y Administración en Servidor_MONGE. Candidata `795e3c6e` en la rama `codex/master-2027-g1-recepciones`. El estado y las unidades corresponden a cada recepción registrada, y la fecha prevista se conserva en el aviso. El filtro por estado recupera los avisos que tengan alguna llegada de ese estado y muestra todas sus llegadas propias.
+
+Chrome en 1366 × 768 y emulación táctil de 390 × 844. Un titular pasó de ver 120 unidades previstas y dos llegadas a distinguir 21 unidades en revisión del 27/12 y 63 confirmadas del 28/12. Se comprobó el enlace del albarán y el filtro en ambos anchos, sin desbordamiento de página. Litoral vio sus 39 unidades propias. La delegada de informes recibió 403. El estado antes y después coincidió en avisos, estados de recepción, unidades, movimientos, notificaciones y cola. Recinto web temporal 18110 detenido.
+
+SQLite aislado, 56 pruebas y 392 aserciones en autoservicio, piloto, albaranes y permisos. Los casos incluyen borradores y cancelaciones, datos ausentes, paginación y vínculos históricos cruzados de productos o recepciones. Node 60/60, Vite 100 módulos y Pint conforme. Los resultados acreditan el caso sintético en SQLite, con revisión MySQL integrada a cargo del coordinador. La ruta y el recorrido de Academia se conservan.
+
+Evidencia local en `LAB/MASTER-2027-G1-RECEPCIONES`. La carpeta `despues` incluye el detalle visible en ambos anchos y la vista de Litoral. Resultado PHP en `LAB/MASTER-2027-G1-RECEPCIONES-SQLITE/logs`.
+
+**Primera acción**. Integrar la rama en el corte G1, repetir el foco PHP sobre la candidata conjunta y comprobar la ruta de piloto en el laboratorio de integración.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, el estado de Git y el árbol coordinado. DEC-002 publica los puntos seguros y conserva el relevo. Integra la rama de recepciones y repite el foco con dos titulares y la delegada, incluidos estados, filtros y descargas. Coteja la publicación y el piloto según el mandato central.
