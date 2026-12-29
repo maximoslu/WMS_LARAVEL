@@ -55,7 +55,7 @@
             <section class="surface-card compact-card wms-table-panel" aria-labelledby="executed-services-summary-title">
                 <div class="wms-table-toolbar"><h3 id="executed-services-summary-title">Resumen por servicio y unidad</h3></div>
                 <div class="wms-table-wrap ops-table-scroll" tabindex="0" aria-label="Resumen por servicio y unidad">
-                    <table class="wms-data-table">
+                    <table class="wms-data-table executed-services-summary">
                         <thead>
                             <tr>
                                 <th scope="col">Servicio</th>
@@ -90,7 +90,7 @@
                 <section class="surface-card compact-card wms-table-panel" aria-labelledby="executed-services-detail-title">
                     <div class="wms-table-toolbar"><h3 id="executed-services-detail-title">Detalle para conciliación</h3></div>
                     <div class="wms-table-wrap ops-table-scroll" tabindex="0" aria-label="Registros de origen">
-                        <table class="wms-data-table">
+                        <table class="wms-data-table executed-services-detail">
                             <thead>
                                 <tr>
                                     <th scope="col">Fecha de origen</th>
