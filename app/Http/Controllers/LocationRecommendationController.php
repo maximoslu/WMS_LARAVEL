@@ -61,6 +61,7 @@ final class LocationRecommendationController extends Controller
 
         $candidates = $locations->compatibleLocationOptionsForClient($clientId)->reject->retired()->groupBy('warehouse_id');
         $warehouses = Warehouse::query()->whereKey($candidates->keys()->all())
+            ->when($batch?->isPendingPlacement(), fn ($query) => $query->whereKey($originWarehouse))
             ->when(! $actor->isSuperAdmin(), fn ($query) => $query->whereIn('id', $scope->select('warehouse_id')))
             ->orderBy('name')->orderBy('id')->get()->keyBy('id');
         $warehouse = isset($input['warehouse_id'])

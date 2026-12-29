@@ -59,6 +59,7 @@ class StockBatchRelocationService
             ]);
         }
 
+        $this->assertPlacementWithinWarehouse($stockPallet, $destination, $destinationErrorKey);
         $stockPallet->assertOutsideReceiptQuarantine($destinationErrorKey);
         GuidedPicking::assertBatchRelocatable($stockPallet->id, $destinationErrorKey);
 
@@ -191,6 +192,7 @@ class StockBatchRelocationService
 
         foreach ($allocations as $allocation) {
             $destination = $allocation['location'];
+            $this->assertPlacementWithinWarehouse($stockPallet, $destination, $allocation['error_key']);
 
             if ($originLocationId !== null && (int) $destination->id === $originLocationId) {
                 throw ValidationException::withMessages([
@@ -266,11 +268,20 @@ class StockBatchRelocationService
 
     private function lockedDestination(Location $selected, ?Location $current, string $errorKey): Location
     {
-        if ($current === null || $current->code !== $selected->code || $current->warehouse_id !== $selected->warehouse_id) {
+        if ($current === null || ! $current->active || $current->retired()
+            || $current->code !== $selected->code || $current->warehouse_id !== $selected->warehouse_id) {
             throw ValidationException::withMessages([$errorKey => 'La ubicación destino ha cambiado. Selecciónala de nuevo.']);
         }
 
         return $current;
+    }
+
+    private function assertPlacementWithinWarehouse(StockPallet $source, ?Location $destination, string $errorKey): void
+    {
+        if ($source->isPendingPlacement() && $destination !== null
+            && (int) $destination->warehouse_id !== (int) $source->unlocated_warehouse_id) {
+            throw ValidationException::withMessages([$errorKey => 'Selecciona un destino físico de la misma nave de SIN UBICAR.']);
+        }
     }
 
     private function destinationIdentity(StockPallet $stockPallet, ?Location $destination): StockBatchIdentity
@@ -287,7 +298,9 @@ class StockBatchRelocationService
             blockedReason: $stockPallet->blocked_reason,
             shelfLifeKey: $stockPallet->shelf_life_key,
             serialTracked: (bool) $stockPallet->serial_tracked,
-            unlocatedWarehouseId: $destination === null ? $stockPallet->unlocated_warehouse_id : null,
+            unlocatedWarehouseId: $destination === null
+                ? ($stockPallet->location?->warehouse_id ?? $stockPallet->unlocated_warehouse_id)
+                : null,
         );
     }
 

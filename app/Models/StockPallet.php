@@ -295,11 +295,19 @@ class StockPallet extends Model
 
     public function unlocatedWarehouseLabel(): ?string
     {
-        $warehouse = $this->relationLoaded('unlocatedWarehouse') ? $this->getRelation('unlocatedWarehouse') : null;
+        if (! $this->isPendingPlacement()) {
+            return null;
+        }
+        $warehouse = $this->loadMissing('unlocatedWarehouse')->unlocatedWarehouse;
 
-        return $this->location_id === null && $warehouse
+        return $warehouse
             && ($warehouse->client_id === null || (int) $warehouse->client_id === (int) $this->client_id)
-                ? $warehouse->name.' · Sin ubicación' : null;
+                ? ($warehouse->name ?: $warehouse->code).' · SIN UBICAR' : null;
+    }
+
+    public function isPendingPlacement(): bool
+    {
+        return $this->location_id === null && $this->unlocated_warehouse_id !== null;
     }
 
     public function pickingLocationLabel(): ?string
@@ -310,7 +318,7 @@ class StockPallet extends Model
 
         $locationText = trim((string) $this->location_text);
 
-        return $locationText !== '' ? $locationText : null;
+        return $this->unlocatedWarehouseLabel() ?? ($locationText !== '' ? $locationText : null);
     }
 
     /** @return list<string> */
@@ -425,6 +433,11 @@ class StockPallet extends Model
     public function scopeWithoutLocation(Builder $query): Builder
     {
         return $query->whereNull('location_id');
+    }
+
+    public function scopePendingPlacement(Builder $query): Builder
+    {
+        return $query->withoutLocation()->whereNotNull('unlocated_warehouse_id');
     }
 
     public function scopeOfficial(Builder $query): Builder

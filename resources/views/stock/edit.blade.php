@@ -14,6 +14,7 @@
         ];
         $peakUnits = collect(range(1, \App\Models\StockPallet::MAX_PEAK_COLUMNS))
             ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
+        $warehouse = $stockPallet->location?->warehouse ?? $stockPallet->unlocatedWarehouse;
     @endphp
     <x-breadcrumbs :items="$breadcrumbs" />
 
@@ -79,7 +80,7 @@
                 <label class="auth-field item-form-field--full">
                     <span>Nueva ubicacion</span>
                     <select name="location_id" class="auth-input">
-                        <option value="">Sin ubicacion</option>
+                        <option value="">{{ $warehouse ? ($warehouse->name ?: $warehouse->code).' · SIN UBICAR' : 'Sin ubicación' }}</option>
                         @foreach ($locations as $location)
                             <option value="{{ $location->id }}" @selected((string) old('location_id', $stockPallet->location_id) === (string) $location->id)>
                                 {{ $location->displayLabel() }}

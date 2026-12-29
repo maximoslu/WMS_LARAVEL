@@ -106,8 +106,10 @@ class StockInventoryMovementDetector
     private function affectedScopeKeys(InventoryMovement $movement): array
     {
         if ($movement->movement_type === InventoryMovement::TRANSFER) {
-            return collect([$movement->from_location_id, $movement->to_location_id])
-                ->map(fn (mixed $id): string => $id === null ? 'unlocated' : 'location:'.(int) $id)
+            return collect([
+                ...$this->scopeKeys($movement->from_location_id, $movement->from_warehouse_id),
+                ...$this->scopeKeys($movement->to_location_id, $movement->to_warehouse_id),
+            ])
                 ->unique()
                 ->values()
                 ->all();
@@ -115,6 +117,14 @@ class StockInventoryMovementDetector
 
         $locationId = $movement->location_id ?? $movement->to_location_id ?? $movement->from_location_id;
 
-        return [$locationId === null ? 'unlocated' : 'location:'.(int) $locationId];
+        return $this->scopeKeys($locationId, $movement->warehouse_id);
+    }
+
+    /** @return list<string> */
+    private function scopeKeys(?int $locationId, ?int $warehouseId): array
+    {
+        $key = StockInventoryLocation::scopeKeyFor($locationId, $warehouseId);
+
+        return $locationId === null ? [$key, 'unlocated'] : [$key];
     }
 }

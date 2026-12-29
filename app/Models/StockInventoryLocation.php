@@ -41,6 +41,15 @@ class StockInventoryLocation extends Model
         ];
     }
 
+    public static function scopeKeyFor(?int $locationId, ?int $warehouseId): string
+    {
+        if ($locationId !== null) {
+            return 'location:'.$locationId;
+        }
+
+        return $warehouseId === null ? 'unassigned' : 'unlocated:'.$warehouseId;
+    }
+
     public function inventorySession(): BelongsTo
     {
         return $this->belongsTo(StockInventorySession::class, 'stock_inventory_session_id');

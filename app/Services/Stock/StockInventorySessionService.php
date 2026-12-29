@@ -76,7 +76,7 @@ class StockInventorySessionService
     public function previewScopes(Collection $rows): Collection
     {
         return $rows
-            ->groupBy(fn (array $row): string => $this->scopeKey($row['location_id'] ?? null))
+            ->groupBy(fn (array $row): string => StockInventoryLocation::scopeKeyFor($row['location_id'], $row['warehouse_id']))
             ->map(function (Collection $scopeRows, string $scopeKey): array {
                 $first = $scopeRows->first();
 
@@ -196,12 +196,14 @@ class StockInventorySessionService
         $session->loadMissing('client');
         $session->setRelation('locations', $session->locations()->with('checker')->get());
         $inventory = $this->overviewBuilder->inventory($user, (array) $session->scope_filters);
-        $currentRows = $inventory['rows']->groupBy(fn (array $row): string => $this->scopeKey($row['location_id'] ?? null));
+        $currentRows = $inventory['rows']->groupBy(fn (array $row): string => StockInventoryLocation::scopeKeyFor($row['location_id'], $row['warehouse_id']));
         $latestMovements = $session->isInProgress()
             ? $this->movementDetector->latestRelevantMovementIds((int) $session->client_id, $session->locations)
             : [];
-        $locations = $session->locations->map(function (StockInventoryLocation $location) use ($currentRows, $latestMovements, $session): array {
-            $rows = $currentRows->get($location->scope_key, collect())->values();
+        $locations = $session->locations->map(function (StockInventoryLocation $location) use ($currentRows, $inventory, $latestMovements, $session): array {
+            $rows = $location->scope_key === 'unlocated'
+                ? $inventory['rows']->whereNull('location_id')->values()
+                : $currentRows->get($location->scope_key, collect())->values();
             $status = $this->effectiveStatus($location, $latestMovements, ! $session->isInProgress());
 
             return [
@@ -456,6 +458,10 @@ class StockInventorySessionService
         if ($location->location_id !== null) {
             $filters['location_id'] = $location->location_id;
             $filters['location_state'] = 'all';
+        } elseif (str_starts_with($location->scope_key, 'unlocated:')) {
+            $filters['warehouse_id'] = $location->warehouse_id;
+            $filters['location_id'] = null;
+            $filters['location_state'] = 'unlocated';
         } else {
             $filters['warehouse_id'] = null;
             $filters['location_id'] = null;
@@ -463,6 +469,7 @@ class StockInventorySessionService
         }
 
         return $this->overviewBuilder->inventory($user, $filters)['rows']
+            ->when($location->scope_key === 'unassigned', fn (Collection $rows) => $rows->whereNull('warehouse_id'))
             ->map(fn (array $row): array => [
                 'stock_pallet_id' => $row['id'],
                 'item_id' => $row['item_id'],
@@ -516,11 +523,6 @@ class StockInventorySessionService
             'needs_review' => $locations->where('status', StockInventoryLocation::STATUS_NEEDS_REVIEW)->count(),
             'progress' => $total > 0 ? round(($checked / $total) * 100, 1) : 0,
         ];
-    }
-
-    private function scopeKey(mixed $locationId): string
-    {
-        return $locationId === null ? 'unlocated' : 'location:'.(int) $locationId;
     }
 
     /** @param array<string, mixed> $left

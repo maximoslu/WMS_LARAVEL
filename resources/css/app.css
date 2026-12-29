@@ -16183,7 +16183,7 @@ body.brand-body.app-shell-body .wms-relocation-destination {
 
 body.brand-body.app-shell-body .wms-relocation-filter-form {
     display: grid;
-    grid-template-columns: minmax(12rem, 0.8fr) minmax(18rem, 1.3fr) auto;
+    grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 1.3fr) repeat(2, minmax(8rem, 0.8fr)) auto;
     gap: 0.68rem;
     align-items: end;
     padding: 0.82rem;

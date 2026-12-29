@@ -26,6 +26,8 @@ class StockOverviewBuilder
         'prepared' => 'Con unidades preparadas',
     ];
 
+    private const LOCATION_STATES = ['all', 'with_location', 'without_location', 'unlocated'];
+
     public function __construct(
         private readonly LocationIntegrityService $locationIntegrity,
         private readonly StockAvailability $availability,
@@ -139,6 +141,9 @@ class StockOverviewBuilder
     public function inventory(User $user, array $filters = []): array
     {
         $normalized = $this->normalizeInventoryFilters($user, $filters);
+        if ($normalized['location_state'] === 'unlocated') {
+            $normalized = array_replace($normalized, ['location_id' => null, 'location_ids' => [], 'location_from' => '', 'location_to' => '']);
+        }
         $options = $this->inventoryOptions(
             $normalized['client_id'],
             $normalized['warehouse_id'],
@@ -207,7 +212,7 @@ class StockOverviewBuilder
 
         $zeroRows = collect();
 
-        if ($normalized['stock_state'] === 'include_zero' && $normalized['batch_status'] === 'all') {
+        if ($normalized['stock_state'] === 'include_zero' && $normalized['batch_status'] === 'all' && $normalized['location_state'] !== 'unlocated') {
             $zeroRows = $this->withoutStockQuery($baseFilters, includeDeficits: false)
                 ->when($normalized['warehouse_id'] !== null, function (Builder $query) use ($normalized): void {
                     $query->whereHas(
@@ -284,8 +289,8 @@ class StockOverviewBuilder
             ->pluck('warehouse')
             ->filter()
             ->concat($canSeeLocations
-                ? Warehouse::query()->where('active', true)->where(fn (Builder $query) => $query
-                    ->where('client_id', $client->id)
+                ? Warehouse::query()->where(fn (Builder $query) => $query
+                    ->where(fn (Builder $owned) => $owned->where('client_id', $client->id)->where('active', true))
                     ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $client->id)))
                     ->get()
                 : collect())
@@ -342,6 +347,7 @@ class StockOverviewBuilder
             ->whereHas('item')
             ->when($filters['client_id'] !== null, fn (Builder $query) => $query->where('client_id', $filters['client_id']))
             ->when($filters['item_id'] !== null, fn (Builder $query) => $query->where('item_id', $filters['item_id']))
+            ->when($filters['warehouse_id'] ?? null, fn (Builder $query, int $warehouseId) => $query->inWarehouse($warehouseId))
             ->when($filters['search'] !== '', function (Builder $query) use ($filters): void {
                 $query->whereHas('item', function (Builder $query) use ($filters): void {
                     $query->where(function (Builder $query) use ($filters): void {
@@ -358,6 +364,7 @@ class StockOverviewBuilder
             ->when($filters['location_id'] !== null, fn (Builder $query) => $query->where('location_id', $filters['location_id']))
             ->when($filters['location_state'] === 'with_location', fn (Builder $query) => $query->withLocation())
             ->when($filters['location_state'] === 'without_location', fn (Builder $query) => $query->withoutLocation())
+            ->when($filters['location_state'] === 'unlocated', fn (Builder $query) => $query->pendingPlacement())
             ->when($filters['location'] !== '', function (Builder $query) use ($filters): void {
                 $query->where(function (Builder $query) use ($filters): void {
                     $query
@@ -417,6 +424,10 @@ class StockOverviewBuilder
         return Item::query()
             ->with(['client', 'defaultLocation.warehouse'])
             ->when($filters['client_id'] !== null, fn (Builder $query) => $query->where('client_id', $filters['client_id']))
+            ->when(($filters['location_state'] ?? null) === 'unlocated', fn (Builder $query) => $query->whereRaw('1 = 0'))
+            ->when($filters['warehouse_id'] ?? null, fn (Builder $query, int $warehouseId) => $query->whereHas(
+                'defaultLocation', fn (Builder $location) => $location->where('warehouse_id', $warehouseId)
+            ))
             ->when(($filters['stock_category'] ?? 'all') !== 'all', fn (Builder $query) => $query->where('stock_category', $filters['stock_category']))
             ->when(in_array($filters['availability_state'] ?? '', ['available', 'reserved', 'prepared'], true),
                 fn (Builder $query) => $query->whereRaw('1 = 0'))
@@ -451,6 +462,10 @@ class StockOverviewBuilder
         $stockState = (string) ($filters['stock_state'] ?? 'with_stock');
         $isClient = $user->hasRole('cliente');
         $availabilityState = $filters['availability_state'] ?? '';
+        $locationState = $filters['location_state'] ?? 'all';
+        $showVirtualLocation = ! $isClient || (bool) $user->client?->show_storage_occupancy_to_client;
+        $locationState = in_array($locationState, self::LOCATION_STATES, true) && ($showVirtualLocation || $locationState !== 'unlocated')
+            ? $locationState : 'all';
 
         return [
             'client_id' => $this->resolveClientId($user, $filters['client_id'] ?? null),
@@ -459,15 +474,14 @@ class StockOverviewBuilder
                 : null),
             'search' => trim((string) ($filters['search'] ?? '')),
             'lot' => $this->normalizeLotFilter($filters['lot'] ?? ''),
-            'location' => $isClient ? '' : trim((string) ($filters['location'] ?? '')),
-            'location_id' => $isClient
+            'location' => $isClient || $locationState === 'unlocated' ? '' : trim((string) ($filters['location'] ?? '')),
+            'location_id' => $isClient || $locationState === 'unlocated'
                 ? null
                 : (isset($filters['location_id']) && (int) $filters['location_id'] > 0
                     ? (int) $filters['location_id']
                     : null),
-            'location_state' => in_array((string) ($filters['location_state'] ?? 'all'), ['all', 'with_location', 'without_location'], true)
-                ? (string) ($filters['location_state'] ?? 'all')
-                : 'all',
+            'warehouse_id' => ! $isClient && (int) ($filters['warehouse_id'] ?? 0) > 0 ? (int) $filters['warehouse_id'] : null,
+            'location_state' => $locationState,
             'per_page' => in_array((int) ($filters['per_page'] ?? 25), [25, 50, 100], true)
                 ? (int) ($filters['per_page'] ?? 25)
                 : 25,
@@ -511,6 +525,7 @@ class StockOverviewBuilder
             $query['item_id'] = $filters['item_id'];
             $query['location'] = $filters['location'];
             $query['location_id'] = $filters['location_id'];
+            $query['warehouse_id'] = $filters['warehouse_id'];
         }
 
         $query['location_state'] = $filters['location_state'];
@@ -564,6 +579,7 @@ class StockOverviewBuilder
             'warehouse_code' => $warehouse?->code ?? '',
             'warehouse_name' => $warehouse?->name ?? '',
             'location_id' => $pallet->location_id,
+            'pending_placement' => $pallet->isPendingPlacement(),
             'location_code' => $pallet->location?->code,
             'location_label' => $this->locationLabel($pallet) ?: 'Sin ubicacion',
             'full_location_label' => $fullLocationLabel,
@@ -1054,7 +1070,7 @@ class StockOverviewBuilder
             'batch_status' => in_array((string) ($filters['batch_status'] ?? 'all'), ['all', ...StockPallet::statuses()], true)
                 ? (string) ($filters['batch_status'] ?? 'all')
                 : 'all',
-            'location_state' => $canSeeLocations && in_array((string) ($filters['location_state'] ?? 'all'), ['all', 'with_location', 'without_location'], true)
+            'location_state' => $canSeeLocations && in_array((string) ($filters['location_state'] ?? 'all'), self::LOCATION_STATES, true)
                 ? (string) ($filters['location_state'] ?? 'all')
                 : 'all',
             'location_id' => $canSeeLocations && isset($filters['location_id']) && (int) $filters['location_id'] > 0

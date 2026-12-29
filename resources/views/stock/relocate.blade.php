@@ -20,10 +20,15 @@
             ? ''
             : $location->warehouse_id.':'.\App\Support\Locations\LocationCode::normalize($location->code);
         $originKey = $locationKey($summaryStockPallet?->location);
-        if ($selectedDestination !== null && $locationKey($selectedDestination) === $originKey) {
+        $unlocatedWarehouseId = $summaryStockPallet?->unlocated_warehouse_id;
+        $excludedDestination = static fn (\App\Models\Location $location): bool => $locationKey($location) === $originKey
+            || ($unlocatedWarehouseId !== null && (int) $location->warehouse_id !== (int) $unlocatedWarehouseId);
+        if ($selectedDestination !== null && $excludedDestination($selectedDestination)) {
             $selectedDestination = null;
         }
-        $relocationMode = old('relocation_mode', \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT);
+        $relocationMode = old('relocation_mode', $unlocatedWarehouseId === null
+            ? \App\Http\Requests\StoreStockRelocationRequest::MODE_SPLIT
+            : \App\Http\Requests\StoreStockRelocationRequest::MODE_WHOLE);
         $allocationRows = old('allocations', [['location_id' => null, 'pallets' => 1]]);
         $allocationRows = is_array($allocationRows) && $allocationRows !== []
             ? array_values($allocationRows)
@@ -57,8 +62,10 @@
             </div>
 
             <div class="wms-detail-actions wms-relocation-actions">
-                <a href="{{ route('stock.index', $filters['client_id'] ? ['client_id' => $filters['client_id']] : []) }}" class="button-secondary compact-button btn-compact">Volver a stock</a>
-                <a href="{{ route('locations.index') }}" class="button-secondary compact-button btn-compact">Ubicaciones</a>
+                <a href="{{ route('stock.index', array_filter(['client_id' => $filters['client_id'], 'item_id' => $filters['item_id'], 'location_state' => $filters['location_state'], 'warehouse_id' => $filters['origin_warehouse_id']])) }}" class="button-secondary compact-button btn-compact">Volver a stock</a>
+                @can('manage-warehouse-structures')
+                    <a href="{{ route('locations.index') }}" class="button-secondary compact-button btn-compact">Ubicaciones</a>
+                @endcan
             </div>
         </section>
 
@@ -88,6 +95,24 @@
                     </select>
                 </label>
 
+                <label class="auth-field">
+                    <span>Nave de origen</span>
+                    <select name="origin_warehouse_id" class="auth-input" @disabled($filters['client_id'] === null)>
+                        <option value="">Todas</option>
+                        @foreach ($originWarehouses as $warehouse)
+                            <option value="{{ $warehouse->id }}" @selected((int) $filters['origin_warehouse_id'] === (int) $warehouse->id)>{{ $warehouse->name ?: $warehouse->code }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label class="auth-field">
+                    <span>Ubicación de origen</span>
+                    <select name="location_state" class="auth-input">
+                        <option value="">Todas</option>
+                        <option value="unlocated" @selected($filters['location_state'] === 'unlocated')>SIN UBICAR</option>
+                    </select>
+                </label>
+
                 <div class="wms-relocation-filter-actions">
                     <button type="submit" class="button-primary compact-button btn-compact">Mostrar stock</button>
                     <a href="{{ route('stock.relocations.create') }}" class="button-secondary compact-button btn-compact">Limpiar</a>
@@ -100,6 +125,12 @@
                 @csrf
                 <input type="hidden" name="client_id" value="{{ $filters['client_id'] }}">
                 <input type="hidden" name="item_id" value="{{ $filters['item_id'] }}">
+                @if ($filters['location_state'] !== '')
+                    <input type="hidden" name="location_state" value="{{ $filters['location_state'] }}">
+                @endif
+                @if ($filters['origin_warehouse_id'] !== null)
+                    <input type="hidden" name="origin_warehouse_id" value="{{ $filters['origin_warehouse_id'] }}">
+                @endif
 
                 <section class="surface-card compact-card wms-relocation-summary" aria-label="Resumen previo de reubicacion">
                     <div>
@@ -194,7 +225,7 @@
                         @endphp
 
                         <label class="wms-relocation-batch" for="{{ $radioId }}">
-                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-origin-location-key="{{ $locationKey($stockPallet->location) }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-loose-units="{{ $stockPallet->canSplitLooseUnits() ? (int) $stockPallet->quantity_units : 0 }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
+                            <input id="{{ $radioId }}" type="radio" name="stock_pallet_id" value="{{ $stockPallet->id }}" data-origin-location-key="{{ $locationKey($stockPallet->location) }}" data-unlocated-warehouse="{{ $stockPallet->unlocated_warehouse_id }}" data-full-pallets="{{ (int) $stockPallet->full_pallets }}" data-loose-units="{{ $stockPallet->canSplitLooseUnits() ? (int) $stockPallet->quantity_units : 0 }}" data-serial-tracked="{{ (int) $stockPallet->serial_tracked }}" @checked($isSelected) required>
                             <span class="wms-relocation-batch-main">
                                 <strong>{{ $stockPallet->item?->sku }} / Ubicacion actual: {{ $stockPallet->fullLocationLabel() ?? 'Sin ubicacion registrada' }}</strong>
                                 <small>{{ $stockPallet->item?->description }}</small>
@@ -256,7 +287,7 @@
                                         <select name="allocations[{{ $index }}][location_id]" class="auth-input" data-allocation-location>
                                             <option value="">Selecciona ubicacion destino</option>
                                             @foreach ($locations as $location)
-                                                <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}" @disabled($locationKey($location) === $originKey) @selected($locationKey($location) !== $originKey && (string) ($allocation['location_id'] ?? '') === (string) $location->id)>
+                                                <option value="{{ $location->id }}" data-warehouse="{{ $location->warehouse_id }}" data-location-key="{{ $locationKey($location) }}" @disabled($excludedDestination($location)) @selected(! $excludedDestination($location) && (string) ($allocation['location_id'] ?? '') === (string) $location->id)>
                                                     {{ $location->fullDisplayLabel() }}
                                                 </option>
                                             @endforeach
@@ -295,7 +326,7 @@
                                     <select class="auth-input" data-allocation-location data-name-template="allocations[__INDEX__][location_id]">
                                         <option value="">Selecciona ubicacion destino</option>
                                         @foreach ($locations as $location)
-                                            <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}">{{ $location->fullDisplayLabel() }}</option>
+                                            <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}" data-warehouse="{{ $location->warehouse_id }}">{{ $location->fullDisplayLabel() }}</option>
                                         @endforeach
                                     </select>
                                 </label>
@@ -323,7 +354,7 @@
                             <select name="destination_location_id" class="auth-input" data-whole-destination>
                                 <option value="">Selecciona ubicacion destino</option>
                                 @foreach ($locations as $location)
-                                    <option value="{{ $location->id }}" data-location-key="{{ $locationKey($location) }}" @disabled($locationKey($location) === $originKey) @selected($selectedDestination?->id === $location->id)>
+                                    <option value="{{ $location->id }}" data-warehouse="{{ $location->warehouse_id }}" data-location-key="{{ $locationKey($location) }}" @disabled($excludedDestination($location)) @selected($selectedDestination?->id === $location->id)>
                                         {{ $location->fullDisplayLabel() }}
                                     </option>
                                 @endforeach
@@ -375,12 +406,16 @@
 
             const updateDestinations = () => {
                 const origin = selectedStock()?.dataset.originLocationKey;
+                const unlocatedWarehouse = selectedStock()?.dataset.unlocatedWarehouse;
                 for (const select of workflow.querySelectorAll('[data-whole-destination], [data-allocation-location]')) {
                     for (const option of select.options) {
-                        const isOrigin = Boolean(origin && option.dataset.locationKey === origin);
-                        option.disabled = isOrigin;
-                        option.hidden = isOrigin;
-                        if (isOrigin && option.selected) {
+                        const excluded = Boolean(option.value && (
+                            (origin && option.dataset.locationKey === origin)
+                            || (unlocatedWarehouse && option.dataset.warehouse !== unlocatedWarehouse)
+                        ));
+                        option.disabled = excluded;
+                        option.hidden = excluded;
+                        if (excluded && option.selected) {
                             select.value = '';
                         }
                     }
