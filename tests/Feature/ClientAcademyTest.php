@@ -84,6 +84,8 @@ class ClientAcademyTest extends TestCase
 
         $this->actingAs($holder)->post($challenge, ['revision' => 0, 'assessment_choice' => 'five'])->assertConflict();
         $this->postJson($assessment, ['revision' => 0, 'assessment_choice' => 'injected-source'])->assertUnprocessable()->assertJsonValidationErrors('answer');
+        $this->from($show)->post($assessment, ['revision' => 0, 'assessment_choice' => 'injected-source'])->assertSessionHasErrors('answer');
+        $this->get($show)->assertSeeText('Selecciona una respuesta de esta actividad.');
         $this->post($assessment, ['revision' => 0, 'assessment_choice' => 'one'])->assertRedirect($show);
         $this->get($show)->assertSeeText('Inténtalo de nuevo')->assertDontSeeText('Evaluación superada');
         $this->assertSame([], $awards->events);
