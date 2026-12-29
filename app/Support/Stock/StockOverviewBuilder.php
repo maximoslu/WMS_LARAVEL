@@ -19,6 +19,13 @@ use Illuminate\Support\Facades\DB;
 
 class StockOverviewBuilder
 {
+    public const CLIENT_AVAILABILITY_FILTERS = [
+        'available' => 'Con unidades disponibles',
+        'unavailable' => 'Sin unidades disponibles',
+        'reserved' => 'Con unidades reservadas',
+        'prepared' => 'Con unidades preparadas',
+    ];
+
     public function __construct(
         private readonly LocationIntegrityService $locationIntegrity,
         private readonly StockAvailability $availability,
@@ -411,6 +418,8 @@ class StockOverviewBuilder
             ->with(['client', 'defaultLocation.warehouse'])
             ->when($filters['client_id'] !== null, fn (Builder $query) => $query->where('client_id', $filters['client_id']))
             ->when(($filters['stock_category'] ?? 'all') !== 'all', fn (Builder $query) => $query->where('stock_category', $filters['stock_category']))
+            ->when(in_array($filters['availability_state'] ?? '', ['available', 'reserved', 'prepared'], true),
+                fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->when($filters['search'] !== '', function (Builder $query) use ($filters): void {
                 $query->where(function (Builder $query) use ($filters): void {
                     $query
@@ -441,6 +450,7 @@ class StockOverviewBuilder
     {
         $stockState = (string) ($filters['stock_state'] ?? 'with_stock');
         $isClient = $user->hasRole('cliente');
+        $availabilityState = $filters['availability_state'] ?? '';
 
         return [
             'client_id' => $this->resolveClientId($user, $filters['client_id'] ?? null),
@@ -471,6 +481,9 @@ class StockOverviewBuilder
             'stock_state' => in_array($stockState, ['with_stock', 'without_stock', 'all'], true)
                 ? $stockState
                 : 'with_stock',
+            'availability_state' => $isClient && is_string($availabilityState) && isset(self::CLIENT_AVAILABILITY_FILTERS[$availabilityState])
+                ? $availabilityState
+                : '',
             'is_client' => $isClient,
             'sort' => in_array($filters['sort'] ?? '', ['lot-asc', 'lot-desc'], true) ? $filters['sort'] : '',
         ];
@@ -490,6 +503,7 @@ class StockOverviewBuilder
             'stock_state' => $filters['stock_state'],
             'batch_status' => $filters['batch_status'],
             'stock_category' => $filters['stock_category'],
+            'availability_state' => $filters['availability_state'],
         ];
 
         if (! $filters['is_client']) {
@@ -910,6 +924,15 @@ class StockOverviewBuilder
         $stockRows = $this->buildStockRows($this->stockQuery($filters)->get())
             ->groupBy(fn (array $row): string => $row['item_id'].'|'.($row['lot'] ?? '').'|'.$row['stock_category'])
             ->map(fn (Collection $group): array => $this->aggregateClientRows($group));
+
+        if ($filters['availability_state'] !== '') {
+            $stockRows = $stockRows->filter(fn (array $row): bool => match ($filters['availability_state']) {
+                'available' => $row['available_units'] > 0,
+                'unavailable' => $row['available_units'] === 0,
+                'reserved' => $row['reserved_units'] > 0,
+                'prepared' => $row['prepared_units'] > 0,
+            });
+        }
 
         $rows = $includeWithoutStock
             ? $stockRows->concat(
