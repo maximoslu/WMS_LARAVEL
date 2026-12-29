@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 final class ClientAcademyAdminController extends Controller
@@ -42,23 +43,21 @@ final class ClientAcademyAdminController extends Controller
         $defaults = $this->defaultModule($module);
         $data = $request->validate([
             'intent' => ['required', 'in:preview,save'],
-            'summary' => ['required', 'string', 'max:350'], 'example' => ['required', 'string', 'max:1000'],
+            'summary' => ['required', 'string', 'max:350'], 'example' => ['nullable', 'string', 'max:1000'],
             'steps' => ['required', 'string', 'max:1800'],
             'challenge_title' => ['nullable', 'string', 'max:100'], 'challenge_example' => ['nullable', 'string', 'max:1000'],
             'published' => ['required', 'boolean'], 'challenge_published' => ['required', 'boolean'],
             'publish_at' => ['nullable', 'date_format:Y-m-d\TH:i'],
         ]);
-        $steps = array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['steps'])), fn (string $step): bool => $step !== ''));
-        $request->validate(['steps' => [function (string $attribute, mixed $value, $fail) use ($steps): void {
-            if ($steps === [] || count($steps) > 8) {
-                $fail('Introduce entre uno y ocho pasos, uno por línea.');
-            }
-        }]]);
+        $steps = array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['steps']) ?: []), fn (string $step): bool => $step !== ''));
+        if ($steps === [] || count($steps) > 8) {
+            throw ValidationException::withMessages(['steps' => 'Introduce entre uno y ocho pasos, uno por línea.']);
+        }
 
-        $content = ['summary' => $data['summary'], 'example' => $data['example'], 'steps' => $steps];
+        $content = ['summary' => $data['summary'], 'example' => $data['example'] ?? null, 'steps' => $steps];
         if (isset($defaults['challenge'])) {
             $content += ['challenge_title' => $data['challenge_title'] ?? $defaults['challenge']['title'],
-                'challenge_example' => $data['challenge_example'] ?? $defaults['challenge']['example']];
+                'challenge_example' => $data['challenge_example'] ?? null];
         }
         $attributes = ['content' => $content, 'published' => $request->boolean('published'),
             'challenge_published' => isset($defaults['challenge']) && $request->boolean('challenge_published'),
@@ -97,6 +96,7 @@ final class ClientAcademyAdminController extends Controller
 
     private function authorizeEditor(Request $request): void
     {
-        abort_unless($request->user()?->active && $request->user()->isSuperAdmin(), 403);
+        $editor = $request->user();
+        abort_unless($editor?->active && $editor->isSuperAdmin() && $editor->client_id === null, 403);
     }
 }

@@ -111,19 +111,44 @@ class ClientAcademyTest extends TestCase
         }
     }
 
-    public function test_import_simulation_still_passes_when_the_recognition_service_fails(): void
+    public function test_awards_can_recover_from_a_failed_first_attempt_without_changing_persisted_training(): void
     {
         $holder = $this->member(Client::factory()->create());
-        $this->app->instance(ExperienceProgress::class, new class
+        $awards = new class
         {
+            public bool $fail = true;
+
+            public array $events = [];
+
             public function award(User $user, int $customerId, string $action, string $source): void
             {
-                throw new \RuntimeException('Reconocimiento de ensayo no disponible');
+                if ($this->fail) {
+                    throw new \RuntimeException('Reconocimiento de ensayo no disponible');
+                }
+
+                $this->events["$action:$source"] = true;
             }
-        });
-        $this->actingAs($holder)->post(route('client-portal.academy.assessment', 'importacion-pedidos'), ['revision' => 0, 'assessment_choice' => 'fix'])
-            ->assertRedirect(route('client-portal.academy.show', 'importacion-pedidos'));
-        $this->get(route('client-portal.academy.show', 'importacion-pedidos'))->assertOk()->assertSeeText('Evaluación superada');
+        };
+        $this->app->instance(ExperienceProgress::class, $awards);
+        $slug = 'importacion-pedidos';
+        $show = route('client-portal.academy.show', $slug);
+        $assessment = route('client-portal.academy.assessment', $slug);
+        $challenge = route('client-portal.academy.challenge', $slug);
+
+        $this->actingAs($holder)->post($assessment, ['revision' => 0, 'assessment_choice' => 'fix'])->assertRedirect($show);
+        $this->post($challenge, ['revision' => 1, 'assessment_choice' => 'verify'])->assertRedirect($show);
+        $this->get($show)->assertOk()->assertSeeText('Evaluación superada')->assertSeeText('Reto superado');
+        $awards->fail = false;
+        $this->post($assessment, ['revision' => 0, 'assessment_choice' => 'drop'])->assertRedirect($show);
+        $this->post($assessment, ['revision' => 9, 'assessment_choice' => 'fix'])->assertRedirect($show);
+        $this->assertSame([], $awards->events);
+
+        $this->post($assessment, ['revision' => 0, 'assessment_choice' => 'fix'])->assertSessionHas('academy_feedback.result', 'stale');
+        $this->post($challenge, ['revision' => 1, 'assessment_choice' => 'verify'])->assertSessionHas('academy_feedback.result', 'stale');
+        $this->assertSame(['module_completed:academy:module:importacion-pedidos' => true,
+            'assessment_passed:academy:module:importacion-pedidos' => true, 'challenge_completed:academy:challenge:importacion-simulada' => true], $awards->events);
+        $this->assertDatabaseHas('client_academy_attempts', ['user_id' => $holder->id, 'client_id' => $holder->client_id, 'module' => $slug,
+            'revision' => 2, 'passed_in_attempt' => true, 'challenge_in_attempt' => true]);
         $this->assertDatabaseCount('merchandise_requests', 0);
         $this->assertDatabaseCount('inventory_movements', 0);
     }
@@ -140,10 +165,10 @@ class ClientAcademyTest extends TestCase
             'challenge_title' => 'Reto de ensayo revisado', 'challenge_example' => 'Sólo datos ficticios', 'published' => '1', 'challenge_published' => '0',
             'publish_at' => '2026-12-29T11:00'];
 
-        $this->actingAs($holder)->post($update, $input + ['intent' => 'save'])->assertForbidden();
-        $this->actingAs($editor)->post($update, $input + ['intent' => 'preview'])->assertOk()->assertSeeText('Vista previa')->assertSeeText('Texto de ensayo revisado');
+        $this->actingAs($holder)->put($update, $input + ['intent' => 'save'])->assertForbidden();
+        $this->actingAs($editor)->put($update, $input + ['intent' => 'preview'])->assertOk()->assertSeeText('Vista previa')->assertSeeText('Texto de ensayo revisado');
         $this->assertDatabaseCount('client_academy_editions', 0);
-        $this->post($update, $input + ['intent' => 'save'])->assertRedirect(route('client-experience.admin.academy.edit', $slug));
+        $this->put($update, $input + ['intent' => 'save'])->assertRedirect(route('client-experience.admin.academy.edit', $slug));
         $this->assertDatabaseHas('audit_logs', ['event' => 'client_academy_edition_saved', 'user_id' => $editor->id]);
         $this->actingAs($holder)->get($show)->assertNotFound();
         $this->post(route('client-portal.academy.assessment', $slug), ['revision' => 0, 'assessment_choice' => '36'])->assertNotFound();
@@ -151,6 +176,40 @@ class ClientAcademyTest extends TestCase
         $this->get($show)->assertOk()->assertSeeText('Texto de ensayo revisado')->assertDontSeeText('Reto de ensayo revisado');
         $this->post(route('client-portal.academy.challenge', $slug), ['revision' => 0, 'assessment_choice' => 'available'])->assertNotFound();
         $this->actingAs($editor)->get(route('client-experience.admin.academy.index'))->assertOk()->assertSeeText('Evaluaciones superadas')->assertDontSee($holder->email);
+    }
+
+    public function test_a_client_scoped_superadmin_cannot_view_or_change_academy_editorial_settings(): void
+    {
+        $client = Client::factory()->create();
+        $scoped = User::factory()->for($client)->for(Role::query()->where('slug', Role::SUPERADMIN)->sole())->create();
+
+        $this->actingAs($scoped)->get(route('client-experience.admin.academy.index'))->assertForbidden();
+        $this->get(route('client-experience.admin.academy.edit', 'mis-pedidos'))->assertForbidden();
+        $this->put(route('client-experience.admin.academy.update', 'mis-pedidos'), [
+            'intent' => 'save', 'summary' => 'Resumen ajeno', 'example' => 'Ejemplo ajeno', 'steps' => 'Paso ajeno',
+            'published' => false, 'challenge_published' => false,
+        ])->assertForbidden();
+        $this->assertDatabaseCount('client_academy_editions', 0);
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_editorial_examples_do_not_change_the_cases_that_are_graded(): void
+    {
+        $slug = 'mis-existencias';
+        $this->actingAs($this->editor())->put(route('client-experience.admin.academy.update', $slug), [
+            'intent' => 'save', 'summary' => 'Resumen revisado', 'steps' => 'Consulta un lote ficticio',
+            'example' => 'Otro lote tiene 92 unidades físicas.', 'challenge_example' => 'Otro artículo tiene 34 unidades físicas.',
+            'published' => true, 'challenge_published' => true,
+        ])->assertRedirect();
+
+        $show = route('client-portal.academy.show', $slug);
+        $holder = $this->member(Client::factory()->create());
+        $this->actingAs($holder)->get($show)->assertOk()->assertSeeText('Otro lote tiene 92 unidades físicas.')
+            ->assertSeeText('LAB-CAJA tiene 48 unidades físicas')->assertSeeText('Otro artículo tiene 34 unidades físicas.')
+            ->assertSeeText('LAB-CINTA tiene 20 unidades físicas');
+        $this->post(route('client-portal.academy.assessment', $slug), ['revision' => 0, 'assessment_choice' => '36'])->assertRedirect($show);
+        $this->post(route('client-portal.academy.challenge', $slug), ['revision' => 1, 'assessment_choice' => 'available'])->assertRedirect($show);
+        $this->get($show)->assertSeeText('Evaluación superada')->assertSeeText('Reto superado');
     }
 
     private function member(Client $client, array $attributes = []): User

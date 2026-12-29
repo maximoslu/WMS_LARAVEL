@@ -6,6 +6,7 @@ return [
     'modules' => [
         'bienvenido' => [
             'title' => 'Bienvenido a MAXIMO',
+            'icon' => 'profile',
             'summary' => 'Identifica tu empresa, localiza las operaciones del portal y revisa los datos de tu perfil.',
             'steps' => ['Confirma el nombre de tu empresa en el inicio.', 'Usa el menú para abrir Existencias, Pedidos o Documentación.', 'En Mi perfil puedes revisar tus datos de acceso y seguridad.'],
             'example' => 'En la empresa ficticia Laboratorio Atlas, Lucía abre el portal, verifica la cuenta que representa y revisa su correo desde Mi perfil.',
@@ -17,6 +18,7 @@ return [
         ],
         'mis-existencias' => [
             'title' => 'Mis existencias',
+            'icon' => 'stock',
             'summary' => 'Consulta el stock de tu empresa y distingue físico, reservado, preparado y disponible.',
             'steps' => ['Abre Existencias y busca por referencia o descripción.', 'Revisa la partida y el lote. Consulta la serie si el artículo lleva ese control.', 'Usa el saldo disponible para decidir cuánto pedir. Revisa las unidades reservadas o preparadas si necesitas explicar una diferencia.'],
             'example' => 'LAB-CAJA tiene 48 unidades físicas y 12 reservadas. Ocho de las reservadas están preparadas. Sin otros bloqueos ni preparaciones fuera de esa reserva, quedan 36 disponibles.',
@@ -31,6 +33,7 @@ return [
         ],
         'mis-pedidos' => [
             'title' => 'Mis pedidos',
+            'icon' => 'orders',
             'summary' => 'Prepara una solicitud con la referencia y cantidad correctas y comprueba el avance de cada viaje.',
             'steps' => ['En el portal, revisa referencia, lote y presentación cuando prepares un pedido.', 'Antes del envío, comprueba los datos de entrega. Una solicitud puede editarse mientras el portal muestre esa acción.', 'En el detalle, comprueba las cantidades expedidas y las pendientes. Cada viaje autorizado tiene su albarán.'],
             'example' => 'Simulación LAB-PED-010. Solicitas LAB-CAJA por 2 cajas de 6 unidades. El viaje LAB-VIAJE-01 expide 1 caja. En el pedido quedan 6 unidades pendientes.',
@@ -45,6 +48,7 @@ return [
         ],
         'importacion-pedidos' => [
             'title' => 'Importación de pedidos',
+            'icon' => 'operations',
             'summary' => 'Utiliza la plantilla vigente, revisa los errores de fila y comprueba el resumen antes de confirmar.',
             'steps' => ['Descarga la plantilla disponible en el portal y conserva sus encabezados.', 'Prepara las filas en Excel o CSV según el formato ofrecido. Comprueba referencias, cantidades y campos obligatorios.', 'Previsualiza el fichero, corrige cada error indicado y vuelve a comprobarlo antes de confirmar una importación real.'],
             'example' => 'Simulación de un fichero de dos filas. La primera solicita 12 unidades de LAB-CAJA. La segunda tiene la referencia LAB-CINTA y una cantidad vacía. La previsualización indica que falta la cantidad de esa fila.',
@@ -59,6 +63,7 @@ return [
         ],
         'recepciones' => [
             'title' => 'Recepciones',
+            'icon' => 'receipts',
             'summary' => 'Consulta el aviso de entrada, su seguimiento y la documentación de cada llegada.',
             'steps' => ['Abre Avisos de entrada y localiza el aviso por su referencia.', 'Compara la cantidad prevista con las unidades de las llegadas registradas. Coteja su estado.', 'Abre el documento de la llegada que necesitas y consulta las cantidades todavía pendientes.'],
             'example' => 'LAB-ENT-04 prevé 24 unidades. Una llegada confirmada de 18 unidades deja 6 por recibir según el plan del aviso.',
@@ -70,6 +75,7 @@ return [
         ],
         'documentacion' => [
             'title' => 'Documentación',
+            'icon' => 'printer',
             'summary' => 'Localiza albaranes, informes y exportaciones del periodo y de la operación que necesitas.',
             'steps' => ['Abre Mis albaranes y filtra por periodo o referencia.', 'Comprueba el número de documento y el viaje o recepción asociados antes de descargar.', 'Si buscas una relación de operaciones, consulta los informes o la exportación disponible y revisa sus filtros.'],
             'example' => 'Para el viaje ficticio LAB-VIAJE-02, seleccionas LAB-ALB-02. El archivo menciona ese viaje y las unidades que acredita.',
@@ -84,6 +90,7 @@ return [
         ],
         'trazabilidad' => [
             'title' => 'Trazabilidad',
+            'icon' => 'locations',
             'summary' => 'Sigue una partida mediante su referencia, lote, series y movimientos disponibles en el portal.',
             'steps' => ['Localiza la referencia y selecciona el lote o serie que te interesa.', 'Coteja la fecha y el tipo de movimiento con el pedido o la entrada que investigas.', 'Consulta el documento propio si la operación dispone de albarán.'],
             'example' => 'La referencia LAB-CINTA tiene el lote LAB-L02 y una unidad de serie LAB-S12. El lote identifica la partida y la serie identifica esa unidad.',
@@ -98,6 +105,7 @@ return [
         ],
         'incidencias-atencion' => [
             'title' => 'Incidencias y atención',
+            'icon' => 'notifications',
             'summary' => 'Describe una incidencia con la referencia y los datos necesarios y conserva el hilo de seguimiento.',
             'steps' => ['Abre Atención si está habilitada y revisa si la operación tiene una conversación abierta.', 'Identifica el pedido, albarán o lote e indica la diferencia observada.', 'Consulta la respuesta en la conversación original y aporta información adicional si se solicita.'],
             'example' => 'En el albarán ficticio LAB-ALB-12 aparecen 6 unidades y al recibir se observan 5. La consulta cita el albarán, el lote y la diferencia de una unidad.',
@@ -109,6 +117,7 @@ return [
         ],
         'usuario-avanzado' => [
             'title' => 'Usuario avanzado',
+            'icon' => 'dashboard',
             'summary' => 'Combina filtros y atajos para localizar operaciones y exportar el conjunto correcto.',
             'steps' => ['Usa el buscador del portal o su atajo para ir a la operación.', 'En la tabla adecuada, filtra por referencia, estado o fechas y comprueba los resultados.', 'Comprueba los filtros antes de exportar o guarda el enlace de tu consulta si vas a repetirla.'],
             'example' => 'Para las expediciones de LAB-CAJA del mes, filtras por referencia y periodo y compruebas las filas visibles antes de descargar el informe.',

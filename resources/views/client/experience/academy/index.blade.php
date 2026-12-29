@@ -17,7 +17,7 @@
             <h2 id="client-academy-progress">Mi progreso</h2>
             <p>{{ $summary['completed'] }} de {{ $summary['total'] }} módulos completados · {{ $summary['challenges_completed'] }} de {{ $summary['challenges_total'] }} retos superados.</p>
             @if ($summary['total'] > 0)
-                <progress aria-label="Módulos completados" value="{{ $summary['completed'] }}" max="{{ $summary['total'] }}"></progress>
+                <progress class="w-full h-2 accent-teal-700" aria-label="Módulos completados" value="{{ $summary['completed'] }}" max="{{ $summary['total'] }}"></progress>
             @endif
         </section>
 
@@ -27,6 +27,7 @@
                 @forelse ($modules as $slug => $module)
                     @php($attempt = $attempts->get($slug))
                     <article class="academy-card surface-card">
+                        <span class="academy-card-icon" aria-hidden="true"><x-module-icon :name="$module['icon']" /></span>
                         <div>
                             <h3><a href="{{ route('client-portal.academy.show', $slug) }}">{{ $module['title'] }}</a></h3>
                             <p>{{ $module['summary'] }}</p>
@@ -45,7 +46,7 @@
 
         <section class="academy-reference surface-card" aria-labelledby="client-academy-challenges">
             <h2 id="client-academy-challenges">Retos formativos opcionales</h2>
-            <ul class="academy-steps">
+            <ul class="list-disc ps-6">
                 @forelse (array_filter($modules, fn ($module) => isset($module['challenge'])) as $slug => $module)
                     <li>
                         <a class="academy-link" href="{{ route('client-portal.academy.show', $slug) }}#reto-formativo">{{ $module['challenge']['title'] }}</a>

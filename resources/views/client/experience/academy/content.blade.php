@@ -7,10 +7,12 @@
     </ol>
 </section>
 
-<section class="academy-note academy-note--process surface-card" aria-labelledby="academy-simulated-example">
-    <h2 id="academy-simulated-example">Ejemplo ficticio</h2>
-    <p>{{ $lesson['example'] }}</p>
-</section>
+@if (filled($lesson['editorial_example'] ?? null))
+    <section class="academy-note academy-note--process surface-card" aria-labelledby="academy-editorial-example">
+        <h2 id="academy-editorial-example">Ejemplo complementario</h2>
+        <p>{{ $lesson['editorial_example'] }}</p>
+    </section>
+@endif
 
 @if (isset($lesson['capture']) && is_file(public_path('g2-academy-clients/'.$lesson['capture'])))
     <figure class="academy-figure surface-card">

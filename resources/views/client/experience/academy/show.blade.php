@@ -35,6 +35,8 @@
 
         <section class="academy-reference surface-card" aria-labelledby="academy-assessment">
             <h2 id="academy-assessment">Evaluación</h2>
+            <h3>Ejemplo ficticio</h3>
+            <p class="mb-3">{{ $lesson['example'] }}</p>
             @if ($attempt?->passed_in_attempt)
                 <p class="alert alert-success" role="status">Evaluación superada. {{ $lesson['assessment']['feedback'] }}</p>
             @else
@@ -46,7 +48,12 @@
         @isset($lesson['challenge'])
             <section class="academy-reference surface-card" id="reto-formativo" aria-labelledby="academy-challenge">
                 <h2 id="academy-challenge">{{ $lesson['challenge']['title'] }}</h2>
-                <p>{{ $lesson['challenge']['example'] }}</p>
+                @if (filled($lesson['challenge']['editorial_example'] ?? null))
+                    <h3>Ejemplo complementario</h3>
+                    <p>{{ $lesson['challenge']['editorial_example'] }}</p>
+                @endif
+                <h3>Caso ficticio del reto</h3>
+                <p class="mb-3">{{ $lesson['challenge']['example'] }}</p>
                 @if ($attempt?->challenge_in_attempt)
                     <p class="alert alert-success" role="status">Reto superado. {{ $lesson['challenge']['check']['feedback'] }}</p>
                 @elseif ($attempt?->passed_in_attempt)
