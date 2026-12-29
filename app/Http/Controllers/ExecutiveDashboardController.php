@@ -6,16 +6,19 @@ use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\Role;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\DailyOperations\BillingAmounts;
 use App\Services\Executive\ExecutiveCostValidation;
 use App\Services\Executive\ExecutiveFinance;
 use App\Services\Executive\ExecutiveOperations;
 use App\Services\Executive\ExecutiveScope;
+use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Traceability\StockForecastService;
 use App\Support\WmsNavigation;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -27,6 +30,7 @@ final class ExecutiveDashboardController extends Controller
     private const DETAILS = [
         'movements' => 'Movimientos externos acreditados',
         'tasks' => 'Tareas cerradas',
+        'task_queue' => 'Tareas abiertas',
         'cutoffs' => 'Expediciones con manifiesto',
         'task_incidents' => 'Incidencias de tareas',
         'delivery_incidents' => 'Incidencias de entrega',
@@ -38,7 +42,7 @@ final class ExecutiveDashboardController extends Controller
 
     public function __construct(private readonly ExecutiveOperations $ops, private readonly ExecutiveFinance $money) {}
 
-    public function index(Request $request, StockForecastService $forecast)
+    public function index(Request $request, StockForecastService $forecast, TaskAccess $taskAccess)
     {
         [$scope, $filters, $clients, $warehouses] = $this->selection($request);
         $data = $this->ops->report($scope);
@@ -51,12 +55,16 @@ final class ExecutiveDashboardController extends Controller
             ->findOrFail($filters['item_id']) : null;
         $projection = $selected ? $forecast->forecast($selected, leadTimeDays: (int) ($filters['lead_days'] ?? 0), safetyStockUnits: (int) ($filters['safety_units'] ?? 0)) : null;
         $query = $filters['detail'] ?? null;
+        [$queue, $queueRows] = DB::transaction(fn () => [
+            $this->ops->taskQueue($scope),
+            $query === 'task_queue' ? $this->taskQueueDetail($scope, $request->user(), $filters['queue_state'] ?? null, $taskAccess) : null,
+        ]);
 
         return response()->view('executive.index', [
             'scope' => $scope, 'filters' => $filters, 'clients' => $clients, 'warehouses' => $warehouses,
             'data' => $data, 'finance' => $finance, 'previous' => $previous, 'previousOps' => $this->ops->movementTotals($previous),
             'previousFinance' => $this->money->report($previous), 'items' => $items, 'selected' => $selected, 'projection' => $projection,
-            'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $this->detail($scope, $query, $finance),
+            'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $queueRows ?? $this->detail($scope, $query, $finance), 'queue' => $queue,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -82,7 +90,9 @@ final class ExecutiveDashboardController extends Controller
         $data = $this->ops->report($scope);
         $finance = $this->money->report($scope);
 
-        return response()->streamDownload(static function () use ($scope, $data, $finance): void {
+        $queue = $this->ops->taskQueue($scope);
+
+        return response()->streamDownload(static function () use ($scope, $data, $finance, $queue): void {
             $file = fopen('php://output', 'w');
             fwrite($file, "\xEF\xBB\xBF");
             $write = static function (array $columns) use ($file): void {
@@ -114,6 +124,12 @@ final class ExecutiveDashboardController extends Controller
                 $write([$row['service'], $row['invoiced'], $row['unbilled'], $row['draft']]);
             }
             $write(['Ingresos contabilizados del período', 'No disponible', 'Costes reales', 'No disponible', 'Rentabilidad', 'No disponible']);
+            $write(['Cola de tareas al', $queue['at']->format('d/m/Y H:i:s'), ExecutiveScope::TIMEZONE]);
+            $write(['Cliente', 'Nave', ...array_values($queue['states']), 'Total']);
+            $write(['Total del ámbito', '', ...array_values($queue['counts']), $queue['total']]);
+            foreach ($queue['sites'] as $row) {
+                $write([$row['client_name'], $row['warehouse_name'], ...array_values($row['counts']), $row['total']]);
+            }
             fclose($file);
         }, 'cuadro-direccion-'.$scope->from->format('Y-m').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
@@ -127,6 +143,7 @@ final class ExecutiveDashboardController extends Controller
             'from' => ['nullable', 'date_format:Y-m'], 'to' => ['nullable', 'date_format:Y-m'],
             'detail' => ['nullable', Rule::in(array_keys(self::DETAILS))], 'item_id' => ['nullable', 'integer', 'min:1'],
             'lead_days' => ['nullable', 'integer', 'min:0', 'max:90'],
+            'queue_state' => ['exclude_unless:detail,task_queue', 'nullable', Rule::in(array_keys(ExecutiveOperations::TASK_QUEUE_STATES))],
             'safety_units' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
         if ($actor->client_id !== null && isset($data['client_id'])) {
@@ -151,9 +168,26 @@ final class ExecutiveDashboardController extends Controller
         $filters = array_filter([
             'client_id' => $client, 'warehouse_id' => $warehouse, 'from' => $from->format('Y-m'), 'to' => $until->subMonth()->format('Y-m'),
             'item_id' => $data['item_id'] ?? null, 'lead_days' => $data['lead_days'] ?? null, 'safety_units' => $data['safety_units'] ?? null, 'detail' => $data['detail'] ?? null,
+            'queue_state' => $data['queue_state'] ?? null,
         ], fn ($value) => $value !== null);
 
         return [$scope, $filters, $clients, $warehouses];
+    }
+
+    private function taskQueueDetail(ExecutiveScope $scope, User $actor, ?string $state, TaskAccess $taskAccess): LengthAwarePaginator
+    {
+        $page = $this->ops->openTasks($scope)->when($state !== null, fn ($rows) => $rows->where('queue_state', $state))
+            ->orderByRaw('CASE WHEN created_at IS NULL THEN 1 ELSE 0 END')->orderBy('created_at')->orderBy('id')
+            ->paginate(40, pageName: 'queue_page')->withQueryString()->fragment('detalle');
+        $visible = $taskAccess->visible($actor)->whereIn('operational_tasks.id', $page->getCollection()->pluck('id'))
+            ->pluck('operational_tasks.id');
+
+        return $page->through(fn ($task) => (object) [
+            'date' => $this->madridTime($task->created_at), 'type' => ExecutiveOperations::TASK_QUEUE_STATES[$task->queue_state],
+            'concept' => str_replace(['-', '_'], ' ', $task->kind), 'measure' => $task->client_name.' · '.$task->warehouse_name,
+            'reference' => 'Tarea #'.$task->id,
+            'href' => $visible->contains((int) $task->id) ? route('operational-tasks.show', $task->id) : null,
+        ]);
     }
 
     private function detail(ExecutiveScope $scope, ?string $detail, array $finance): Collection
