@@ -21,6 +21,7 @@ use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
+use App\Services\GoodsDispatches\StockDispatchAllocationService;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\OperationalTasks\TaskOrigin;
 use App\Services\Stock\StockAvailability;
@@ -209,6 +210,26 @@ final class WarehouseLocationResetTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('mercancía pendiente de ubicar');
         app(TaskOrigin::class)->requireLocatedDispatchStock($dispatch);
+    }
+
+    public function test_pending_placement_blocks_new_physical_dispatch_but_allows_historical_balance_repair(): void
+    {
+        [$manager, $site, , $batch, $item] = $this->nave();
+        $batch->update([
+            'location_id' => null, 'unlocated_warehouse_id' => $site->id, 'warehouse_pallets' => 2,
+            'full_pallets' => 2, 'quantity_units' => 80, 'units_per_pallet' => 40,
+        ]);
+        $dispatch = GoodsDispatch::factory()->create(['client_id' => $site->client_id, 'created_by' => $manager->id]);
+        GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create([
+            'stock_pallet_id' => $batch->id, 'requested_units' => 40, 'units_per_pallet' => 40, 'loaded_pallets' => 1,
+        ]);
+        $allocation = app(StockDispatchAllocationService::class);
+        $this->assertThrows(fn () => $allocation->apply($dispatch), ValidationException::class, 'Hay mercancía en SIN UBICAR');
+        $dispatch->update(['status' => GoodsDispatch::STATUS_SENT]);
+        $allocation->applyWarehousePalletsOnly($dispatch);
+        $this->assertSame(80, $batch->fresh()->quantity_units);
+        $this->assertEquals(1, $batch->fresh()->warehouse_pallets);
+        $this->assertTrue($batch->fresh()->isPendingPlacement());
     }
 
     public function test_latest_saved_plan_replaces_the_catalog_twice_and_keeps_stock_available_to_its_warehouse(): void

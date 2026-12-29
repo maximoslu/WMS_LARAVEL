@@ -694,7 +694,8 @@ class StockDispatchAllocationService
                 'status' => 'No se puede enviar la salida: una linea hace referencia a stock de otro cliente.',
             ]);
         }
-        if ($stockPallet->isPendingPlacement()) {
+        if ($stockPallet->isPendingPlacement()
+            && in_array($dispatch->status, [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING], true)) {
             throw ValidationException::withMessages([
                 'status' => 'Hay mercancía en SIN UBICAR. Reubícala en su nave antes de confirmar la salida física.',
             ]);
