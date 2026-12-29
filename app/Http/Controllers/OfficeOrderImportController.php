@@ -30,6 +30,7 @@ final class OfficeOrderImportController extends Controller
             'clients' => Client::query()->where('active', true)->orderBy('name')->get(['id', 'name']),
             'columns' => OrderImportFile::COLUMNS,
             'state' => $state,
+            'mappingColumns' => $client ? ($state['mappingColumns'] ?? []) : [],
             'preview' => $client && isset($state['rows']) ? $import->inspect($client, $state['rows']) : null,
             'orders' => $client && isset($state['created'])
                 ? MerchandiseRequest::query()->where('client_id', $client->id)->whereKey($state['created'])->orderBy('id')->get()
@@ -61,15 +62,51 @@ final class OfficeOrderImportController extends Controller
             'workbook' => ['required', 'file', 'extensions:csv,xlsx', 'max:2048'],
         ]);
         $uploaded = $data['workbook'];
-        $parsed = $file->read($uploaded->getRealPath(), strtolower($uploaded->getClientOriginalExtension()));
+        $source = $file->read($uploaded->getRealPath(), strtolower($uploaded->getClientOriginalExtension()));
+        $mappingColumns = $file->columns($source);
+        $automatic = $file->automatic($mappingColumns);
+        $mapped = $automatic === null ? [] : $file->map($source, $automatic);
 
         $request->session()->put(self::SESSION_KEY, [
-            ...$parsed,
+            ...$mapped,
+            'source' => $source,
+            'mappingColumns' => $mappingColumns,
             'token' => (string) Str::uuid(),
             'batch' => (string) Str::uuid(),
             'user' => $request->user()->id,
             'client' => (int) $data['client_id'],
             'expires' => now()->addMinutes(30)->timestamp,
+        ]);
+
+        return $this->backToImport();
+    }
+
+    public function map(Request $request, OrderImportFile $file): RedirectResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'uuid'],
+            'mapping' => ['required', 'array', 'max:24'],
+            'mapping.*' => ['required', 'string', Rule::in([...array_keys(OrderImportFile::COLUMNS), OrderImportFile::EXCLUDE])],
+            'reset_corrections' => ['sometimes', 'accepted'],
+        ], [
+            'mapping.*.required' => 'Selecciona un campo o excluye explícitamente cada columna del archivo.',
+        ]);
+        $state = $this->matching($request, $data['token']);
+        abort_unless(isset($state['source']), 409, 'El archivo original ya no está disponible para cambiar las columnas.');
+        Client::query()->where('active', true)->findOrFail($state['client']);
+
+        if (($state['has_corrections'] ?? false) && ! $request->boolean('reset_corrections')) {
+            return $this->backToImport()->withInput()->withErrors([
+                'mapping' => 'Confirma que quieres volver a los valores del archivo antes de cambiar las columnas.',
+            ]);
+        }
+
+        $mapped = $file->map($state['source'], $data['mapping']);
+        $request->session()->put(self::SESSION_KEY, [
+            ...$state,
+            ...$mapped,
+            'has_corrections' => false,
+            'token' => (string) Str::uuid(),
         ]);
 
         return $this->backToImport();
@@ -87,6 +124,7 @@ final class OfficeOrderImportController extends Controller
 
         $state['rows'][$row] = array_map(fn ($value) => trim((string) $value), $data['values']);
         $state['token'] = (string) Str::uuid();
+        $state['has_corrections'] = true;
         $request->session()->put(self::SESSION_KEY, $state);
 
         return $this->backToImport()->withFragment("fila-$row");
@@ -100,6 +138,7 @@ final class OfficeOrderImportController extends Controller
             return $this->backToImport();
         }
 
+        abort_unless(isset($state['rows']), 409, 'Asigna las columnas y revisa las filas antes de confirmar.');
         $client = Client::query()->where('active', true)->findOrFail($state['client']);
         $result = $import->confirm($client, $request->user(), $state['rows'], $state['batch']);
         if ($result['preview'] !== null) {
@@ -109,7 +148,7 @@ final class OfficeOrderImportController extends Controller
         }
 
         $state['created'] = $result['created'];
-        unset($state['rows']);
+        unset($state['rows'], $state['source'], $state['mappingColumns'], $state['mapping'], $state['ignored'], $state['has_corrections']);
         $request->session()->put(self::SESSION_KEY, $state);
 
         return $this->backToImport();

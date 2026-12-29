@@ -29,24 +29,31 @@ final class OrderImportFile
         'date' => ['fecha', 'fecha_solicitada', 'fecha_de_entrega'],
     ];
 
+    public const EXCLUDE = 'exclude';
+
+    private const REQUIRED = ['reference', 'sku', 'type', 'quantity'];
+
     public function __construct(private readonly OrderWorkbook $workbook) {}
 
     public function read(string $path, string $extension): array
     {
         $records = $extension === 'csv' ? $this->csv($path) : $this->xlsx($path);
+        $header = [];
         $rows = [];
-        $width = 0;
-        $mapping = [];
-        $ignored = [];
         foreach ($records as $number => $record) {
             if ($number > 501) {
                 $this->invalid('El fichero admite hasta 500 filas de datos.');
             }
 
             $cells = array_map(fn ($value) => $this->text($value), $record);
+            if (collect($cells)->contains(fn ($value) => mb_strlen($value) > 256)) {
+                $this->invalid("La fila $number contiene un campo de más de 256 caracteres.");
+            }
             if ($number === 1) {
-                $width = count($cells);
-                [$mapping, $ignored] = $this->mapColumns($cells);
+                if (count($cells) > 24) {
+                    $this->invalid('El fichero admite hasta 24 columnas.');
+                }
+                $header = $cells;
 
                 continue;
             }
@@ -54,57 +61,101 @@ final class OrderImportFile
             if (array_filter($cells, fn ($value) => $value !== '') === []) {
                 continue;
             }
-
-            $overflow = array_filter(array_slice($cells, $width), fn ($value) => $value !== '');
-            if ($overflow !== [] || collect($cells)->contains(fn ($value) => mb_strlen($value) > 256)) {
-                $this->invalid("La fila $number tiene datos fuera de la cabecera o un campo de más de 256 caracteres.");
+            if (array_filter(array_slice($cells, count($header)), fn ($value) => $value !== '') !== []) {
+                $this->invalid("La fila $number tiene datos fuera de la cabecera.");
             }
 
-            $row = [];
-            foreach (self::COLUMNS as $field => $label) {
-                $row[$field] = isset($mapping[$field]) ? ($cells[$mapping[$field]] ?? '') : '';
-            }
-            if (array_filter($row, fn ($value) => $value !== '') === []) {
-                $this->invalid("La fila $number tiene datos solo en columnas sin identificar.");
-            }
-
-            $rows[$number] = $row;
+            $rows[$number] = $cells;
         }
 
         if ($rows === []) {
             $this->invalid('El fichero no contiene filas para importar.');
         }
 
-        return ['rows' => $rows, 'ignored' => $ignored];
+        return ['header' => $header, 'records' => $rows];
     }
 
-    private function mapColumns(array $cells): array
+    public function columns(array $source): array
     {
-        if (count($cells) > 24) {
-            $this->invalid('El fichero admite hasta 24 columnas.');
-        }
-
-        $mapping = [];
-        $ignored = [];
-        foreach ($cells as $column => $value) {
+        $suggestions = [];
+        $columns = [];
+        foreach ($source['header'] as $column => $value) {
             $normalized = Str::slug($value, '_');
             $field = collect(self::HEADERS)->search(fn ($names) => in_array($normalized, $names, true));
-            if ($field === false) {
-                $ignored[] = $value !== '' ? $value : 'Columna '.($column + 1);
-
-                continue;
-            }
-            if (isset($mapping[$field])) {
-                $this->invalid('La columna '.self::COLUMNS[$field].' está repetida.');
-            }
-            $mapping[$field] = $column;
+            $suggestions[$column] = $field === false ? null : $field;
+            $values = array_filter(array_column($source['records'], $column), fn ($value) => $value !== '');
+            $columns[$column] = [
+                'label' => $value !== '' ? $value : 'Sin encabezado',
+                'count' => count($values),
+                'example' => $values === [] ? null : reset($values),
+            ];
         }
 
-        if (array_diff(['reference', 'sku', 'type', 'quantity'], array_keys($mapping)) !== []) {
-            $this->invalid('La primera fila debe identificar Pedido, SKU, Tipo y Cantidad.');
+        $counts = array_count_values(array_filter($suggestions));
+        foreach ($columns as $column => &$details) {
+            $suggested = $suggestions[$column];
+            $details['suggested'] = match (true) {
+                $suggested !== null && $counts[$suggested] === 1 => $suggested,
+                $details['count'] === 0 => self::EXCLUDE,
+                default => null,
+            };
+        }
+        unset($details);
+
+        return $columns;
+    }
+
+    public function automatic(array $columns): ?array
+    {
+        $mapping = array_column($columns, 'suggested');
+        if (in_array(null, $mapping, true) || array_diff(self::REQUIRED, $mapping) !== []) {
+            return null;
         }
 
-        return [$mapping, $ignored];
+        return $mapping;
+    }
+
+    public function map(array $source, array $mapping): array
+    {
+        if (count($mapping) !== count($source['header']) || array_diff_key($source['header'], $mapping) !== []) {
+            $this->invalidMapping('Selecciona un campo o excluye explícitamente cada columna del archivo.');
+        }
+
+        $targets = array_filter($mapping, fn ($field) => $field !== self::EXCLUDE);
+        foreach ($targets as $field) {
+            if (! is_string($field) || ! isset(self::COLUMNS[$field])) {
+                $this->invalidMapping('Selecciona un campo de pedido válido para cada columna.');
+            }
+        }
+        if (count($targets) !== count(array_unique($targets))) {
+            $this->invalidMapping('Asigna cada campo de pedido a una sola columna.');
+        }
+        if (array_diff(self::REQUIRED, $targets) !== []) {
+            $this->invalidMapping('Selecciona las columnas de Pedido, SKU, Tipo y Cantidad.');
+        }
+
+        $rows = [];
+        foreach ($source['records'] as $number => $cells) {
+            $row = array_fill_keys(array_keys(self::COLUMNS), '');
+            foreach ($targets as $column => $field) {
+                $row[$field] = $cells[$column] ?? '';
+            }
+            $rows[$number] = $row;
+        }
+
+        $ignored = [];
+        foreach (array_keys($source['header']) as $column) {
+            if ($mapping[$column] === self::EXCLUDE) {
+                $ignored[] = 'Columna '.($column + 1).' · '.($source['header'][$column] ?: 'Sin encabezado');
+            }
+        }
+
+        return ['rows' => $rows, 'ignored' => $ignored, 'mapping' => $mapping];
+    }
+
+    private function invalidMapping(string $message): never
+    {
+        throw ValidationException::withMessages(['mapping' => $message]);
     }
 
     private function csv(string $path): \Generator
@@ -114,10 +165,11 @@ final class OrderImportFile
             $this->invalid('No se pudo leer el CSV.');
         }
         try {
+            $offset = fread($stream, 3) === "\xEF\xBB\xBF" ? 3 : 0;
             $separator = ';';
             $width = 0;
             foreach ([';', ',', "\t"] as $candidate) {
-                rewind($stream);
+                fseek($stream, $offset);
                 $header = fgetcsv($stream, separator: $candidate, escape: '');
                 if (is_array($header) && count($header) > $width) {
                     $separator = $candidate;
@@ -125,7 +177,7 @@ final class OrderImportFile
                 }
             }
 
-            rewind($stream);
+            fseek($stream, $offset);
             for ($number = 1; ($row = fgetcsv($stream, separator: $separator, escape: '')) !== false; $number++) {
                 yield $number => $row;
             }

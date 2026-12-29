@@ -362,7 +362,9 @@ class PdaTaskController extends Controller
                 'id' => $step->id, 'instruction' => $step->instruction, 'kind' => $step->kind, 'status' => $step->status,
                 'sku' => $plan['sku'], 'description' => $plan['description'],
                 'quantity' => $line->planned_units.' uds. · '.WmsLineType::label($plan['mode']),
-                'locations' => isset($plan['location_label']) ? [['location' => $plan['location_label'], 'lot' => $plan['lot']]] : [],
+                'locations' => isset($plan['location_label']) ? [[
+                    'location' => $this->locationLabel($plan['location'] ?? null, $plan['location_label']), 'lot' => $plan['lot'],
+                ]] : [],
                 'codes' => [], 'evidence' => [], 'picking' => [
                     'planned_units' => $line->planned_units, 'booked' => $line->stock_reservation_id !== null,
                     'logistic_unit' => $plan['logistic_unit'] ?? null, 'serials' => ! empty($plan['serials']),
