@@ -73,11 +73,11 @@ final class GuidedPicking
             || ($order->requested_date && $order->requested_date->lt(today())) ? 'urgent' : 'normal';
     }
 
-    public function create(User $actor, int $orderId, int $warehouseId, int $operatorId, string $key, ?GuidedPickingRun $from = null): GuidedPickingRun
+    public function create(User $actor, int $orderId, int $warehouseId, int $operatorId, string $key, ?GuidedPickingRun $from = null, bool $logicalRoute = false): GuidedPickingRun
     {
         abort_unless(self::enabled(), 404);
 
-        return DB::transaction(function () use ($actor, $orderId, $warehouseId, $operatorId, $key, $from): GuidedPickingRun {
+        return DB::transaction(function () use ($actor, $orderId, $warehouseId, $operatorId, $key, $from, $logicalRoute): GuidedPickingRun {
             $order = MerchandiseRequest::query()->with('client')->lockForUpdate()->findOrFail($orderId);
             abort_unless($this->access->allows($actor, $order->client_id, $warehouseId, lock: true), 404);
             $previous = GuidedPickingRun::query()->with('task')->where('preparation_uuid', strtolower($key))->first();
@@ -119,7 +119,8 @@ final class GuidedPicking
             if ($latest) {
                 $replan->protectAndRelease($order, $latest, $history, $actor);
             }
-            $plans = $this->plan($order, $warehouseId, $latest ? $remaining : null, $history, $crossDock);
+            $plans = $this->plan($order, $warehouseId, $latest ? $remaining : null, $history, $crossDock,
+                $logicalRoute && $latest === null && $process === null);
             $alternatives = $latest && ! $crossDock ? $replan->reserveAlternatives($order, $latest, $plans, $actor) : [];
             if ($alternatives !== []) {
                 $plans = $this->plan($order, $warehouseId, $remaining, $history);
@@ -172,7 +173,7 @@ final class GuidedPicking
             ->where('merchandise_request_id', $orderId)->whereNotNull('handed_off_at')->whereNull('cancelled_at'))->get();
     }
 
-    private function plan(MerchandiseRequest $order, int $warehouse, ?array $pending, Collection $history, bool $crossDock = false): Collection
+    private function plan(MerchandiseRequest $order, int $warehouse, ?array $pending, Collection $history, bool $crossDock = false, bool $logicalRoute = false): Collection
     {
         $pickedByReservation = $history->where('picked_units', '>', 0)->groupBy('stock_reservation_id');
         $preservedHolds = $history->pluck('stock_reservation_id')->filter()->unique()->values();
@@ -290,7 +291,7 @@ final class GuidedPicking
             }
         }
 
-        return $plans;
+        return $logicalRoute ? app(GuidedPickingRoute::class)->improve($plans, $batches->pluck('location')->keyBy('id')) : $plans;
     }
 
     public function step(OperationalTask $task, OperationalTaskStep $step): GuidedPickingLine
