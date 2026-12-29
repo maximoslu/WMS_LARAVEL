@@ -75,7 +75,8 @@
                     </label>
                     @unless ($notice)
                         <label class="auth-field"><span>Origen externo</span>
-                            <input class="auth-input" name="external_source" maxlength="80" value="{{ old('external_source') }}">
+                            <input class="auth-input" name="external_source" maxlength="80" aria-describedby="inbound-source-help" value="{{ old('external_source') }}">
+                            <small id="inbound-source-help">Usa letras, números, puntos, guiones o guiones bajos, sin espacios.</small>
                         </label>
                         <label class="auth-field"><span>Identificador externo</span>
                             <input class="auth-input" name="external_id" maxlength="160" value="{{ old('external_id') }}">
@@ -88,7 +89,7 @@
                 <fieldset class="space-y-3" data-inbound-lines>
                     <legend class="text-base font-semibold">Líneas esperadas</legend>
                     <div class="space-y-3" data-inbound-rows>
-                        @foreach (collect(old('lines', $lines))->filter('is_array')->values()->all() ?: [[]] as $index => $line)
+                        @foreach (collect(old('lines', $lines))->filter(fn ($line) => is_array($line))->values()->all() ?: [[]] as $index => $line)
                             @include('inbound-notices.line', ['index' => $index, 'line' => $line])
                         @endforeach
                     </div>

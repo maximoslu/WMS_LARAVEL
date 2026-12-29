@@ -26,6 +26,24 @@ class InboundNoticesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_invalid_external_source_keeps_the_notice_form_and_expected_lines(): void
+    {
+        [$client, $warehouse, $item, $admin] = $this->scope();
+        $form = route('inbound-notices.create', ['client_id' => $client->id]);
+        $payload = array_replace($this->payload($client, $warehouse, $item), ['external_source' => 'ORIGEN CON ESPACIOS']);
+
+        $this->actingAs($admin)->from($form)->post(route('inbound-notices.store'), $payload)
+            ->assertRedirect($form)
+            ->assertSessionHasErrors('external_source');
+
+        $this->get($form)->assertOk()
+            ->assertSeeText('El origen externo admite letras, números, puntos, guiones y guiones bajos, sin espacios.')
+            ->assertSee('value="ORIGEN CON ESPACIOS"', false)
+            ->assertSee('value="'.$item->id.'" selected', false)
+            ->assertSee('name="lines[0][expected_units]" value="100"', false);
+        $this->assertDatabaseCount('inbound_notices', 0);
+    }
+
     public function test_recorded_partials_do_not_admit_excess_without_scoped_authorization(): void
     {
         [$client, $warehouse, $item, $admin] = $this->scope();

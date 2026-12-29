@@ -166,6 +166,8 @@ class InboundNoticeController extends Controller
             'lines.*' => ['required', 'array:item_id,expected_units'],
             'lines.*.item_id' => ['required', 'integer', 'min:1', 'distinct'],
             'lines.*.expected_units' => ['required', 'integer', 'min:1', 'max:2147483647'],
+        ], [
+            'external_source.regex' => 'El origen externo admite letras, números, puntos, guiones y guiones bajos, sin espacios.',
         ]);
     }
 }
