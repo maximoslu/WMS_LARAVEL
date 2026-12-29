@@ -8,6 +8,7 @@ use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\PickingReplenishment;
 use App\Models\PickingReplenishmentRule;
 use App\Models\ReceiptQuarantineCase;
@@ -16,6 +17,8 @@ use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
+use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,6 +35,8 @@ final class PickingReplenishments
         private readonly TaskAccess $access,
         private readonly StockAvailability $availability,
         private readonly AuditLogService $audit,
+        private readonly LocationCapacityLock $locationLock,
+        private readonly OperationalCapacity $capacity,
     ) {}
 
     public static function enabled(): bool
@@ -114,6 +119,10 @@ final class PickingReplenishments
                 }
                 abort_unless($rule->item->active && $rule->item->merchandise_management_mode?->value === 'units'
                     && $this->locations($rule->warehouse_id)->whereIn('id', [$rule->reserve_location_id, $rule->picking_location_id])->count() === 2, 409);
+                $destination = $this->locationLock->acquire([$rule->reserve_location_id, $rule->picking_location_id], $rule->warehouse_id)
+                    ->find($rule->picking_location_id);
+                abort_unless($destination, 409, 'Revisa la ruta de reposición.');
+
                 $physicalBatches = StockPallet::query()->where('client_id', $rule->client_id)->where('item_id', $rule->item_id)
                     ->where('active', true)->whereIn('location_id', [$rule->reserve_location_id, $rule->picking_location_id])
                     ->with(['item', 'logisticUnits' => fn ($query) => $query->inStock()])->get();
@@ -124,11 +133,14 @@ final class PickingReplenishments
                 $free = (int) $forward->sum(fn ($batch) => $availability[$batch->id]['available']);
                 $holds = StockReservation::query()->active()->whereIn('stock_pallet_id', $batches->where('location_id', $rule->reserve_location_id)->pluck('id'))
                     ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-                    ->whereHas('reservationOrder', fn ($query) => $query->whereIn('status', GuidedPicking::pendingStates())->whereNull('remainder_closed_at'))
+                    ->whereHas('reservationOrder', fn ($query) => $query
+                        ->whereIn('status', [...GuidedPicking::pendingStates(), MerchandiseRequest::STATUS_PARTIALLY_FULFILLED])
+                        ->whereNull('remainder_closed_at'))
                     ->with('reservationOrder')->get();
                 $demand = (int) $holds->sum('remaining_units');
                 $urgent = $holds->contains(fn ($hold) => GuidedPicking::priority($hold->reservationOrder) === 'urgent');
-                $need = min(max($rule->minimum_units, $demand) - $free, $rule->maximum_units - $physical);
+                $shortfall = max($rule->minimum_units, $demand) - $free;
+                $need = min($shortfall, $rule->maximum_units - $physical);
                 $this->check($need > 0, 'El picking cubre la demanda registrada o ya está en su máximo.');
 
                 $rotation = Client::query()->findOrFail($rule->client_id)->stock_rotation_policy ?? StockRotationPolicy::Fifo;
@@ -137,9 +149,11 @@ final class PickingReplenishments
                     ->pluck('stock_pallet_id');
                 $source = $batches->where('location_id', $rule->reserve_location_id)->whereNotIn('id', $assigned)
                     ->filter(fn ($batch) => $batch->canSplitLooseUnits() && ! $batch->serial_tracked && $batch->logisticUnits->isEmpty()
-                        && $availability[$batch->id]['available'] > 0)
+                        && $availability[$batch->id]['prepared'] === 0 && $availability[$batch->id]['available'] > 0)
                     ->sortBy(fn ($batch) => $rotation->priority($batch))->first();
                 $this->check($source !== null, 'No hay una partida de unidades sueltas disponible para la reposición.');
+                $quantity = min($need, $availability[$source->id]['available']);
+                $this->capacity->assertAdmission($destination, $source->item, $this->capacity->stockLoad($source, $quantity, []), 'replenishment');
 
                 if ($rule->operator_id !== null) {
                     $this->assertOperator($rule->operator_id, $rule->client_id, $rule->warehouse_id);
@@ -148,11 +162,12 @@ final class PickingReplenishments
                 // Route and calculation are retained even if the rule changes after closure.
                 return PickingReplenishment::query()->create([
                     'rule_id' => $rule->id, 'stock_pallet_id' => $source->id, 'created_by' => $actor->id,
-                    'operation_key' => $key, 'quantity_units' => min($need, $availability[$source->id]['available']),
+                    'operation_key' => $key, 'quantity_units' => $quantity,
                     'operator_id' => $rule->operator_id,
                     'assessment' => [
                         'origin_id' => $rule->reserve_location_id, 'destination_id' => $rule->picking_location_id,
                         'physical_units' => $physical, 'free_units' => $free, 'demand_units' => $demand,
+                        'uncovered_units' => $shortfall - $quantity,
                         'priority' => $urgent ? 'urgent' : 'normal', 'order_ids' => $holds->pluck('merchandise_request_id')->unique()->values()->all(),
                         'minimum_units' => $rule->minimum_units, 'maximum_units' => $rule->maximum_units, 'rotation' => $rotation->value,
                     ],

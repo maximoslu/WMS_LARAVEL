@@ -7,6 +7,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\Role;
 use App\Models\Supplier;
+use App\Services\GoodsReceipts\GoodsReceiptDocumentArchive;
 use App\Support\GoodsReceipts\DocumentDisplayNamer;
 use App\Support\WmsNavigation;
 use Illuminate\Http\Request;
@@ -83,6 +84,7 @@ class DeliveryNoteManagementController extends Controller
                 GoodsDispatch::STATUS_COMPLETED => GoodsDispatch::statusOptions()[GoodsDispatch::STATUS_COMPLETED],
             ],
             'hasClientFilter' => $filters['client_id'] > 0,
+            'canArchiveReceipts' => GoodsReceiptDocumentArchive::allows($user, $filters['client_id']),
             'navigationSections' => WmsNavigation::sectionsForUser($user),
         ]);
     }
@@ -140,6 +142,7 @@ class DeliveryNoteManagementController extends Controller
 
             return [
                 'type' => 'entry',
+                'receipt_id' => $receipt->id,
                 'type_label' => 'Entrada',
                 'client' => $receipt->client?->name ?? 'Sin cliente',
                 'date' => $date,
