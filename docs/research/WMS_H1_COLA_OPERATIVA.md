@@ -27,3 +27,15 @@ En Chrome, la consulta ficticia de noviembre mostró 47 tareas abiertas en dicie
 SQLite aprobó 7 pruebas y 157 aserciones entre cola actual, cuadro histórico y validación de costes. Vite compiló 100 módulos. Pint y revisión del diff conformes. La entrega carece de migraciones. Quedan la validación MySQL en la integración y la revisión de producción por el coordinador. Las demás cifras de H1 conservan sus expedientes y dependencias de fuente.
 
 DEC-001. Cotejar main y Forge. DEC-002. Abrir la rama codex/master-2027-h1 y revisar el delta con el coordinador. Primera acción exacta. Ejecutar ExecutiveTaskQueueTest, ExecutiveDashboardTest y ExecutiveCostValidationTest en la candidata MySQL aislada y cotejar el CSV con el total por estado de la ficha de Dirección.
+
+## Incremento · Pedidos por estado vigente · 29/12/2026 15:13 Madrid
+
+Dirección y Administración en Servidor_MONGE. Árbol `master-2027-h1-pedidos` y rama `codex/master-2027-h1-pedidos` desde `3be9bcfb`. Este control modifica este expediente.
+
+H1 dispone de movimientos, expediciones con manifiesto y tareas, pero carece del saldo de pedidos por estado administrativo. La candidata reutilizará los estados de `MerchandiseRequest` publicados por `WmsStatus`, con un pedido por registro, cliente, detalle paginado y CSV. El corte representa el estado actual. La nave se atribuirá sólo cuando todas las salidas vigentes tengan manifiesto compatible de una única nave. Los pedidos sin cobertura o con varias naves se mostrarán como atribución pendiente. La ficha de nave distinguirá falta de evidencia de cero.
+
+Pendientes el código, pruebas de dos clientes y naves, Chrome 1366 y 390 y SQLite aislada. El recinto temporal previsto utiliza 18112. Se conserva el acceso de Dirección y el filtro de cliente de `ExecutiveScope`.
+
+**Primera acción**. Añadir la lectura de pedidos con cobertura de manifiestos y vincular cada estado a su detalle.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo propio. DEC-002 publica los puntos seguros en la rama y conserva el relevo. Completa el saldo H1, valida los estados exactos, la atribución de nave, el CSV y el acceso al pedido. Entrega la rama al coordinador de la integración.
