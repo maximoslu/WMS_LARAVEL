@@ -130,6 +130,60 @@ class IntegrationConnectorsTest extends TestCase
         $this->getJson('/api/v1/changes', $headers)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.topic', 'receipts');
     }
 
+    public function test_incremental_window_drains_and_replays_while_new_changes_are_committed(): void
+    {
+        $this->freezeTime();
+        $scopes = ['changes.read', 'items.read', 'shipments.read'];
+        [$connection, $headers] = $this->connection($scopes);
+        [$sameClient, $sameClientHeaders] = $this->connection($scopes);
+        $other = Client::factory()->create();
+        [$foreign, $foreignHeaders] = $this->connection($scopes, client: $other);
+        Item::factory()->for($this->client)->create(['sku' => 'I1-INICIAL-A']);
+        Item::factory()->for($this->client)->create(['sku' => 'I1-INICIAL-B']);
+        Item::factory()->for($other)->create(['sku' => 'I1-AJENO']);
+        $shipment = GoodsDispatch::factory()->for($this->client)->create(['status' => GoodsDispatch::STATUS_PREPARING]);
+        $service = app(IntegrationReconciliation::class);
+        $this->assertSame(3, $service->run($connection->id)['changes']);
+
+        $first = $this->getJson('/api/v1/changes?limit=1', $headers)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('has_more', true)
+            ->assertJsonCount(1, 'data')->json();
+        $through = $first['through_id'];
+        $tail = '/api/v1/changes?limit=2&after_id='.$first['next_after_id'].'&through_id='.$through;
+        $last = $this->getJson($tail, $headers)->assertOk()->assertJsonPath('has_more', false)
+            ->assertJsonCount(2, 'data')->assertJsonPath('next_after_id', $through)
+            ->assertJsonPath('data.1.data.status', GoodsDispatch::STATUS_PREPARING)->json();
+        $this->assertSame($first['data'][0]['observed_at'], $last['data'][1]['observed_at']);
+        $this->assertCount(3, array_unique([$first['data'][0]['id'], ...array_column($last['data'], 'id')]));
+
+        $this->assertSame(1, $service->run($foreign->id)['changes']);
+        $item = Item::factory()->for($this->client)->create(['sku' => 'I1-SIGUIENTE']);
+        $shipment->update(['status' => GoodsDispatch::STATUS_SENT, 'sent_at' => now()]);
+        $this->assertSame(2, $service->run($connection->id)['changes']);
+        $this->assertSame(0, $service->run($connection->id)['changes']);
+
+        $this->getJson('/api/v1/changes?limit=1&through_id='.$through, $headers)->assertOk()->assertExactJson($first);
+        $this->getJson($tail, $headers)->assertOk()->assertExactJson($last);
+        $next = $this->getJson('/api/v1/changes?after_id='.$through, $headers)->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.entity_id', $item->id)->assertJsonPath('data.1.entity_id', $shipment->id)
+            ->assertJsonPath('data.1.data.status', GoodsDispatch::STATUS_SENT)->assertJsonPath('has_more', false)->json();
+        $this->assertGreaterThan($through, $next['through_id']);
+        $this->getJson('/api/v1/changes?after_id='.$next['next_after_id'], $headers)->assertOk()->assertExactJson([
+            'data' => [], 'next_after_id' => $next['next_after_id'], 'through_id' => $next['next_after_id'], 'has_more' => false,
+        ]);
+
+        $this->assertSame(4, $service->run($sameClient->id)['changes']);
+        $this->getJson('/api/v1/changes?through_id='.$through, $sameClientHeaders)->assertUnprocessable()
+            ->assertJsonValidationErrors('through_id');
+        $this->getJson('/api/v1/changes?through_id='.$through, $foreignHeaders)->assertUnprocessable()
+            ->assertJsonValidationErrors('through_id');
+        $this->getJson('/api/v1/changes?through_id='.$through.'&after_id='.$next['next_after_id'], $headers)
+            ->assertUnprocessable()->assertJsonValidationErrors('through_id');
+        $connection->update(['scopes' => ['changes.read', 'items.read']]);
+        $this->getJson('/api/v1/changes?through_id='.$through, $headers)->assertUnprocessable()
+            ->assertJsonValidationErrors('through_id');
+    }
+
     public function test_carrier_recovers_ambiguous_label_cancel_and_return_without_duplicates_or_stock_effects(): void
     {
         [$connection, $headers] = $this->connection(['transport.write'], failure: true);

@@ -110,24 +110,42 @@ class StockDispatchAllocationService
         }
         $before = $this->movements->snapshot($stockPallet);
 
-        $availablePallets = min($loadedPallets, max(0, (int) $stockPallet->full_pallets));
-        $missingPallets = $loadedPallets - $availablePallets;
+        $codes = $allocation->logistic_unit_codes ?? [];
+        $selectedPeaks = $allocation->selectedPeakUnitsByIndex();
+        $logisticUnits = app(LogisticUnits::class);
         $unitsPerPallet = (int) ($allocation->units_per_pallet ?: $stockPallet->units_per_pallet ?: $line->units_per_pallet);
 
-        if ($loadedPallets > 0) {
-            $this->guardUnitsPerPallet($line, $unitsPerPallet);
+        if ($line->box_package !== null && $codes !== []) {
+            // The delivery note keeps the box count, while stock consumes the complete labelled positions.
+            $units = $loadedPallets * $unitsPerPallet + $loadedPartialUnits;
+            $composition = $logisticUnits->boxCompositionForDispatch($stockPallet, $codes, $units, $selectedPeaks);
+            $loadedPallets = $composition['pallets'];
+            $selectedPeaks = $composition['peaks'];
+            $loadedPartialUnits = array_sum($selectedPeaks);
+            $unitsPerPallet = (int) $stockPallet->units_per_pallet;
+
+            $stockPallet->quantity_units -= $units;
+            foreach (array_keys($selectedPeaks) as $index) {
+                $stockPallet->{'peak_'.$index} = 0;
+            }
+            $this->decrementWarehousePallets($stockPallet, $loadedPallets + count($selectedPeaks));
+            $missingPallets = $missingPartialUnits = 0;
+        } else {
+            $availablePallets = min($loadedPallets, max(0, (int) $stockPallet->full_pallets));
+            $missingPallets = $loadedPallets - $availablePallets;
+            if ($loadedPallets > 0) {
+                $this->guardUnitsPerPallet($line, $unitsPerPallet);
+            }
+            if ($availablePallets > 0) {
+                $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - ($availablePallets * $unitsPerPallet));
+                $this->decrementWarehousePallets($stockPallet, $availablePallets);
+            }
+
+            $missingPartialUnits = $loadedPartialUnits > 0
+                ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $selectedPeaks, $availablePallets, $line->box_package === null && $dispatch->client->allowsUnitStockDeficit())
+                : 0;
         }
 
-        if ($availablePallets > 0) {
-            $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - ($availablePallets * $unitsPerPallet));
-            $this->decrementWarehousePallets($stockPallet, $availablePallets);
-        }
-
-        $missingPartialUnits = $loadedPartialUnits > 0
-            ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets, $line->box_package === null && $dispatch->client->allowsUnitStockDeficit())
-            : 0;
-
-        $codes = $allocation->logistic_unit_codes ?? [];
         if (($line->box_package !== null || $line->automatic_unit_allocation || $stockPallet->serial_tracked || $codes !== [])
             && ($missingPallets > 0 || $missingPartialUnits > 0)) {
             throw $this->insufficientStockError($line);
@@ -137,8 +155,8 @@ class StockDispatchAllocationService
             $allocation->serial_numbers ?? [], $codes, $user, $correlationId, "allocation:{$allocation->id}",
         );
 
-        app(LogisticUnits::class)->dispatch(
-            $stockPallet, $codes, $loadedPallets, $allocation->selectedPeakUnitsByIndex(),
+        $logisticUnits->dispatch(
+            $stockPallet, $codes, $loadedPallets, $selectedPeaks,
             $loadedPartialUnits, $allocation->serial_numbers ?? [],
         );
         $serials = StockSerials::take(
