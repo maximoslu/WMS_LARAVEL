@@ -44,7 +44,7 @@ class Element extends EventTarget {
     append(...children) { this.children.push(...children); }
     scrollIntoView() {}
     setAttribute() {}
-    focus() {}
+    focus() { this.focused = true; }
     reset() {}
     querySelector() { return this.button ??= new Element(); }
 
@@ -65,7 +65,7 @@ function map(id, name, features) {
     };
 }
 
-async function setup() {
+async function setup({ search = false } = {}) {
     const elements = new Map();
     const element = (id) => {
         if (!elements.has(id)) elements.set(id, new Element());
@@ -82,6 +82,14 @@ async function setup() {
     const north = {...map(1, 'Norte ficticia', [slot(11, 0)]), scenarios: ['Ensayo'], versions: [2, 1], version: 2, can_view_capacity: true};
     const scenario = {...map(1, 'Norte, variante ficticia', [slot(11, 3000), slot(12, 5000)]), scenario: 'Ensayo'};
     const south = map(2, 'Sur ficticia', [slot(21, 5000), slot(22, 7000)]);
+    const filterValues = {};
+    let finishSearch;
+    const pendingSearch = new Promise((resolve) => { finishSearch = resolve; });
+    if (search) {
+        north.locations.push({id: 12, code: 'FIC-12', name: 'Sin vínculo'}, {id: 13, code: 'FIC-13'});
+        north.occupancy[12] = {state: 'occupied', matches: true};
+        north.occupancy[13] = {state: 'free', matches: false};
+    }
     let finishSouth;
     const pendingSouth = new Promise((resolve) => { finishSouth = resolve; });
     let finishImport;
@@ -99,6 +107,7 @@ async function setup() {
         constructor(_canvas, pick) { this.pick = pick; scene = this; }
         draw() {}
         fit() {}
+        centerOn(feature) { this.centered = feature.location_id; }
     }
 
     runInNewContext(clientCode, {
@@ -111,12 +120,13 @@ async function setup() {
         WarehouseScene: Scene,
         stateColors: {},
         Option: class { constructor(text, value) { this.text = text; this.value = value; } },
-        FormData: class { constructor() { return []; } },
+        FormData: class { constructor(form) { return form === element('filters') ? Object.entries(filterValues) : []; } },
         structuredClone, URL, Intl, clearInterval,
         fetch: async (url) => {
             requests.push(url.pathname);
             if (url.pathname === '/almacen-visual/1' && url.searchParams.has('scenario')) return pendingScenario;
             if (url.pathname === '/almacen-visual/1' && url.searchParams.has('version')) return pendingHistorical;
+            if (url.pathname === '/almacen-visual/1' && url.searchParams.get('label') === 'DEMORA') return pendingSearch;
             if (url.pathname === '/almacen-visual/1') return response(north);
             if (url.pathname === '/almacen-visual/2') return pendingSouth;
             if (url.pathname === '/almacen-visual/1/planos/validar') return pendingImport;
@@ -137,7 +147,7 @@ async function setup() {
         await setImmediate();
     }
 
-    return {element, scene, north, south, scenario, finishSouth, changeToSouth, importNorth, finishImport, finishScenario, finishHistorical, requests, finishCapacity};
+    return {element, scene, north, south, scenario, finishSouth, changeToSouth, importNorth, finishImport, finishScenario, finishHistorical, requests, finishCapacity, filterValues, finishSearch};
 }
 
 test('la importación exige un escenario nuevo y se descarta al cambiar de nave', async () => {
@@ -277,4 +287,76 @@ test('una capacidad de la nave anterior nunca se muestra tras cambiar de ámbito
     assert.equal(element('capacity-location').hidden, true);
     assert.deepEqual(element('capacity-summary').children, []);
     assert.equal(element('layer').value, 'state');
+});
+
+
+test('centrar un hueco desplaza la cámara sobre sus coordenadas conservando el zoom', () => {
+    const scene = Object.assign(Object.create(WarehouseScene.prototype), {
+        canvas: { clientWidth: 800, clientHeight: 500 }, mode: '3d', scale: 0.1,
+        camera: { x: 30, y: 40, zoom: 2 },
+        project: (point) => {
+            assert.deepEqual(point, [1500, 1000, 1250]);
+            return [480, 190];
+        },
+        draw() {},
+    });
+    scene.centerOn({ x: 1000, y: 0, z: 500, width: 1000, depth: 2000, height: 1500 });
+    assert.deepEqual(scene.camera, { x: -50, y: 100, zoom: 2 });
+});
+
+test('los resultados localizan el hueco representado y abren solo la ficha de un hueco sin coordenadas', async () => {
+    const {element, scene, filterValues, requests} = await setup({search: true});
+    assert.equal(element('matches').hidden, true);
+
+    filterValues.sku = 'FICTICIO';
+    element('filters').dispatchEvent(new Event('submit'));
+    await setImmediate();
+    assert.equal(element('matches').hidden, false);
+    assert.deepEqual(element('match-location').children.map(({text}) => text), [
+        'Selecciona un resultado', 'FIC-11', 'FIC-12 · Sin vínculo · Sin coordenadas en este plano',
+    ]);
+
+    element('level').value = '';
+    element('match-location').value = '11';
+    element('match-location').dispatchEvent(new Event('change'));
+    assert.equal(element('locate-match').disabled, false);
+    assert.equal(element('match-note').hidden, true);
+    element('locate-match').dispatchEvent(new Event('click'));
+    await setImmediate();
+    assert.equal(scene.selected, 11);
+    assert.equal(scene.centered, 11);
+    assert.equal(element('level').value, '0');
+    assert.equal(element('canvas').focused, true);
+    assert.equal(requests.at(-1), '/almacen-visual/1/ubicaciones/11');
+
+    element('match-location').value = '12';
+    element('match-location').dispatchEvent(new Event('change'));
+    assert.equal(element('match-note').hidden, false);
+    element('locate-match').dispatchEvent(new Event('click'));
+    await setImmediate();
+    assert.equal(scene.selected, 12);
+    assert.equal(scene.centered, 11);
+    assert.equal(element('detail').focused, true);
+    assert.equal(requests.at(-1), '/almacen-visual/1/ubicaciones/12');
+
+    delete filterValues.sku;
+    element('filters').dispatchEvent(new Event('submit'));
+    await setImmediate();
+    assert.equal(element('matches').hidden, true);
+    assert.equal(element('locate-match').disabled, true);
+});
+
+test('un resultado antiguo no vuelve al visor después de cambiar de nave', async () => {
+    const {element, scene, north, south, filterValues, finishSearch, finishSouth, changeToSouth} = await setup({search: true});
+    filterValues.label = 'DEMORA';
+    element('filters').dispatchEvent(new Event('submit'));
+    assert.equal(element('matches').hidden, true);
+    delete filterValues.label;
+    changeToSouth();
+    finishSouth(response(south));
+    await setImmediate();
+    finishSearch(response(north));
+    await setImmediate();
+    assert.equal(element('matches').hidden, true);
+    assert.equal(scene.geometry.source, south.geometry.source);
 });

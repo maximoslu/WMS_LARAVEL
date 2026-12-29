@@ -55,9 +55,11 @@ function initGlobalSearch() {
         cancelSearch();
         input.value = '';
         dialog.close();
-        (opener instanceof HTMLElement && opener.isConnected && opener !== document.body
-            ? opener
-            : trigger).focus();
+        if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+            opener.focus();
+            if (document.activeElement === opener) return;
+        }
+        trigger.focus();
     }
 
     function render(groups) {
