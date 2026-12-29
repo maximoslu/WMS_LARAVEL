@@ -90,3 +90,13 @@ La bandeja carece de una señal de necesidad vigente para las reglas de reposici
 **Primera acción**. Determinar cómo reutilizar el cálculo de reposición y acreditar la capacidad, además de detectar trabajos activos para la misma ruta. Verificar los casos en SQLite y Chrome dentro de un recinto propio.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol independiente. DEC-002 publica los puntos seguros en la rama y conserva el relevo. Completa la señal de reposición acreditada y verifica el alcance de las dos cuentas, el enlace operativo, las exclusiones y la lectura sin escrituras. Entrega la rama al coordinador de la integración.
+
+### Candidata · 29/12/2026 16:42 Madrid
+
+La bandeja incorpora «Reposición necesaria» con SKU, lote, unidades, origen y destino de la misma nave. Reutiliza el cálculo de Preparación guiada para las reglas activadas y autorizadas, descarta instrucciones abiertas y tareas de reposición del piloto que ya cubren el mismo artículo y destino, y exige capacidad acreditada para la cantidad calculada. El enlace abre por GET la regla exacta dentro del ámbito vigente. La escritura continúa en las acciones autorizadas del flujo existente.
+
+El foco SQLite de la candidata pasó 3 pruebas y 58 aserciones. Comprueba rotación, reservas, exclusiones de capacidad, rutas no vigentes, ausencia de escrituras y permisos. La primera pasada encontró datos sintéticos incoherentes de cantidades físicas y cliente. Se corrigieron las partidas ficticias y se repitió. Vite compila. Quedan el recorrido Chrome en 18117 y la regresión del circuito de reposición.
+
+**Primera acción**. Ejecutar el recorrido Chrome a 1366 y 390 en 18117 y el foco de reposición, propuestas y PDA en SQLite propio.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo. DEC-002 publica los puntos seguros y conserva el relevo. Completa la verificación de la candidata con dos clientes y naves, desde Propuestas del turno hasta la regla de Preparación guiada, y coteja que no cambien tareas, reposiciones ni stock al consultar.

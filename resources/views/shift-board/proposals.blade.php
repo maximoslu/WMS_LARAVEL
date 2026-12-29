@@ -40,6 +40,7 @@
                     $label = match ($proposal->type) {
                         'ubicacion' => $proposal->reference.' · Partida #'.$proposal->source_id,
                         'preparacion' => 'Pedido #'.$proposal->source_id,
+                        'reposicion' => $proposal->reference.' · Regla #'.$proposal->source_id,
                         default => $proposal->reference ?? 'Recuento #'.$proposal->source_id,
                     };
                     [$origin, $action] = match ($proposal->type) {
@@ -49,12 +50,21 @@
                         'expedicion' => ['dispatch-manifests.show', 'Abrir expedición'],
                         'recuento' => ['stock.counts.show', 'Abrir recuento'],
                         'ubicacion' => ['stock.relocations.create', 'Abrir Reubicar stock'],
+                        'reposicion' => ['picking.index', 'Revisar reposición'],
                     };
-                    $originParameters = $isUnlocated ? [
-                        'client_id' => $proposal->client_id,
-                        'item_id' => $proposal->item_id,
-                        'stock_pallet_id' => $proposal->source_id,
-                    ] : [$proposal->source_id];
+                    $originParameters = match ($proposal->type) {
+                        'ubicacion' => [
+                            'client_id' => $proposal->client_id,
+                            'item_id' => $proposal->item_id,
+                            'stock_pallet_id' => $proposal->source_id,
+                        ],
+                        'reposicion' => [
+                            'scope' => $proposal->client_id.':'.$proposal->warehouse_id,
+                            'stage' => 'replenishment',
+                            'replenishment_rule' => $proposal->source_id,
+                        ],
+                        default => [$proposal->source_id],
+                    };
                 @endphp
                 <li class="surface-card compact-card grid content-start gap-2 p-4">
                     <p class="font-semibold">{{ $types[$proposal->type] }}</p>
@@ -62,6 +72,18 @@
                     <p>{{ $proposal->client_name }} · {{ $proposal->warehouse_name }}</p>
                     @if ($proposal->type === 'preparacion')
                         <p>{{ number_format((int) $proposal->quantity_units, 0, ',', '.') }} unidades reservadas en esta nave</p>
+                    @endif
+                    @if ($proposal->type === 'reposicion')
+                        <dl class="grid gap-1">
+                            <div><dt class="inline font-medium">Origen</dt> <dd class="inline">{{ $proposal->replenishment['origin'] }}</dd></div>
+                            <div><dt class="inline font-medium">Destino</dt> <dd class="inline">{{ $proposal->replenishment['destination'] }}</dd></div>
+                        </dl>
+                        <p>
+                            {{ number_format($proposal->replenishment['quantity_units'], 0, ',', '.') }} {{ $proposal->replenishment['quantity_units'] === 1 ? 'unidad propuesta' : 'unidades propuestas' }}
+                            @unless (\App\Support\Stock\LotNormalizer::isNoLotAlias($proposal->replenishment['lot']))
+                                · Lote {{ $proposal->replenishment['lot'] }}
+                            @endunless
+                        </p>
                     @endif
                     @if ($isUnlocated)
                         <p>

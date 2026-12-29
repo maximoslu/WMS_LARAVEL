@@ -10,6 +10,11 @@ class PickingReplenishmentRule extends Model
 {
     protected $guarded = [];
 
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);
