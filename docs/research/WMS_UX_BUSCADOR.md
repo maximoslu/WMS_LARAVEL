@@ -23,3 +23,24 @@ El arnés `tests/Support/ux-search-focus-chrome.mjs` mide ambos cruces y comprue
 El control `73249b51` incorpora la comprobación de navegador. Su ejecución completa sobre el build de partida llega a ambos tamaños, sigue el enlace del primer pedido con Intro y conserva el flujo del menú móvil. Falla exclusivamente en las dos restituciones al cambiar de ancho.
 
 El ajuste está en `resources/js/global-search.js`. Al cerrar, conserva el elemento que abrió la búsqueda cuando recibe el foco. Si ya no es utilizable, devuelve el foco al botón Buscar del encabezado. La prueba JavaScript de regresión general pasó 60 de 60. Están pendientes el build, el recorrido de la candidata y el resultado del foco PHP ya iniciado en SQLite.
+
+## Cierre de laboratorio · 29/12/2026, 14:41 Madrid
+
+Dirección y Administración en Servidor_MONGE. Candidata `df9d8c0b` publicada en `codex/master-2027-ux`. El cambio funcional se concentra en el cierre de `resources/js/global-search.js`. El arnés de regresión quedó en `tests/Support/ux-search-focus-chrome.mjs`.
+
+| Comprobación | Base `550790eb` | Candidata |
+| --- | --- | --- |
+| Escape tras pasar de 1366 a 390 px con la búsqueda abierta | Foco en BODY | Foco en Buscar |
+| Escape tras pasar de 390 a 1366 px con la búsqueda abierta | Foco en BODY | Foco en Buscar |
+| Escape sin cambio de ancho | Foco en el control de menú de origen | Foco en el control de menú de origen |
+| Tab y Shift+Tab entre consulta y cierre | Verificado | Verificado |
+| Consulta de dos pedidos, flechas e Intro a la ficha | Verificado a ambos anchos | Verificado a ambos anchos |
+| Ctrl+K desde el menú móvil y Escape | Foco en Buscar | Foco en Buscar |
+
+Chrome cargó la aplicación y su API sobre SQLite aislado 18109 con datos ficticios. El diálogo y sus controles se localizaron por rol y nombre, y el documento conservó el ancho de pantalla a 1366 × 768 y 390 × 844. PHP en SQLite ejecutó `GlobalSearchTest`, `NavigationRenderingTest` y `Om004JointNavigationTest` con 23 pruebas y 355 aserciones. Node 60/60 y Vite 100 módulos. Recinto temporal detenido. Quedan fuera de esta evidencia otros navegadores, hardware móvil y lectores de pantalla.
+
+Para repetir, prepara una cuenta y dos pedidos que coincidan por prefijo de referencia en un recinto local. Pasa `WMS_UX_ORIGIN`, `WMS_UX_EMAIL`, `WMS_UX_PASSWORD`, `WMS_UX_REFERENCE` y la ruta de `playwright-core/index.mjs` en `WMS_PLAYWRIGHT_MODULE` y ejecuta `node tests/Support/ux-search-focus-chrome.mjs`. `WMS_UX_REPORT_DIR` permite guardar capturas. La evidencia de esta ejecución está en `LAB/MASTER-2027-UX` con registros `antes.txt`, `despues.txt`, `phpunit.txt`, `js.txt`, `build.txt` y las capturas correspondientes.
+
+**Primera acción**. Integrar la rama en el corte coordinado y comprobar que el bundle integrado conserva las dos restituciones.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra los puntos del bloque 13 desde `codex/master-2027-ux`. Usa un recinto aislado para confirmar que el buscador recupera foco en 1366↔390. Registra la candidata integrada y sigue el mandato de publicación del Hilo Maestro.
