@@ -190,6 +190,49 @@ final class OfficeOrderImportTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_box_import_accepts_an_existing_lotless_stock_batch(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $item = Item::factory()->for($client)->create([
+            'merchandise_management_mode' => MerchandiseManagementMode::UnitsAndPallets,
+            'catalog' => ['packages' => [['name' => 'Caja A', 'units_per_box' => 6]]],
+        ]);
+        $stock = StockPallet::factory()->for($item)->create(['lot' => null, 'quantity_units' => 20]);
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+
+        $csv = "Pedido;SKU;Tipo;Cantidad;Presentación de caja;Lote de caja\n"
+            ."D1-SINLOTE;{$item->sku};caja;2;Caja A;NO LOTE\n";
+        $this->upload($client, UploadedFile::fake()->createWithContent('cajas.csv', $csv))
+            ->assertRedirect($this->route('index'));
+        $ready = $this->get($this->route('index'))->assertSee('2 cajas × 6 uds = 12 uds.');
+        $this->post($this->route('confirm'), [
+            'token' => $ready->viewData('state')['token'],
+            'box_review' => $ready->viewData('preview')['box_review'],
+        ])->assertRedirect($this->route('index'));
+        $line = MerchandiseRequest::query()->sole()->lines()->sole();
+        $this->assertSame($stock->id, $line->stock_pallet_id);
+        $this->assertSame(12, $line->requested_units);
+    }
+
+    public function test_generic_lot_column_keeps_explicit_mapping_for_unit_orders(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $item = $this->item($client);
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+
+        $csv = "Pedido;SKU;Tipo;Cantidad;Lote\nD1-UDS;{$item->sku};unidad;3;REFERENCIA-DE-ORIGEN\n";
+        $this->upload($client, UploadedFile::fake()->createWithContent('pedidos.csv', $csv))
+            ->assertRedirect($this->route('index'));
+        $mapping = $this->get($this->route('index'))->assertSee('Asignar columnas');
+        $this->assertNull($mapping->viewData('mappingColumns')[4]['suggested']);
+        $this->assertNull($mapping->viewData('preview'));
+        $this->post($this->route('map'), [
+            'token' => $mapping->viewData('state')['token'],
+            'mapping' => ['reference', 'sku', 'type', 'quantity', 'exclude'],
+        ])->assertRedirect($this->route('index'));
+        $this->get($this->route('index'))->assertSee('Columna 5 · Lote')->assertSee('Crear 1 borrador');
+    }
+
     public function test_failure_on_second_order_rolls_back_orders_lines_and_audit_before_retry(): void
     {
         $client = Client::factory()->create(['active' => true]);

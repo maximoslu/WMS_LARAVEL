@@ -125,7 +125,12 @@ final class OrderWorkbook
             ->where('client_id', $clientId)->where('active', true)->where('status', StockPallet::STATUS_AVAILABLE)
             ->whereNotIn('stock_category', [StockPallet::CATEGORY_BLOCKED, StockPallet::CATEGORY_OBSOLETE, StockPallet::CATEGORY_MISC])
             ->whereIn('item_id', $items->collapse()->concat($alternateItems->collapse())->pluck('id')->unique())
-            ->whereIn('lot', $boxLots)->where('quantity_units', '>', 0)
+            ->where(function ($query) use ($boxLots): void {
+                $query->whereIn('lot', $boxLots);
+                if ($boxLots->contains(LotNormalizer::NO_LOT)) {
+                    $query->orWhereNull('lot')->orWhereIn(DB::raw('UPPER(TRIM(lot))'), ['', LotNormalizer::NO_LOT, 'SIN LOTE']);
+                }
+            })->where('quantity_units', '>', 0)
             ->with('location:id,code')->get(['id', 'item_id', 'lot', 'location_id'])->groupBy('item_id');
         $boxes = [];
         $seenBoxes = [];
