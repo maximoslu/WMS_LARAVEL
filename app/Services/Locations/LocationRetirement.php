@@ -128,7 +128,7 @@ final class LocationRetirement
     private function blockers(array $ids): array
     {
         $queries = [
-            'Ubicaciones protegidas por un piloto' => ['location_id', DB::table('pilot_protected_locations')->whereIn('location_id', $ids)],
+            'Ubicaciones protegidas por un piloto' => ['location_id', DB::table('pilot_location_write_guards')->whereIn('location_id', $ids)],
             'Entradas pendientes con destino en la selección' => ['id', DB::table('goods_receipts')
                 ->whereIn('status', [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW])
                 ->whereIn('id', DB::table('goods_receipt_lines')->whereIn('location_id', $ids)->select('goods_receipt_id'))],

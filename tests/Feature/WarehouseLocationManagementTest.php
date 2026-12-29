@@ -98,6 +98,26 @@ class WarehouseLocationManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_activation_controls_explain_pilot_protection_and_keep_the_selection_intact(): void
+    {
+        $this->seedBaseData();
+        $client = Client::query()->where('code', 'FRIESLAND')->firstOrFail();
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $protected = Location::factory()->for($warehouse)->create();
+        $ordinary = Location::factory()->for($warehouse)->create();
+        DB::table('pilot_protected_locations')->insert([
+            'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'location_id' => $protected->id,
+        ]);
+        $selection = ['action' => 'deactivate', 'all' => false, 'ids' => [$ordinary->id, $protected->id]];
+        $preview = $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->postJson(route('locations.selection.preview'), $selection)
+            ->assertOk()->assertJsonPath('blockers.Ubicaciones protegidas por un piloto', 1)->json();
+        $this->postJson(route('locations.selection.apply'), $selection + ['token' => $preview['token']])
+            ->assertUnprocessable();
+        $this->assertTrue($ordinary->fresh()->active);
+        $this->assertTrue($protected->fresh()->active);
+    }
+
     public function test_superadmin_can_use_legacy_creation_in_a_warehouse_without_a_plan(): void
     {
         $this->seedBaseData();

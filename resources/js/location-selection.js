@@ -123,7 +123,7 @@ function setupLocationSelection(root) {
                     ? 'La mercancía permanecerá en sus huecos. Las ubicaciones desactivadas dejarán de estar disponibles para nuevas operaciones. ¿Deseas continuar?'
                     : '¿Deseas continuar con la selección revisada?';
             const conflicts = dialog.querySelector('[data-review-conflicts]');
-            const blocked = action === 'retire' ? Object.entries(impact.blockers) : [];
+            const blocked = Object.entries(impact.blockers);
             conflicts.textContent = blocked.map(([label, count]) => label + ': ' + format.format(count)).join(' · ');
             conflicts.hidden = blocked.length === 0;
             confirmButton.hidden = blocked.length > 0;

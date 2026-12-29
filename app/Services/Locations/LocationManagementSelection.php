@@ -92,6 +92,13 @@ final class LocationManagementSelection
 
             $groups = $locations->groupBy('warehouse_id');
             $impact = $this->retirement->impact($locations);
+            $active = $action === 'activate';
+            $changing = $locations->filter(fn (Location $location): bool => $location->active !== $active);
+            if ($action !== 'retire') {
+                $guarded = DB::table('pilot_location_write_guards')->whereIn('location_id', $changing->modelKeys())
+                    ->orderBy('location_id')->lockForUpdate()->pluck('location_id');
+                $impact['blockers'] = $guarded->isEmpty() ? [] : ['Ubicaciones protegidas por un piloto' => $guarded->count()];
+            }
             $versions = $groups->keys()->mapWithKeys(fn (int $id) => [
                 $id => array_map(
                     fn (string $scenario) => WarehousePlanRevision::query()->where('warehouse_id', $id)->where('scenario', $scenario)
@@ -100,7 +107,7 @@ final class LocationManagementSelection
                 ),
             ])->all();
             $digest = hash('sha256', json_encode([
-                $actor->id, $action, $locations->map->getAttributes()->all(), $impact['fingerprint'], $versions,
+                $actor->id, $action, $locations->map->getAttributes()->all(), $impact['fingerprint'], $impact['blockers'], $versions,
             ], JSON_THROW_ON_ERROR));
 
             if ($token === null) {
@@ -126,8 +133,8 @@ final class LocationManagementSelection
                 return ['message' => sprintf('Se retiraron %d ubicaciones y se trasladaron %d partidas a SIN UBICAR.', $impact['locations'], $impact['batches'])];
             }
 
-            $active = $action === 'activate';
-            $changed = Location::query()->whereIntegerInRaw('id', $locations->modelKeys())->where('active', ! $active)
+            abort_if($impact['blockers'] !== [], 422, 'Desmarca las ubicaciones protegidas por el piloto y repite la revisión.');
+            $changed = Location::query()->whereIntegerInRaw('id', $changing->modelKeys())->where('active', ! $active)
                 ->update(['active' => $active]);
 
             return ['message' => sprintf('Ubicaciones %s: %d.', $active ? 'activadas' : 'desactivadas', $changed)];
