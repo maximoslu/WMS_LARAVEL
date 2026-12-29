@@ -21,6 +21,14 @@ final class ExecutiveOperations
         'missing_cutoff' => 'Sin hora de corte',
     ];
 
+    public const TASK_QUEUE_STATES = [
+        OperationalTask::PENDING => 'Sin asignar',
+        'assigned' => 'Asignadas',
+        OperationalTask::IN_PROGRESS => 'En curso',
+        OperationalTask::PAUSED => 'Pausadas',
+        OperationalTask::INCIDENT => 'Con incidencia',
+    ];
+
     public function report(ExecutiveScope $scope): array
     {
         $ledger = $this->movements($scope);
@@ -72,6 +80,48 @@ final class ExecutiveOperations
                 ->where('t.status', OperationalTask::CLOSED),
             't.closed_at',
         );
+    }
+
+    public function openTasks(ExecutiveScope $scope): Builder
+    {
+        $tasks = $scope->operation(DB::table('operational_tasks as t'), 't.client_id', 't.warehouse_id')
+            ->join('clients as c', 'c.id', '=', 't.client_id')
+            ->join('warehouses as w', 'w.id', '=', 't.warehouse_id')
+            ->where('c.active', true)->where('w.active', true)
+            ->where(fn (Builder $compatible) => $compatible->whereNull('w.client_id')->orWhereColumn('w.client_id', 't.client_id'))
+            ->whereIn('t.status', [OperationalTask::PENDING, OperationalTask::IN_PROGRESS, OperationalTask::PAUSED, OperationalTask::INCIDENT])
+            ->select(['t.id', 't.kind', 't.created_at', 't.client_id', 't.warehouse_id', 'c.name as client_name', 'w.name as warehouse_name'])
+            ->selectRaw("CASE WHEN t.status = ? AND t.assignee_id IS NOT NULL THEN 'assigned' ELSE t.status END as queue_state",
+                [OperationalTask::PENDING]);
+
+        return DB::query()->fromSub($tasks, 'q');
+    }
+
+    public function taskQueue(ExecutiveScope $scope): array
+    {
+        $at = CarbonImmutable::now(ExecutiveScope::TIMEZONE);
+        $rows = $this->openTasks($scope)->select(['client_id', 'warehouse_id', 'client_name', 'warehouse_name', 'queue_state'])
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('client_id', 'warehouse_id', 'client_name', 'warehouse_name', 'queue_state')
+            ->orderBy('client_name')->orderBy('warehouse_name')->orderBy('client_id')->orderBy('warehouse_id')->get();
+        $empty = array_fill_keys(array_keys(self::TASK_QUEUE_STATES), 0);
+        $counts = $empty;
+        $sites = [];
+
+        foreach ($rows as $row) {
+            $key = $row->client_id.':'.$row->warehouse_id;
+            $sites[$key] ??= [
+                'client_id' => (int) $row->client_id, 'warehouse_id' => (int) $row->warehouse_id,
+                'client_name' => $row->client_name, 'warehouse_name' => $row->warehouse_name, 'counts' => $empty, 'total' => 0,
+            ];
+
+            $count = (int) $row->total;
+            $sites[$key]['counts'][$row->queue_state] = $count;
+            $sites[$key]['total'] += $count;
+            $counts[$row->queue_state] += $count;
+        }
+
+        return ['at' => $at, 'states' => self::TASK_QUEUE_STATES, 'counts' => $counts, 'total' => array_sum($counts), 'sites' => array_values($sites)];
     }
 
     public function shipmentOutcomes(ExecutiveScope $scope): Builder
