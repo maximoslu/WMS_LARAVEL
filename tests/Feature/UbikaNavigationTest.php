@@ -22,11 +22,11 @@ class UbikaNavigationTest extends TestCase
         $client = Client::factory()->create();
         $expected = [
             'stock' => 10, 'stock-inventory' => 10, 'bookings' => 10, 'solicitudes' => 10,
-            'stock-relocations' => 20, 'items' => 20, 'locations' => 20,
+            'stock-relocations' => 20, 'items' => 20,
             'bookings-calendar' => 20, 'merchandise-request-forecast' => 20,
             'entradas' => 20, 'labels' => 20, 'salidas' => 20, 'operaciones-diarias' => 20,
             'dispatch-manifests' => 20, 'deca' => 20, 'deca-quick' => 20, 'trazabilidad' => 20,
-            'almacenes' => 20, 'proveedores' => 20,
+            'proveedores' => 20,
             'clientes' => 30, 'albaranes-gestion' => 30, 'usuarios' => 30,
             'access-requests' => 30, 'auditoria' => 30,
             'stock-adjustments' => 40, 'backups' => 40,
@@ -36,6 +36,9 @@ class UbikaNavigationTest extends TestCase
             $modules = collect(WmsNavigation::allVisibleModulesForUser($user))->keyBy('key');
             foreach ($expected as $key => $minimum) {
                 $this->assertSame($role->level >= $minimum, $modules->has($key), $role->slug.' / '.$key);
+            }
+            foreach (['locations', 'almacenes'] as $key) {
+                $this->assertSame($role->slug === Role::SUPERADMIN, $modules->has($key), $role->slug.' / '.$key);
             }
             $this->assertSame($role->level === 10, $modules->has('mis-albaranes'));
             foreach ($modules as $module) {

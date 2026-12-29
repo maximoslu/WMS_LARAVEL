@@ -266,7 +266,7 @@ class RoleAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Stock actual')
             ->assertSee('Articulos')
-            ->assertSee('Ubicaciones')
+            ->assertDontSee('href="'.route('locations.index').'"', false)
             ->assertDontSee('Palets');
     }
 
@@ -365,7 +365,7 @@ class RoleAccessTest extends TestCase
             ->assertOk();
     }
 
-    public function test_administracion_sigue_pudiendo_gestionar_datos_maestros(): void
+    public function test_administracion_gestiona_articulos_y_proveedores_con_estructuras_reservadas_a_superadmin(): void
     {
         $user = $this->makeUserWithRole(Role::ADMINISTRACION);
 
@@ -375,7 +375,7 @@ class RoleAccessTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('locations.create'))
-            ->assertOk();
+            ->assertForbidden();
 
         $this->actingAs($user)
             ->get(route('suppliers.create'))

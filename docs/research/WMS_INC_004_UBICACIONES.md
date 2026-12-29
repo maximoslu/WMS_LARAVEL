@@ -24,3 +24,11 @@ Integradas ramas de catálogo, diseño y operativa en codex/inc-004-ubicaciones.
 Lista la retirada conservando partidas y reservas, la generación y retirada atómicas del diseñador, operaciones masivas con filtros y acceso exclusivo de superadministración. SIN UBICAR deriva de la nave y de las partidas OM-020.2. Los registros históricos sin nave atribuible siguen siendo legibles. Las tareas que necesitan una posición física muestran la revisión pendiente.
 
 DEC-001. Cotejar candidata y main. DEC-002. Continuar con la suite MySQL privada, carrera InnoDB, comprobación visual en 18102, revisión de permisos y publicación por avance directo solo si procede.
+
+## Cierre de permisos y regresión · 29/12/2026 20:56:20 +01:00 Madrid
+
+Chromium acreditó la candidata 4fff90f7 en 18102, también a 390 px. Node 66/66, Vite 104, Pint y reversión del árbol conformes. Las protecciones del piloto aparecen antes de aplicar cambios de estado.
+
+La primera suite MySQL ejecutó 1.563 casos. Tres expectativas antiguas de permisos se adecuaron al mandato de Superadministración. Un arranque prematuro del foco reinició el esquema de ensayo al final de esa pasada y dejó 15 errores de infraestructura en dos clases. Se conserva el log y se repiten esas clases de forma serializada. El resultado previo no se considera suite aprobada.
+
+DEC-001. Cotejar GitHub, Forge y 18102. DEC-002. Completar la suite Laravel SQLite y el foco final MySQL, incluidas las clases afectadas, y acreditar la carrera InnoDB antes de main.
