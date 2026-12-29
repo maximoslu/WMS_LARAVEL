@@ -8,6 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\StockPallet;
+use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\LocationIntegrityService;
@@ -39,14 +40,25 @@ class StockRelocationController extends Controller
             'item_id' => $request->integer('item_id') > 0 ? $request->integer('item_id') : null,
             'stock_pallet_id' => $request->integer('stock_pallet_id') > 0 ? $request->integer('stock_pallet_id') : null,
             'destination_location_id' => $request->integer('destination_location_id') > 0 ? $request->integer('destination_location_id') : null,
+            'location_state' => $request->query('location_state') === 'unlocated' ? 'unlocated' : '',
+            'origin_warehouse_id' => $request->integer('origin_warehouse_id') > 0 ? $request->integer('origin_warehouse_id') : null,
         ];
 
         return view('stock.relocate', [
             'clients' => $this->clientsWithStock(),
             'items' => $filters['client_id'] !== null ? $this->itemsWithStock($filters['client_id']) : collect(),
             'stockPallets' => $filters['client_id'] !== null && $filters['item_id'] !== null
-                ? $this->relocatableStock($filters['client_id'], $filters['item_id'])->get()
+                ? $this->relocatableStock($filters['client_id'], $filters['item_id'])
+                    ->when($filters['location_state'] === 'unlocated', fn (Builder $stock) => $stock->pendingPlacement())
+                    ->when($filters['origin_warehouse_id'], fn (Builder $stock, int $warehouseId) => $stock->inWarehouse($warehouseId))
+                    ->get()
                 : collect(),
+            'originWarehouses' => $filters['client_id'] === null ? collect() : Warehouse::query()
+                ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $filters['client_id']))
+                ->where(fn (Builder $query) => $query
+                    ->whereHas('locations.stockPallets', fn (Builder $stock) => $stock->where('client_id', $filters['client_id']))
+                    ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $filters['client_id'])))
+                ->orderBy('name')->get(['id', 'name', 'code']),
             'locations' => $filters['client_id'] !== null ? $this->destinationLocations($filters['client_id']) : collect(),
             'filters' => $filters,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
@@ -130,7 +142,7 @@ class StockRelocationController extends Controller
                 'item_id' => $request->itemId(),
                 'stock_pallet_id' => $stockPallet?->id,
                 'destination_location_id' => $destination?->id,
-            ])
+            ] + $request->safe()->only(['location_state', 'origin_warehouse_id']))
             ->with('status', 'Stock reubicado correctamente. Solo se ha cambiado la ubicacion fisica.');
     }
 
@@ -262,7 +274,7 @@ class StockRelocationController extends Controller
             ->route('stock.relocations.create', [
                 'client_id' => $request->clientId(),
                 'item_id' => $request->itemId(),
-            ])
+            ] + $request->safe()->only(['location_state', 'origin_warehouse_id']))
             ->with(
                 'status',
                 $palletsMoved > 0

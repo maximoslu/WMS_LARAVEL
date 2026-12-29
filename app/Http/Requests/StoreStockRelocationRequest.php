@@ -58,6 +58,8 @@ class StoreStockRelocationRequest extends FormRequest
             'client_id' => ['required', 'integer', 'exists:clients,id'],
             'item_id' => ['required', 'integer', 'exists:items,id'],
             'stock_pallet_id' => ['required', 'integer', 'exists:stock_pallets,id'],
+            'location_state' => ['nullable', 'in:unlocated'],
+            'origin_warehouse_id' => ['nullable', 'integer', 'min:1'],
             'relocation_mode' => ['required', 'in:'.implode(',', [self::MODE_SPLIT, self::MODE_WHOLE])],
             'destination_location_id' => ['exclude_unless:relocation_mode,'.self::MODE_WHOLE, 'required', 'integer', 'exists:locations,id'],
             'allocations' => ['exclude_unless:relocation_mode,'.self::MODE_SPLIT, 'required', 'array', 'min:1', 'max:'.self::MAX_DESTINATIONS],

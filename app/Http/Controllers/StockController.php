@@ -8,6 +8,7 @@ use App\Models\InventoryMovement;
 use App\Models\Location;
 use App\Models\Role;
 use App\Models\StockPallet;
+use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\LocationIntegrityService;
@@ -16,6 +17,7 @@ use App\Services\Stock\StockExportService;
 use App\Support\OperationalTable;
 use App\Support\Stock\StockOverviewBuilder;
 use App\Support\WmsNavigation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +57,7 @@ class StockController extends Controller
             'location',
             'location_id',
             'location_state',
+            'warehouse_id',
             'sort',
         ]);
         if ($request->query('export') === 'csv') {
@@ -96,6 +99,14 @@ class StockController extends Controller
             'clients' => $canFilterClients
                 ? Client::query()->orderBy('name')->get()
                 : collect(),
+            'warehouses' => $isClient ? collect() : Warehouse::query()
+                ->when($exportClientId, fn (Builder $query, int $clientId) => $query->where(fn (Builder $scope) => $scope
+                    ->where('client_id', $clientId)
+                    ->orWhere(fn (Builder $shared) => $shared->whereNull('client_id')
+                        ->where(fn (Builder $stockScope) => $stockScope
+                            ->whereHas('locations.stockPallets', fn (Builder $stock) => $stock->where('client_id', $clientId))
+                            ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $clientId))))))
+                ->orderBy('name')->get(['id', 'name', 'code']),
             'isClient' => $isClient,
             'availabilityFilters' => StockOverviewBuilder::CLIENT_AVAILABILITY_FILTERS,
             'canFilterClients' => $canFilterClients,
@@ -145,11 +156,12 @@ class StockController extends Controller
     {
         abort_unless($request->user()?->canAccessRole(Role::ALMACEN), 403);
 
-        $stockPallet->loadMissing(['client', 'item', 'location.warehouse']);
+        $stockPallet->loadMissing(['client', 'item', 'location.warehouse', 'unlocatedWarehouse']);
 
         return view('stock.edit', [
             'stockPallet' => $stockPallet,
-            'locations' => $this->locations->canonicalActiveLocationsForStock($stockPallet),
+            'locations' => $this->locations->canonicalActiveLocationsForStock($stockPallet)
+                ->when($stockPallet->unlocated_warehouse_id, fn ($locations, int $warehouseId) => $locations->where('warehouse_id', $warehouseId)),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -170,6 +182,9 @@ class StockController extends Controller
             DB::table('stock_pallets')->where('id', $stockPallet->id)->update([
                 'location_id' => $location?->id,
                 'location_text' => $location?->code,
+                'unlocated_warehouse_id' => $location === null
+                    ? ($stockPallet->location?->warehouse_id ?? $stockPallet->unlocated_warehouse_id)
+                    : null,
                 'updated_at' => now(),
             ]);
 

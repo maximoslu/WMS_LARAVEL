@@ -162,6 +162,7 @@
                                     <option value="all" @selected($filters['location_state'] === 'all')>Todas</option>
                                     <option value="with_location" @selected($filters['location_state'] === 'with_location')>Con ubicación</option>
                                     <option value="without_location" @selected($filters['location_state'] === 'without_location')>Sin ubicación</option>
+                                    <option value="unlocated" @selected($filters['location_state'] === 'unlocated')>SIN UBICAR</option>
                                 </select>
                             </label>
 
