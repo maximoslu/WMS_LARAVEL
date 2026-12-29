@@ -12,8 +12,10 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
 use App\Services\Locations\LocationPurgeService;
+use App\Services\Locations\LocationRetirement;
 use App\Services\WarehouseVisual\DesignerCodes;
 use App\Services\WarehouseVisual\DesignerGeometry;
+use App\Services\WarehouseVisual\WarehouseDesigner;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -73,10 +75,112 @@ final class WarehouseDesignerTest extends TestCase
         $document['links'] = array_values(array_filter($document['links'], fn ($link) => ! str_starts_with($link['key'], 'r1:')));
         $this->postJson($this->route('save', $site), ['version' => 3, 'document' => $document])->assertCreated();
         $remove = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
-            ->assertJsonCount(15, 'detached')->assertJsonPath('conflicts.0.location_id', $existing->id)->json();
+            ->assertJsonCount(15, 'detached')->assertJsonCount(0, 'conflicts')->assertJsonPath('retirement.occupied', 1)->json();
         $this->postJson($this->route('publish', $site), ['version' => 4, 'token' => $remove['token'], 'confirmed' => true])->assertUnprocessable();
         $this->assertDatabaseCount('locations', 45);
         $this->assertSame($before, $this->stockState());
+        $this->postJson($this->route('publish', $site), ['version' => 4, 'token' => $remove['token'], 'confirmed' => true, 'confirm_stock' => true])
+            ->assertOk()->assertJsonPath('retired', 15)->assertJsonPath('created', 0);
+        $this->assertSame(30, $site->locations()->count());
+        $this->assertTrue($existing->fresh()->retired());
+        $batch = StockPallet::query()->sole();
+        $this->assertSame($site->id, $batch->unlocated_warehouse_id);
+        $this->assertSame(80, $batch->quantity_units);
+        $this->assertNull($batch->location_id);
+        $this->getJson(route('warehouse-visual.map', $site->id))->assertOk()->assertJsonCount(47, 'geometry.features');
+    }
+
+    public function test_confirmation_creates_a_floor_aisle_atomically_and_an_identical_retry_is_idempotent(): void
+    {
+        [$manager, $site] = $this->fixture();
+        $legacy = Location::factory()->for($site)->create(['code' => 'CALLE-HISTORICA']);
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $document['objects'] = [$this->object('c10', 'floor-aisle', 'Calle 10', 1000, 1000, 1800, 12000, 0) + ['number' => 10]];
+        $this->actingAs($manager);
+        $preview = $this->postJson($this->route('preview', $site), ['version' => 0, 'document' => $document])
+            ->assertOk()->assertJsonCount(1, 'new')->assertJsonPath('new.0.code', 'N23C10')->json();
+        $payload = ['version' => 0, 'document' => $document, 'token' => $preview['token']];
+        $this->postJson($this->route('publish', $site), $payload + ['confirmed' => false])->assertUnprocessable();
+        $this->assertDatabaseCount('warehouse_plan_revisions', 0);
+        $this->assertSame($legacy->id, $site->locations()->sole()->id);
+
+        $published = $this->postJson($this->route('publish', $site), $payload + ['confirmed' => true])
+            ->assertOk()->assertJsonPath('created', 1)->assertJsonPath('version', 1)->json();
+        $this->postJson($this->route('publish', $site), $payload + ['confirmed' => true])->assertOk()->assertExactJson($published);
+        $created = $site->locations()->where('code', 'N23C10')->sole();
+        $this->assertSame($created->id, $published['document']['links'][0]['location_id']);
+        $this->assertDatabaseCount('warehouse_plan_revisions', 2);
+        $this->assertDatabaseCount('locations', 2);
+
+        $moved = $published['document'];
+        $moved['objects'][0]['y'] = 3000;
+        $moved['objects'][0]['number'] = 11;
+        $moved['links'] = [];
+        $preview = $this->postJson($this->route('preview', $site), ['version' => 1, 'document' => $moved])
+            ->assertOk()->assertJsonCount(1, 'modified')->assertJsonPath('catalog_changes.0.after.code', 'N23C11')
+            ->assertJsonCount(0, 'new')->assertJsonCount(0, 'detached')->json();
+        $this->postJson($this->route('publish', $site), ['version' => 1, 'document' => $moved, 'token' => $preview['token'],
+            'confirmed' => true, 'catalog_confirmed' => true])->assertOk()->assertJsonPath('updated', 1);
+        $this->assertSame($created->id, $site->locations()->where('code', 'N23C11')->sole()->id);
+        $this->assertSame('CALLE-HISTORICA', $legacy->fresh()->code);
+    }
+
+    public function test_removing_an_aisle_retires_its_racks_and_preserves_a_rack_in_another_aisle(): void
+    {
+        [$manager, $site] = $this->fixture();
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $first = $document['objects'][0];
+        $document['objects'] = [array_replace($first, ['type' => 'rack-aisle', 'aisle' => '01']),
+            $document['objects'][15], array_replace($document['objects'][16], ['aisle' => '02'])];
+        $this->actingAs($manager);
+        $request = ['version' => 0, 'document' => $document];
+        $preview = $this->postJson($this->route('preview', $site), $request)->assertOk()->assertJsonCount(30, 'new')->json();
+        $result = $this->postJson($this->route('publish', $site), $request + ['token' => $preview['token'], 'confirmed' => true])
+            ->assertOk()->assertJsonPath('created', 30)->json();
+        $keep = $site->locations()->where('aisle', '02')->pluck('id')->sort()->values()->all();
+
+        $request = ['version' => 1, 'document' => $result['document']];
+        array_shift($request['document']['objects']);
+        $preview = $this->postJson($this->route('preview', $site), $request)->assertOk()
+            ->assertJsonCount(15, 'detached')->assertJsonCount(0, 'new')->assertJsonCount(1, 'document.objects')->json();
+        $this->postJson($this->route('publish', $site), $request + ['token' => $preview['token'], 'confirmed' => true])
+            ->assertOk()->assertJsonPath('retired', 15);
+        $this->assertSame($keep, $site->locations()->pluck('id')->sort()->values()->all());
+    }
+
+    public function test_catalog_retirement_preserves_sparse_racks_and_rebuilding_a_slot_assigns_a_new_identity(): void
+    {
+        [$manager, $site] = $this->fixture();
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $document['objects'] = [$document['objects'][15]];
+        $this->actingAs($manager);
+        $preview = $this->postJson($this->route('preview', $site), ['version' => 0, 'document' => $document])->assertOk()->json();
+        $this->postJson($this->route('publish', $site), ['version' => 0, 'document' => $document, 'token' => $preview['token'],
+            'confirmed' => true])->assertOk()->assertJsonPath('created', 15);
+        $old = $site->locations()->where('code', 'N23E1R1H1')->sole();
+
+        DB::transaction(function () use ($manager, $site, $old): void {
+            $locked = Warehouse::query()->lockForUpdate()->findOrFail($site->id);
+            $removed = $locked->locations()->whereKey($old->id)->lockForUpdate()->get();
+            app(LocationRetirement::class)->retire($manager, $removed, false);
+            app(WarehouseDesigner::class)->removeCatalogLocations($manager, $locked, [$old->id]);
+        });
+        $this->assertTrue($old->fresh()->retired());
+        $this->getJson(route('warehouse-visual.map', $site->id))->assertOk()->assertJsonCount(15, 'geometry.features');
+        $state = $this->getJson($this->route('state', $site))->assertOk()
+            ->assertJsonPath('document.excluded_slots.0', 'r1:1:1:1')->assertJsonCount(14, 'document.links')->json();
+        $data = ['document' => $state['document'], 'version' => $state['version']];
+        $this->postJson($this->route('preview', $site), $data)->assertOk()
+            ->assertJsonPath('already_published', true)->assertJsonCount(0, 'new')->assertJsonCount(0, 'conflicts');
+        $data['document']['excluded_slots'] = [];
+        $preview = $this->postJson($this->route('preview', $site), $data)->assertOk()->assertJsonCount(1, 'new')
+            ->assertJsonPath('new.0.code', $old->code)->json();
+        $this->postJson($this->route('publish', $site), $data + ['token' => $preview['token'], 'confirmed' => true])
+            ->assertOk()->assertJsonPath('created', 1);
+        $this->assertNotSame($old->id, $site->locations()->where('code', $old->code)->sole()->id);
     }
 
     public function test_roles_draft_visibility_and_private_asset_scope_are_enforced(): void
@@ -103,7 +207,11 @@ final class WarehouseDesignerTest extends TestCase
         ])->assertUnprocessable();
 
         $other = Warehouse::factory()->create();
-        $this->getJson($this->route('state', $other))->assertNotFound();
+        $this->get(route('warehouse-designer.asset', [$other->id, $asset]))->assertNotFound();
+        $office = $this->user(Role::ADMINISTRACION);
+        $this->grant($office, $site);
+        $this->actingAs($office)->getJson($this->route('state', $site))->assertForbidden();
+        $this->postJson($this->route('preview', $site), ['document' => $document])->assertForbidden();
         $lead = $this->user(Role::ALMACEN);
         $this->grant($lead, $site);
         $this->actingAs($lead)->getJson(route('warehouse-visual.map', $site->id))->assertOk()->assertJsonPath('geometry', null);
@@ -218,8 +326,7 @@ final class WarehouseDesignerTest extends TestCase
         $this->withoutVite()->seed(RoleSeeder::class);
         $client = Client::factory()->create();
         $site = Warehouse::factory()->for($client)->create(['code' => 'N23', 'name' => 'Nave 23 ficticia']);
-        $admin = $this->user(Role::ADMINISTRACION);
-        $this->grant($admin, $site);
+        $admin = $this->user(Role::SUPERADMIN);
 
         return [$admin, $site];
     }

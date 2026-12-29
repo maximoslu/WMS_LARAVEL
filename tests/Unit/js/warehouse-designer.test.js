@@ -93,3 +93,17 @@ test('la separación uniforme mide el hueco entre bordes y la calibración conse
         { x: -100, y: -100, width: 1800, depth: 600 });
     assert.throws(() => applyScale({}, { x: 1, y: 1 }, { x: 1, y: 1 }, 500), /distintos/);
 });
+
+test('un hueco retirado no vuelve a aparecer en el rack hasta que se restaura', () => {
+    const rack = makeObject('rack', 'R1', 3000, 4000, model, 'r1');
+    numberElements([rack]);
+    const document = { width: 15000, depth: 60000, height: 7000, models: [model], objects: [rack],
+        pattern: 'MAXIMO', links: [{ key: 'r1:2:1:1', location_id: 7 }],
+        excluded_slots: ['r1:1:1:1'] };
+    const plan = previewGeometry(document, 'N23');
+    assert.equal(plan.features.filter((f) => f.type === 'slot').length, 14);
+    assert.ok(!plan.features.some((f) => f.key === 'r1:1:1:1'));
+    assert.equal(plan.features.find((f) => f.key === 'r1:2:1:1').location_id, 7);
+    document.excluded_slots = [];
+    assert.equal(previewGeometry(document, 'N23').features.find((f) => f.key === 'r1:1:1:1').code, 'N23E1R1H1');
+});

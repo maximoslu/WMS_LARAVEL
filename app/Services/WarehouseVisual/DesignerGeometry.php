@@ -2,6 +2,7 @@
 
 namespace App\Services\WarehouseVisual;
 
+use App\Services\Locations\LocationRetirement;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -76,6 +77,8 @@ final class DesignerGeometry
             'links.*' => 'required|array:key,location_id',
             'links.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
             'links.*.location_id' => 'required|integer|distinct|min:1',
+            'excluded_slots' => 'sometimes|array|list|max:2500',
+            'excluded_slots.*' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+:\d+:\d+:\d+\z/D', 'max:85'],
             'overrides' => 'sometimes|array|list|max:2500',
             'overrides.*' => 'required|array:key,code,name',
             'overrides.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
@@ -118,6 +121,7 @@ final class DesignerGeometry
             $this->fail('prefix', 'Indica el código MAXIMO de la nave, por ejemplo N23.');
         }
         $overrides = array_column($spec['overrides'] ?? [], null, 'key');
+        $excluded = array_fill_keys($spec['excluded_slots'] ?? [], true);
         $features = [];
         foreach ($spec['objects'] as $object) {
             $type = $object['type'];
@@ -143,7 +147,7 @@ final class DesignerGeometry
                 if ($model === null || array_sum($model['levels']) > $box['height']) {
                     $this->fail('objects', 'El rack '.$object['label'].' requiere modelo válido y altura suficiente.');
                 }
-                $this->rack($features, $spec, $warehouseCode, $object, $box, $model, $turn, $elementCode, $overrides);
+                $this->rack($features, $spec, $warehouseCode, $object, $box, $model, $turn, $elementCode, $overrides, $excluded);
             }
             if (count($features) > 2500) {
                 $this->fail('objects', 'El plano supera los 2.500 elementos y posiciones.');
@@ -156,6 +160,9 @@ final class DesignerGeometry
         foreach ($features as $i => $f) {
             $v = array_intersect_key($f, array_flip(['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height']));
             if ($v['type'] === 'slot') {
+                if (str_replace('-', ' ', $f['code']) === LocationRetirement::DESTINATION) {
+                    $this->fail('objects', 'SIN UBICAR está reservado a la ubicación virtual de cada nave.');
+                }
                 $v['location_id'] = $i + 1;
                 $slots[] = $i + 1;
                 if (in_array($f['element'], self::FLOOR_STORAGE, true)) {
@@ -174,7 +181,7 @@ final class DesignerGeometry
             'source' => 'Diseñador de nave', 'features' => $features];
     }
 
-    private function rack(array &$features, array $spec, string $warehouseCode, array $object, array $box, array $model, int $turn, ?string $elementCode, array $edits): void
+    private function rack(array &$features, array $spec, string $warehouseCode, array $object, array $box, array $model, int $turn, ?string $elementCode, array $edits, array $excluded): void
     {
         $bays = (int) $model['bays'];
         $positions = (int) $model['positions'];
@@ -193,6 +200,9 @@ final class DesignerGeometry
                 for ($depth = 0; $depth < $positions; $depth++) {
                     $startY = intdiv($box['depth'] * $depth, $positions);
                     $key = $object['id'].':'.($bay + 1).':'.($level + 1).':'.($depth + 1);
+                    if (isset($excluded[$key])) {
+                        continue;
+                    }
                     $number = sprintf('%02d', $bay + 1).($positions > 1 ? sprintf('-%02d', $depth + 1) : '');
                     $standardCode = $elementCode ? $elementCode.'R'.($bay + 1).'H'.($level + 1).($positions > 1 ? 'D'.($depth + 1) : '') : null;
                     $slot = $this->slot($spec, $warehouseCode, $object, $key, sprintf('%02d', $level + 1), $number, $standardCode, $edits);
@@ -231,8 +241,12 @@ final class DesignerGeometry
             $rack = DesignerCodes::element($object, $spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) ?? $rack;
         }
 
+        $generatedName = $name ?: ($key === $object['id'] ? $object['label'] : $object['label'].' · Altura '.(int) $level.' · Rack '.$position);
+
         return ['key' => $key, 'code' => $customCode ?: $code, 'custom_code' => $customCode,
-            'custom_name' => $name, 'name' => $name ?: ($key === $object['id'] ? $object['label'] : $object['label'].' · Altura '.(int) $level.' · Rack '.$position),
+            'generated_code' => $customCode ?: $code, 'generated_name' => $generatedName,
+            'custom_name' => $name, 'name' => $generatedName,
+            'zone' => $object['type'] === 'floor' ? ($customCode ?: $code) : null,
             'aisle' => $aisle, 'rack' => $rack, 'level' => $level, 'position' => $position];
     }
 

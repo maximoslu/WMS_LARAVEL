@@ -48,8 +48,8 @@
                 </div>
                 <div class="wd-heading-actions">
                     <a href="{{ route('warehouses.edit', $warehouse->id) }}" class="wd-button">Ficha de nave</a>
-                    <button id="wd-save" type="button" class="wd-button">Guardar borrador</button>
-                    <button id="wd-review" type="button" class="wd-primary">Revisar publicación</button>
+                    <button id="wd-save" type="button" class="wd-button">Guardar borrador para reinicio</button>
+                    <button id="wd-review" type="button" class="wd-primary">Revisar y aplicar</button>
                     @if (\App\Services\WarehouseVisual\WarehouseLocationReset::allows(auth()->user()))
                         <button id="wd-reset" type="button" class="wd-button wd-remove"
                                 data-preview="{{ route('warehouse-designer.reset-preview', $warehouse->id) }}"
@@ -210,6 +210,7 @@
                     <div id="wd-front" hidden>
                         <h3>Frontal del rack</h3>
                         <div id="wd-front-grid" class="wd-front-grid"></div>
+                        <button type="button" id="wd-restore-slots" class="wd-button wd-wide" hidden>Volver a generar huecos retirados</button>
                     </div>
                     <div id="wd-slot" hidden>
                         <h3>Ubicación</h3><div id="wd-slot-caption"></div>
