@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Support\GoodsReceipts\DocumentDisplayNamer;
 use Generator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -93,8 +94,8 @@ final class GoodsReceiptDocumentArchive
         }
     }
 
-    /** @return Generator<int, array{0: array, 1: string}> */
-    private function documents(Client $client, User $actor, array $ids): Generator
+    /** @return Collection<int, GoodsReceipt> */
+    public function visibleReceipts(Client $client, User $actor, array $ids): Collection
     {
         abort_unless(self::allows($actor, $client->id), 403);
 
@@ -117,6 +118,13 @@ final class GoodsReceiptDocumentArchive
             }
         }
 
+        return $receipts;
+    }
+
+    /** @return Generator<int, array{0: array, 1: string}> */
+    private function documents(Client $client, User $actor, array $ids): Generator
+    {
+        $receipts = $this->visibleReceipts($client, $actor, $ids);
         $remaining = self::MAX_BYTES;
         foreach ($ids as $id) {
             $receipt = $receipts->get($id);

@@ -135,7 +135,8 @@ final class DeliveryNoteArchiveTest extends TestCase
 
         $this->post($this->route('download'), ['token' => $selection['token']])
             ->assertRedirect($this->route('review'))->assertSessionHasErrors('receipts');
-        $this->get($this->route('review'))->assertOk()->assertSee('fuera de tu ámbito autorizado');
+        $this->get($this->route('review'))->assertRedirect(route('delivery-notes.management.index'))->assertSessionHasErrors('receipts');
+        $this->post($this->route('download'), ['token' => $selection['token']])->assertConflict();
         $this->assertDatabaseMissing('audit_logs', ['event' => 'goods_receipt_documents_archive_prepared']);
     }
 

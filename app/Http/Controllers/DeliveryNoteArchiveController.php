@@ -41,7 +41,7 @@ final class DeliveryNoteArchiveController extends Controller
         return redirect()->route('delivery-notes.archive.review');
     }
 
-    public function review(Request $request): Response|RedirectResponse
+    public function review(Request $request, GoodsReceiptDocumentArchive $archive): Response|RedirectResponse
     {
         $selection = $this->current($request);
         if ($selection === null) {
@@ -49,8 +49,17 @@ final class DeliveryNoteArchiveController extends Controller
                 ->withErrors(['receipts' => 'La selección ya no está disponible. Vuelve a elegir los albaranes.']);
         }
 
+        $client = Client::query()->findOrFail($selection['client']);
+        try {
+            $archive->visibleReceipts($client, $request->user(), array_keys($selection['documents']));
+        } catch (ValidationException $exception) {
+            $request->session()->forget(self::SESSION_KEY);
+
+            return redirect()->route('delivery-notes.management.index')->withErrors($exception->errors());
+        }
+
         return response()->view('delivery-notes.management.archive', [
-            'client' => Client::query()->findOrFail($selection['client']),
+            'client' => $client,
             'selection' => $selection,
             'bytes' => array_sum(array_column($selection['documents'], 'bytes')),
         ])->header('Cache-Control', 'private, no-store');
