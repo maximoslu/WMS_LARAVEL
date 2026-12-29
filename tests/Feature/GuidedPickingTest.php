@@ -199,7 +199,8 @@ class GuidedPickingTest extends TestCase
             }
             $request = $payload($input + ['action' => 'confirm_step', 'observations' => $observations]);
             if ($index === 0) {
-                $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.picking.fast_label', true);
+                $this->getJson(route('pda.tasks.show', $task))->assertOk()->assertJsonPath('step.picking.fast_label', true)
+                    ->assertJsonPath('step.locations.0.location', $plan->plan['location'].' · '.$plan->plan['location_label']);
                 $this->postJson($route, array_replace($request, ['observations' => ['quantity_units' => 0, 'shortage' => 'Palé no localizado']]))
                     ->assertUnprocessable();
                 $this->postJson($route, array_replace($request, ['observations' => ['location' => 'OTRA'] + $observations]))

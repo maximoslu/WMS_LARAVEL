@@ -79,8 +79,9 @@ return [
         'steps' => [
             'Abre Pedidos y pulsa Importar pedidos. Descarga la plantilla CSV o Excel.',
             'Completa una fila por artículo y repite la referencia del pedido para agrupar sus líneas. Usa UNIDAD o PALÉ.',
-            'Elige el cliente, carga el fichero y comprueba la previsualización. Usa Corregir fila para resolver incidencias y guarda cada corrección.',
-            'Pulsa Crear borradores y abre el resultado. Revisa cada pedido en el circuito habitual antes de enviarlo.',
+            'Elige el cliente y carga el fichero. Si la cabecera usa otros nombres, asigna cada columna al campo del pedido o exclúyela expresamente.',
+            'Comprueba la previsualización. Usa Corregir fila para resolver incidencias y guarda cada corrección.',
+            'Pulsa Crear borradores y abre el resultado. Comprueba la entrega solicitada, si consta, y elige el nivel de servicio antes de enviar el pedido.',
         ],
         'result' => 'Cada referencia genera un único borrador para el cliente seleccionado. El stock sigue disponible hasta que el circuito ordinario lo comprometa.',
         'errors' => ['Una referencia duplicada ya existe para ese cliente. Comprueba el pedido anterior.', 'Si el archivo contiene fórmulas, sustituye las celdas por valores. Los destinatarios deben existir en el cliente seleccionado.'],
@@ -127,6 +128,7 @@ return [
         'requirements' => ['Cliente y número de albarán, entrada, salida o pedido.'],
         'steps' => [
             'Para una entrada, abre Entradas y filtra por la referencia. Abre la ficha y usa Ver/Descargar cuando se muestre el documento adjunto.',
+            'En Administración, desde Gestión de albaranes, elige un cliente y marca hasta diez entradas para revisar y descargar los adjuntos en un ZIP.',
             'Para una salida, localiza la expedición en Salidas o en Historial de viajes del pedido. Usa Imprimir albarán en la salida o el enlace Albarán del historial.',
             'Compara el número, el cliente, la fecha y las líneas. Si hubo varios viajes, selecciona el albarán de cada salida.',
             'Si debes comunicar el documento a un cliente, comprueba que se trata de la operación y el destinatario correctos antes de compartirlo por el canal autorizado.',

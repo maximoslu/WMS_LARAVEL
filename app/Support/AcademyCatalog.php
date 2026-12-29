@@ -103,6 +103,7 @@ final class AcademyCatalog
             'stock.index' => ['consulta-stock' => 'Cómo interpretar el stock', 'identificar-partidas' => 'Cómo identificar una partida'],
             'stock.relocations.create' => ['reubicaciones' => 'Cómo reubicar mercancía'],
             'stock.inventory.index', 'stock.counts.index' => ['inventarios-almacen' => 'Cómo realizar un inventario'],
+            'delivery-notes.management.index', 'delivery-notes.archive.review' => ['albaranes' => 'Cómo consultar y descargar albaranes'],
             'dispatches.index', 'dispatches.show' => ['carga-expedicion' => 'Cómo cargar y expedir', 'expediciones-parciales' => 'Cómo realizar una expedición parcial'],
             default => [],
         };

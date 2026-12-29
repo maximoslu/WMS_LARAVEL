@@ -12,6 +12,7 @@
         ];
         $visibleDocuments = $documents->getCollection();
         $entryDocuments = $visibleDocuments->where('type', 'entry')->count();
+        $canSelectReceipts = $canArchiveReceipts && $entryDocuments > 0;
         $dispatchDocuments = $visibleDocuments->where('type', 'dispatch')->count();
         $selectedTypeLabel = $typeOptions[$filters['type']] ?? $filters['type'];
         $selectedDispatchStatusLabel = $filters['dispatch_status'] !== ''
@@ -170,12 +171,23 @@
                         <strong>Listado documental</strong>
                         <span>{{ number_format($documents->firstItem() ?? 0, 0, ',', '.') }}-{{ number_format($documents->lastItem() ?? 0, 0, ',', '.') }} de {{ number_format($documents->total(), 0, ',', '.') }}</span>
                     </div>
+
+                    @if ($canSelectReceipts)
+                        <form id="receipt-archive-selection" action="{{ route('delivery-notes.archive.preview') }}" method="POST" class="wms-filter-actions">
+                            @csrf
+                            <input type="hidden" name="client_id" value="{{ $filters['client_id'] }}">
+                            <button type="submit" class="button-secondary compact-button btn-compact">Revisar descarga en ZIP</button>
+                        </form>
+                    @endif
                 </div>
 
                 <div class="wms-table-wrap delivery-notes-table-wrap ops-table-scroll">
                     <table class="wms-data-table delivery-notes-table goods-receipts-table" aria-label="Gestion interna de albaranes">
                     <thead>
                         <tr>
+                            @if ($canSelectReceipts)
+                                <th scope="col">Seleccionar entrada</th>
+                            @endif
                             <th>Tipo</th>
                             <th>Cliente</th>
                             <th>Fecha</th>
@@ -190,6 +202,21 @@
                     <tbody>
                         @foreach ($documents as $document)
                             <tr>
+                                @if ($canSelectReceipts)
+                                    <td>
+                                        @if (isset($document['receipt_id']))
+                                            <input
+                                                type="checkbox"
+                                                class="h-5 w-5"
+                                                form="receipt-archive-selection"
+                                                name="receipt_ids[]"
+                                                value="{{ $document['receipt_id'] }}"
+                                                aria-label="Seleccionar {{ $document['number'] }}"
+                                                @checked(in_array((string) $document['receipt_id'], (array) old('receipt_ids', []), true))
+                                            >
+                                        @endif
+                                    </td>
+                                @endif
                                 <td>
                                     <span class="wms-status-chip wms-status-chip--{{ $document['type'] }} receipt-status-pill receipt-status-pill--{{ $document['type'] }}">
                                         {{ $document['type_label'] }}
