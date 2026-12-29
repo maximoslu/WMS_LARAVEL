@@ -100,14 +100,14 @@ final class TrainingController extends Controller
         $actor = $request->user();
         $space = $this->access->workspace($actor, $workspace, supervisor: true);
         $data = $request->validate([
-            'activity' => ['required', Rule::in($this->curriculum->effectiveModules($space))],
+            'activity' => ['required', Rule::in($this->curriculum->measuredModules($space))],
             'target' => ['required', 'integer', 'min:0', 'max:250'],
         ]);
 
         DB::transaction(function () use ($space, $actor, $data): void {
             $locked = TrainingWorkspace::query()->lockForUpdate()->findOrFail($space->id);
             $this->access->authorize($actor, $locked, supervisor: true, lock: true);
-            abort_unless($locked->recognitions_enabled && in_array($data['activity'], $this->curriculum->effectiveModules($locked), true), 409);
+            abort_unless($locked->recognitions_enabled && in_array($data['activity'], $this->curriculum->measuredModules($locked), true), 409);
             if ((int) $data['target'] === 0) {
                 $locked->goals()->where('activity', $data['activity'])->delete();
 

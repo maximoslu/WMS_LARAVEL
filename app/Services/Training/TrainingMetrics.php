@@ -37,7 +37,7 @@ final class TrainingMetrics
         $weekStart = $now->startOfWeek()->setTimezone(config('app.timezone'));
         $closed = $this->closedTasks($workspace, $supervisor ? null : $actor->id, $weekStart);
         $counts = [];
-        foreach ($this->curriculum->effectiveModules($workspace) as $module) {
+        foreach ($this->curriculum->measuredModules($workspace) as $module) {
             $counts[$module] = ['completed' => 0, 'verified' => 0, 'corrected' => 0];
         }
         foreach ($closed->lazyById(100) as $task) {
@@ -112,7 +112,7 @@ final class TrainingMetrics
 
     private function sources(TrainingWorkspace $workspace): array
     {
-        return array_keys(array_intersect(self::SOURCE_MODULES, $this->curriculum->effectiveModules($workspace)));
+        return array_keys(array_intersect(self::SOURCE_MODULES, $this->curriculum->measuredModules($workspace)));
     }
 
     private function shift(CarbonImmutable $now): array

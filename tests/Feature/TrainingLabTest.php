@@ -249,6 +249,58 @@ class TrainingLabTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_inventory_practice_is_opt_in_and_keeps_each_role_on_its_own_checks(): void
+    {
+        $workspace = $this->workspace('LAB-Recuento', 'units', ['ubicacion']);
+        $manager = $this->person(Role::ADMINISTRACION, $workspace);
+        $worker = $this->person(Role::ALMACEN, $workspace);
+        $holder = $this->person(Role::CLIENTE, $workspace, scoped: false);
+        $office = 'recuento-ciego-administracion';
+        $floor = 'recuento-ciego-almacen';
+        $officeUrl = route('training.lesson', [$workspace, $office]);
+        $floorUrl = route('training.lesson', [$workspace, $floor]);
+        $officeAnswer = route('training.respond', [$workspace, $office]);
+        $floorAnswer = route('training.respond', [$workspace, $floor]);
+
+        $this->actingAs($manager)->get(route('training.index'))->assertOk()->assertDontSeeText('Recuento ciego');
+        $this->get($officeUrl)->assertNotFound();
+        $this->get(route('training.setup', ['workspace' => $workspace->id]))->assertOk()->assertSeeText('Inventario');
+        $modules = ['recepcion', 'ubicacion', 'picking', 'packing', 'expedicion', 'inventario'];
+        $this->post(route('training.setup.store'), ['scope' => $workspace->client_id.':'.$workspace->warehouse_id,
+            'lab_name' => $workspace->lab_name, 'device_label' => $workspace->device_label, 'modules' => $modules, 'recognitions_enabled' => true])
+            ->assertRedirect(route('training.setup', ['workspace' => $workspace->id]));
+        $this->assertSame($modules, $workspace->fresh()->modules);
+        $this->assertArrayNotHasKey('inventario', app(TrainingMetrics::class)->read($manager, $workspace->fresh(), supervisor: true)['counts']);
+        $this->post(route('training.goal', $workspace), ['activity' => 'inventario', 'target' => 1])->assertSessionHasErrors('activity');
+
+        $this->get($officeUrl)->assertOk()->assertSeeText('Paso 1 de 3')->assertSeeText('137 unidades')->assertSeeText('130 unidades');
+        $this->get($floorUrl)->assertNotFound();
+        $this->post($officeAnswer, ['revision' => 0, 'answer' => 'difference'])->assertSessionHas('training_status', 'advance');
+        $this->post($officeAnswer, ['revision' => 1, 'answer' => 'approve'])->assertSessionHas('training_status', 'retry');
+        $this->get($officeUrl)->assertSeeText('Paso 2 de 3')->assertSeeText('El ajuste dejaría una unidad reservada sin existencias');
+        $this->post($officeAnswer, ['revision' => 2, 'answer' => 'hold'])->assertSessionHas('training_status', 'advance');
+        $this->post($officeAnswer, ['revision' => 3, 'answer' => 'reason'])->assertSessionHas('training_status', 'completed');
+        $this->get($officeUrl)->assertSeeText('129 unidades físicas, 120 reservadas y 9 disponibles');
+
+        $this->actingAs($worker)->get($floorUrl)->assertOk()->assertSeeText('129 unidades')->assertSeeText('Paso 1 de 2')
+            ->assertDontSeeText('137 unidades')->assertDontSeeText('130 unidades');
+        $this->get($officeUrl)->assertNotFound();
+        $this->post($officeAnswer, ['revision' => 0, 'answer' => 'difference'])->assertNotFound();
+        $this->post($floorAnswer, ['revision' => 0, 'answer' => 'observed'])->assertSessionHas('training_status', 'advance');
+        $this->post($floorAnswer, ['revision' => 1, 'answer' => 'independent'])->assertSessionHas('training_status', 'completed');
+        $this->post(route('training.restart', [$workspace, $floor]), ['revision' => 2])->assertSessionHas('training_status', 'restarted');
+        $this->post($floorAnswer, ['revision' => 1, 'answer' => 'independent'])->assertSessionHas('training_status', 'unchanged');
+        $this->get($floorUrl)->assertSeeText('Paso 1 de 2');
+        $this->actingAs($holder)->get(route('training.index'))->assertOk()->assertDontSeeText('Recuento ciego');
+        $this->get($floorUrl)->assertNotFound();
+
+        $this->assertDatabaseHas('training_progress', ['user_id' => $manager->id, 'lesson' => $office, 'step' => 3, 'revision' => 4]);
+        $this->assertDatabaseHas('training_progress', ['user_id' => $worker->id, 'lesson' => $floor, 'step' => 0, 'revision' => 3, 'completed_at' => null]);
+        foreach (['stock_inventory_sessions', 'stock_inventory_readings', 'stock_reservations', 'inventory_movements', 'stock_pallets'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
     private function workspace(string $label, string $mode, array $modules = ['recepcion', 'picking']): TrainingWorkspace
     {
         $client = Client::factory()->create(['merchandise_management_mode' => $mode]);
