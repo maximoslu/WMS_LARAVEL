@@ -50,6 +50,10 @@
                             @endif
                             <label for="physical-{{ $line->id }}">Cantidad física en unidades</label>
                             <input id="physical-{{ $line->id }}" name="physical" type="number" inputmode="numeric" min="0" max="2147483647" required>
+                            @if ($line->capturesSerials())
+                                <label for="serials-{{ $line->id }}">Números de serie físicos · uno por línea</label>
+                                <textarea id="serials-{{ $line->id }}" name="serials" rows="4" maxlength="605000" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+                            @endif
                             <button class="pda-button pda-button--primary">Registrar conteo</button>
                         </form>
                     </details>
