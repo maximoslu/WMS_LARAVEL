@@ -39,7 +39,7 @@ final class RecordClientExperienceOperation
                 app(ExperienceStatistics::class)->record($result[0], $result[1]);
             }
         } catch (Throwable $exception) {
-            report($exception);
+            rescue(static fn () => report($exception), report: false);
         }
     }
 }

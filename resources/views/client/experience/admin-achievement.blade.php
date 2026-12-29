@@ -1,7 +1,7 @@
 <fieldset class="experience-tile">
     <legend>{{ $row['label'] ?? 'Añadir logro' }}</legend>
     @if ($isNew)
-        <label>Clave <input name="{{ $prefix }}[key]" maxlength="48" pattern="[a-z][a-z0-9_]*" value="{{ $value($keyPrefix.'.key', '') }}"></label>
+        <label>Clave <input name="{{ $prefix }}[key]" maxlength="48" pattern="[a-z][a-z0-9_\-]*" value="{{ $value($keyPrefix.'.key', '') }}"></label>
     @else
         <input type="hidden" name="{{ $prefix }}[key]" value="{{ $row['key'] }}">
     @endif

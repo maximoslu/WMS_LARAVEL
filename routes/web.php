@@ -418,12 +418,8 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     require __DIR__.'/client-experience-admin.php';
-    if (is_file(__DIR__.'/client-experience-content.php')) {
-        require __DIR__.'/client-experience-content.php';
-    }
-    if (is_file(__DIR__.'/client-experience-academy-admin.php')) {
-        require __DIR__.'/client-experience-academy-admin.php';
-    }
+    require __DIR__.'/client-experience-content.php';
+    require __DIR__.'/client-experience-academy-admin.php';
 
     Route::prefix('academia')->name('academy.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
         Route::get('/', [AcademyController::class, 'index'])->name('index');
@@ -434,9 +430,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
         Route::middleware(EnsureClientExperienceAccess::class)->group(function (): void {
             require __DIR__.'/client-experience.php';
-            if (is_file(__DIR__.'/client-experience-academy.php')) {
-                require __DIR__.'/client-experience-academy.php';
-            }
+            require __DIR__.'/client-experience-academy.php';
         });
         if (class_exists(ClientIntegrationCatalog::class) && method_exists(ClientIntegrationCatalog::class, 'orderSync')) {
             Route::middleware([IntegrationLabEnabled::class, 'can:client-portal.integrations'])

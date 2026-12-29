@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\ClientExperience\CorporateContent;
 use App\Services\ClientExperience\ExperienceProgress;
+use App\Services\ClientExperience\ExperienceProgressConfiguration;
 use App\Services\ClientExperience\ExperienceStatistics;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleSeeder;
@@ -80,12 +81,59 @@ final class ClientExperiencePortalTest extends TestCase
 
         $this->actingAs($holder)->get(route('dashboard'))->assertOk()->assertSee('Nuevo pedido')->assertSee('Mis existencias');
         $this->get(route('client-portal.experience.show'))->assertOk()->assertSee('Las preferencias no están disponibles');
+        $this->put(route('client-portal.experience.preferences'), ['show_reflection' => 0])
+            ->assertRedirect(route('client-portal.experience.show'))->assertSessionHas('warning');
         $this->post(route('merchandise-requests.store'), ['submit_action' => 'submit'])
             ->assertSessionHasErrors();
         $this->post(route('merchandise-requests.store'), ['submit_action' => 'draft'])->assertRedirect();
         $this->assertDatabaseHas('merchandise_requests', ['client_id' => $holder->client_id, 'status' => MerchandiseRequest::STATUS_DRAFT]);
         $this->assertDatabaseHas('client_experience_daily_metrics', ['metric' => ExperienceStatistics::ORDER_VALIDATION, 'samples' => 1]);
         $this->assertDatabaseMissing('client_experience_daily_metrics', ['metric' => ExperienceStatistics::ORDER_SUBMITTED]);
+    }
+
+    public function test_unknown_preferences_do_not_reveal_recognitions_or_the_reflection(): void
+    {
+        $holder = $this->person('Titular sin preferencias disponibles', Client::factory()->create());
+        $reader = new class
+        {
+            public bool $summaryCalled = false;
+
+            public function preferences(): array
+            {
+                return [];
+            }
+
+            public function summary(): array
+            {
+                $this->summaryCalled = true;
+
+                return [];
+            }
+        };
+        $this->app->instance(ExperienceProgress::class, $reader);
+
+        $this->actingAs($holder)->get(route('dashboard'))->assertOk()->assertDontSee('Reflexión del día');
+        $this->get(route('client-portal.experience.show'))->assertOk()->assertSee('El nivel no está disponible');
+        $this->assertFalse($reader->summaryCalled);
+    }
+
+    public function test_management_rejects_stale_configuration_and_never_replaces_catalog_on_partial_add(): void
+    {
+        $actor = User::factory()->withRole(Role::whereSlug(Role::SUPERADMIN)->firstOrFail())->create(['client_id' => null]);
+        $configuration = app(ExperienceProgressConfiguration::class);
+        $previous = $configuration->read($actor);
+        $revision = ExperienceProgressConfiguration::revision($previous);
+        $url = route('client-experience.admin.update');
+
+        $this->actingAs($actor)->put($url, ['revision' => $revision, 'new_achievement' => ['key' => 'new-test']])
+            ->assertSessionHasErrors('achievements');
+        $this->assertSame($previous, $configuration->read($actor));
+        $this->put($url, ['revision' => $revision, 'scores' => ['module_completed' => 63]])
+            ->assertRedirect(route('client-experience.admin.index'));
+        $this->put($url, ['revision' => $revision, 'scores' => ['module_completed' => 12]])
+            ->assertSessionHasErrors('revision');
+        $this->assertSame(63, $configuration->read($actor)['scores']['module_completed']);
+        $this->assertSame($previous['achievements'], $configuration->read($actor)['achievements']);
     }
 
     public function test_metrics_are_aggregated_across_madrid_midnight(): void

@@ -25,7 +25,7 @@ final class ClientExperienceController extends Controller
             ->with('status', $statistics->survey($request->user(), (int) $data['rating']));
     }
 
-    public function preferences(Request $request, ExperienceProgress $experience): RedirectResponse
+    public function preferences(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'gamification_enabled' => ['sometimes', 'required', 'boolean'],
@@ -41,9 +41,9 @@ final class ClientExperienceController extends Controller
         }
 
         try {
-            $experience->updatePreferences($user, (int) $user->client_id, array_map(fn ($value): bool => (bool) $value, $data));
+            app(ExperienceProgress::class)->updatePreferences($user, (int) $user->client_id, array_map(fn ($value): bool => (bool) $value, $data));
         } catch (Throwable $exception) {
-            report($exception);
+            rescue(static fn () => report($exception), report: false);
 
             return redirect()->route($destination)->with('warning', 'Las preferencias de MAXIMO Experience no se guardaron. Inténtalo de nuevo.');
         }

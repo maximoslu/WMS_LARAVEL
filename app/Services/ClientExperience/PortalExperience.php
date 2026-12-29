@@ -25,8 +25,8 @@ final class PortalExperience
 
         return [
             'preferences' => $preferences,
-            'progress' => (($preferences['show_progress'] ?? false) || $includeHistory)
-                ? $this->optional(fn () => app(ExperienceProgress::class)->summary($user, $clientId))
+            'progress' => ($preferences !== [] && ($preferences['show_progress'] || $includeHistory))
+                ? $this->optional(fn () => app(ExperienceProgress::class)->summary($user, $clientId, includeHistory: $includeHistory))
                 : [],
             'academy' => $this->optional(fn () => app(ClientAcademyProgress::class)->summary($user, $clientId)),
             'content' => $this->corporate(),
@@ -48,7 +48,7 @@ final class PortalExperience
         try {
             return $read();
         } catch (Throwable $exception) {
-            report($exception);
+            rescue(static fn () => report($exception), report: false);
 
             return [];
         }

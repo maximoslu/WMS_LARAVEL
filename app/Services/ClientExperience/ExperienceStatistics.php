@@ -34,7 +34,7 @@ final class ExperienceStatistics
 
             return true;
         } catch (Throwable $exception) {
-            report($exception);
+            rescue(static fn () => report($exception), report: false);
 
             return false;
         }
@@ -56,7 +56,7 @@ final class ExperienceStatistics
 
             Cache::forget($key);
         } catch (Throwable $exception) {
-            report($exception);
+            rescue(static fn () => report($exception), report: false);
         }
 
         return 'Esta vez no se pudo guardar tu valoración. Puedes seguir utilizando el portal.';

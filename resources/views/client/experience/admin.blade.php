@@ -37,8 +37,8 @@
                     'challenge_completed' => 'Completar un reto', 'constructive_suggestion' => 'Sugerencia constructiva',
                 ];
                 $icons = ['academy' => 'Academia', 'profile' => 'Perfil', 'orders' => 'Pedidos', 'stock' => 'Stock', 'operations' => 'Operaciones', 'module' => 'Reconocimiento'];
-                $value = function (string $key, mixed $default): mixed {
-                    $candidate = old($key, $default);
+                $value = function (string $key, mixed $default) use ($errors): mixed {
+                    $candidate = $errors->has('revision') ? $default : old($key, $default);
                     return is_scalar($candidate) || $candidate === null ? $candidate : $default;
                 };
             @endphp
@@ -47,6 +47,7 @@
             <form method="POST" action="{{ route('client-experience.admin.update') }}" class="portal-panel portal-form" aria-labelledby="experience-config-title">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="revision" value="{{ \App\Services\ClientExperience\ExperienceProgressConfiguration::revision($settings) }}">
                 <header class="portal-panel-head"><h2 id="experience-config-title">Reconocimiento</h2></header>
                 <input type="hidden" name="enabled" value="0">
                 <label class="portal-choice"><input type="checkbox" name="enabled" value="1" @checked($value('enabled', $settings['enabled']))> Activar reconocimiento</label>

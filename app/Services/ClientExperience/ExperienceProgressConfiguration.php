@@ -30,15 +30,23 @@ final class ExperienceProgressConfiguration
         return $this->fromStorage($settings);
     }
 
-    public function update(User $actor, array $settings): array
+    public static function revision(array $settings): string
+    {
+        return hash('sha256', json_encode($settings, JSON_THROW_ON_ERROR));
+    }
+
+    public function update(User $actor, array $settings, ?string $expectedRevision = null): array
     {
         $actor = $this->administrator($actor);
         $changes = $this->validate($settings);
 
-        return DB::transaction(function () use ($actor, $changes): array {
+        return DB::transaction(function () use ($actor, $changes, $expectedRevision): array {
             $row = DB::table(self::TABLE)->where('id', 1)->lockForUpdate()->first();
             abort_unless($row, 503);
             $previous = $this->fromStorage($row->settings);
+            if ($expectedRevision !== null && $expectedRevision !== self::revision($previous)) {
+                throw ValidationException::withMessages(['revision' => 'La configuración cambió. Revisa los valores vigentes antes de guardar.']);
+            }
             $next = array_replace($previous, $changes);
             $next['scores'] = array_replace($previous['scores'], $changes['scores'] ?? []);
             if ($next == $previous) {

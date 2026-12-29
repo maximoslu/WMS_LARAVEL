@@ -23,7 +23,11 @@
                     <h1 id="portal-title">Hola, {{ auth()->user()->name }}</h1>
                     <p>Consulta tus existencias y sigue tus pedidos y entradas.</p>
                     @if (filled($experience ?? []))
-                        <a class="portal-hero-experience" href="#experience-welcome-title">Formación y experiencia <span aria-hidden="true">↓</span></a>
+                        <a class="portal-hero-experience" href="#experience-welcome-title">
+                            Formación y experiencia
+                            @if ($experience['progress']['enabled'] ?? false)<span> · {{ $experience['progress']['level']['label'] }}</span>@endif
+                            <span aria-hidden="true">↓</span>
+                        </a>
                     @endif
                 </div>
                 <div class="portal-hero-actions">

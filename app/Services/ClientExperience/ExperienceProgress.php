@@ -97,11 +97,11 @@ final class ExperienceProgress
         }
     }
 
-    public function summary(User $user, int $customerId): array
+    public function summary(User $user, int $customerId, bool $includeHistory = true): array
     {
         $empty = ['enabled' => false, 'points' => 0, 'level' => null, 'next' => null, 'achievements' => [], 'history' => []];
         try {
-            return DB::transaction(function () use ($user, $customerId, $empty): array {
+            return DB::transaction(function () use ($user, $customerId, $empty, $includeHistory): array {
                 abort_unless($this->isSubject($user, $customerId), 404);
                 $profile = $this->profile($user, $customerId)->first();
                 $rules = $this->configuration->current();
@@ -120,7 +120,7 @@ final class ExperienceProgress
                     'level' => $levels->last(fn (array $level): bool => $level['minimum'] <= $points),
                     'next' => $levels->first(fn (array $level): bool => $level['minimum'] > $points),
                     'achievements' => $this->achievements($rules['achievements'], $badges),
-                    'history' => $profile === null ? [] : $this->history($profile->id, $badges),
+                    'history' => $profile !== null && $includeHistory ? $this->history($profile->id, $badges) : [],
                 ];
             });
         } catch (HttpExceptionInterface $exception) {
