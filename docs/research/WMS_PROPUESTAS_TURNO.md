@@ -54,3 +54,13 @@ Evidencia Chrome y estado en `LAB/MASTER-2027-PROPUESTAS-UBICACION`. Resultado P
 **Primera acción**. Integrar la rama en el corte coordinado y repetir el foco de propuestas y reubicación con la candidata conjunta.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra la rama de ubicación pendiente. Coteja la propuesta con dos titulares y naves, el permiso de salida a Stock, la ausencia de escrituras en consulta y la desaparición tras confirmar el traslado en laboratorio.
+
+## Incremento · Preparación pendiente · 29/12/2026 15:45 Madrid
+
+Dirección, Administración y Almacén en Servidor_MONGE. Árbol `master-2027-propuestas-preparacion` y rama `codex/master-2027-propuestas-preparacion` desde `24b50a14`. Este control modifica este expediente.
+
+La bandeja todavía carece de una propuesta para pedidos con reserva vigente y preparación pendiente. El origen comprobará la nave de las ubicaciones actuales de las partidas, la coincidencia del cliente y de la línea, y la ausencia de trabajo activo para el mismo origen. La ficha abrirá el pedido existente. El remanente ordinario se limitará a líneas reservadas que carezcan de una salida aplicada previa, con evidencia de un parcial anterior en el pedido. El remanente guiado necesita el cierre y el replanteo del piloto.
+
+**Primera acción**. Incorporar la consulta de reservas de sólo lectura a la bandeja y acreditar el caso inicial, un parcial ordinario, la separación por naves y los estados de exclusión. Después verificar Chrome en el recinto temporal 18115 y el foco PHP en SQLite aislada.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo propio. DEC-002 publica los puntos seguros en la rama y conserva el relevo. Completa la propuesta de preparación con los ámbitos vigentes y comprueba el enlace autorizado al pedido. Entrega la rama al coordinador de la integración.
