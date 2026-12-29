@@ -63,6 +63,34 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
         $this->assertTrue($line->fresh()->pickingLocationSummaries()->isEmpty());
     }
 
+    public function test_manual_unit_dispatch_with_serials_offers_explicit_batch_and_serial_selection(): void
+    {
+        [$client, $item] = $this->order(clientCode: 'FRIESLAND');
+        $item->update(['catalog' => ['shelf_life' => ['serial' => 'required']]]);
+        $batch = $this->batch($item, 3, 'LOTE-SERIES', null, ['serial_tracked' => true]);
+        $dispatch = GoodsDispatch::factory()->create([
+            'client_id' => $client->id,
+            'created_by' => auth()->id(),
+            'type' => GoodsDispatch::TYPE_MANUAL,
+            'merchandise_request_id' => null,
+        ]);
+        $line = $dispatch->lines()->create([
+            'item_id' => $item->id,
+            'stock_pallet_id' => $batch->id,
+            'sku' => $item->sku,
+            'description' => $item->description,
+            'line_type' => 'unit',
+            'lot' => $batch->lot,
+            'requested_units' => 1,
+        ]);
+
+        $this->get(route('dispatches.show', $dispatch))->assertOk()
+            ->assertSeeText('Partida de recogida')
+            ->assertSeeText('Números de serie (uno por línea)')
+            ->assertSee('lines[line_'.$line->id.'][serial_numbers]', false)
+            ->assertDontSee('data-automatic-unit-load', false);
+    }
+
     public function test_grouped_existing_lines_keep_previous_load_and_offer_remaining_units_on_the_next_trip(): void
     {
         [, $item, $order, $dispatch, $line] = $this->order(1000);

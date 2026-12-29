@@ -435,7 +435,12 @@
 
             <div class="wms-loading-editor-list" data-dispatch-loading-rows>
                 @foreach ($dispatch->lines as $line)
-                    @if ($line->lineType() === \App\Support\WmsLineType::UNIT && ! $canCorrectSentDispatch)
+                    @php
+                        $serialUnitLine = $line->lineType() === \App\Support\WmsLineType::UNIT
+                            && (($line->item?->catalog['shelf_life']['serial'] ?? null) === 'required'
+                                || ($unitStockOptionsByItem[$line->item_id] ?? collect())->contains('serial_tracked', true));
+                    @endphp
+                    @if ($line->lineType() === \App\Support\WmsLineType::UNIT && ! $serialUnitLine && ! $canCorrectSentDispatch)
                         @php
                             $units = $unitDispatchGroups[$line->item_id.':'.(int) $line->is_extra_line];
                         @endphp
@@ -535,7 +540,7 @@
                                 >
                             </label>
 
-                            @if ($line->stockPallet?->serial_tracked || ($line->lineType() === \App\Support\WmsLineType::UNIT && collect($unitStockOptionsByItem[$line->item_id] ?? [])->contains('serial_tracked', true)))
+                            @if ($line->stockPallet?->serial_tracked || $serialUnitLine)
                                 <label class="auth-field">
                                     <span>Números de serie (uno por línea)</span>
                                     <textarea class="auth-input" rows="3" name="lines[line_{{ $line->id }}][serial_numbers]">{{ old('lines.line_'.$line->id.'.serial_numbers', $line->allocations->flatMap(fn ($allocation) => $allocation->serial_numbers ?? [])->implode("\n")) }}</textarea>
