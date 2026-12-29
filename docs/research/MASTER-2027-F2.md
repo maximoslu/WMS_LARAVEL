@@ -29,3 +29,9 @@ El árbol `2102d730e914d4148b49c5e1614e21607826e7e8` reúne F2, QA de caja seria
 El guion local `LAB/MASTER-2027-F2/verificar-f2-qa001.cjs` se verificó dos veces en 18129, con un acceso ficticio propio. Creó el espacio de QA001 desde Asistente en la primera ejecución y reutilizó el mismo en la segunda. Administración, Almacén y Cliente completaron sus dos comprobaciones. Se verificaron también la corrección, el reinicio, la respuesta obsoleta y el rechazo de un rol ajeno. La auditoría final muestra tres progresos completados y cero filas en las seis tablas de operación consultadas. Los recintos privados 18129 y 33187 quedaron detenidos.
 
 El futuro ensayo de 18102 debe ejecutar el mismo guion con `--qa001` después de sincronizar la candidata y habilitar Formación en el proceso de pruebas. El guion verifica «PRUEBA — SIN VALIDEZ OPERATIVA» antes de leer el fichero privado de acceso, selecciona el cliente y la nave QA001 y usa los permisos ya asignados. Si el ámbito existente carece de Expedición, detiene el ensayo para conservar su configuración. Guarda comprobantes en `LAB/MASTER-2027-F2/evidencias-18102`. Este corte dejó 18102 intacto.
+
+## Inventario práctico · Punto de control DEC-002
+
+Servidor_MONGE, 29/12/2026. Base verificada `87795a53b5ea30799672cef7a846e44ccdf78ba1`, rama `codex/master-2027-f2-recuento` y worktree homónimo. Se mantiene la candidata previa como referencia de expedición parcial.
+
+El caso de ensayo usa las magnitudes ficticias de QA-001. Almacén practica registrar su observación de 129 unidades y mantener independiente la segunda lectura. Administración concilia la diferencia de −8, decide ante la reserva de 130 y comprueba el motivo, titular del ajuste y saldo tras liberar 10 de forma autorizada. Inventario será una opción explícita del Asistente y una práctica de laboratorio con avance y reinicio propios. Los indicadores de cierres operativos conservan sus fuentes vigentes.
