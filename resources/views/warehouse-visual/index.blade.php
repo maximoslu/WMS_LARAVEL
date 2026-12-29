@@ -44,6 +44,13 @@
             </form>
 
             <p id="wv-status" class="wv-status" role="status"></p>
+            <div class="wv-match-results" id="wv-matches" hidden>
+                <label>Ubicaciones coincidentes
+                    <select id="wv-match-location"></select>
+                </label>
+                <button type="button" class="wv-primary" id="wv-locate-match" disabled>Localizar ubicación</button>
+                <p id="wv-match-note" class="wv-status" hidden>Sin coordenadas en este plano. Se abre la ficha de ubicación.</p>
+            </div>
 
             <div class="wv-workspace" id="wv-workspace" hidden>
                 <div class="wv-plan">
@@ -80,7 +87,7 @@
                         <select id="wv-location" aria-label="Buscar ubicación por código"><option value="">Selecciona un hueco</option></select>
                     </div>
                     <div id="wv-capacity-location" class="wv-capacity-location" hidden></div>
-                    <div id="wv-detail" class="wv-detail-body" aria-live="polite">
+                    <div id="wv-detail" class="wv-detail-body" aria-live="polite" tabindex="-1">
                         <p>Selecciona un hueco del plano para consultar su mercancía.</p>
                     </div>
                 </aside>

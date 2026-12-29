@@ -10,7 +10,10 @@
             <div class="wms-list-heading">
                 <h2 class="ops-page-title page-title-compact">Avisos de entrada</h2>
             </div>
-            <a class="button-primary compact-button" href="{{ route('inbound-notices.create', $clientId ? ['client_id' => $clientId] : []) }}">Nuevo aviso</a>
+            <div class="wms-list-actions">
+                <a class="button-secondary compact-button" href="{{ route('inbound-notices.alerts.index', $clientId ? ['client_id' => $clientId] : []) }}">Alertas de recepción</a>
+                <a class="button-primary compact-button" href="{{ route('inbound-notices.create', $clientId ? ['client_id' => $clientId] : []) }}">Nuevo aviso</a>
+            </div>
         </section>
 
         <section class="surface-card compact-card p-4 sm:p-5">
