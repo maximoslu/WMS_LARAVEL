@@ -41,3 +41,13 @@ DEC-002. Continuar con el foco MySQL de D1 y regresiones relativas a pedidos, po
 DEC-001. Cotejar el HEAD publicado de esta rama, la diferencia respecto a main y los resultados de Forge bajo coordinación de MASTER-2027.
 
 DEC-002. Continuar con integración revisada de esta rama y repetición focal proporcional al árbol resultante. Conservar los límites de la primera entrega y volver a verificar permisos y operación en la instancia permanente tras actualizarla.
+
+## D1 · Segundo incremento · 29/12/2026 Madrid
+
+Dirección y Administración · Servidor_MONGE · rama codex/master-2027-d1-mapeo sobre bd2185e0. La integración y verificación del primer incremento continúan en otro árbol, a cargo de coordinación. Este punto contiene solo documentación.
+
+Completar la asignación explícita de columnas de Excel y CSV con sugerencia automática, revisión de columnas sin asignar y revalidación antes de confirmar. Conservar límites de carga, controles de titularidad y recuperación transaccional. Evaluar un campo de fecha solicitada separado del alta ordinaria, sin introducir una promesa de expedición.
+
+DEC-001. Cotejar equipo, Git, worktrees y última release desde Servidor_MONGE. Conservar los cambios de master-2027-d1.
+
+DEC-002. Continuar en WORKTREES/master-2027-d1-mapeo. Primera acción exacta. Revisar OrderImportFile, OfficeOrderImportController y el formulario de previsualización para capturar las columnas de origen y aplicar un mapeo validado. Ejecutar pruebas de laboratorio en la ventana coordinada. Publicar controles en esta rama. La integración y el despliegue corresponden a coordinación del mandato.
