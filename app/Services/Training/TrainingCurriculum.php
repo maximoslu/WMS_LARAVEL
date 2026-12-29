@@ -71,6 +71,9 @@ final class TrainingCurriculum
         if ($learner->hasRole(Role::CLIENTE)) {
             return ['cliente' => $this->clientLesson()] + $practice;
         }
+        if (in_array('ubicacion', $enabled, true)) {
+            $practice['reubicacion-partida'] = $this->relocationPractice();
+        }
         if (in_array('inventario', $enabled, true)) {
             $practice += $this->blindCountPractice($learner);
         }
@@ -224,6 +227,41 @@ final class TrainingCurriculum
     private function check(string $question, array $options, string $answer, string $feedback): array
     {
         return compact('question', 'options', 'answer', 'feedback');
+    }
+
+    private function relocationPractice(): array
+    {
+        return [
+            'title' => 'Reubicación de una partida',
+            'module' => 'ubicacion',
+            'mode' => null,
+            'objective' => 'Trasladar la partida completa a un hueco apto y comprobar que conserva su lote, matrícula y cantidad.',
+            'steps' => [
+                'Coteja la referencia, el lote y la matrícula en el hueco de origen.',
+                'Comprueba el destino autorizado, su altura y el espacio disponible antes del traslado físico.',
+                'Tras colocar la unidad, coteja el comprobante y las existencias por origen y destino.',
+            ],
+            'scenario' => [
+                'Referencia y lote' => 'LAB-CAJA · LAB-LOTE-A',
+                'Matrícula' => 'LAB-MAT-01',
+                'Origen' => 'LAB-A01 · 80 unidades',
+                'Altura de la carga' => '1,70 m',
+                'Hueco sugerido' => 'LAB-B02 · altura máxima 1,60 m',
+                'Alternativa autorizada' => 'LAB-C03 · altura máxima 1,90 m y una posición libre',
+            ],
+            'checks' => [
+                $this->check('En LAB-A01 hay un bulto con la misma referencia y una matrícula distinta. ¿Qué haces?',
+                    ['use-other' => 'Traslado el bulto con la misma referencia y corrijo la matrícula después.', 'match-origin' => 'Detengo la preparación y compruebo que la partida de origen coincide en lote y matrícula.'], 'match-origin',
+                    'La referencia por sí sola no identifica el bulto del traslado. Coteja el lote LAB-LOTE-A y la matrícula LAB-MAT-01.'),
+                $this->check('La carga mide 1,70 m y LAB-B02 admite hasta 1,60 m. ¿Cómo procedes?',
+                    ['reject-height' => 'Descarto LAB-B02 y compruebo la alternativa autorizada LAB-C03 antes de mover el bulto.', 'use-suggestion' => 'Utilizo LAB-B02 porque aparece como sugerencia y parece vacío.'], 'reject-height',
+                    'Un hueco libre puede ser insuficiente en altura. La sugerencia requiere una comprobación antes del traslado.'),
+                $this->check('El bulto ya está en LAB-C03. ¿Qué resultado debe mostrar el comprobante?',
+                    ['adjust' => 'Una baja de 80 unidades en el origen y un alta nueva, con otra matrícula.', 'reconcile' => 'El traslado de las 80 unidades de LAB-A01 a LAB-C03, con el mismo lote y matrícula.'], 'reconcile',
+                    'Revisa origen, destino y cantidad. Una reubicación completa conserva las 80 unidades y la identidad de la partida.'),
+            ],
+            'feedback' => 'Resultado del ensayo. La partida pasa de LAB-A01 a LAB-C03 y conserva las 80 unidades, el lote y la matrícula.',
+        ];
     }
 
     private function blindCountPractice(User $learner): array
