@@ -1,5 +1,26 @@
 # U11 · Oleadas y reposición de picking · Hilo 1
 
+## MASTER-2027 · Bloque 6 · 29/12/2026 14:08 Madrid
+
+Dirección y Almacén · Servidor_MONGE. Rama `codex/master-2027-reposicion` desde `2152abc7`, comprobado contra `main`. El circuito U11 calcula demanda de reserva, mínimos, máximo físico y cantidades parciales por origen. La capacidad de la ficha se validaba en el traslado confirmado, después de poder asignar e iniciar la instrucción. Una partida con preparación abierta también podía quedar propuesta pese al bloqueo de ejecución.
+
+**DEC-001.** Verificar `main`, Forge y laboratorio desde la raíz central. Conservar los demás árboles.
+
+**DEC-002.** Primera acción, cotejar la admisión C1 al planificar e iniciar, excluir las partidas con preparación abierta y mostrar el remanente de una propuesta parcial. Mantener el circuito de confirmación y sus reservas, sin activar puertas de laboratorio en producción. La validación queda pendiente de la ventana coordinada.
+
+### Validación del incremento · 29/12/2026 14:16 Madrid
+
+Código funcional `389cca642aa187f047297e1bb5f040d99ef35ac1`. El plan y el inicio en PDA comprueban la admisión C1 de la carga bajo bloqueo de ubicación. La confirmación conserva el control del traslado nativo. Una partida con carga abierta confirmada queda fuera de las propuestas, igual que las partidas comprometidas con picking guiado. Se incluye la reserva activa del pedido parcialmente expedido mientras su remanente siga abierto. Se conserva la rotación asignada al cliente.
+
+La necesidad de la regla es el mayor valor entre el mínimo y la demanda reservada en origen, menos las unidades libres en picking. El máximo físico y las unidades libres de una partida limitan la cantidad propuesta. Administración ve lo que queda por cubrir frente a esa necesidad inicial. Si la carga calculada supera un límite físico acreditado, la admisión devuelve el motivo y no crea una instrucción. Se mantienen los criterios de C1 para fichas pendientes de completar.
+
+- **Pruebas automatizadas.** Foco SQLite de 14 casos. En la primera pasada, 13 casos pasaron, incluidos capacidad, altura, reserva con remanente, falta de origen disponible y traslado PDA de 13 o 3 unidades. Un caso previo de retirada de piloto falló por el manifiesto Vite ausente en el worktree nuevo. Tras compilar, pasó al repetirlo con 139 aserciones. Pint y revisión del diff conformes. Vite compiló 100 módulos.
+- **Navegador.** Chrome a 1366 y PDA emulada a 390. Una ubicación con capacidad para 2 rechazó la propuesta de 3, con cero tareas y movimientos. Al acreditar capacidad para 3, Administración vio 3 propuestas y 10 pendientes de cubrir. Se redujo el límite antes de iniciar para comprobar el bloqueo en PDA. Tras restablecerlo se trasladaron 3 unidades. El origen conservó 13, las reservas del escenario siguieron en 18 y se emitió un único comprobante de traslado con delta cero. Evidencias ficticias en el recinto local MASTER-2027 Reposición, ya detenido.
+
+**DEC-001.** Cotejar el último `main`, Forge y el estado de la instancia permanente. Conservar los worktrees de entregas concurrentes.
+
+**DEC-002.** Primera acción, integrar `389cca64` cuando corresponda y repetir el foco en el árbol integrado. Queda por repetir la carrera MySQL de dos planificadores y por acreditar terminal y lector físicos. El incremento conserva las puertas de laboratorio y queda separado de su activación operativa. La reversión es de código, sin migración ni cambios en el libro de movimientos.
+
 18 de diciembre de 2026 · Administración · TRABAJO. Candidata de laboratorio `codex/ubika-u11-avanzado-hilo1`, sobre el tercer corte `b8a2384f51a9dba3495f3a8f097be54cd4f66ef4`. La primera base `91c6955` se actualizó al publicarse el corte y se conservaron el filtro de cola, la prioridad, la agrupación por zona y la lectura rápida de matrícula de U06.
 
 | Criterio del maestro | Estado en la candidata |

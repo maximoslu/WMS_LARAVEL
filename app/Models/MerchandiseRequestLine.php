@@ -18,6 +18,7 @@ class MerchandiseRequestLine extends Model
         'item_id',
         'stock_pallet_id',
         'line_type',
+        'box_package',
         'stock_peak_index',
         'lot',
         'destination_location',
@@ -37,6 +38,7 @@ class MerchandiseRequestLine extends Model
     protected function casts(): array
     {
         return [
+            'box_package' => 'array',
             'stock_pallet_id' => 'integer',
             'stock_peak_index' => 'integer',
             'requested_units' => 'integer',
@@ -88,7 +90,7 @@ class MerchandiseRequestLine extends Model
 
     public function lineTypeLabel(): string
     {
-        return WmsLineType::label($this->lineType());
+        return $this->box_package === null ? WmsLineType::label($this->lineType()) : 'Caja';
     }
 
     public function requestedPalletsCount(): int
@@ -107,6 +109,10 @@ class MerchandiseRequestLine extends Model
 
     public function requestedQuantity(): int
     {
+        if ($this->box_package !== null) {
+            return intdiv($this->requestedUnitsTotal(), $this->box_package['units_per_box']);
+        }
+
         return match ($this->lineType()) {
             WmsLineType::UNIT => $this->requestedUnitsTotal(),
             WmsLineType::PEAK => $this->requestedPeaksCount(),
@@ -117,6 +123,11 @@ class MerchandiseRequestLine extends Model
     public function requestedQuantityLabel(): string
     {
         $quantity = $this->requestedQuantity();
+
+        if ($this->box_package !== null) {
+            return number_format($quantity, 0, ',', '.').' '.($quantity === 1 ? 'caja' : 'cajas')
+                .' × '.number_format($this->box_package['units_per_box'], 0, ',', '.').' uds';
+        }
 
         return number_format($quantity, 0, ',', '.').' '.WmsLineType::quantityLabel($this->lineType(), $quantity);
     }
@@ -162,6 +173,10 @@ class MerchandiseRequestLine extends Model
 
     public function unitsLabel(): string
     {
+        if ($this->box_package !== null) {
+            return $this->box_package['name'].' · '.number_format($this->box_package['units_per_box'], 0, ',', '.').' uds/caja';
+        }
+
         if ($this->lineType() === WmsLineType::UNIT) {
             return 'Por unidades';
         }

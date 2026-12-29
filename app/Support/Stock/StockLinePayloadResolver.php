@@ -152,6 +152,18 @@ class StockLinePayloadResolver
                     continue;
                 }
 
+                if (isset($payload['box_factor']) && (int) $payload['box_factor'] !== $boxPackage['units_per_box']) {
+                    $errors["lines.$rowKey.box_name"] = 'La conversión cambió en el catálogo. Vuelve a seleccionar la caja y confirma su nueva cantidad.';
+
+                    continue;
+                }
+
+                if (filled($payload['required_units'] ?? null) || filter_var($payload['fill_truck'] ?? false, FILTER_VALIDATE_BOOL)) {
+                    $errors["lines.$rowKey.quantity"] = 'La salida por cajas necesita una cantidad fija de cajas completas.';
+
+                    continue;
+                }
+
                 if ($quantity > intdiv(4294967295, $boxPackage['units_per_box'])) {
                     $errors["lines.$rowKey.quantity"] = 'El número de cajas supera el máximo de unidades por línea.';
 

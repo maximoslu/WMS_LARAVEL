@@ -58,6 +58,7 @@ final class GuidedDispatchPreparation
                 $dispatchLine = $dispatch->lines()->create([
                     'item_id' => $line->item_id,
                     'line_type' => $lineType,
+                    'box_package' => $line->box_package,
                     'sku' => $line->item->sku,
                     'description' => $line->item->description,
                     'lot' => $line->lot,

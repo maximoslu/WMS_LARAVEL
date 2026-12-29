@@ -8,12 +8,21 @@
     use App\Services\DailyOperations\BillingAmounts;
     $money = fn ($value) => $value === null ? 'No disponible' : BillingAmounts::format((int) $value, 2).' €';
     $number = fn ($value) => $value === null ? 'No disponible' : number_format((int) $value, 0, ',', '.');
-    $links = collect($filters)->except('detail')->all();
+    $links = collect($filters)->except(['detail', 'queue_state'])->all();
     $drill = fn ($name) => route('executive.index', ['detail' => $name] + $links).'#detalle';
     $stateNames = ['invoiced' => 'Factura conciliada', 'mismatch' => 'Requiere conciliación', 'unbilled' => 'Consolidado pendiente', 'draft' => 'Borrador'];
     $maxFlow = max(1, ...array_column($data['trend'], 'received_units'), ...array_column($data['trend'], 'shipped_units'));
     $onTime = $data['shipments']['measured'] > 0 ? round(100 * $data['shipments']['on_time'] / $data['shipments']['measured'], 1) : null;
     $cutoffDetail = $detail === 'cutoffs';
+    $queueDetail = $detail === 'task_queue';
+    $queueDrill = fn (array $scopeFilter = []) => route('executive.index', ['detail' => 'task_queue']
+        + $scopeFilter + \Illuminate\Support\Arr::only($filters, ['client_id', 'warehouse_id', 'from', 'to'])).'#detalle';
+    $detailColumns = match ($detail) {
+        'cutoffs' => ['Día planificado', 'Hora límite', 'Salida acreditada', 'Estado al corte', 'Origen'],
+        'task_queue' => ['Alta', 'Estado actual', 'Tipo de tarea', 'Cliente y nave', 'Origen'],
+        default => ['Fecha', 'Tipo', 'Concepto', 'Medida', 'Origen'],
+    };
+    $stackDetail = $cutoffDetail || $queueDetail;
 @endphp
 <style>
     .exec{display:grid;gap:1rem;color:#153245}
@@ -45,12 +54,12 @@
     @media(max-width:1000px){.exec-overview{grid-template-columns:minmax(0,1fr)}}
     @media(max-width:640px){
         .exec #detalle{scroll-margin-block-start:9rem}
-        .exec-cutoff-table,.exec-cutoff-table tbody{display:block}
-        .exec-cutoff-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-        .exec-cutoff-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.65rem .45rem;border-bottom:1px solid #e1e9ee}
-        .exec-cutoff-table td{display:block;min-width:0;padding:0;border-bottom:0}
-        .exec-cutoff-table td:last-child{grid-column:1/-1}
-        .exec-cutoff-table .exec-cell-label{display:block;font-weight:650;margin-bottom:.12rem}
+        .exec-stack-table,.exec-stack-table tbody{display:block}
+        .exec-stack-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+        .exec-stack-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.65rem .45rem;border-bottom:1px solid #e1e9ee}
+        .exec-stack-table td{display:block;min-width:0;padding:0;border-bottom:0}
+        .exec-stack-table td:last-child{grid-column:1/-1}
+        .exec-stack-table .exec-cell-label{display:block;font-weight:650;margin-bottom:.12rem}
     }
     @media(max-width:480px){.exec-filters label{min-width:min(100%,8.6rem);flex:1}.exec-filters .exec-date{flex-basis:100%}.exec-scroll{margin-inline:-.35rem}.exec-table{font-size:.85rem}}
 </style>
@@ -151,47 +160,50 @@
         </ul>
     </section>
 
+    @include('executive.task-queue')
+
     @include('executive.finance')
     @include('executive.forecast')
     @if($detail)
         <section id="detalle" class="exec-card">
             <h2>{{ $detailTitle }}</h2>
-            <p class="exec-sub">Hasta 40 registros del ámbito seleccionado, con acceso al expediente si está disponible.</p>
+            @if($queueDetail)
+                <p class="exec-sub">{{ $detailRows->total() }} {{ $detailRows->total() === 1 ? 'tarea' : 'tareas' }} · {{ $queue['states'][$filters['queue_state'] ?? ''] ?? 'Todos los estados abiertos' }} · {{ $queue['at']->format('d/m/Y H:i') }} Madrid.</p>
+                @if(isset($filters['queue_state']))<a href="{{ $queueDrill() }}">Ver todos los estados de este ámbito</a>@endif
+            @else
+                <p class="exec-sub">Hasta 40 registros del ámbito seleccionado, con acceso al expediente si está disponible.</p>
+            @endif
             @if($cutoffDetail)
                 <p class="exec-sub">Manifiestos vigentes por fecha planificada. Se usa la evidencia hasta fin del período o hasta ahora si sigue abierto. Horas de Madrid. El expediente muestra el estado actual.</p>
             @endif
             <div class="exec-scroll" role="region" aria-label="{{ $detailTitle }}" tabindex="0">
-                <table class="exec-table {{ $cutoffDetail ? 'exec-cutoff-table' : '' }}" role="table">
+                <table class="exec-table {{ $stackDetail ? 'exec-stack-table' : '' }}" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
-                            <th scope="col">{{ $cutoffDetail ? 'Día planificado' : 'Fecha' }}</th>
-                            <th scope="col">{{ $cutoffDetail ? 'Hora límite' : 'Tipo' }}</th>
-                            <th scope="col">{{ $cutoffDetail ? 'Salida acreditada' : 'Concepto' }}</th>
-                            <th scope="col">{{ $cutoffDetail ? 'Estado al corte' : 'Medida' }}</th>
-                            <th scope="col">Origen</th>
+                            @foreach($detailColumns as $column)<th scope="col">{{ $column }}</th>@endforeach
                         </tr>
                     </thead>
                     <tbody role="rowgroup">
                         @forelse($detailRows as $row)
                             <tr role="row">
                                 <td role="cell">
-                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Día planificado</small>@endif
+                                    @if($stackDetail)<small class="exec-cell-label" aria-hidden="true">{{ $detailColumns[0] }}</small>@endif
                                     {{ $row->date }}
                                 </td>
                                 <td role="cell">
-                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Hora límite</small>@endif
+                                    @if($stackDetail)<small class="exec-cell-label" aria-hidden="true">{{ $detailColumns[1] }}</small>@endif
                                     {{ $stateNames[$row->type] ?? str_replace('_', ' ', $row->type ?? '—') }}
                                 </td>
                                 <td role="cell">
-                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Salida acreditada</small>@endif
+                                    @if($stackDetail)<small class="exec-cell-label" aria-hidden="true">{{ $detailColumns[2] }}</small>@endif
                                     <span>{{ $row->concept ?? '—' }}</span>
                                 </td>
                                 <td role="cell">
-                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Estado al corte</small>@endif
+                                    @if($stackDetail)<small class="exec-cell-label" aria-hidden="true">{{ $detailColumns[3] }}</small>@endif
                                     <span>{{ $row->measure ?? '—' }}</span>
                                 </td>
                                 <td role="cell">
-                                    @if($cutoffDetail)<small class="exec-cell-label" aria-hidden="true">Origen</small>@endif
+                                    @if($stackDetail)<small class="exec-cell-label" aria-hidden="true">{{ $detailColumns[4] }}</small>@endif
                                     @if(isset($row->href))
                                         <a href="{{ $row->href }}">{{ in_array($detail, ['cutoffs', 'delivery_incidents'], true) ? 'Manifiesto '.$row->reference : ($row->reference ?? 'Consultar') }}</a>
                                     @else
@@ -205,6 +217,9 @@
                     </tbody>
                 </table>
             </div>
+            @if($queueDetail)
+                <div class="mt-4">{{ $detailRows->links() }}</div>
+            @endif
         </section>
     @endif
 </div>

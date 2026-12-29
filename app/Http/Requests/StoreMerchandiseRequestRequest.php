@@ -97,6 +97,8 @@ class StoreMerchandiseRequestRequest extends FormRequest
                     return [
                         'item_id' => $payload['item_id'] ?? null,
                         'line_type' => $payload['line_type'] ?? WmsLineType::PALLET,
+                        'box_name' => $payload['box_name'] ?? null,
+                        'box_factor' => $payload['box_factor'] ?? null,
                         'stock_pallet_id' => $payload['stock_pallet_id'] ?? null,
                         'stock_peak_index' => $payload['stock_peak_index'] ?? null,
                         'quantity' => ($payload['quantity'] ?? '') === '' ? null : ($payload['quantity'] ?? null),
@@ -133,6 +135,8 @@ class StoreMerchandiseRequestRequest extends FormRequest
             'delivery_address_text' => ['nullable', 'string', 'max:2000'],
             'lines.*.item_id' => ['nullable', 'integer'],
             'lines.*.line_type' => ['required', 'string'],
+            'lines.*.box_name' => ['nullable', 'string', 'max:80'],
+            'lines.*.box_factor' => ['nullable', 'integer', 'min:1'],
             'lines.*.stock_pallet_id' => ['nullable', 'integer'],
             'lines.*.stock_peak_index' => ['nullable', 'integer', 'min:1'],
             'lines.*.quantity' => ['nullable', 'integer', 'min:0'],
@@ -197,7 +201,7 @@ class StoreMerchandiseRequestRequest extends FormRequest
 
         /** @var StockLinePayloadResolver $resolver */
         $resolver = app(StockLinePayloadResolver::class);
-        $resolved = $resolver->resolve($this->effectiveClientId(), $this->input('lines', []), true, true, forOrder: true);
+        $resolved = $resolver->resolve($this->effectiveClientId(), $this->input('lines', []), true, true, forOrder: true, includeBoxes: true);
 
         $submittedLines = collect($this->input('lines', []))->values();
         $this->resolvedLines = collect($resolved['lines'])

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\InventoryMovement;
+use App\Models\LocationCapacitySetting;
 use App\Models\PdaSession;
 use App\Models\PickingReplenishment;
 use App\Models\ReceiptQuarantineCase;
@@ -11,6 +12,7 @@ use App\Models\StockReservation;
 use App\Services\Pda\PdaIdentity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\PickingWaveFixture;
 use Tests\TestCase;
 
@@ -18,11 +20,13 @@ final class PdaPickingReplenishmentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_schedule_assigns_one_replenishment_and_pda_posts_one_verified_transfer(): void
+    #[DataProvider('supplyLevels')]
+    public function test_schedule_assigns_one_replenishment_and_pda_posts_one_verified_transfer(int $originUnits, int $quantity): void
     {
         $this->withoutVite();
         config(['wms.picking_laboratory' => true, 'wms.picking_replenishment_laboratory' => true]);
         ['admin' => $admin, 'operator' => $operator, 'scope' => $scope, 'first' => $origin, 'station' => $destination, 'stock' => $stock] = PickingWaveFixture::make();
+        $stock[0]->update(['quantity_units' => $originUnits]);
         $this->actingAs($admin)->post(route('picking.replenishment.store'), $scope + [
             'item_id' => $stock[0]->item_id, 'reserve_location_id' => $origin->id, 'picking_location_id' => $destination->id,
             'minimum_units' => 4, 'maximum_units' => 20, 'automatic' => 1, 'operator_id' => $operator->id,
@@ -31,7 +35,8 @@ final class PdaPickingReplenishmentTest extends TestCase
         $this->artisan('wms:picking-replenishments:plan')->expectsOutput('0 reposiciones planificadas.')->assertSuccessful();
         $job = PickingReplenishment::query()->sole();
         $this->assertSame($operator->id, $job->operator_id);
-        $this->assertSame(13, $job->quantity_units);
+        $this->assertSame($quantity, $job->quantity_units);
+        $this->assertSame(13 - $quantity, $job->assessment['uncovered_units']);
         $reserved = (int) StockReservation::query()->sum('remaining_units');
 
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));
@@ -47,12 +52,19 @@ final class PdaPickingReplenishmentTest extends TestCase
         };
 
         $login();
-        $this->get(route('pda.replenishments.index'))->assertOk()->assertSee('13 uds.');
+        $this->get(route('pda.replenishments.index'))->assertOk()->assertSee($quantity.' uds.');
         $this->get(route('pda.replenishments.show', $job))->assertOk()->assertSee('Iniciar traslado');
         $route = route('pda.replenishments.execute', $job);
         $start = ['action' => 'start', 'operation_key' => (string) Str::uuid(), 'location' => $origin->code,
             'sku' => $stock[0]->item->sku, 'lot' => $stock[0]->lot];
         $this->postJson($route, ['lot' => 'otro-lote'] + $start)->assertUnprocessable();
+        $capacity = LocationCapacitySetting::query()->create([
+            'location_id' => $destination->id, 'version' => 1,
+            'facts' => ['product_units' => ['status' => 'accredited', 'value' => $quantity - 1]],
+        ]);
+        $this->postJson($route, $start)->assertUnprocessable()->assertJsonValidationErrors('replenishment');
+        $this->assertNull($job->fresh()->started_at);
+        $capacity->update(['facts' => ['product_units' => ['status' => 'accredited', 'value' => $quantity]]]);
         $this->post($route, $start)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($route, $start)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('inventory_movements', 0);
@@ -60,18 +72,27 @@ final class PdaPickingReplenishmentTest extends TestCase
         $this->getJson(route('pda.replenishments.show', $job))->assertUnauthorized();
 
         $login();
-        $confirm = ['action' => 'confirm', 'operation_key' => (string) Str::uuid(), 'location' => $destination->code, 'quantity' => 13];
-        $this->postJson($route, ['quantity' => 14] + $confirm)->assertUnprocessable();
+        $confirm = ['action' => 'confirm', 'operation_key' => (string) Str::uuid(), 'location' => $destination->code, 'quantity' => $quantity];
+        $this->postJson($route, ['quantity' => $quantity + 1] + $confirm)->assertUnprocessable();
+        $capacity->update(['facts' => ['product_units' => ['status' => 'accredited', 'value' => $quantity - 1]]]);
+        $this->postJson($route, $confirm)->assertUnprocessable()->assertJsonValidationErrors('quantity');
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $capacity->update(['facts' => ['product_units' => ['status' => 'accredited', 'value' => $quantity]]]);
         $this->post($route, $confirm)->assertRedirect()->assertSessionHasNoErrors();
         $this->post($route, $confirm)->assertRedirect()->assertSessionHasNoErrors();
-        $this->postJson($route, ['quantity' => 14] + $confirm)->assertConflict();
+        $this->postJson($route, ['quantity' => $quantity + 1] + $confirm)->assertConflict();
         $movement = InventoryMovement::query()->sole();
         $this->assertSame($movement->id, $job->fresh()->inventory_movement_id);
         $this->assertSame($destination->id, $movement->to_location_id);
         $this->assertSame(0, $movement->units_delta);
-        $this->assertSame(17, $stock[0]->fresh()->quantity_units);
-        $this->assertSame(13, (int) StockPallet::query()->where('location_id', $destination->id)->sum('quantity_units'));
+        $this->assertSame($originUnits - $quantity, $stock[0]->fresh()->quantity_units);
+        $this->assertSame($quantity, (int) StockPallet::query()->where('location_id', $destination->id)->sum('quantity_units'));
         $this->assertSame($reserved, (int) StockReservation::query()->sum('remaining_units'));
+    }
+
+    public static function supplyLevels(): array
+    {
+        return ['completa' => [30, 13], 'parcial por stock libre' => [16, 3]];
     }
 
     public function test_the_destination_maximum_counts_quarantined_stock_without_creating_a_task(): void
