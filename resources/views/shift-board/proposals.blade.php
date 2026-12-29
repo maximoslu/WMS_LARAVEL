@@ -36,26 +36,48 @@
         <ul class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
             @foreach ($proposals as $proposal)
                 @php
-                    $label = $proposal->reference ?? 'Recuento #'.$proposal->source_id;
+                    $isUnlocated = $proposal->type === 'ubicacion';
+                    $label = $isUnlocated
+                        ? $proposal->reference.' · Partida #'.$proposal->source_id
+                        : ($proposal->reference ?? 'Recuento #'.$proposal->source_id);
                     [$origin, $action] = match ($proposal->type) {
                         'recepcion' => ['goods-receipts.show', 'Revisar entrada'],
                         'carga' => ['dispatch-manifests.show', 'Abrir carga'],
                         'expedicion' => ['dispatch-manifests.show', 'Abrir expedición'],
                         'recuento' => ['stock.counts.show', 'Abrir recuento'],
+                        'ubicacion' => ['stock.relocations.create', 'Abrir Reubicar stock'],
                     };
+                    $originParameters = $isUnlocated ? [
+                        'client_id' => $proposal->client_id,
+                        'item_id' => $proposal->item_id,
+                        'stock_pallet_id' => $proposal->source_id,
+                    ] : [$proposal->source_id];
                 @endphp
                 <li class="surface-card compact-card grid content-start gap-2 p-4">
                     <p class="font-semibold">{{ $types[$proposal->type] }}</p>
                     <h2 class="break-words text-lg font-semibold">{{ $label }}</h2>
                     <p>{{ $proposal->client_name }} · {{ $proposal->warehouse_name }}</p>
+                    @if ($isUnlocated)
+                        <p>
+                            @unless (\App\Support\Stock\LotNormalizer::isNoLotAlias($proposal->lot))
+                                Lote {{ $proposal->lot }} ·
+                            @endunless
+                            {{ number_format((int) $proposal->quantity_units, 0, ',', '.') }} unidades registradas
+                        </p>
+                        @unless ($canOpenStockRelocation)
+                            <p>Comprueba la ubicación física y facilita la referencia de la partida a un responsable con acceso a Reubicar stock.</p>
+                        @endunless
+                    @endif
                     @if ($proposal->reference_date)
                         <time datetime="{{ \Illuminate\Support\Carbon::parse($proposal->reference_date)->toDateString() }}">
                             {{ \Illuminate\Support\Carbon::parse($proposal->reference_date)->format('d/m/Y') }}
                         </time>
                     @endif
-                    <div class="mt-1">
-                        <a class="button-secondary" href="{{ route($origin, $proposal->source_id) }}" aria-label="{{ $action }} {{ $label }}">{{ $action }}</a>
-                    </div>
+                    @if (!$isUnlocated || $canOpenStockRelocation)
+                        <div class="mt-1">
+                            <a class="button-secondary" href="{{ route($origin, $originParameters) }}" aria-label="{{ $action }} {{ $label }}">{{ $action }}</a>
+                        </div>
+                    @endif
                 </li>
             @endforeach
         </ul>
