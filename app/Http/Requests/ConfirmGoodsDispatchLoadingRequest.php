@@ -78,6 +78,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     'stock_pallet_id' => $payload['stock_pallet_id'] ?? null,
                     'stock_peak_index' => $payload['stock_peak_index'] ?? null,
                     'loaded_quantity' => $payload['loaded_quantity'] ?? $payload['loaded_pallets'] ?? null,
+                    'loaded_boxes' => $payload['loaded_boxes'] ?? null,
                     'loaded_pallets' => $payload['loaded_pallets'] ?? null,
                     'automatic_units' => $payload['automatic_units'] ?? null,
                     'loaded_partial_units' => $payload['loaded_partial_units'] ?? $payload['loaded_units_partial'] ?? null,
@@ -114,6 +115,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
             'lines.*.stock_pallet_id' => ['nullable', 'integer'],
             'lines.*.stock_peak_index' => ['nullable', 'integer', 'min:1'],
             'lines.*.loaded_quantity' => ['nullable', 'integer', 'min:0'],
+            'lines.*.loaded_boxes' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
             'lines.*.loaded_pallets' => ['nullable', 'integer', 'min:0'],
             'lines.*.automatic_units' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'lines.*.loaded_partial_units' => ['nullable', 'integer', 'min:0'],
@@ -274,10 +276,11 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
 
                 if (isset($payload['automatic_units'])) {
                     $group = $existingLines->filter(fn (GoodsDispatchLine $candidate) => $candidate->lineType() === WmsLineType::UNIT
+                        && $candidate->box_package === null
                         && $candidate->item_id === $line->item_id && $candidate->is_extra_line === $line->is_extra_line);
                     $ids = $group->modelKeys();
 
-                    if ($line->lineType() !== WmsLineType::UNIT || $remove || $this->isSentCorrection()
+                    if ($line->lineType() !== WmsLineType::UNIT || $line->box_package !== null || $remove || $this->isSentCorrection()
                         || array_intersect($ids, $seenLineIds) !== []) {
                         $errors["lines.$rowKey.automatic_units"] = 'Selecciona una línea unitaria válida de esta carga.';
 
@@ -296,6 +299,18 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
                     continue;
                 }
                 $seenLineIds[] = $lineId;
+                if ($line->box_package !== null && isset($payload['loaded_boxes'])) {
+                    $factor = $line->box_package['units_per_box'];
+                    $boxes = (int) $payload['loaded_boxes'];
+                    if ($boxes > intdiv($line->requestedUnitsTotal(), $factor)) {
+                        $errors["lines.$rowKey.loaded_boxes"] = 'La carga supera las cajas solicitadas.';
+
+                        continue;
+                    }
+
+                    $payload['loaded_partial_units'] = $loadedPartialUnits = $boxes * $factor;
+                }
+
                 $lineAllocations = $this->resolveAllocationsForLine(
                     $payload,
                     $line,
@@ -629,7 +644,7 @@ class ConfirmGoodsDispatchLoadingRequest extends FormRequest
         $usedPalletsByStock = [];
         $usedPartialUnitsByStock = [];
         $usedPeakKeys = [];
-        $allowDeficit = $line->lineType() === WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit();
+        $allowDeficit = $line->box_package === null && $line->lineType() === WmsLineType::UNIT && $dispatch->client->allowsUnitStockDeficit();
 
         foreach ($rawAllocations as $allocationIndex => $allocationPayload) {
             $allocationPayload = is_array($allocationPayload) ? $allocationPayload : [];

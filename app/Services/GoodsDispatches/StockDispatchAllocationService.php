@@ -124,11 +124,11 @@ class StockDispatchAllocationService
         }
 
         $missingPartialUnits = $loadedPartialUnits > 0
-            ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets, $dispatch->client->allowsUnitStockDeficit())
+            ? $this->applyPartialUnitsToStockPallet($stockPallet, $line, $loadedPartialUnits, $allocation->selectedPeakUnitsByIndex(), $availablePallets, $line->box_package === null && $dispatch->client->allowsUnitStockDeficit())
             : 0;
 
         $codes = $allocation->logistic_unit_codes ?? [];
-        if (($line->automatic_unit_allocation || $stockPallet->serial_tracked || $codes !== [])
+        if (($line->box_package !== null || $line->automatic_unit_allocation || $stockPallet->serial_tracked || $codes !== [])
             && ($missingPallets > 0 || $missingPartialUnits > 0)) {
             throw $this->insufficientStockError($line);
         }
@@ -159,6 +159,7 @@ class StockDispatchAllocationService
             "allocation:{$allocation->id}",
             ['allocation_id' => $allocation->id,
                 ...($line->automatic_unit_allocation ? ['automatic_unit_allocation' => true] : []),
+                ...($line->box_package !== null ? ['box_package' => $line->box_package] : []),
                 ...($serials ? ['stock_serials' => $serials] : []),
                 ...($codes ? ['logistic_unit_codes' => $codes] : [])],
         );
