@@ -72,3 +72,9 @@ Chromium real acreditó una importación manual a 1366 y 390 px en LAB/MASTER-20
 La promoción debe aplicar la migración antes de activar el código. Para volver a la versión anterior se revierte el código y se conserva la columna con las fechas registradas. El foco MySQL conjunto se documentará en el siguiente control. La homologación productiva corresponde a coordinación.
 
 DEC-001. Cotejar rama de mapeo y commit de fecha separado del primer incremento productivo. DEC-002. Registrar el foco MySQL y el estado de integración antes de promover. Verificar los dos campos de fecha con datos ficticios en la instancia permanente.
+
+### Cierre de laboratorio del segundo incremento
+
+Foco CENTRAL-003C MySQL completado con 91 pruebas y 1.210 aserciones. Cubrió importación de oficina, portal, Academia, pedidos y oleadas con la migración aplicada en un esquema ficticio. Registro local LOGS/CENTRAL-003C/mysql/20261229-140541-focus-e0b1f6951009.txt. Se detuvo el motor de ensayo y se liberó la guarda. La inversión del diff de código en un índice independiente recuperó el árbol e865f28e de bd2185e0.
+
+Mapeo 92314eb4 y fecha 31355530 son commits separados en codex/master-2027-d1-mapeo. Se preservaron los cambios concurrentes de coordinación en el worktree master-2027-d1. Quedan la integración en el main vigente y la validación de la release en Forge y en la instancia permanente. La fecha informativa no se usa como fecha comprometida.
