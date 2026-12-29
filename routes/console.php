@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Http\Middleware\IntegrationLabEnabled;
 use App\Services\ClientPortal\PortalReports;
+use App\Services\GoodsReceipts\InboundNoticeAlerts;
 use App\Services\Integrations\IntegrationQueue;
 use App\Services\Integrations\IntegrationReconciliation;
 use App\Services\Stock\InventoryCountScheduler;
@@ -16,6 +17,12 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('wms:inbound-notice-alerts:evaluate', function (InboundNoticeAlerts $alerts) {
+    $this->info($alerts->evaluate().' avisos de recepción evaluados.');
+})->purpose('Actualiza las alertas internas de recepción por fecha y unidades pendientes');
+
+Schedule::command('wms:inbound-notice-alerts:evaluate')->hourly()->withoutOverlapping();
 
 Schedule::command('wms:stock-alerts:evaluate --apply')
     ->dailyAt('06:00')
