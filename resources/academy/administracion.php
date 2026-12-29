@@ -126,6 +126,7 @@ return [
         'requirements' => ['Cliente y número de albarán, entrada, salida o pedido.'],
         'steps' => [
             'Para una entrada, abre Entradas y filtra por la referencia. Abre la ficha y usa Ver/Descargar cuando se muestre el documento adjunto.',
+            'En Administración, desde Gestión de albaranes, elige un cliente y marca hasta diez entradas para revisar y descargar los adjuntos en un ZIP.',
             'Para una salida, localiza la expedición en Salidas o en Historial de viajes del pedido. Usa Imprimir albarán en la salida o el enlace Albarán del historial.',
             'Compara el número, el cliente, la fecha y las líneas. Si hubo varios viajes, selecciona el albarán de cada salida.',
             'Si debes comunicar el documento a un cliente, comprueba que se trata de la operación y el destinatario correctos antes de compartirlo por el canal autorizado.',
