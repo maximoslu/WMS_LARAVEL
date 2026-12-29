@@ -81,6 +81,7 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
             'description' => $item->description,
             'line_type' => 'unit',
             'lot' => $batch->lot,
+            'pallets' => 0,
             'requested_units' => 1,
         ]);
 
