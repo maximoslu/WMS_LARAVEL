@@ -100,3 +100,17 @@ El foco SQLite de la candidata pasó 3 pruebas y 58 aserciones. Comprueba rotaci
 **Primera acción**. Ejecutar el recorrido Chrome a 1366 y 390 en 18117 y el foco de reposición, propuestas y PDA en SQLite propio.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo. DEC-002 publica los puntos seguros y conserva el relevo. Completa la verificación de la candidata con dos clientes y naves, desde Propuestas del turno hasta la regla de Preparación guiada, y coteja que no cambien tareas, reposiciones ni stock al consultar.
+
+### Cierre · 29/12/2026 16:48 Madrid
+
+Dirección, Administración y Almacén en Servidor_MONGE. Árbol `master-2027-propuestas-reposicion`, rama `codex/master-2027-propuestas-reposicion`. El corte funcional parte de `fd88ca95` y el primer commit de código es `2d9528b5`. La señal depende de las opciones vigentes de Preparación guiada y reposición. Destino pendiente, saturado, protegido o ajeno queda excluido. La propuesta enseña la cantidad libre calculada por el flujo para el lote elegido, aun si cubre sólo una parte de la necesidad. Al consultar no se inicia ni se asigna trabajo.
+
+SQLite aislado aprobó 29 pruebas y 734 aserciones. Incluye la coincidencia entre propuesta y planificación, la supresión por instrucción abierta o tarea activa del piloto, y la exclusión de reservas de otro titular en el cálculo de demanda. Se comprobó que la regla de otro cliente o con una ubicación ajena devuelve 404. Vite compiló 102 módulos, Node aprobó 65 pruebas y Pint completó la revisión. El cambio carece de migraciones.
+
+Chrome a 1366 y 390 px abrió la ficha de Atlas con 13 unidades, lote L-A, origen U11-A1 y destino U11-C1. Dirección filtró dos naves, Boreal vio su propia regla y la de capacidad pendiente quedó excluida. Almacén y portal recibieron 403. El recorrido corrigió la asociación de etiquetas de filtros y una comparación de identificadores de texto en las consultas SQLite del formulario. La regresión fija el filtrado por cliente y nave.
+
+Las huellas de reglas, reposiciones, tareas, partidas, reservas, movimientos y trabajos en cola coincidieron antes y después de la lectura. Una acción explícita posterior en el flujo de Preparación guiada creó una instrucción Atlas y retiró la propuesta. El resto de huellas conservó el mismo estado, incluidos cero movimientos y cero tareas. El recinto 18117 queda apagado. Registros, huellas y cinco capturas en `LAB/MASTER-2027-PROPUESTAS-REPOSICION`.
+
+**Primera acción**. Integrar la punta publicada y repetir el foco de reposición y propuestas sobre el corte coordinado en MySQL aislado.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y SHA publicado. DEC-002 publica los puntos seguros y conserva el relevo. Integra la candidata de reposición, verifica el filtrado de la unión en MySQL y el enlace GET acotado y conserva las banderas vigentes de Preparación guiada.

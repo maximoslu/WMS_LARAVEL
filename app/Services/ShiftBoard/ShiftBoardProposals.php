@@ -36,6 +36,11 @@ final class ShiftBoardProposals
     /** @param  array<string, int|string>  $filters */
     public function read(User $actor, array $filters): array
     {
+        foreach (['client_id', 'warehouse_id'] as $scope) {
+            if (isset($filters[$scope])) {
+                $filters[$scope] = (int) $filters[$scope];
+            }
+        }
         $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock())
             ->unionAll($this->preparations->query());
         $types = self::TYPES;

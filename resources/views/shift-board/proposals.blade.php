@@ -14,15 +14,15 @@
             'warehouse_id' => ['Nave', 'Todas las naves', $warehouses],
             'type' => ['Operación', 'Todas las operaciones', $types],
         ] as $field => [$label, $all, $options])
-            <label class="min-w-36">
-                <span class="mb-1 block">{{ $label }}</span>
-                <select class="auth-input" name="{{ $field }}">
+            <div class="min-w-36">
+                <label for="proposal-{{ $field }}" class="mb-1 block">{{ $label }}</label>
+                <select class="auth-input" name="{{ $field }}" id="proposal-{{ $field }}">
                     <option value="">{{ $all }}</option>
                     @foreach ($options as $value => $name)
                         <option value="{{ $value }}" @selected((string) ($filters[$field] ?? '') === (string) $value)>{{ $name }}</option>
                     @endforeach
                 </select>
-            </label>
+            </div>
         @endforeach
         <button type="submit" class="button-primary">Filtrar</button>
         @if ($filters !== [])

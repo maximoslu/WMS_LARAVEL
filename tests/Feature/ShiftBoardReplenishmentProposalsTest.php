@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\LocationCapacitySetting;
+use App\Models\LogisticUnit;
+use App\Models\OperationalTask;
 use App\Models\PickingReplenishment;
 use App\Models\PickingReplenishmentRule;
 use App\Models\Role;
@@ -13,6 +16,7 @@ use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Inventory\InventoryMovementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -91,6 +95,42 @@ final class ShiftBoardReplenishmentProposalsTest extends TestCase
         $this->assertDatabaseCount('picking_replenishments', 0);
     }
 
+    public function test_an_existing_pilot_task_for_the_same_item_and_destination_suppresses_the_proposal(): void
+    {
+        ['admin' => $admin, 'scope' => $scope, 'first' => $origin, 'next' => $waiting,
+            'station' => $destination, 'stock' => $stock] = PickingWaveFixture::make();
+        PutawayFixture::capacity($destination, 30);
+        $rule = $this->rule($scope, $stock[0], $origin, $destination);
+        $url = route('shift-board.proposals', ['type' => 'reposicion']);
+        $label = $stock[0]->item->sku.' · Regla #'.$rule->id;
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee($label);
+
+        $ledger = app(InventoryMovementService::class);
+        $receipt = $ledger->record($ledger->snapshot(null), $ledger->snapshot($stock[1]), InventoryMovement::RECEIPT,
+            'fixture-pilot-replenishment', (string) Str::uuid(), user: $admin);
+        $unit = LogisticUnit::query()->create([
+            'client_id' => $stock[1]->client_id, 'stock_pallet_id' => $stock[1]->id,
+            'code' => 'WMS-00000000000000000001', 'status' => LogisticUnit::ACTIVE, 'kind' => 'full',
+            'contents' => ['pieces' => [['quantity' => 1]]],
+            'operation_key' => (string) Str::uuid(), 'operation_fingerprint' => hash('sha256', 'fixture-pilot-replenishment'),
+        ]);
+        $task = OperationalTask::query()->create($scope + [
+            'created_by' => $admin->id, 'kind' => 'reposicion', 'source_type' => 'putaway', 'source_id' => $receipt->id,
+            'occurrence' => 'reponer-fixture', 'creation_key' => (string) Str::uuid(), 'priority' => 3,
+            'status' => OperationalTask::PAUSED, 'version' => 1,
+        ]);
+        DB::table('stock_putaways')->insert([
+            'operational_task_id' => $task->id, 'receipt_movement_id' => $receipt->id,
+            'logistic_unit_id' => $unit->id, 'pending_replenishment_unit_id' => $unit->id,
+            'origin_location_id' => $waiting->id, 'replenishment_destination_id' => $destination->id,
+        ]);
+
+        $this->get($url)->assertOk()->assertDontSee($label);
+        $task->update(['status' => OperationalTask::CLOSED]);
+        $this->get($url)->assertOk()->assertSee($label);
+        $this->assertDatabaseCount('picking_replenishments', 0);
+    }
+
     public function test_scopes_apply_before_assessing_or_linking_a_rule(): void
     {
         ['admin' => $admin, 'operator' => $operator, 'scope' => $scope, 'first' => $origin, 'station' => $destination, 'stock' => $stock] = PickingWaveFixture::make();
@@ -121,6 +161,8 @@ final class ShiftBoardReplenishmentProposalsTest extends TestCase
         $direction = User::factory()->withRole(Role::query()->where('slug', Role::SUPERADMIN)->sole())->create();
         $this->actingAs($direction)->get($url)->assertOk()->assertSee('Regla #'.$first->id)->assertSee('Regla #'.$second->id)
             ->assertSee('Nave B reservada');
+        $this->get(route('shift-board.proposals', ['type' => 'reposicion', 'warehouse_id' => $externalWarehouse->id, 'client_id' => $external->id]))
+            ->assertOk()->assertSee('Regla #'.$second->id)->assertDontSee('Regla #'.$first->id);
         $this->get($externalUrl)->assertOk()->assertSee('REPOSICION-OTRO-TITULAR');
 
         // A reservation with the wrong holder cannot inflate demand in the authorized route.
@@ -128,6 +170,7 @@ final class ShiftBoardReplenishmentProposalsTest extends TestCase
         $this->get($url)->assertOk()->assertDontSee('13 unidades propuestas')->assertSee('4 unidades propuestas');
         $second->update(['picking_location_id' => $destination->id]);
         $this->get($url)->assertOk()->assertDontSee('Nave B reservada');
+        $this->get($externalUrl)->assertNotFound();
         config(['wms.picking_replenishment_laboratory' => false]);
         $this->get(route('shift-board.proposals'))->assertOk()->assertDontSee('Reposición necesaria');
         $this->get($externalUrl)->assertNotFound();
