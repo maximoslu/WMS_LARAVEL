@@ -11,3 +11,9 @@ Contrato de integración. `routes/client-experience-academy.php` dentro del grup
 Primera acción. Definir los recorridos y persistir evaluaciones y retos propios. Acreditar el simulador, el aislamiento y el reintento en el foco Laravel y en Chrome. Añadir control editorial donde permita conservar estas fronteras.
 
 Relevo. DEC-001 coteja el worktree, la base y el estado de GitHub con el coordinador. DEC-002 conserva los puntos seguros en la rama y entrega el contrato, las evidencias y los pendientes antes de integrar.
+
+## Candidata funcional · 29/12/2026 16:15 Madrid
+
+El registro cliente expone los nueve módulos y seis retos con evaluaciones repetibles. Persisten los hitos de primera aprobación, el estado del intento y su revisión, de forma aislada por usuario y cliente. El registro de Dirección permite editar resumen, ejemplo, pasos y texto del reto, previsualizar, programar la publicación, controlar visibilidad y consultar evaluaciones y retos agregados. El catálogo versionado conserva las preguntas y los criterios de corrección.
+
+`ClientAcademyTest|AcademyTest|TrainingLabTest` aprobó 15 pruebas y 583 aserciones en SQLite. El primer foco permitió corregir el agregado de módulos por slug y el montaje de activación del piloto en una regresión. Se está acreditando la presentación y las capturas con cuentas ficticias en 18135. El registro de rutas se monta localmente para el ensayo; su inclusión en el portal y en Dirección corresponde al corte del coordinador.
