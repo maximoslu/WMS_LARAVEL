@@ -61,3 +61,15 @@ Chrome a 390×844 y 1366×850 comprobó búsqueda por referencia propia, descarg
 **DEC-001.** Cotejar el `main` vigente, Forge y el estado de la instancia permanente. Conservar los worktrees y las pruebas de las otras entregas.
 
 **DEC-002.** Primera acción, incorporar `d47814db` tras comprobar el orden de integración. Repetir `ClientOrderProgressExportTest` y `UbikaOperationalTableTest` en el árbol integrado, junto con la comprobación de los dos albaranes en laboratorio. Registrar el despliegue y verificación central. La reversión es de código, sin migración ni escritura de existencias.
+
+## Seguimiento de recepciones · 29/12/2026 14:45 Madrid
+
+Dirección y Administración en Servidor_MONGE. Árbol `master-2027-g1-recepciones` y rama `codex/master-2027-g1-recepciones` desde `8918ab1f`. Este primer punto modifica este expediente.
+
+Avisos de entrada ya enseña la fecha y unidades previstas, el número de llegadas y los enlaces a los albaranes adjuntos. Una llegada registrada sin albarán carece de fecha, estado y cantidad visibles. Se prepara el desglose de las recepciones propias en revisión o confirmadas y un filtro de los avisos por presencia o estado de llegadas. Se conserva la misma puerta de autoservicio, el ámbito de titular y la descarga de albaranes.
+
+Pendientes el código, las pruebas con dos titulares y una delegada, Chrome en 1366 y 390 px, y la validación PHP en una ventana acordada. El recinto SQLite 18110 es temporal y utiliza datos ficticios. El trabajo no requiere cambios de navegación, operaciones de almacén ni comunicaciones.
+
+**Primera acción**. Habilitar el recinto de ensayo con dos titulares, una delegada y un aviso con llegadas en revisión y confirmadas. Capturar la vista de partida y ampliar su consulta de lectura.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE y el estado de Git en el árbol independiente. DEC-002 publica los puntos seguros en la rama y conserva un relevo. Completa el seguimiento de llegadas de titular en Avisos de entrada, prueba estados, cantidades, filtros y aislamiento de clientes. Entrega la rama al coordinador de la integración.
