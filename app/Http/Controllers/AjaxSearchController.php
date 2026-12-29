@@ -29,6 +29,7 @@ class AjaxSearchController extends Controller
             'client_id' => ['nullable', 'integer', 'exists:clients,id'],
             'active_only' => ['nullable', 'boolean'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'include_boxes' => ['nullable', 'boolean'],
         ]);
 
         $user = $request->user();
@@ -45,7 +46,8 @@ class AjaxSearchController extends Controller
             : filter_var($validated['active_only'] ?? false, FILTER_VALIDATE_BOOL);
 
         return response()->json([
-            'data' => $variantCatalog->search($query, $clientId, $limit, $activeOnly),
+            'data' => $variantCatalog->search($query, $clientId, $limit, $activeOnly,
+                includeBoxes: $user->canAccessRole(Role::ALMACEN) && $request->boolean('include_boxes')),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 

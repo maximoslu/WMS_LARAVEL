@@ -73,6 +73,19 @@ class Item extends Model
         });
     }
 
+    /** @return array<string, array{name: string, units_per_box: int}> */
+    public function boxPresentations(): array
+    {
+        return collect($this->catalog['packages'] ?? [])
+            ->filter(fn ($package): bool => is_array($package)
+                && is_string($package['name'] ?? null)
+                && filled($package['name'])
+                && filter_var($package['units_per_box'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false)
+            ->mapWithKeys(fn (array $package): array => [
+                $package['name'] => ['name' => $package['name'], 'units_per_box' => (int) $package['units_per_box']],
+            ])->all();
+    }
+
     public function effectiveMerchandiseManagementMode(): MerchandiseManagementMode
     {
         return $this->merchandise_management_mode

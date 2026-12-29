@@ -133,6 +133,7 @@ class GoodsDispatchController extends Controller
                     'requested_units' => $line['requested_units'],
                     'requested_pallets' => $line['requested_pallets'],
                     'requested_peaks' => $line['requested_peaks'],
+                    'box_package' => $line['box_package'] ?? null,
                 ]);
             }
 

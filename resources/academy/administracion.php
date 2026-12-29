@@ -68,6 +68,22 @@ return [
         'result' => 'El pedido tiene su referencia y aparece en Pedidos con las cantidades solicitadas y su estado operativo.',
         'errors' => ['Si una referencia no se ofrece, revisa el cliente seleccionado y el estado del artículo.', 'Si se interrumpe la respuesta después de enviar, busca el pedido existente antes de volver a enviarlo.'],
     ],
+    'importar-pedidos' => [
+        'title' => 'Importar pedidos desde Excel o CSV',
+        'summary' => 'Comprueba un fichero de pedidos y guárdalo como borradores para el cliente elegido.',
+        'route' => 'merchandise-requests.import.index',
+        'access' => Role::ADMINISTRACION,
+        'aliases' => ['d1', 'excel', 'csv', 'carga de pedidos', 'previsualización', 'importación'],
+        'requirements' => ['Cliente, referencia de pedido, SKU, tipo de unidad y cantidad.', 'Una única hoja XLSX o un CSV UTF-8.'],
+        'steps' => [
+            'Abre Pedidos y pulsa Importar pedidos. Descarga la plantilla CSV o Excel.',
+            'Completa una fila por artículo y repite la referencia del pedido para agrupar sus líneas. Usa UNIDAD o PALÉ.',
+            'Elige el cliente, carga el fichero y comprueba la previsualización. Usa Corregir fila para resolver incidencias y guarda cada corrección.',
+            'Pulsa Crear borradores y abre el resultado. Revisa cada pedido en el circuito habitual antes de enviarlo.',
+        ],
+        'result' => 'Cada referencia genera un único borrador para el cliente seleccionado. El stock sigue disponible hasta que el circuito ordinario lo comprometa.',
+        'errors' => ['Una referencia duplicada ya existe para ese cliente. Comprueba el pedido anterior.', 'Si el archivo contiene fórmulas, sustituye las celdas por valores. Los destinatarios deben existir en el cliente seleccionado.'],
+    ],
     'consulta-stock' => [
         'title' => 'Consultar e interpretar el stock',
         'summary' => 'Distingue las existencias físicas de las unidades reservadas y disponibles.',

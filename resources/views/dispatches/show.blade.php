@@ -17,7 +17,7 @@
     $requestedUnits = $dispatch->requestedUnitsCount();
     $loadedUnits = $dispatch->loadedUnitsCount();
     $lineCount = $dispatch->lines->count();
-    $unitDispatchGroups = $dispatch->lines->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT)
+    $unitDispatchGroups = $dispatch->lines->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT && $line->box_package === null)
         ->groupBy(fn ($line) => $line->item_id.':'.(int) $line->is_extra_line);
     $onlyUnits = $unitDispatchGroups->sum->count() === $lineCount;
     $sourceLabel = $dispatch->type === \App\Models\GoodsDispatch::TYPE_REQUEST ? 'Salida desde pedido' : 'Salida manual';
@@ -440,7 +440,7 @@
                             && (($line->item?->catalog['shelf_life']['serial'] ?? null) === 'required'
                                 || ($unitStockOptionsByItem[$line->item_id] ?? collect())->contains('serial_tracked', true));
                     @endphp
-                    @if ($line->lineType() === \App\Support\WmsLineType::UNIT && ! $serialUnitLine && ! $canCorrectSentDispatch)
+                    @if ($line->lineType() === \App\Support\WmsLineType::UNIT && $line->box_package === null && ! $serialUnitLine && ! $canCorrectSentDispatch)
                         @php
                             $units = $unitDispatchGroups[$line->item_id.':'.(int) $line->is_extra_line];
                         @endphp
@@ -514,7 +514,7 @@
                                 <label class="auth-field">
                                     <span>Partida de recogida</span>
                                     <select name="lines[line_{{ $line->id }}][stock_pallet_id]" class="auth-input">
-                                        <option value="">{{ $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona lote y ubicación' }}</option>
+                                        <option value="">{{ $line->box_package === null && $dispatch->client->allowsUnitStockDeficit() ? 'Sin partida física · registrar déficit' : 'Selecciona lote y ubicación' }}</option>
                                         @foreach ($unitStockOptionsByItem[$line->item_id] ?? [] as $batch)
                                             @continue($batch->quantity_units <= 0 || ($line->lot && $line->lot !== \App\Support\Stock\LotNormalizer::NO_LOT && $line->lot !== $batch->lot))
                                             <option value="{{ $batch->id }}" @selected((int) ($input['stock_pallet_id'] ?? $line->stock_pallet_id) === $batch->id)>{{ $batch->lot }} · {{ $batch->fullLocationLabel() ?? 'Sin ubicación' }} · {{ number_format($batch->quantity_units, 0, ',', '.') }} uds</option>
@@ -522,6 +522,15 @@
                                     </select>
                                 </label>
                             @endif
+                            @if ($line->box_package !== null)
+                                <label class="auth-field">
+                                    <span>Cajas cargadas</span>
+                                    <input type="number" min="0" step="1" class="auth-input"
+                                        max="{{ intdiv($line->requestedUnitsTotal(), $line->box_package['units_per_box']) }}"
+                                        name="lines[line_{{ $line->id }}][loaded_boxes]"
+                                        value="{{ old('lines.line_'.$line->id.'.loaded_boxes', intdiv($line->loadedUnitsTotal(), $line->box_package['units_per_box'])) }}" required>
+                                </label>
+                            @else
                             <label class="auth-field">
                                 <span>{{ match ($line->lineType()) {
                                     \App\Support\WmsLineType::UNIT => 'Unidades cargadas',
@@ -539,6 +548,7 @@
                                     required
                                 >
                             </label>
+                            @endif
 
                             @if ($line->stockPallet?->serial_tracked || $serialUnitLine)
                                 <label class="auth-field">

@@ -18,7 +18,7 @@ class StockVariantCatalog
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function search(string $query, ?int $clientId = null, int $limit = 10, bool $activeOnly = true, bool $requireAvailableStock = false, bool $forOrder = false): array
+    public function search(string $query, ?int $clientId = null, int $limit = 10, bool $activeOnly = true, bool $requireAvailableStock = false, bool $forOrder = false, bool $includeBoxes = false): array
     {
         $normalizedQuery = trim($query);
         $lotQuery = LotNormalizer::isNoLotAlias($normalizedQuery)
@@ -76,7 +76,7 @@ class StockVariantCatalog
             ->each(fn (StockPallet $batch) => $batch->setRelation('item', $item)));
         $balances = $this->availability->forBatches($batches);
         $variants = $items
-            ->flatMap(fn (Item $item) => $this->variantsForItem($item, $balances, $requireAvailableStock, $forOrder))
+            ->flatMap(fn (Item $item) => $this->variantsForItem($item, $balances, $requireAvailableStock, $forOrder, $includeBoxes))
             ->values()
             ->all();
 
@@ -167,8 +167,13 @@ class StockVariantCatalog
                     return null;
                 }
                 $balance = $balances->get($stockPalletId);
+                $boxName = $payload['box_name'] ?? null;
+                $box = is_string($boxName) ? ($item->boxPresentations()[$boxName] ?? null) : null;
 
                 $variant = match (true) {
+                    ($payload['line_type'] ?? null) === 'box' => ! $forOrder && $box !== null && $stockPallet !== null
+                        ? $this->buildBoxVariant($item, $stockPallet, $balance, $box)
+                        : null,
                     $lineType === WmsLineType::UNIT => $this->buildUnitVariant($item, $stockPallet, $balance, $forOrder && $stockPalletId === null && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units),
                     $lineType === WmsLineType::PEAK && $stockPallet instanceof StockPallet && $stockPeakIndex !== null => $this->buildPeakVariant($item, $stockPallet, $stockPeakIndex, max(0, (int) ($stockPallet->{'peak_'.$stockPeakIndex} ?? 0)), $balance),
                     $lineType === WmsLineType::PALLET && $stockPallet instanceof StockPallet => $this->buildPalletVariant($item, $stockPallet, $balance),
@@ -198,7 +203,7 @@ class StockVariantCatalog
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function variantsForItem(Item $item, Collection $balances, bool $requireAvailableStock, bool $forOrder): array
+    private function variantsForItem(Item $item, Collection $balances, bool $requireAvailableStock, bool $forOrder, bool $includeBoxes): array
     {
         $variants = collect();
         $mode = $item->effectiveMerchandiseManagementMode();
@@ -225,6 +230,13 @@ class StockVariantCatalog
             $balance = $balances[$stockPallet->id];
             if ($mode !== MerchandiseManagementMode::Pallets && $balance['available'] > 0) {
                 $variants->push($this->buildUnitVariant($item, $stockPallet, $balance));
+                if ($includeBoxes) {
+                    foreach ($item->boxPresentations() as $box) {
+                        if ($box['units_per_box'] <= $balance['available']) {
+                            $variants->push($this->buildBoxVariant($item, $stockPallet, $balance, $box));
+                        }
+                    }
+                }
             }
 
             if ($mode === MerchandiseManagementMode::Units) {
@@ -433,6 +445,23 @@ class StockVariantCatalog
                 $locationLabel,
                 $allowDeficit ? 'Déficit permitido y pendiente de regularización' : null,
             ]),
+        ]);
+    }
+
+    /** @param array{name: string, units_per_box: int} $box */
+    private function buildBoxVariant(Item $item, StockPallet $batch, array $balance, array $box): array
+    {
+        $key = 'box:'.$item->id.':'.$batch->id.':'.hash('sha256', $box['name']);
+
+        return array_replace($this->buildUnitVariant($item, $batch, $balance), [
+            'variant_key' => $key,
+            'id' => $key,
+            'line_type' => 'box',
+            'line_type_label' => 'Caja',
+            'box_name' => $box['name'],
+            'units_per_box' => $box['units_per_box'],
+            'quantity_max' => intdiv(max(0, $balance['available']), $box['units_per_box']),
+            'allows_stock_deficit' => false,
         ]);
     }
 
