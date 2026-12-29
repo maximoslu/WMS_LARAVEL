@@ -80,3 +80,13 @@ Vite compiló 101 módulos. Node 63/63 y Pint conformes. El cambio carece de mig
 **Primera acción**. Integrar la rama en el corte coordinado y repetir el foco de preparación, propuestas y picking sobre MySQL aislado.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra la fuente de preparación pendiente. Repite el foco con dos titulares y naves, la suma de reservas por partida, el remanente y el acceso de lectura al pedido.
+
+## Incremento · Reposición necesaria · 29/12/2026 16:35 Madrid
+
+Dirección, Administración y Almacén en Servidor_MONGE. Árbol `master-2027-propuestas-reposicion`, rama `codex/master-2027-propuestas-reposicion` y base `fd88ca95cf5fd76ec90a780d41fe8cca00562725`. El control inicial modifica sólo este expediente. GitHub main y el cierre G2 acreditan ese SHA y Forge 87013328.
+
+La bandeja carece de una señal de necesidad vigente para las reglas de reposición de preparación guiada. Se estudiará reutilizar el cálculo existente en una consulta de sólo lectura con el ámbito del turno, sin arrancar una tarea ni provocar cambios de inventario. El enlace abrirá la pestaña operativa existente del cliente y nave autorizados.
+
+**Primera acción**. Determinar cómo reutilizar el cálculo de reposición y acreditar la capacidad, además de detectar trabajos activos para la misma ruta. Verificar los casos en SQLite y Chrome dentro de un recinto propio.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol independiente. DEC-002 publica los puntos seguros en la rama y conserva el relevo. Completa la señal de reposición acreditada y verifica el alcance de las dos cuentas, el enlace operativo, las exclusiones y la lectura sin escrituras. Entrega la rama al coordinador de la integración.
