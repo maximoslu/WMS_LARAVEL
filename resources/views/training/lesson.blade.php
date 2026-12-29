@@ -27,6 +27,9 @@
     <div class="academy-overview academy-overview--top">
         <section class="academy-panel">
             <h2>Cómo actuar</h2>
+            @isset($lesson['objective'])
+                <p>{{ $lesson['objective'] }}</p>
+            @endisset
             <ol class="academy-steps">
                 @foreach ($lesson['steps'] as $step)
                     <li>{{ $step }}</li>
@@ -57,9 +60,14 @@
 
     <section class="academy-panel">
         <h2>Comprueba el procedimiento</h2>
+        @if (isset($lesson['checks']) && $progress)
+            <p>Respuestas comprobadas · {{ $progress->step + $progress->corrections }}. Correcciones de práctica · {{ $progress->corrections }}.</p>
+        @endif
         @if ($progress?->completed_at)
             <p class="academy-feedback" role="status">Práctica completada. {{ $lesson['feedback'] }}</p>
-            <p>Correcciones de práctica · {{ $progress->corrections }}.</p>
+            @unless (isset($lesson['checks']))
+                <p>Correcciones de práctica · {{ $progress->corrections }}.</p>
+            @endunless
         @else
             <form method="post" action="{{ route('training.respond', [$workspace, $lessonKey]) }}">
                 @csrf

@@ -114,7 +114,7 @@ class TrainingLabTest extends TestCase
         $this->post(route('training.respond', [$workspace, 'picking-pallets']), ['revision' => 0, 'answer' => 'one'])->assertSessionHas('training_status', 'completed');
         $this->post(route('training.respond', [$workspace, 'expedicion']), ['revision' => 0, 'answer' => 'reject'])->assertSessionHas('training_status', 'completed');
         $this->post(route('training.respond', [$workspace, 'packing-pallets']), ['revision' => 0, 'answer' => 'stop'])->assertSessionHas('training_status', 'completed');
-        $this->get(route('training.index'))->assertSeeText('5 de 6 prácticas completadas');
+        $this->get(route('training.index'))->assertSeeText('5 de 7 prácticas completadas');
         $this->assertDatabaseCount('training_progress', 5);
         $this->assertDatabaseHas('training_progress', ['lesson' => 'recepcion', 'revision' => 2, 'corrections' => 1]);
         foreach (['items', 'stock_pallets', 'inventory_movements', 'goods_receipts', 'packing_jobs', 'goods_dispatches'] as $table) {
@@ -297,6 +297,48 @@ class TrainingLabTest extends TestCase
         $this->assertDatabaseHas('training_progress', ['user_id' => $manager->id, 'lesson' => $office, 'step' => 3, 'revision' => 4]);
         $this->assertDatabaseHas('training_progress', ['user_id' => $worker->id, 'lesson' => $floor, 'step' => 0, 'revision' => 3, 'completed_at' => null]);
         foreach (['stock_inventory_sessions', 'stock_inventory_readings', 'stock_reservations', 'inventory_movements', 'stock_pallets'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_relocation_practice_checks_identity_capacity_and_balance_without_operational_changes(): void
+    {
+        $workspace = $this->workspace('LAB-Reubicación', 'units', ['ubicacion']);
+        $foreign = $this->workspace('LAB-Nave ajena', 'units', ['ubicacion']);
+        $worker = $this->person(Role::ALMACEN, $workspace);
+        $office = $this->person(Role::ADMINISTRACION, $workspace);
+        $holder = $this->person(Role::CLIENTE, $workspace, scoped: false);
+        $slug = 'reubicacion-partida';
+        $lesson = route('training.lesson', [$workspace, $slug]);
+        $respond = route('training.respond', [$workspace, $slug]);
+        $restart = route('training.restart', [$workspace, $slug]);
+
+        $this->actingAs($worker)->get(route('training.index'))->assertOk()->assertSeeText('Ubicación y capacidad')->assertSeeText('Reubicación de una partida');
+        $this->get($lesson)->assertOk()->assertSeeText('Trasladar la partida completa a un hueco apto')->assertSeeText('Paso 1 de 3')->assertSeeText('LAB-MAT-01');
+        $this->get(route('training.lesson', [$foreign, $slug]))->assertNotFound();
+        $this->post($respond, ['revision' => 0, 'answer' => 'match-origin'])->assertSessionHas('training_status', 'advance');
+        $this->post($respond, ['revision' => 1, 'answer' => 'use-suggestion'])->assertSessionHas('training_status', 'retry');
+        $this->get($lesson)->assertSeeText('Paso 2 de 3')->assertSeeText('Un hueco libre puede ser insuficiente en altura')
+            ->assertSeeText('Respuestas comprobadas · 2. Correcciones de práctica · 1.');
+        $this->post($respond, ['revision' => 2, 'answer' => 'reject-height'])->assertSessionHas('training_status', 'advance');
+        $this->post($respond, ['revision' => 3, 'answer' => 'reconcile'])->assertSessionHas('training_status', 'completed');
+        $this->get($lesson)->assertSeeText('La partida pasa de LAB-A01 a LAB-C03 y conserva las 80 unidades')
+            ->assertSeeText('Respuestas comprobadas · 4. Correcciones de práctica · 1.');
+
+        $this->actingAs($office)->get($lesson)->assertOk()->assertSeeText('Paso 1 de 3')->assertDontSeeText('Práctica completada');
+        $this->actingAs($holder)->get(route('training.index'))->assertOk()->assertDontSeeText('Reubicación de una partida');
+        $this->get($lesson)->assertNotFound();
+        $this->post($respond, ['revision' => 0, 'answer' => 'match-origin'])->assertNotFound();
+
+        $this->actingAs($worker)->post($restart, ['revision' => 4])->assertSessionHas('training_status', 'restarted');
+        $this->get($lesson)->assertSeeText('Paso 1 de 3')->assertSeeText('Respuestas comprobadas · 0. Correcciones de práctica · 0.');
+        $this->post($respond, ['revision' => 3, 'answer' => 'reconcile'])->assertSessionHas('training_status', 'unchanged');
+        $this->assertDatabaseHas('training_progress', ['user_id' => $worker->id, 'lesson' => $slug, 'step' => 0, 'revision' => 5, 'completed_at' => null]);
+
+        $workspace->update(['modules' => ['recepcion']]);
+        $this->get($lesson)->assertNotFound();
+        $this->post($restart, ['revision' => 5])->assertNotFound();
+        foreach (['stock_pallets', 'inventory_movements', 'operational_tasks', 'merchandise_requests', 'jobs', 'notification_deliveries'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
     }
