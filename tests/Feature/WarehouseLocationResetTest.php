@@ -216,8 +216,9 @@ final class WarehouseLocationResetTest extends TestCase
     {
         [$manager, $site, , $batch, $item] = $this->nave();
         $batch->update([
-            'location_id' => null, 'unlocated_warehouse_id' => $site->id, 'warehouse_pallets' => 2,
+            'location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $site->id, 'warehouse_pallets' => 2,
             'full_pallets' => 2, 'quantity_units' => 80, 'units_per_pallet' => 40,
+            'peak_1' => 0,
         ]);
         $dispatch = GoodsDispatch::factory()->create(['client_id' => $site->client_id, 'created_by' => $manager->id]);
         GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create([
