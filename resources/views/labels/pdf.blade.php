@@ -61,6 +61,7 @@
             height: 68mm;
             border: 1.6mm solid #000;
             border-collapse: collapse;
+            table-layout: fixed;
             text-align: center;
         }
 
@@ -74,24 +75,9 @@
 
         .article-value {
             display: block;
-            font-size: 28mm;
             font-weight: 700;
-            line-height: 1;
+            line-height: 1.12;
             white-space: nowrap;
-        }
-
-        .article-value-medium {
-            font-size: 22mm;
-        }
-
-        .article-value-long {
-            font-size: 10mm;
-        }
-
-        .article-value-wrap {
-            font-size: 8mm;
-            line-height: 1.18;
-            white-space: normal;
         }
 
         .details-row {
@@ -106,7 +92,7 @@
             position: absolute;
             top: 0;
             width: 80mm;
-            height: 42mm;
+            height: 33mm;
             padding: 5mm 6mm 3mm;
             border: 1.3mm solid #000;
             border-radius: 6mm;
@@ -132,20 +118,20 @@
         .detail-value {
             display: block;
             text-align: center;
-            font-size: 14mm;
             font-weight: 700;
-            line-height: 1;
+            line-height: 1.02;
+            white-space: nowrap;
         }
 
         .detail-value-units {
-            font-size: 23mm;
             margin-top: -1mm;
         }
 
         .label-logo {
             display: block;
-            width: 42mm;
-            height: auto;
+            width: auto;
+            height: 7mm;
+            margin-left: auto;
         }
 
         .label-mark {
@@ -153,7 +139,7 @@
             right: 8mm;
             bottom: 1mm;
             width: 42mm;
-            height: 10mm;
+            height: 8mm;
             text-align: right;
             overflow: hidden;
         }
@@ -178,32 +164,52 @@
     @php
         $logoPath = public_path('brand/maximo-logo-horizontal.png');
         $logoAvailable = file_exists($logoPath) && (extension_loaded('gd') || extension_loaded('imagick'));
+        $fontMetrics = app('dompdf')->getFontMetrics();
+        $boldFont = $fontMetrics->getFont('DejaVu Sans', 'bold');
+        $fitText = static function (array $lines, float $widthMm, float $maxSizeMm) use ($fontMetrics, $boldFont): string {
+            // At 1 pt the measured width scales directly with the font size.
+            $widestLine = max([1, ...array_map(fn (string $line): float => $fontMetrics->getTextWidth($line, $boldFont, 1), $lines)]);
+
+            return number_format(min($maxSizeMm, $widthMm / $widestLine), 2, '.', '');
+        };
     @endphp
 
     @foreach ($labels->chunk(2) as $pageLabels)
-        @php($pageLabels = $pageLabels->values())
+        @php
+            $pageLabels = $pageLabels->values();
+        @endphp
         <div class="label-page {{ ! $loop->last ? 'label-page-break' : '' }}">
             @foreach ([0, 1] as $slotIndex)
-                @php($label = $pageLabels->get($slotIndex))
+                @php
+                    $label = $pageLabels->get($slotIndex);
+                @endphp
                 <div class="label-slot {{ $slotIndex === 0 ? 'label-top' : 'label-bottom' }}">
                     @if ($label)
-                        @php($article = $label['sku'] ?: $label['article'])
-                        @php($articleClass = strlen($article) > 34 ? 'article-value-wrap' : (strlen($article) > 18 ? 'article-value-long' : (strlen($article) > 10 ? 'article-value-medium' : '')))
+                        @php
+                            $articleLines = mb_str_split($label['sku'] ?: $label['article'], 34);
+                            $lotLines = mb_str_split($label['lot'], 24);
+                            $units = number_format((int) $label['units'], 0, ',', '.');
+                            $articleSize = $fitText($articleLines, 180, count($articleLines) > 1 ? 8 : 28);
+                            $lotSize = $fitText($lotLines, 66, min(14, 21 / max(1, count($lotLines))));
+                            $unitsSize = $fitText([$units], 66, 23);
+                        @endphp
                         <div class="label-content">
                             <table class="article-table" role="presentation">
                                 <tr>
-                                    <td><span class="article-value {{ $articleClass }}">{{ $article }}</span></td>
+                                    <td>
+                                        <span class="article-value" style="font-size: {{ $articleSize }}mm">@foreach ($articleLines as $line){{ $line }}@if (! $loop->last)<br>@endif @endforeach</span>
+                                    </td>
                                 </tr>
                             </table>
 
                             <div class="details-row" aria-label="Datos principales de etiqueta">
                                 <div class="detail-box detail-box-lot">
                                     <span class="detail-label">LOTE:</span>
-                                    <span class="detail-value">{{ $label['lot'] }}</span>
+                                    <span class="detail-value" style="font-size: {{ $lotSize }}mm">@foreach ($lotLines as $line){{ $line }}@if (! $loop->last)<br>@endif @endforeach</span>
                                 </div>
                                 <div class="detail-box detail-box-units">
                                     <span class="detail-label">UNIDADES:</span>
-                                    <span class="detail-value detail-value-units">{{ number_format((int) $label['units'], 0, ',', '.') }}</span>
+                                    <span class="detail-value detail-value-units" style="font-size: {{ $unitsSize }}mm">{{ $units }}</span>
                                 </div>
                             </div>
 

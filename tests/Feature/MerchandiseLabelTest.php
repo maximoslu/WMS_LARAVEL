@@ -201,7 +201,8 @@ class MerchandiseLabelTest extends TestCase
         $html = $this->renderLabelsHtml($labels);
 
         $this->assertSame(1, substr_count($html, 'class="label-page'));
-        $this->assertSame(2, substr_count($html, 'class="article-value article-value-wrap"'));
+        $this->assertSame(2, substr_count($html, 'class="article-value" style="font-size: '));
+        $this->assertStringContainsString('LL6E704-LOTE-LARGO-CONTR<br>', $html);
         $this->assertSame(1, $this->renderLabelsPdfPageCount($labels));
     }
 
