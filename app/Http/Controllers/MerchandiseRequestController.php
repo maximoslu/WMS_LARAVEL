@@ -235,7 +235,7 @@ class MerchandiseRequestController extends Controller
         }
 
         return response()->json([
-            'data' => $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true),
+            'data' => $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true, includeBoxes: true),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
@@ -357,6 +357,7 @@ class MerchandiseRequestController extends Controller
                     'item_id' => $line['item_id'],
                     'stock_pallet_id' => $line['stock_pallet_id'],
                     'line_type' => $line['line_type'],
+                    'box_package' => $line['box_package'] ?? null,
                     'stock_peak_index' => $line['stock_peak_index'],
                     'lot' => $line['lot'],
                     'destination_location' => $line['destination_location'],
@@ -941,7 +942,9 @@ class MerchandiseRequestController extends Controller
             ->map(fn (MerchandiseRequestLine $line): array => [
                 'item_id' => $line->item_id,
                 'stock_pallet_id' => $line->stock_pallet_id,
-                'line_type' => $line->lineType(),
+                'line_type' => $line->box_package === null ? $line->lineType() : 'box',
+                'box_name' => $line->box_package['name'] ?? null,
+                'box_factor' => $line->box_package['units_per_box'] ?? null,
                 'stock_peak_index' => $line->stock_peak_index,
                 'quantity' => $line->requestedQuantity(),
                 'destination_location' => $line->destination_location,

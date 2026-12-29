@@ -49,3 +49,7 @@ Cajas, Chrome y MySQL 18104. La revisión de navegador detectó una consulta mal
 DEC-001. Servidor_MONGE · Rama codex/master-2027-cajas-pedidos desde 05d66849, liberación de cajas manuales Forge 86998891. Se preserva el entorno QA-001 permanente.
 
 DEC-002. Continuar con el contrato de presentación del pedido hasta sucesivos viajes. Reutilizar la unidad base y la reserva existentes, conservar nombre y factor de la caja en el pedido y su salida y exigir cajas completas en cada lote. Validar parciales, liberación y albarán desde MySQL y navegador. Mantener el avance incompleto fuera de main y registrar sus límites.
+
+Cajas desde pedido. El tipo de expedición conserva el lote y la presentación elegida, con la reserva en unidades del libro de stock. Chrome y MySQL en 18104 acreditaron un pedido de tres cajas de seis unidades, 18 reservadas, viaje de una caja dejando el resto pendiente y segundo viaje de dos cajas. Cada PDF confirmó su cantidad y el lote. El pedido terminó 18/18. Foco inicial SQLite 2/61, MySQL 26/298 y Vite 100. El primer recorrido detectó que el detalle de salida solo mostraba la decisión sobre el resto después de marcar Enviado. La decisión se incorporó al envío de cargas por caja y se repitió el recorrido completo. La primera compilación Blade se corrigió antes de las pruebas conformes.
+
+La extensión añade una columna JSON nullable a las líneas de pedido. Al revertir código se conserva la columna con los datos cargo-documentales. Están pendientes el cruce final y la publicación.

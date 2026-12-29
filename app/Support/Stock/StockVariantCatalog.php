@@ -171,7 +171,7 @@ class StockVariantCatalog
                 $box = is_string($boxName) ? ($item->boxPresentations()[$boxName] ?? null) : null;
 
                 $variant = match (true) {
-                    ($payload['line_type'] ?? null) === 'box' => ! $forOrder && $box !== null && $stockPallet !== null
+                    ($payload['line_type'] ?? null) === 'box' => $box !== null && $stockPallet !== null
                         ? $this->buildBoxVariant($item, $stockPallet, $balance, $box)
                         : null,
                     $lineType === WmsLineType::UNIT => $this->buildUnitVariant($item, $stockPallet, $balance, $forOrder && $stockPalletId === null && $item->effectiveMerchandiseManagementMode() === MerchandiseManagementMode::Units),
@@ -185,6 +185,9 @@ class StockVariantCatalog
                 }
 
                 $variant['selected_quantity'] = $quantity;
+                if ($variant['line_type'] === 'box' && isset($payload['box_factor'])) {
+                    $variant['box_factor'] = (int) $payload['box_factor'];
+                }
                 $variant['destination_location'] = trim((string) ($payload['destination_location'] ?? '')) !== ''
                     ? trim((string) $payload['destination_location'])
                     : null;
@@ -211,9 +214,18 @@ class StockVariantCatalog
         if ($forOrder && $mode === MerchandiseManagementMode::Units) {
             $available = $item->stockPallets->sum(fn (StockPallet $batch) => $balances[$batch->id]['available']);
 
-            return $requireAvailableStock && ! $allowDeficit && $available <= 0
-                ? []
-                : [$this->buildUnitVariant($item, balance: ['available' => $available], orderDemand: true)];
+            if ($requireAvailableStock && ! $allowDeficit && $available <= 0) {
+                return [];
+            }
+
+            $variants->push($this->buildUnitVariant($item, balance: ['available' => $available], orderDemand: true));
+            if ($includeBoxes) {
+                foreach ($item->stockPallets as $batch) {
+                    $variants->push(...$this->boxVariants($item, $batch, $balances[$batch->id]));
+                }
+            }
+
+            return $variants->all();
         }
 
         $availableBatches = $item->stockPallets->filter(fn (StockPallet $stockPallet) => ($this->batchHasAvailableVariants($stockPallet)
@@ -231,11 +243,7 @@ class StockVariantCatalog
             if ($mode !== MerchandiseManagementMode::Pallets && $balance['available'] > 0) {
                 $variants->push($this->buildUnitVariant($item, $stockPallet, $balance));
                 if ($includeBoxes) {
-                    foreach ($item->boxPresentations() as $box) {
-                        if ($box['units_per_box'] <= $balance['available']) {
-                            $variants->push($this->buildBoxVariant($item, $stockPallet, $balance, $box));
-                        }
-                    }
+                    $variants->push(...$this->boxVariants($item, $stockPallet, $balance));
                 }
             }
 
@@ -448,6 +456,14 @@ class StockVariantCatalog
         ]);
     }
 
+    private function boxVariants(Item $item, StockPallet $batch, array $balance): array
+    {
+        return collect($item->boxPresentations())
+            ->filter(fn (array $box): bool => $box['units_per_box'] <= $balance['available'])
+            ->map(fn (array $box): array => $this->buildBoxVariant($item, $batch, $balance, $box))
+            ->values()->all();
+    }
+
     /** @param array{name: string, units_per_box: int} $box */
     private function buildBoxVariant(Item $item, StockPallet $batch, array $balance, array $box): array
     {
@@ -459,6 +475,7 @@ class StockVariantCatalog
             'line_type' => 'box',
             'line_type_label' => 'Caja',
             'box_name' => $box['name'],
+            'box_factor' => $box['units_per_box'],
             'units_per_box' => $box['units_per_box'],
             'quantity_max' => intdiv(max(0, $balance['available']), $box['units_per_box']),
             'allows_stock_deficit' => false,

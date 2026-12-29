@@ -96,6 +96,7 @@ final class MerchandiseRequestCreationService
                 'item_id' => $line['item_id'],
                 'stock_pallet_id' => $line['stock_pallet_id'],
                 'line_type' => $line['line_type'],
+                'box_package' => $line['box_package'] ?? null,
                 'stock_peak_index' => $line['stock_peak_index'],
                 'lot' => $line['lot'],
                 'destination_location' => $line['destination_location'] ?? null,
