@@ -27,3 +27,11 @@ DEC-001. Cotejar el HEAD de codex/master-2027-masivas y main antes de promover. 
 CENTRAL-003C MySQL aislado, 61 pruebas y 634 aserciones. Cubre descarga masiva, Gestión de albaranes, documentos del portal y Academia. Log local LOGS/CENTRAL-003C/mysql/20261229-142043-focus-652cf3137ec8.txt. Motor detenido y guarda liberada. La inversión del diff en un índice independiente recuperó el árbol 9d6d6391 de c15d8e36.
 
 Código del corte 471bc723 en codex/master-2027-masivas. Candidata verificada para revisión e integración. La publicación y el cotejo productivo corresponden a coordinación. Mantener sin cambios los documentos y el registro de auditoría si se revierte el código.
+
+## Segundo corte · CSV de pedidos seleccionados
+
+Servidor_MONGE · Administración · 29/12/2026 Madrid. Rama codex/master-2027-masivas-pedidos, base 8813327f, worktree master-2027-masivas-pedidos. El listado de pedidos ofrecerá una selección discontinua para revisar y descargar un CSV con hasta 50 pedidos de un cliente. El formato reutiliza el CSV filtrado de oficina.
+
+DEC-001. Cotejar ese árbol y conservar las otras ramas. La publicación se limita a la rama de desarrollo.
+
+DEC-002. Primera acción exacta. Reutilizar las columnas del CSV de oficina y el alcance de pedidos. Añadir selección entre páginas, una revisión breve y comprobación íntegra antes de responder con el archivo. Verificar permisos y filas con PHP aislado y Chrome en escritorio y móvil. Pendiente implementación y pruebas.
