@@ -78,7 +78,8 @@ return [
         'requirements' => ['Cliente, referencia de pedido, SKU, tipo de unidad y cantidad.', 'Una única hoja XLSX o un CSV UTF-8.'],
         'steps' => [
             'Abre Pedidos y pulsa Importar pedidos. Descarga la plantilla CSV o Excel.',
-            'Completa una fila por artículo y repite la referencia del pedido para agrupar sus líneas. Usa UNIDAD o PALÉ.',
+            'Repite la referencia del pedido para agrupar sus líneas. Usa UNIDAD, PALÉ o CAJA.',
+            'Para CAJA, indica el nombre de la presentación y el lote. Añade el código del hueco si el lote figura en varias ubicaciones y comprueba la equivalencia en unidades.',
             'Elige el cliente y carga el fichero. Si la cabecera usa otros nombres, asigna cada columna al campo del pedido o exclúyela expresamente.',
             'Comprueba la previsualización. Usa Corregir fila para resolver incidencias y guarda cada corrección.',
             'Pulsa Crear borradores y abre el resultado. Comprueba la entrega solicitada, si consta, y elige el nivel de servicio antes de enviar el pedido.',

@@ -24,6 +24,7 @@ use App\Services\MerchandiseRequests\MerchandiseRequestNotificationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestScheduleService;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockAvailability;
+use App\Support\MerchandiseRequestCsv;
 use App\Support\MerchandiseRequestDetail;
 use App\Support\MerchandiseRequestProgress;
 use App\Support\OperationalTable;
@@ -111,9 +112,7 @@ class MerchandiseRequestController extends Controller
 
             $scope->with('client');
 
-            return $list->csv('pedidos-filtrados.csv', ['Pedido', 'Fecha', 'Estado', 'Cliente'], fn (MerchandiseRequest $order): array => [
-                $order->referenceCode(), $order->submittedAt()?->format('Y-m-d H:i'), $order->statusLabel(), $order->client?->name,
-            ]);
+            return $list->csv('pedidos-filtrados.csv', MerchandiseRequestCsv::OFFICE_HEADERS, MerchandiseRequestCsv::officeRow(...));
         }
 
         $filters = [
@@ -127,12 +126,15 @@ class MerchandiseRequestController extends Controller
         $orders = $list->query()->with(['client', 'requestedBy', 'lines.item', 'dispatch', 'openDispatch'])
             ->paginate(12)->appends([...$filters, 'sort' => $list->sort]);
 
+        $clients = $isClient ? collect() : Client::query()->where('active', true)->orderBy('name')->get();
+
         return view('merchandise-requests.index', [
             'requests' => $orders,
             'progressByOrder' => $progress->forOrders($orders->getCollection()),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
-            'clients' => $isClient ? collect() : Client::query()->where('active', true)->orderBy('name')->get(),
+            'clients' => $clients,
+            'canSelectOrders' => MerchandiseRequestCsv::maySelect($user, $clientId) && $clients->contains('id', $clientId),
             'filters' => $filters,
             'isClient' => $isClient,
             'canEditDrafts' => $this->canManageDrafts($user),
