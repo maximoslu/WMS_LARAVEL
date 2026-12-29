@@ -1,5 +1,13 @@
 # U11 · Oleadas y reposición de picking · Hilo 1
 
+## MASTER-2027 · Bloque 6 · 29/12/2026 14:08 Madrid
+
+Dirección y Almacén · Servidor_MONGE. Rama `codex/master-2027-reposicion` desde `2152abc7`, comprobado contra `main`. El circuito U11 calcula demanda de reserva, mínimos, máximo físico y cantidades parciales por origen. La capacidad de la ficha se validaba en el traslado confirmado, después de poder asignar e iniciar la instrucción. Una partida con preparación abierta también podía quedar propuesta pese al bloqueo de ejecución.
+
+**DEC-001.** Verificar `main`, Forge y laboratorio desde la raíz central. Conservar los demás árboles.
+
+**DEC-002.** Primera acción, cotejar la admisión C1 al planificar e iniciar, excluir las partidas con preparación abierta y mostrar el remanente de una propuesta parcial. Mantener el circuito de confirmación y sus reservas, sin activar puertas de laboratorio en producción. La validación queda pendiente de la ventana coordinada.
+
 18 de diciembre de 2026 · Administración · TRABAJO. Candidata de laboratorio `codex/ubika-u11-avanzado-hilo1`, sobre el tercer corte `b8a2384f51a9dba3495f3a8f097be54cd4f66ef4`. La primera base `91c6955` se actualizó al publicarse el corte y se conservaron el filtro de cola, la prioridad, la agrupación por zona y la lectura rápida de matrícula de U06.
 
 | Criterio del maestro | Estado en la candidata |
