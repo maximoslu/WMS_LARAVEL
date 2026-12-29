@@ -93,8 +93,11 @@ final class LocationManagementSelection
             $groups = $locations->groupBy('warehouse_id');
             $impact = $this->retirement->impact($locations);
             $versions = $groups->keys()->mapWithKeys(fn (int $id) => [
-                $id => WarehousePlanRevision::query()->where('warehouse_id', $id)->where('scenario', '')
-                    ->latest('version')->lockForUpdate()->first(['version'])?->version,
+                $id => array_map(
+                    fn (string $scenario) => WarehousePlanRevision::query()->where('warehouse_id', $id)->where('scenario', $scenario)
+                        ->latest('version')->lockForUpdate()->first(['version'])?->version,
+                    ['', WarehouseDesigner::DRAFT],
+                ),
             ])->all();
             $digest = hash('sha256', json_encode([
                 $actor->id, $action, $locations->map->getAttributes()->all(), $impact['fingerprint'], $versions,

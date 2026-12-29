@@ -11,6 +11,8 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Models\WarehousePlanRevision;
+use App\Services\WarehouseVisual\WarehouseDesigner;
 use App\Support\WmsNavigation;
 use Database\Seeders\ClientSeeder;
 use Database\Seeders\RoleSeeder;
@@ -931,6 +933,29 @@ class WarehouseLocationManagementTest extends TestCase
 
         $this->postJson(route('locations.selection.apply'), $request + ['token' => $token, 'confirm_stock' => true])->assertConflict();
         $this->assertSame(25, $stock->fresh()->quantity_units);
+    }
+
+    public function test_plan_revision_invalidates_catalog_confirmation_and_prevents_legacy_creation(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['active' => true]);
+        $physical = Location::factory()->for($warehouse)->create(['active' => true]);
+        $root = $this->makeUserWithRole(Role::SUPERADMIN);
+        $selection = ['action' => 'retire', 'all' => false, 'ids' => [$physical->id]];
+
+        $this->actingAs($root);
+        $preview = $this->postJson(route('locations.selection.preview'), $selection)->assertOk()->json('token');
+        WarehousePlanRevision::query()->create([
+            'warehouse_id' => $warehouse->id, 'scenario' => WarehouseDesigner::DRAFT, 'version' => 1,
+            'created_by' => $root->id, 'geometry' => ['document' => []],
+        ]);
+        $this->postJson(route('locations.selection.apply'), $selection + ['token' => $preview])->assertConflict();
+        $this->post(route('locations.store'), ['warehouse_id' => $warehouse->id, 'code' => 'VIA-ANTIGUA'])
+            ->assertSessionHasErrors('warehouse_id');
+        $this->post(route('locations.range.store'), ['warehouse_id' => $warehouse->id, 'type' => 'calle', 'from' => 1, 'to' => 2])
+            ->assertSessionHasErrors('warehouse_id');
+        $this->assertFalse($physical->fresh()->retired());
+        $this->assertDatabaseCount('locations', 1);
     }
 
     public function test_virtual_warehouse_entries_are_generated_for_each_site_and_never_actionable(): void

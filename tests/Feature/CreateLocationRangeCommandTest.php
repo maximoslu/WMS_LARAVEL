@@ -29,7 +29,7 @@ class CreateLocationRangeCommandTest extends TestCase
         $this->assertSame(0, Location::query()->where('warehouse_id', $warehouse->id)->count());
     }
 
-    public function test_create_location_range_apply_creates_missing_locations_without_duplicates(): void
+    public function test_create_location_range_report_preserves_the_existing_catalog(): void
     {
         $warehouse = Warehouse::factory()->create(['code' => '38', 'name' => 'NAVE 38']);
         Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '5']);
@@ -39,18 +39,18 @@ class CreateLocationRangeCommandTest extends TestCase
             '--type' => 'Calle',
             '--from' => 0,
             '--to' => 10,
-            '--apply' => true,
+            '--dry-run' => true,
         ])
-            ->expectsOutputToContain('APPLY wms:locations:create-range')
+            ->expectsOutputToContain('DRY-RUN wms:locations:create-range')
             ->expectsOutputToContain('Creadas: 10')
             ->expectsOutputToContain('Ya existentes: 1')
             ->assertSuccessful();
 
-        $this->assertSame(11, Location::query()->where('warehouse_id', $warehouse->id)->count());
+        $this->assertSame(1, Location::query()->where('warehouse_id', $warehouse->id)->count());
         $this->assertSame(1, Location::query()->where('warehouse_id', $warehouse->id)->where('code', '5')->count());
     }
 
-    public function test_create_location_range_apply_requires_confirmation_for_large_ranges(): void
+    public function test_create_location_range_apply_points_to_the_designer_without_writes(): void
     {
         Warehouse::factory()->create(['code' => '38', 'name' => 'NAVE 38']);
 
@@ -61,7 +61,7 @@ class CreateLocationRangeCommandTest extends TestCase
             '--to' => 1001,
             '--apply' => true,
         ])
-            ->expectsOutputToContain('Para aplicar rangos de mas de 1000 ubicaciones')
+            ->expectsOutputToContain('guarda la estructura en el Diseñador de nave')
             ->assertFailed();
 
         $this->assertSame(0, Location::query()->count());

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Role;
 use App\Services\Locations\LocationCatalogService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -15,7 +14,7 @@ class CreateLocationRangeRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole(Role::ALMACEN) === true;
+        return $this->user()?->canManageWarehouseStructures() === true;
     }
 
     protected function prepareForValidation(): void

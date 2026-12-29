@@ -36,7 +36,7 @@ class PurgeLocationsCommandTest extends TestCase
         $this->assertSame($location->id, $receiptLine->fresh()->location_id);
     }
 
-    public function test_purge_locations_apply_clears_references_without_changing_stock_quantities_or_history(): void
+    public function test_purge_locations_apply_points_to_review_and_preserves_stock_and_history(): void
     {
         [$warehouse, $location, $stock, $item, $receiptLine] = $this->stockWithLocation();
 
@@ -44,22 +44,20 @@ class PurgeLocationsCommandTest extends TestCase
             '--warehouse' => $warehouse->code,
             '--apply' => true,
         ])
-            ->expectsOutputToContain('APPLY wms:locations:purge')
-            ->expectsOutputToContain('Purga completada. Ubicaciones eliminadas: 1')
-            ->assertSuccessful();
+            ->expectsOutputToContain('revisa y confirma la selección')
+            ->assertFailed();
 
-        $this->assertDatabaseMissing('locations', ['id' => $location->id]);
+        $this->assertDatabaseHas('locations', ['id' => $location->id]);
         $this->assertDatabaseHas('stock_pallets', [
             'id' => $stock->id,
-            'location_id' => null,
-            'location_text' => null,
+            'location_id' => $location->id,
             'quantity_units' => 22500,
             'units_per_pallet' => 7500,
             'full_pallets' => 3,
             'peaks_count' => 0,
         ]);
-        $this->assertNull($item->fresh()->default_location_id);
-        $this->assertNull($receiptLine->fresh()->location_id);
+        $this->assertSame($location->id, $item->fresh()->default_location_id);
+        $this->assertSame($location->id, $receiptLine->fresh()->location_id);
         $this->assertDatabaseHas('inventory_movements', [
             'stock_pallet_id' => $stock->id,
             'location_id' => $location->id,

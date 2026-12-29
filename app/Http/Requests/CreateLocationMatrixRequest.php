@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -12,7 +11,7 @@ class CreateLocationMatrixRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole(Role::ALMACEN) === true;
+        return $this->user()?->canManageWarehouseStructures() === true;
     }
 
     protected function prepareForValidation(): void
