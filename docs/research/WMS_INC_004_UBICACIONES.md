@@ -16,3 +16,11 @@ Forge confirmó en sesión 87015303 desplegado desde main 133dabcf. 18102 fue in
 El núcleo de retirada, reinicio OM-020.2, confirmación y recuperación conserva el ID de partida, reservas, matrículas, series y saldo. Emite un movimiento de traslado con delta cero. Los borradores de recepción con destino afectado, inventarios abiertos y acciones físicas sin conciliar aparecen como conflictos. El trabajo de catálogo, diseño y operativa avanza en ramas hermanas. Compilación preliminar de 102 módulos. Pendientes integración, pruebas de datos y comprobación visual antes de main.
 
 DEC-001. Cotejar los cortes y preservar los worktrees. DEC-002. Continuar con el foco WarehouseLocationResetTest en el árbol integrador, incorporar las tres ramas y repetir la suite y la auditoría en 18102.
+
+## Candidata integrada · 29/12/2026 20:38:08 +01:00 Madrid
+
+Integradas ramas de catálogo, diseño y operativa en codex/inc-004-ubicaciones. El foco SQLite del diseñador, reinicio y stock virtual pasó 18 casos y 399 aserciones. Node 66/66, Vite 104 módulos. La primera pasada MySQL detectó la propuesta de nombre vacío en un vínculo histórico, ya corregida y cubierta.
+
+Lista la retirada conservando partidas y reservas, la generación y retirada atómicas del diseñador, operaciones masivas con filtros y acceso exclusivo de superadministración. SIN UBICAR deriva de la nave y de las partidas OM-020.2. Los registros históricos sin nave atribuible siguen siendo legibles. Las tareas que necesitan una posición física muestran la revisión pendiente.
+
+DEC-001. Cotejar candidata y main. DEC-002. Continuar con la suite MySQL privada, carrera InnoDB, comprobación visual en 18102, revisión de permisos y publicación por avance directo solo si procede.
