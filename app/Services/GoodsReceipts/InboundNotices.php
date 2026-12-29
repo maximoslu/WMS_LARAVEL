@@ -202,13 +202,18 @@ final class InboundNotices
 
     public function withPendingOnOrBefore(string $day): Builder
     {
+        return $this->withPending()->whereDate('expected_on', '<=', $day);
+    }
+
+    public function withPending(): Builder
+    {
         $receivedUnits = $this->receivedLines()
             ->whereColumn('receipt.inbound_notice_id', 'inbound_notices.id')
             ->whereColumn('receipt.client_id', 'inbound_notices.client_id')
             ->whereColumn('line.item_id', 'inbound_notice_lines.item_id')
             ->selectRaw('COALESCE(SUM(line.quantity_units), 0)');
 
-        return InboundNotice::query()->whereDate('expected_on', '<=', $day)
+        return InboundNotice::query()
             ->whereHas('client', fn (Builder $client) => $client->where('active', true))
             ->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('active', true)
                 ->where(fn (Builder $client) => $client->whereNull('warehouses.client_id')

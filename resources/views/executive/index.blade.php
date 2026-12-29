@@ -8,7 +8,7 @@
     use App\Services\DailyOperations\BillingAmounts;
     $money = fn ($value) => $value === null ? 'No disponible' : BillingAmounts::format((int) $value, 2).' €';
     $number = fn ($value) => $value === null ? 'No disponible' : number_format((int) $value, 0, ',', '.');
-    $links = collect($filters)->except(['detail', 'queue_state', 'order_state', 'order_attribution'])->all();
+    $links = collect($filters)->except(['detail', 'queue_state', 'order_state', 'order_attribution', 'receipt_source', 'receipt_state', 'receipt_attribution'])->all();
     $drill = fn ($name) => route('executive.index', ['detail' => $name] + $links).'#detalle';
     $stateNames = ['invoiced' => 'Factura conciliada', 'mismatch' => 'Requiere conciliación', 'unbilled' => 'Consolidado pendiente', 'draft' => 'Borrador'];
     $maxFlow = max(1, ...array_column($data['trend'], 'received_units'), ...array_column($data['trend'], 'shipped_units'));
@@ -16,17 +16,22 @@
     $cutoffDetail = $detail === 'cutoffs';
     $queueDetail = $detail === 'task_queue';
     $orderDetail = $detail === 'orders';
+    $receiptDetail = $detail === 'receipts';
+    $noticeDetail = $receiptDetail && ($filters['receipt_source'] ?? 'receipt') === 'notice';
     $queueDrill = fn (array $scopeFilter = []) => route('executive.index', ['detail' => 'task_queue']
         + $scopeFilter + \Illuminate\Support\Arr::only($filters, ['client_id', 'warehouse_id', 'from', 'to'])).'#detalle';
     $orderDrill = fn (array $scopeFilter = []) => route('executive.index', ['detail' => 'orders']
+        + $scopeFilter + \Illuminate\Support\Arr::only($filters, ['client_id', 'warehouse_id', 'from', 'to'])).'#detalle';
+    $receiptDrill = fn (array $scopeFilter = []) => route('executive.index', ['detail' => 'receipts']
         + $scopeFilter + \Illuminate\Support\Arr::only($filters, ['client_id', 'warehouse_id', 'from', 'to'])).'#detalle';
     $detailColumns = match ($detail) {
         'cutoffs' => ['Día planificado', 'Hora límite', 'Salida acreditada', 'Estado al corte', 'Origen'],
         'task_queue' => ['Alta', 'Estado actual', 'Tipo de tarea', 'Cliente y nave', 'Origen'],
         'orders' => ['Alta', 'Estado actual', 'Cliente', 'Atribución de nave', 'Pedido'],
+        'receipts' => [$noticeDetail ? 'Fecha prevista' : 'Fecha registrada', 'Estado actual', 'Cliente', 'Atribución de nave', $noticeDetail ? 'Aviso' : 'Recepción'],
         default => ['Fecha', 'Tipo', 'Concepto', 'Medida', 'Origen'],
     };
-    $stackDetail = $cutoffDetail || $queueDetail || $orderDetail;
+    $stackDetail = $cutoffDetail || $queueDetail || $orderDetail || $receiptDetail;
 @endphp
 <style>
     .exec{display:grid;gap:1rem;color:#153245}
@@ -166,6 +171,7 @@
 
     @include('executive.task-queue')
     @include('executive.orders')
+    @include('executive.receipts')
 
     @include('executive.finance')
     @include('executive.forecast')
@@ -187,6 +193,19 @@
                 </p>
                 @if(isset($filters['order_state']) || isset($filters['order_attribution']))
                     <a href="{{ $orderDrill() }}">Ver todos los pedidos de este ámbito</a>
+                @endif
+            @elseif($receiptDetail)
+                <p class="exec-sub">
+                    @if($noticeDetail)
+                        {{ $number($detailRows->total()) }} {{ $detailRows->total() === 1 ? 'aviso con unidades pendientes' : 'avisos con unidades pendientes' }}
+                    @else
+                        {{ $receipts['total'] === null ? 'No disponible' : $number($detailRows->total()).' '.($detailRows->total() === 1 ? 'recepción' : 'recepciones') }}
+                        · {{ $receipts['states'][$filters['receipt_state'] ?? ''] ?? 'Todos los estados' }}
+                        @if(isset($filters['receipt_attribution'])) · Sin nave única acreditada @endif
+                    @endif
+                </p>
+                @if(isset($filters['receipt_state']) || isset($filters['receipt_attribution']))
+                    <a href="{{ $receiptDrill() }}">Ver todas las recepciones de este ámbito</a>
                 @endif
             @else
                 <p class="exec-sub">Hasta 40 registros del ámbito seleccionado, con acceso al expediente si está disponible.</p>
@@ -235,7 +254,7 @@
                     </tbody>
                 </table>
             </div>
-            @if($queueDetail || $orderDetail)
+            @if($queueDetail || $orderDetail || $receiptDetail)
                 <div class="mt-4">{{ $detailRows->links() }}</div>
             @endif
         </section>

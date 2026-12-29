@@ -14,6 +14,7 @@ use App\Services\Executive\ExecutiveCostValidation;
 use App\Services\Executive\ExecutiveFinance;
 use App\Services\Executive\ExecutiveOperations;
 use App\Services\Executive\ExecutiveOrders;
+use App\Services\Executive\ExecutiveReceipts;
 use App\Services\Executive\ExecutiveScope;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Traceability\StockForecastService;
@@ -35,6 +36,7 @@ final class ExecutiveDashboardController extends Controller
         'tasks' => 'Tareas cerradas',
         'task_queue' => 'Tareas abiertas',
         'orders' => 'Pedidos por estado actual',
+        'receipts' => 'Detalle de recepciones',
         'cutoffs' => 'Expediciones con manifiesto',
         'task_incidents' => 'Incidencias de tareas',
         'delivery_incidents' => 'Incidencias de entrega',
@@ -48,6 +50,7 @@ final class ExecutiveDashboardController extends Controller
         private readonly ExecutiveOperations $ops,
         private readonly ExecutiveFinance $money,
         private readonly ExecutiveOrders $orders,
+        private readonly ExecutiveReceipts $receipts,
     ) {}
 
     public function index(Request $request, StockForecastService $forecast, TaskAccess $taskAccess)
@@ -63,19 +66,24 @@ final class ExecutiveDashboardController extends Controller
             ->findOrFail($filters['item_id']) : null;
         $projection = $selected ? $forecast->forecast($selected, leadTimeDays: (int) ($filters['lead_days'] ?? 0), safetyStockUnits: (int) ($filters['safety_units'] ?? 0)) : null;
         $query = $filters['detail'] ?? null;
-        [$queue, $queueRows, $orders, $orderRows] = DB::transaction(fn () => [
+        [$queue, $queueRows, $orders, $orderRows, $receipts, $receiptRows] = DB::transaction(fn () => [
             $this->ops->taskQueue($scope),
             $query === 'task_queue' ? $this->taskQueueDetail($scope, $request->user(), $filters['queue_state'] ?? null, $taskAccess) : null,
             $this->orders->summary($scope),
             $query === 'orders' ? $this->orderDetail($scope, $filters) : null,
+            $this->receipts->summary($scope),
+            $query === 'receipts' ? $this->receipts->detail(
+                $scope, $request->user(), $filters['receipt_source'] ?? 'receipt',
+                $filters['receipt_state'] ?? null, isset($filters['receipt_attribution']),
+            ) : null,
         ]);
 
         return response()->view('executive.index', [
             'scope' => $scope, 'filters' => $filters, 'clients' => $clients, 'warehouses' => $warehouses,
             'data' => $data, 'finance' => $finance, 'previous' => $previous, 'previousOps' => $this->ops->movementTotals($previous),
             'previousFinance' => $this->money->report($previous), 'items' => $items, 'selected' => $selected, 'projection' => $projection,
-            'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $queueRows ?? $orderRows ?? $this->detail($scope, $query, $finance),
-            'queue' => $queue, 'orders' => $orders,
+            'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $queueRows ?? $orderRows ?? $receiptRows ?? $this->detail($scope, $query, $finance),
+            'queue' => $queue, 'orders' => $orders, 'receipts' => $receipts,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -103,8 +111,9 @@ final class ExecutiveDashboardController extends Controller
 
         $queue = $this->ops->taskQueue($scope);
         $orders = $this->orders->summary($scope);
+        $receipts = $this->receipts->summary($scope);
 
-        return response()->streamDownload(static function () use ($scope, $data, $finance, $queue, $orders): void {
+        return response()->streamDownload(static function () use ($scope, $data, $finance, $queue, $orders, $receipts): void {
             $file = fopen('php://output', 'w');
             fwrite($file, "\xEF\xBB\xBF");
             $write = static function (array $columns) use ($file): void {
@@ -153,6 +162,27 @@ final class ExecutiveDashboardController extends Controller
                     $write([$row['name'], ...array_values($row['counts']), $row['total']]);
                 }
             }
+            $write(['Recepciones por estado al', $receipts['at']->format('d/m/Y H:i:s'), ExecutiveScope::TIMEZONE]);
+            $write(['Recepciones sin nave única acreditada en el ámbito de clientes', $receipts['unattributed']]);
+            if ($receipts['counts'] === null) {
+                $write(['Recepciones atribuidas a la nave', 'No disponible']);
+            } else {
+                $write(['Cliente', ...array_values($receipts['states']), 'Total recepciones']);
+                $write(['Total recepciones del ámbito', ...array_values($receipts['counts']), $receipts['total']]);
+                foreach ($receipts['clients'] as $row) {
+                    if ($row['receipt_total'] > 0) {
+                        $write([$row['name'], ...array_values($row['receipts']), $row['receipt_total']]);
+                    }
+                }
+            }
+            $write(['Avisos con unidades pendientes al', $receipts['at']->format('d/m/Y H:i:s'), ExecutiveScope::TIMEZONE]);
+            $write(['Cliente', 'Avisos con unidades pendientes']);
+            $write(['Total avisos pendientes del ámbito', $receipts['notices']]);
+            foreach ($receipts['clients'] as $row) {
+                if ($row['notices'] > 0) {
+                    $write([$row['name'], $row['notices']]);
+                }
+            }
             fclose($file);
         }, 'cuadro-direccion-'.$scope->from->format('Y-m').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
@@ -169,6 +199,9 @@ final class ExecutiveDashboardController extends Controller
             'queue_state' => ['exclude_unless:detail,task_queue', 'nullable', Rule::in(array_keys(ExecutiveOperations::TASK_QUEUE_STATES))],
             'order_state' => ['exclude_unless:detail,orders', 'nullable', Rule::in(array_keys(WmsStatus::merchandiseRequestLabels()))],
             'order_attribution' => ['exclude_unless:detail,orders', 'nullable', Rule::in(['unattributed'])],
+            'receipt_source' => ['exclude_unless:detail,receipts', 'nullable', Rule::in(['receipt', 'notice'])],
+            'receipt_state' => ['exclude_unless:detail,receipts', 'prohibited_if:receipt_source,notice', 'nullable', Rule::in(array_keys(ExecutiveReceipts::STATES))],
+            'receipt_attribution' => ['exclude_unless:detail,receipts', 'prohibited_if:receipt_source,notice', 'nullable', Rule::in(['unattributed'])],
             'safety_units' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
         if ($actor->client_id !== null && isset($data['client_id'])) {
@@ -195,6 +228,8 @@ final class ExecutiveDashboardController extends Controller
             'item_id' => $data['item_id'] ?? null, 'lead_days' => $data['lead_days'] ?? null, 'safety_units' => $data['safety_units'] ?? null, 'detail' => $data['detail'] ?? null,
             'queue_state' => $data['queue_state'] ?? null,
             'order_state' => $data['order_state'] ?? null, 'order_attribution' => $data['order_attribution'] ?? null,
+            'receipt_source' => $data['receipt_source'] ?? null, 'receipt_state' => $data['receipt_state'] ?? null,
+            'receipt_attribution' => $data['receipt_attribution'] ?? null,
         ], fn ($value) => $value !== null);
 
         return [$scope, $filters, $clients, $warehouses];
