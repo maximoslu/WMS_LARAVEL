@@ -22,3 +22,22 @@ DEC-002. Continuar en WORKTREES/master-2027-d1. Primera acción exacta. Revisar 
 DEC-001. Cotejar el HEAD de codex/master-2027-d1 con origin y conservar el trabajo de QA-001.
 
 DEC-002. Continuar con el foco MySQL de D1 y regresiones relativas a pedidos, portal y Academia. El expediente se publica con el código en la rama D1. main, Forge y la instancia permanente se mantienen bajo coordinación de MASTER-2027.
+
+## 29/12/2026 13:49 Madrid · Evidencia final y promoción
+
+- CENTRAL-003C MySQL aislado, 86 pruebas y 1.015 aserciones. Incluye D1, portal clásico y autoservicio, Gestión de pedidos y Academia. Foco D1 SQLite, 5 pruebas y 83 aserciones. Regresión conjunta SQLite anterior al ensayo adicional de rollback, 85 pruebas y 1.004 aserciones.
+- Se inyectó un fallo al crear el segundo pedido. Se verificaron cero pedidos, líneas y auditorías del lote tras el rollback. El reintento creó dos borradores y dos eventos. Repetir la correlación devolvió el mismo resultado. Sin reservas ni movimientos.
+- La carrera MySQL de dos conexiones enfrentó oficina y portal con la misma referencia por cliente. Quedaron un borrador y un evento. El portal recibió el diagnóstico de duplicado. En la repetición concurrente de la misma correlación de oficina, ambos trabajadores obtuvieron el mismo ID y quedó un evento. Ambos escenarios conservaron las existencias. Registros locales LOGS/CENTRAL-003C/mysql/20261229-134742-focus-95bc3a089aac.txt para la carrera y el log de foco de la ejecución a36ea4133168. Motor de ensayo detenido y guarda liberada.
+- La web acredita Administración y Superadmin por el nivel estándar. Las comprobaciones ejercitaron altas, vista previa, plantillas e informe con Administración, veto directo a Cliente y Almacén, aislamiento de catálogo y destinatario y denegación de un token de otro administrador. Chromium verificó Administración y Almacén. La agenda resuelve la dirección guardada en el cliente y la vuelve a consultar al confirmar. El borrador conserva esa dirección para su revisión en Pedidos.
+- La fecha solicitada del archivo se conserva en las notas con formato validado e incidencia informativa. `requested_date` se asigna con la fecha de alta del circuito ordinario. La importación no adquiere un nivel de servicio ni una promesa de expedición. El pedido permanece en borrador hasta su envío ordinario.
+- D1 no requiere migraciones. Puede revertirse el cambio de código conservando los borradores, sus referencias y el historial de auditoría. La inversión se verificó en un índice Git separado y recuperó el árbol de partida a9d5e366.
+
+### Comprobación productiva de lectura tras una promoción autorizada
+
+1. Cotejar SHA de GitHub main, su árbol validado y la activación del mismo SHA en Forge. Confirmar estado desplegado, worker activo y migraciones pendientes mediante los controles de lectura establecidos.
+2. Verificar `/up`, `/login` y activos del build. En sesión autorizada de Administración, abrir Pedidos → Importar pedidos, comprobar plantillas CSV/XLSX y acceso a la guía de Academia. Abrir la ruta como invitado y comprobar la redirección al acceso. Acreditar el 403 de Almacén con su sesión autorizada cuando esté disponible.
+3. Dejar las cargas, correcciones, descargas de incidencias y confirmación de pedidos para la instancia permanente con clientes ficticios. Cotejar registros de errores y anotar verificaciones productivas pendientes si la sesión autenticada no está disponible.
+
+DEC-001. Cotejar el HEAD publicado de esta rama, la diferencia respecto a main y los resultados de Forge bajo coordinación de MASTER-2027.
+
+DEC-002. Continuar con integración revisada de esta rama y repetición focal proporcional al árbol resultante. Conservar los límites de la primera entrega y volver a verificar permisos y operación en la instancia permanente tras actualizarla.

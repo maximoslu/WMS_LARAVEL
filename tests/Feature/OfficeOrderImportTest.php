@@ -10,10 +10,12 @@ use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\MerchandiseRequests\OfficeOrderImport;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
@@ -78,6 +80,47 @@ final class OfficeOrderImportTest extends TestCase
 
         $this->upload($client, UploadedFile::fake()->createWithContent('repetido.csv', $csv));
         $this->get($this->route('index'))->assertOk()->assertSee('Ya existe una importación para este código de pedido.');
+    }
+
+    public function test_failure_on_second_order_rolls_back_orders_lines_and_audit_before_retry(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $item = $this->item($client);
+        $actor = $this->user(Role::ADMINISTRACION);
+        $rows = [
+            2 => ['reference' => 'D1-ROLLBACK-A', 'sku' => $item->sku, 'type' => 'UNIDAD', 'quantity' => '3', 'recipient' => '', 'date' => ''],
+            3 => ['reference' => 'D1-ROLLBACK-B', 'sku' => $item->sku, 'type' => 'UNIDAD', 'quantity' => '2', 'recipient' => '', 'date' => ''],
+        ];
+        $batch = (string) Str::uuid();
+        $import = app(OfficeOrderImport::class);
+        $failSecond = true;
+        MerchandiseRequest::creating(function (MerchandiseRequest $order) use (&$failSecond): void {
+            if ($failSecond && $order->portal_reference === 'D1-ROLLBACK-B') {
+                throw new \RuntimeException('Fallo sintético antes del segundo pedido.');
+            }
+        });
+
+        try {
+            $import->confirm($client, $actor, $rows, $batch);
+            $this->fail('Se esperaba el fallo en el segundo pedido.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Fallo sintético antes del segundo pedido.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('merchandise_requests', 0);
+        $this->assertDatabaseCount('merchandise_request_lines', 0);
+        $this->assertSame(0, AuditLog::query()->where('correlation_id', $batch)->count());
+
+        $failSecond = false;
+        $first = $import->confirm($client, $actor, $rows, $batch);
+        $second = $import->confirm($client, $actor, $rows, $batch);
+        $this->assertCount(2, $first['created']);
+        $this->assertSame($first, $second);
+        $this->assertDatabaseCount('merchandise_requests', 2);
+        $this->assertDatabaseCount('merchandise_request_lines', 2);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame(2, AuditLog::query()->where('correlation_id', $batch)->count());
     }
 
     public function test_office_scope_hides_foreign_references_and_restricts_routes(): void
