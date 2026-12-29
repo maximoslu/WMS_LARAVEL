@@ -43,3 +43,13 @@ Funcional `d22b292570a06ee9b0239ad7b1e87fa88e7afbee`. Administración puede marc
 - `TrainingLabTest|AcademyTest` en SQLite y MySQL privado 33187, 11 pruebas y 501 aserciones en cada motor. Vite compiló 100 módulos. Pint y revisión del diff conformes.
 - Chrome en 18132. Se verificó que el recinto creado anteriormente no ofrecía recuento hasta activar Inventario. La activación conservó Ubicación y Expedición. Administración completó los tres pasos con corrección tras una decisión incompatible con la reserva. Almacén en pantalla de 390 px completó los dos pasos sin ver el saldo teórico ni la reserva. Se comprobó reinicio, respuesta obsoleta y denegación para rol, cliente y recinto ajenos.
 - La auditoría dejó dos progresos completados y cero sesiones de recuento operativo, lecturas operativas, reservas, movimientos o partidas. Guion, capturas y conciliación en `LAB/MASTER-2027-F2-RECUENTO`. Los recintos privados 18132 y 33187 quedaron detenidos. El ensayo futuro en 18102 requiere sincronizar esta rama y marcar Inventario en el Asistente del recinto ficticio.
+
+## Entrega conjunta · Expedición parcial e Inventario
+
+Servidor_MONGE, 29/12/2026. `bf943240549bce11f803eff84d0f5ba690bb5243` integra `5478a28a` con la rama `codex/master-2027-f2-recuento`. Vite compiló 100 módulos. `TrainingLabTest|AcademyTest` en MySQL privado 33187, 11 pruebas y 501 aserciones, con Formación e Integraciones activas al iniciar las pruebas.
+
+El guion conjunto está en `LAB/MASTER-2027-F2-CONJUNTA/verificar-f2-qa001.cjs`. Con `--qa001` se limita a 18102, comprueba el marcador de pruebas y lee el acceso ficticio del fichero privado del laboratorio. El Asistente selecciona el cliente y la nave QA001 exactos. Crea el recinto con Expedición e Inventario si falta. Si existe con Expedición, añade sólo Inventario cuando hace falta y comprueba el resto de la configuración. Después completa los tres guiones de Expedición y los dos de Inventario con sus cuentas de ensayo.
+
+Chrome acreditó los dos recorridos de Asistente en bases SQLite privadas, `--ensayo-nuevo` en 18132 y `--ensayo-existente` en 18133. Cada ejecución completó cinco prácticas. En el recinto existente se conservaron el nombre, el dispositivo, Ubicación, Expedición, los reconocimientos y los datos ficticios cargados. Los otros recintos conservaron íntegros sus registros en ambas ejecuciones. La conciliación `LAB/MASTER-2027-F2-CONJUNTA/integridad.json` confirma cinco progresos y cero filas en las cinco tablas de operación consultadas por recinto. 18132, 18133 y 33187 quedaron detenidos.
+
+Tras sincronizar esta candidata y habilitar Formación en el proceso ficticio de 18102, ejecutar el guion conjunto. 18102 queda pendiente de ese ensayo.
