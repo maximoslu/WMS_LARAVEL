@@ -53,3 +53,11 @@ DEC-002. Continuar con el contrato de presentación del pedido hasta sucesivos v
 Cajas desde pedido. El tipo de expedición conserva el lote y la presentación elegida, con la reserva en unidades del libro de stock. Chrome y MySQL en 18104 acreditaron un pedido de tres cajas de seis unidades, 18 reservadas, viaje de una caja dejando el resto pendiente y segundo viaje de dos cajas. Cada PDF confirmó su cantidad y el lote. El pedido terminó 18/18. Foco inicial SQLite 2/61, MySQL 26/298 y Vite 100. El primer recorrido detectó que el detalle de salida solo mostraba la decisión sobre el resto después de marcar Enviado. La decisión se incorporó al envío de cargas por caja y se repitió el recorrido completo. La primera compilación Blade se corrigió antes de las pruebas conformes.
 
 La extensión añade una columna JSON nullable a las líneas de pedido. Al revertir código se conserva la columna con los datos cargo-documentales. Están pendientes el cruce final y la publicación.
+
+### Cajas, series y matrículas · 29/12/2026 14:42 Madrid
+
+DEC-001. Servidor_MONGE, Almacén y Administración. Worktree `master-2027-caja-serie-matricula`, rama homónima `codex/master-2027-caja-serie-matricula` desde `550790ebea15f2d174267848a96967ca5aafcf13`. Recinto ficticio 18104, MySQL 33184. Ningún cambio publicado en main o Forge.
+
+DEC-002. En Chrome la salida 6 confirma 1 caja de 3 unidades, lote `QA001-MASTER-SERIE-L`, series `QA001-M-C1` a `QA001-M-C3` y matrícula `WMS-0ED6B390420796CCFDE0`. Reaplicar Enviado reproduce el rechazo por discrepancia entre los palés y picos de la asignación. La presentación Caja registra unidades comerciales, mientras que la matrícula representa un palé completo. Seleccionar una línea comercial de Palé pierde la presentación elegida. Dividir una matrícula es el circuito legítimo si físicamente se retira sólo una fracción y no corresponde al caso de la salida 6.
+
+Acción. Validar que la matrícula corresponda a la composición vigente de la partida y cubra la cantidad exacta y sus series. Descontar esa composición bajo bloqueo, preservar Caja en carga y albarán y comprobar stock, reserva y reversión. Ejecutar regresión negativa antes de consumir la carga confirmada del navegador.
