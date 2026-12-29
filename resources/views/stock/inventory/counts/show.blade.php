@@ -51,7 +51,7 @@
         </section>
 
         <section class="surface-card compact-card p-4">
-            <h3 class="text-lg font-semibold">Comparación por artículo, ubicación y matrícula</h3>
+            <h3 class="text-lg font-semibold">Comparación por artículo, ubicación, lote y matrícula</h3>
             <form method="get" class="flex flex-wrap items-end gap-3 mt-2 mb-4">
                 <label class="auth-field"><span>Estado de línea</span>
                     <select class="auth-input" name="state">
@@ -65,7 +65,7 @@
             </form>
             <div class="overflow-x-auto">
                 <table class="data-table table-compact w-full">
-                    <thead><tr><th>Ubicación y artículo</th><th>Matrícula o lote</th><th>Teórica</th><th>Primera</th><th>Segunda</th><th>Diferencia</th><th>Estado</th></tr></thead>
+                    <thead><tr><th>Ubicación y artículo</th><th>Lote y matrícula</th><th>Teórica</th><th>Primera</th><th>Segunda</th><th>Diferencia</th><th>Estado</th></tr></thead>
                     <tbody>
                         @forelse ($lines as $line)
                             @php
@@ -77,13 +77,39 @@
                             @endphp
                             <tr>
                                 <td><strong>{{ $line->identity['sku'] }}</strong><div>{{ $line->inventoryLocation->location_code }}</div></td>
-                                <td>{{ $line->identity['label'] ?? $line->identity['lot'] }}</td>
+                                <td>{{ $line->identity['lot'] }} @if ($line->identity['label'] !== null)<small class="block">{{ $line->identity['label'] }}</small>@endif</td>
                                 <td>{{ $line->expected_units }}</td>
                                 <td>{{ $first?->physical_units ?? '—' }} @if ($first?->user) <small class="block">{{ $first->user->name }}</small> @endif</td>
                                 <td>{{ $second?->physical_units ?? '—' }} @if ($second?->user) <small class="block">{{ $second->user->name }}</small> @endif</td>
                                 <td><strong>{{ $delta > 0 ? '+' : '' }}{{ $delta ?? '—' }}</strong></td>
                                 <td>{{ \App\Models\StockInventoryCountLine::STATES[$line->state] }}</td>
                             </tr>
+                            @if ($line->capturesSerials() && $current->isNotEmpty())
+                                <tr>
+                                    <td colspan="7">
+                                        <details>
+                                            <summary>Comparar números de serie</summary>
+                                            @php
+                                                $expected = $line->identity['expected_serials'];
+                                                $expectedByKey = array_combine(array_map(mb_strtoupper(...), $expected), $expected);
+                                            @endphp
+                                            @foreach ($current as $reading)
+                                                @php
+                                                    $observed = $reading->scans['serials'] ?? [];
+                                                    $observedByKey = array_combine(array_map(mb_strtoupper(...), $observed), $observed);
+                                                    $missing = array_diff_key($expectedByKey, $observedByKey);
+                                                    $unexpected = array_diff_key($observedByKey, $expectedByKey);
+                                                @endphp
+                                                <p>Pasada {{ $reading->round }} · {{ $reading->user?->name }}</p>
+                                                <dl>
+                                                    <dt>Series faltantes</dt><dd>{{ $missing === [] ? 'Ninguna' : implode(', ', $missing) }}</dd>
+                                                    <dt>Series sobrantes</dt><dd>{{ $unexpected === [] ? 'Ninguna' : implode(', ', $unexpected) }}</dd>
+                                                </dl>
+                                            @endforeach
+                                        </details>
+                                    </td>
+                                </tr>
+                            @endif
                             @if ($line->state === 'review' || $line->state === 'stale')
                                 <tr>
                                     <td colspan="7">
@@ -93,7 +119,9 @@
                                             <label class="form-field flex flex-col gap-1"><span>Motivo de la decisión</span>
                                                 <input class="auth-input" name="reason" maxlength="2000" required>
                                             </label>
-                                            @if ($line->state === 'review' && $first?->physical_units === $second?->physical_units)
+                                            @if ($line->state === 'review' && $line->capturesSerials())
+                                                <p>Concilia las series en el circuito de trazabilidad y registra aquí el motivo de cierre.</p>
+                                            @elseif ($line->state === 'review' && $first?->physical_units === $second?->physical_units)
                                                 <button class="button-primary" name="decision" value="approve">Aprobar y ajustar</button>
                                             @endif
                                             <button class="button-secondary" name="decision" value="restart">Repetir conteos</button>
@@ -113,6 +141,9 @@
                                                 <summary>Lecturas anteriores</summary>
                                                 @foreach ($line->readings->where('version', '<', $line->version) as $reading)
                                                     <p>{{ $reading->created_at->format('d/m/Y H:i') }} · Versión {{ $reading->version }}, pasada {{ $reading->round }} · {{ $reading->physical_units }} unidades · {{ $reading->user?->name }}</p>
+                                                    @if (! empty($reading->scans['serials']))
+                                                        <p>Series observadas: {{ implode(', ', $reading->scans['serials']) }}</p>
+                                                    @endif
                                                 @endforeach
                                             </details>
                                         @endif
