@@ -22,14 +22,17 @@ final class MerchandiseRequestCreationService
         bool $draft = false,
         array $auditContext = [],
         string $auditSource = 'web',
+        ?string $auditCorrelationId = null,
     ): MerchandiseRequest {
-        return DB::transaction(function () use ($clientId, $actor, $attributes, $lines, $draft, $auditContext, $auditSource): MerchandiseRequest {
+        return DB::transaction(function () use ($clientId, $actor, $attributes, $lines, $draft, $auditContext, $auditSource, $auditCorrelationId): MerchandiseRequest {
             $order = MerchandiseRequest::query()->create([
                 'client_id' => $clientId,
                 'requested_by' => $actor->id,
                 'status' => $draft ? MerchandiseRequest::STATUS_DRAFT : MerchandiseRequest::STATUS_PENDING,
                 'service_level' => $attributes['service_level'] ?? null,
                 'requested_date' => now()->toDateString(),
+                'portal_reference' => $attributes['portal_reference'] ?? null,
+                'delivery_reference' => $attributes['delivery_reference'] ?? null,
                 'camion_propio' => $attributes['camion_propio'] ?? false,
                 'delivery_address_override' => $attributes['delivery_address_override'] ?? false,
                 'delivery_address_text' => $attributes['delivery_address_text'] ?? null,
@@ -56,6 +59,7 @@ final class MerchandiseRequestCreationService
                     'requested_units' => collect($lines)->sum('requested_units'),
                     'has_notes' => filled($order->notes),
                 ],
+                correlationId: $auditCorrelationId,
                 source: $auditSource,
             );
 

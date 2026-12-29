@@ -110,7 +110,7 @@ class BlindStockCount
                 ]);
 
                 foreach ($atLocation as $batch) {
-                    $stock = $this->lockedSnapshot($batch);
+                    $stock = $this->lockedSnapshot($batch, includeSerials: true);
                     foreach ($stock['units'] as $piece) {
                         $session->countLines()->create([
                             'stock_inventory_location_id' => $lineLocation->id,
@@ -123,6 +123,7 @@ class BlindStockCount
                                 'lot' => $batch->lot,
                                 'label' => $piece['label'],
                                 'unit_id' => $piece['id'],
+                                ...(isset($piece['serials']) ? ['expected_serials' => $piece['serials']] : []),
                             ],
                             'expected_units' => $piece['quantity'],
                             'stock_signature' => $stock['signature'],
@@ -183,9 +184,17 @@ class BlindStockCount
                 $this->fail('Las lecturas no coinciden con la ubicación, el artículo y la matrícula o lote de la línea.');
             }
 
+            if ($line->capturesSerials()) {
+                $scans['serials'] = StockSerials::parse($input['serials'] ?? null, 'count');
+                if (count($scans['serials']) !== $physical) {
+                    $this->fail('Indica un número de serie distinto por cada unidad física contada.');
+                }
+                sort($scans['serials'], SORT_STRING);
+            }
+
             $previous = $line->readings()->where('version', $version)->where('round', $round)->lockForUpdate()->first();
             if ($previous !== null && $previous->user_id === $actor->id && $previous->physical_units === $physical
-                && $previous->scans == $scans) {
+                && $previous->scans == $scans && ($previous->scans['serials'] ?? null) === ($scans['serials'] ?? null)) {
                 return 'saved';
             }
 
@@ -197,7 +206,7 @@ class BlindStockCount
             }
 
             $batch = $this->lockBatch($line);
-            if ($batch === null || $this->lockedSnapshot($batch)['signature'] !== $line->stock_signature) {
+            if ($batch === null || $this->lockedSnapshot($batch, $line->capturesSerials())['signature'] !== $line->stock_signature) {
                 return $this->markStale($actor, $session, $line);
             }
 
@@ -205,7 +214,9 @@ class BlindStockCount
                 'user_id' => $actor->id, 'version' => $version, 'round' => $round,
                 'physical_units' => $physical, 'scans' => $scans,
             ]);
-            $line->update(['state' => $round === 2 ? 'review' : ($physical === $line->expected_units ? 'matched' : 'second')]);
+            $matches = $physical === $line->expected_units && (! $line->capturesSerials()
+                || $this->serialKeys($scans['serials']) === $this->serialKeys($identity['expected_serials']));
+            $line->update(['state' => $round === 2 ? 'review' : ($matches ? 'matched' : 'second')]);
             $this->closeIfFinished($actor, $session);
 
             return 'saved';
@@ -237,7 +248,7 @@ class BlindStockCount
             }
 
             $batch = $this->lockBatch($line);
-            $stock = $batch ? $this->lockedSnapshot($batch) : null;
+            $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials() || $decision === 'restart') : null;
 
             if ($decision === 'restart') {
                 $piece = collect($stock['units'] ?? [])->first(fn (array $candidate) => $candidate['id'] === $line->identity['unit_id']
@@ -255,7 +266,10 @@ class BlindStockCount
                     'line_id' => $line->id, 'version' => $line->version, 'previous_expected' => $line->expected_units,
                     'expected' => $piece['quantity'], 'reason' => $reason,
                 ]);
+                $identity = $line->identity;
+                unset($identity['expected_serials']);
                 $line->update([
+                    'identity' => $identity + (isset($piece['serials']) ? ['expected_serials' => $piece['serials']] : []),
                     'expected_units' => $piece['quantity'], 'stock_signature' => $stock['signature'],
                     'version' => $line->version + 1, 'state' => 'first',
                 ]);
@@ -289,7 +303,7 @@ class BlindStockCount
         }
         foreach ($lines as $line) {
             $batch = $this->lockBatch($line);
-            $stock = $batch ? $this->lockedSnapshot($batch) : null;
+            $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials()) : null;
             $matched = $line->state === 'matched' && $stock && $stock['signature'] === $line->stock_signature;
             $adjusted = $line->state === 'adjusted' && $stock && $stock['latest_movement_id'] === $line->movement_id
                 && $stock['location']?->active && $stock['location']->id === $line->identity['location_id']
@@ -341,7 +355,7 @@ class BlindStockCount
         return StockPallet::query()->whereKey($line->stock_pallet_id)->lockForUpdate()->first();
     }
 
-    private function lockedSnapshot(StockPallet $batch): array
+    private function lockedSnapshot(StockPallet $batch, bool $includeSerials = false): array
     {
         $location = Location::query()->whereKey($batch->location_id)->sharedLock()->first();
         $movement = InventoryMovement::query()->where('stock_pallet_id', $batch->id)
@@ -354,6 +368,27 @@ class BlindStockCount
             $units[] = ['id' => null, 'label' => $batch->pallet_code, 'quantity' => max(0, $loose)];
         }
 
+        $registered = null;
+        if ($includeSerials && $batch->serial_tracked) {
+            $registered = DB::table('stock_serials')->where('stock_pallet_id', $batch->id)
+                ->orderBy('id')->lockForUpdate()->pluck('number')->all();
+            $unlabelled = array_combine(array_map(mb_strtoupper(...), $registered), $registered);
+            foreach ($units as $index => $unit) {
+                if ($unit['id'] !== null) {
+                    $serials = array_merge(...array_column($unit['contents']['pieces'], 'serials'));
+                    $units[$index]['serials'] = $serials;
+                    foreach ($serials as $serial) {
+                        unset($unlabelled[mb_strtoupper($serial)]);
+                    }
+                }
+            }
+            foreach ($units as $index => $unit) {
+                if ($unit['id'] === null) {
+                    $units[$index]['serials'] = array_values($unlabelled);
+                }
+            }
+        }
+
         return [
             'location' => $location,
             'latest_movement_id' => $movement?->id,
@@ -363,9 +398,17 @@ class BlindStockCount
                 $batch->quantity_units, $batch->full_pallets, (string) $batch->warehouse_pallets,
                 collect(range(1, StockPallet::MAX_PEAK_COLUMNS))->map(fn (int $i) => (int) $batch->{'peak_'.$i}),
                 $location?->only(['id', 'code', 'warehouse_id', 'zone', 'active']),
-                $movement?->id, $units,
+                $movement?->id, $units, ...($registered === null ? [] : [$registered]),
             ], JSON_THROW_ON_ERROR)),
         ];
+    }
+
+    private function serialKeys(array $serials): array
+    {
+        $keys = array_map(mb_strtoupper(...), $serials);
+        sort($keys, SORT_STRING);
+
+        return $keys;
     }
 
     private function lockSession(StockInventorySession $session, bool $requireOpen = true): StockInventorySession

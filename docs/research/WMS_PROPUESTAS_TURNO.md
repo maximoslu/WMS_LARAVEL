@@ -1,0 +1,20 @@
+# MASTER-2027 · Bloque 4 · Propuestas para el panel de turno
+
+2026-12-29 13:47:44 +01:00 Madrid · Dirección, Administración y Almacén · Servidor_MONGE.
+
+DEC-001. Repositorio maximoslu/WMS_LARAVEL, base b504a44a4d918156f9be6c30ed6804598ceae2a0. Rama codex/master-2027-tareas en WORKTREES/master-2027-tareas. El clon base y los árboles de otros bloques quedan fuera de esta entrega.
+
+DEC-002. Punto inicial. El panel del turno opera sobre tareas creadas y la recomendación de responsable utiliza capacidad acreditada. Primera actuación concreta. Incorporar una bandeja de propuestas calculadas sobre entradas pendientes vinculadas a avisos, manifiestos con carga o salida pendiente y recuentos en curso. Reutilizar el alcance de cliente y nave del motor, enlazar los circuitos existentes y ordenar por fecha con prioridad configurable. Las pruebas deben acreditar ámbito, estado, desaparición al completarse, deduplicación y ausencia de escrituras. Verificar en SQLite ficticio y Chrome. Los cambios se guardarán únicamente en la rama asignada hasta pasar las pruebas e integración. Sin archivos de código modificados en este punto.
+
+## Validación de la entrega
+
+2026-12-29 13:56:19 +01:00 Madrid · Servidor_MONGE · codex/master-2027-tareas.
+
+- El acceso **Propuestas** del panel de turno reúne entradas pendientes vinculadas a avisos, manifiestos con salidas preparadas y recuentos ciegos abiertos con lecturas o revisiones pendientes. Carga y Expedición distinguen la firma del manifiesto. Al actualizar, las propuestas se recalculan a partir de los estados.
+- El ámbito de cliente y nave del motor se aplica también a los filtros. Cada origen aparece una vez aunque existan varias partidas o salidas. Se dejan fuera los recuentos con ámbito inconsistente. Los enlaces abren la ficha que conserva la autorización y la confirmación operativas.
+- Los valores de config/shift_board.php en proposal_priorities son enteros por tipo y los menores se muestran primero. A igualdad se ordena por fecha conocida y por identidad de origen. La configuración inicial asigna el mismo orden por tipo. La bandeja es de consulta y se apoya en los circuitos existentes para registrar acciones.
+- SQLite verificó 14 pruebas y 368 aserciones de propuestas, tareas U04 y motor operativo. Acreditó filtros, naves compartidas, acceso por rol, ausencia de escrituras operativas, deduplicación, reclasificación, actualización y prioridad configurada. El primer arranque de PHPUnit encontró una colisión de nombre en un helper de prueba. Se corrigió el fixture y se repitió el foco.
+- Chrome con backend Laravel real y datos ficticios en 18105 verificó la entrada desde el panel, cuatro fichas con HTTP 200, filtrado por teclado y exclusión de ámbito ajeno. Capturas a 1366 × 768 y 390 × 844. La primera navegación encontró que el fixture del recuento omitía la zona. Se completó el fixture y la repetición pasó. Evidencias en LAB/MASTER-2027-TAREAS.
+- Build Vite de 100 módulos, Pint de los archivos afectados y git diff --check conformes. La entrega carece de migraciones. Quedan la validación MySQL en integración y la revisión de producción por el coordinador. La ampliación de fuentes a pedidos, ubicaciones, reposiciones e incidencias seguirá el ámbito y las prioridades de sus circuitos.
+
+DEC-001. Cotejar main y Forge. DEC-002. Abrir la rama codex/master-2027-tareas, contrastar el cambio con el árbol activo e integrar mediante el coordinador del mandato. Primera acción exacta. Ejecutar ShiftBoardProposalsTest con el arnés MySQL aislado de la candidata integrada y verificar el acceso desde el panel en laboratorio. Para revertir después de una publicación, aplicar el commit inverso del cambio validado vía GitHub y Forge.

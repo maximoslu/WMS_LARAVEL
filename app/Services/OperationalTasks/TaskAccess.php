@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -52,21 +53,31 @@ final class TaskAccess
 
     public function visible(User $actor, bool $available = false): Builder
     {
-        return OperationalTask::query()
-            ->when($actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
+        return $this->withinScopes(OperationalTask::query(), $actor, 'operational_tasks')
             ->when($available, fn (Builder $query) => $query->where('status', '<>', OperationalTask::CLOSED)
                 ->where(fn (Builder $owner) => $owner->where('assignee_id', $actor->id)
                     ->orWhere(fn (Builder $free) => $free->whereNull('assignee_id')->where('status', OperationalTask::PENDING)))
                 ->where(fn (Builder $lease) => $lease->whereNull('assignment_expires_at')->orWhere('assignment_expires_at', '<=', now())))
-            ->when(! $available && ! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id))
-            ->when(! $actor->isSuperAdmin(), fn (Builder $query) => $query->whereExists(fn ($scopes) => $scopes
+            ->when(! $available && ! $actor->canAccessRole(Role::ADMINISTRACION), fn (Builder $query) => $query->where('assignee_id', $actor->id));
+    }
+
+    /** @template T of Builder|Query
+     *
+     * @param  T  $records
+     * @return T
+     */
+    public function withinScopes(Builder|Query $records, User $actor, string $table): Builder|Query
+    {
+        return $records
+            ->when($actor->client_id !== null, fn ($query) => $query->where("$table.client_id", $actor->client_id))
+            ->when(! $actor->isSuperAdmin(), fn ($query) => $query->whereExists(fn (Query $scopes) => $scopes
                 ->selectRaw('1')->from('operational_task_scopes')->where('user_id', $actor->id)->where('enabled', true)
-                ->whereColumn('client_id', 'operational_tasks.client_id')->whereColumn('warehouse_id', 'operational_tasks.warehouse_id')))
-            ->whereExists(fn ($warehouses) => $warehouses->selectRaw('1')->from('warehouses')->where('active', true)
-                ->whereColumn('id', 'operational_tasks.warehouse_id')->where(fn ($allowed) => $allowed
-                ->whereNull('client_id')->orWhereColumn('client_id', 'operational_tasks.client_id')))
-            ->whereExists(fn ($clients) => $clients->selectRaw('1')->from('clients')->where('active', true)
-                ->whereColumn('id', 'operational_tasks.client_id'));
+                ->whereColumn('client_id', "$table.client_id")->whereColumn('warehouse_id', "$table.warehouse_id")))
+            ->whereExists(fn (Query $warehouses) => $warehouses->selectRaw('1')->from('warehouses')->where('active', true)
+                ->whereColumn('id', "$table.warehouse_id")->where(fn (Query $allowed) => $allowed
+                ->whereNull('client_id')->orWhereColumn('client_id', "$table.client_id")))
+            ->whereExists(fn (Query $clients) => $clients->selectRaw('1')->from('clients')->where('active', true)
+                ->whereColumn('id', "$table.client_id"));
     }
 
     public function assignee(int $userId, OperationalTask $task): User

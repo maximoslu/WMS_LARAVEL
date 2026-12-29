@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\ShiftBoard\ShiftBoard;
 use App\Services\ShiftBoard\ShiftBoardAssignments;
+use App\Services\ShiftBoard\ShiftBoardProposals;
 use App\Services\Stock\PutawayPilot;
+use App\Support\WmsNavigation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +31,21 @@ final class ShiftBoardController extends Controller
             ...$board->read($actor, array_filter($filters, fn ($value) => $value !== null && $value !== '')),
             'putawayPilot' => $putawayPilot->enabled() && ! $request->attributes->getBoolean('shift_board_demo'),
             'demo' => $request->attributes->getBoolean('shift_board_demo'),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function proposals(Request $request, ShiftBoardProposals $proposals): Response
+    {
+        $actor = $this->actor($request);
+        $filters = $request->validate([
+            'client_id' => ['nullable', 'integer', 'min:1'],
+            'warehouse_id' => ['nullable', 'integer', 'min:1'],
+            'type' => ['nullable', Rule::in(array_keys(ShiftBoardProposals::TYPES))],
+        ]);
+
+        return response()->view('shift-board.proposals', [
+            ...$proposals->read($actor, array_filter($filters, fn ($value) => $value !== null && $value !== '')),
+            'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ])->header('Cache-Control', 'private, no-store');
     }
 
