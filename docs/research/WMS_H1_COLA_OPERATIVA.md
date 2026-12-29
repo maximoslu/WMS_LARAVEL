@@ -45,3 +45,15 @@ Pendientes el código, pruebas de dos clientes y naves, Chrome 1366 y 390 y SQLi
 El panel añade los siete estados administrativos vigentes y comparte población con el detalle paginado y el CSV. Los estados de preparación derivados por los listados de operación conservan su circuito. Para atribuir una nave, las salidas vigentes deben estar vinculadas a manifiestos del mismo cliente y de una única nave compatible. Si falta un vínculo o aparecen varias naves, el pedido queda en la cobertura pendiente. Sin pedidos acreditados en una nave, la cifra se presenta como No disponible.
 
 Cambios en `ExecutiveOrders.php`, `ExecutiveDashboardController.php`, vistas de Dirección y `ExecutiveOrdersTest.php`. SQLite pasó 9 pruebas y 206 aserciones. Los dos primeros ensayos detectaron errores de fixture de transporte, corregidos al añadir el calendario obligatorio y secuenciar salidas de prueba. JavaScript 60/60 y Vite 100 módulos. Pendiente el recorrido Chrome con el recinto temporal 18112.
+
+### Cierre · 29/12/2026 15:22 Madrid
+
+Dirección y Administración en Servidor_MONGE. Candidata `3130a9d0` y ajuste de etiqueta en `codex/master-2027-h1-pedidos`. El estado procede del registro administrativo y se mide al consultar todas las fechas de alta. Los indicadores históricos conservan su propio período. La atribución exige manifiestos del mismo cliente y una nave compatible para todas las salidas vigentes, con las canceladas fuera de la cobertura. La falta de una nave única se puede abrir como detalle. Los estados de preparación derivados por los listados conservan su circuito.
+
+Chrome a 1366 × 768 y emulación táctil de 390 × 844. La cuenta de Atlas consultó noviembre y vio sus cuatro pedidos actuales, dos sin nave única, uno Enviado en Norte y otro Completado en Sur. Los dos viajes de Norte aportaron un solo pedido Enviado. El CSV, el detalle por estado y el enlace al pedido concordaron. La nave sin evidencia mostró No disponible. Dirección global vio dos clientes en Norte y el desglose de Litoral mostró sólo su pedido En preparación. Las huellas antes y después coincidieron en pedidos, salidas, manifiestos, tareas y movimientos. Recinto temporal 18112 detenido.
+
+SQLite aislado 9 pruebas y 206 aserciones. Incluye paginación, estados exactos, ámbitos, vínculo de cliente ajeno o nave incompatible, múltiples naves, falta de un manifiesto, viajes válidos y salidas canceladas. JavaScript 60/60, Vite 100 módulos y Pint conforme. Queda la validación MySQL de integración. Evidencia y capturas en `LAB/MASTER-2027-H1-PEDIDOS`.
+
+**Primera acción**. Integrar la rama en el corte H1 y repetir el foco ejecutivo sobre la candidata conjunta.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra el incremento de pedidos, coteja el CSV y el detalle frente a los estados vigentes, y repite la atribución de nave con el arnés de integración. Conserva los indicadores históricos y los permisos.

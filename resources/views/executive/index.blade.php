@@ -177,7 +177,11 @@
                 @if(isset($filters['queue_state']))<a href="{{ $queueDrill() }}">Ver todos los estados de este ámbito</a>@endif
             @elseif($orderDetail)
                 <p class="exec-sub">
-                    {{ $orders['total'] === null ? 'No disponible' : $detailRows->total().' pedidos' }} ·
+                    @if($orders['total'] === null)
+                        No disponible
+                    @else
+                        {{ $number($detailRows->total()) }} {{ $detailRows->total() === 1 ? 'pedido' : 'pedidos' }}
+                    @endif ·
                     {{ $orders['states'][$filters['order_state'] ?? ''] ?? 'Todos los estados' }}
                     @if(isset($filters['order_attribution'])) · Sin nave única acreditada @endif
                 </p>
