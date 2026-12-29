@@ -9,17 +9,25 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InboundNotice;
+use App\Models\InventoryMovement;
+use App\Models\Item;
 use App\Models\Location;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockInventorySession;
+use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Inventory\InventoryMovementService;
+use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockPutaway;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class ShiftBoardProposalsTest extends TestCase
@@ -97,6 +105,128 @@ final class ShiftBoardProposalsTest extends TestCase
         $receipt->update(['status' => GoodsReceipt::STATUS_CONFIRMED, 'stock_applied_at' => now()]);
         $count->countLines()->update(['state' => 'matched']);
         $this->get($url)->assertOk()->assertSee('No hay propuestas pendientes');
+    }
+
+    public function test_unlocated_stock_proposals_require_physical_available_stock_and_an_authorized_warehouse(): void
+    {
+        $this->withoutVite()->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $other = Client::factory()->create();
+        $shared = Warehouse::factory()->create(['client_id' => null]);
+        $elsewhere = Warehouse::factory()->for($client)->create();
+        $otherWarehouse = Warehouse::factory()->for($other)->create();
+        $inactive = Warehouse::factory()->for($client)->create(['active' => false]);
+        $item = Item::factory()->for($client)->create(['sku' => 'SKU-SIN-UBICAR']);
+        $otherItem = Item::factory()->for($other)->create(['sku' => 'SKU-OTRO-TITULAR']);
+        $blockedItem = Item::factory()->for($client)->create(['status' => Item::STATUS_BLOCKED]);
+        $admin = $this->staff(Role::ADMINISTRACION);
+        OperationalTaskScope::query()->create(['user_id' => $admin->id, 'client_id' => $client->id, 'warehouse_id' => $shared->id, 'enabled' => true]);
+
+        $visible = $this->unlocatedBatch($item, $shared, ['lot' => 'LOTE-VISIBLE']);
+        $otherClient = $this->unlocatedBatch($otherItem, $shared);
+        $otherNave = $this->unlocatedBatch($item, $elsewhere);
+        $located = $this->unlocatedBatch($item, $shared, ['location_id' => Location::factory()->for($shared)->create()->id]);
+        DB::table('stock_pallets')->where('id', $located->id)->update(['unlocated_warehouse_id' => $shared->id]);
+        $this->unlocatedBatch($item, $shared, ['unlocated_warehouse_id' => null]);
+        $this->unlocatedBatch($item, $otherWarehouse);
+        $this->unlocatedBatch($item, $inactive);
+        $this->unlocatedBatch($item, $shared, ['active' => false]);
+        $this->unlocatedBatch($item, $shared, ['status' => StockPallet::STATUS_BLOCKED]);
+        $this->unlocatedBatch($item, $shared, ['stock_category' => StockPallet::CATEGORY_OBSOLETE]);
+        $this->unlocatedBatch($item, $shared, ['quantity_units' => 0]);
+        $this->unlocatedBatch($item, $shared, ['quantity_units' => -5]);
+        $this->unlocatedBatch($blockedItem, $shared);
+        $inconsistentItem = $this->unlocatedBatch($otherItem, $shared);
+        DB::table('stock_pallets')->where('id', $inconsistentItem->id)->update(['client_id' => $client->id]);
+
+        $url = route('shift-board.proposals', ['type' => 'ubicacion']);
+        $this->actingAs($admin)->get($url)->assertOk()
+            ->assertViewHas('proposals', fn (Paginator $page) => $page->getCollection()->pluck('source_id')->map(intval(...))->all() === [$visible->id])
+            ->assertSee('Ubicación pendiente')->assertSee('SKU-SIN-UBICAR')->assertSee('Partida #'.$visible->id)
+            ->assertSee('Lote LOTE-VISIBLE')->assertSee('40 unidades registradas')->assertSee($shared->name)
+            ->assertSee('responsable con acceso a Reubicar stock')->assertDontSee('Abrir Reubicar stock');
+        $this->get(route('shift-board.proposals', ['type' => 'ubicacion', 'warehouse_id' => $elsewhere->id]))
+            ->assertOk()->assertSee('No hay propuestas pendientes');
+        $this->actingAs($this->staff(Role::SUPERADMIN))->get($url)->assertOk()
+            ->assertViewHas('proposals', fn (Paginator $page) => $page->getCollection()->pluck('source_id')->map(intval(...))->sort()->values()->all()
+                === [$visible->id, $otherClient->id, $otherNave->id]);
+        $scopedSuperadmin = $this->staff(Role::SUPERADMIN);
+        $scopedSuperadmin->forceFill(['client_id' => $client->id])->save();
+        $this->actingAs($scopedSuperadmin)->get($url)->assertOk()->assertSee('SKU-SIN-UBICAR')->assertDontSee('SKU-OTRO-TITULAR')
+            ->assertDontSee('Abrir Reubicar stock');
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('operational_tasks', 0);
+        $this->assertDatabaseCount('stock_putaways', 0);
+    }
+
+    public function test_proposal_disappears_after_the_existing_whole_stock_relocation(): void
+    {
+        $this->withoutVite()->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $destination = Location::factory()->for($warehouse)->create();
+        $inactiveDestination = Location::factory()->for($warehouse)->create(['active' => false]);
+        $stock = $this->unlocatedBatch(Item::factory()->for($client)->create(), $warehouse, ['lot' => 'UBICA-QA']);
+        $identifiers = ['client_id' => $client->id, 'item_id' => $stock->item_id, 'stock_pallet_id' => $stock->id];
+        $url = route('shift-board.proposals', ['type' => 'ubicacion']);
+        $origin = route('stock.relocations.create', $identifiers);
+        $admin = $this->staff(Role::SUPERADMIN);
+
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee($origin)->assertSee('40 unidades registradas');
+        $this->get($origin)->assertOk()->assertSee('UBICA-QA');
+        $this->assertNull($stock->fresh()->location_id);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->post(route('stock.relocations.store'), $identifiers + ['destination_location_id' => $inactiveDestination->id])
+            ->assertSessionHasErrors('destination_location_id');
+        $this->get($url)->assertOk()->assertSee($origin);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->post(route('stock.relocations.store'), $identifiers + ['destination_location_id' => $destination->id])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($url)->assertOk()->assertSee('No hay propuestas pendientes');
+        $this->assertSame($destination->id, $stock->fresh()->location_id);
+        $this->assertNull($stock->fresh()->unlocated_warehouse_id);
+        $this->assertSame(40, $stock->fresh()->quantity_units);
+        $this->assertDatabaseHas('inventory_movements', [
+            'movement_type' => InventoryMovement::TRANSFER, 'from_location_id' => null,
+            'from_warehouse_id' => $warehouse->id, 'to_location_id' => $destination->id, 'units_delta' => 0,
+        ]);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('operational_tasks', 0);
+    }
+
+    public function test_a_proposed_batch_without_origin_cannot_enter_guided_putaway(): void
+    {
+        $this->withoutVite()->seed(RoleSeeder::class);
+        $client = Client::factory()->create();
+        $warehouse = Warehouse::factory()->for($client)->create();
+        $stock = $this->unlocatedBatch(Item::factory()->for($client)->create(), $warehouse);
+        $admin = $this->staff(Role::SUPERADMIN);
+        $ledger = app(InventoryMovementService::class);
+        $receipt = $ledger->record([], $ledger->snapshot($stock), InventoryMovement::RECEIPT, 'qa-receipt-no-loc', (string) Str::uuid());
+        $unit = app(LogisticUnits::class)->issue($stock, 0, [], (string) Str::uuid(), $admin);
+        $task = new OperationalTask(['client_id' => $client->id, 'warehouse_id' => $warehouse->id]);
+
+        $this->actingAs($admin)->get(route('shift-board.proposals', ['type' => 'ubicacion']))
+            ->assertOk()->assertSee('Partida #'.$stock->id);
+        try {
+            app(StockPutaway::class)->register($task, $receipt->id, $unit->id);
+            $this->fail('El piloto guiado exige una ubicación física de origen.');
+        } catch (HttpException $error) {
+            $this->assertSame(422, $error->getStatusCode());
+            $this->assertSame('El movimiento debe identificar una ubicación de origen.', $error->getMessage());
+        }
+        $this->assertDatabaseCount('stock_putaways', 0);
+        $this->assertDatabaseCount('operational_tasks', 0);
+    }
+
+    private function unlocatedBatch(Item $item, Warehouse $warehouse, array $overrides = []): StockPallet
+    {
+        return StockPallet::factory()->for($item)->create($overrides + [
+            'location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $warehouse->id,
+            'quantity_units' => 40, 'units_per_pallet' => 20, 'full_pallets' => 0, 'warehouse_pallets' => 0, 'peak_1' => 0,
+        ]);
     }
 
     private function staff(string $role): User

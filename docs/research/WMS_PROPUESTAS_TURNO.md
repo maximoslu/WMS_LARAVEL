@@ -30,3 +30,11 @@ Pendientes el código, pruebas de dos clientes y naves, confirmación separada e
 **Primera acción**. Añadir la fuente de partidas físicas activas sin ubicación a la unión de propuestas y conservar los controles de ubicación existentes.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo propio. DEC-002 publica los puntos seguros y conserva el relevo. Completa la propuesta de ubicación pendiente. Verifica los ámbitos, las partidas excluidas, la desaparición tras una reubicación autorizada y la separación del piloto guiado. Entrega la rama al coordinador de integración.
+
+### Candidata de ubicación pendiente · 29/12/2026 15:00 Madrid
+
+La bandeja suma una propuesta por partida física activa en estado Disponible, sin ubicación real y con nave acreditada. El artículo debe estar activo y pertenecer al mismo titular. Se excluyen déficits, categorías bloqueadas u obsoletas, y combinaciones de cliente y nave incompatibles. El ámbito de tareas limita tanto las propuestas como las opciones de filtro. La ficha identifica SKU, partida, lote si consta, unidades registradas y nave de origen.
+
+El acceso de superadministrador global preselecciona la partida en Reubicar stock, sin enviar la operación. Los usuarios de ámbito parcial ven la ficha con la indicación para tramitarla con un responsable autorizado. El circuito guiado sigue exigiendo una ubicación de origen. Archivos funcionales `ShiftBoardProposals.php` y `shift-board/proposals.blade.php`, más regresiones en `ShiftBoardProposalsTest.php`.
+
+El foco SQLite de propuestas, turno, reubicación, piloto y reinicio de ubicaciones completó 48 pruebas y 835 aserciones. Vite compiló 100 módulos y Pint pasó. Pendiente completar Chrome a 390 px, verificar el acceso global y comparar el estado antes de consultar, tras consultar y tras guardar en Stock.
