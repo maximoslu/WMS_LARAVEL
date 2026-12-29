@@ -24,3 +24,9 @@ DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suit
 La corrección de carga histórica `0bebf3de` se desplegó desde main. El recorte de SKU y lote observado en una etiqueta se corrigió en `c77246f9` y se verificó con 151 pruebas focalizadas en MySQL y una nueva descarga en producción. La validación productiva acreditó recepciones, traslados, preparación, anulación y conciliación. El cierre de expediciones y albaranes en producción sigue pendiente de un circuito de ensayo sin correo real ni DECA productivo. El expediente operativo y el relevo están en el servidor central.
 
 DEC-001. Cotejar GitHub main y Forge. DEC-002. Continuar desde el perímetro verificado y los registros identificados en el expediente. No repetir las operaciones acreditadas y no iniciar D1.
+
+## 29/12/2026 · Circuito aislado y verificación de series
+
+Servidor central, base `e5a241f`, Forge `86976061`. QA-001 acreditó en la instancia independiente una entrada de 1.000 unidades, reservas de 800, dos expediciones de 600 y 200, dos albaranes de ensayo, 200 disponibles y cero pendientes. El portal mostró ambos viajes. El inventario y el recuento simulado en PDA coincidieron con el saldo. Se reprodujo una salida manual por unidades que requiere números de serie y no muestra el campo al preparar la carga. Los detalles de instalación y la evidencia se custodian localmente.
+
+DEC-001. Cotejar GitHub main y Forge. DEC-002. Continuar desde el árbol de `e5a241f`: conservar la expedición serializada detenida, corregir la presentación de carga, ejecutar las regresiones de salida manual y asignación automática y repetir en navegador. Publicar solo tras validar. No iniciar otro desarrollo.
