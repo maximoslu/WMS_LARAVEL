@@ -57,3 +57,11 @@ SQLite aislado 9 pruebas y 206 aserciones. Incluye paginación, estados exactos,
 **Primera acción**. Integrar la rama en el corte H1 y repetir el foco ejecutivo sobre la candidata conjunta.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra el incremento de pedidos, coteja el CSV y el detalle frente a los estados vigentes, y repite la atribución de nave con el arnés de integración. Conserva los indicadores históricos y los permisos.
+
+## Incremento · Recepciones por estado actual
+
+Dirección y Administración · Servidor_MONGE · rama codex/master-2027-h1-recepciones desde fd88ca95. El cuadro distinguirá los estados vigentes de albaranes y los avisos con unidades pendientes. La nave de un albarán se obtendrá de las ubicaciones documentadas de todas sus líneas cuando acrediten una única nave compatible. Los avisos conservarán su propia nave y su conciliación por artículo. Las cifras serán recuentos de documentos de cada población.
+
+DEC-001. Trabajar en WORKTREES/master-2027-h1-recepciones y conservar los demás árboles. La publicación se limita a la rama de desarrollo.
+
+DEC-002. Primera acción exacta. Reutilizar la conciliación de avisos y el detalle paginado y CSV de Dirección. Contrastar alcance, atribución, estados y ausencia de escrituras en SQLite y Chrome ficticios sin usar el MySQL compartido.
