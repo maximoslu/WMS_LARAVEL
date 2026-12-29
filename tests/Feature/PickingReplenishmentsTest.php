@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\InventoryMovement;
+use App\Models\LocationCapacitySetting;
+use App\Models\MerchandiseRequest;
 use App\Models\PickingReplenishment;
 use App\Models\PickingReplenishmentRule;
 use App\Models\StockPallet;
@@ -70,5 +74,78 @@ class PickingReplenishmentsTest extends TestCase
         $external = User::factory()->withRole($admin->role)->create();
         $this->actingAs($external)->postJson($url, ['operation_key' => (string) Str::uuid()])->assertNotFound();
         $this->postJson($close, ['action' => 'verify', 'movement_id' => $move->id])->assertNotFound();
+    }
+
+    public function test_a_partially_shipped_orders_reserve_counts_but_a_prepared_lot_cannot_supply_a_replenishment(): void
+    {
+        $this->withoutVite();
+        config(['wms.picking_laboratory' => true, 'wms.picking_replenishment_laboratory' => true]);
+        ['admin' => $admin, 'client' => $client, 'scope' => $scope, 'first' => $origin, 'station' => $picking,
+            'stock' => $stock, 'orders' => $orders] = PickingWaveFixture::make();
+        $orders[0]->update(['status' => MerchandiseRequest::STATUS_PARTIALLY_FULFILLED]);
+        $dispatch = GoodsDispatch::factory()->for($client)->for($orders[0])->create(['status' => GoodsDispatch::STATUS_PREPARING]);
+        GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->create([
+            'item_id' => $stock[0]->item_id, 'stock_pallet_id' => $stock[0]->id,
+            'confirmed_at' => now(), 'loaded_pallets' => 0, 'loaded_partial_units' => 1,
+        ]);
+        $alternative = StockPallet::factory()->for($stock[0]->item)->for($origin)->create([
+            'lot' => 'L-ALTERNATIVO', 'quantity_units' => 3, 'units_per_pallet' => 0, 'full_pallets' => 0,
+            'peaks_count' => 0, 'peak_1' => 0, 'warehouse_pallets' => null,
+            'shelf_life' => ['expiry' => today()->addDays(10)->toDateString()],
+        ]);
+        $held = (int) StockReservation::query()->sum('remaining_units');
+
+        $this->actingAs($admin)->post(route('picking.replenishment.store'), $scope + [
+            'item_id' => $stock[0]->item_id, 'reserve_location_id' => $origin->id,
+            'picking_location_id' => $picking->id, 'minimum_units' => 4, 'maximum_units' => 20,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $plan = route('picking.replenishment.plan', PickingReplenishmentRule::query()->sole());
+        $this->post($plan, ['operation_key' => Str::uuid()->toString()])->assertRedirect()->assertSessionHasNoErrors();
+        $job = PickingReplenishment::query()->sole();
+        $this->assertSame($alternative->id, $job->stock_pallet_id);
+        $this->assertSame(3, $job->quantity_units);
+        $this->assertSame(13, $job->assessment['demand_units']);
+        $this->assertSame(10, $job->assessment['uncovered_units']);
+        $this->get(route('picking.index', ['scope' => implode(':', $scope), 'stage' => 'replenishment']))
+            ->assertOk()->assertSee('Quedan 10 uds. por cubrir después de esta propuesta.');
+        $this->assertSame($held, (int) StockReservation::query()->sum('remaining_units'));
+        $this->assertSame(30, $stock[0]->fresh()->quantity_units);
+        $this->assertSame(3, $alternative->fresh()->quantity_units);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $this->post(route('picking.replenishment.close', $job), ['action' => 'cancel', 'reason' => 'Ensayo ficticio'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $alternative->update(['quantity_units' => 0]);
+        $this->postJson($plan, ['operation_key' => Str::uuid()->toString()])->assertUnprocessable()
+            ->assertJsonValidationErrors('replenishment');
+        $this->assertDatabaseCount('picking_replenishments', 1);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_planning_checks_accredited_height_and_capacity_without_creating_any_task(): void
+    {
+        $this->withoutVite();
+        config(['wms.picking_laboratory' => true, 'wms.picking_replenishment_laboratory' => true]);
+        ['admin' => $admin, 'scope' => $scope, 'first' => $origin, 'station' => $picking, 'stock' => $stock] = PickingWaveFixture::make();
+        $stock[0]->item->update(['catalog' => ['length_mm' => 400, 'width_mm' => 250, 'height_mm' => 1100]]);
+        $heightLimit = [
+            'status' => 'accredited', 'value' => ['length_mm' => 800, 'width_mm' => 800, 'height_mm' => 1000, 'orientation' => 'upright'],
+        ];
+        $capacity = LocationCapacitySetting::query()->create(['location_id' => $picking->id, 'version' => 1, 'facts' => ['dimensions' => $heightLimit]]);
+        $this->actingAs($admin)->post(route('picking.replenishment.store'), $scope + [
+            'item_id' => $stock[0]->item_id, 'reserve_location_id' => $origin->id,
+            'picking_location_id' => $picking->id, 'minimum_units' => 4, 'maximum_units' => 20,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $plan = route('picking.replenishment.plan', PickingReplenishmentRule::query()->sole());
+        $this->postJson($plan, ['operation_key' => Str::uuid()->toString()])->assertUnprocessable()
+            ->assertJsonValidationErrors(['replenishment' => 'La mercancía supera altura útil de la ubicación.']);
+
+        $capacity->update(['facts' => ['product_units' => ['status' => 'accredited', 'value' => 12]]]);
+        $this->postJson($plan, ['operation_key' => Str::uuid()->toString()])->assertUnprocessable()
+            ->assertJsonValidationErrors(['replenishment' => 'No queda capacidad suficiente en unidades de producto.']);
+
+        $this->assertDatabaseCount('picking_replenishments', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame(30, $stock[0]->fresh()->quantity_units);
     }
 }

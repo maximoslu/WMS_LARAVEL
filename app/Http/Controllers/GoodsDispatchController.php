@@ -394,6 +394,7 @@ class GoodsDispatchController extends Controller
                     'item_id' => $line->item_id,
                     'stock_pallet_id' => $line->stock_pallet_id,
                     'line_type' => $line->lineType(),
+                    'box_package' => $line->box_package,
                     'stock_peak_index' => $line->stock_peak_index,
                     'sku' => $line->item?->sku ?? 'Articulo',
                     'description' => $line->item?->description ?? 'Sin descripcion',
@@ -423,7 +424,7 @@ class GoodsDispatchController extends Controller
         $notificationService->notifyStatusChanged($merchandiseRequest, MerchandiseRequest::STATUS_PENDING);
 
         $hasAuthorizedPallets = $merchandiseRequest->lines()->whereNotNull('logistics_authorization')->exists();
-        if ($request->boolean('return_to_request') && ! $hasAuthorizedPallets) {
+        if ($request->boolean('return_to_request') && ! $hasAuthorizedPallets && ! $dispatch->lines()->whereNotNull('box_package')->exists()) {
             return redirect()
                 ->route('dispatches.requests.show', $merchandiseRequest)
                 ->with('status', 'Salida preparada. Confirma ahora la carga real.');
