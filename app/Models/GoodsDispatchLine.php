@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\NormalizesLotAttribute;
+use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
 use Database\Factories\GoodsDispatchLineFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -463,6 +464,27 @@ class GoodsDispatchLine extends Model
             'quantity' => $hasRecordedLoading ? $this->loadedQuantityLabel() : null,
             'units' => $hasRecordedLoading ? $this->loadedUnitsTotal() : 0,
         ]]);
+    }
+
+    /**
+     * @return list<array{lot: string|null, units: int}>
+     */
+    public function automaticDeliveryNoteLots(): array
+    {
+        $lots = $this->allocations->sortBy('id')
+            ->filter(fn (GoodsDispatchLineAllocation $allocation): bool => $allocation->loadedPartialUnits() > 0)
+            ->groupBy(fn (GoodsDispatchLineAllocation $allocation): string => LotNormalizer::normalize($allocation->lot))
+            ->map(fn (Collection $allocations, string|int $lot): array => [
+                'lot' => (string) $lot,
+                'units' => $allocations->sum->loadedPartialUnits(),
+            ])->values();
+
+        $unassigned = $this->loadedUnitsTotal() - $lots->sum('units');
+        if ($unassigned > 0) {
+            $lots->push(['lot' => null, 'units' => $unassigned]);
+        }
+
+        return $lots->all();
     }
 
     public function deliveryNoteDescription(int $limit = 90): string

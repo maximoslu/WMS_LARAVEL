@@ -44,6 +44,7 @@ class PdaInventoryCountController extends Controller
             'label' => ['nullable', 'string', 'max:191'],
             'lot' => ['nullable', 'string', 'max:191'],
             'physical' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'serials' => ['nullable', 'string', 'max:605000'],
         ]);
 
         $result = DB::transaction(function () use ($request, $count, $line, $counts, $input): string {

@@ -731,6 +731,10 @@ function setupTerminal(root) {
             location.reload();
         } catch (error) {
             form.elements.pin.value = '';
+            if (error.status === 419) {
+                errorMessage(error);
+                return;
+            }
             notice(error.message);
             form.elements.pin.focus();
         } finally {

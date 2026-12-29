@@ -151,6 +151,7 @@
             </thead>
             <tbody>
                 @foreach ($deliveredLines as $line)
+                    @foreach ($line->automatic_unit_allocation ? $line->automaticDeliveryNoteLots() : [null] as $automaticLot)
                     <tr>
                         <td class="col-sku"><strong>{{ $line->sku }}</strong></td>
                         <td class="col-description description">
@@ -163,8 +164,11 @@
                             @endif
                         </td>
                         <td class="col-lot">
-                            @if ($line->automatic_unit_allocation)
-                                —
+                            @if ($automaticLot !== null)
+                                {{ $automaticLot['lot'] ?? 'Sin lote asignado' }}
+                                @if ($automaticLot['lot'] !== null)
+                                    <br><small>Asignación automática</small>
+                                @endif
                             @elseif ($line->allocations->isNotEmpty())
                                 {{ $line->allocations->pluck('lot')->filter()->unique()->implode(', ') ?: 'NO LOTE' }}
                             @else
@@ -174,7 +178,9 @@
                         <td class="col-delivered">
                             @if ($line->box_package !== null)
                                 {{ $line->loadedQuantityLabel() }}
-                            @elseif (! $line->automatic_unit_allocation && $line->allocations->isNotEmpty())
+                            @elseif ($automaticLot !== null)
+                                Por unidades
+                            @elseif ($line->allocations->isNotEmpty())
                                 @foreach ($line->allocations as $allocation)
                                     <div>{{ $allocation->pickingQuantityLabel($line->lineType() === \App\Support\WmsLineType::UNIT) }}</div>
                                 @endforeach
@@ -182,9 +188,10 @@
                                 {{ $line->loadedQuantityLabel() }}
                             @endif
                         </td>
-                        <td class="col-quantity number">{{ number_format($line->loadedUnitsTotal(), 0, ',', '.') }} uds</td>
+                        <td class="col-quantity number">{{ number_format($automaticLot['units'] ?? $line->loadedUnitsTotal(), 0, ',', '.') }} uds</td>
                         <td class="col-destination">{{ $line->destination_location ?: '-' }}</td>
                     </tr>
+                    @endforeach
                 @endforeach
             </tbody>
         </table>
