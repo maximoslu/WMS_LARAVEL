@@ -31,6 +31,9 @@ final class MerchandiseRequestCreationService
                 'status' => $draft ? MerchandiseRequest::STATUS_DRAFT : MerchandiseRequest::STATUS_PENDING,
                 'service_level' => $attributes['service_level'] ?? null,
                 'requested_date' => now()->toDateString(),
+                ...(isset($attributes['requested_delivery_date'])
+                    ? ['requested_delivery_date' => $attributes['requested_delivery_date']]
+                    : []),
                 'portal_reference' => $attributes['portal_reference'] ?? null,
                 'delivery_reference' => $attributes['delivery_reference'] ?? null,
                 'camion_propio' => $attributes['camion_propio'] ?? false,
@@ -96,6 +99,7 @@ final class MerchandiseRequestCreationService
                 'item_id' => $line['item_id'],
                 'stock_pallet_id' => $line['stock_pallet_id'],
                 'line_type' => $line['line_type'],
+                'box_package' => $line['box_package'] ?? null,
                 'stock_peak_index' => $line['stock_peak_index'],
                 'lot' => $line['lot'],
                 'destination_location' => $line['destination_location'] ?? null,

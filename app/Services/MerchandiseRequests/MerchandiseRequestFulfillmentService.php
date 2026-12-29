@@ -121,6 +121,10 @@ class MerchandiseRequestFulfillmentService
 
     public static function editableUnitSize(MerchandiseRequestLine $line): int
     {
+        if ($line->box_package !== null) {
+            return $line->box_package['units_per_box'];
+        }
+
         if (! $line->isPalletLine() && ! $line->isPeakLine()) {
             return 1;
         }

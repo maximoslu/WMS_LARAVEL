@@ -92,6 +92,12 @@
                         <span>Cliente</span>
                         <strong>{{ $client?->name ?? 'Cliente no asignado' }}</strong>
                     </div>
+                    @if (isset($draft) && $draft->requested_delivery_date)
+                        <div>
+                            <span>Entrega solicitada</span>
+                            <strong>{{ $draft->requested_delivery_date->format('d/m/Y') }}</strong>
+                        </div>
+                    @endif
                 </div>
 
                 <section class="merchandise-request-entry-row" aria-label="Nueva línea de pedido">

@@ -711,6 +711,8 @@ Route::middleware('auth')->group(function (): void {
                 ->whereIn('format', ['csv', 'xlsx'])->name('template');
             Route::post('/previsualizar', [OfficeOrderImportController::class, 'preview'])
                 ->middleware('throttle:10,1')->block(30, 10)->name('preview');
+            Route::post('/columnas', [OfficeOrderImportController::class, 'map'])
+                ->block(30, 10)->name('map');
             Route::patch('/filas/{row}', [OfficeOrderImportController::class, 'correct'])
                 ->whereNumber('row')->block(30, 10)->name('correct');
             Route::post('/confirmar', [OfficeOrderImportController::class, 'confirm'])
