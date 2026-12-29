@@ -27,6 +27,7 @@ class AcademyTest extends TestCase
         $this->actingAs($this->user(Role::ADMINISTRACION));
         $this->get(route('academy.index'))->assertOk()
             ->assertViewHas('guides', fn (array $guides): bool => count($guides) === 25 && isset($guides['importar-pedidos']))
+            ->assertSee('href="http://127.0.0.1:18102/"', false)
             ->assertSee('Preguntas frecuentes')->assertSee('Glosario logístico');
 
         $this->get(route('academy.index', ['q' => 'reubicación', 'departamento' => 'almacen', 'operacion' => 'stock']))

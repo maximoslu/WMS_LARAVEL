@@ -18,19 +18,21 @@ final class TrainingCurriculum
         'packing' => 'Packing', 'expedicion' => 'Expedición',
     ];
 
+    private const PRACTICE_ONLY_MODULES = ['inventario' => 'Inventario'];
+
     private const MODULE_ROUTES = [
         'recepcion' => 'goods-receipts.index',
         'ubicacion' => 'stock.index',
         'picking' => 'merchandise-requests.index',
         'packing' => 'packing.index',
-        'expedicion' => 'dispatches.index',
+        'expedicion' => 'dispatches.index', 'inventario' => 'stock.counts.index',
     ];
 
     public function __construct(private readonly PackingStation $packing) {}
 
     public function availableModules(): array
     {
-        return array_filter(self::MODULES, fn (string $key): bool => Route::has(self::MODULE_ROUTES[$key]), ARRAY_FILTER_USE_KEY);
+        return array_filter(self::MODULES + self::PRACTICE_ONLY_MODULES, fn (string $key): bool => Route::has(self::MODULE_ROUTES[$key]), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return list<MerchandiseManagementMode> */
@@ -64,17 +66,21 @@ final class TrainingCurriculum
 
     public function lessons(TrainingWorkspace $workspace, User $learner): array
     {
+        $enabled = $this->effectiveModules($workspace);
+        $practice = in_array('expedicion', $enabled, true) ? $this->partialDispatchPractice($learner) : [];
         if ($learner->hasRole(Role::CLIENTE)) {
-            return ['cliente' => $this->clientLesson()];
+            return ['cliente' => $this->clientLesson()] + $practice;
+        }
+        if (in_array('inventario', $enabled, true)) {
+            $practice += $this->blindCountPractice($learner);
         }
 
-        $enabled = $this->effectiveModules($workspace);
         $modes = $this->modes($workspace);
         $pallets = in_array(MerchandiseManagementMode::Pallets, $modes, true) || in_array(MerchandiseManagementMode::UnitsAndPallets, $modes, true);
         $units = in_array(MerchandiseManagementMode::Units, $modes, true) || in_array(MerchandiseManagementMode::UnitsAndPallets, $modes, true);
 
         return array_filter($this->warehouseLessons(), fn (array $lesson): bool => in_array($lesson['module'], $enabled, true)
-            && ($lesson['mode'] === null || ($lesson['mode'] === 'pallets' && $pallets) || ($lesson['mode'] === 'units' && $units)));
+            && ($lesson['mode'] === null || ($lesson['mode'] === 'pallets' && $pallets) || ($lesson['mode'] === 'units' && $units))) + $practice;
     }
 
     public function effectiveModules(TrainingWorkspace $workspace): array
@@ -83,6 +89,11 @@ final class TrainingCurriculum
         $profile = in_array('packing', $enabled, true) ? $this->packing->profile($workspace->client_id, $workspace->warehouse_id) : null;
 
         return $profile?->enabled ? $enabled : array_values(array_diff($enabled, ['packing']));
+    }
+
+    public function measuredModules(TrainingWorkspace $workspace): array
+    {
+        return array_values(array_intersect($this->effectiveModules($workspace), array_keys(self::MODULES)));
     }
 
     public function guides(User $learner): array
@@ -157,8 +168,110 @@ final class TrainingCurriculum
             'La actuación debe permanecer asociada a la operación autorizada de tu cuenta.');
     }
 
+    private function partialDispatchPractice(User $learner): array
+    {
+        $role = match (true) {
+            $learner->hasRole(Role::CLIENTE) => 'cliente',
+            $learner->canAccessRole(Role::ADMINISTRACION) => 'administracion',
+            default => 'almacen',
+        };
+
+        [$label, $steps, $checks] = match ($role) {
+            'administracion' => ['Administración',
+                ['Compara las cantidades del pedido y del albarán.', 'Concilia el saldo pendiente antes de comunicar el estado.'],
+                [
+                    $this->check('¿Qué estado comunicas tras cotejar el pedido y el albarán?',
+                        ['partial' => 'Expedición parcial de 7 unidades.', 'closed' => 'Pedido completo de 10 unidades.'], 'partial',
+                        'El albarán acredita 7 de las 10 unidades solicitadas.'),
+                    $this->check('¿Qué haces con las 3 unidades restantes?',
+                        ['cancel' => 'Cancelo el saldo para que cuadre el albarán.', 'pending' => 'Mantengo el saldo pendiente y comunico el faltante.'], 'pending',
+                        'Cerrar o cancelar el saldo requiere una decisión autorizada. Una expedición parcial conserva el remanente.'),
+                ]],
+            'almacen' => ['Almacén',
+                ['Coteja la referencia y el lote del pedido con la etiqueta del bulto.', 'Cuenta lo que puedes entregar y comunica el faltante.'],
+                [
+                    $this->check('Hay otro bulto con la misma referencia y lote LAB-B. ¿Qué haces?',
+                        ['substitute' => 'Uso el bulto de LAB-B para completar el pedido.', 'isolate' => 'Aparto el bulto y aviso de la diferencia de lote.'], 'isolate',
+                        'El pedido pide el lote LAB-A. Comprueba el lote además de la referencia.'),
+                    $this->check('Confirmas la carga de las 7 unidades de LAB-A. ¿Qué registras?',
+                        ['actual' => '7 unidades cargadas y 3 pendientes.', 'planned' => 'Las 10 unidades pedidas como cargadas.'], 'actual',
+                        'El albarán debe reflejar las unidades realmente cargadas. Comunica las 3 pendientes.'),
+                ]],
+            'cliente' => ['Cliente',
+                ['Consulta el pedido y el albarán de tu cuenta.', 'Comprueba el remanente y usa el canal del pedido si necesitas aclaraciones.'],
+                [
+                    $this->check('¿Cuántas unidades acredita el albarán LAB-ALB-007?',
+                        ['ordered' => '10 unidades solicitadas.', 'shipped' => '7 unidades expedidas.'], 'shipped',
+                        'La cantidad del albarán corresponde a esa expedición. Para el total solicitado consulta el pedido.'),
+                    $this->check('¿Qué cantidad queda pendiente del pedido?',
+                        ['three' => '3 unidades. Puedo consultar su estado en el pedido de mi cuenta.', 'zero' => 'Cero. El albarán significa que se completó el pedido.'], 'three',
+                        'Calcula el remanente restando las 7 unidades expedidas a las 10 solicitadas.'),
+                ]],
+        };
+
+        return ['expedicion-parcial-'.$role => [
+            'title' => 'Expedición parcial · '.$label,
+            'module' => 'expedicion',
+            'mode' => null,
+            'steps' => $steps,
+            'checks' => $checks,
+            'scenario' => ['Pedido' => 'LAB-PED-010 · 10 unidades', 'Referencia y lote' => 'LAB-CAJA · LAB-A',
+                'Albarán' => 'LAB-ALB-007 · 7 unidades de LAB-A'],
+            'feedback' => 'Saldo conciliado. 10 unidades solicitadas, 7 expedidas y 3 pendientes.',
+        ]];
+    }
+
+    private function check(string $question, array $options, string $answer, string $feedback): array
+    {
+        return compact('question', 'options', 'answer', 'feedback');
+    }
+
+    private function blindCountPractice(User $learner): array
+    {
+        $scenario = ['Ubicación' => 'LAB-A01', 'Referencia y lote' => 'LAB-CAJA · LAB-LOTE-A'];
+
+        if ($learner->canAccessRole(Role::ADMINISTRACION)) {
+            return ['recuento-ciego-administracion' => [
+                'title' => 'Recuento ciego · Administración',
+                'module' => 'inventario',
+                'mode' => null,
+                'steps' => ['Coteja las lecturas independientes y calcula la diferencia.', 'Comprueba la reserva vigente antes de decidir y deja constancia del motivo.'],
+                'scenario' => $scenario + ['Saldo teórico' => '137 unidades', 'Lecturas independientes' => '129 unidades en cada lectura', 'Reserva vigente' => '130 unidades'],
+                'checks' => [
+                    $this->check('Las lecturas de los dos operarios coinciden. ¿Qué diferencia revisas?',
+                        ['difference' => 'Faltan 8 unidades. Las dos lecturas físicas son de 129.', 'average' => 'Promedio los dos recuentos con el saldo teórico para ajustar.'], 'difference',
+                        'Compara la cantidad física de 129 unidades con las 137 teóricas.'),
+                    $this->check('La reserva vigente cubre 130 unidades. ¿Apruebas el ajuste a 129?',
+                        ['approve' => 'Sí. Reduzco la reserva en el mismo ajuste.', 'hold' => 'Mantengo el recuento en revisión mientras queden 130 unidades reservadas.'], 'hold',
+                        'El ajuste dejaría una unidad reservada sin existencias. La liberación tiene su propio circuito.'),
+                    $this->check('Se liberaron 10 unidades con autorización y motivo. ¿Qué debe quedar registrado al aprobar el ajuste?',
+                        ['reason' => 'El actor autorizado, el motivo y un ajuste de −8. Quedan 129 unidades físicas y 120 reservadas.', 'silent' => 'El nuevo saldo de 129, sin indicar quién lo aprobó ni por qué.'], 'reason',
+                        'La aprobación exige identificar al responsable y documentar el motivo. La reserva de 120 se conserva.'),
+                ],
+                'feedback' => 'Resultado del ensayo. 129 unidades físicas, 120 reservadas y 9 disponibles. El asiento simulado de −8 tiene actor y motivo.',
+            ]];
+        }
+
+        return ['recuento-ciego-almacen' => [
+            'title' => 'Recuento ciego · Almacén',
+            'module' => 'inventario',
+            'mode' => null,
+            'steps' => ['Identifica el hueco, la referencia y el lote.', 'Cuenta las unidades físicas y registra tu observación. Si se pide otro conteo, conserva su independencia.'],
+            'scenario' => $scenario + ['Observación física' => '129 unidades'],
+            'checks' => [
+                $this->check('Has contado 129 unidades en este hueco y lote. ¿Qué registras?',
+                    ['copy' => 'Busco el saldo de la ficha y registro ese valor.', 'observed' => 'Registro las 129 unidades observadas en el hueco y lote del recuento.'], 'observed',
+                    'La lectura ciega registra lo que has contado físicamente.'),
+                $this->check('Se solicita un segundo conteo. ¿Cómo debe hacerse?',
+                    ['independent' => 'Lo realiza otro operario sin consultar mi lectura. Administración revisa la diferencia.', 'reuse' => 'Copio mi primera lectura como segundo conteo y ajusto el saldo.'], 'independent',
+                    'El segundo operario cuenta de nuevo con independencia. Administración decide sobre cualquier ajuste.'),
+            ],
+            'feedback' => 'Resultado del ensayo. Registrarías 129 unidades y mantendrías independiente el segundo conteo.',
+        ]];
+    }
+
     private function lesson(string $title, string $module, ?string $mode, array $steps, string $question, array $options, string $answer, string $feedback): array
     {
-        return compact('title', 'module', 'mode', 'steps', 'question', 'options', 'answer', 'feedback');
+        return compact('title', 'module', 'mode', 'steps') + $this->check($question, $options, $answer, $feedback);
     }
 }

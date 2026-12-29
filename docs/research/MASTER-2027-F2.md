@@ -1,0 +1,45 @@
+# MASTER-2027 · F2 Formación práctica
+
+## Punto de control DEC-002
+
+- Base verificada `4fbc1b0d3c3ccad1086d91de08865dda0a76376a`. Worktree `master-2027-f2`, rama `codex/master-2027-f2`.
+- Academia orientará al laboratorio `127.0.0.1:18102` en Servidor_MONGE. Formación conserva el entorno local o testing, la bandera y los permisos existentes. El desarrollo y sus pruebas usarán datos ficticios en un recinto propio.
+- Alcance previsto. Conciliar un pedido ficticio con una expedición parcial desde Administración, Almacén y Cliente. Cada práctica comprobará decisiones sucesivas y permitirá reiniciar el avance propio. La validación verificará reintentos, aislamiento por recinto y ausencia de cambios en registros de operación.
+
+## Recorrido entregado
+
+El pedido ficticio `LAB-PED-010` solicita 10 unidades `LAB-CAJA` del lote `LAB-A` y el albarán `LAB-ALB-007` acredita 7. La práctica presenta dos decisiones según el rol y exige acertarlas en orden. Administración mantiene abiertas las 3 unidades pendientes. Almacén detecta una diferencia de lote y confirma la cantidad realmente cargada. El titular de cliente compara las cantidades de su pedido y su albarán. Un error muestra una indicación y conserva el paso. Al terminar aparecen el saldo conciliado y el número de correcciones.
+
+**Reiniciar mi práctica** restablece el avance y las correcciones propios. Una respuesta o un reinicio de una pestaña anterior queda obsoleto. La práctica usa `training_progress` y las restricciones por recinto, rol y módulo de Expedición existentes.
+
+## Repetición en el laboratorio permanente
+
+Desde Servidor_MONGE, **Academia MAXIMO → Prácticas en el laboratorio** lleva a [la instancia 18102](http://127.0.0.1:18102/). Para habilitar la práctica allí, sincronizar la candidata en el checkout del laboratorio, fijar `WMS_TRAINING_LAB_ENABLED=true` en el mapa de entorno de su `bootstrap.php` y conservar `APP_ENV=testing`. Mantener la base ficticia `wms_qa_permanente` y reiniciar sólo el proceso de pruebas para aplicar la configuración. Seleccionar o configurar en **Formación → Asistente** un recinto ficticio con Expedición y usar las cuentas de ensayo con alcance asignado. La prueba dejó el enlace de Academia comprobado y el servicio 18102 intacto. Su respuesta HTTP sin autenticar remite al acceso y no acredita que el nuevo recorrido esté habilitado allí.
+
+## Validación de la candidata
+
+- `TrainingLabTest` y `AcademyTest` en SQLite. Nueve casos aprobados en la ejecución conjunta. La simulación de producción necesitaba un token CSRF válido para alcanzar la comprobación de entorno. Con el ajuste del montaje, el décimo caso pasó con 21 aserciones. Los POST de respuesta y reinicio devuelven 404 en el entorno de producción incluso con la bandera activa y CSRF válido.
+- Chrome con base privada en `127.0.0.1:18129`. Los tres perfiles completaron sus dos comprobaciones. En Almacén a 390 px se comprobó la corrección, el reinicio y una respuesta abierta en otra pestaña antes del reinicio. Dos accesos ajenos devolvieron 404. La cuenta delegada de cliente recibió 403.
+- La auditoría posterior encontró tres registros propios de formación y cero artículos, pedidos, albaranes, movimientos, partidas o trabajos de packing. Vite compiló 100 módulos. Pint y revisión del diff conformes. El proceso de 18129 quedó detenido.
+
+## Validación integrada · 29/12/2026 15:09 Madrid
+
+El árbol `2102d730e914d4148b49c5e1614e21607826e7e8` reúne F2, QA de caja serializada, I1 y las dependencias actualizadas. `TrainingLabTest|AcademyTest` pasó con **10 pruebas y 456 aserciones** en SQLite con ambas banderas de laboratorio desactivadas al iniciar y en MySQL privado 33187 con ambas activas al iniciar. El foco incluye la denegación de respuesta y reinicio en el entorno de producción con CSRF válido. Vite compiló 100 módulos.
+
+El guion local `LAB/MASTER-2027-F2/verificar-f2-qa001.cjs` se verificó dos veces en 18129, con un acceso ficticio propio. Creó el espacio de QA001 desde Asistente en la primera ejecución y reutilizó el mismo en la segunda. Administración, Almacén y Cliente completaron sus dos comprobaciones. Se verificaron también la corrección, el reinicio, la respuesta obsoleta y el rechazo de un rol ajeno. La auditoría final muestra tres progresos completados y cero filas en las seis tablas de operación consultadas. Los recintos privados 18129 y 33187 quedaron detenidos.
+
+El futuro ensayo de 18102 debe ejecutar el mismo guion con `--qa001` después de sincronizar la candidata y habilitar Formación en el proceso de pruebas. El guion verifica «PRUEBA — SIN VALIDEZ OPERATIVA» antes de leer el fichero privado de acceso, selecciona el cliente y la nave QA001 y usa los permisos ya asignados. Si el ámbito existente carece de Expedición, detiene el ensayo para conservar su configuración. Guarda comprobantes en `LAB/MASTER-2027-F2/evidencias-18102`. Este corte dejó 18102 intacto.
+
+## Inventario práctico · Punto de control DEC-002
+
+Servidor_MONGE, 29/12/2026. Base verificada `87795a53b5ea30799672cef7a846e44ccdf78ba1`, rama `codex/master-2027-f2-recuento` y worktree homónimo. Se mantiene la candidata previa como referencia de expedición parcial.
+
+El caso de ensayo usa las magnitudes ficticias de QA-001. Almacén practica registrar su observación de 129 unidades y mantener independiente la segunda lectura. Administración concilia la diferencia de −8, decide ante la reserva de 130 y comprueba el motivo, titular del ajuste y saldo tras liberar 10 de forma autorizada. Inventario será una opción explícita del Asistente y una práctica de laboratorio con avance y reinicio propios. Los indicadores de cierres operativos conservan sus fuentes vigentes.
+
+### Validación del recuento guiado
+
+Funcional `d22b292570a06ee9b0239ad7b1e87fa88e7afbee`. Administración puede marcar **Inventario** en **Formación → Asistente** para el recinto ficticio con permisos de cliente y nave ya asignados. Almacén recibe un ejercicio de dos pasos con la lectura física y el segundo conteo independiente. Administración recibe tres comprobaciones sobre diferencia, reserva y aprobación motivada. Cliente queda fuera de esta actividad. El código de Formación conserva la bandera y el requisito de entorno local o testing.
+
+- `TrainingLabTest|AcademyTest` en SQLite y MySQL privado 33187, 11 pruebas y 501 aserciones en cada motor. Vite compiló 100 módulos. Pint y revisión del diff conformes.
+- Chrome en 18132. Se verificó que el recinto creado anteriormente no ofrecía recuento hasta activar Inventario. La activación conservó Ubicación y Expedición. Administración completó los tres pasos con corrección tras una decisión incompatible con la reserva. Almacén en pantalla de 390 px completó los dos pasos sin ver el saldo teórico ni la reserva. Se comprobó reinicio, respuesta obsoleta y denegación para rol, cliente y recinto ajenos.
+- La auditoría dejó dos progresos completados y cero sesiones de recuento operativo, lecturas operativas, reservas, movimientos o partidas. Guion, capturas y conciliación en `LAB/MASTER-2027-F2-RECUENTO`. Los recintos privados 18132 y 33187 quedaron detenidos. El ensayo futuro en 18102 requiere sincronizar esta rama y marcar Inventario en el Asistente del recinto ficticio.

@@ -51,10 +51,13 @@ final class TrainingController extends Controller
         $space = $this->access->workspace($actor, $workspace);
         $definition = $this->curriculum->lessons($space, $actor)[$lesson] ?? null;
         abort_unless($definition, 404);
+        $progress = $this->practice->records($actor, $space)[$lesson] ?? null;
+        $checks = $definition['checks'] ?? [$definition];
 
         return view('training.lesson', [
             'workspace' => $space, 'lessonKey' => $lesson, 'lesson' => $definition,
-            'progress' => $this->practice->records($actor, $space)[$lesson] ?? null,
+            'progress' => $progress, 'checkCount' => count($checks),
+            'check' => $checks[$progress?->step ?? 0] ?? null,
             'scenario' => $space->scenario_items[0] ?? ['sku' => 'LAB-CAJA', 'code' => 'LAB-C01', 'bin' => 'LAB-A01', 'units' => 24],
             'navigationSections' => WmsNavigation::sectionsForUser($actor),
         ]);
@@ -64,6 +67,14 @@ final class TrainingController extends Controller
     {
         $data = $request->validate(['answer' => ['required', 'string', 'max:20'], 'revision' => ['required', 'integer', 'min:0']]);
         $status = $this->practice->respond($request->user(), $workspace, $lesson, (int) $data['revision'], $data['answer']);
+
+        return redirect()->route('training.lesson', [$workspace, $lesson])->with('training_status', $status);
+    }
+
+    public function restart(Request $request, int $workspace, string $lesson): RedirectResponse
+    {
+        $data = $request->validate(['revision' => ['required', 'integer', 'min:0']]);
+        $status = $this->practice->restart($request->user(), $workspace, $lesson, (int) $data['revision']);
 
         return redirect()->route('training.lesson', [$workspace, $lesson])->with('training_status', $status);
     }
@@ -89,14 +100,14 @@ final class TrainingController extends Controller
         $actor = $request->user();
         $space = $this->access->workspace($actor, $workspace, supervisor: true);
         $data = $request->validate([
-            'activity' => ['required', Rule::in($this->curriculum->effectiveModules($space))],
+            'activity' => ['required', Rule::in($this->curriculum->measuredModules($space))],
             'target' => ['required', 'integer', 'min:0', 'max:250'],
         ]);
 
         DB::transaction(function () use ($space, $actor, $data): void {
             $locked = TrainingWorkspace::query()->lockForUpdate()->findOrFail($space->id);
             $this->access->authorize($actor, $locked, supervisor: true, lock: true);
-            abort_unless($locked->recognitions_enabled && in_array($data['activity'], $this->curriculum->effectiveModules($locked), true), 409);
+            abort_unless($locked->recognitions_enabled && in_array($data['activity'], $this->curriculum->measuredModules($locked), true), 409);
             if ((int) $data['target'] === 0) {
                 $locked->goals()->where('activity', $data['activity'])->delete();
 

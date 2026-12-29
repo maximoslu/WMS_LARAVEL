@@ -43,12 +43,13 @@ final class TrainingSetupController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $modules = $this->curriculum->availableModules();
         $data = $request->validate([
             'scope' => ['required', 'string', 'regex:/\A[1-9][0-9]{0,15}:[1-9][0-9]{0,15}\z/'],
             'lab_name' => ['required', 'string', 'max:100'],
             'device_label' => ['required', 'string', TrainingSetup::LAB_TAG],
-            'modules' => ['nullable', 'array', 'list', 'max:5'],
-            'modules.*' => ['required', 'distinct', Rule::in(array_keys($this->curriculum->availableModules()))],
+            'modules' => ['nullable', 'array', 'list', 'max:'.count($modules)],
+            'modules.*' => ['required', 'distinct', Rule::in(array_keys($modules))],
             'recognitions_enabled' => ['sometimes', 'boolean'],
         ]);
         [$client, $warehouse] = explode(':', $data['scope'], 2);
