@@ -73,3 +73,11 @@ Pendientes el código, las pruebas con dos titulares y una delegada, Chrome en 1
 **Primera acción**. Habilitar el recinto de ensayo con dos titulares, una delegada y un aviso con llegadas en revisión y confirmadas. Capturar la vista de partida y ampliar su consulta de lectura.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE y el estado de Git en el árbol independiente. DEC-002 publica los puntos seguros en la rama y conserva un relevo. Completa el seguimiento de llegadas de titular en Avisos de entrada, prueba estados, cantidades, filtros y aislamiento de clientes. Entrega la rama al coordinador de la integración.
+
+### Candidata de recepciones · 29/12/2026 14:50 Madrid
+
+Chrome en la base mostró 120 unidades previstas y dos llegadas, sin fecha, estado ni unidades por llegada. El cliente ficticio del primer intento no estaba habilitado en el piloto. La activación en SQLite permitió cotejar la pantalla inicial.
+
+La candidata modifica `ClientPortalInboundController`, la vista `client.portal.inbound` y su CSS de portal. Distingue En revisión y Confirmada, con fecha de recepción y unidades registradas de líneas de artículos del titular. Si esos datos faltan, se indica en el renglón. El filtro conserva el aviso entero y su desglose cuando alguna llegada coincide con el estado seleccionado. Los borradores, canceladas y vínculos ajenos quedan fuera del desglose y del filtro. Las notas y rutas internas quedan fuera de la consulta pública. Los enlaces de descarga conservan la ruta existente.
+
+El foco añade escenarios a `ClientPortalSelfServiceTest` con dos titulares y la misma referencia de artículo, delegada de informes, cruces históricos y paginación. Pint conforme. Pendientes el build, el recorrido de 1366 y 390 px con la candidata y la regresión PHP.
