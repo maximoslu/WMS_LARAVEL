@@ -3,6 +3,7 @@
 namespace App\Services\Search;
 
 use App\Models\Location;
+use App\Models\User;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\Locations\LocationCode;
 
@@ -10,7 +11,7 @@ final class LocationSearch
 {
     public function __construct(private readonly LocationIntegrityService $integrity) {}
 
-    public function results(string $term): array
+    public function results(string $term, User $actor): array
     {
         $normalized = LocationCode::normalize($term);
         if (ctype_digit($normalized) || preg_match('/\A(?:[A-F])\z/', $normalized) === 1) {
@@ -29,9 +30,11 @@ final class LocationSearch
             ->map(fn (Location $location): array => [
                 'label' => $location->displayLabel(),
                 'subtitle' => $location->code,
-                'url' => route('locations.index', [
-                    'warehouse_id' => $location->warehouse_id, 'search' => $location->code, 'status' => 'active',
-                ], absolute: false),
+                'url' => $actor->canManageWarehouseStructures()
+                    ? route('locations.index', [
+                        'warehouse_id' => $location->warehouse_id, 'search' => $location->code, 'status' => 'active',
+                    ], absolute: false)
+                    : route('stock.index', ['location_id' => $location->id], absolute: false),
             ])
             ->all();
     }

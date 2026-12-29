@@ -23,7 +23,8 @@ class WmsNavigation
                             return false;
                         }
 
-                        return self::userCanAccessRole($user, $child['minimum_role'], $roleLevels);
+                        return (! isset($child['ability']) || $user->can($child['ability']))
+                            && self::userCanAccessRole($user, $child['minimum_role'], $roleLevels);
                     })
                     ->map(fn (array $child): array => self::decorateChild($child, $user))
                     ->values()

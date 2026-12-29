@@ -562,12 +562,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{warehouse}/ubicaciones/{location}', [WarehouseVisualController::class, 'detail'])->whereNumber(['warehouse', 'location'])->name('detail');
         Route::get('/{warehouse}/capacidad', [WarehouseVisualController::class, 'capacity'])->whereNumber('warehouse')->name('capacity');
         Route::get('/{warehouse}/actividad', [WarehouseVisualController::class, 'activity'])->whereNumber('warehouse')->name('activity');
-        Route::post('/{warehouse}/planos/validar', [WarehouseVisualController::class, 'previewImport'])->whereNumber('warehouse')->name('preview-import');
-        Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->name('store');
+        Route::post('/{warehouse}/planos/validar', [WarehouseVisualController::class, 'previewImport'])->whereNumber('warehouse')->middleware('can:manage-warehouse-structures')->name('preview-import');
+        Route::post('/{warehouse}/planos', [WarehouseVisualController::class, 'store'])->whereNumber('warehouse')->middleware('can:manage-warehouse-structures')->name('store');
     });
 
     Route::prefix('naves/disenador')->name('warehouse-designer.')
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)->group(function (): void {
+        ->middleware('can:manage-warehouse-structures')->group(function (): void {
             Route::get('/', [WarehouseDesignerController::class, 'index'])->name('index');
             Route::get('/{warehouse}', [WarehouseDesignerController::class, 'show'])->whereNumber('warehouse')->name('show');
             Route::get('/{warehouse}/borrador', [WarehouseDesignerController::class, 'state'])->whereNumber('warehouse')->name('state');
@@ -575,9 +575,9 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/{warehouse}/vista-previa', [WarehouseDesignerController::class, 'preview'])->whereNumber('warehouse')->name('preview');
             Route::post('/{warehouse}/publicar', [WarehouseDesignerController::class, 'publish'])->whereNumber('warehouse')->name('publish');
             Route::post('/{warehouse}/reiniciar/vista-previa', [WarehouseDesignerController::class, 'resetPreview'])
-                ->whereNumber('warehouse')->middleware('minimum.role:'.Role::SUPERADMIN)->name('reset-preview');
+                ->whereNumber('warehouse')->name('reset-preview');
             Route::post('/{warehouse}/reiniciar', [WarehouseDesignerController::class, 'reset'])
-                ->whereNumber('warehouse')->middleware('minimum.role:'.Role::SUPERADMIN)->name('reset');
+                ->whereNumber('warehouse')->name('reset');
             Route::post('/{warehouse}/fondo', [WarehouseDesignerController::class, 'upload'])->whereNumber('warehouse')->name('upload');
             Route::get('/{warehouse}/fondo/{asset}', [WarehouseDesignerController::class, 'asset'])->whereNumber('warehouse')
                 ->where('asset', '[0-9a-f]{32}\\.(?:png|jpg|webp|pdf)')->name('asset');
@@ -676,44 +676,50 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::SUPERADMIN)
         ->name('stock.import.confirm');
     Route::get('/ubicaciones', [LocationController::class, 'index'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.index');
     Route::post('/ubicaciones/recomendaciones', LocationRecommendationController::class)
         ->middleware(['minimum.role:'.Role::ALMACEN, 'throttle:30,1'])
         ->name('locations.recommendations');
     Route::get('/ubicaciones/crear', [LocationController::class, 'create'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.create');
     Route::post('/ubicaciones', [LocationController::class, 'store'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.store');
     Route::post('/ubicaciones/rango', [LocationController::class, 'storeRange'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.range.store');
     Route::post('/ubicaciones/matriz', [LocationController::class, 'storeMatrix'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.matrix.store');
     Route::post('/ubicaciones/purgar', [LocationController::class, 'purge'])
-        ->middleware('minimum.role:'.Role::SUPERADMIN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.purge');
     Route::get('/ubicaciones/{location}/editar', [LocationController::class, 'edit'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.edit');
     Route::get('/ubicaciones/{location}/capacidad', [LocationCapacityController::class, 'edit'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('locations.capacity.edit');
     Route::put('/ubicaciones/{location}/capacidad', [LocationCapacityController::class, 'update'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.capacity.update');
     Route::put('/ubicaciones/{location}', [LocationController::class, 'update'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.update');
     Route::patch('/ubicaciones/{location}/activar-desactivar', [LocationController::class, 'toggleActive'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.toggle-active');
     Route::delete('/ubicaciones/{location}', [LocationController::class, 'destroy'])
-        ->middleware('minimum.role:'.Role::SUPERADMIN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('locations.destroy');
+    Route::post('/ubicaciones/seleccion/vista-previa', [LocationController::class, 'previewSelection'])
+        ->middleware('can:manage-warehouse-structures')
+        ->name('locations.selection.preview');
+    Route::post('/ubicaciones/seleccion/aplicar', [LocationController::class, 'applySelection'])
+        ->middleware('can:manage-warehouse-structures')
+        ->name('locations.selection.apply');
     Route::get('/palets', ModulePlaceholderController::class)
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->defaults('module', 'pallets')
@@ -1106,22 +1112,22 @@ Route::middleware('auth')->group(function (): void {
         ->name('clients.stock-alert-emails.destroy');
 
     Route::get('/almacenes', [WarehouseController::class, 'index'])
-        ->middleware('minimum.role:'.Role::ALMACEN)
+        ->middleware('can:manage-warehouse-structures')
         ->name('warehouses.index');
     Route::get('/almacenes/crear', [WarehouseController::class, 'create'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('warehouses.create');
     Route::post('/almacenes', [WarehouseController::class, 'store'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('warehouses.store');
     Route::get('/almacenes/{warehouse}/editar', [WarehouseController::class, 'edit'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('warehouses.edit');
     Route::put('/almacenes/{warehouse}', [WarehouseController::class, 'update'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('warehouses.update');
     Route::patch('/almacenes/{warehouse}/activar-desactivar', [WarehouseController::class, 'toggleActive'])
-        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->middleware('can:manage-warehouse-structures')
         ->name('warehouses.toggle-active');
 
     Route::get('/proveedores', [SupplierController::class, 'index'])

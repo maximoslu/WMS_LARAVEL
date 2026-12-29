@@ -1,0 +1,29 @@
+.location-review {
+    width: min(40rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: 0;
+    margin: auto;
+    border: 0;
+    border-radius: 0.75rem;
+    color: inherit;
+    overflow: auto;
+}
+
+.location-review::backdrop {
+    background: #112436a6;
+}
+
+.location-review h3 {
+    font-size: 1.15rem;
+    font-weight: 650;
+}
+
+.location-review form {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.location-review ul {
+    padding-inline-start: 1.25rem;
+    list-style: disc;
+}

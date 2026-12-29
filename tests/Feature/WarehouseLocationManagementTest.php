@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\WmsNavigation;
 use Database\Seeders\ClientSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,7 +23,7 @@ class WarehouseLocationManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_superadmin_and_administracion_can_list_warehouses(): void
+    public function test_only_superadmin_can_list_warehouses(): void
     {
         $this->seedBaseData();
         Warehouse::factory()->create([
@@ -30,21 +31,16 @@ class WarehouseLocationManagementTest extends TestCase
             'name' => 'MAXIMO PRINCIPAL',
         ]);
 
-        foreach ([Role::SUPERADMIN, Role::ADMINISTRACION] as $roleSlug) {
-            $user = $this->makeUserWithRole($roleSlug);
-
-            $this->actingAs($user)
-                ->get(route('warehouses.index'))
-                ->assertOk()
-                ->assertSee('Almacenes')
-                ->assertSee('MAX-01');
-        }
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->get(route('warehouses.index'))->assertOk()->assertSee('Almacenes')->assertSee('MAX-01');
+        $this->actingAs($this->makeUserWithRole(Role::ADMINISTRACION))
+            ->get(route('warehouses.index'))->assertForbidden();
     }
 
-    public function test_administracion_can_create_warehouse(): void
+    public function test_superadmin_can_create_warehouse(): void
     {
         $this->seedBaseData();
-        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
         $client = Client::query()->where('code', 'FRIESLAND')->firstOrFail();
 
         $this->actingAs($user)
@@ -64,7 +60,7 @@ class WarehouseLocationManagementTest extends TestCase
         ]);
     }
 
-    public function test_almacen_can_view_but_cannot_create_warehouses(): void
+    public function test_almacen_cannot_view_or_create_warehouses(): void
     {
         $this->seedBaseData();
         Warehouse::factory()->create([
@@ -75,15 +71,14 @@ class WarehouseLocationManagementTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('warehouses.index'))
-            ->assertOk()
-            ->assertSee('MAX-01');
+            ->assertForbidden();
 
         $this->actingAs($user)
             ->get(route('warehouses.create'))
             ->assertForbidden();
     }
 
-    public function test_locations_index_loads_for_almacen(): void
+    public function test_locations_index_is_forbidden_for_almacen(): void
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create([
@@ -98,19 +93,17 @@ class WarehouseLocationManagementTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('locations.index'))
-            ->assertOk()
-            ->assertSee('Ubicaciones')
-            ->assertSee('A1-01');
+            ->assertForbidden();
     }
 
-    public function test_almacen_can_create_location_inside_warehouse(): void
+    public function test_superadmin_can_use_legacy_creation_in_a_warehouse_without_a_plan(): void
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create([
             'code' => 'MAX-01',
         ]);
 
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->post(route('locations.store'), [
@@ -135,7 +128,7 @@ class WarehouseLocationManagementTest extends TestCase
         ]);
     }
 
-    public function test_almacen_sees_new_location_button_and_edit_action(): void
+    public function test_catalog_links_to_the_designer_instead_of_legacy_creation(): void
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create([
@@ -146,14 +139,14 @@ class WarehouseLocationManagementTest extends TestCase
             'code' => 'A1-01',
         ]);
 
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->get(route('locations.index'))
             ->assertOk()
-            ->assertSee('Nueva ubicacion')
-            ->assertSee(route('locations.create'), false)
-            ->assertSee(route('locations.edit', $location), false)
+            ->assertSee('Abrir Diseñador de nave')
+            ->assertDontSee(route('locations.create'), false)
+            ->assertDontSee(route('locations.edit', $location), false)
             ->assertDontSee(route('locations.toggle-active', $location), false);
     }
 
@@ -166,7 +159,7 @@ class WarehouseLocationManagementTest extends TestCase
             'code' => 'A1-01',
         ]);
 
-        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->from(route('locations.create'))
@@ -191,7 +184,7 @@ class WarehouseLocationManagementTest extends TestCase
             'code' => 'A1-01',
         ]);
 
-        $user = $this->makeUserWithRole(Role::ADMINISTRACION);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->post(route('locations.store'), [
@@ -210,7 +203,7 @@ class WarehouseLocationManagementTest extends TestCase
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create(['code' => 'MAX-38']);
         Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '6']);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->from(route('locations.create'))
@@ -230,7 +223,7 @@ class WarehouseLocationManagementTest extends TestCase
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create(['code' => '38', 'name' => 'NAVE 38']);
         Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '11']);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->from(route('locations.create'))
@@ -251,7 +244,7 @@ class WarehouseLocationManagementTest extends TestCase
         $warehouse = Warehouse::factory()->create(['code' => '38', 'name' => 'NAVE 38']);
         Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '11']);
         $editable = Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '12']);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->from(route('locations.edit', $editable))
@@ -266,7 +259,7 @@ class WarehouseLocationManagementTest extends TestCase
         $this->assertSame('12', $editable->fresh()->code);
     }
 
-    public function test_nave_38_locations_index_uses_natural_order_and_canonical_warehouse_filter(): void
+    public function test_nave_38_locations_index_uses_natural_order_and_keeps_distinct_warehouse_ids(): void
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create([
@@ -297,12 +290,11 @@ class WarehouseLocationManagementTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $content = $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+        $content = $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->get(route('locations.index', ['warehouse_id' => $warehouse->id]))
             ->assertOk()
             ->assertSee('NAVE 38')
-            ->assertSee('Mostrando ubicaciones de NAVE 38')
-            ->assertDontSee('value="'.$duplicateWarehouse->id.'"', false)
+            ->assertSee('value="'.$duplicateWarehouse->id.'"', false)
             ->getContent();
 
         $positions = collect(['0', '1', '2', '10', '11', 'A', 'F'])
@@ -320,7 +312,7 @@ class WarehouseLocationManagementTest extends TestCase
         );
     }
 
-    public function test_locations_index_explains_when_all_warehouses_are_visible(): void
+    public function test_locations_index_supports_all_warehouse_filter(): void
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create();
@@ -329,10 +321,10 @@ class WarehouseLocationManagementTest extends TestCase
             'code' => 'A1',
         ]);
 
-        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->get(route('locations.index'))
             ->assertOk()
-            ->assertSee('Mostrando ubicaciones de todos los almacenes');
+            ->assertSee('Todas las naves');
     }
 
     public function test_locations_index_hides_locations_from_inactive_warehouses(): void
@@ -343,30 +335,26 @@ class WarehouseLocationManagementTest extends TestCase
         Location::factory()->create(['warehouse_id' => $activeWarehouse->id, 'code' => 'VISIBLE-01']);
         Location::factory()->create(['warehouse_id' => $inactiveWarehouse->id, 'code' => 'OCULTA-01']);
 
-        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->get(route('locations.index', ['status' => 'all']))
             ->assertOk()
             ->assertSee('VISIBLE-01')
-            ->assertDontSee('OCULTA-01')
-            ->assertSee('Mostrando ubicaciones de todos los almacenes activos');
+            ->assertDontSee('OCULTA-01');
     }
 
-    public function test_superadmin_sees_controlled_purge_zone_but_other_internal_roles_do_not(): void
+    public function test_catalog_hides_legacy_purge_and_other_internal_roles_cannot_open_it(): void
     {
         $this->seedBaseData();
 
         $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->get(route('locations.index'))
             ->assertOk()
-            ->assertSee('Zona peligrosa')
-            ->assertSee('Eliminar todas las ubicaciones');
+            ->assertDontSee(route('locations.purge'), false);
 
         foreach ([Role::ADMINISTRACION, Role::ALMACEN] as $roleSlug) {
             $this->actingAs($this->makeUserWithRole($roleSlug))
                 ->get(route('locations.index'))
-                ->assertOk()
-                ->assertDontSee('Zona peligrosa')
-                ->assertDontSee('Eliminar todas las ubicaciones');
+                ->assertForbidden();
         }
     }
 
@@ -376,7 +364,7 @@ class WarehouseLocationManagementTest extends TestCase
         $warehouse = Warehouse::factory()->create(['code' => '38', 'name' => 'NAVE 38']);
         Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => '5']);
 
-        $this->actingAs($this->makeUserWithRole(Role::ALMACEN))
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->post(route('locations.range.store'), [
                 'warehouse_id' => $warehouse->id,
                 'type' => 'calle',
@@ -403,7 +391,7 @@ class WarehouseLocationManagementTest extends TestCase
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create();
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->from(route('locations.index'))
@@ -444,7 +432,7 @@ class WarehouseLocationManagementTest extends TestCase
             'rack' => 'X',
             'level' => 'Z',
         ]);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
         $payload = [
             'warehouse_id' => $warehouse->id,
             'prefix' => ' chi ',
@@ -504,7 +492,7 @@ class WarehouseLocationManagementTest extends TestCase
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create(['code' => '23', 'name' => 'NAVE 23']);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->from(route('locations.index'))
@@ -551,7 +539,7 @@ class WarehouseLocationManagementTest extends TestCase
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create(['code' => '23', 'name' => 'NAVE 23']);
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
         Location::factory()->create([
             'warehouse_id' => $warehouse->id,
             'code' => 'CHI - 1 - A',
@@ -674,7 +662,7 @@ class WarehouseLocationManagementTest extends TestCase
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create();
-        $user = $this->makeUserWithRole(Role::ALMACEN);
+        $user = $this->makeUserWithRole(Role::SUPERADMIN);
 
         $this->actingAs($user)
             ->post(route('locations.store'), [
@@ -738,7 +726,7 @@ class WarehouseLocationManagementTest extends TestCase
             ->assertSessionHasErrors('confirmation');
     }
 
-    public function test_superadmin_purge_removes_location_catalog_without_changing_stock_quantities_or_history(): void
+    public function test_legacy_purge_reopens_catalog_without_mutating_stock_or_history(): void
     {
         $this->seedBaseData();
         $client = Client::factory()->create();
@@ -792,21 +780,20 @@ class WarehouseLocationManagementTest extends TestCase
             ])
             ->assertRedirect(route('locations.index', ['warehouse_id' => $warehouse->id, 'status' => 'all']));
 
-        $this->assertDatabaseMissing('locations', ['id' => $location->id]);
+        $this->assertDatabaseHas('locations', ['id' => $location->id, 'catalog_version' => 0]);
         $this->assertDatabaseHas('stock_pallets', [
             'id' => $stock->id,
             'client_id' => $client->id,
             'item_id' => $item->id,
-            'location_id' => null,
-            'location_text' => null,
+            'location_id' => $location->id,
             'lot' => 'LOT-KEEP',
             'quantity_units' => 22500,
             'units_per_pallet' => 7500,
             'full_pallets' => 3,
             'peaks_count' => 0,
         ]);
-        $this->assertNull($item->fresh()->default_location_id);
-        $this->assertNull($receiptLine->fresh()->location_id);
+        $this->assertSame($location->id, $item->fresh()->default_location_id);
+        $this->assertSame($location->id, $receiptLine->fresh()->location_id);
         $this->assertDatabaseHas('inventory_movements', [
             'stock_pallet_id' => $stock->id,
             'location_id' => $location->id,
@@ -815,7 +802,7 @@ class WarehouseLocationManagementTest extends TestCase
         ]);
     }
 
-    public function test_superadmin_can_delete_location_without_references(): void
+    public function test_legacy_single_delete_requires_review_before_removing_empty_location(): void
     {
         $this->seedBaseData();
         $warehouse = Warehouse::factory()->create();
@@ -826,14 +813,15 @@ class WarehouseLocationManagementTest extends TestCase
 
         $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->delete(route('locations.destroy', $location))
-            ->assertRedirect(route('locations.index'));
+            ->assertRedirect(route('locations.index', ['warehouse_id' => $warehouse->id, 'search' => $location->code, 'status' => 'all']));
 
-        $this->assertDatabaseMissing('locations', [
+        $this->assertDatabaseHas('locations', [
             'id' => $location->id,
+            'catalog_version' => 0,
         ]);
     }
 
-    public function test_location_with_stock_references_cannot_be_deleted(): void
+    public function test_legacy_single_delete_requires_review_before_moving_stock(): void
     {
         $this->seedBaseData();
         $client = Client::factory()->create();
@@ -855,7 +843,7 @@ class WarehouseLocationManagementTest extends TestCase
 
         $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
             ->delete(route('locations.destroy', $location))
-            ->assertRedirect(route('locations.index'));
+            ->assertRedirect(route('locations.index', ['warehouse_id' => $warehouse->id, 'search' => $location->code, 'status' => 'all']));
 
         $this->assertDatabaseHas('locations', [
             'id' => $location->id,
@@ -874,6 +862,113 @@ class WarehouseLocationManagementTest extends TestCase
         $this->assertDatabaseHas('locations', [
             'id' => $location->id,
         ]);
+    }
+
+    public function test_root_can_toggle_filtered_locations_across_pages_without_touching_exclusions_or_another_nave(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['active' => true]);
+        $excluded = Location::factory()->for($warehouse)->create(['code' => 'FILTRO-00', 'aisle' => '10', 'rack' => 'R1', 'zone' => 'Z1', 'active' => true]);
+        $matching = collect(range(1, 23))->map(fn (int $number) => Location::factory()->for($warehouse)->create([
+            'code' => 'FILTRO-'.str_pad((string) $number, 2, '0', STR_PAD_LEFT),
+            'aisle' => '10', 'rack' => 'R1', 'zone' => 'Z1', 'active' => true,
+        ]));
+        $otherRack = Location::factory()->for($warehouse)->create(['code' => 'FILTRO-R2', 'aisle' => '10', 'rack' => 'R2', 'zone' => 'Z1']);
+        $foreign = Location::factory()->create(['code' => 'FILTRO-01', 'aisle' => '10', 'rack' => 'R1', 'zone' => 'Z1']);
+        $filters = ['warehouse_id' => $warehouse->id, 'search' => 'FILTRO', 'aisle' => '10', 'rack' => 'R1', 'zone' => 'Z1', 'status' => 'all'];
+
+        $this->withoutVite()->actingAs($this->makeUserWithRole(Role::SUPERADMIN));
+        $this->get(route('locations.index', [...$filters, 'page' => 2]))->assertOk()
+            ->assertSee($matching->last()->code)->assertDontSee($otherRack->code)->assertSee('Seleccionar todo el filtro');
+        $selection = ['action' => 'deactivate', 'all' => true, 'excluded' => [$excluded->id], 'filters' => $filters];
+        $preview = $this->postJson(route('locations.selection.preview'), $selection)->assertOk()
+            ->assertJsonPath('locations', 23)->assertJsonPath('warehouses.0.id', $warehouse->id);
+
+        $this->assertSame(23, Location::query()->whereKey($matching->pluck('id'))->where('active', true)->count());
+        $this->postJson(route('locations.selection.apply'), $selection)->assertUnprocessable();
+        $this->postJson(route('locations.selection.apply'), $selection + ['token' => $preview->json('token')])->assertOk();
+        $this->assertSame(23, Location::query()->whereKey($matching->pluck('id'))->where('active', false)->count());
+        $this->assertTrue($excluded->fresh()->active);
+        $this->assertTrue($otherRack->fresh()->active);
+        $this->assertTrue($foreign->fresh()->active);
+
+        $activation = ['action' => 'activate', 'all' => true, 'excluded' => [$excluded->id], 'filters' => $filters];
+        $token = $this->postJson(route('locations.selection.preview'), $activation)->assertOk()->json('token');
+        $this->postJson(route('locations.selection.apply'), $activation + ['token' => $token])->assertOk();
+        $this->assertSame(23, Location::query()->whereKey($matching->pluck('id'))->where('active', true)->count());
+    }
+
+    public function test_bulk_retirement_requires_fresh_stock_confirmation_and_preserves_rows_and_nave(): void
+    {
+        $this->seedBaseData();
+        $client = Client::factory()->create();
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        [$occupied, $empty] = Location::factory()->count(2)->for($warehouse)->create(['active' => true])->all();
+        $item = Item::factory()->for($client)->create(['sku' => 'RETIRADA-004']);
+        $stock = StockPallet::factory()->for($client)->for($item)->for($occupied, 'location')->create([
+            'quantity_units' => 25, 'units_per_pallet' => 25, 'full_pallets' => 1, 'peaks_count' => 0, 'lot' => 'LOTE-004',
+        ]);
+        $request = ['action' => 'retire', 'all' => false, 'ids' => [$occupied->id, $empty->id], 'filters' => ['warehouse_id' => $warehouse->id, 'status' => 'all']];
+
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN));
+        $token = $this->postJson(route('locations.selection.preview'), $request)->assertOk()
+            ->assertJsonPath('locations', 2)->assertJsonPath('occupied', 1)->assertJsonPath('batches', 1)
+            ->assertJsonPath('merchandise.0.sku', $item->sku)->json('token');
+        $this->postJson(route('locations.selection.apply'), $request + ['token' => $token])->assertUnprocessable();
+        $this->assertSame($occupied->id, $stock->fresh()->location_id);
+        $this->assertFalse($empty->fresh()->retired());
+
+        $stock->update(['lot' => 'LOTE-CORREGIDO']);
+        $this->postJson(route('locations.selection.apply'), $request + ['token' => $token, 'confirm_stock' => true])->assertConflict();
+        $this->assertSame($occupied->id, $stock->fresh()->location_id);
+        $token = $this->postJson(route('locations.selection.preview'), $request)->assertOk()->json('token');
+        $this->postJson(route('locations.selection.apply'), $request + ['token' => $token, 'confirm_stock' => true])->assertOk();
+        $this->assertTrue($occupied->fresh()->retired());
+        $this->assertTrue($empty->fresh()->retired());
+        $this->assertNull($stock->fresh()->location_id);
+        $this->assertSame($warehouse->id, $stock->fresh()->unlocated_warehouse_id);
+        $this->assertSame('LOTE-CORREGIDO', $stock->fresh()->lot);
+
+        $this->postJson(route('locations.selection.apply'), $request + ['token' => $token, 'confirm_stock' => true])->assertConflict();
+        $this->assertSame(25, $stock->fresh()->quantity_units);
+    }
+
+    public function test_virtual_warehouse_entries_are_generated_for_each_site_and_never_actionable(): void
+    {
+        $this->seedBaseData();
+        $one = Warehouse::factory()->create(['name' => 'Nave 004 A']);
+        $two = Warehouse::factory()->create(['name' => 'Nave 004 B']);
+        $location = Location::factory()->for($one)->create(['active' => true]);
+
+        $this->withoutVite()->actingAs($this->makeUserWithRole(Role::SUPERADMIN));
+        $this->get(route('locations.index', ['status' => 'virtual']))->assertOk()
+            ->assertViewHas('virtualWarehouses', fn ($warehouses) => $warehouses->modelKeys() === [$one->id, $two->id])
+            ->assertDontSee('data-select-location', false)->assertDontSee($location->code);
+        $this->postJson(route('locations.selection.preview'), ['action' => 'retire', 'all' => true, 'filters' => ['status' => 'virtual']])
+            ->assertUnprocessable();
+        $this->postJson(route('locations.selection.preview'), ['action' => 'deactivate', 'all' => false, 'ids' => [-$one->id]])
+            ->assertUnprocessable();
+        $this->assertTrue($location->fresh()->active);
+    }
+
+    public function test_management_uses_exact_unscoped_superadmin_and_preserves_operational_lookup(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['active' => true]);
+        $location = Location::factory()->for($warehouse)->create(['active' => true]);
+        $elevated = $this->makeUserWithRole(Role::ADMINISTRACION);
+        $elevated->role->update(['level' => 99]);
+
+        $this->withoutVite();
+        foreach ([$elevated, $this->makeUserWithRole(Role::ALMACEN), $this->makeUserWithRole(Role::CLIENTE)] as $actor) {
+            $this->actingAs($actor)->get(route('locations.index'))->assertForbidden();
+            $this->get(route('warehouses.index'))->assertForbidden();
+            $this->get(route('warehouse-designer.show', $warehouse))->assertForbidden();
+            $this->postJson(route('locations.selection.preview'), ['action' => 'retire', 'all' => false, 'ids' => [$location->id]])->assertForbidden();
+            $this->assertNotContains('locations', array_column(WmsNavigation::allVisibleModulesForUser($actor), 'key'));
+        }
+
+        $this->actingAs($elevated)->get(route('stock.index', ['location_id' => $location->id]))->assertOk();
     }
 
     private function seedBaseData(): void

@@ -91,7 +91,7 @@ final class WarehouseVisualTest extends TestCase
         $this->assertDatabaseCount('stock_pallets', 0);
 
         $user = $this->user(Role::ALMACEN);
-        $this->actingAs($user)->postJson($route, $payload)->assertNotFound();
+        $this->actingAs($user)->postJson($route, $payload)->assertForbidden();
         $client = Client::factory()->create(['active' => true]);
         OperationalTaskScope::query()->create(['user_id' => $user->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true]);
         $this->actingAs($user)->postJson($route, $payload)->assertForbidden();

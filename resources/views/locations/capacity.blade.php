@@ -17,7 +17,7 @@
                 <h2 class="ops-page-title">{{ $locationLabel }}</h2>
                 <div>
                     <a class="button-secondary compact-button" href="{{ route('locations.capacity.edit', [$location, 'ficha' => 'almacen']) }}">Ficha imprimible para Almacén</a>
-                    <a class="button-secondary compact-button" href="{{ route('locations.edit', $location) }}">Volver a la ubicación</a>
+                    <a class="button-secondary compact-button" href="{{ route('locations.index', ['warehouse_id' => $location->warehouse_id, 'search' => $location->code, 'status' => 'all']) }}">Volver a Ubicaciones</a>
                 </div>
             </div>
             <p>Código {{ $location->code }} · {{ $location->active && $location->warehouse->active ? 'Activa' : 'Inactiva' }}</p>

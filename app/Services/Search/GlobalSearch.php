@@ -32,7 +32,7 @@ class GlobalSearch
             ['key' => 'items', 'label' => 'Artículos y variantes', 'results' => $this->items->results($term, $clientId)],
             ['key' => 'lots', 'label' => 'Lotes', 'results' => $this->lots->results($term, $clientId)],
             ['key' => 'logistic-units', 'label' => 'Matrículas', 'results' => $this->logisticUnits($term, $clientId)],
-            ['key' => 'locations', 'label' => 'Ubicaciones', 'results' => $clientId === null ? $this->locations->results($term) : []],
+            ['key' => 'locations', 'label' => 'Ubicaciones', 'results' => $clientId === null ? $this->locations->results($term, $user) : []],
             ['key' => 'clients', 'label' => 'Clientes', 'results' => $canSeeClients ? $this->clients->results($term) : []],
             ['key' => 'orders', 'label' => 'Pedidos', 'results' => $this->orders($term, $clientId)],
             ['key' => 'documents', 'label' => 'Documentos', 'results' => $this->documents->results($term, $clientId)],

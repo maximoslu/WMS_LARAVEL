@@ -26,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('manage-warehouse-structures', fn (User $actor): bool => $actor->canManageWarehouseStructures());
         Gate::define('client-portal.billing', [ClientBilling::class, 'allows']);
         Gate::define('client-portal.integrations', fn (User $actor): bool => app()->environment(['local', 'testing'])
             && ClientPortalExtensions::allows($actor, 'integrations'));

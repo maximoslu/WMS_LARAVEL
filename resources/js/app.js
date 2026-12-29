@@ -9,6 +9,7 @@ import './operational-tables';
 import './order-selection';
 import './inbound-notices';
 import './location-recommendations';
+import './location-selection';
 import { revealRecentRecognition } from './client-experience';
 
 revealRecentRecognition(document.querySelector('[data-experience-new-achievement]'), window);
