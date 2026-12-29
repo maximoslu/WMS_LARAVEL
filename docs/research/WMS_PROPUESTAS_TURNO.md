@@ -75,7 +75,7 @@ SQLite aislado aprobó 25 pruebas y 779 aserciones. Los escenarios cubren dos cl
 
 Chrome se ejecutó en 1366 × 768 y 390 × 844. La cuenta de Atlas vio un pedido inicial con 7 unidades reservadas y un parcial con 6. El enlace del parcial respondió 200. La oficina global vio dos clientes y tres naves. El pedido multinave y la reserva liberada quedaron fuera. Almacén recibió 403 según la política del panel. Las huellas de pedidos, stock, reservas, salidas, tareas y movimientos fueron iguales antes y después. Recinto temporal 18115 detenido.
 
-Vite compiló 100 módulos. Node 63/63 y Pint conformes. El cambio carece de migraciones. MySQL integrado pendiente de coordinación. Evidencia bajo `LAB/MASTER-2027-PROPUESTAS-PREPARACION`.
+Vite compiló 101 módulos. Node 63/63 y Pint conformes. El cambio carece de migraciones. MySQL aislado aprobó 38 pruebas y 862 aserciones. La primera ejecución encontró datos aleatorios en la ruta de una prueba de picking existente. Se fijó la geometría de esa prueba y se repitieron picking en SQLite (6 pruebas y 319 aserciones) y el foco integrado MySQL. Evidencia bajo `LAB/MASTER-2027-PROPUESTAS-PREPARACION`.
 
 **Primera acción**. Integrar la rama en el corte coordinado y repetir el foco de preparación, propuestas y picking sobre MySQL aislado.
 

@@ -56,7 +56,10 @@ final class GuidedPickingFixture
                 'description' => $description, 'units_per_pallet' => $size, 'active' => true,
                 'merchandise_management_mode' => $size > 0 ? 'pallets' : 'units',
             ]);
-            $location = Location::factory()->for($warehouse)->create(['code' => $code, 'active' => true]);
+            $location = Location::factory()->for($warehouse)->create([
+                'code' => $code, 'active' => true, 'zone' => 'ZONA-'.$code[0], 'aisle' => $code[0],
+                'rack' => '01', 'level' => '01', 'position' => substr($code, -2),
+            ]);
             $stock = StockPallet::factory()->for($item)->for($location)->create([
                 'lot' => $lot, 'units_per_pallet' => $size, 'full_pallets' => $pallets,
                 'quantity_units' => $held, 'peaks_count' => $peak > 0 ? 1 : 0, 'peak_1' => $peak, 'warehouse_pallets' => $size > 0 ? 1 : null,
