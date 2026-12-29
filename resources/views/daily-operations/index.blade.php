@@ -45,6 +45,9 @@
             </div>
 
             <div class="wms-list-actions wms-daily-ops-header-actions">
+                @if ($canAdjustHistoricalBase)
+                    <a class="button-secondary compact-button" href="{{ route('daily-operations.executed-services', ['month' => $selectedDate->format('Y-m')]) }}">Servicios ejecutados</a>
+                @endif
                 <dl class="wms-list-metrics wms-daily-ops-header-metrics" aria-label="Resumen seleccionado">
                     <div>
                         <dt>Cliente</dt>

@@ -31,6 +31,7 @@ use App\Http\Controllers\DeliveryNoteArchiveController;
 use App\Http\Controllers\DeliveryNoteManagementController;
 use App\Http\Controllers\DispatchManifestController;
 use App\Http\Controllers\DispatchSimulationController;
+use App\Http\Controllers\ExecutedServiceReportController;
 use App\Http\Controllers\ExecutiveDashboardController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
@@ -49,6 +50,7 @@ use App\Http\Controllers\LogisticsBillingController;
 use App\Http\Controllers\LogisticsPreparationController;
 use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
+use App\Http\Controllers\MerchandiseRequestSelectionController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OfficeOrderImportController;
@@ -727,6 +729,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/solicitudes-mercancia', [MerchandiseRequestController::class, 'index'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('merchandise-requests.index');
+    Route::middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->prefix('solicitudes-mercancia/seleccion')->name('merchandise-requests.selection.')->group(function (): void {
+            Route::post('/revisar', [MerchandiseRequestSelectionController::class, 'preview'])->block(10, 5)->name('preview');
+            Route::get('/revision', [MerchandiseRequestSelectionController::class, 'review'])->block(10, 5)->name('review');
+            Route::post('/csv', [MerchandiseRequestSelectionController::class, 'download'])->block(10, 5)->name('download');
+        });
     Route::get('/prevision-pedidos', [MerchandiseRequestForecastController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('merchandise-requests.forecast.index');
@@ -895,6 +903,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/operaciones-diarias', [DailyOperationController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('daily-operations.index');
+    Route::get('/operaciones-diarias/servicios-ejecutados', [ExecutedServiceReportController::class, 'index'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('daily-operations.executed-services');
     Route::post('/operaciones-diarias/dia', [DailyOperationController::class, 'upsertDay'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('daily-operations.day.upsert');

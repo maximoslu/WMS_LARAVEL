@@ -6,10 +6,14 @@ use App\Models\AuditLog;
 use App\Models\DailyOperationDay;
 use App\Models\DailyOperationLine;
 use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptLine;
 use App\Models\GuidedPickingRun;
+use App\Models\InventoryMovement;
 use App\Models\OperationalTask;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class BillingSources
@@ -27,19 +31,27 @@ final class BillingSources
         'dispatch' => ['movement', 'pallet', 'unit', 'parcel'],
     ];
 
+    private const DOCUMENT_BATCH_SIZE = 100;
+
     public function __construct(private readonly DailyOperationTotalsService $daily) {}
 
     /** Read finalized operating documents. For storage, reuse the materialized daily measurement. */
     public function operations(int $client, string $month, ?string $packingFrom = null): iterable
     {
         $end = Carbon::parse($month)->addMonth()->toDateString();
-        foreach (GoodsReceipt::query()->where('client_id', $client)->where('status', GoodsReceipt::STATUS_CONFIRMED)
+        $receipts = GoodsReceipt::query()->where('client_id', $client)->where('status', GoodsReceipt::STATUS_CONFIRMED)
             ->whereNotExists(fn ($line) => $line->selectRaw('1')->from('return_lines')->whereColumn('goods_receipt_id', 'goods_receipts.id'))
-            ->where('received_at', '>=', $month)->where('received_at', '<', $end)->with('lines')->lazyById() as $receipt) {
-            yield ['receipt', 'receipt:'.$receipt->id, $receipt->received_at->toDateString(), $receipt->receipt_number, [
-                'pallet' => $this->daily->receiptLogisticUnits($receipt),
-                'unit' => (int) $receipt->lines->sum('quantity_units'), 'movement' => 1,
-            ]];
+            ->where('received_at', '>=', $month)->where('received_at', '<', $end)->with('lines');
+        foreach ($receipts->lazyById(self::DOCUMENT_BATCH_SIZE)->chunk(self::DOCUMENT_BATCH_SIZE) as $batch) {
+            $movements = $this->movements(
+                $client, (new GoodsReceipt)->getMorphClass(), (new GoodsReceiptLine)->getMorphClass(), InventoryMovement::RECEIPT, $batch->pluck('id')->all(),
+            );
+            foreach ($batch as $receipt) {
+                yield ['receipt', 'receipt:'.$receipt->id, $receipt->received_at->toDateString(), $receipt->receipt_number, [
+                    'pallet' => $this->daily->receiptLogisticUnits($receipt, $movements->get($receipt->id, collect())),
+                    'unit' => (int) $receipt->lines->sum('quantity_units'), 'movement' => 1,
+                ]];
+            }
         }
 
         $days = DailyOperationDay::query()->where('client_id', $client)->where('operation_date', '>=', $month)->where('operation_date', '<', $end)
@@ -70,19 +82,39 @@ final class BillingSources
             yield from $this->packing($client, max($month, $packingFrom), $end);
         }
 
+        $parcelCount = DB::table('packing_parcels as p')->join('packing_jobs as j', 'j.id', '=', 'p.packing_job_id')
+            ->whereColumn('j.goods_dispatch_id', 'goods_dispatches.id')->where('j.client_id', $client)
+            ->whereColumn('j.merchandise_request_id', 'goods_dispatches.merchandise_request_id')
+            ->where('j.state', 'handed')->whereNull('p.voided_at')->selectRaw('count(*)');
         $dispatches = GoodsDispatch::query()->where('client_id', $client)->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
-            ->whereRaw('COALESCE(sent_at, completed_at) >= ? AND COALESCE(sent_at, completed_at) < ?', [$month, $end])->with('lines.allocations');
-        foreach ($dispatches->lazyById() as $dispatch) {
-            $parcelCount = DB::table('packing_parcels as p')->join('packing_jobs as j', 'j.id', '=', 'p.packing_job_id')
-                ->where('j.goods_dispatch_id', $dispatch->id)->where('j.client_id', $client)
-                ->where('j.merchandise_request_id', $dispatch->merchandise_request_id)
-                ->where('j.state', 'handed')->whereNull('p.voided_at')->count();
-            $measures = ['movement' => 1, 'pallet' => $this->daily->dispatchLogisticUnits($dispatch), 'unit' => $dispatch->loadedUnitsCount()];
-            if ($parcelCount > 0) {
-                $measures['parcel'] = $parcelCount;
+            ->whereRaw('COALESCE(sent_at, completed_at) >= ? AND COALESCE(sent_at, completed_at) < ?', [$month, $end])
+            ->with('lines.allocations')->addSelect(['operating_parcel_count' => $parcelCount]);
+        foreach ($dispatches->lazyById(self::DOCUMENT_BATCH_SIZE)->chunk(self::DOCUMENT_BATCH_SIZE) as $batch) {
+            $movements = $this->movements(
+                $client, (new GoodsDispatch)->getMorphClass(), (new GoodsDispatchLine)->getMorphClass(), InventoryMovement::DISPATCH, $batch->pluck('id')->all(),
+            );
+            foreach ($batch as $dispatch) {
+                $measures = [
+                    'movement' => 1,
+                    'pallet' => $this->daily->dispatchLogisticUnits($dispatch, $movements->get($dispatch->id, collect())),
+                    'unit' => $dispatch->loadedUnitsCount(),
+                ];
+                if ((int) $dispatch->operating_parcel_count > 0) {
+                    $measures['parcel'] = (int) $dispatch->operating_parcel_count;
+                }
+                yield ['dispatch', 'dispatch:'.$dispatch->id, ($dispatch->sent_at ?? $dispatch->completed_at)->toDateString(), $dispatch->dispatchNumber(), $measures];
             }
-            yield ['dispatch', 'dispatch:'.$dispatch->id, ($dispatch->sent_at ?? $dispatch->completed_at)->toDateString(), $dispatch->dispatchNumber(), $measures];
         }
+    }
+
+    private function movements(int $client, string $source, string $lineType, string $type, array $ids): Collection
+    {
+        return InventoryMovement::query()->where('client_id', $client)->where('source_type', $source)->where('movement_type', $type)
+            ->whereIn('source_id', $ids)->latest('recorded_at')->latest('id')
+            ->select('source_id', 'source_line_id', 'warehouse_pallets_delta')
+            ->selectRaw('case when source_line_type = ? then ? end as source_line_type', [$lineType, $lineType])
+            ->get()
+            ->groupBy('source_id');
     }
 
     private function packing(int $client, string $from, string $until): iterable
