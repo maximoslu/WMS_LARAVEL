@@ -4,8 +4,10 @@ namespace App\Services\ShiftBoard;
 
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
+use App\Models\Item;
 use App\Models\OperationalTask;
 use App\Models\StockInventorySession;
+use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Database\Query\Builder;
@@ -19,6 +21,7 @@ final class ShiftBoardProposals
         'carga' => 'Carga',
         'expedicion' => 'Expedición',
         'recuento' => 'Recuento',
+        'ubicacion' => 'Ubicación pendiente',
     ];
 
     public function __construct(private readonly TaskAccess $access) {}
@@ -26,7 +29,7 @@ final class ShiftBoardProposals
     /** @param  array<string, int|string>  $filters */
     public function read(User $actor, array $filters): array
     {
-        $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts());
+        $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock());
         $visible = $this->access->withinScopes(DB::query()->fromSub($sources, 'proposal'), $actor, 'proposal')
             ->join('clients', 'clients.id', '=', 'proposal.client_id')
             ->join('warehouses', 'warehouses.id', '=', 'proposal.warehouse_id');
@@ -43,6 +46,7 @@ final class ShiftBoardProposals
         return [
             'filters' => $filters,
             'types' => self::TYPES,
+            'canOpenStockRelocation' => $actor->isSuperAdmin() && $actor->client_id === null,
             'clients' => $scopes->sortBy('client_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('client_name', 'client_id'),
             'warehouses' => $scopes->sortBy('warehouse_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('warehouse_name', 'warehouse_id'),
             'proposals' => $visible->where(collect($filters)->mapWithKeys(fn ($value, $key) => ["proposal.$key" => $value])->all())
@@ -68,7 +72,7 @@ final class ShiftBoardProposals
                 ->whereColumn('task.client_id', 'receipt.client_id')->whereColumn('task.warehouse_id', 'notice.warehouse_id')
                 ->where('task.status', '<>', OperationalTask::CLOSED))
             ->select('receipt.id as source_id', 'receipt.client_id', 'notice.warehouse_id', 'receipt.receipt_number as reference')
-            ->selectRaw("'recepcion' as type, COALESCE(notice.expected_on, receipt.received_at) as reference_date");
+            ->selectRaw("'recepcion' as type, COALESCE(notice.expected_on, receipt.received_at) as reference_date, NULL as item_id, NULL as lot, NULL as quantity_units");
     }
 
     private function manifests(): Builder
@@ -80,7 +84,7 @@ final class ShiftBoardProposals
                 ->whereColumn('dispatch.client_id', 'manifest.client_id')
                 ->where('dispatch.status', GoodsDispatch::STATUS_PREPARING))
             ->select('manifest.id as source_id', 'manifest.client_id', 'manifest.warehouse_id', 'manifest.vehicle_plate as reference')
-            ->selectRaw("CASE WHEN manifest.signed_at IS NULL THEN 'carga' ELSE 'expedicion' END as type, manifest.departure_date as reference_date");
+            ->selectRaw("CASE WHEN manifest.signed_at IS NULL THEN 'carga' ELSE 'expedicion' END as type, manifest.departure_date as reference_date, NULL as item_id, NULL as lot, NULL as quantity_units");
     }
 
     private function counts(): Builder
@@ -101,7 +105,26 @@ final class ShiftBoardProposals
                 ->whereColumn('line.stock_inventory_location_id', 'counted.id')
                 ->whereIn('line.state', ['first', 'second', 'review', 'stale']))
             ->select('inventory.id as source_id', 'inventory.client_id', 'counted.warehouse_id')
-            ->selectRaw("NULL as reference, 'recuento' as type, NULL as reference_date")
+            ->selectRaw("NULL as reference, 'recuento' as type, NULL as reference_date, NULL as item_id, NULL as lot, NULL as quantity_units")
             ->distinct();
+    }
+
+    private function unlocatedStock(): Builder
+    {
+        $batches = StockPallet::query()->withPhysicalStock()->withoutLocation()
+            ->whereNotNull('unlocated_warehouse_id')
+            ->where('status', StockPallet::STATUS_AVAILABLE)
+            ->where('quantity_units', '>=', 0)
+            ->whereNotIn('stock_category', [StockPallet::CATEGORY_BLOCKED, StockPallet::CATEGORY_OBSOLETE])
+            ->select('id', 'client_id', 'unlocated_warehouse_id', 'item_id', 'lot', 'quantity_units');
+
+        return DB::query()->fromSub($batches, 'batch')
+            ->join('items as item', fn (JoinClause $join) => $join
+                ->on('item.id', '=', 'batch.item_id')->on('item.client_id', '=', 'batch.client_id'))
+            ->where('item.active', true)->where('item.status', Item::STATUS_ACTIVE)
+            ->whereNotIn('item.stock_category', [Item::CATEGORY_BLOCKED, Item::CATEGORY_OBSOLETE])
+            ->select('batch.id as source_id', 'batch.client_id', 'batch.unlocated_warehouse_id as warehouse_id', 'item.sku as reference')
+            ->selectRaw("'ubicacion' as type, NULL as reference_date")
+            ->addSelect('batch.item_id', 'batch.lot', 'batch.quantity_units');
     }
 }

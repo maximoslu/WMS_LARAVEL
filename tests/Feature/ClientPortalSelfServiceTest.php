@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptLine;
 use App\Models\InboundNotice;
 use App\Models\InventoryMovement;
 use App\Models\Item;
@@ -147,6 +148,100 @@ final class ClientPortalSelfServiceTest extends TestCase
         $this->get($download)->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->actingAs($litoral)->get($download)->assertForbidden();
         $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_inbound_tracking_shows_only_own_recorded_arrivals_without_writing_operations(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        config(['wms.client_portal_self_service_pilot_only' => true]);
+        [$atlas, $litoral] = [$this->client(), $this->client()];
+        foreach ([$atlas, $litoral] as $owner) {
+            $owner->client->forceFill(['portal_self_service_pilot_enabled' => true])->save();
+        }
+        $delegate = User::factory()->withRole($atlas->role)->for($atlas->client)->create(['portal_permissions' => ['reports']]);
+        $atlasSku = Item::factory()->for($atlas->client)->create(['sku' => 'ENVASE-QA']);
+        $litoralSku = Item::factory()->for($litoral->client)->create(['sku' => 'ENVASE-QA']);
+        $atlasWarehouse = Warehouse::factory()->for($atlas->client)->create();
+        $litoralWarehouse = Warehouse::factory()->for($litoral->client)->create();
+        $own = InboundNotice::query()->create([
+            'client_id' => $atlas->client_id, 'warehouse_id' => $atlasWarehouse->id,
+            'expected_on' => '2026-12-27', 'notes' => 'INTERNA-DEL-AVISO',
+        ]);
+        $empty = InboundNotice::query()->create(['client_id' => $atlas->client_id, 'warehouse_id' => $atlasWarehouse->id]);
+        $other = InboundNotice::query()->create(['client_id' => $litoral->client_id, 'warehouse_id' => $litoralWarehouse->id]);
+        $own->lines()->create(['item_id' => $atlasSku->id, 'expected_units' => 120]);
+        $own->lines()->create(['item_id' => $litoralSku->id, 'expected_units' => 432]);
+
+        $makeReceipt = static function (InboundNotice $notice, User $owner, string $status, ?string $date, array $extras = []): GoodsReceipt {
+            return GoodsReceipt::factory()->for($owner->client)->create($extras + [
+                'inbound_notice_id' => $notice->id, 'status' => $status, 'received_at' => $date,
+                'notes' => 'INTERNA-DE-RECEPCION', 'incident_notes' => 'INCIDENCIA-NO-PUBLICADA',
+            ]);
+        };
+        $makeLine = static function (GoodsReceipt $receipt, Item $item, int $units): void {
+            GoodsReceiptLine::factory()->for($receipt)->for($item)->create([
+                'quantity_units' => $units, 'location_id' => null, 'notes' => 'INTERNA-DE-LINEA',
+            ]);
+        };
+        $pending = $makeReceipt($own, $atlas, GoodsReceipt::STATUS_PENDING_REVIEW, '2026-12-27');
+        $makeLine($pending, $atlasSku, 18);
+        $makeLine($pending, $atlasSku, 3);
+        $makeLine($pending, $litoralSku, 500);
+        $confirmed = $makeReceipt($own, $atlas, GoodsReceipt::STATUS_CONFIRMED, '2026-12-28', [
+            'receipt_number' => 'ALB-TITULAR-NUEVO', 'document_path' => 'receipts/RUTA-INTERNA.pdf',
+        ]);
+        $makeLine($confirmed, $atlasSku, 63);
+        $makeLine($makeReceipt($empty, $atlas, GoodsReceipt::STATUS_DRAFT, '2026-12-29'), $atlasSku, 117);
+        $makeLine($makeReceipt($empty, $atlas, GoodsReceipt::STATUS_CANCELLED, '2026-12-30'), $atlasSku, 143);
+        $makeLine($makeReceipt($other, $litoral, GoodsReceipt::STATUS_PENDING_REVIEW, '2026-12-26'), $litoralSku, 39);
+        $makeLine($makeReceipt($empty, $litoral, GoodsReceipt::STATUS_PENDING_REVIEW, '2026-12-25'), $litoralSku, 109);
+        $makeReceipt($own, $atlas, GoodsReceipt::STATUS_PENDING_REVIEW, null);
+
+        $url = route('client-portal.inbound.index');
+        $this->actingAs($atlas)->get($url.'?client_id='.$litoral->client_id)->assertOk()
+            ->assertSee($own->referenceCode())->assertSee($empty->referenceCode())->assertDontSee($other->referenceCode())
+            ->assertSee('120 unidades previstas')->assertSee('3 llegadas registradas')
+            ->assertSee('En revisión')->assertSee('27/12/2026 · 21 unidades registradas')
+            ->assertSee('Confirmada')->assertSee('28/12/2026 · 63 unidades registradas')
+            ->assertSee('Sin fecha de recepción · Sin cantidades registradas')
+            ->assertSee(route('client-goods-receipts.download', $confirmed))->assertSee('ALB-TITULAR-NUEVO')
+            ->assertDontSee(route('client-goods-receipts.download', $pending))
+            ->assertDontSee('INTERNA-DEL-AVISO')->assertDontSee('INTERNA-DE-RECEPCION')->assertDontSee('INTERNA-DE-LINEA')
+            ->assertDontSee('INCIDENCIA-NO-PUBLICADA')->assertDontSee('RUTA-INTERNA')
+            ->assertDontSee('117 unidades registradas')->assertDontSee('143 unidades registradas')
+            ->assertDontSee('109 unidades registradas')->assertDontSee('39 unidades registradas');
+        foreach (['confirmed', 'pending_review'] as $state) {
+            $this->get($url.'?arrival='.$state)->assertOk()
+                ->assertSee($own->referenceCode())->assertDontSee($empty->referenceCode())->assertSee('63 unidades registradas');
+        }
+        $this->get($url.'?arrival=none')->assertOk()->assertSee($empty->referenceCode())->assertDontSee($own->referenceCode());
+        $this->get($url.'?arrival[]=draft')->assertOk()->assertSee($own->referenceCode())->assertSee($empty->referenceCode());
+        $this->actingAs($litoral)->get($url.'?arrival=pending_review')->assertOk()
+            ->assertSee($other->referenceCode())->assertSee('39 unidades registradas')
+            ->assertDontSee($own->referenceCode())->assertDontSee('63 unidades registradas')->assertDontSee('ALB-TITULAR-NUEVO');
+        $this->get($url.'?arrival=confirmed')->assertOk()->assertSee('Ningún aviso coincide con el filtro.');
+        $this->actingAs($delegate)->get($url.'?arrival=pending_review')->assertForbidden();
+        $this->assertDatabaseCount('inbound_notices', 3);
+        $this->assertDatabaseCount('goods_receipts', 7);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_inbound_arrival_filter_is_kept_on_pagination_links(): void
+    {
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+        $owner = $this->client();
+        $warehouse = Warehouse::factory()->for($owner->client)->create();
+        foreach (range(1, 16) as $index) {
+            InboundNotice::query()->create(['client_id' => $owner->client_id, 'warehouse_id' => $warehouse->id]);
+        }
+
+        $url = route('client-portal.inbound.index');
+        $this->actingAs($owner)->get($url.'?arrival=none&client_id=999')->assertOk()
+            ->assertSee($url.'?arrival=none&page=2')->assertDontSee('client_id=999');
+        $this->get($url.'?arrival=none&page=2')->assertOk()->assertViewHas('notices', fn ($notices) => $notices->count() === 1);
     }
 
     public function test_service_measures_and_exports_are_scoped_and_exclude_internal_notes(): void
