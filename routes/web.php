@@ -261,6 +261,7 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/panel-turno')->name('shift-board.')->group(function (): void {
         Route::get('/', ShiftBoardController::class)->name('index');
+        Route::get('/propuestas', [ShiftBoardController::class, 'proposals'])->name('proposals');
         Route::get('/{task}/asignacion', [ShiftBoardController::class, 'assignment'])->whereNumber('task')->name('assignment');
         Route::post('/{task}/asignacion', [ShiftBoardController::class, 'assign'])->whereNumber('task')->name('assign');
     });
@@ -709,6 +710,8 @@ Route::middleware('auth')->group(function (): void {
                 ->whereIn('format', ['csv', 'xlsx'])->name('template');
             Route::post('/previsualizar', [OfficeOrderImportController::class, 'preview'])
                 ->middleware('throttle:10,1')->block(30, 10)->name('preview');
+            Route::post('/columnas', [OfficeOrderImportController::class, 'map'])
+                ->block(30, 10)->name('map');
             Route::patch('/filas/{row}', [OfficeOrderImportController::class, 'correct'])
                 ->whereNumber('row')->block(30, 10)->name('correct');
             Route::post('/confirmar', [OfficeOrderImportController::class, 'confirm'])

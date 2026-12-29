@@ -31,6 +31,9 @@ final class MerchandiseRequestCreationService
                 'status' => $draft ? MerchandiseRequest::STATUS_DRAFT : MerchandiseRequest::STATUS_PENDING,
                 'service_level' => $attributes['service_level'] ?? null,
                 'requested_date' => now()->toDateString(),
+                ...(isset($attributes['requested_delivery_date'])
+                    ? ['requested_delivery_date' => $attributes['requested_delivery_date']]
+                    : []),
                 'portal_reference' => $attributes['portal_reference'] ?? null,
                 'delivery_reference' => $attributes['delivery_reference'] ?? null,
                 'camion_propio' => $attributes['camion_propio'] ?? false,

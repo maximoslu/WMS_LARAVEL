@@ -104,6 +104,12 @@
                     <dt>Fecha</dt>
                     <dd>{{ $merchandiseRequest->submittedAt()?->format('d/m/Y H:i') ?? '—' }}</dd>
                 </div>
+                @if ($merchandiseRequest->requested_delivery_date)
+                    <div class="order-meta-item">
+                        <dt>Entrega solicitada</dt>
+                        <dd>{{ $merchandiseRequest->requested_delivery_date->format('d/m/Y') }}</dd>
+                    </div>
+                @endif
                 <div class="order-meta-item">
                     <dt>Servicio</dt>
                     <dd>{{ $merchandiseRequest->serviceLevelLabel() }}</dd>

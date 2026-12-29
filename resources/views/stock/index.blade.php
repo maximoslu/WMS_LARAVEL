@@ -134,6 +134,7 @@
             @endif
 
             @if ($isClient)
+                <input type="hidden" name="stock_state" value="{{ $operationalTable->status }}">
                 <label class="auth-field">
                     <span>SKU, descripcion o referencia</span>
                     <input
@@ -154,6 +155,15 @@
                         class="auth-input"
                         placeholder="Filtrar por lote"
                     >
+                </label>
+                <label class="auth-field">
+                    <span id="stock-availability-label">Disponibilidad</span>
+                    <select class="auth-input" name="availability_state" aria-labelledby="stock-availability-label" aria-describedby="stock-availability-help">
+                        <option value="">Todas</option>
+                        @foreach ($availabilityFilters as $value => $label)
+                            <option value="{{ $value }}" @selected($filters['availability_state'] === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
                 </label>
             @else
                 <div class="auth-field">
@@ -330,10 +340,15 @@
             </div>
         </form>
 
+        @if ($isClient)
+            <p id="stock-availability-help" class="helper-text">Las unidades preparadas también pueden figurar como reservadas.</p>
+        @endif
+
         <x-active-filters :filters="[
             $canFilterClients && filled($filters['client_id']) ? 'Cliente seleccionado' : null,
             filled($filters['search']) ? 'Búsqueda: '.$filters['search'] : (filled($filters['item_id'] ?? null) ? 'Artículo seleccionado' : null),
             filled($filters['lot']) ? 'Lote: '.$filters['lot'] : null,
+            $availabilityFilters[$filters['availability_state']] ?? null,
             match ($filters['stock_state']) {
                 'without_stock' => 'Sin stock',
                 'all' => 'Con y sin stock',
@@ -590,10 +605,9 @@
                             <span>{{ $row['lot_label'] }}</span>
                         </div>
                         <span class="stock-mobile-summary-meta">
-                            @if ($isClient && ! $row['has_deficit'])
-                                {{ number_format($row['total_pallets'], 0, ',', '.') }} palés
-                            @else
-                                {{ number_format($row['quantity_units'], 0, ',', '.') }} uds
+                            {{ number_format($row['quantity_units'], 0, ',', '.') }} uds
+                            @if ($isClient && ! $row['has_deficit'] && $row['total_pallets'] > 0)
+                                · {{ number_format($row['total_pallets'], 0, ',', '.') }} {{ $row['total_pallets'] === 1 ? 'palé' : 'palés' }}
                             @endif
                         </span>
                     </summary>
