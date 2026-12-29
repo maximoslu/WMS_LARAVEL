@@ -202,7 +202,7 @@ final class GuidedPickingController extends Controller
             'operator_id' => ['required', 'integer', 'min:1'], 'operation_key' => ['required', 'uuid'],
         ]);
         $run = $this->picking->create($this->access->actor($request->user()), (int) $data['order_id'],
-            (int) $data['warehouse_id'], (int) $data['operator_id'], $data['operation_key']);
+            (int) $data['warehouse_id'], (int) $data['operator_id'], $data['operation_key'], logicalRoute: true);
 
         return to_route('picking.index', ['scope' => $run->task->client_id.':'.$run->task->warehouse_id])
             ->with('status', 'Preparación asignada. Ya está disponible en la PDA.');

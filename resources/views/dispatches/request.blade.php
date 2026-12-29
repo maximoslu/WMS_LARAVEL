@@ -15,9 +15,9 @@
         $fulfillmentSummary = $fulfillmentSummary ?? ['target_units' => 0, 'served_units' => 0, 'current_units' => 0, 'pending_units_after_current' => 0, 'lines' => collect()];
         $fulfillmentLines = collect($fulfillmentSummary['lines'] ?? [])->keyBy(fn ($line) => (int) $line['request_line']->id);
         $unitRequestGroups = $merchandiseRequest->lines
-            ->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT)->groupBy('item_id');
+            ->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT && $line->box_package === null)->groupBy('item_id');
         $unitDispatchGroups = $dispatch?->lines
-            ->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT && ! $line->is_extra_line)->groupBy('item_id') ?? collect();
+            ->filter(fn ($line) => $line->lineType() === \App\Support\WmsLineType::UNIT && $line->box_package === null && ! $line->is_extra_line)->groupBy('item_id') ?? collect();
         $visibleLineCount = $merchandiseRequest->lines->count() - $unitRequestGroups->sum->count() + $unitRequestGroups->count();
         $onlyUnits = $unitRequestGroups->sum->count() === $merchandiseRequest->lines->count();
         $requestedPallets = $merchandiseRequest->requestedPalletsCount();
@@ -29,10 +29,12 @@
         ], true);
         $isNextTrip = $canGenerateDispatch && $dispatch !== null;
         $hasAuthorizedPallets = $merchandiseRequest->lines->whereNotNull('logistics_authorization')->isNotEmpty();
-        $canEditLoading = ! $hasAuthorizedPallets && $dispatch !== null && in_array($dispatch->status, [
+        $hasBoxLoading = $dispatch?->lines->contains(fn ($line) => $line->box_package !== null) ?? false;
+        $editableDispatch = $dispatch !== null && in_array($dispatch->status, [
             \App\Models\GoodsDispatch::STATUS_DRAFT,
             \App\Models\GoodsDispatch::STATUS_PREPARING,
         ], true);
+        $canEditLoading = ! $hasAuthorizedPallets && ! $hasBoxLoading && $editableDispatch;
         $statusSteps = [
             \App\Models\MerchandiseRequest::STATUS_PENDING => 'Registrado',
             \App\Models\MerchandiseRequest::STATUS_PREPARING => 'Preparación',
@@ -162,6 +164,9 @@
                     <button type="submit" class="button-primary compact-button btn-compact">{{ $criticalActionLabel }}</button>
                 </form>
             @endif
+            @if ($hasBoxLoading && $editableDispatch)
+                <a href="{{ route('dispatches.show', $dispatch) }}" class="button-primary compact-button btn-compact">Preparar carga por cajas</a>
+            @endif
 
             @if ($dispatch?->status === \App\Models\GoodsDispatch::STATUS_SENT
                 && ($pendingUnitsAfterCurrent === 0 || $merchandiseRequest->completed_with_shortfall))
@@ -271,6 +276,17 @@
 
         <div class="warehouse-request-line-list">
             @foreach ($merchandiseRequest->lines as $line)
+                @if ($line->box_package !== null)
+                    @php
+                        $boxing = $fulfillmentLines->get($line->id);
+                    @endphp
+                    <article class="warehouse-prep-line wms-load-line">
+                        <strong>{{ $line->item?->sku ?? 'Artículo eliminado' }} · Caja</strong>
+                        <p>{{ $line->unitsLabel() }} · {{ $line->lot ?: 'NO LOTE' }}</p>
+                        <p>{{ $line->requestedQuantityLabel() }} solicitadas · {{ number_format((int) ($boxing['served_units'] ?? 0), 0, ',', '.') }} uds expedidas</p>
+                    </article>
+                    @continue
+                @endif
                 @if ($line->lineType() === \App\Support\WmsLineType::UNIT)
                     @php
                         $unitLines = $unitRequestGroups[$line->item_id];

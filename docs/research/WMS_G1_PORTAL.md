@@ -37,3 +37,27 @@ MySQL local aislado en esquema G1, 3 pruebas y 76 aserciones. La verificación d
 **DEC-001.** Cotejar el último `main`, Forge y la instancia permanente antes de integrar. Conservar los expedientes y worktrees de QA y D1.
 
 **DEC-002.** Primera acción, integrar `a15a8c0` cuando corresponda a la secuencia del coordinador y repetir el foco `ClientStockAvailabilityTest` y `ClientPortalReleaseGateTest` sobre el integrado. Llevar este informe al árbol de entrega y actualizar el registro central con el despliegue verificado. Reversión de código por el commit G1, sin migración ni escritura de existencias. El seguimiento de otros flujos de G1 continúa por bloques.
+
+## Segundo incremento · Seguimiento de pedidos · 29/12/2026 13:57 Madrid
+
+Dirección y Administración · Servidor_MONGE. Rama `codex/master-2027-g1-seguimiento` en árbol propio desde `e7330aa8`. El listado clásico muestra el estado A1, pero el CSV del titular conserva sólo pedido, fecha y estado, y el buscador ignora la referencia de entrega. El detalle del pedido ya separa preparación, expediciones y albaranes por viaje.
+
+**DEC-001.** Cotejar GitHub, Forge y los árboles de integración de QA, D1 y G1 desde la raíz central. Conservar su trabajo.
+
+**DEC-002.** Primera acción, extender la búsqueda de Pedidos del titular por referencia de entrega y usar `MerchandiseRequestProgress` para el CSV por grupos, con acceso directo al detalle de viajes. Reutilizar la autorización existente de pedido y documento. Pruebas pendientes de ventana con el coordinador.
+
+## Segundo incremento validado · 29/12/2026 14:04 Madrid
+
+Código funcional `d47814db6f7fee67d7fcbea3921f693a3024c2cd`. El titular puede buscar por su referencia de entrega, abrir Viajes y albaranes desde Pedidos y descargar el seguimiento con los mismos filtros y orden de la tabla. El CSV conserva las tres primeras columnas y añade referencia, cantidades y viajes. Procesa 100 pedidos por grupo. El CSV interno conserva sus columnas. Academia recoge el nuevo recorrido en la ficha de pedidos de salida.
+
+Los datos siguen la proyección A1 del listado. El objetivo aplica la autorización logística o las unidades requeridas cuando constan. Las expedidas proceden de las cargas del pedido ya expedidas. El saldo pendiente baja con las expediciones y se registra como sin servir cuando se cierra con faltante. La preparación sin registro y el progreso operativo de borradores se exportan como campos vacíos. Los viajes entregados requieren confirmación de entrega registrada.
+
+La lista y descarga de albaranes comprueban que una salida vinculada pertenece también al cliente del pedido. Esta comprobación corrige el caso de datos históricos incoherentes, en el que una salida propia podía arrastrar información de un pedido de otro titular. Las salidas manuales sin pedido conservan su lista y descarga. Una delegada con permiso de informes sigue sin acceso a los pedidos y albaranes clásicos.
+
+SQLite aislado, 17 pruebas y 569 aserciones conformes. Incluye exportación de 300 pedidos repartidos entre grupos, remanente abierto y cerrado, titular y delegada, segundo cliente con la misma referencia, salida manual sin pedido descargable y vinculación histórica ajena denegada en lista y descarga. El escenario sintético conservó 10 solicitadas, 7 expedidas y 3 pendientes en la primera salida. Con la segunda quedaron 9 expedidas, 0 pendientes y 1 sin servir al cierre. Cada salida expedida conservó su albarán.
+
+Chrome a 390×844 y 1366×850 comprobó búsqueda por referencia propia, descarga del CSV, acceso a los dos viajes y PDF del viaje expedido. El segundo titular no accedió a los documentos de Atlas aun al pasar su identificador, y la delegada siguió recibiendo 403. Capturas y CSV ficticios en el recinto local G1 Seguimiento. Vite compiló 100 módulos. Pint y revisión del diff conformes. Recinto web temporal detenido.
+
+**DEC-001.** Cotejar el `main` vigente, Forge y el estado de la instancia permanente. Conservar los worktrees y las pruebas de las otras entregas.
+
+**DEC-002.** Primera acción, incorporar `d47814db` tras comprobar el orden de integración. Repetir `ClientOrderProgressExportTest` y `UbikaOperationalTableTest` en el árbol integrado, junto con la comprobación de los dos albaranes en laboratorio. Registrar el despliegue y verificación central. La reversión es de código, sin migración ni escritura de existencias.

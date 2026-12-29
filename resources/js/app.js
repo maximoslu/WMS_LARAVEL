@@ -927,6 +927,8 @@ const setupMerchandiseRequestBuilder = () => {
                 `<input type="hidden" name="lines[${key}][stock_pallet_id]" value="${escapeHtml(item.stock_pallet_id ?? '')}">`,
                 `<input type="hidden" name="lines[${key}][stock_peak_index]" value="${escapeHtml(item.stock_peak_index ?? '')}">`,
                 `<input type="hidden" name="lines[${key}][quantity]" value="${escapeHtml(item.selected_quantity)}">`,
+                item.line_type === 'box' ? `<input type="hidden" name="lines[${key}][box_name]" value="${escapeHtml(item.box_name)}">
+                    <input type="hidden" name="lines[${key}][box_factor]" value="${escapeHtml(item.box_factor)}">` : '',
                 `<input type="hidden" name="lines[${key}][destination_location]" value="${escapeHtml(item.destination_location ?? '')}">`,
                 `<input type="hidden" name="lines[${key}][fill_truck]" value="${item.fill_truck ? '1' : '0'}">`,
                 allowRequiredUnits ? `<input type="hidden" name="lines[${key}][required_units]" value="${escapeHtml(item.required_units ?? '')}">` : '',
@@ -972,12 +974,12 @@ const setupMerchandiseRequestBuilder = () => {
         summaryLines.textContent = formatNumber.format(selected.length);
         summaryPallets.textContent = formatNumber.format(totalPallets);
         summaryPeaks.textContent = formatNumber.format(totalPeaks);
-        const unitLines = selected.filter((line) => line.line_type === 'unit');
+        const unitLines = selected.filter((line) => ['unit', 'box'].includes(line.line_type));
         const unitsOnly = selected.length > 0 && unitLines.length === selected.length;
         summaryPallets.parentElement.hidden = unitsOnly;
         summaryPeaks.parentElement.hidden = unitsOnly;
         if (summaryUnits) {
-            summaryUnits.textContent = formatNumber.format(unitLines.reduce((total, line) => total + line.selected_quantity, 0));
+            summaryUnits.textContent = formatNumber.format(unitLines.reduce((total, line) => total + line.selected_quantity * (line.box_factor ?? 1), 0));
             summaryUnits.parentElement.hidden = unitLines.length === 0;
         }
         if (lineHead) {
@@ -990,14 +992,14 @@ const setupMerchandiseRequestBuilder = () => {
         summaryRows.innerHTML = selected.map((line, index) => {
             const key = escapeHtml(line.variant_key ?? line.id);
             const maxAttribute = line.quantity_max ? `max="${escapeHtml(line.quantity_max)}"` : '';
-            const usesUnits = line.line_type === 'unit';
+            const usesUnits = line.line_type === 'unit' || line.line_type === 'box';
             const palletValue = line.line_type === 'pallet' || usesUnits ? line.selected_quantity : 0;
             const editableMainQuantity = line.line_type === 'pallet' || usesUnits;
             const peakValue = line.line_type === 'peak' ? line.selected_quantity : 0;
             const location = line.location_label ? ` · ${line.location_label}` : '';
             const destinationLocation = line.destination_location ?? '';
             const requiredUnits = line.required_units ?? '';
-            const requiredUnitsMarkup = allowRequiredUnits ? `
+            const requiredUnitsMarkup = allowRequiredUnits && line.line_type !== 'box' ? `
                 <label class="auth-field merchandise-request-line-quantity">
                     <span>Necesidad</span>
                     <div class="wms-unit-input">
@@ -1017,15 +1019,15 @@ const setupMerchandiseRequestBuilder = () => {
                     ${line.quantity_max != null ? `<small>Disponibles para añadir: ${escapeHtml(formatRequestedQuantity(line, Math.max(0, line.quantity_max - line.selected_quantity)))}</small>` : ''}
                 </div>
                 <label class="auth-field merchandise-request-line-quantity">
-                    <span>${usesUnits ? 'Unidades' : 'Pallets'}</span>
-                    <input ${usesUnits ? 'type="text" inputmode="numeric"' : 'type="number" min="1" step="1"'} ${editableMainQuantity ? maxAttribute : 'disabled'} value="${escapeHtml(palletValue)}" class="auth-input merchandise-request-summary-input" ${editableMainQuantity ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
+                    <span>${quantityFieldLabel(line.line_type === 'peak' ? 'pallet' : line.line_type)}</span>
+                    <input ${line.line_type === 'unit' ? 'type="text" inputmode="numeric"' : 'type="number" min="1" step="1"'} ${editableMainQuantity ? maxAttribute : 'disabled'} value="${escapeHtml(palletValue)}" class="auth-input merchandise-request-summary-input" ${editableMainQuantity ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
                 </label>
                 <label class="auth-field merchandise-request-line-quantity" ${usesUnits ? 'hidden' : ''}>
                     <span>Picos</span>
                     <input type="number" min="1" step="1" ${line.line_type === 'peak' ? maxAttribute : 'disabled'} value="${escapeHtml(peakValue)}" class="auth-input merchandise-request-summary-input" ${line.line_type === 'peak' ? `data-request-summary-quantity data-line-key="${key}"` : ''}>
                 </label>
                 ${requiredUnitsMarkup}
-                <label class="auth-field merchandise-request-line-fill-truck">
+                <label class="auth-field merchandise-request-line-fill-truck" ${line.line_type === 'box' ? 'hidden' : ''}>
                     <span>Rellenar camión</span>
                     <label class="wms-checkbox-inline">
                         <input type="checkbox" ${line.fill_truck ? 'checked' : ''} data-request-summary-fill-truck data-line-key="${key}">

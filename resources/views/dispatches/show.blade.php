@@ -282,6 +282,22 @@
                             </select>
                         </label>
 
+                        @if ($dispatch->merchandise_request_id !== null && $dispatch->hasConfirmedLoading()
+                            && $pendingRequestUnits > 0 && $dispatch->lines->contains(fn ($line) => $line->box_package !== null))
+                            <label class="auth-field">
+                                <span>Resto del pedido</span>
+                                <select name="completion_mode" class="auth-input">
+                                    <option value="">Selecciona una opción</option>
+                                    <option value="leave_pending" @selected(old('completion_mode') === 'leave_pending')>Dejar el resto pendiente para otro viaje</option>
+                                    <option value="close_remainder" @selected(old('completion_mode') === 'close_remainder')>Cerrar el pedido y cancelar el resto</option>
+                                </select>
+                            </label>
+                            <label class="auth-field">
+                                <span>Motivo si cancelas el resto</span>
+                                <textarea name="remainder_close_reason" class="auth-input" rows="2" maxlength="2000">{{ old('remainder_close_reason') }}</textarea>
+                            </label>
+                        @endif
+
                         <button type="submit" class="button-primary compact-button btn-compact">Guardar estado</button>
                     </form>
                 @endif

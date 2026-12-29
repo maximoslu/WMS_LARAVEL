@@ -62,14 +62,18 @@ class MerchandiseRequestController extends Controller
             ->when($prepared, TodayDashboard::prepared(...))
             ->when($shipmentDate !== null, fn (Builder $query) => TodayDashboard::shippedOn($query, $shipmentDate))
             ->when(! $isClient && $clientId > 0, fn (Builder $query) => $query->where('client_id', $clientId))
-            ->when($search !== '', function (Builder $query) use ($search, $lotSearch): void {
-                $query->where(function (Builder $query) use ($search, $lotSearch): void {
+            ->when($search !== '', function (Builder $query) use ($isClient, $search, $lotSearch): void {
+                $query->where(function (Builder $query) use ($isClient, $search, $lotSearch): void {
                     $normalizedCode = preg_replace('/\D+/', '', $search);
 
                     if (Schema::hasColumn('merchandise_requests', 'request_code')) {
                         $query->where('request_code', 'like', '%'.$search.'%');
                     } elseif ($normalizedCode !== '') {
                         $query->whereKey((int) $normalizedCode);
+                    }
+
+                    if ($isClient) {
+                        $query->orWhere('delivery_reference', 'like', '%'.$search.'%');
                     }
 
                     $query->orWhereHas('lines', function (Builder $query) use ($search, $lotSearch): void {
@@ -96,20 +100,20 @@ class MerchandiseRequestController extends Controller
             'status' => ['Estado', 'status', 'asc'],
         ]);
         if ($request->query('export') === 'csv') {
-            $scope->with($isClient ? [] : ['client']);
-            $headers = ['Pedido', 'Fecha', 'Estado'];
-            if (! $isClient) {
-                $headers[] = 'Cliente';
+            if ($isClient) {
+                return OperationalTable::streamCsv('pedidos-filtrados.csv', [
+                    'Pedido', 'Fecha', 'Estado', 'Referencia de entrega',
+                    'Solicitadas (uds.)', 'Objetivo (uds.)', 'Reservadas (uds.)', 'Preparadas (uds.)',
+                    'Expedidas (uds.)', 'Pendientes (uds.)', 'Sin servir al cierre (uds.)',
+                    'Viajes expedidos', 'Viajes entregados',
+                ], $this->clientProgressRows($list, $progress), fn (array $row): array => $row);
             }
 
-            return $list->csv('pedidos-filtrados.csv', $headers, function (MerchandiseRequest $order) use ($isClient): array {
-                $row = [$order->referenceCode(), $order->submittedAt()?->format('Y-m-d H:i'), $order->statusLabel()];
-                if (! $isClient) {
-                    $row[] = $order->client?->name;
-                }
+            $scope->with('client');
 
-                return $row;
-            });
+            return $list->csv('pedidos-filtrados.csv', ['Pedido', 'Fecha', 'Estado', 'Cliente'], fn (MerchandiseRequest $order): array => [
+                $order->referenceCode(), $order->submittedAt()?->format('Y-m-d H:i'), $order->statusLabel(), $order->client?->name,
+            ]);
         }
 
         $filters = [
@@ -128,13 +132,37 @@ class MerchandiseRequestController extends Controller
             'progressByOrder' => $progress->forOrders($orders->getCollection()),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
-            'clients' => Client::query()->where('active', true)->orderBy('name')->get(),
+            'clients' => $isClient ? collect() : Client::query()->where('active', true)->orderBy('name')->get(),
             'filters' => $filters,
             'isClient' => $isClient,
             'canEditDrafts' => $this->canManageDrafts($user),
             'canCreate' => ($user->hasRole(Role::CLIENTE) && $user->client_id !== null) || $user->canAccessRole(Role::ALMACEN),
             'navigationSections' => WmsNavigation::sectionsForUser($user),
         ]);
+    }
+
+    private function clientProgressRows(OperationalTable $list, MerchandiseRequestProgress $progress): iterable
+    {
+        foreach ($list->query()->lazy(100)->chunk(100) as $orders) {
+            $summaries = $progress->forOrders($orders);
+            foreach ($orders as $order) {
+                $summary = $summaries[$order->id];
+                $draft = $order->isDraft();
+
+                yield [
+                    $order->referenceCode(), $order->submittedAt()?->format('Y-m-d H:i'), $order->statusLabel(),
+                    $order->delivery_reference, $summary['requested_units'],
+                    $draft ? null : $summary['target_units'],
+                    $draft ? null : $summary['reserved_units'],
+                    $draft ? null : $summary['prepared_units'],
+                    $draft ? null : $summary['served_units'],
+                    $draft ? null : $summary['pending_units'],
+                    $draft ? null : $summary['unserved_units'],
+                    $draft ? null : $summary['sent_shipments'],
+                    $draft ? null : $summary['delivered_shipments'],
+                ];
+            }
+        }
     }
 
     public function create(
@@ -235,7 +263,7 @@ class MerchandiseRequestController extends Controller
         }
 
         return response()->json([
-            'data' => $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true),
+            'data' => $variantCatalog->search($search, $clientId, 15, true, true, forOrder: true, includeBoxes: true),
         ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
@@ -357,6 +385,7 @@ class MerchandiseRequestController extends Controller
                     'item_id' => $line['item_id'],
                     'stock_pallet_id' => $line['stock_pallet_id'],
                     'line_type' => $line['line_type'],
+                    'box_package' => $line['box_package'] ?? null,
                     'stock_peak_index' => $line['stock_peak_index'],
                     'lot' => $line['lot'],
                     'destination_location' => $line['destination_location'],
@@ -941,7 +970,9 @@ class MerchandiseRequestController extends Controller
             ->map(fn (MerchandiseRequestLine $line): array => [
                 'item_id' => $line->item_id,
                 'stock_pallet_id' => $line->stock_pallet_id,
-                'line_type' => $line->lineType(),
+                'line_type' => $line->box_package === null ? $line->lineType() : 'box',
+                'box_name' => $line->box_package['name'] ?? null,
+                'box_factor' => $line->box_package['units_per_box'] ?? null,
                 'stock_peak_index' => $line->stock_peak_index,
                 'quantity' => $line->requestedQuantity(),
                 'destination_location' => $line->destination_location,

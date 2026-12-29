@@ -57,6 +57,8 @@ class ClientGoodsReceiptDocumentController extends Controller
             : GoodsDispatch::query()
                 ->where('client_id', $clientId)
                 ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
+                ->where(fn ($query) => $query->whereNull('merchandise_request_id')
+                    ->orWhereRelation('merchandiseRequest', 'client_id', $clientId))
                 ->with(['client', 'merchandiseRequest'])
                 ->orderByDesc('completed_at')
                 ->orderByDesc('sent_at')
@@ -216,7 +218,11 @@ class ClientGoodsReceiptDocumentController extends Controller
         abort_unless($user->client_id !== null && (int) $user->client_id === (int) $goodsDispatch->client_id, 403);
         abort_unless(in_array($goodsDispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true), 403);
 
-        $goodsDispatch->load(['client', 'merchandiseRequest', 'lines.item', 'lines.stockPallet', 'lines.allocations']);
+        $goodsDispatch->load('merchandiseRequest');
+        abort_if($goodsDispatch->merchandise_request_id !== null
+            && (int) $goodsDispatch->merchandiseRequest?->client_id !== (int) $goodsDispatch->client_id, 403);
+
+        $goodsDispatch->load(['client', 'lines.item', 'lines.stockPallet', 'lines.allocations']);
         $workflowService->ensureDeliveryNoteCanBeGenerated($goodsDispatch);
         $this->audit->record(event: 'client_dispatch_document_downloaded', module: 'documents', description: 'Albaran de salida descargado por cliente.', auditable: $goodsDispatch, user: $user, clientId: $goodsDispatch->client_id);
 
