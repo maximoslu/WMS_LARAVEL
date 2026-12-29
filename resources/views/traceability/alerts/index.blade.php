@@ -25,6 +25,9 @@
             </div>
 
             <div class="wms-stock-admin-header-side">
+                @if ($canManage)
+                    <a class="button-secondary compact-button" href="{{ route('inbound-notices.alerts.index', $selectedClient ? ['client_id' => $selectedClient->id] : []) }}">Alertas de recepción</a>
+                @endif
                 <dl class="wms-list-metrics wms-stock-admin-metrics">
                     <div>
                         <dt>Activas</dt>

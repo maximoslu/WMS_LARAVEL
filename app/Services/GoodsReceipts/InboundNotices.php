@@ -15,6 +15,7 @@ use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -199,14 +200,35 @@ final class InboundNotices
         }, 3);
     }
 
+    public function withPendingOnOrBefore(string $day): Builder
+    {
+        $receivedUnits = $this->receivedLines()
+            ->whereColumn('receipt.inbound_notice_id', 'inbound_notices.id')
+            ->whereColumn('receipt.client_id', 'inbound_notices.client_id')
+            ->whereColumn('line.item_id', 'inbound_notice_lines.item_id')
+            ->selectRaw('COALESCE(SUM(line.quantity_units), 0)');
+
+        return InboundNotice::query()->whereDate('expected_on', '<=', $day)
+            ->whereHas('client', fn (Builder $client) => $client->where('active', true))
+            ->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('active', true)
+                ->where(fn (Builder $client) => $client->whereNull('warehouses.client_id')
+                    ->orWhereColumn('warehouses.client_id', 'inbound_notices.client_id')))
+            ->whereHas('lines', fn (Builder $lines) => $lines->where('expected_units', '>', $receivedUnits));
+    }
+
+    private function receivedLines(): Query
+    {
+        return DB::table('goods_receipt_lines as line')->join('goods_receipts as receipt', 'receipt.id', '=', 'line.goods_receipt_id')
+            ->whereIn('receipt.status', [GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED])
+            ->whereNotNull('line.item_id');
+    }
+
     public function summary(InboundNotice $notice): Collection
     {
         $expected = $notice->lines()->pluck('expected_units', 'item_id');
-        $totals = DB::table('goods_receipt_lines as line')->join('goods_receipts as receipt', 'receipt.id', '=', 'line.goods_receipt_id')
+        $totals = $this->receivedLines()
             ->leftJoin('receipt_quarantine_cases as quarantine', 'quarantine.goods_receipt_line_id', '=', 'line.id')
             ->where('receipt.inbound_notice_id', $notice->id)->where('receipt.client_id', $notice->client_id)
-            ->whereIn('receipt.status', [GoodsReceipt::STATUS_PENDING_REVIEW, GoodsReceipt::STATUS_CONFIRMED])
-            ->whereNotNull('line.item_id')
             ->selectRaw('line.item_id, SUM(line.quantity_units) as received_units,
                 SUM(CASE WHEN receipt.stock_applied_at IS NOT NULL AND receipt.status = ? THEN line.quantity_units ELSE 0 END) as applied_units,
                 SUM(CASE WHEN quarantine.status = ? THEN quarantine.quantity_units ELSE 0 END) as retained_units,
