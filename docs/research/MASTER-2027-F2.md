@@ -35,3 +35,11 @@ El futuro ensayo de 18102 debe ejecutar el mismo guion con `--qa001` después de
 Servidor_MONGE, 29/12/2026. Base verificada `87795a53b5ea30799672cef7a846e44ccdf78ba1`, rama `codex/master-2027-f2-recuento` y worktree homónimo. Se mantiene la candidata previa como referencia de expedición parcial.
 
 El caso de ensayo usa las magnitudes ficticias de QA-001. Almacén practica registrar su observación de 129 unidades y mantener independiente la segunda lectura. Administración concilia la diferencia de −8, decide ante la reserva de 130 y comprueba el motivo, titular del ajuste y saldo tras liberar 10 de forma autorizada. Inventario será una opción explícita del Asistente y una práctica de laboratorio con avance y reinicio propios. Los indicadores de cierres operativos conservan sus fuentes vigentes.
+
+### Validación del recuento guiado
+
+Funcional `d22b292570a06ee9b0239ad7b1e87fa88e7afbee`. Administración puede marcar **Inventario** en **Formación → Asistente** para el recinto ficticio con permisos de cliente y nave ya asignados. Almacén recibe un ejercicio de dos pasos con la lectura física y el segundo conteo independiente. Administración recibe tres comprobaciones sobre diferencia, reserva y aprobación motivada. Cliente queda fuera de esta actividad. El código de Formación conserva la bandera y el requisito de entorno local o testing.
+
+- `TrainingLabTest|AcademyTest` en SQLite y MySQL privado 33187, 11 pruebas y 501 aserciones en cada motor. Vite compiló 100 módulos. Pint y revisión del diff conformes.
+- Chrome en 18132. Se verificó que el recinto creado anteriormente no ofrecía recuento hasta activar Inventario. La activación conservó Ubicación y Expedición. Administración completó los tres pasos con corrección tras una decisión incompatible con la reserva. Almacén en pantalla de 390 px completó los dos pasos sin ver el saldo teórico ni la reserva. Se comprobó reinicio, respuesta obsoleta y denegación para rol, cliente y recinto ajenos.
+- La auditoría dejó dos progresos completados y cero sesiones de recuento operativo, lecturas operativas, reservas, movimientos o partidas. Guion, capturas y conciliación en `LAB/MASTER-2027-F2-RECUENTO`. Los recintos privados 18132 y 33187 quedaron detenidos. El ensayo futuro en 18102 requiere sincronizar esta rama y marcar Inventario en el Asistente del recinto ficticio.
