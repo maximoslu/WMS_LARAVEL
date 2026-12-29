@@ -14,9 +14,9 @@
     </section>
 @endif
 
-@if (isset($lesson['capture']) && is_file(public_path('g2-academy-clients/'.$lesson['capture'])))
+@if ($captureUrl ?? false)
     <figure class="academy-figure surface-card">
-        <img src="{{ asset('g2-academy-clients/'.$lesson['capture']) }}" alt="Vista de {{ $lesson['title'] }} en el portal con una cuenta ficticia" loading="lazy" width="1200" height="750">
+        <img src="{{ $captureUrl }}" alt="Vista de {{ $lesson['title'] }} en el portal con una cuenta ficticia" loading="lazy" width="1200" height="750">
         <figcaption>{{ $lesson['title'] }} en el portal de pruebas.</figcaption>
     </figure>
 @endif

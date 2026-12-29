@@ -59,6 +59,23 @@ class ClientAcademyTest extends TestCase
         $this->get($index)->assertForbidden();
     }
 
+    public function test_training_captures_apply_the_same_access_as_their_module_and_editor(): void
+    {
+        $client = Client::factory()->create();
+        $holder = $this->member($client);
+        $delegate = $this->member($client, ['portal_permissions' => ['reports']]);
+        $page = route('client-portal.academy.show', 'mis-pedidos');
+        $capture = route('client-portal.academy.capture', 'mis-pedidos');
+        $editorCapture = route('client-experience.admin.academy.capture', 'mis-pedidos');
+
+        $this->get($capture)->assertRedirect(route('login'));
+        $this->actingAs($delegate)->get($capture)->assertForbidden();
+        $this->actingAs($holder)->get($page)->assertOk()->assertSee($capture);
+        $this->get($capture)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($editorCapture)->assertForbidden();
+        $this->actingAs($this->editor())->get($editorCapture)->assertOk()->assertHeader('Content-Type', 'image/png');
+    }
+
     public function test_simulated_assessments_and_challenges_preserve_tenant_privacy_and_repeat_without_changing_original_milestones(): void
     {
         $client = Client::factory()->create();

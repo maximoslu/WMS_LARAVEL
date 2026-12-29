@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class ClientAcademyAdminController extends Controller
 {
@@ -35,6 +36,15 @@ final class ClientAcademyAdminController extends Controller
         $defaults = $this->defaultModule($module);
 
         return $this->editor($request, $module, $defaults, ClientAcademyEdition::query()->find($module));
+    }
+
+    public function capture(Request $request, string $module): BinaryFileResponse
+    {
+        $this->authorizeEditor($request);
+        $path = $this->catalog->capturePath($this->defaultModule($module));
+        abort_unless($path, 404);
+
+        return response()->file($path, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
 
     public function update(Request $request, string $module): View|RedirectResponse
@@ -83,6 +93,7 @@ final class ClientAcademyAdminController extends Controller
     private function editor(Request $request, string $module, array $defaults, ?ClientAcademyEdition $edition, bool $preview = false): View
     {
         return view('client.experience.academy.admin.edit', ['slug' => $module, 'lesson' => $this->catalog->applyEdition($defaults, $edition),
+            'captureUrl' => $this->catalog->capturePath($defaults) ? route('client-experience.admin.academy.capture', $module) : null,
             'edition' => $edition, 'preview' => $preview, 'navigationSections' => WmsNavigation::sectionsForUser($request->user())]);
     }
 

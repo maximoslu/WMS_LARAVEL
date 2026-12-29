@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 final class ClientAcademyController extends Controller
 {
@@ -36,7 +37,17 @@ final class ClientAcademyController extends Controller
 
         return view('client.experience.academy.show', ['slug' => $module, 'lesson' => $lesson,
             'attempt' => $this->progress->attempts($user, $customer)->get($module), 'link' => $link,
+            'captureUrl' => $this->catalog->capturePath($lesson) ? route('client-portal.academy.capture', $module) : null,
             'navigationSections' => WmsNavigation::sectionsForUser($user)]);
+    }
+
+    public function capture(Request $request, string $module): BinaryFileResponse
+    {
+        $this->customer($request);
+        $path = $this->catalog->capturePath($this->publishedModule($module));
+        abort_unless($path, 404);
+
+        return response()->file($path, ['Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store']);
     }
 
     public function assessment(Request $request, string $module): RedirectResponse

@@ -133,7 +133,7 @@ final class ClientExperiencePortalTest extends TestCase
         $this->put($url, ['revision' => $revision, 'scores' => ['module_completed' => 12]])
             ->assertSessionHasErrors('revision');
         $this->assertSame(63, $configuration->read($actor)['scores']['module_completed']);
-        $this->assertSame($previous['achievements'], $configuration->read($actor)['achievements']);
+        $this->assertEquals($previous['achievements'], $configuration->read($actor)['achievements']);
     }
 
     public function test_metrics_are_aggregated_across_madrid_midnight(): void

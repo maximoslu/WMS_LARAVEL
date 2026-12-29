@@ -6,6 +6,18 @@ use App\Models\ClientAcademyEdition;
 
 final class ClientAcademyCatalog
 {
+    public function capturePath(array $module): ?string
+    {
+        $file = $module['capture'] ?? '';
+        if (! preg_match('/\A[a-z-]+\.png\z/', $file)) {
+            return null;
+        }
+
+        $path = resource_path('client-experience/g2-academy-clients/'.$file);
+
+        return is_file($path) ? $path : null;
+    }
+
     public function defaults(): array
     {
         return config('client-academy.modules', []);

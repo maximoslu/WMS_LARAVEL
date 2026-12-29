@@ -27,11 +27,11 @@ El registro cliente expone los nueve módulos y seis retos con evaluaciones repe
 
 ### Capturas y alcance de cada módulo
 
-Nueve capturas de las rutas reales del portal con cuentas y datos ficticios en `public/g2-academy-clients`. El recorrido y las auditorías del navegador se conservan en `LAB/MASTER-2027-G2-ACADEMY/final`. Los enlaces contextuales de autoservicio se muestran cuando el portal tiene habilitada la función para el cliente.
+Nueve capturas de las rutas reales del portal con cuentas y datos ficticios en `resources/client-experience/g2-academy-clients`. La aplicación sirve cada captura con el permiso del módulo o del editor. El recorrido y las auditorías del navegador se conservan en `LAB/MASTER-2027-G2-ACADEMY/final`. Los enlaces contextuales de autoservicio se muestran cuando el portal tiene habilitada la función para el cliente.
 
 | Módulo | Captura | Alcance del ensayo visual |
 | --- | --- | --- |
-| Bienvenido a MAXIMO | `inicio.png` | Portada operativa de la base de desarrollo. La portada con la bienvenida G2 se integra en el corte coordinado. |
+| Bienvenido a MAXIMO | `inicio.png` | Portada con bienvenida G2 capturada en el recinto permanente. |
 | Mis existencias | `existencias.png` | Lista de stock del cliente y referencia ficticia. La guía incluye el lote y la serie cuando se aplican. |
 | Mis pedidos | `pedido.png` | Pedido ficticio de dos cajas con una expedición parcial y remanente en unidades. |
 | Importación de pedidos | `importacion.png` | Pantalla de entrada y plantilla. Las decisiones de validación se practican con las filas ficticias del módulo. |
