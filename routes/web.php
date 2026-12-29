@@ -31,6 +31,7 @@ use App\Http\Controllers\DeliveryNoteArchiveController;
 use App\Http\Controllers\DeliveryNoteManagementController;
 use App\Http\Controllers\DispatchManifestController;
 use App\Http\Controllers\DispatchSimulationController;
+use App\Http\Controllers\ExecutedServiceReportController;
 use App\Http\Controllers\ExecutiveDashboardController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\GoodsDispatchController;
@@ -889,6 +890,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/operaciones-diarias', [DailyOperationController::class, 'index'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('daily-operations.index');
+    Route::get('/operaciones-diarias/servicios-ejecutados', [ExecutedServiceReportController::class, 'index'])
+        ->middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->name('daily-operations.executed-services');
     Route::post('/operaciones-diarias/dia', [DailyOperationController::class, 'upsertDay'])
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->name('daily-operations.day.upsert');

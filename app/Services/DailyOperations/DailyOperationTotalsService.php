@@ -239,12 +239,16 @@ class DailyOperationTotalsService
         ];
     }
 
-    public function receiptLogisticUnits(GoodsReceipt $receipt): int
+    /** @param  Collection<int, InventoryMovement>|null  $movements  Movements of this receipt, newest first. */
+    public function receiptLogisticUnits(GoodsReceipt $receipt, ?Collection $movements = null): int
     {
         $receipt->loadMissing('lines');
 
-        $lineUnits = (int) $receipt->lines->sum(function (GoodsReceiptLine $line) use ($receipt): int {
-            $movementUnits = $this->receiptMovementWarehousePalletsForCurrentLine($receipt, $line);
+        $byLine = $movements?->where('source_line_type', (new GoodsReceiptLine)->getMorphClass())->groupBy('source_line_id');
+        $lineUnits = (int) $receipt->lines->sum(function (GoodsReceiptLine $line) use ($receipt, $byLine): int {
+            $movementUnits = $byLine === null
+                ? $this->receiptMovementWarehousePalletsForCurrentLine($receipt, $line)
+                : (int) round(abs((float) ($byLine->get($line->id)?->first()?->warehouse_pallets_delta ?? 0)));
 
             return max($movementUnits, $this->receiptLineLogisticUnits($line));
         });
@@ -252,12 +256,18 @@ class DailyOperationTotalsService
         return max(0, $lineUnits);
     }
 
-    public function dispatchLogisticUnits(GoodsDispatch $dispatch): int
+    /** @param  Collection<int, InventoryMovement>|null  $movements  Movements of this dispatch. */
+    public function dispatchLogisticUnits(GoodsDispatch $dispatch, ?Collection $movements = null): int
     {
         $dispatch->loadMissing('lines.allocations');
-        $documentMovementPallets = $this->movementWarehousePallets($dispatch, InventoryMovement::DISPATCH);
-        $dispatchPallets = max(0, (int) $dispatch->lines->sum(function (GoodsDispatchLine $line) use ($dispatch): int {
-            $movementUnits = $this->movementWarehousePalletsForLine($dispatch, $line, InventoryMovement::DISPATCH);
+        $documentMovementPallets = $movements === null
+            ? $this->movementWarehousePallets($dispatch, InventoryMovement::DISPATCH)
+            : $this->sumWarehousePallets($movements);
+        $byLine = $movements?->where('source_line_type', (new GoodsDispatchLine)->getMorphClass())->groupBy('source_line_id');
+        $dispatchPallets = max(0, (int) $dispatch->lines->sum(function (GoodsDispatchLine $line) use ($dispatch, $byLine): int {
+            $movementUnits = $byLine === null
+                ? $this->movementWarehousePalletsForLine($dispatch, $line, InventoryMovement::DISPATCH)
+                : $this->sumWarehousePallets($byLine->get($line->id, collect()));
 
             return $movementUnits > 0 ? $movementUnits : $this->dispatchLineLogisticUnits($line);
         }));
@@ -276,6 +286,13 @@ class DailyOperationTotalsService
         }
 
         return $dispatchPallets;
+    }
+
+    private function sumWarehousePallets(Collection $movements): int
+    {
+        $hundredths = $movements->sum(fn (InventoryMovement $movement): int => (int) round((float) $movement->warehouse_pallets_delta * 100));
+
+        return (int) round(abs($hundredths) / 100);
     }
 
     private function receiptLineLogisticUnits(GoodsReceiptLine $line): int
