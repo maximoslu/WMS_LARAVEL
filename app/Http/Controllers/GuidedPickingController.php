@@ -103,12 +103,18 @@ final class GuidedPickingController extends Controller
             }
 
             if ($stage === 'replenishment') {
+                $replenishmentRule = $request->validate(['replenishment_rule' => ['nullable', 'integer', 'min:1']])['replenishment_rule'] ?? null;
                 $replenishmentLocations = app(PickingReplenishments::class)->locations($warehouse->id);
                 $replenishmentItems = Item::query()->where('client_id', $client->id)->where('active', true)
                     ->where('merchandise_management_mode', 'units')->orderBy('sku')->get();
-                $rules = PickingReplenishmentRule::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id);
+                $rules = PickingReplenishmentRule::query()->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)
+                    ->whereHas('item', fn ($query) => $query->where('client_id', $client->id))
+                    ->whereHas('reserve', fn ($query) => $query->where('warehouse_id', $warehouse->id))
+                    ->whereHas('picking', fn ($query) => $query->where('warehouse_id', $warehouse->id));
                 $replenishmentRules = (clone $rules)->with(['picking.warehouse', 'reserve.warehouse', 'item', 'open.batch', 'open.operator'])
+                    ->when($replenishmentRule !== null, fn ($query) => $query->whereKey($replenishmentRule))
                     ->orderBy('id')->paginate(15)->withQueryString();
+                abort_if($replenishmentRule !== null && $replenishmentRules->isEmpty(), 404);
                 if ($request->filled('receipts_for')) {
                     $receiptJob = $replenishmentRules->getCollection()->pluck('open')->filter()->firstWhere('id', $request->integer('receipts_for'));
                     if ($receiptJob) {

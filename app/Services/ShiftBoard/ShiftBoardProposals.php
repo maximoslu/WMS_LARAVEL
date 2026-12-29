@@ -10,6 +10,7 @@ use App\Models\StockInventorySession;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Services\Stock\PickingReplenishments;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -23,15 +24,33 @@ final class ShiftBoardProposals
         'expedicion' => 'Expedición',
         'recuento' => 'Recuento',
         'ubicacion' => 'Ubicación pendiente',
+        'reposicion' => 'Reposición necesaria',
     ];
 
-    public function __construct(private readonly TaskAccess $access, private readonly PreparationProposals $preparations) {}
+    public function __construct(
+        private readonly TaskAccess $access,
+        private readonly PreparationProposals $preparations,
+        private readonly ReplenishmentProposals $replenishments,
+    ) {}
 
     /** @param  array<string, int|string>  $filters */
     public function read(User $actor, array $filters): array
     {
+        foreach (['client_id', 'warehouse_id'] as $scope) {
+            if (isset($filters[$scope])) {
+                $filters[$scope] = (int) $filters[$scope];
+            }
+        }
         $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock())
             ->unionAll($this->preparations->query());
+        $types = self::TYPES;
+        if (! PickingReplenishments::enabled()) {
+            unset($types['reposicion']);
+        }
+        $replenishments = in_array($filters['type'] ?? null, [null, 'reposicion'], true) ? $this->replenishments->read($actor) : collect();
+        if ($replenishments->isNotEmpty()) {
+            $sources->unionAll($this->replenishments->query($replenishments->keys()->all()));
+        }
         $visible = $this->access->withinScopes(DB::query()->fromSub($sources, 'proposal'), $actor, 'proposal')
             ->join('clients', 'clients.id', '=', 'proposal.client_id')
             ->join('warehouses', 'warehouses.id', '=', 'proposal.warehouse_id');
@@ -47,7 +66,7 @@ final class ShiftBoardProposals
 
         return [
             'filters' => $filters,
-            'types' => self::TYPES,
+            'types' => $types,
             'canOpenStockRelocation' => $actor->isSuperAdmin() && $actor->client_id === null,
             'clients' => $scopes->sortBy('client_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('client_name', 'client_id'),
             'warehouses' => $scopes->sortBy('warehouse_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('warehouse_name', 'warehouse_id'),
@@ -56,7 +75,13 @@ final class ShiftBoardProposals
                 ->orderByRaw("CASE proposal.type $priorityCases ELSE 0 END", $priorityOrder)
                 ->orderByRaw('CASE WHEN proposal.reference_date IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('proposal.reference_date')->orderBy('proposal.type')->orderBy('proposal.source_id')
-                ->orderBy('proposal.warehouse_id')->simplePaginate(30)->withQueryString(),
+                ->orderBy('proposal.warehouse_id')->simplePaginate(30)->withQueryString()->through(function ($proposal) use ($replenishments) {
+                    if ($proposal->type === 'reposicion') {
+                        $proposal->replenishment = $replenishments->get($proposal->source_id);
+                    }
+
+                    return $proposal;
+                }),
         ];
     }
 

@@ -145,6 +145,16 @@ final class OperationalCapacity
         });
     }
 
+    public function canRelease(Location $origin, Item $item): bool
+    {
+        $warehouse = $origin->warehouse;
+        $facts = $this->accreditation->settings($origin)?->facts ?? [];
+        $held = DB::table('stock_putaways')->where('held_location_id', $origin->id)->exists();
+
+        return $this->clientAllowed($warehouse, $facts, (int) $item->client_id)
+            && $this->block($warehouse, $origin, $facts, $held) === null;
+    }
+
     /** The caller locks the source and destination and keeps the transaction open through the write. */
     public function assertAdmission(Location $location, Item $item, LocationMeasures $load, string $errorKey, bool $quarantine = false): void
     {
