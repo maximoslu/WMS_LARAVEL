@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Role;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -11,7 +10,7 @@ class PurgeLocationsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole(Role::SUPERADMIN) === true;
+        return $this->user()?->canManageWarehouseStructures() === true;
     }
 
     protected function prepareForValidation(): void

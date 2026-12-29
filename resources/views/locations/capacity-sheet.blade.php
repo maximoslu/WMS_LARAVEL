@@ -29,7 +29,12 @@
         $facts = $setting?->facts ?? [];
     @endphp
     <main>
-        <p class="screen-only"><a href="{{ route('locations.capacity.edit', $location) }}">Volver a capacidad</a> · Usa Imprimir en el navegador para papel o PDF.</p>
+        <p class="screen-only">
+            @can('manage-warehouse-structures')
+                <a href="{{ route('locations.capacity.edit', $location) }}">Volver a capacidad</a> ·
+            @endcan
+            Usa Imprimir en el navegador para papel o PDF.
+        </p>
         <h1>Ficha para Almacén</h1>
         <h2>{{ $locationLabel }}</h2>
         <p>ID {{ $location->id }} · Código {{ $location->code }} · Nave {{ $location->warehouse->code }} · {{ $location->active && $location->warehouse->active ? 'Activa en catálogo' : 'Inactiva en catálogo' }}</p>

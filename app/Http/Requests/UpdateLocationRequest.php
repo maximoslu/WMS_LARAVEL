@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Models\Location;
-use App\Models\Role;
 use App\Services\Locations\LocationCatalogService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -12,7 +11,7 @@ class UpdateLocationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessRole(Role::ALMACEN) ?? false;
+        return $this->user()?->canManageWarehouseStructures() ?? false;
     }
 
     protected function prepareForValidation(): void

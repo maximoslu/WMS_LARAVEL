@@ -9,11 +9,9 @@ use Illuminate\Validation\Rule;
 
 final class UpdateLocationCapacityRequest extends FormRequest
 {
-    public function authorize(LocationAccreditation $accreditation): bool
+    public function authorize(): bool
     {
-        abort_unless($accreditation->canConfigure($this->user(), $this->route('location')->warehouse), 404);
-
-        return true;
+        return $this->user()?->canManageWarehouseStructures() === true;
     }
 
     public function rules(): array

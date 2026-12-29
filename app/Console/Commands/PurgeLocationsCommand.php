@@ -11,14 +11,20 @@ class PurgeLocationsCommand extends Command
     protected $signature = 'wms:locations:purge
         {--warehouse= : Codigo, nombre o ID del almacen}
         {--dry-run : Muestra el impacto sin modificar datos}
-        {--apply : Aplica la purga controlada}';
+        {--apply : Opción antigua de retirada, sustituida por el catálogo}';
 
-    protected $description = 'Purga el catalogo de ubicaciones limpiando referencias operativas sin borrar stock.';
+    protected $description = 'Consulta el impacto del antiguo proceso de purga de ubicaciones.';
 
     public function handle(LocationPurgeService $purge): int
     {
         if ($this->option('dry-run') && $this->option('apply')) {
             $this->error('Usa --dry-run o --apply, no ambos.');
+
+            return self::FAILURE;
+        }
+
+        if ($this->option('apply')) {
+            $this->error(LocationPurgeService::REVIEW_MESSAGE);
 
             return self::FAILURE;
         }
@@ -32,11 +38,9 @@ class PurgeLocationsCommand extends Command
             return self::FAILURE;
         }
 
-        $result = $this->option('apply')
-            ? $purge->apply($warehouse)
-            : $purge->plan($warehouse);
+        $result = $purge->plan($warehouse);
 
-        $this->info(($this->option('apply') ? 'APPLY' : 'DRY-RUN').' wms:locations:purge');
+        $this->info('DRY-RUN wms:locations:purge');
         $this->line('Alcance: '.($warehouse instanceof Warehouse ? ($warehouse->code.' / '.$warehouse->name) : 'Todos los almacenes'));
         $this->line('Ubicaciones a eliminar: '.$result['locations']);
         $this->line('Partidas de stock que quedarian sin ubicacion: '.$result['stock']);
@@ -49,13 +53,7 @@ class PurgeLocationsCommand extends Command
             $this->line(' - '.$affectedWarehouse->code.' / '.$affectedWarehouse->name);
         }
 
-        if (! $this->option('apply')) {
-            $this->warn('Dry-run: no se ha modificado ningun dato. Para aplicar, ejecuta con --apply.');
-
-            return self::SUCCESS;
-        }
-
-        $this->info('Purga completada. Ubicaciones eliminadas: '.$result['deleted']);
+        $this->warn(LocationPurgeService::REVIEW_MESSAGE);
 
         return self::SUCCESS;
     }

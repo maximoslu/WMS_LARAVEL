@@ -4,7 +4,6 @@ namespace App\Services\Locations;
 
 use App\Models\Location;
 use App\Models\Warehouse;
-use App\Models\WarehousePlanRevision;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 
 class LocationPurgeService
 {
+    public const REVIEW_MESSAGE = 'Para eliminar ubicaciones, revisa y confirma la selección en el catálogo o en el Diseñador de nave.';
+
     /** @return array{warehouse: Warehouse|null, location_ids: list<int>, locations: int, stock: int, stock_text: int, items: int, receipt_lines: int, movements: int, warehouses: Collection<int, Warehouse>} */
     public function plan(?Warehouse $warehouse = null): array
     {
@@ -48,64 +49,10 @@ class LocationPurgeService
         ];
     }
 
-    /** @return array{warehouse: Warehouse|null, location_ids: list<int>, locations: int, stock: int, stock_text: int, items: int, receipt_lines: int, movements: int, warehouses: Collection<int, Warehouse>, deleted: int} */
-    public function apply(?Warehouse $warehouse = null): array
+    /** Compatibility entry point for callers of the legacy purge. */
+    public function apply(?Warehouse $warehouse = null): never
     {
-        return DB::transaction(function () use ($warehouse): array {
-            $ids = Warehouse::query()->when($warehouse, fn ($query) => $query->whereKey($warehouse->id))
-                ->orderBy('id')->lockForUpdate()->pluck('id');
-            foreach ($ids as $id) {
-                if (WarehousePlanRevision::currentPublished($id)?->catalogLocationIds()) {
-                    throw ValidationException::withMessages(['warehouse_id' => 'La purga afectaría a ubicaciones vinculadas a un plano operativo.']);
-                }
-            }
-            $plan = $this->plan($warehouse);
-            $locationIds = $plan['location_ids'];
-
-            if ($locationIds === [] && $warehouse instanceof Warehouse) {
-                return [...$plan, 'deleted' => 0];
-            }
-
-            if ($locationIds !== []) {
-                DB::table('stock_pallets')
-                    ->whereIn('location_id', $locationIds)
-                    ->update([
-                        'location_id' => null,
-                        'location_text' => null,
-                        'updated_at' => now(),
-                    ]);
-            }
-
-            if (! $warehouse instanceof Warehouse) {
-                DB::table('stock_pallets')
-                    ->whereNotNull('location_text')
-                    ->where('location_text', '<>', '')
-                    ->update([
-                        'location_text' => null,
-                        'updated_at' => now(),
-                    ]);
-            }
-
-            if ($locationIds !== []) {
-                DB::table('items')
-                    ->whereIn('default_location_id', $locationIds)
-                    ->update([
-                        'default_location_id' => null,
-                        'updated_at' => now(),
-                    ]);
-
-                DB::table('goods_receipt_lines')
-                    ->whereIn('location_id', $locationIds)
-                    ->update([
-                        'location_id' => null,
-                        'updated_at' => now(),
-                    ]);
-            }
-
-            $deleted = $locationIds === [] ? 0 : Location::query()->whereIn('id', $locationIds)->delete();
-
-            return [...$plan, 'deleted' => $deleted];
-        });
+        throw ValidationException::withMessages(['warehouse_id' => self::REVIEW_MESSAGE]);
     }
 
     public function resolveWarehouse(?string $filter): ?Warehouse
