@@ -18,3 +18,15 @@ DEC-002. Punto inicial. El panel del turno opera sobre tareas creadas y la recom
 - Build Vite de 100 módulos, Pint de los archivos afectados y git diff --check conformes. La entrega carece de migraciones. Quedan la validación MySQL en integración y la revisión de producción por el coordinador. La ampliación de fuentes a pedidos, ubicaciones, reposiciones e incidencias seguirá el ámbito y las prioridades de sus circuitos.
 
 DEC-001. Cotejar main y Forge. DEC-002. Abrir la rama codex/master-2027-tareas, contrastar el cambio con el árbol activo e integrar mediante el coordinador del mandato. Primera acción exacta. Ejecutar ShiftBoardProposalsTest con el arnés MySQL aislado de la candidata integrada y verificar el acceso desde el panel en laboratorio. Para revertir después de una publicación, aplicar el commit inverso del cambio validado vía GitHub y Forge.
+
+## Incremento · Ubicación pendiente · 29/12/2026 14:55 Madrid
+
+Dirección, Administración y Almacén en Servidor_MONGE. Árbol `master-2027-propuestas-ubicacion`, rama `codex/master-2027-propuestas-ubicacion` desde `673e6042`. Este control modifica este expediente.
+
+La bandeja actual no detecta partidas físicas disponibles sin ubicación aunque exista una nave acreditada en `unlocated_warehouse_id`. La propuesta se consultará desde el mismo panel y llevará el ámbito `TaskAccess`. El piloto guiado exige una ubicación de origen existente. El formulario clásico Reubicar Stock acepta la partida sin ubicación, pero lista otros clientes y naves. El enlace directo se reserva al superadministrador global. La ficha de un usuario con ámbito conserva la identificación y la instrucción para tramitarla con acceso autorizado.
+
+Pendientes el código, pruebas de dos clientes y naves, confirmación separada en Stock y comprobación Chrome. Recinto SQLite 18111 para datos ficticios. El clon de dependencias del commit de base coincide con el lockfile.
+
+**Primera acción**. Añadir la fuente de partidas físicas activas sin ubicación a la unión de propuestas y conservar los controles de ubicación existentes.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo propio. DEC-002 publica los puntos seguros y conserva el relevo. Completa la propuesta de ubicación pendiente. Verifica los ámbitos, las partidas excluidas, la desaparición tras una reubicación autorizada y la separación del piloto guiado. Entrega la rama al coordinador de integración.
