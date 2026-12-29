@@ -69,6 +69,16 @@ export class WarehouseScene {
         this.draw();
     }
 
+    centerOn(feature) {
+        if (!this.scale) return;
+        const [x, y] = this.project([
+            feature.x + feature.width / 2,
+            feature.y + feature.depth / 2,
+            feature.z + feature.height / 2,
+        ]);
+        this.pan(this.canvas.clientWidth / 2 - x, this.canvas.clientHeight / 2 - y);
+    }
+
     fit() {
         this.camera = { x: 0, y: 0, zoom: 1 };
         this.draw();

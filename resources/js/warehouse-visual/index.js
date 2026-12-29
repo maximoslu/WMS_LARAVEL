@@ -55,6 +55,10 @@ function initialise() {
     const byId = (id) => document.getElementById('wv-' + id);
     const warehouse = byId('warehouse');
     const filters = byId('filters');
+    const matchResults = byId('matches');
+    const matchLocation = byId('match-location');
+    const locateMatch = byId('locate-match');
+    const matchNote = byId('match-note');
     const version = byId('version');
     const scenario = byId('scenario');
     const level = byId('level');
@@ -111,6 +115,8 @@ function initialise() {
         }
         const id = ++state.requests.map;
         const filterValues = Object.fromEntries(new FormData(filters));
+        matchResults.hidden = true;
+        locateMatch.disabled = true;
         status('Cargando plano y existencias…');
         try {
             const data = await request('/' + warehouse.value, { query: { ...filterValues, scenario: scenario.value, version: version.value } });
@@ -158,7 +164,7 @@ function initialise() {
                     : 'Esta nave aún no tiene plano. Abre Versiones y configuración para registrar las medidas o importar un plano JSON.');
             const setup = byId('setup-link');
             if (setup) setup.hidden = Boolean(data.geometry) || byId('editor').hidden;
-            const matched = Object.values(data.occupancy).filter((entry) => entry.matches).length;
+            const matched = renderMatches(data, placed);
             status((state.filter ? matched + (matched === 1 ? ' ubicación coincidente. ' : ' ubicaciones coincidentes. ') : '') +
                 (unplaced ? unplaced + ' ubicaciones sin coordenadas. Se pueden consultar en la ficha.' : ''));
             if (state.selection) selectLocation(state.selection);
@@ -278,6 +284,43 @@ function initialise() {
         } catch (error) {
             if (requestId === state.requests.detail) box.replaceChildren(node('p', error.message));
         }
+    }
+
+    function renderMatches(data, placed) {
+        const matches = state.filter
+            ? data.locations.filter(({ id }) => data.occupancy[id]?.matches)
+            : [];
+        const values = matches.map(({ id, code, name }) => [
+            id, [code, name && name !== code ? name : '', placed.has(id) ? '' : 'Sin coordenadas en este plano'].filter(Boolean).join(' · '),
+        ]);
+        const selected = values.length === 1 ? values[0][0] : '';
+        options(matchLocation, values, 'Selecciona un resultado', selected);
+        updateMatchSelection();
+        matchResults.hidden = !values.length;
+        return matches.length;
+    }
+
+    function matchSlot(id) {
+        return state.draft?.features.find(({ type, location_id }) => type === 'slot' && location_id === id);
+    }
+
+    function updateMatchSelection() {
+        const id = Number(matchLocation.value);
+        locateMatch.disabled = !id;
+        matchNote.hidden = !id || Boolean(matchSlot(id));
+    }
+
+    function focusMatch() {
+        const id = Number(matchLocation.value);
+        if (matchResults.hidden || !state.map?.occupancy[id]?.matches || state.map.warehouse.id !== Number(warehouse.value)) return;
+
+        const feature = matchSlot(id);
+        if (feature) level.value = String(feature.z);
+        selectLocation(id);
+        const destination = byId(feature ? 'canvas' : 'detail');
+        if (feature) scene.centerOn(feature);
+        destination.scrollIntoView({ block: 'nearest' });
+        destination.focus({ preventScroll: true });
     }
 
     function renderLocationOptions() {
@@ -815,6 +858,8 @@ function initialise() {
             if (mode.value === 'heat' || state.activity) loadActivity();
         }, 0);
     });
+    matchLocation.addEventListener('change', updateMatchSelection);
+    locateMatch.addEventListener('click', focusMatch);
     byId('compare').addEventListener('change', compareWarehouses);
     byId('location').addEventListener('change', (event) => {
         const id = Number(event.target.value) || null;
