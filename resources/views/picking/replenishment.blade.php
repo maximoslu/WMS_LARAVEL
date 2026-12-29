@@ -61,6 +61,9 @@
                 <p><strong>Reposición {{ $job->id }} · {{ $job->quantity_units }} uds. del lote {{ $job->batch->lot }}</strong>
                     · {{ $job->assessment['priority'] === 'urgent' ? 'Urgente' : 'Normal' }} · {{ strtoupper($job->assessment['rotation']) }}</p>
                 <p>{{ $job->assessment['demand_units'] }} uds. de demanda en reserva · {{ $job->assessment['free_units'] }} uds. libres en picking.</p>
+                @if (($job->assessment['uncovered_units'] ?? 0) > 0)
+                    <p>Quedan {{ $job->assessment['uncovered_units'] }} uds. por cubrir después de esta propuesta.</p>
+                @endif
                 @if ($job->operator)
                     <p>PDA · {{ $job->operator->name }} @if($job->incident_reason) · {{ $job->incident_reason }} @elseif($job->started_at) · En traslado @endif</p>
                 @endif
