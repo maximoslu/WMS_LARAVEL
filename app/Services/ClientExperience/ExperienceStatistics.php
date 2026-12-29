@@ -67,7 +67,10 @@ final class ExperienceStatistics
         $end = CarbonImmutable::now('Europe/Madrid');
         $start = $end->startOfDay()->subDays(29);
         $dates = [$start->toDateString(), $end->toDateString()];
-        $since = $start->setTimezone(config('app.timezone'));
+        $applicationZone = config('app.timezone');
+        $since = $start->setTimezone($applicationZone);
+        $activityEnd = $end->setTimezone($applicationZone);
+        $activityStart = $activityEnd->startOfDay()->subDays(29);
 
         $counters = DB::table('client_experience_daily_metrics')->whereBetween('day', $dates)
             ->selectRaw('metric, SUM(samples) AS samples, SUM(total) AS total')->groupBy('metric')->get()->keyBy('metric');
@@ -75,18 +78,22 @@ final class ExperienceStatistics
             ->whereHas('role', fn ($query) => $query->where('slug', Role::CLIENTE))
             ->whereHas('client', fn ($query) => $query->where('active', true));
         $visits = UserSectionMetric::query()->whereIn('user_id', $ownerIds)
-            ->whereBetween('metric_date', $dates)->whereIn('section', ['dashboard', 'client-portal', 'albaranes-cliente', 'pedidos', 'stock'])
+            ->whereBetween('metric_date', [$activityStart->toDateString(), $activityEnd->toDateString()])
+            ->whereIn('section', ['dashboard', 'client-portal', 'albaranes-cliente', 'pedidos', 'stock'])
             ->selectRaw('section, SUM(visits) AS visits')->groupBy('section')->pluck('visits', 'section');
         $adoption = UserActivitySession::query()->where('user_role', Role::CLIENTE)->where('started_at', '>=', $since)
             ->whereIn('user_id', $ownerIds)->selectRaw('COUNT(DISTINCT user_id) AS accounts, COUNT(DISTINCT client_id) AS companies')->first();
-        $queries = PortalCase::query()->where('category', 'question')->where('created_at', '>=', $since)
-            ->whereIn('opened_by', $ownerIds)->count();
+        $portalQueries = PortalCase::query()->where('category', 'question')->whereIn('opened_by', $ownerIds);
+        $queries = (clone $portalQueries)->where('created_at', '>=', $since)->count();
+        $previousQueries = $portalQueries->where('created_at', '>=', $start->subDays(30)->setTimezone($applicationZone))
+            ->where('created_at', '<', $since)->count();
         $training = DB::table('client_academy_attempts')->where('assessment_passed_at', '>=', $since)
             ->whereIn('user_id', $ownerIds)->count();
 
         return [
             'start' => $start, 'end' => $end, 'counters' => $counters, 'adoption' => $adoption,
-            'visits' => $visits, 'questions' => $queries, 'training' => $training,
+            'visits' => $visits, 'activity_start' => $activityStart, 'activity_end' => $activityEnd,
+            'questions' => $queries, 'previous_questions' => $previousQueries, 'training' => $training,
         ];
     }
 }

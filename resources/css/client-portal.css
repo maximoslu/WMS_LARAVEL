@@ -219,8 +219,15 @@ body.brand-body.app-shell-body.u01-shell .portal-hero .portal-button:focus-visib
     width: 100%;
     height: .7rem;
     margin-block: .4rem;
-    accent-color: #086477;
+    appearance: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: #e4eef1;
 }
+.client-portal progress::-webkit-progress-bar { background: #e4eef1; }
+.client-portal progress::-webkit-progress-value { background: #086477; border-radius: 999px; }
+.client-portal progress::-moz-progress-bar { background: #086477; border-radius: 999px; }
 .experience-recent { margin-top: .2rem; font-weight: 800; font-size: .8rem; }
 .experience-recent-list { margin: 0; padding-inline-start: 1.2rem; font-size: .86rem; }
 .experience-reflection { background: #eff8f7; border-color: #ccdfdf; }

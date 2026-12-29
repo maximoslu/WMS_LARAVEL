@@ -10,6 +10,7 @@
         'Envíos de pedido con errores de validación' => $statistics['counters']->get(ExperienceStatistics::ORDER_VALIDATION)->samples ?? 0,
         'Importaciones XLSX confirmadas' => $statistics['counters']->get(ExperienceStatistics::IMPORT_CONFIRMED)->samples ?? 0,
         'Consultas abiertas por titulares' => $statistics['questions'],
+        'Consultas en los 30 días anteriores' => $statistics['previous_questions'],
     ];
     $visitLabels = ['dashboard' => 'Inicio', 'client-portal' => 'Servicios del portal', 'stock' => 'Existencias', 'pedidos' => 'Pedidos', 'albaranes-cliente' => 'Albaranes'];
 @endphp
@@ -34,6 +35,7 @@
         </div>
     </dl>
     <h3>Visitas a las funciones</h3>
+    <p class="experience-muted">{{ $statistics['activity_start']->format('d/m/Y') }} a {{ $statistics['activity_end']->format('d/m/Y T') }} · Registro de actividad</p>
     <ul class="portal-list">
         @foreach ($visitLabels as $key => $label)<li><span>{{ $label }}</span><strong>{{ number_format($statistics['visits']->get($key, 0), 0, ',', '.') }}</strong></li>@endforeach
     </ul>
