@@ -64,3 +64,19 @@ La bandeja todavía carece de una propuesta para pedidos con reserva vigente y p
 **Primera acción**. Incorporar la consulta de reservas de sólo lectura a la bandeja y acreditar el caso inicial, un parcial ordinario, la separación por naves y los estados de exclusión. Después verificar Chrome en el recinto temporal 18115 y el foco PHP en SQLite aislada.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo propio. DEC-002 publica los puntos seguros en la rama y conserva el relevo. Completa la propuesta de preparación con los ámbitos vigentes y comprueba el enlace autorizado al pedido. Entrega la rama al coordinador de la integración.
+
+### Cierre · 29/12/2026 15:53 Madrid
+
+Dirección, Administración y Almacén en Servidor_MONGE. Candidata en `codex/master-2027-propuestas-preparacion` desde `24b50a14`. La bandeja incorpora Preparación pendiente para pedidos en los estados iniciales que usa el picking y para remanentes ordinarios con una salida aplicada previa y reservas en líneas sin salida aplicada. Los pedidos con circuito guiado vigente o proceso asignado se gestionan en su circuito, y el remanente de una línea ya expedida requiere conciliar cantidades de esa línea.
+
+La nave se deduce únicamente si todas las reservas vigentes del pedido apuntan a partidas de ese cliente y sus ubicaciones actuales acreditan una misma nave compatible. Se descartan caducidad, liberación, bloqueo, obsolescencia, matrículas incoherentes, ubicaciones pendientes de conciliación y partidas cuya cantidad no cubra la suma de las reservas activas. La categoría Varios conserva la elegibilidad del circuito de preparación. La ficha muestra las unidades reservadas en esa nave y enlaza al pedido. Los controles de ejecución siguen en el flujo de Stock y preparación.
+
+SQLite aislado aprobó 25 pruebas y 779 aserciones. Los escenarios cubren dos clientes y naves, reservas liberadas o caducadas, dos reservas en la misma partida, sobreasignación histórica, vínculos de cliente incoherentes, tarea activa en el mismo ámbito y un remanente ordinario. Las primeras ejecuciones detectaron campos obligatorios de las líneas y el nombre de una relación de la fábrica de salidas. Se corrigieron los datos de ensayo y se repitió el foco.
+
+Chrome se ejecutó en 1366 × 768 y 390 × 844. La cuenta de Atlas vio un pedido inicial con 7 unidades reservadas y un parcial con 6. El enlace del parcial respondió 200. La oficina global vio dos clientes y tres naves. El pedido multinave y la reserva liberada quedaron fuera. Almacén recibió 403 según la política del panel. Las huellas de pedidos, stock, reservas, salidas, tareas y movimientos fueron iguales antes y después. Recinto temporal 18115 detenido.
+
+Vite compiló 100 módulos. Node 63/63 y Pint conformes. El cambio carece de migraciones. MySQL integrado pendiente de coordinación. Evidencia bajo `LAB/MASTER-2027-PROPUESTAS-PREPARACION`.
+
+**Primera acción**. Integrar la rama en el corte coordinado y repetir el foco de preparación, propuestas y picking sobre MySQL aislado.
+
+**Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de integración. DEC-002 publica los puntos seguros y conserva el relevo. Integra la fuente de preparación pendiente. Repite el foco con dos titulares y naves, la suma de reservas por partida, el remanente y el acceso de lectura al pedido.

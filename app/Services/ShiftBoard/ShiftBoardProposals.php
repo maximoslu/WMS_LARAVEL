@@ -18,18 +18,20 @@ final class ShiftBoardProposals
 {
     public const TYPES = [
         'recepcion' => 'Recepción',
+        'preparacion' => 'Preparación pendiente',
         'carga' => 'Carga',
         'expedicion' => 'Expedición',
         'recuento' => 'Recuento',
         'ubicacion' => 'Ubicación pendiente',
     ];
 
-    public function __construct(private readonly TaskAccess $access) {}
+    public function __construct(private readonly TaskAccess $access, private readonly PreparationProposals $preparations) {}
 
     /** @param  array<string, int|string>  $filters */
     public function read(User $actor, array $filters): array
     {
-        $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock());
+        $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock())
+            ->unionAll($this->preparations->query());
         $visible = $this->access->withinScopes(DB::query()->fromSub($sources, 'proposal'), $actor, 'proposal')
             ->join('clients', 'clients.id', '=', 'proposal.client_id')
             ->join('warehouses', 'warehouses.id', '=', 'proposal.warehouse_id');

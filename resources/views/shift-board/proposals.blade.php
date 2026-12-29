@@ -37,11 +37,14 @@
             @foreach ($proposals as $proposal)
                 @php
                     $isUnlocated = $proposal->type === 'ubicacion';
-                    $label = $isUnlocated
-                        ? $proposal->reference.' · Partida #'.$proposal->source_id
-                        : ($proposal->reference ?? 'Recuento #'.$proposal->source_id);
+                    $label = match ($proposal->type) {
+                        'ubicacion' => $proposal->reference.' · Partida #'.$proposal->source_id,
+                        'preparacion' => 'Pedido #'.$proposal->source_id,
+                        default => $proposal->reference ?? 'Recuento #'.$proposal->source_id,
+                    };
                     [$origin, $action] = match ($proposal->type) {
                         'recepcion' => ['goods-receipts.show', 'Revisar entrada'],
+                        'preparacion' => ['merchandise-requests.show', 'Revisar pedido'],
                         'carga' => ['dispatch-manifests.show', 'Abrir carga'],
                         'expedicion' => ['dispatch-manifests.show', 'Abrir expedición'],
                         'recuento' => ['stock.counts.show', 'Abrir recuento'],
@@ -57,6 +60,9 @@
                     <p class="font-semibold">{{ $types[$proposal->type] }}</p>
                     <h2 class="break-words text-lg font-semibold">{{ $label }}</h2>
                     <p>{{ $proposal->client_name }} · {{ $proposal->warehouse_name }}</p>
+                    @if ($proposal->type === 'preparacion')
+                        <p>{{ number_format((int) $proposal->quantity_units, 0, ',', '.') }} unidades reservadas en esta nave</p>
+                    @endif
                     @if ($isUnlocated)
                         <p>
                             @unless (\App\Support\Stock\LotNormalizer::isNoLotAlias($proposal->lot))
