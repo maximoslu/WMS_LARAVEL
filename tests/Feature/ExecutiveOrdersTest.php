@@ -24,10 +24,10 @@ final class ExecutiveOrdersTest extends TestCase
         $this->travelTo(now('Europe/Madrid')->setDate(2026, 12, 4)->setTime(8, 30, 0));
         $atlas = Client::factory()->create(['name' => 'Atlas H1']);
         $litoral = Client::factory()->create(['name' => 'Litoral H1']);
-        $north = Warehouse::factory()->create(['name' => 'Nave Norte H1', 'client_id' => null]);
-        $south = Warehouse::factory()->for($atlas)->create(['name' => 'Nave Sur H1']);
-        $empty = Warehouse::factory()->for($atlas)->create(['name' => 'Nave sin trazas H1']);
-        $foreignWarehouse = Warehouse::factory()->for($litoral)->create();
+        $north = Warehouse::factory()->create(['name' => 'Nave Norte H1', 'code' => 'H1-NORTE', 'client_id' => null]);
+        $south = Warehouse::factory()->for($atlas)->create(['name' => 'Nave Sur H1', 'code' => 'H1-SUR']);
+        $empty = Warehouse::factory()->for($atlas)->create(['name' => 'Nave sin trazas H1', 'code' => 'H1-SIN-TRAZAS']);
+        $foreignWarehouse = Warehouse::factory()->for($litoral)->create(['code' => 'H1-LITORAL']);
         $director = $this->staff(Role::ADMINISTRACION, $atlas);
         $global = $this->staff(Role::SUPERADMIN);
         $northManifest = $this->manifest($atlas, $north, $global);
