@@ -49,6 +49,7 @@ use App\Http\Controllers\MerchandiseRequestController;
 use App\Http\Controllers\MerchandiseRequestForecastController;
 use App\Http\Controllers\ModulePlaceholderController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OfficeOrderImportController;
 use App\Http\Controllers\OperationalTaskController;
 use App\Http\Controllers\OrderProcessController;
 use App\Http\Controllers\PackingController;
@@ -700,6 +701,21 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::ALMACEN)
         ->defaults('module', 'pallets')
         ->name('modules.pallets');
+
+    Route::middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->prefix('solicitudes-mercancia/importacion')->name('merchandise-requests.import.')->group(function (): void {
+            Route::get('/', [OfficeOrderImportController::class, 'index'])->name('index');
+            Route::get('/plantilla/{format}', [OfficeOrderImportController::class, 'template'])
+                ->whereIn('format', ['csv', 'xlsx'])->name('template');
+            Route::post('/previsualizar', [OfficeOrderImportController::class, 'preview'])
+                ->middleware('throttle:10,1')->block(30, 10)->name('preview');
+            Route::patch('/filas/{row}', [OfficeOrderImportController::class, 'correct'])
+                ->whereNumber('row')->block(30, 10)->name('correct');
+            Route::post('/confirmar', [OfficeOrderImportController::class, 'confirm'])
+                ->middleware('throttle:10,1')->block(30, 10)->name('confirm');
+            Route::get('/incidencias/{token}', [OfficeOrderImportController::class, 'report'])
+                ->whereUuid('token')->name('report');
+        });
 
     Route::get('/solicitudes-mercancia', [MerchandiseRequestController::class, 'index'])
         ->middleware('minimum.role:'.Role::CLIENTE)
