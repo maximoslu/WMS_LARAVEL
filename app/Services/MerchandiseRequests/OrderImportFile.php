@@ -18,6 +18,9 @@ final class OrderImportFile
         'quantity' => 'Cantidad',
         'recipient' => 'Destinatario',
         'date' => 'Fecha solicitada',
+        'box' => 'Presentación de caja',
+        'lot' => 'Lote de caja',
+        'location' => 'Ubicación de caja',
     ];
 
     private const HEADERS = [
@@ -27,6 +30,9 @@ final class OrderImportFile
         'quantity' => ['cantidad', 'cantidad_solicitada', 'quantity'],
         'recipient' => ['destinatario'],
         'date' => ['fecha', 'fecha_solicitada', 'fecha_de_entrega'],
+        'box' => ['presentacion_de_caja', 'presentacion', 'embalaje'],
+        'lot' => ['lote_de_caja', 'lote'],
+        'location' => ['ubicacion_de_caja', 'ubicacion', 'hueco'],
     ];
 
     public const EXCLUDE = 'exclude';

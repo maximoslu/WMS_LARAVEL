@@ -116,13 +116,13 @@ final class OfficeOrderImportController extends Controller
     {
         $rules = ['token' => ['required', 'uuid']];
         foreach (array_keys(OrderImportFile::COLUMNS) as $field) {
-            $rules["values.$field"] = ['present', 'nullable', 'string', 'max:256'];
+            $rules["values.$field"] = [in_array($field, ['box', 'lot', 'location'], true) ? 'sometimes' : 'present', 'nullable', 'string', 'max:256'];
         }
         $data = $request->validate($rules);
         $state = $this->matching($request, $data['token']);
         abort_unless(isset($state['rows'][$row]), 404);
 
-        $state['rows'][$row] = array_map(fn ($value) => trim((string) $value), $data['values']);
+        $state['rows'][$row] = array_map(fn ($value) => trim((string) $value), $data['values'] + array_fill_keys(array_keys(OrderImportFile::COLUMNS), ''));
         $state['token'] = (string) Str::uuid();
         $state['has_corrections'] = true;
         $request->session()->put(self::SESSION_KEY, $state);
@@ -132,7 +132,10 @@ final class OfficeOrderImportController extends Controller
 
     public function confirm(Request $request, OfficeOrderImport $import): RedirectResponse
     {
-        $data = $request->validate(['token' => ['required', 'uuid']]);
+        $data = $request->validate([
+            'token' => ['required', 'uuid'],
+            'box_review' => ['nullable', 'regex:/\A[a-f0-9]{64}\z/'],
+        ]);
         $state = $this->matching($request, $data['token']);
         if (isset($state['created'])) {
             return $this->backToImport();
@@ -140,7 +143,7 @@ final class OfficeOrderImportController extends Controller
 
         abort_unless(isset($state['rows']), 409, 'Asigna las columnas y revisa las filas antes de confirmar.');
         $client = Client::query()->where('active', true)->findOrFail($state['client']);
-        $result = $import->confirm($client, $request->user(), $state['rows'], $state['batch']);
+        $result = $import->confirm($client, $request->user(), $state['rows'], $state['batch'], $data['box_review'] ?? null);
         if ($result['preview'] !== null) {
             return $this->backToImport()->withErrors([
                 'confirm' => 'Hay filas con incidencias. Revisa la previsualización actualizada.',
