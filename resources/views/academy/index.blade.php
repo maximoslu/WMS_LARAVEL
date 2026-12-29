@@ -12,6 +12,12 @@
             </div>
         </header>
 
+        <section class="academy-reference surface-card" aria-labelledby="academy-practice">
+            <h2 id="academy-practice">Prácticas en el laboratorio</h2>
+            <p>Desde Servidor_MONGE, abre la instancia de pruebas con tu cuenta de ensayo. En Formación puedes practicar la conciliación de una expedición parcial con datos ficticios.</p>
+            <a class="academy-link" href="http://127.0.0.1:18102/">Abrir la instancia de pruebas en Servidor_MONGE</a>
+        </section>
+
         <form action="{{ route('academy.index') }}" method="GET" class="academy-filters surface-card" role="search" aria-label="Buscar en Academia MAXIMO">
             <label for="academy-query">Buscar guías y ayuda
                 <input id="academy-query" name="q" type="search" value="{{ $query }}" placeholder="Ej. lote, albarán o picking" maxlength="100">

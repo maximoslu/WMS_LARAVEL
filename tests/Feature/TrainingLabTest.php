@@ -114,12 +114,86 @@ class TrainingLabTest extends TestCase
         $this->post(route('training.respond', [$workspace, 'picking-pallets']), ['revision' => 0, 'answer' => 'one'])->assertSessionHas('training_status', 'completed');
         $this->post(route('training.respond', [$workspace, 'expedicion']), ['revision' => 0, 'answer' => 'reject'])->assertSessionHas('training_status', 'completed');
         $this->post(route('training.respond', [$workspace, 'packing-pallets']), ['revision' => 0, 'answer' => 'stop'])->assertSessionHas('training_status', 'completed');
-        $this->get(route('training.index'))->assertSeeText('5 de 5 prácticas completadas');
+        $this->get(route('training.index'))->assertSeeText('5 de 6 prácticas completadas');
         $this->assertDatabaseCount('training_progress', 5);
         $this->assertDatabaseHas('training_progress', ['lesson' => 'recepcion', 'revision' => 2, 'corrections' => 1]);
         foreach (['items', 'stock_pallets', 'inventory_movements', 'goods_receipts', 'packing_jobs', 'goods_dispatches'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
+    }
+
+    public function test_partial_dispatch_practice_checks_ordered_steps_and_restarts_only_the_current_attempt(): void
+    {
+        $workspace = $this->workspace('LAB-Parcial', 'units', ['expedicion']);
+        $worker = $this->person(Role::ALMACEN, $workspace);
+        $peer = $this->person(Role::ALMACEN, $workspace);
+        $key = 'expedicion-parcial-almacen';
+        $lesson = route('training.lesson', [$workspace, $key]);
+        $respond = route('training.respond', [$workspace, $key]);
+        $restart = route('training.restart', [$workspace, $key]);
+
+        $this->actingAs($peer)->post($respond, ['revision' => 0, 'answer' => 'isolate'])->assertSessionHas('training_status', 'advance');
+        $this->actingAs($worker)->get($lesson)->assertOk()->assertSeeText('Paso 1 de 2')->assertSeeText('LAB-PED-010');
+        $this->post($restart, ['revision' => 0])->assertSessionHas('training_status', 'unchanged');
+        $this->from($lesson)->post($respond, ['revision' => 0, 'answer' => 'actual'])->assertSessionHasErrors('answer');
+        $this->assertDatabaseCount('training_progress', 1);
+        $this->post($respond, ['revision' => 0, 'answer' => 'substitute'])->assertSessionHas('training_status', 'retry');
+        $this->get($lesson)->assertSeeText('Inténtalo de nuevo')->assertSeeText('Paso 1 de 2');
+        $this->post($respond, ['revision' => 1, 'answer' => 'isolate'])->assertSessionHas('training_status', 'advance');
+        $this->get($lesson)->assertSeeText('Paso 2 de 2');
+        $this->post($respond, ['revision' => 1, 'answer' => 'isolate'])->assertSessionHas('training_status', 'unchanged');
+        $this->post($respond, ['revision' => 2, 'answer' => 'planned'])->assertSessionHas('training_status', 'retry');
+        $this->get($lesson)->assertSeeText('Paso 2 de 2')->assertSeeText('unidades realmente cargadas');
+        $this->post($respond, ['revision' => 3, 'answer' => 'actual'])->assertSessionHas('training_status', 'completed');
+        $this->get($lesson)->assertSeeText('10 unidades solicitadas, 7 expedidas y 3 pendientes')->assertSeeText('Correcciones de práctica · 2');
+        $this->post($restart, ['revision' => 3])->assertSessionHas('training_status', 'unchanged');
+        $this->post($restart, ['revision' => 4])->assertSessionHas('training_status', 'restarted');
+        $this->get($lesson)->assertSeeText('Práctica reiniciada')->assertSeeText('Paso 1 de 2')->assertDontSeeText('Práctica completada');
+        $this->post($respond, ['revision' => 4, 'answer' => 'isolate'])->assertSessionHas('training_status', 'unchanged');
+        $this->post($restart, ['revision' => 4])->assertSessionHas('training_status', 'unchanged');
+        $this->assertDatabaseHas('training_progress', ['user_id' => $worker->id, 'lesson' => $key, 'step' => 0, 'revision' => 5, 'corrections' => 0, 'completed_at' => null]);
+        $this->assertDatabaseHas('training_progress', ['user_id' => $peer->id, 'lesson' => $key, 'step' => 1, 'revision' => 1]);
+        foreach (['merchandise_requests', 'goods_dispatches', 'inventory_movements', 'stock_pallets', 'packing_jobs'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_partial_dispatch_practice_requires_the_current_role_active_scope_and_lab_flag(): void
+    {
+        $workspace = $this->workspace('LAB-Roles', 'units', ['expedicion']);
+        $foreign = $this->workspace('LAB-Ajeno', 'units', ['expedicion']);
+        $manager = $this->person(Role::ADMINISTRACION, $workspace);
+        $holder = $this->person(Role::CLIENTE, $workspace, scoped: false);
+        $delegated = $this->person(Role::CLIENTE, $workspace, scoped: false);
+        $delegated->forceFill(['portal_permissions' => ['reports']])->save();
+        $office = 'expedicion-parcial-administracion';
+        $client = 'expedicion-parcial-cliente';
+        $restart = route('training.restart', [$workspace, $client]);
+
+        $this->actingAs($manager)->get(route('training.index'))->assertOk()->assertSeeText('Expedición parcial · Administración')
+            ->assertDontSeeText('Expedición parcial · Almacén')->assertDontSeeText('Expedición parcial · Cliente');
+        $this->post(route('training.respond', [$workspace, $office]), ['revision' => 0, 'answer' => 'partial'])->assertSessionHas('training_status', 'advance');
+        $this->post(route('training.respond', [$workspace, $office]), ['revision' => 1, 'answer' => 'pending'])->assertSessionHas('training_status', 'completed');
+        $this->post(route('training.restart', [$workspace, 'expedicion']), ['revision' => 0])->assertNotFound();
+        $this->post($restart, ['revision' => 0])->assertNotFound();
+        $this->actingAs($holder)->get(route('training.index'))->assertOk()->assertSeeText('Expedición parcial · Cliente')
+            ->assertDontSeeText('Expedición parcial · Administración');
+        $this->get(route('training.lesson', [$foreign, $client]))->assertNotFound();
+        $this->post(route('training.restart', [$foreign, $client]), ['revision' => 0])->assertNotFound();
+        $this->post(route('training.respond', [$workspace, $client]), ['revision' => 0, 'answer' => 'shipped'])->assertSessionHas('training_status', 'advance');
+        $this->post(route('training.respond', [$workspace, $client]), ['revision' => 1, 'answer' => 'three'])->assertSessionHas('training_status', 'completed');
+        $this->actingAs($delegated)->post($restart, ['revision' => 2])->assertForbidden();
+
+        $this->actingAs($holder);
+        config(['training.enabled' => false]);
+        $this->post($restart, ['revision' => 2])->assertNotFound();
+        config(['training.enabled' => true]);
+        $this->app->detectEnvironment(fn () => 'production');
+        $token = Str::random(40);
+        $this->withSession(['_token' => $token])->post($restart, ['revision' => 2, '_token' => $token])->assertNotFound();
+        $this->post(route('training.respond', [$workspace, $client]), ['revision' => 2, 'answer' => 'three', '_token' => $token])->assertNotFound();
+        $this->assertDatabaseHas('training_progress', ['user_id' => $holder->id, 'lesson' => $client, 'step' => 2, 'revision' => 2]);
+        $this->assertDatabaseCount('training_progress', 2);
     }
 
     public function test_goals_and_indicators_require_authorized_unique_closures_and_evidence(): void

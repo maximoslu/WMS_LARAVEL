@@ -49,7 +49,11 @@
             <div class="academy-grid">
                 @forelse ($lessons as $key => $lesson)
                     <article class="academy-card">
-                        <span class="academy-tag">{{ $lesson['mode'] === 'pallets' ? 'Palés completos' : ($lesson['mode'] === 'units' ? 'Por unidades' : 'Flujo general') }}</span>
+                        @if (isset($lesson['checks']))
+                            <span class="academy-tag">Práctica guiada</span>
+                        @else
+                            <span class="academy-tag">{{ $lesson['mode'] === 'pallets' ? 'Palés completos' : ($lesson['mode'] === 'units' ? 'Por unidades' : 'Flujo general') }}</span>
+                        @endif
                         <h3>{{ $lesson['title'] }}</h3>
                         <p>{{ $lesson['steps'][0] }}</p>
                         <a class="academy-card-link" href="{{ route('training.lesson', [$workspace, $key]) }}">

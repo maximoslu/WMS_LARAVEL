@@ -136,6 +136,8 @@ Route::prefix('formacion')->name('training.')
             ->whereNumber('workspace')->name('lesson');
         Route::post('/{workspace}/practicas/{lesson}', [TrainingController::class, 'respond'])
             ->whereNumber('workspace')->middleware('throttle:30,1')->name('respond');
+        Route::post('/{workspace}/practicas/{lesson}/reiniciar', [TrainingController::class, 'restart'])
+            ->whereNumber('workspace')->middleware('throttle:30,1')->name('restart');
     });
 
 Route::get('/', function () {
