@@ -106,8 +106,7 @@ final class TaskOrigin
 
         $origin->loadMissing(['lines.stockPallet', 'lines.allocations.stockPallet']);
         $batches = $origin->lines->flatMap(fn ($line) => [$line->stockPallet, ...$line->allocations->pluck('stockPallet')]);
-        if ($batches->contains(fn (?StockPallet $batch) => $batch !== null
-            && $batch->location_id === null && $batch->unlocated_warehouse_id !== null)) {
+        if ($batches->contains(fn (?StockPallet $batch) => $batch?->isPendingPlacement() ?? false)) {
             $this->invalid('La salida contiene mercancía pendiente de ubicar. Reubícala en su nave antes de iniciar la preparación.');
         }
     }

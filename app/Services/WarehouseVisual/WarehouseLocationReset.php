@@ -29,7 +29,7 @@ final class WarehouseLocationReset
 
     public static function allows(?User $actor): bool
     {
-        return $actor?->active && $actor->isSuperAdmin() && $actor->client_id === null;
+        return $actor?->canManageWarehouseStructures() ?? false;
     }
 
     public function preview(User $actor, Warehouse $warehouse, string $mode, int $version): array

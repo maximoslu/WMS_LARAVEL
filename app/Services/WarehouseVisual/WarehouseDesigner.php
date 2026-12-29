@@ -272,8 +272,10 @@ final class WarehouseDesigner
                     unset($next['zone']);
                 }
                 $next = $spec['pattern'] === DesignerCodes::STANDARD ? $next + $before : $before;
-                $next['code'] = $feature['custom_code'] ?: (($old['generated_code'] ?? null) === $location->code ? $feature['code'] : $location->code);
-                $next['name'] = $feature['custom_name'] ?: (($old['generated_name'] ?? null) === $location->name ? $feature['name'] : $location->name);
+                $next['code'] = $feature['custom_code'] ?: (isset($old['generated_code']) && $old['generated_code'] === $location->code
+                    ? $feature['code'] : $location->code);
+                $next['name'] = $feature['custom_name'] ?: (isset($old['generated_name']) && $old['generated_name'] === $location->name
+                    ? $feature['name'] : $location->name);
                 $feature['code'] = $next['code'];
                 $entry = ['key' => $key, 'object' => $feature['object'], 'code' => $location->code, 'location_id' => $id];
                 $result['linked'][] = $entry;

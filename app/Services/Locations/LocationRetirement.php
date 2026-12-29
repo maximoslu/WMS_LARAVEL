@@ -35,7 +35,7 @@ final class LocationRetirement
     /** The catalogue identities and stock batch identities survive the operation. */
     public function retire(User $actor, Collection $locations, bool $confirmStock): array
     {
-        abort_unless($actor->active && $actor->isSuperAdmin() && $actor->client_id === null, 403);
+        abort_unless($actor->canManageWarehouseStructures(), 403);
         $locations = $locations->reject(fn (Location $location): bool => $location->retired());
         $plan = $this->inspect($locations);
         $impact = $plan['impact'];

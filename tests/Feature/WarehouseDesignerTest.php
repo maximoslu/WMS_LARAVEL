@@ -31,7 +31,7 @@ final class WarehouseDesignerTest extends TestCase
     public function test_three_racks_publish_45_slots_and_preserve_an_occupied_location_and_the_stock_tables(): void
     {
         [$admin, $site] = $this->fixture();
-        $existing = Location::factory()->for($site)->create(['code' => 'N23-01-I-R01-01-01']);
+        $existing = Location::factory()->for($site)->create(['code' => 'N23-01-I-R01-01-01', 'name' => null]);
         $item = Item::factory()->create(['client_id' => $site->client_id]);
         StockPallet::factory()->for($item)->create(['location_id' => $existing->id, 'quantity_units' => 80]);
         $before = $this->stockState();
@@ -57,6 +57,7 @@ final class WarehouseDesignerTest extends TestCase
             ->assertOk()->assertJsonPath('created', 44)->assertJsonPath('published_version', 1)->json();
         $this->assertSame(45, $site->locations()->count());
         $this->assertSame($existing->id, $site->locations()->where('code', $existing->code)->value('id'));
+        $this->assertNull($existing->fresh()->name);
         $this->assertSame($before, $this->stockState());
         $this->getJson(route('warehouse-visual.map', $site->id))->assertOk()->assertJsonCount(63, 'geometry.features')
             ->assertJsonPath('occupancy.'.$existing->id.'.state', 'occupied')

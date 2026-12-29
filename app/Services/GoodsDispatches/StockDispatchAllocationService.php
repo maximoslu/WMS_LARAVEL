@@ -694,7 +694,7 @@ class StockDispatchAllocationService
                 'status' => 'No se puede enviar la salida: una linea hace referencia a stock de otro cliente.',
             ]);
         }
-        if ($stockPallet->location_id === null && $stockPallet->unlocated_warehouse_id !== null) {
+        if ($stockPallet->isPendingPlacement()) {
             throw ValidationException::withMessages([
                 'status' => 'Hay mercancía en SIN UBICAR. Reubícala en su nave antes de confirmar la salida física.',
             ]);
