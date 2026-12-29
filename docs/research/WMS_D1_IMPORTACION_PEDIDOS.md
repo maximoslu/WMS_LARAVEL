@@ -60,3 +60,15 @@ DEC-002. Continuar en WORKTREES/master-2027-d1-mapeo. Primera acción exacta. Re
 - Foco SQLite 7 pruebas y 140 aserciones. La primera pasada detectó un error de compilación Blade en el selector y se corrigió. Se probaron CSV con cabeceras libres, Excel con cabeceras duplicadas, exclusión, reintento, aislamiento y recuperación de filas. Candidato sin cambios de esquema.
 
 DEC-001. Cotejar el HEAD de codex/master-2027-d1-mapeo y el primer incremento que coordinación desplegó. DEC-002. Continuar con fecha solicitada separada en un commit posterior y con la validación MySQL y de navegador coordinadas.
+
+### Fecha solicitada · Segundo commit funcional
+
+La migración 2026_12_29_140100 añade requested_delivery_date como DATE nullable al final de merchandise_requests. Los pedidos existentes conservan sus datos y las antiguas notas de D1. La importación nueva registra la fecha solicitada, la incluye en la auditoría y la muestra en edición y ficha. El campo requested_date sigue el alta ordinaria y la transición de borrador, y continúa siendo el campo de las consultas y prioridades existentes. El usuario elige el nivel de servicio al enviar el pedido.
+
+SQLite aprobó el caso focal de fecha con 28 aserciones. Se acreditó que la fecha informativa sobrevive al envío, se conserva el nivel de servicio seleccionado, los pedidos históricos funcionan con la columna nula y el filtro de pendientes y la prioridad operativa conservan sus resultados. La prueba también acredita el rechazo de retirada de la columna cuando contiene fechas.
+
+Chromium real acreditó una importación manual a 1366 y 390 px en LAB/MASTER-2027-D1-MAPEO. Se probó la asignación duplicada, su corrección y la exclusión explícita. El borrador de 3 uds conservó fecha operativa 29/12/2026 y entrega solicitada 05/01/2027. Auditoría final de 20 físicas y cero reservas, movimientos o cola. Servidor temporal detenido. Vite compiló 100 módulos.
+
+La promoción debe aplicar la migración antes de activar el código. Para volver a la versión anterior se revierte el código y se conserva la columna con las fechas registradas. El foco MySQL conjunto se documentará en el siguiente control. La homologación productiva corresponde a coordinación.
+
+DEC-001. Cotejar rama de mapeo y commit de fecha separado del primer incremento productivo. DEC-002. Registrar el foco MySQL y el estado de integración antes de promover. Verificar los dos campos de fecha con datos ficticios en la instancia permanente.
