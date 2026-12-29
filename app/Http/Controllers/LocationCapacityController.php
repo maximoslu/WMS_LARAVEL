@@ -28,6 +28,11 @@ final class LocationCapacityController extends Controller
 
     public function edit(Request $request, Location $location, LocationCatalogService $catalog, LocationEligibility $eligibility): View|Response
     {
+        if ($request->query('ficha') !== 'almacen') {
+            abort_unless($request->user()->canManageWarehouseStructures(), 403);
+        }
+
+        abort_if($location->retired(), 404);
         $location->loadMissing('warehouse');
         abort_unless($this->accreditation->canConfigure($request->user(), $location->warehouse), 404);
 
@@ -96,6 +101,7 @@ final class LocationCapacityController extends Controller
         $facts = $request->facts();
         $version = $request->integer('version');
         $actor = $request->user();
+        abort_unless($actor->canManageWarehouseStructures(), 403);
 
         $location->getConnection()->transaction(function () use ($location, $lock, $audit, $facts, $version, $actor): void {
             $warehouse = Warehouse::query()->whereKey($location->warehouse_id)->sharedLock()->first();

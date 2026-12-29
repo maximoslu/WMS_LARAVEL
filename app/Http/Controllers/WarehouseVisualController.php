@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Location;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
-use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\WarehouseVisual\PlanGeometry;
 use App\Services\WarehouseVisual\VisualAccess;
@@ -27,7 +25,6 @@ final class WarehouseVisualController extends Controller
     public function __construct(
         private readonly VisualAccess $access,
         private readonly VisualInventory $inventory,
-        private readonly LocationAccreditation $accreditation,
     ) {}
 
     public function index(Request $request): View
@@ -75,7 +72,7 @@ final class WarehouseVisualController extends Controller
             'version' => $plan?->version ?? 0,
             'versions' => $versions,
             'created_at' => $plan?->created_at?->toIso8601String(),
-            'can_configure' => $this->accreditation->canConfigure($actor, $site),
+            'can_configure' => $actor->canManageWarehouseStructures(),
             'can_view_capacity' => $this->access->canReadCapacity($actor, $site),
             'designer_managed' => $scenario === '' && ($plan?->controlsCatalog() ?? false),
         ]);
@@ -136,7 +133,7 @@ final class WarehouseVisualController extends Controller
     {
         $actor = $this->actor($request);
         $site = $this->access->warehouses($actor)->findOrFail($warehouse);
-        abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+        abort_unless($actor->canManageWarehouseStructures(), 403);
         $data = $request->validate([
             'scenario' => 'nullable|string|max:64',
             'version' => 'required|integer|min:0',
@@ -147,12 +144,12 @@ final class WarehouseVisualController extends Controller
 
         return DB::transaction(function () use ($actor, $site, $scenario, $geometry, $data): JsonResponse {
             $site = Warehouse::query()->where('active', true)->lockForUpdate()->findOrFail($site->id);
-            abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+            abort_unless($actor->canManageWarehouseStructures(), 403);
             abort_if($scenario === '' && WarehousePlanRevision::currentPublished($site->id)?->controlsCatalog(),
                 409, 'El plano operativo se publica desde el Diseñador de nave.');
             $latest = (int) WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', $scenario)->max('version');
             abort_if((int) $data['version'] !== $latest, 409, 'El plano cambió. Abre la versión vigente antes de guardar.');
-            $validated = $geometry->validate($data['geometry'], Location::query()->where('warehouse_id', $site->id)->pluck('id')->all());
+            $validated = $geometry->validate($data['geometry'], $site->locations()->pluck('id')->all());
             $revision = WarehousePlanRevision::query()->create([
                 'warehouse_id' => $site->id,
                 'scenario' => $scenario,
@@ -169,7 +166,7 @@ final class WarehouseVisualController extends Controller
     {
         $actor = $this->actor($request);
         $site = $this->access->warehouses($actor)->findOrFail($warehouse);
-        abort_unless($this->accreditation->canConfigure($actor, $site), 403);
+        abort_unless($actor->canManageWarehouseStructures(), 403);
         $data = $request->validate([
             'warehouse_code' => 'required|string',
             'unit' => 'required|in:mm',

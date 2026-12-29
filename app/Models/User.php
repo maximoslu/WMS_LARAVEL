@@ -162,6 +162,11 @@ class User extends Authenticatable
         return $this->hasRole(Role::SUPERADMIN);
     }
 
+    public function canManageWarehouseStructures(): bool
+    {
+        return $this->active && $this->isSuperAdmin() && $this->client_id === null;
+    }
+
     public function canAccessRole(string $minimumRole): bool
     {
         if ($this->role === null || ! Role::slugExists($minimumRole)) {

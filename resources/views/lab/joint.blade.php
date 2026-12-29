@@ -11,7 +11,6 @@
                 'Recepción' => 'goods-receipts.index',
                 'Stock' => 'stock.index',
                 'Almacén visual' => 'warehouse-visual.index',
-                'Ubicaciones' => 'locations.index',
                 'Preparación' => 'picking.index',
                 'Excepciones de preparación' => 'picking.exceptions.index',
                 'Packing' => 'packing.index',
@@ -26,6 +25,9 @@
             ] as $label => $routeName)
                 <a class="button-secondary" href="{{ route($routeName) }}">{{ $label }}</a>
             @endforeach
+            @can('manage-warehouse-structures')
+                <a class="button-secondary" href="{{ route('locations.index') }}">Ubicaciones</a>
+            @endcan
             <a class="button-secondary" href="{{ route('shift-board.index', ['queue' => 'open']) }}">Pendientes del turno</a>
             <a class="button-secondary" href="{{ route('shift-board.index', ['queue' => 'exceptions']) }}">Excepciones del turno</a>
             @if (\App\Http\Middleware\IntegrationLabEnabled::enabled())
