@@ -58,3 +58,9 @@ Evidencia local `LOGS/CENTRAL-003C/mysql/20261229-145441-focus-d8ea885a3a22.txt`
 ## Entrega
 
 Rama de desarrollo codex/master-2027-servicios. Revisión funcional 3179e416, adaptación móvil 2e29915f y corrección del fixture 1f28e3d0. La integración tiene como siguiente control la conciliación de un mes histórico con Administración en un entorno autorizado. Para revertir este corte se puede invertir el delta de la rama. El ensayo en un índice Git aislado recupera el árbol exacto de 550790eb.
+
+## Integración y comprobación del ámbito del libro
+
+El lector por lotes y el cálculo individual exigen que el asiento pertenezca al cliente del documento. La regresión añade al recinto una fila histórica incoherente enlazada a una recepción del otro cliente. El informe y el cálculo directo conservan los ocho palés propios. MySQL integrado aprobó 45 pruebas y 729 aserciones, incluido el circuito económico existente. Vite compiló 100 módulos.
+
+La repetición de 20 pares sobre d7c532bf conservó exactamente las 354 filas y registró cero errores. En esta ejecución la mediana fue de 1.171,421 a 238,109 ms y el p95 de 1.650,325 a 338,292 ms. Las consultas pasaron de 1.139 a 22 y las lecturas del libro de 965 a 4. La referencia y la candidata variaron respectivamente entre 1.010,648 y 2.156,945 ms y entre 209,442 y 340,940 ms. Cada pareja utilizó la misma población ficticia. La lectura termina al materializar las filas, antes de la respuesta HTTP.
