@@ -66,15 +66,15 @@
                         <input type="hidden" name="publication_date" value="{{ $date->toDateString() }}">
                         <input type="hidden" name="version" value="{{ $version }}">
                         <p id="experience-catalog-hint" class="text-sm">Los campos vacíos usan su texto del catálogo para ese día.</p>
-                        <label class="auth-field">
-                            <span>Reflexión</span>
-                            <textarea name="reflection" class="auth-input" rows="4" maxlength="320" aria-describedby="experience-catalog-hint">{{ $errors->has('version') ? ($fields['reflection'] ?? '') : old('reflection', $fields['reflection'] ?? '') }}</textarea>
-                        </label>
-                        <label class="auth-field">
-                            <span>Eslogan</span>
-                            <input name="slogan" class="auth-input" type="text" maxlength="140" aria-describedby="experience-catalog-hint"
+                        <div class="auth-field">
+                            <label for="experience-reflection">Reflexión</label>
+                            <textarea id="experience-reflection" name="reflection" class="auth-input" rows="4" maxlength="320" aria-describedby="experience-catalog-hint">{{ $errors->has('version') ? ($fields['reflection'] ?? '') : old('reflection', $fields['reflection'] ?? '') }}</textarea>
+                        </div>
+                        <div class="auth-field">
+                            <label for="experience-slogan">Eslogan</label>
+                            <input id="experience-slogan" name="slogan" class="auth-input" type="text" maxlength="140" aria-describedby="experience-catalog-hint"
                                 value="{{ $errors->has('version') ? ($fields['slogan'] ?? '') : old('slogan', $fields['slogan'] ?? '') }}">
-                        </label>
+                        </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="submit" class="button-primary">Guardar programación</button>
                             <button type="submit" class="button-secondary" formaction="{{ route('client-experience.content.preview') }}">Previsualizar cambios</button>
