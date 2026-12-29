@@ -9,3 +9,9 @@ La tabla de Stock muestra unidades físicas, reservadas, preparadas y disponible
 **DEC-001.** Reanudar en la raíz central de Servidor_MONGE, cotejar GitHub y Forge, leer el expediente MASTER-2027 y recuperar `codex/master-2027-g1` en su worktree. Conservar los árboles de QA, D1 y demás entregas.
 
 **DEC-002.** Primera acción, aplicar el filtro de disponibilidad al agregado existente de Stock y cotejarlo con CSV en dos titulares y una cuenta delegada. Registrar las pruebas antes de entregar el commit al coordinador. Mantener el trabajo parcial en la rama G1 y el desarrollo de pilotos fuera de esta entrega.
+
+## Validación automatizada · 29/12/2026 13:47 Madrid
+
+Filtro de disponibilidad aplicado a los agregados por artículo, lote y categoría de stock. Se conserva al paginar, ordenar y descargar el CSV filtrado. El CSV conserva sus siete columnas iniciales y añade Reservadas, Preparadas y Disponibles para el titular. La vista móvil muestra las unidades físicas y conserva los palés cuando existen. Academia recoge el filtro, la descarga y el solapamiento entre reserva y preparación.
+
+SQLite aislado, 93 pruebas y 1.061 aserciones. Stock, exportaciones clásicas, portal, permisos y Academia conformes. El lote sintético coteja 15 unidades físicas, 6 reservadas, 4 preparadas y 9 disponibles. Las preparadas ya reservadas solo reducen una vez la disponibilidad. El segundo titular recibió únicamente su lote propio con una referencia compartida y la delegada de informes recibió 403 en Stock. Sin movimientos ni cambios de reservas. Pendientes Chrome y MySQL focal, build, Pint y revisión final.
