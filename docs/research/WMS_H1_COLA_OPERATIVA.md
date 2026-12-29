@@ -65,3 +65,17 @@ Dirección y Administración · Servidor_MONGE · rama codex/master-2027-h1-rece
 DEC-001. Trabajar en WORKTREES/master-2027-h1-recepciones y conservar los demás árboles. La publicación se limita a la rama de desarrollo.
 
 DEC-002. Primera acción exacta. Reutilizar la conciliación de avisos y el detalle paginado y CSV de Dirección. Contrastar alcance, atribución, estados y ausencia de escrituras en SQLite y Chrome ficticios sin usar el MySQL compartido.
+
+### Contrato y validación
+
+Dirección muestra los albaranes en borrador, pendiente de revisión, confirmada y cancelada, con desglose por cliente y enlaces por estado. Cada albarán aporta un solo documento. Su nave se atribuye si todas las líneas tienen ubicación y las ubicaciones acreditan una única nave compatible con el cliente. Un albarán sin líneas, con una ubicación ausente, con varias naves o con una nave incompatible queda en el detalle Sin nave única acreditada. El vínculo al aviso conserva su función de trazabilidad. Cuando la nave filtrada carece de albaranes atribuibles se indica No disponible.
+
+Los avisos se cuentan en su propia sección, con la nave anotada en el aviso y el pendiente por artículo de InboundNotices. La conciliación usa las llegadas pendientes de revisión y confirmadas vinculadas al mismo cliente y artículo. Incluye avisos futuros o sin fecha mientras tengan unidades pendientes. Dirección puede abrir cada conjunto por separado. Los enlaces a los documentos de origen se muestran con sus permisos operativos vigentes, incluidos aviso asociado, registros de cuarentena y devoluciones cuando corresponda.
+
+El CSV utiliza las mismas poblaciones y sus recuentos en secciones diferenciadas. La selección de cliente y nave acota ambos bloques. La ventana histórica sigue aplicándose a los indicadores históricos. Las cifras de esta foto actual cuentan documentos. El indicador histórico de unidades recibidas conserva como fuente los movimientos acreditados.
+
+SQLite aislado aprobó 20 pruebas y 419 aserciones. Cubrió filtros, fechas, cuatro estados, avisos parciales y completos, ausencia de atribución, compatibilidad de nave, visibilidad del origen y la regresión de Dirección, pedidos, cola y alertas. Vite compiló 102 módulos. Pint y revisión del diff conformes.
+
+Chrome a 1.366 y 390 píxeles cotejó ocho albaranes y dos avisos para Atlas, cuatro albaranes sin nave y tres atribuidos a Norte. El escenario cubrió el enlace al albarán, el detalle de avisos, el CSV, una nave sin evidencia, el cliente ajeno y la denegación de Almacén. Los estados de los nueve albaranes ficticios, las once líneas, los cuatro avisos y los recuentos de movimientos, reservas y cola se mantuvieron durante las consultas. Evidencia local LAB/MASTER-2027-H1-RECEPCIONES/browser-evidence.txt y LOGS/MASTER-2027-H1-RECEPCIONES/sqlite/20261229-164205-sqlite-4e1ed9fda3c1.txt. El recinto Chrome quedó detenido.
+
+La inversión del delta de la rama recuperó el árbol exacto de fd88ca95 en un índice aislado. Siguiente control, revisar la integración y validar el foco en MySQL cuando exista ventana autorizada.
