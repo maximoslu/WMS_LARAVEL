@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -12,10 +13,12 @@ use App\Services\DailyOperations\BillingAmounts;
 use App\Services\Executive\ExecutiveCostValidation;
 use App\Services\Executive\ExecutiveFinance;
 use App\Services\Executive\ExecutiveOperations;
+use App\Services\Executive\ExecutiveOrders;
 use App\Services\Executive\ExecutiveScope;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Traceability\StockForecastService;
 use App\Support\WmsNavigation;
+use App\Support\WmsStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -31,6 +34,7 @@ final class ExecutiveDashboardController extends Controller
         'movements' => 'Movimientos externos acreditados',
         'tasks' => 'Tareas cerradas',
         'task_queue' => 'Tareas abiertas',
+        'orders' => 'Pedidos por estado actual',
         'cutoffs' => 'Expediciones con manifiesto',
         'task_incidents' => 'Incidencias de tareas',
         'delivery_incidents' => 'Incidencias de entrega',
@@ -40,7 +44,11 @@ final class ExecutiveDashboardController extends Controller
         'billing' => 'Períodos de facturación U09',
     ];
 
-    public function __construct(private readonly ExecutiveOperations $ops, private readonly ExecutiveFinance $money) {}
+    public function __construct(
+        private readonly ExecutiveOperations $ops,
+        private readonly ExecutiveFinance $money,
+        private readonly ExecutiveOrders $orders,
+    ) {}
 
     public function index(Request $request, StockForecastService $forecast, TaskAccess $taskAccess)
     {
@@ -55,16 +63,19 @@ final class ExecutiveDashboardController extends Controller
             ->findOrFail($filters['item_id']) : null;
         $projection = $selected ? $forecast->forecast($selected, leadTimeDays: (int) ($filters['lead_days'] ?? 0), safetyStockUnits: (int) ($filters['safety_units'] ?? 0)) : null;
         $query = $filters['detail'] ?? null;
-        [$queue, $queueRows] = DB::transaction(fn () => [
+        [$queue, $queueRows, $orders, $orderRows] = DB::transaction(fn () => [
             $this->ops->taskQueue($scope),
             $query === 'task_queue' ? $this->taskQueueDetail($scope, $request->user(), $filters['queue_state'] ?? null, $taskAccess) : null,
+            $this->orders->summary($scope),
+            $query === 'orders' ? $this->orderDetail($scope, $filters) : null,
         ]);
 
         return response()->view('executive.index', [
             'scope' => $scope, 'filters' => $filters, 'clients' => $clients, 'warehouses' => $warehouses,
             'data' => $data, 'finance' => $finance, 'previous' => $previous, 'previousOps' => $this->ops->movementTotals($previous),
             'previousFinance' => $this->money->report($previous), 'items' => $items, 'selected' => $selected, 'projection' => $projection,
-            'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $queueRows ?? $this->detail($scope, $query, $finance), 'queue' => $queue,
+            'detail' => $query, 'detailTitle' => self::DETAILS[$query] ?? null, 'detailRows' => $queueRows ?? $orderRows ?? $this->detail($scope, $query, $finance),
+            'queue' => $queue, 'orders' => $orders,
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -91,8 +102,9 @@ final class ExecutiveDashboardController extends Controller
         $finance = $this->money->report($scope);
 
         $queue = $this->ops->taskQueue($scope);
+        $orders = $this->orders->summary($scope);
 
-        return response()->streamDownload(static function () use ($scope, $data, $finance, $queue): void {
+        return response()->streamDownload(static function () use ($scope, $data, $finance, $queue, $orders): void {
             $file = fopen('php://output', 'w');
             fwrite($file, "\xEF\xBB\xBF");
             $write = static function (array $columns) use ($file): void {
@@ -130,6 +142,17 @@ final class ExecutiveDashboardController extends Controller
             foreach ($queue['sites'] as $row) {
                 $write([$row['client_name'], $row['warehouse_name'], ...array_values($row['counts']), $row['total']]);
             }
+            $write(['Pedidos por estado al', $orders['at']->format('d/m/Y H:i:s'), ExecutiveScope::TIMEZONE]);
+            $write(['Pedidos sin nave única acreditada en el ámbito de clientes', $orders['unattributed']]);
+            if ($orders['counts'] === null) {
+                $write(['Pedidos atribuidos a la nave', 'No disponible']);
+            } else {
+                $write(['Cliente', ...array_values($orders['states']), 'Total pedidos']);
+                $write(['Total pedidos del ámbito', ...array_values($orders['counts']), $orders['total']]);
+                foreach ($orders['clients'] as $row) {
+                    $write([$row['name'], ...array_values($row['counts']), $row['total']]);
+                }
+            }
             fclose($file);
         }, 'cuadro-direccion-'.$scope->from->format('Y-m').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
@@ -144,6 +167,8 @@ final class ExecutiveDashboardController extends Controller
             'detail' => ['nullable', Rule::in(array_keys(self::DETAILS))], 'item_id' => ['nullable', 'integer', 'min:1'],
             'lead_days' => ['nullable', 'integer', 'min:0', 'max:90'],
             'queue_state' => ['exclude_unless:detail,task_queue', 'nullable', Rule::in(array_keys(ExecutiveOperations::TASK_QUEUE_STATES))],
+            'order_state' => ['exclude_unless:detail,orders', 'nullable', Rule::in(array_keys(WmsStatus::merchandiseRequestLabels()))],
+            'order_attribution' => ['exclude_unless:detail,orders', 'nullable', Rule::in(['unattributed'])],
             'safety_units' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
         if ($actor->client_id !== null && isset($data['client_id'])) {
@@ -169,6 +194,7 @@ final class ExecutiveDashboardController extends Controller
             'client_id' => $client, 'warehouse_id' => $warehouse, 'from' => $from->format('Y-m'), 'to' => $until->subMonth()->format('Y-m'),
             'item_id' => $data['item_id'] ?? null, 'lead_days' => $data['lead_days'] ?? null, 'safety_units' => $data['safety_units'] ?? null, 'detail' => $data['detail'] ?? null,
             'queue_state' => $data['queue_state'] ?? null,
+            'order_state' => $data['order_state'] ?? null, 'order_attribution' => $data['order_attribution'] ?? null,
         ], fn ($value) => $value !== null);
 
         return [$scope, $filters, $clients, $warehouses];
@@ -188,6 +214,19 @@ final class ExecutiveDashboardController extends Controller
             'reference' => 'Tarea #'.$task->id,
             'href' => $visible->contains((int) $task->id) ? route('operational-tasks.show', $task->id) : null,
         ]);
+    }
+
+    private function orderDetail(ExecutiveScope $scope, array $filters): LengthAwarePaginator
+    {
+        return $this->orders->detail($scope, $filters['order_state'] ?? null, isset($filters['order_attribution']))
+            ->through(fn (MerchandiseRequest $order) => (object) [
+                'date' => $order->created_at?->setTimezone(ExecutiveScope::TIMEZONE)->format('d/m/Y H:i'),
+                'type' => $order->statusLabel(),
+                'concept' => $order->client_name,
+                'measure' => $order->warehouse_name ?? 'Sin nave única acreditada',
+                'reference' => $order->referenceCode(),
+                'href' => route('merchandise-requests.show', $order),
+            ]);
     }
 
     private function detail(ExecutiveScope $scope, ?string $detail, array $finance): Collection

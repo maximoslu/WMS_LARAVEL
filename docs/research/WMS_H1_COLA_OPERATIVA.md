@@ -39,3 +39,9 @@ Pendientes el código, pruebas de dos clientes y naves, Chrome 1366 y 390 y SQLi
 **Primera acción**. Añadir la lectura de pedidos con cobertura de manifiestos y vincular cada estado a su detalle.
 
 **Prompt de continuidad**. DEC-001 comprueba Servidor_MONGE, estado de Git y árbol de desarrollo propio. DEC-002 publica los puntos seguros en la rama y conserva el relevo. Completa el saldo H1, valida los estados exactos, la atribución de nave, el CSV y el acceso al pedido. Entrega la rama al coordinador de la integración.
+
+### Candidata de pedidos · 29/12/2026 15:19 Madrid
+
+El panel añade los siete estados administrativos vigentes y comparte población con el detalle paginado y el CSV. Los estados de preparación derivados por los listados de operación conservan su circuito. Para atribuir una nave, las salidas vigentes deben estar vinculadas a manifiestos del mismo cliente y de una única nave compatible. Si falta un vínculo o aparecen varias naves, el pedido queda en la cobertura pendiente. Sin pedidos acreditados en una nave, la cifra se presenta como No disponible.
+
+Cambios en `ExecutiveOrders.php`, `ExecutiveDashboardController.php`, vistas de Dirección y `ExecutiveOrdersTest.php`. SQLite pasó 9 pruebas y 206 aserciones. Los dos primeros ensayos detectaron errores de fixture de transporte, corregidos al añadir el calendario obligatorio y secuenciar salidas de prueba. JavaScript 60/60 y Vite 100 módulos. Pendiente el recorrido Chrome con el recinto temporal 18112.
