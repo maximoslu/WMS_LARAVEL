@@ -53,3 +53,11 @@ El guion conjunto está en `LAB/MASTER-2027-F2-CONJUNTA/verificar-f2-qa001.cjs`.
 Chrome acreditó los dos recorridos de Asistente en bases SQLite privadas, `--ensayo-nuevo` en 18132 y `--ensayo-existente` en 18133. Cada ejecución completó cinco prácticas. En el recinto existente se conservaron el nombre, el dispositivo, Ubicación, Expedición, los reconocimientos y los datos ficticios cargados. Los otros recintos conservaron íntegros sus registros en ambas ejecuciones. La conciliación `LAB/MASTER-2027-F2-CONJUNTA/integridad.json` confirma cinco progresos y cero filas en las cinco tablas de operación consultadas por recinto. 18132, 18133 y 33187 quedaron detenidos.
 
 Tras sincronizar esta candidata y habilitar Formación en el proceso ficticio de 18102, ejecutar el guion conjunto. 18102 queda pendiente de ese ensayo.
+
+## Reubicación · Punto de control DEC-002
+
+Servidor_MONGE, 29/12/2026 16:34 Madrid. Base de GitHub verificada `fd88ca95cf5fd76ec90a780d41fe8cca00562725`, rama `codex/master-2027-f2-reubicacion` y worktree homónimo. F1 contiene la guía «Reubicar mercancía». F2 contiene una comprobación general de «Ubicación y capacidad». El mandato del bloque 12 incluye Reubicación como recorrido práctico.
+
+El ejercicio propone identificar una partida en origen, rechazar un destino cuya altura es insuficiente y conciliar el traslado de 80 unidades conservando lote y matrícula. Usa el módulo Ubicación y los ámbitos actuales de Almacén y Administración. Se comprobarán un error, el avance, la finalización, las respuestas aceptadas por intento, el reinicio y la respuesta tardía. El ensayo utilizará sólo un recinto ficticio con Formación habilitada.
+
+Relevo. DEC-001 coteja la base de GitHub y conserva el recinto permanente. DEC-002 valida el foco de Formación y el guion Chrome, conserva sus evidencias y entrega la rama al coordinador para su integración.
