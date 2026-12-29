@@ -43,3 +43,9 @@ La carga automática conserva en el albarán los lotes de las asignaciones guard
 En paralelo se corrigió el recuento ciego de series y la recuperación del formulario PDA tras la caducidad de sesión. Se preparan regresión integrada, evidencia de navegador y verificación previa a main.
 
 Cajas, Chrome y MySQL 18104. La revisión de navegador detectó una consulta mal formada al construir el buscador con un separador duplicado. Se trasladó la bandera al mecanismo de parámetros ya existente. El buscador ofreció Caja QA001-MASTER para el lote B y el borrador conservó dos cajas de seis unidades. Se confirmó y expidió una caja. El albarán muestra una caja, seis unidades y su lote. La migración aditiva aplicada sobre datos de ensayo existentes tardó 29,44 ms en esa ejecución local. Sin extrapolación a producción.
+
+### Cajas en pedidos · Control inicial autónomo
+
+DEC-001. Servidor_MONGE · Rama codex/master-2027-cajas-pedidos desde 05d66849, liberación de cajas manuales Forge 86998891. Se preserva el entorno QA-001 permanente.
+
+DEC-002. Continuar con el contrato de presentación del pedido hasta sucesivos viajes. Reutilizar la unidad base y la reserva existentes, conservar nombre y factor de la caja en el pedido y su salida y exigir cajas completas en cada lote. Validar parciales, liberación y albarán desde MySQL y navegador. Mantener el avance incompleto fuera de main y registrar sus límites.
