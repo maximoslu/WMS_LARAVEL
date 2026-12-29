@@ -11,5 +11,6 @@
         @endforeach
     </fieldset>
     @error('assessment_choice')<p class="alert alert-error" role="alert">{{ $message }}</p>@enderror
+    @error('answer')<p class="alert alert-error" role="alert">{{ $message }}</p>@enderror
     <div><button class="button-primary" type="submit">Comprobar respuesta</button></div>
 </form>
