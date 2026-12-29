@@ -24,3 +24,9 @@ DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suit
 Dirección, Administración y Almacén · Servidor_MONGE. DEC-001 aplicado. GitHub main y laboratorio permanente en b504a44a4d918156f9be6c30ed6804598ceae2a0. Forge 86986049 Desplegado desde main y worker en ejecución, verificados en sesión autenticada. El clon base limpio 721ffe52 y los árboles previos se conservan. Repositorio público maximoslu/WMS_LARAVEL, destino indicado en el mandato.
 
 DEC-002. Punto inicial en codex/master-2027-qa. Prioridad inmediata al albarán de asignación automática y a Caja, con recuento y PDA en árboles separados. Cotejar las partidas persistidas del viaje, distinguir asignación contable y confirmación física, reproducir dos envíos y verificar que el segundo no cambia el primero. Pruebas en recintos ficticios. Producción se comprueba en lectura. El expediente central reúne la evidencia, estado y reanudación.
+
+### QA-001 · Evidencia documental y correcciones candidatas
+
+La carga automática conserva en el albarán los lotes de las asignaciones guardadas y su cantidad. El documento identifica el origen automático y muestra aparte las unidades sin lote asignado. El stock actual queda fuera de esta consulta. Regresión MySQL de dos viajes de 600 y 400, lotes con caracteres especiales, dos partidas de un mismo lote y 100 unidades restantes. El primero conserva su HTML exacto tras el segundo. La repetición de la prueba con secuencia inicial explícita superó 18 aserciones. El foco previo completó las otras 139 pruebas con éxito.
+
+En paralelo se corrigió el recuento ciego de series y la recuperación del formulario PDA tras la caducidad de sesión. Se preparan regresión integrada, evidencia de navegador y verificación previa a main.
