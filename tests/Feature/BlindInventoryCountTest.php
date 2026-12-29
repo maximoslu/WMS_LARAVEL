@@ -6,6 +6,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\LogisticUnit;
+use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockInventorySchedule;
@@ -16,8 +17,12 @@ use App\Models\Warehouse;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\BlindStockCount;
+use App\Services\Stock\LogisticUnits;
+use App\Services\Stock\StockReservations;
+use App\Services\Stock\StockSerials;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\BlindInventoryFixture as Fixture;
 use Tests\TestCase;
@@ -103,6 +108,97 @@ class BlindInventoryCountTest extends TestCase
         $counts->read($counter, $session, $line, Fixture::reading(1, 137, 2));
         $this->assertSame('matched', $line->fresh()->state);
         $this->assertFalse($session->fresh()->isInProgress());
+    }
+
+    public function test_a_blind_count_detects_serial_substitution_with_the_same_quantity(): void
+    {
+        ['admin' => $admin, 'counter' => $counter, 'recounter' => $recounter, 'batch' => $batch, 'scope' => $scope] = Fixture::make();
+        $batch->update(['quantity_units' => 3, 'units_per_pallet' => 2, 'peak_1' => 1, 'serial_tracked' => true]);
+        $receiptId = DB::table('goods_receipts')->insertGetId([
+            'client_id' => $batch->client_id, 'created_by' => $admin->id, 'status' => 'confirmed',
+        ]);
+        $receiptLineId = DB::table('goods_receipt_lines')->insertGetId([
+            'goods_receipt_id' => $receiptId, 'item_id' => $batch->item_id, 'quantity_units' => 3, 'pallet_count' => 1,
+        ]);
+        StockSerials::register($batch, array_map(fn (string $number) => [
+            'number' => $number, 'goods_receipt_line_id' => $receiptLineId,
+        ], ['SERIE-001', 'SERIE-002', 'SERIE-003']), 'count');
+        $unit = app(LogisticUnits::class)->issue($batch, 0, ['SERIE-001', 'SERIE-002'], Str::uuid()->toString(), $admin);
+        $session = app(BlindStockCount::class)->start($admin, $scope);
+        $labelled = $session->countLines()->where('identity->label', $unit->code)->sole();
+        $loose = $session->countLines()->whereKeyNot($labelled->id)->sole();
+        $this->assertSame(['SERIE-001', 'SERIE-002'], $labelled->identity['expected_serials']);
+        $this->assertSame(['SERIE-003'], $loose->identity['expected_serials']);
+
+        $pda = route('pda.inventory.show', $session->id);
+        $read = route('pda.inventory.read', [$session->id, $labelled->id]);
+        $this->actingAs($counter)->get($pda)->assertOk()->assertSee('Números de serie físicos')
+            ->assertDontSee('SERIE-001')->assertDontSee('SERIE-003');
+        $input = array_replace(Fixture::reading(1, 2), ['label' => $unit->code]);
+        $this->from($pda)->post($read, $input + ['serials' => 'SERIE-001'])->assertSessionHasErrors('count');
+        $this->post($read, $input + ['serials' => "SERIE-001\nserie-001"])->assertSessionHasErrors('count');
+        $this->post($read, $input + ['serials' => "SERIE-001\nSERIE-999"])->assertSessionHas('status');
+        $this->assertSame('second', $labelled->fresh()->state);
+        $this->post(route('pda.inventory.read', [$session->id, $loose->id]), Fixture::reading(1, 1) + ['serials' => 'serie-003'])
+            ->assertSessionHas('status');
+        $this->assertSame('matched', $loose->fresh()->state);
+
+        $this->actingAs($recounter)->get($pda)->assertOk()->assertSee('Segundo recuento')
+            ->assertDontSee('SERIE-001')->assertDontSee('SERIE-999');
+        $this->post($read, array_replace($input, ['round' => 2, 'serials' => "SERIE-999\nSERIE-001"]))->assertSessionHas('status');
+        $this->assertSame('review', $labelled->fresh()->state);
+
+        $decision = route('stock.counts.decide', [$session, $labelled]);
+        $this->actingAs($admin)->get(route('stock.counts.show', $session))->assertOk()
+            ->assertSee('SERIE-002')->assertSee('SERIE-999')->assertDontSee('Aprobar y ajustar');
+        $this->post($decision, Fixture::approval())->assertSessionHasErrors('count');
+        $this->post($decision, array_replace(Fixture::approval(), ['decision' => 'dismiss']))->assertSessionHas('status');
+        $this->assertSame('dismissed', $labelled->fresh()->state);
+        $this->assertSame($admin->id, $labelled->fresh()->decided_by);
+        $this->assertSame(['SERIE-001', 'SERIE-002', 'SERIE-003'], $batch->serialNumbers());
+        $this->assertSame(3, $batch->fresh()->quantity_units);
+        $this->assertSame(0, InventoryMovement::count());
+    }
+
+    public function test_lot_surplus_is_logged_and_shortage_cannot_consume_reserved_stock(): void
+    {
+        ['admin' => $admin, 'counter' => $counter, 'recounter' => $recounter, 'batch' => $batch, 'scope' => $scope, 'client' => $client] = Fixture::make();
+        $client->forceFill(['stock_reservations_enabled_at' => now()])->save();
+        $order = MerchandiseRequest::factory()->for($client)->create();
+        $orderLine = $order->lines()->create([
+            'item_id' => $batch->item_id, 'lot' => $batch->lot, 'units_per_pallet' => 0, 'requested_pallets' => 0, 'requested_units' => 130,
+        ]);
+        $reservation = app(StockReservations::class)->revise($order, $orderLine->id, $batch->id, 130, Str::uuid()->toString(), $admin);
+        $otherLot = $batch->replicate()->fill(['lot' => 'LOTE-SOBRANTE', 'pallet_code' => null, 'quantity_units' => 12]);
+        $otherLot->save();
+
+        $session = app(BlindStockCount::class)->start($admin, $scope);
+        $shortage = $session->countLines()->where('stock_pallet_id', $batch->id)->sole();
+        $surplus = $session->countLines()->where('stock_pallet_id', $otherLot->id)->sole();
+        $readShortage = route('pda.inventory.read', [$session->id, $shortage->id]);
+        $readSurplus = route('pda.inventory.read', [$session->id, $surplus->id]);
+        $surplusInput = array_replace(Fixture::reading(1, 15), ['label' => null, 'lot' => $batch->lot]);
+        $this->actingAs($counter)->post($readSurplus, $surplusInput)->assertSessionHasErrors('count');
+        $this->post($readSurplus, array_replace($surplusInput, ['lot' => $otherLot->lot]))->assertSessionHas('status');
+        $this->post($readShortage, Fixture::reading(1))->assertSessionHas('status');
+        $this->actingAs($recounter)->post($readSurplus, array_replace($surplusInput, ['round' => 2, 'lot' => $otherLot->lot]))->assertSessionHas('status');
+        $this->post($readShortage, Fixture::reading(2))->assertSessionHas('status');
+        $this->assertSame(12, $otherLot->fresh()->quantity_units);
+        $this->assertSame(137, $batch->fresh()->quantity_units);
+
+        $this->actingAs($admin)->post(route('stock.counts.decide', [$session, $shortage]), Fixture::approval())
+            ->assertSessionHasErrors('reservation');
+        $this->assertSame('review', $shortage->fresh()->state);
+        $this->assertSame(137, $batch->fresh()->quantity_units);
+        $this->assertSame(130, $reservation->fresh()->remaining_units);
+        $this->assertSame(0, InventoryMovement::count());
+        $this->post(route('stock.counts.decide', [$session, $surplus]), Fixture::approval())->assertSessionHas('status');
+        $this->assertSame(15, $otherLot->fresh()->quantity_units);
+        $this->assertSame('adjusted', $surplus->fresh()->state);
+        $movement = InventoryMovement::query()->sole();
+        $this->assertSame($otherLot->id, $movement->stock_pallet_id);
+        $this->assertSame(3, $movement->units_delta);
+        $this->assertSame('approved_inventory_count', $movement->source);
     }
 
     public function test_recounts_must_agree_and_an_identified_logistic_unit_needs_its_specific_workflow(): void

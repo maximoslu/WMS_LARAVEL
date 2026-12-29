@@ -140,6 +140,50 @@ class AutomaticUnitDispatchLoadingTest extends TestCase
         $this->assertNull($debt->pallet_code);
         $this->assertSame(3, $this->movements($dispatch)->count());
         $this->assertSame(-1800, (int) $this->movements($dispatch)->sum('units_delta'));
+        $this->assertSame([
+            ['lot' => 'LOTE-PRONTO', 'units' => 700],
+            ['lot' => 'LOTE-TARDE', 'units' => 600],
+            ['lot' => null, 'units' => 500],
+        ], $line->fresh('allocations')->automaticDeliveryNoteLots());
+    }
+
+    public function test_delivery_notes_show_automatic_lots_and_preserve_the_first_trip(): void
+    {
+        [, $item, $order, $first, $line] = $this->order(1000);
+        $first->update(['shipment_sequence' => 1]);
+        $lot = 'LOTE-Ñ-É-'.str_repeat('1234567890', 7);
+        $this->batch($item, 400, $lot);
+        $this->batch($item, 150, 'LOTE-A2');
+        $this->batch($item, 50, 'LOTE-A2');
+        $lastBatch = $this->batch($item, 500, 'LOTE-B');
+
+        $this->confirm($first, $line, 600)->assertSessionDoesntHaveErrors();
+        $this->send($first, 'leave_pending')->assertSessionDoesntHaveErrors();
+        $this->assertSame([
+            ['lot' => $lot, 'units' => 400],
+            ['lot' => 'LOTE-A2', 'units' => 200],
+        ], $line->fresh('allocations')->automaticDeliveryNoteLots());
+
+        $render = fn (GoodsDispatch $dispatch): string => view('dispatches.delivery-note-pdf', [
+            'dispatch' => $dispatch->fresh(['client', 'lines.allocations', 'lines.sourceRequestLine']),
+        ])->render();
+        $firstNote = $render($first);
+        $this->assertStringContainsString($lot, $firstNote);
+        $this->assertStringContainsString('Asignación automática', $firstNote);
+        $this->assertStringContainsString('400 uds', $firstNote);
+        $this->assertStringContainsString('200 uds', $firstNote);
+        $this->assertStringNotContainsString('LOTE-B', $firstNote);
+        $this->get(route('dispatches.delivery-note', $first))->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        $this->post(route('dispatches.requests.generate', $order), ['return_to_request' => true])->assertSessionDoesntHaveErrors();
+        $second = $order->goodsDispatches()->where('shipment_sequence', 2)->sole();
+        $second->update(['vehicle_type' => $first->vehicle_type, 'transport_mode' => $first->transport_mode, 'transport_data' => $first->transport_data]);
+        $this->confirm($second, $second->lines()->sole(), 400)->assertSessionDoesntHaveErrors();
+        $this->send($second)->assertSessionDoesntHaveErrors();
+        $this->assertSame(100, $lastBatch->fresh()->quantity_units);
+        $this->assertStringContainsString('LOTE-B', $render($second));
+        $this->assertStringNotContainsString('LOTE-A2', $render($second));
+        $this->assertSame($firstNote, $render($first));
     }
 
     public function test_tiauto_loads_with_zero_or_negative_stock_and_keeps_the_old_deficit(): void

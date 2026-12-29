@@ -37,8 +37,9 @@ class StockController extends Controller
     public function index(Request $request): View|StreamedResponse
     {
         $user = $request->user();
+        $isClient = $user?->hasRole(Role::CLIENTE) === true;
 
-        abort_if($user?->hasRole(Role::CLIENTE) && $user->client_id === null, 403);
+        abort_if($isClient && $user->client_id === null, 403);
 
         $listFilters = $request->only([
             'client_id',
@@ -50,21 +51,27 @@ class StockController extends Controller
             'stock_state',
             'batch_status',
             'stock_category',
+            'availability_state',
             'location',
             'location_id',
             'location_state',
             'sort',
         ]);
         if ($request->query('export') === 'csv') {
+            $headers = ['SKU', 'Descripción', 'Lote', 'Estado de partida', 'Unidades', 'Palés', 'Picos'];
+
             return OperationalTable::streamCsv(
                 'stock-listado-filtrado.csv',
-                ['SKU', 'Descripción', 'Lote', 'Estado de partida', 'Unidades', 'Palés', 'Picos'],
+                $isClient ? [...$headers, 'Reservadas', 'Preparadas', 'Disponibles'] : $headers,
                 $this->overviewBuilder->operationalExport($user, $listFilters),
-                fn (array $row): array => [$row['sku'], $row['description'], $row['lot_label'], $row['batch_status_label'], $row['quantity_units'], $row['full_pallets'], $row['peaks_count']],
+                fn (array $row): array => [
+                    $row['sku'], $row['description'], $row['lot_label'], $row['batch_status_label'],
+                    $row['quantity_units'], $row['full_pallets'], $row['peaks_count'],
+                    ...($isClient ? [$row['reserved_units'] ?? 0, $row['prepared_units'] ?? 0, $row['available_units'] ?? 0] : []),
+                ],
             );
         }
         $overview = $this->overviewBuilder->build($user, $listFilters);
-        $isClient = $user?->hasRole(Role::CLIENTE) === true;
         $user?->loadMissing('client');
         $canFilterClients = $user?->canAccessRole(Role::ALMACEN) === true;
         $canPlanCapacity = $user?->canAccessRole(Role::ADMINISTRACION) === true;
@@ -90,6 +97,7 @@ class StockController extends Controller
                 ? Client::query()->orderBy('name')->get()
                 : collect(),
             'isClient' => $isClient,
+            'availabilityFilters' => StockOverviewBuilder::CLIENT_AVAILABILITY_FILTERS,
             'canFilterClients' => $canFilterClients,
             'canPlanCapacity' => $canPlanCapacity,
             'canAdjustStock' => $canAdjustStock,

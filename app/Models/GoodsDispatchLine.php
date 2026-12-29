@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\NormalizesLotAttribute;
+use App\Support\Stock\LotNormalizer;
 use App\Support\WmsLineType;
 use Database\Factories\GoodsDispatchLineFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,7 @@ class GoodsDispatchLine extends Model
         'item_id',
         'stock_pallet_id',
         'line_type',
+        'box_package',
         'stock_peak_index',
         'sku',
         'description',
@@ -52,6 +54,7 @@ class GoodsDispatchLine extends Model
     {
         return [
             'stock_pallet_id' => 'integer',
+            'box_package' => 'array',
             'stock_peak_index' => 'integer',
             'units_per_pallet' => 'integer',
             'units_per_peak' => 'integer',
@@ -113,7 +116,7 @@ class GoodsDispatchLine extends Model
 
     public function lineTypeLabel(): string
     {
-        return WmsLineType::label($this->lineType());
+        return $this->box_package === null ? WmsLineType::label($this->lineType()) : 'Caja';
     }
 
     public function requestedPallets(): int
@@ -244,11 +247,17 @@ class GoodsDispatchLine extends Model
     {
         $quantity = $this->requestedQuantity();
 
-        return number_format($quantity, 0, ',', '.').' '.WmsLineType::quantityLabel($this->lineType(), $quantity);
+        return $this->box_package !== null
+            ? $this->boxQuantityLabel($quantity)
+            : number_format($quantity, 0, ',', '.').' '.WmsLineType::quantityLabel($this->lineType(), $quantity);
     }
 
     public function loadedQuantityLabel(): string
     {
+        if ($this->box_package !== null) {
+            return $this->boxQuantityLabel($this->loadedUnitsTotal());
+        }
+
         if ($this->lineType() === WmsLineType::UNIT) {
             $quantity = $this->loadedQuantity();
 
@@ -270,6 +279,15 @@ class GoodsDispatchLine extends Model
         $quantity = $this->loadedQuantity();
 
         return number_format($quantity, 0, ',', '.').' '.WmsLineType::quantityLabel($this->lineType(), $quantity);
+    }
+
+    private function boxQuantityLabel(int $units): string
+    {
+        $factor = $this->box_package['units_per_box'];
+        $boxes = intdiv($units, $factor);
+
+        return number_format($boxes, 0, ',', '.').' '.($boxes === 1 ? 'caja' : 'cajas')
+            .' × '.number_format($factor, 0, ',', '.').' uds';
     }
 
     public function hasLoadingDifference(): bool
@@ -391,6 +409,10 @@ class GoodsDispatchLine extends Model
 
     public function unitsLabel(): string
     {
+        if ($this->box_package !== null) {
+            return $this->box_package['name'].' · '.number_format($this->box_package['units_per_box'], 0, ',', '.').' uds/caja';
+        }
+
         if ($this->lineType() === WmsLineType::UNIT) {
             return 'Por unidades';
         }
@@ -442,6 +464,27 @@ class GoodsDispatchLine extends Model
             'quantity' => $hasRecordedLoading ? $this->loadedQuantityLabel() : null,
             'units' => $hasRecordedLoading ? $this->loadedUnitsTotal() : 0,
         ]]);
+    }
+
+    /**
+     * @return list<array{lot: string|null, units: int}>
+     */
+    public function automaticDeliveryNoteLots(): array
+    {
+        $lots = $this->allocations->sortBy('id')
+            ->filter(fn (GoodsDispatchLineAllocation $allocation): bool => $allocation->loadedPartialUnits() > 0)
+            ->groupBy(fn (GoodsDispatchLineAllocation $allocation): string => LotNormalizer::normalize($allocation->lot))
+            ->map(fn (Collection $allocations, string|int $lot): array => [
+                'lot' => (string) $lot,
+                'units' => $allocations->sum->loadedPartialUnits(),
+            ])->values();
+
+        $unassigned = $this->loadedUnitsTotal() - $lots->sum('units');
+        if ($unassigned > 0) {
+            $lots->push(['lot' => null, 'units' => $unassigned]);
+        }
+
+        return $lots->all();
     }
 
     public function deliveryNoteDescription(int $limit = 90): string
