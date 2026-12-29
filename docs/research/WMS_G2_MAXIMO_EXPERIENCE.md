@@ -20,3 +20,9 @@ La suite MySQL del corte anterior se está repitiendo por separado. G2 permanece
 ## Primera actuación y continuidad
 
 DEC-001 verifica Servidor_MONGE, cambios ajenos, ramas, corte GitHub y Forge. DEC-002 publica los puntos seguros en la rama de desarrollo y actualiza este expediente. Implementa la portada y los contratos de conexión acordados. Integra progreso, Academy y contenidos después de comprobar sus SHAs y pruebas. Bajo datos ficticios comprueba aislamiento, participación voluntaria, ejercicios de simulación, pérdida del lector y preservación de pedidos. Sigue la secuencia GitHub, Forge y lectura de producción.
+
+## Control 16:14 Madrid
+
+Portada personalizada, accesos operativos, perfil de Experience, preferencias, progreso, logros, valoración y administración en la rama de integración. Los contadores son diarios y agregados. El seguimiento del envío de pedidos mide el tiempo del servidor. La valoración voluntaria conserva el total y el número de votos. Logotipo corporativo reutilizado del recurso existente. JavaScript 65 pruebas aprobadas; falta ejecutar el foco funcional unido a Academy, puntos y contenidos.
+
+La suite MySQL del corte anterior `adaa76a9` terminó con 1.514 casos, 1.513 aprobados, 16.811 aserciones y una omisión prevista por esquema. MySQL privado quedó detenido. Los componentes deberán cruzarse antes de ejecutar el foco de G2. El recinto permanente conserva sus tres documentos QA y sus capturas locales. La comprobación de G2 incorpora un segundo titular estrictamente ficticio dentro del recinto.

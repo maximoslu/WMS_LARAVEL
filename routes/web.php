@@ -101,10 +101,12 @@ use App\Http\Controllers\WarehouseController;
 use App\Http\Controllers\WarehouseDesignerController;
 use App\Http\Controllers\WarehouseVisualController;
 use App\Http\Middleware\EnsureBuyerPortalAvailable;
+use App\Http\Middleware\EnsureClientExperienceAccess;
 use App\Http\Middleware\EnsureClientPortalAccess;
 use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Http\Middleware\EnsureDecaDriverAccess;
 use App\Http\Middleware\IntegrationLabEnabled;
+use App\Http\Middleware\RecordClientExperienceOperation;
 use App\Http\Middleware\TrackUserActivity;
 use App\Http\Middleware\TrainingLabEnabled;
 use App\Models\Role;
@@ -415,6 +417,13 @@ Route::middleware('auth')->group(function (): void {
     })->middleware('minimum.role:'.Role::ADMINISTRACION)->name('lab.joint');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    require __DIR__.'/client-experience-admin.php';
+    if (is_file(__DIR__.'/client-experience-content.php')) {
+        require __DIR__.'/client-experience-content.php';
+    }
+    if (is_file(__DIR__.'/client-experience-academy-admin.php')) {
+        require __DIR__.'/client-experience-academy-admin.php';
+    }
 
     Route::prefix('academia')->name('academy.')->middleware('minimum.role:'.Role::ALMACEN)->group(function (): void {
         Route::get('/', [AcademyController::class, 'index'])->name('index');
@@ -423,6 +432,12 @@ Route::middleware('auth')->group(function (): void {
     });
 
     Route::middleware(EnsureClientPortalAccess::class)->prefix('mi-portal')->name('client-portal.')->group(function (): void {
+        Route::middleware(EnsureClientExperienceAccess::class)->group(function (): void {
+            require __DIR__.'/client-experience.php';
+            if (is_file(__DIR__.'/client-experience-academy.php')) {
+                require __DIR__.'/client-experience-academy.php';
+            }
+        });
         if (class_exists(ClientIntegrationCatalog::class) && method_exists(ClientIntegrationCatalog::class, 'orderSync')) {
             Route::middleware([IntegrationLabEnabled::class, 'can:client-portal.integrations'])
                 ->prefix('integraciones')->name('integrations.')->group(function (): void {
@@ -468,7 +483,8 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/pedidos/excel', [ClientPortalOrderImportController::class, 'index'])->name('orders.index');
             Route::get('/pedidos/excel/plantilla', [ClientPortalOrderImportController::class, 'template'])->name('orders.template');
             Route::post('/pedidos/excel/previsualizar', [ClientPortalOrderImportController::class, 'preview'])->middleware('throttle:10,1')->name('orders.preview');
-            Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])->name('orders.confirm');
+            Route::post('/pedidos/excel/confirmar', [ClientPortalOrderImportController::class, 'confirm'])
+                ->middleware(RecordClientExperienceOperation::class)->name('orders.confirm');
             Route::resource('destinatarios', ClientPortalRecipientController::class)
                 ->parameters(['destinatarios' => 'recipient'])->names('recipients')->except(['create', 'show']);
         });
@@ -748,13 +764,13 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('merchandise-requests.items.search');
     Route::post('/solicitudes-mercancia', [MerchandiseRequestController::class, 'store'])
-        ->middleware('minimum.role:'.Role::CLIENTE)
+        ->middleware(['minimum.role:'.Role::CLIENTE, RecordClientExperienceOperation::class])
         ->name('merchandise-requests.store');
     Route::get('/solicitudes-mercancia/{merchandiseRequest}/editar-borrador', [MerchandiseRequestController::class, 'editDraft'])
         ->middleware('minimum.role:'.Role::CLIENTE)
         ->name('merchandise-requests.draft.edit');
     Route::patch('/solicitudes-mercancia/{merchandiseRequest}/borrador', [MerchandiseRequestController::class, 'updateDraft'])
-        ->middleware('minimum.role:'.Role::CLIENTE)
+        ->middleware(['minimum.role:'.Role::CLIENTE, RecordClientExperienceOperation::class])
         ->name('merchandise-requests.draft.update');
     Route::post('/solicitudes-mercancia/{merchandiseRequest}/lineas', [MerchandiseRequestController::class, 'storeLine'])
         ->middleware('minimum.role:'.Role::ALMACEN)

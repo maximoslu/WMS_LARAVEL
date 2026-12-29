@@ -154,3 +154,103 @@ body.brand-body.app-shell-body.u01-shell .portal-hero .portal-button:focus-visib
 .portal-form label.portal-choice { display: flex; align-items: center; gap: .55rem; }
 .portal-qr svg { display: block; max-width: 100%; }
 .portal-panel h2 { overflow-wrap: anywhere; }
+
+.experience-welcome { background: #f7fbfd; }
+#experience-welcome-title { scroll-margin-block-start: 10rem; }
+.portal-hero .portal-hero-experience {
+    display: inline-block;
+    margin-top: .5rem;
+    color: #d3f0ff;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+.portal-hero .portal-hero-experience:focus-visible { outline-color: #fff; }
+.experience-welcome-grid, .experience-achievements {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: .75rem;
+}
+.experience-achievements { list-style: none; margin: 0; padding: 0; }
+.experience-tile {
+    display: grid;
+    align-content: start;
+    gap: .55rem;
+    min-width: 0;
+    padding: .95rem;
+    border: 1px solid var(--portal-border);
+    border-radius: .8rem;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+.experience-tile h3, .experience-level-heading h3 { margin: 0; font-size: 1rem; font-weight: 800; }
+.experience-tile p, .experience-level-heading p { margin: 0; }
+.experience-tile a, .experience-text-button { color: var(--portal-accent); font-weight: 800; }
+.experience-text-button { min-height: 34px; padding: .2rem .35rem; }
+.experience-tile a:hover, .experience-text-button:hover { text-decoration: underline; }
+.experience-muted { color: var(--portal-muted); font-size: .88rem; }
+.experience-level-heading, .experience-reflection-head {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+.experience-reflection-head { justify-content: space-between; }
+.experience-medal {
+    display: inline-grid;
+    place-items: center;
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: none;
+    color: #234465;
+    background: #eaf3fb;
+    border: 1px solid currentColor;
+    border-radius: 34%;
+    box-shadow: inset 0 0 0 3px #ffffff90;
+}
+.experience-medal svg { width: 1.35rem; height: 1.35rem; }
+.experience-medal--bronze { color: #6f4327; background: #f2e3d4; }
+.experience-medal--silver { color: #3e5264; background: #e5ecf2; }
+.experience-medal--gold { color: #6f500d; background: #faedc8; }
+.experience-medal--platinum { color: #31555d; background: #dceff0; }
+.experience-medal--diamond { color: #285276; background: #e2effd; }
+.experience-medal--ambassador { color: #155644; background: #ddf1e7; }
+.client-portal progress {
+    display: block;
+    width: 100%;
+    height: .7rem;
+    margin-block: .4rem;
+    accent-color: #086477;
+}
+.experience-recent { margin-top: .2rem; font-weight: 800; font-size: .8rem; }
+.experience-recent-list { margin: 0; padding-inline-start: 1.2rem; font-size: .86rem; }
+.experience-reflection { background: #eff8f7; border-color: #ccdfdf; }
+.experience-reflection figure, .experience-reflection blockquote { margin: 0; }
+.experience-reflection blockquote { font-size: 1rem; line-height: 1.5; }
+.experience-reflection figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem .6rem;
+    margin-top: .7rem;
+    font-weight: 700;
+    font-size: .8rem;
+}
+.experience-achievement--earned { border-color: #9dc8b9; background: #f5fcf8; }
+.experience-achievement-status { color: #3d586f; font-size: .8rem; }
+.experience-achievement--earned .experience-achievement-status, .experience-score { color: #195f50; font-weight: 800; }
+.experience-achievement--celebrated .experience-medal { animation: experience-recognition .55s ease-out; }
+@keyframes experience-recognition {
+    from { box-shadow: inset 0 0 0 3px #ffffff90, 0 0 0 5px #69ac9a7a; }
+    to { box-shadow: inset 0 0 0 3px #ffffff90, 0 0 0 0 #69ac9a00; }
+}
+.experience-tile time { font-size: .84rem; }
+.experience-statistics dd { margin: 0; font-size: 1.3rem; font-weight: 800; }
+.portal-form summary { cursor: pointer; margin-block: .35rem; font-weight: 800; }
+.portal-form fieldset { margin: .25rem 0; }
+.portal-form legend { font-weight: 800; }
+.portal-experience-footer { margin-bottom: .65rem; gap: .5rem 1rem; }
+.portal-experience-footer img { max-width: 100%; height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+    .experience-welcome *, .experience-achievements * { animation: none; transition: none; }
+}

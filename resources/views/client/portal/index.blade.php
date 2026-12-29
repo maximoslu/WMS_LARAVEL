@@ -19,13 +19,19 @@
         @else
             <section class="portal-hero" aria-labelledby="portal-title">
                 <div>
-                    <p class="portal-eyebrow">Portal del cliente</p>
-                    <h1 id="portal-title">{{ $portal['client']->name }}</h1>
-                    <p>Consulta tu stock y sigue tus pedidos y entradas.</p>
+                    <p class="portal-eyebrow">{{ $portal['client']->name }}</p>
+                    <h1 id="portal-title">Hola, {{ auth()->user()->name }}</h1>
+                    <p>Consulta tus existencias y sigue tus pedidos y entradas.</p>
+                    @if (filled($experience ?? []))
+                        <a class="portal-hero-experience" href="#experience-welcome-title">Formación y experiencia <span aria-hidden="true">↓</span></a>
+                    @endif
                 </div>
                 <div class="portal-hero-actions">
                     <a class="portal-button portal-button--light" href="{{ route('merchandise-requests.create') }}">
                         <x-module-icon name="orders" /> Nuevo pedido
+                    </a>
+                    <a class="portal-button portal-button--outline" href="{{ route('stock.index') }}">
+                        <x-module-icon name="stock" /> Mis existencias
                     </a>
                     @if ($portal['selfService'])
                         <a class="portal-button portal-button--outline" href="{{ route('client-portal.inbound.index') }}">
@@ -201,6 +207,8 @@
             @endif
 
             @include('client.portal.extension-links', ['extensions' => $portal['extensions']])
+
+            @include('client.experience.welcome')
 
             <details class="portal-panel portal-today">
                 <summary>Indicadores operativos de Hoy</summary>

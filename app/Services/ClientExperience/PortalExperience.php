@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Services\ClientExperience;
+
+use App\Models\Role;
+use App\Models\User;
+use Throwable;
+
+final class PortalExperience
+{
+    public function availableFor(?User $user): bool
+    {
+        return (bool) ($user?->active && $user->hasRole(Role::CLIENTE)
+            && $user->portal_permissions === null && $user->client?->active);
+    }
+
+    public function forUser(User $user, bool $includeHistory = false): array
+    {
+        if (! $this->availableFor($user)) {
+            return [];
+        }
+
+        $clientId = (int) $user->client_id;
+        $preferences = $this->optional(fn () => app(ExperienceProgress::class)->preferences($user, $clientId));
+
+        return [
+            'preferences' => $preferences,
+            'progress' => (($preferences['show_progress'] ?? false) || $includeHistory)
+                ? $this->optional(fn () => app(ExperienceProgress::class)->summary($user, $clientId))
+                : [],
+            'academy' => $this->optional(fn () => app(ClientAcademyProgress::class)->summary($user, $clientId)),
+            'content' => $this->corporate(),
+        ];
+    }
+
+    public function corporate(): array
+    {
+        $attributes = request()->attributes;
+        if (! $attributes->has(self::class)) {
+            $attributes->set(self::class, $this->optional(fn () => CorporateContent::today()));
+        }
+
+        return $attributes->get(self::class);
+    }
+
+    private function optional(callable $read): array
+    {
+        try {
+            return $read();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return [];
+        }
+    }
+}

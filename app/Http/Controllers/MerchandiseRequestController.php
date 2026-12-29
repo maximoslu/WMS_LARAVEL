@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\RecordClientExperienceOperation;
 use App\Http\Requests\AddMerchandiseRequestLineRequest;
 use App\Http\Requests\StoreMerchandiseRequestRequest;
 use App\Http\Requests\UpdateMerchandiseRequestLinesRequest;
@@ -16,6 +17,7 @@ use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
+use App\Services\ClientExperience\ExperienceStatistics;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
@@ -292,6 +294,7 @@ class MerchandiseRequestController extends Controller
 
         if (! $isDraft) {
             $notificationService->notifySubmitted($merchandiseRequest);
+            request()->attributes->set(RecordClientExperienceOperation::RESULT, ExperienceStatistics::ORDER_SUBMITTED);
         }
 
         $response = redirect()
@@ -425,6 +428,7 @@ class MerchandiseRequestController extends Controller
 
         if ($submittedNow) {
             $notificationService->notifySubmitted($updatedRequest);
+            request()->attributes->set(RecordClientExperienceOperation::RESULT, ExperienceStatistics::ORDER_SUBMITTED);
         }
 
         $response = redirect()

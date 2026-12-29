@@ -4,6 +4,9 @@
 @section('topbar_title', 'Hoy')
 
 @section('content')
+    @if (\App\Http\Controllers\ClientExperienceAdminController::canManage(auth()->user()) || Gate::allows('manage', \App\Models\ClientExperiencePublication::class))
+        <p><a class="button-secondary" href="{{ route('client-experience.admin.index') }}">Gestionar MAXIMO Experience</a></p>
+    @endif
     @php
         $dashboardModules = collect($navigationSections)
             ->flatMap(fn (array $section) => $section['children'])

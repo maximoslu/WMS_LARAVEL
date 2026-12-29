@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\RecordClientExperienceOperation;
+use App\Services\ClientExperience\ExperienceStatistics;
 use App\Services\ClientPortal\OrderWorkbook;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -62,6 +64,9 @@ final class ClientPortalOrderImportController extends Controller
 
         $result = $workbook->confirm($actor, $saved['rows']);
         $request->session()->forget('portal_order_preview');
+        if ($result['created'] !== []) {
+            $request->attributes->set(RecordClientExperienceOperation::RESULT, ExperienceStatistics::IMPORT_CONFIRMED);
+        }
 
         return view('client.portal.order-import', $result);
     }

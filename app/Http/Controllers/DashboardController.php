@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Role;
+use App\Services\ClientExperience\PortalExperience;
 use App\Services\GoogleCalendarService;
 use App\Support\Bookings\GoogleCalendarEventDeduplicator;
 use App\Support\ClientPortalDashboard;
@@ -88,8 +89,13 @@ class DashboardController extends Controller
             'showGoogleCalendarLayer' => $showGoogleCalendarLayer,
         ];
 
-        return $isClient
-            ? view('client.portal.index', $data + ['portal' => $clientPortal->forUser($user, $today)])
-            : view('dashboard.index', $data);
+        if (! $isClient) {
+            return view('dashboard.index', $data);
+        }
+
+        return view('client.portal.index', $data + [
+            'portal' => $clientPortal->forUser($user, $today),
+            'experience' => app(PortalExperience::class)->forUser($user),
+        ]);
     }
 }
