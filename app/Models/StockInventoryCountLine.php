@@ -38,6 +38,11 @@ class StockInventoryCountLine extends Model
         return $this->hasMany(StockInventoryReading::class)->orderBy('id');
     }
 
+    public function capturesSerials(): bool
+    {
+        return isset($this->identity['expected_serials']);
+    }
+
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');

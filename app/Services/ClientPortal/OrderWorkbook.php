@@ -4,6 +4,7 @@ namespace App\Services\ClientPortal;
 
 use App\Models\Client;
 use App\Models\Item;
+use App\Models\ItemCode;
 use App\Models\MerchandiseRequest;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
@@ -92,12 +93,23 @@ final class OrderWorkbook
         return $rows;
     }
 
-    public function inspect(int $clientId, array $rows): array
+    public function inspect(int $clientId, array $rows, bool $matchAlternateCodes = false): array
     {
         $skuKeys = collect($rows)->pluck('sku')->map(fn ($sku) => mb_strtoupper($sku))->unique();
         $items = Item::query()->where('client_id', $clientId)->where('active', true)
             ->whereIn(DB::raw('UPPER(sku)'), $skuKeys)->get(['id', 'sku'])
             ->groupBy(fn (Item $item) => mb_strtoupper($item->sku));
+        $alternateItems = collect();
+        if ($matchAlternateCodes) {
+            $codes = ItemCode::query()->where('client_id', $clientId)->whereIn('value_key', $skuKeys)
+                ->get(['item_id', 'value_key']);
+            $itemsById = Item::query()->where('client_id', $clientId)->where('active', true)
+                ->whereKey($codes->pluck('item_id'))->get(['id', 'sku'])->keyBy('id');
+            $alternateItems = $codes->groupBy('value_key')->map(
+                fn ($matches) => $matches->pluck('item_id')->unique()->map(fn ($id) => $itemsById->get($id))->filter(),
+            );
+        }
+
         $references = collect($rows)->pluck('reference')->unique();
         $existing = MerchandiseRequest::query()->where('client_id', $clientId)
             ->whereIn('portal_reference', $references)->pluck('portal_reference')->flip();
@@ -108,13 +120,14 @@ final class OrderWorkbook
         foreach ($rows as $number => $row) {
             ['reference' => $reference, 'sku' => $sku, 'type' => $type, 'quantity' => $quantity] = $row;
             $skuKey = mb_strtoupper($sku);
-            $matches = $items->get($skuKey, collect());
+            $matches = $items->get($skuKey, $alternateItems->get($skuKey, collect()));
             $typeCode = match ($type) {
                 'pale', 'palé' => WmsLineType::PALLET,
                 'unidad' => WmsLineType::UNIT,
                 default => null,
             };
-            $identity = $reference.'|'.$skuKey.'|'.$typeCode;
+            $itemKey = $matchAlternateCodes && $matches->count() === 1 ? 'id:'.$matches->first()->id : 'sku:'.$skuKey;
+            $identity = $reference.'|'.$itemKey.'|'.$typeCode;
             $problem = array_filter([
                 $row['formatError'],
                 ! preg_match('/\A[A-Z0-9][A-Z0-9._-]{0,63}\z/', $reference) ? 'Introduce un código de pedido de hasta 64 caracteres (letras, números, punto, guion o guion bajo).' : null,
@@ -182,7 +195,7 @@ final class OrderWorkbook
         }, 3);
     }
 
-    private function checkArchive(string $path): void
+    public function checkArchive(string $path): void
     {
         $zip = new ZipArchive;
         if ($zip->open($path) !== true) {

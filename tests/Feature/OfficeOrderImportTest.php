@@ -1,0 +1,227 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\MerchandiseManagementMode;
+use App\Models\AuditLog;
+use App\Models\Client;
+use App\Models\Item;
+use App\Models\MerchandiseRequest;
+use App\Models\Role;
+use App\Models\StockPallet;
+use App\Models\User;
+use App\Services\MerchandiseRequests\OfficeOrderImport;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
+use Tests\TestCase;
+
+final class OfficeOrderImportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->seed(RoleSeeder::class);
+    }
+
+    public function test_csv_preview_correction_confirmation_and_transactional_replay(): void
+    {
+        Mail::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $item = $this->item($client);
+        $item->codes()->create(['client_id' => $client->id, 'value' => 'EXTERNO-A', 'kind' => 'reference']);
+        $client->deliveryRecipients()->create(['name' => 'Tienda A', 'address' => 'Calle ficticia 1']);
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+        $csv = "\xEF\xBB\xBFCantidad;SKU;Pedido;Fecha solicitada;Tipo;Destinatario\n"
+            ."3;EXTERNO-A;D1-UNO;2027-01-05;unidad;Tienda A\n-1;NO-EXISTE;D1-DOS;;unidad;\n";
+        $this->upload($client, UploadedFile::fake()->createWithContent('pedidos.csv', $csv))
+            ->assertRedirect($this->route('index'));
+        $this->assertDatabaseCount('merchandise_requests', 0);
+        $view = $this->get($this->route('index'))->assertOk()
+            ->assertSee('1 con advertencias')->assertSee('1 incorrectas')->assertSee('SKU no disponible');
+        $state = $view->viewData('state');
+        $this->get($this->route('report', $state['token']))->assertDownload('incidencias-importacion-pedidos.csv');
+        $this->post($this->route('confirm'), ['token' => $state['token']])->assertSessionHasErrors('confirm');
+        $this->assertDatabaseCount('merchandise_requests', 0);
+
+        $this->patch($this->route('correct', 3), [
+            'token' => $state['token'],
+            'values' => ['reference' => 'd1-dos', 'sku' => $item->sku, 'type' => 'unidad', 'quantity' => '2', 'recipient' => '', 'date' => ''],
+        ])->assertRedirect($this->route('index').'#fila-3');
+        $this->post($this->route('confirm'), ['token' => $state['token']])->assertConflict();
+        $ready = $this->get($this->route('index'))->assertOk()->assertSee('Crear 2 borradores')->viewData('state');
+        $this->post($this->route('confirm'), ['token' => $ready['token']])->assertRedirect($this->route('index'));
+        $this->get($this->route('index'))->assertOk()->assertSee('Borradores creados')->assertSee('D1-UNO');
+        $this->post($this->route('confirm'), ['token' => $ready['token']])->assertRedirect($this->route('index'));
+
+        // Model a retry when the transaction committed and the session write was interrupted.
+        $this->withSession(['office_order_import' => $ready])
+            ->post($this->route('confirm'), ['token' => $ready['token']])->assertRedirect($this->route('index'));
+        $this->assertDatabaseCount('merchandise_requests', 2);
+        $this->assertDatabaseCount('merchandise_request_lines', 2);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseHas('stock_pallets', ['item_id' => $item->id, 'quantity_units' => 20]);
+        $this->assertSame(2, AuditLog::query()->where('correlation_id', $ready['batch'])->count());
+        $first = MerchandiseRequest::query()->where('portal_reference', 'D1-UNO')->sole();
+        $this->assertSame(MerchandiseRequest::STATUS_DRAFT, $first->status);
+        $this->assertSame(3, $first->lines()->sole()->requested_units);
+        $this->assertSame("Tienda A\nCalle ficticia 1", $first->delivery_address_text);
+        $this->assertSame('Fecha solicitada por el cliente: 2027-01-05', $first->notes);
+        Mail::assertNothingSent();
+
+        $this->upload($client, UploadedFile::fake()->createWithContent('repetido.csv', $csv));
+        $this->get($this->route('index'))->assertOk()->assertSee('Ya existe una importación para este código de pedido.');
+    }
+
+    public function test_failure_on_second_order_rolls_back_orders_lines_and_audit_before_retry(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $item = $this->item($client);
+        $actor = $this->user(Role::ADMINISTRACION);
+        $rows = [
+            2 => ['reference' => 'D1-ROLLBACK-A', 'sku' => $item->sku, 'type' => 'UNIDAD', 'quantity' => '3', 'recipient' => '', 'date' => ''],
+            3 => ['reference' => 'D1-ROLLBACK-B', 'sku' => $item->sku, 'type' => 'UNIDAD', 'quantity' => '2', 'recipient' => '', 'date' => ''],
+        ];
+        $batch = (string) Str::uuid();
+        $import = app(OfficeOrderImport::class);
+        $failSecond = true;
+        MerchandiseRequest::creating(function (MerchandiseRequest $order) use (&$failSecond): void {
+            if ($failSecond && $order->portal_reference === 'D1-ROLLBACK-B') {
+                throw new \RuntimeException('Fallo sintético antes del segundo pedido.');
+            }
+        });
+
+        try {
+            $import->confirm($client, $actor, $rows, $batch);
+            $this->fail('Se esperaba el fallo en el segundo pedido.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Fallo sintético antes del segundo pedido.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('merchandise_requests', 0);
+        $this->assertDatabaseCount('merchandise_request_lines', 0);
+        $this->assertSame(0, AuditLog::query()->where('correlation_id', $batch)->count());
+
+        $failSecond = false;
+        $first = $import->confirm($client, $actor, $rows, $batch);
+        $second = $import->confirm($client, $actor, $rows, $batch);
+        $this->assertCount(2, $first['created']);
+        $this->assertSame($first, $second);
+        $this->assertDatabaseCount('merchandise_requests', 2);
+        $this->assertDatabaseCount('merchandise_request_lines', 2);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame(2, AuditLog::query()->where('correlation_id', $batch)->count());
+    }
+
+    public function test_office_scope_hides_foreign_references_and_restricts_routes(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $other = Client::factory()->create(['active' => true]);
+        $foreignItem = $this->item($other);
+        $other->deliveryRecipients()->create(['name' => 'Destino ajeno', 'address' => 'Dirección ajena']);
+        $csv = "Pedido,SKU,Tipo,Cantidad,Destinatario\nD1-A,{$foreignItem->sku},UNIDAD,2,Destino ajeno\n";
+
+        $this->get($this->route('index'))->assertRedirect(route('login'));
+        foreach ([Role::CLIENTE, Role::ALMACEN] as $role) {
+            $this->actingAs($this->user($role, $client));
+            $this->get($this->route('index'))->assertForbidden();
+            $this->get($this->route('template', 'xlsx'))->assertForbidden();
+            $this->upload($client, UploadedFile::fake()->createWithContent('pedidos.csv', $csv))->assertForbidden();
+        }
+
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+        $this->upload($client, UploadedFile::fake()->createWithContent('pedidos.csv', $csv))->assertRedirect($this->route('index'));
+        $view = $this->get($this->route('index'))->assertOk()->assertSee('SKU no disponible')
+            ->assertSee('destinatario único de este cliente')->assertDontSee('Dirección ajena');
+        $state = $view->viewData('state');
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+        $this->get($this->route('index'))->assertOk()->assertDontSee('D1-A');
+        $this->post($this->route('confirm'), ['token' => $state['token']])->assertConflict();
+        $this->get($this->route('report', $state['token']))->assertConflict();
+        $this->assertDatabaseCount('merchandise_requests', 0);
+    }
+
+    public function test_xlsx_formulas_and_duplicate_alias_lines_are_detected(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $item = $this->item($client);
+        $item->codes()->create(['client_id' => $client->id, 'value' => 'D1-ALIAS', 'kind' => 'reference']);
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+        $this->get($this->route('template', 'csv'))->assertDownload('plantilla-pedidos-maximo.csv');
+        $this->get($this->route('template', 'xlsx'))->assertDownload('plantilla-pedidos-maximo.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'pedidos_xlsx_');
+        $writer = new Writer;
+        $writer->openToFile($path);
+        $writer->getCurrentSheet()->setName('Pedidos');
+        $writer->addRow(Row::fromValues(['PEDIDO', 'SKU', 'TIPO', 'CANTIDAD']));
+        $writer->addRow(Row::fromValues(['D1-UNO', $item->sku, 'unidad', 2]));
+        $writer->addRow(Row::fromValues(['D1-UNO', 'D1-ALIAS', 'unidad', 1]));
+        $row = Row::fromValues(['D1-DOS', $item->sku, 'unidad', 3]);
+        $row->setCellAtIndex(new FormulaCell('SUM(1,2)', null, 3), 3);
+        $writer->addRow($row);
+        $writer->close();
+        try {
+            $this->upload($client, new UploadedFile($path, 'pedidos.xlsx', null, null, true))
+                ->assertRedirect($this->route('index'));
+            $view = $this->get($this->route('index'))->assertOk()->assertSee('Fila duplicada')
+                ->assertSee('Sustituye la fórmula');
+            $this->assertArrayHasKey(3, $view->viewData('preview')['errors']);
+            $this->assertArrayHasKey(4, $view->viewData('preview')['errors']);
+        } finally {
+            unlink($path);
+        }
+
+        $this->assertDatabaseCount('merchandise_requests', 0);
+    }
+
+    public function test_csv_rejects_malformed_headers_and_row_overflow(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $this->actingAs($this->user(Role::ADMINISTRACION));
+
+        $this->upload($client, UploadedFile::fake()->createWithContent('sin-tipo.csv', "Pedido;SKU;Cantidad\nD1;A;1\n"))
+            ->assertSessionHasErrors('workbook');
+        $this->upload($client, UploadedFile::fake()->createWithContent(
+            'mas-de-500.csv', "Pedido;SKU;Tipo;Cantidad\n".str_repeat("D1;A;unidad;1\n", 501),
+        ))->assertSessionHasErrors('workbook');
+        $this->assertDatabaseCount('merchandise_requests', 0);
+    }
+
+    private function route(string $action, mixed $parameters = []): string
+    {
+        return route("merchandise-requests.import.$action", $parameters);
+    }
+
+    private function upload(Client $client, UploadedFile $file)
+    {
+        return $this->from($this->route('index'))->post($this->route('preview'), [
+            'client_id' => $client->id,
+            'workbook' => $file,
+        ]);
+    }
+
+    private function user(string $role, ?Client $client = null): User
+    {
+        return User::factory()->withRole(Role::query()->where('slug', $role)->sole())
+            ->create(['active' => true, 'client_id' => $client?->id]);
+    }
+
+    private function item(Client $client): Item
+    {
+        $item = Item::factory()->for($client)->create(['merchandise_management_mode' => MerchandiseManagementMode::Units]);
+        StockPallet::factory()->for($client)->for($item)->create(['quantity_units' => 20, 'units_per_pallet' => 0, 'full_pallets' => 0]);
+
+        return $item;
+    }
+}
