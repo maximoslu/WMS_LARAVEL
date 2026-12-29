@@ -101,7 +101,7 @@
                 </label>
 
                 <label class="auth-field wms-filter-search">
-                    <span>Pedido, SKU o descripción</span>
+                    <span>{{ $isClient ? 'Pedido, referencia de entrega, SKU o descripción' : 'Pedido, SKU o descripción' }}</span>
                     <input
                         type="text"
                         name="search"
@@ -175,6 +175,9 @@
                                     <td>
                                         <div class="wms-request-code">
                                             <strong>{{ $merchandiseRequest->referenceCode() }}</strong>
+                                            @if ($isClient && filled($merchandiseRequest->delivery_reference))
+                                                <span>{{ $merchandiseRequest->delivery_reference }}</span>
+                                            @endif
                                             @if ($merchandiseRequest->service_level === \App\Enums\MerchandiseRequestServiceLevel::SAME_DAY)
                                                 <span class="wms-order-urgent">Para hoy · Premium</span>
                                             @endif
@@ -226,6 +229,9 @@
                                         @endif
                                         @if ($progress['sent_shipments'] > 0)
                                             <small>{{ $progress['delivered_shipments'] }} de {{ $progress['sent_shipments'] }} viajes entregados</small>
+                                            @if ($isClient)
+                                                <a class="portal-row-action" href="{{ route('merchandise-requests.show', $merchandiseRequest) }}#order-shipments-title" aria-label="Viajes y albaranes de {{ $merchandiseRequest->referenceCode() }}">Viajes y albaranes</a>
+                                            @endif
                                         @endif
                                     </td>
                                     <td>

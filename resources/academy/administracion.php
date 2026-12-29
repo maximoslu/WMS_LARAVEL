@@ -64,6 +64,7 @@ return [
             'Busca cada artículo, selecciónalo, indica la cantidad en la unidad que muestra el formulario y añade la línea.',
             'Revisa el listado de líneas, el nivel de servicio y la dirección de entrega. Usa Guardar borrador si aún faltan datos.',
             'Pulsa Enviar pedido cuando esté completo. Abre su ficha desde Pedidos y compara las líneas con la solicitud original.',
+            'Como titular, busca el pedido por referencia de entrega y abre Viajes y albaranes. Usa CSV filtrado para conciliar lo expedido, lo pendiente y las unidades sin servir al cierre.',
         ],
         'result' => 'El pedido tiene su referencia y aparece en Pedidos con las cantidades solicitadas y su estado operativo.',
         'errors' => ['Si una referencia no se ofrece, revisa el cliente seleccionado y el estado del artículo.', 'Si se interrumpe la respuesta después de enviar, busca el pedido existente antes de volver a enviarlo.'],
