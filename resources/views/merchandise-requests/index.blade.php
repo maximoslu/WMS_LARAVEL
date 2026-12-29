@@ -67,6 +67,10 @@
             </div>
         </section>
 
+        @if ($errors->any())
+            <div class="alert alert-error" role="alert">{{ $errors->first() }}</div>
+        @endif
+
         @if (session('status'))
             <div class="alert alert-success">{{ session('status') }}</div>
         @endif
@@ -150,6 +154,19 @@
                     </div>
                 </div>
 
+                @if ($canSelectOrders)
+                    <form id="order-csv-selection" class="order-selection-form" method="POST"
+                          action="{{ route('merchandise-requests.selection.preview') }}"
+                          data-order-selection="{{ auth()->id() }}:{{ $filters['client_id'] }}"
+                          data-selection-limit="{{ \App\Support\MerchandiseRequestCsv::MAX_SELECTED }}">
+                        @csrf
+                        <input type="hidden" name="client_id" value="{{ $filters['client_id'] }}">
+                        <span data-selection-count aria-live="polite" hidden></span>
+                        <button class="button-secondary compact-button" type="submit">Revisar selección CSV</button>
+                        <button class="button-secondary compact-button" type="button" data-selection-clear hidden>Limpiar selección</button>
+                    </form>
+                @endif
+
                 <div class="wms-table-wrap ops-table-scroll" data-pin-first-column="true">
                     <table id="operational-orders" class="wms-data-table wms-request-table" aria-label="Listado de pedidos">
                         <thead>
@@ -178,6 +195,11 @@
                                 @endphp
                                 <tr>
                                     <td>
+                                        @if ($canSelectOrders)
+                                            <input type="checkbox" class="order-selection-checkbox" name="order_ids[]"
+                                                   form="order-csv-selection" value="{{ $merchandiseRequest->id }}"
+                                                   aria-label="Seleccionar {{ $merchandiseRequest->referenceCode() }}">
+                                        @endif
                                         <div class="wms-request-code">
                                             <strong>{{ $merchandiseRequest->referenceCode() }}</strong>
                                             @if ($isClient && filled($merchandiseRequest->delivery_reference))

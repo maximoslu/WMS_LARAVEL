@@ -6,6 +6,7 @@ import './deca';
 import './dispatch-deca';
 import './global-search';
 import './operational-tables';
+import './order-selection';
 import './inbound-notices';
 import './location-recommendations';
 

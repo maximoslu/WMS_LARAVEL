@@ -17814,3 +17814,26 @@ body.brand-body.app-shell-body .wms-order-spacing :is(.order-operation-record, .
         --detail-gap: .75rem;
     }
 }
+
+.order-selection-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .65rem;
+}
+
+.order-selection-form [hidden] {
+    display: none !important;
+}
+
+.order-selection-checkbox {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-inline-end: .4rem;
+    vertical-align: middle;
+}
+
+body.brand-body.app-shell-body .wms-data-table.order-selection-review-table {
+    min-width: 0;
+}
