@@ -1,6 +1,7 @@
 @php
     use App\Services\ClientExperience\ExperienceStatistics;
     $orders = $statistics['counters']->get(ExperienceStatistics::ORDER_SUBMITTED);
+    $formTiming = $statistics['counters']->get(ExperienceStatistics::ORDER_FORM_DURATION);
     $survey = $statistics['counters']->get(ExperienceStatistics::SATISFACTION);
     $metrics = [
         'Titulares que accedieron' => $statistics['adoption']->accounts,
@@ -27,6 +28,11 @@
         <div class="experience-tile">
             <dt>Tiempo medio del servidor al enviar un pedido</dt>
             <dd>{{ $orders?->samples ? number_format($orders->total / $orders->samples, 0, ',', '.').' ms' : 'Sin muestra' }}</dd>
+        </div>
+        <div class="experience-tile">
+            <dt>Tiempo medio entre abrir y enviar el formulario</dt>
+            <dd>{{ $formTiming?->samples ? gmdate('i:s', (int) round($formTiming->total / $formTiming->samples / 1000)) : 'Sin muestra' }}</dd>
+            @if ($formTiming?->samples)<p class="experience-muted">Minutos y segundos · {{ $formTiming->samples }} formularios completados en hasta 30 minutos</p>@endif
         </div>
         <div class="experience-tile">
             <dt>Facilidad percibida</dt>

@@ -75,6 +75,10 @@
             data-allow-required-units="{{ $allowRequiredUnits ? '1' : '0' }}"
         >
             @csrf
+            @php($experienceForm = rescue(fn () => app(\App\Services\ClientExperience\ExperienceOrderTiming::class)->start(request(), $draft ?? null), report: false))
+            @if ($experienceForm)
+                <input type="hidden" name="{{ \App\Services\ClientExperience\ExperienceOrderTiming::FIELD }}" value="{{ $experienceForm }}">
+            @endif
             @if (($formMethod ?? 'POST') !== 'POST')
                 @method($formMethod)
             @endif

@@ -16,6 +16,8 @@ final class ExperienceStatistics
 {
     public const ORDER_SUBMITTED = 'order_submitted';
 
+    public const ORDER_FORM_DURATION = 'order_form_duration';
+
     public const ORDER_VALIDATION = 'order_validation';
 
     public const IMPORT_CONFIRMED = 'import_confirmed';
