@@ -172,7 +172,9 @@
                             @endif
                         </td>
                         <td class="col-delivered">
-                            @if (! $line->automatic_unit_allocation && $line->allocations->isNotEmpty())
+                            @if ($line->box_package !== null)
+                                {{ $line->loadedQuantityLabel() }}
+                            @elseif (! $line->automatic_unit_allocation && $line->allocations->isNotEmpty())
                                 @foreach ($line->allocations as $allocation)
                                     <div>{{ $allocation->pickingQuantityLabel($line->lineType() === \App\Support\WmsLineType::UNIT) }}</div>
                                 @endforeach

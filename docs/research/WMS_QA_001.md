@@ -24,3 +24,9 @@ DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suit
 DEC-001. Servidor_MONGE, candidata codex/master-2027-cajas aislada en el worktree homónimo desde b504a44a, referencia de Forge 86986049. Cajas se construye en paralelo al albarán para conservar sus validaciones y diffs independientes.
 
 DEC-002. Iniciar por la salida manual. Acreditar la presentación del catálogo, guardar su conversión al crear la línea y preservar las unidades de stock en confirmación y expedición. Verificar identificación del lote, series, matrículas, reservas, parciales y rechazo de cantidades que rompan una caja. Las pruebas se ejecutan en laboratorio. El flujo de pedido se acreditará por separado.
+
+### Cajas manuales · Implementación candidata
+
+Presentación de caja elegible por lote cuando el catálogo define unidades por caja y existen cajas completas según el saldo disponible en unidades. El factor y el nombre se guardan en la línea. La confirmación acepta cajas enteras y conserva la unidad base en el libro. Cada asignación debe ser múltiplo del embalaje, el albarán muestra cajas y unidades y el movimiento guarda la presentación. El cambio de catálogo posterior no modifica el factor de la salida. Se reutilizan las validaciones de lotes, matrículas, series y reservas.
+
+Foco inicial SQLite 1 caso y 25 aserciones. MySQL 109 pruebas, 859 aserciones y migración aditiva en recinto aislado. Pendientes recorrido Chrome, comprobación del cruce con cambios QA publicados y extensión de Caja a los pedidos. El incremento manual no declara homologación física.

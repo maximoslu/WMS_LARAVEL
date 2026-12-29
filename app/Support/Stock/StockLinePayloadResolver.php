@@ -31,7 +31,7 @@ class StockLinePayloadResolver
      *     errors: array<string, string>
      * }
      */
-    public function resolve(int $clientId, iterable $submittedLines, bool $activeOnly = true, bool $requireAvailableStock = false, bool $forOrder = false): array
+    public function resolve(int $clientId, iterable $submittedLines, bool $activeOnly = true, bool $requireAvailableStock = false, bool $forOrder = false, bool $includeBoxes = false): array
     {
         $rows = collect($submittedLines)
             ->map(fn ($payload, $key) => [
@@ -127,6 +127,7 @@ class StockLinePayloadResolver
             $lineType = in_array($payload['line_type'] ?? null, WmsLineType::values(), true)
                 ? (string) $payload['line_type']
                 : WmsLineType::PALLET;
+            $boxPackage = null;
             $stockPalletId = is_numeric((string) ($payload['stock_pallet_id'] ?? null))
                 ? (int) $payload['stock_pallet_id']
                 : null;
@@ -140,6 +141,25 @@ class StockLinePayloadResolver
                 $errors["lines.$rowKey.item_id"] = 'Selecciona una referencia válida para este cliente.';
 
                 continue;
+            }
+
+            if (($payload['line_type'] ?? null) === 'box') {
+                $boxName = $payload['box_name'] ?? null;
+                $boxPackage = $includeBoxes && is_string($boxName) ? ($item->boxPresentations()[$boxName] ?? null) : null;
+                if ($boxPackage === null) {
+                    $errors["lines.$rowKey.box_name"] = 'Selecciona un embalaje de caja definido en la ficha del artículo.';
+
+                    continue;
+                }
+
+                if ($quantity > intdiv(4294967295, $boxPackage['units_per_box'])) {
+                    $errors["lines.$rowKey.quantity"] = 'El número de cajas supera el máximo de unidades por línea.';
+
+                    continue;
+                }
+
+                $quantity *= $boxPackage['units_per_box'];
+                $lineType = WmsLineType::UNIT;
             }
 
             $mode = $item->effectiveMerchandiseManagementMode();
@@ -163,7 +183,7 @@ class StockLinePayloadResolver
                 $stockPalletId = $stockPallet?->id;
             }
 
-            if ($requireAvailableStock && ! $allowDeficit && ! $unitDemand && ! $stockPallet instanceof StockPallet) {
+            if (($boxPackage !== null || ($requireAvailableStock && ! $allowDeficit && ! $unitDemand)) && ! $stockPallet instanceof StockPallet) {
                 $errors["lines.$rowKey.stock_pallet_id"] = 'La referencia seleccionada no tiene stock disponible para este cliente.';
 
                 continue;
@@ -196,7 +216,7 @@ class StockLinePayloadResolver
 
                     continue;
                 }
-                if ($requireAvailableStock && ! $allowDeficit && ($unitDemand ? $quantity : $totalRequested) > $available) {
+                if (($boxPackage !== null || ($requireAvailableStock && ! $allowDeficit)) && ($unitDemand ? $quantity : $totalRequested) > $available) {
                     $errors["lines.$rowKey.quantity"] = 'Las unidades solicitadas superan la disponibilidad de esta partida.';
 
                     continue;
@@ -221,6 +241,7 @@ class StockLinePayloadResolver
                     'requested_pallets' => 0,
                     'requested_peaks' => 0,
                     'requested_units' => $quantity,
+                    ...($boxPackage !== null ? ['box_package' => $boxPackage] : []),
                 ];
 
                 continue;
