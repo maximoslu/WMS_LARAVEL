@@ -1,0 +1,64 @@
+@extends('layouts.dashboard')
+
+@section('title', 'Propuestas del turno | MAXIMO WMS')
+
+@section('content')
+    <div class="page-header">
+        <h1>Propuestas del turno</h1>
+        <a class="button-secondary" href="{{ route('shift-board.index', \Illuminate\Support\Arr::only($filters, ['client_id', 'warehouse_id'])) }}">Volver al panel de turno</a>
+    </div>
+
+    <form method="get" action="{{ route('shift-board.proposals') }}" class="surface-card compact-card mb-4 flex flex-wrap items-end gap-3 p-4">
+        @foreach ([
+            'client_id' => ['Cliente', 'Todos los clientes', $clients],
+            'warehouse_id' => ['Nave', 'Todas las naves', $warehouses],
+            'type' => ['Operación', 'Todas las operaciones', $types],
+        ] as $field => [$label, $all, $options])
+            <label class="min-w-36">
+                <span class="mb-1 block">{{ $label }}</span>
+                <select class="auth-input" name="{{ $field }}">
+                    <option value="">{{ $all }}</option>
+                    @foreach ($options as $value => $name)
+                        <option value="{{ $value }}" @selected((string) ($filters[$field] ?? '') === (string) $value)>{{ $name }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endforeach
+        <button type="submit" class="button-primary">Filtrar</button>
+        @if ($filters !== [])
+            <a class="button-secondary" href="{{ route('shift-board.proposals') }}">Limpiar filtros</a>
+        @endif
+    </form>
+
+    @if ($proposals->isEmpty())
+        <p class="surface-card compact-card p-4">No hay propuestas pendientes en este ámbito.</p>
+    @else
+        <ul class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            @foreach ($proposals as $proposal)
+                @php
+                    $label = $proposal->reference ?? 'Recuento #'.$proposal->source_id;
+                    [$origin, $action] = match ($proposal->type) {
+                        'recepcion' => ['goods-receipts.show', 'Revisar entrada'],
+                        'carga' => ['dispatch-manifests.show', 'Abrir carga'],
+                        'expedicion' => ['dispatch-manifests.show', 'Abrir expedición'],
+                        'recuento' => ['stock.counts.show', 'Abrir recuento'],
+                    };
+                @endphp
+                <li class="surface-card compact-card grid content-start gap-2 p-4">
+                    <p class="font-semibold">{{ $types[$proposal->type] }}</p>
+                    <h2 class="break-words text-lg font-semibold">{{ $label }}</h2>
+                    <p>{{ $proposal->client_name }} · {{ $proposal->warehouse_name }}</p>
+                    @if ($proposal->reference_date)
+                        <time datetime="{{ \Illuminate\Support\Carbon::parse($proposal->reference_date)->toDateString() }}">
+                            {{ \Illuminate\Support\Carbon::parse($proposal->reference_date)->format('d/m/Y') }}
+                        </time>
+                    @endif
+                    <div class="mt-1">
+                        <a class="button-secondary" href="{{ route($origin, $proposal->source_id) }}" aria-label="{{ $action }} {{ $label }}">{{ $action }}</a>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+        <div class="mt-4">{{ $proposals->links() }}</div>
+    @endif
+@endsection

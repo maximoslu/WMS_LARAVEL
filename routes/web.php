@@ -260,6 +260,7 @@ Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
 Route::middleware(['auth', 'minimum.role:'.Role::ADMINISTRACION])
     ->prefix('gestion/panel-turno')->name('shift-board.')->group(function (): void {
         Route::get('/', ShiftBoardController::class)->name('index');
+        Route::get('/propuestas', [ShiftBoardController::class, 'proposals'])->name('proposals');
         Route::get('/{task}/asignacion', [ShiftBoardController::class, 'assignment'])->whereNumber('task')->name('assignment');
         Route::post('/{task}/asignacion', [ShiftBoardController::class, 'assign'])->whereNumber('task')->name('assign');
     });
