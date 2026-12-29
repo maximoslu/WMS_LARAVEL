@@ -18,12 +18,35 @@
     font-weight: 650;
 }
 
-.location-review form {
+body.brand-body.app-shell-body .location-review form {
     display: grid;
     gap: 0.75rem;
+    padding: 1rem;
+    margin: 0;
+    border: 0;
 }
 
 .location-review ul {
     padding-inline-start: 1.25rem;
     list-style: disc;
+}
+
+body.brand-body.app-shell-body .wms-stock-locations-page .ops-table-scroll > table {
+    min-width: 46rem;
+    table-layout: auto;
+}
+
+.wms-stock-locations-page .ops-table-scroll tbody :nth-child(3) strong {
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    body.brand-body.app-shell-body .wms-stock-locations-page .wms-table-toolbar .action-buttons {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .wms-stock-locations-page [data-select-filter] {
+        grid-column: 1 / -1;
+    }
 }

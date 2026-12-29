@@ -184,6 +184,7 @@ function mount(root) {
 
     async function save() {
         if (state.version !== state.latest) throw new Error('Recupera primero esta revisión como nuevo borrador.');
+        if (!state.document.width || !state.document.depth || !state.document.height) throw new Error('Aplica primero las dimensiones de la nave.');
         if (!dirty() && state.version) return;
         const data = await api(root.dataset.save, { document: state.document, version: state.version });
         state.document = data.document;
@@ -676,6 +677,7 @@ function mount(root) {
     async function review(candidate = copy()) {
         const version = state.version;
         if (version !== state.latest) throw new Error('Recupera primero esta revisión como nuevo borrador.');
+        if (!candidate.width || !candidate.depth || !candidate.height) throw new Error('Aplica primero las dimensiones de la nave.');
         const data = await api(root.dataset.preview, { document: candidate, version });
         const impact = data.retirement;
         const blockers = Object.entries(impact?.blockers || {});
@@ -737,6 +739,7 @@ function mount(root) {
                 detached: 'Ubicaciones que se retirarán', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
                 warnings: 'Advertencias de circulación' })) {
                 const entries = data[key];
+                if (!entries.length) continue;
                 const section = document.createElement('details');
                 section.open = Boolean(entries.length && ['new', 'catalog_changes', 'detached', 'conflicts', 'occupied'].includes(key));
                 const summary = document.createElement('summary');

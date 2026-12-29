@@ -109,13 +109,13 @@ function setupLocationSelection(root) {
             fillRows(dialog.querySelector('[data-review-warehouses]'), impact.warehouses.map((site) => (
                 site.name + ' (' + site.code + '): ' + format.format(site.locations) + ' ubicaciones, '
                 + format.format(site.occupied) + ' ocupadas'
-                + (action === 'retire' ? '. Destino: SIN UBICAR · ' + site.name : '')
+                + (action === 'retire' ? '. Destino: ' + site.destination : '')
             )));
             const batches = (impact.merchandise ?? []).map((batch) => (
                 [batch.sku, batch.client, batch.lot, format.format(batch.units) + ' uds.'].filter(Boolean).join(' · ')
             ));
             const remaining = impact.merchandise_total - batches.length;
-            if (remaining > 0) batches.push(format.format(remaining) + ' partidas adicionales');
+            if (remaining > 0) batches.push(format.format(remaining) + ' referencias o lotes adicionales');
             fillRows(dialog.querySelector('[data-review-stock]'), batches);
             dialog.querySelector('[data-review-question]').textContent = review.confirm_stock
                 ? 'Estas ubicaciones contienen mercancía. ¿Deseas trasladarla a SIN UBICAR y eliminar las ubicaciones seleccionadas?'
