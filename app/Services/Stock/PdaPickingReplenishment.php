@@ -10,6 +10,7 @@ use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\Locations\LocationCode;
 use App\Support\Stock\LotNormalizer;
@@ -26,6 +27,7 @@ final class PdaPickingReplenishment
         private readonly StockAvailability $availability,
         private readonly LocationIntegrityService $locations,
         private readonly AuditLogService $audit,
+        private readonly OperationalCapacity $capacity,
     ) {}
 
     public function visible(array $scope): Builder
@@ -84,6 +86,7 @@ final class PdaPickingReplenishment
 
             $source = StockPallet::query()->lockForUpdate()->findOrFail($job->stock_pallet_id);
             $this->validateStock($source, $job, $origin, $destination, $data);
+            $this->capacity->assertAdmission($destination, $source->item, $this->capacity->stockLoad($source, $job->quantity_units, []), 'replenishment');
             $job->update(['started_at' => now(), 'pda_device_id' => $device, 'start_key' => $key,
                 'start_reading' => $readingHash, 'physical_fingerprint' => $this->stockFingerprint($source)]);
 

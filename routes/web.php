@@ -27,6 +27,7 @@ use App\Http\Controllers\DailyOperationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DecaController;
 use App\Http\Controllers\DecaDriverController;
+use App\Http\Controllers\DeliveryNoteArchiveController;
 use App\Http\Controllers\DeliveryNoteManagementController;
 use App\Http\Controllers\DispatchManifestController;
 use App\Http\Controllers\DispatchSimulationController;
@@ -1044,6 +1045,14 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/gestion/albaranes', [DeliveryNoteManagementController::class, 'index'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('delivery-notes.management.index');
+    Route::middleware('minimum.role:'.Role::ADMINISTRACION)
+        ->prefix('gestion/albaranes/paquete')->name('delivery-notes.archive.')->group(function (): void {
+            Route::post('/previsualizar', [DeliveryNoteArchiveController::class, 'preview'])
+                ->middleware('throttle:10,1')->block(30, 10)->name('preview');
+            Route::get('/', [DeliveryNoteArchiveController::class, 'review'])->name('review');
+            Route::post('/descargar', [DeliveryNoteArchiveController::class, 'download'])
+                ->middleware('throttle:10,1')->block(30, 10)->name('download');
+        });
     Route::post('/clientes/{client}/emails-albaranes', [ClientController::class, 'storeReceiptEmailRecipient'])
         ->middleware('minimum.role:'.Role::ADMINISTRACION)
         ->name('clients.receipt-emails.store');
