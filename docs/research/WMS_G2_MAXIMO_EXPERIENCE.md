@@ -36,3 +36,9 @@ Chrome en 18102 verificó dos titulares, 300 puntos y el nivel Plata al aprobar 
 La medición de portadas usó doce cargas después de tres calentamientos por variante en el recinto permanente. La mediana navegador a primer byte fue 413,51 ms en `adaa76a9` y 431,33 ms en `9dcabc1b`. La medición corresponde a esas revisiones y al mismo titular antes del pedido de ensayo. No se midió el tiempo humano de preparación.
 
 Academy contiene nueve módulos, seis retos y nueve capturas ficticias protegidas por las rutas del módulo y del editor. Los reconocimientos por perfil, pedido, importación real y sugerencia conservan sus puntuaciones configurables. Estas señales requieren verificar el correo actual, acreditar el origen y cierre del pedido o moderar la sugerencia según corresponda. Los premios activos nacen del aprendizaje acreditado. Dirección puede editar y programar contenido. Las cifras de consultas se obtienen del canal portal y no representan otros canales.
+
+## Medición del recorrido de pedido · 29/12/2026 16:36 Madrid
+
+Dirección y Administración en Servidor_MONGE. Rama `codex/master-2027-g2-medicion` desde `fd88ca95cf5fd76ec90a780d41fe8cca00562725`, activo en Forge 87013328. El cuadro ya mide el tiempo del servidor. Este corte incorpora la duración entre abrir un formulario de cliente y confirmar el envío. El indicador será agregado, separará ambas medidas y conservará las correcciones de validación dentro de la misma muestra. Se limitará el intervalo y se atribuirá sólo a un formulario de esa sesión y cuenta. La operación logística conservará su flujo durante fallos de medición.
+
+DEC-001 verifica origen, árbol propio y despliegue. DEC-002 publica los puntos de control. Primera actuación, implementar la emisión de una referencia temporal de sesión y su consumo tras un envío confirmado. Acreditar corrección, repetición, caducidad y aislamiento con datos ficticios.
