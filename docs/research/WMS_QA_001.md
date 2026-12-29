@@ -18,3 +18,9 @@ Después de cerrar el primer viaje, el resumen mostraba 600 expedidas mientras l
 JavaScript 60/60, Vite 100 módulos y Pint correctos. Suite MySQL de la candidata en curso. El circuito en la empresa de pruebas de producción requiere la sesión activa y la verificación de su recinto. El expediente operativo queda en el servidor central.
 
 DEC-001. Cotejar GitHub main y Forge. DEC-002. Comprobar el resultado de la suite y revisar el diff de la candidata. Antes de registrar operaciones en producción, verificar la empresa, la nave de pruebas y los avisos o integraciones del circuito.
+
+## MASTER-2027 · Incremento de cajas
+
+DEC-001. Servidor_MONGE, candidata codex/master-2027-cajas aislada en el worktree homónimo desde b504a44a, referencia de Forge 86986049. Cajas se construye en paralelo al albarán para conservar sus validaciones y diffs independientes.
+
+DEC-002. Iniciar por la salida manual. Acreditar la presentación del catálogo, guardar su conversión al crear la línea y preservar las unidades de stock en confirmación y expedición. Verificar identificación del lote, series, matrículas, reservas, parciales y rechazo de cantidades que rompan una caja. Las pruebas se ejecutan en laboratorio. El flujo de pedido se acreditará por separado.
