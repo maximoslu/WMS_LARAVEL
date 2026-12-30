@@ -46,7 +46,7 @@ export function assignValues(form, object) {
         const input = form.elements.namedItem(key);
         if (!input) continue;
         if (input.type === 'checkbox') input.checked = Boolean(value);
-        else input.value = value ?? '';
+        else input.value = input.inputMode === 'decimal' ? String(value ?? '').replace('.', ',') : value ?? '';
     }
 }
 
@@ -59,17 +59,17 @@ export function options(select, choices, first) {
 export const modelFields = `
 <div class="wd-fields">
     <label>Nombre del modelo<input name="name" maxlength="55" required></label>
-    <label>Anchura física (m)<input name="width" type="number" step="0.001" min="0.001" required></label>
-    <label>Profundidad (m)<input name="depth" type="number" step="0.001" min="0.001" required></label>
-    <label>Altura física (m)<input name="height" type="number" step="0.001" min="0.001" required></label>
+    <label>Anchura física (m)<input name="width" inputmode="decimal" required></label>
+    <label>Profundidad (m)<input name="depth" inputmode="decimal" required></label>
+    <label>Altura física (m)<input name="height" inputmode="decimal" required></label>
     <label>Huecos horizontales<input name="bays" type="number" min="1" max="40" required></label>
     <label>Posiciones en profundidad<input name="positions" type="number" min="1" max="10" required></label>
     <label>Capacidad por posición<input name="capacity" type="number" min="0" max="10000000"></label>
-    <label>Carga máxima declarada (kg)<input name="max_kg" type="number" step="0.01" min="0"></label>
+    <label>Carga máxima declarada (kg)<input name="max_kg" inputmode="decimal"></label>
     <label>Almacenamiento<select name="storage"><option value="pallet">Palés</option><option value="units">Unidades</option><option value="mixed">Mixto</option></select></label>
     <label>Cara de acceso<select name="face"><option value="front">Frontal</option><option value="back">Posterior</option><option value="both">Ambas</option></select></label>
 </div>
-<label>Altura de cada nivel (m, de abajo arriba)<input name="levels" required placeholder="0.8; 0.8; 0.8"></label>
+<label>Altura de cada nivel (m, de abajo arriba)<input name="levels" required placeholder="0,8; 0,8; 0,8"></label>
 <label>Capacidades distintas por posición (opcional)
     <textarea name="capacities" rows="2" placeholder="Hueco; nivel; profundidad; capacidad"></textarea>
 </label>
@@ -84,14 +84,14 @@ export const aisleFields = `
 <div class="wd-fields">
     <label>Número de calles<input name="count" type="number" min="1" max="100" required></label>
     <label>Primera numeración<input name="first" type="number" min="1" max="9999" required></label>
-    <label>Anchura (m)<input name="width" type="number" min="0.001" step="0.001" required></label>
-    <label>Longitud (m)<input name="length" type="number" min="0.001" step="0.001" required></label>
-    <label hidden>Altura útil (m)<input name="height" type="number" min="0" max="100" step="0.001" disabled>
+    <label>Anchura (m)<input name="width" inputmode="decimal" required></label>
+    <label>Longitud (m)<input name="length" inputmode="decimal" required></label>
+    <label hidden>Altura útil (m)<input name="height" inputmode="decimal" disabled>
         <small>0 si aún no está medida.</small></label>
-    <label>Separación (m)<input name="gap" type="number" min="0" step="0.001" required></label>
+    <label>Separación (m)<input name="gap" inputmode="decimal" required></label>
     <label>Orientación<select name="orientation"><option value="longitudinal">Longitudinal</option><option value="transversal">Transversal</option></select></label>
-    <label>Inicio X (m)<input name="x" type="number" min="0" step="0.001" required></label>
-    <label>Inicio Y (m)<input name="y" type="number" min="0" step="0.001" required></label>
+    <label>Inicio X (m)<input name="x" inputmode="decimal" required></label>
+    <label>Inicio Y (m)<input name="y" inputmode="decimal" required></label>
     <label>Sentido<select name="direction"><option value="both">Ambos</option><option value="forward">Ascendente</option><option value="backward">Descendente</option></select></label>
     <label>Racks a<select name="sides"><option value="none">Ningún lado</option><option value="left">Izquierda</option><option value="right">Derecha</option><option value="both">Ambos lados</option></select></label>
     <label>Modelo<select name="model"></select></label>

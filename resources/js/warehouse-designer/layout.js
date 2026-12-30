@@ -1,10 +1,20 @@
-export const mm = (value) => Math.round(Number(value) * 1000);
+export function mm(value) {
+    const text = String(value ?? '').trim();
+    if (!/^-?(?:\d+(?:[.,]\d{1,3})?|[.,]\d{1,3})$/.test(text)) {
+        throw new Error('Introduce las medidas en metros con hasta tres decimales. Puedes usar coma o punto decimal.');
+    }
+    const result = Math.round(Number(text.replace(',', '.')) * 1000);
+    if (!Number.isSafeInteger(result)) throw new Error('La medida está fuera del rango admitido.');
+    return result;
+}
+
 export const m = (value) => value === null || value === undefined ? '' : value / 1000;
 export const metric = (value) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3 }).format(value);
 export const uid = () => crypto.randomUUID();
 const pad = (value) => String(value).padStart(2, '0');
 const codePiece = (text) => String(text).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const MAXIMO = 'MAXIMO';
+export const COMPACT = 'compact';
 export const floorStorage = new Set(['floor-aisle', 'floor']);
 export const warehousePrefix = (code) => {
     const match = String(code).trim().match(/^(?:NAVE[ -]*|N)?0*([1-9][0-9]{0,5})(?:$|[- ])/i);
@@ -14,17 +24,38 @@ const families = {
     rack: 'E', aisle: 'C', 'floor-aisle': 'C', 'rack-aisle': 'C', traffic: 'C',
     wall: 'P', floor: 'U', slot: 'U',
 };
+const compactFamilies = { 'floor-aisle': 'CALLE', floor: 'ZONA' };
+const compact = (object) => object.code_style === COMPACT;
+const sequence = (object) => compact(object) ? (compactFamilies[object.type] || families[object.type]) : families[object.type];
 
-export function numberElements(objects) {
-    const used = new Map(Object.values(families).map((family) => [family, new Set()]));
+function elementNumber(object) {
+    return compact(object) && object.type === 'floor-aisle' && /^0*[1-9][0-9]{0,5}$/.test(object.aisle || '')
+        ? Number(object.aisle) : Number(object.number) || null;
+}
+
+function compactElement(object, prefix) {
+    const number = elementNumber({ ...object, code_style: COMPACT });
+    if (!prefix || number === null || !families[object.type]) return '';
+    const family = compactFamilies[object.type];
+    if (family) return prefix + '-' + family + '-' + number;
+    if (object.type === 'rack' || object.type === 'slot') return prefix + '-' + families[object.type] + pad(number);
+    return prefix + families[object.type] + number;
+}
+
+export function numberElements(objects, includeLegacy = true) {
+    const used = new Map([...Object.values(families), ...Object.values(compactFamilies)].map((family) => [family, new Set()]));
     for (const object of objects) {
-        const group = used.get(families[object.type]);
-        if (group && object.number) group.add(Number(object.number));
+        const number = elementNumber(object);
+        if (number !== null) used.get(sequence(object))?.add(number);
+        if (compactFamilies[object.type]) {
+            const suggested = elementNumber({ ...object, code_style: COMPACT });
+            if (suggested !== null) used.get(compactFamilies[object.type]).add(suggested);
+        }
     }
     const next = new Map();
     for (const object of objects) {
-        const family = families[object.type];
-        if (!family || object.number) continue;
+        const family = sequence(object);
+        if (!family || (!includeLegacy && !compact(object)) || elementNumber(object) !== null) continue;
         const group = used.get(family);
         let number = next.get(family) || 1;
         while (group.has(number)) number++;
@@ -51,34 +82,43 @@ export function rect(object, { x = 0, y = 0, width = object.width, depth = objec
     return { x: object.x + left, y: object.y + top, width: spanX, depth: spanY };
 }
 
-function slotData(document, obj, key, level, position, warehouseCode, links, standardCode, overrides) {
+function slotData(document, obj, key, level, position, warehouseCode, links, standardCode, compactCode, overrides) {
     const tokens = { nave: codePiece(warehouseCode), calle: codePiece(obj.aisle || '00'), lado: obj.side || 'C',
         rack: codePiece(obj.label), nivel: level, posicion: position };
     const override = overrides.get(key);
-    const proposal = document.pattern === MAXIMO ? standardCode
+    const proposal = document.pattern === MAXIMO || compact(obj) ? standardCode
         : document.pattern.replace(/\{(\w+)\}/g, (match, token) => tokens[token] ?? match);
     const customCode = override?.code || (obj.id === key ? obj.code : null);
     return {
         key, object: obj.id, type: 'slot', element: 'slot', level, position,
-        code: customCode || proposal || '', proposal: proposal || '', customCode,
+        code: customCode || proposal || '', proposal: proposal || '', compactCode, customCode,
         name: override?.name || (key === obj.id ? obj.label : obj.label + ' · Altura ' + Number(level) + ' · Rack ' + position),
         location_id: links.get(key) ?? null,
     };
 }
 
 export function previewGeometry(document, warehouseCode) {
+    const objects = document.objects.map((object) => ({ ...object }));
+    numberElements(objects, document.pattern === MAXIMO);
     const models = new Map(document.models.map((model) => [model.id, model]));
     const links = new Map(document.links.map((link) => [link.key, link.location_id]));
     const overrides = new Map((document.overrides || []).map((entry) => [entry.key, entry]));
     const excluded = new Set(document.excluded_slots || []);
-    const prefix = document.pattern === MAXIMO ? (document.prefix || warehousePrefix(warehouseCode)) : '';
+    const prefix = document.prefix || warehousePrefix(warehouseCode);
+    const suggestions = objects.map((object) => ({ ...object, code_style: COMPACT }));
+    numberElements(suggestions, false);
+    const suggestedCodes = new Map(suggestions.map((object) => [object.id, compactElement(object, prefix)]));
     const features = [];
-    for (const object of document.objects) {
-        const elementCode = object.code || (prefix && families[object.type] && object.number ? prefix + families[object.type] + object.number : '');
+    for (const object of objects) {
+        const compactCode = suggestedCodes.get(object.id);
+        const legacyCode = document.pattern === MAXIMO && prefix && families[object.type] && object.number ? prefix + families[object.type] + object.number : '';
+        const elementCode = object.code || (compact(object) ? compactElement(object, prefix) : legacyCode);
         const box = { ...rect(object), z: object.z, height: object.height, label: object.label,
             object: object.id, element: object.type, element_code: elementCode };
         if (floorStorage.has(object.type) || object.type === 'slot') {
-            features.push({ ...box, ...slotData(document, object, object.id, '01', '01', warehouseCode, links, elementCode, overrides), element: object.type });
+            const flat = compact(object) && floorStorage.has(object.type);
+            features.push({ ...box, ...slotData(document, object, object.id, flat ? null : '01', flat ? null : '01',
+                warehouseCode, links, elementCode, compactCode, overrides), element: object.type });
             continue;
         }
         const type = ['rack-aisle', 'traffic'].includes(object.type) ? 'aisle' : object.type;
@@ -97,10 +137,12 @@ export function previewGeometry(document, warehouseCode) {
                     const key = [object.id, bay + 1, level + 1, depth + 1].join(':');
                     if (excluded.has(key)) continue;
                     const position = pad(bay + 1) + (model.positions > 1 ? '-' + pad(depth + 1) : '');
-                    const code = elementCode ? elementCode + 'R' + (bay + 1) + 'H' + (level + 1)
-                        + (model.positions > 1 ? 'D' + (depth + 1) : '') : '';
+                    const compactSuffix = '-' + pad(level + 1) + '-' + pad(bay + 1) + (model.positions > 1 ? '-' + pad(depth + 1) : '');
+                    const legacySuffix = 'R' + (bay + 1) + 'H' + (level + 1) + (model.positions > 1 ? 'D' + (depth + 1) : '');
+                    const code = elementCode ? elementCode + (compact(object) ? compactSuffix : legacySuffix) : '';
                     features.push({ ...rect(object, { x, y, width, depth: run }),
-                        ...slotData(document, object, key, pad(level + 1), position, warehouseCode, links, code, overrides),
+                        ...slotData(document, object, key, pad(level + 1), position, warehouseCode, links, code,
+                            compactCode ? compactCode + compactSuffix : '', overrides),
                         label: position + ' · N' + pad(level + 1), z, height,
                         capacity: capacities.get([bay + 1, level + 1, depth + 1].join(':')) ?? model.capacity ?? null });
                 }
@@ -114,7 +156,7 @@ export function previewGeometry(document, warehouseCode) {
 export function makeObject(type, label, x, y, model = null, id = uid()) {
     const [width, depth, height] = model ? [model.width, model.depth, model.height] : dims[type];
     return { id, type, label, x, y, z: 0, width, depth, height, turn: 0,
-        model: model?.id ?? null, aisle: '', side: 'C', direction: 'both' };
+        model: model?.id ?? null, aisle: '', side: 'C', direction: 'both', code_style: COMPACT };
 }
 
 export function generateAisles(options, model = null, nextId = uid) {
@@ -131,11 +173,11 @@ export function generateAisles(options, model = null, nextId = uid) {
         throw new Error('Elige un modelo y deja separación suficiente para las estanterías.');
     }
     for (let i = 0; i < count; i++) {
-        const num = pad(first + i);
+        const type = options.type || 'aisle';
+        const num = type === 'floor-aisle' ? String(first + i) : pad(first + i);
         const left = x + (longitudinal ? i * (width + gap) : 0);
         const top = y + (longitudinal ? 0 : i * (width + gap));
-        const type = options.type || 'aisle';
-        const labels = { 'floor-aisle': 'Calle de suelo', 'rack-aisle': 'Calle de estanterías', traffic: 'Pasillo', aisle: 'Calle' };
+        const labels = { 'floor-aisle': 'Calle', 'rack-aisle': 'Calle de estanterías', traffic: 'Pasillo', aisle: 'Calle' };
         result.push({ ...makeObject(type, labels[type] + ' ' + num, left, top, null, nextId()),
             width: longitudinal ? width : length, depth: longitudinal ? length : width,
             height: floorStorage.has(type) ? height : 0, aisle: num, direction });

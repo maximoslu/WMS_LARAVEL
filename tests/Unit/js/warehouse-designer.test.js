@@ -1,15 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyScale, arrange, generateAisles, makeObject, numberElements, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
+import { applyScale, arrange, generateAisles, makeObject, mm, numberElements, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
 import { matchLocationPairs, putOverride } from '../../../resources/js/warehouse-designer/catalog.js';
+import { palletColor, palletFacts } from '../../../resources/js/warehouse-designer/capacity.js';
 
 const model = { id: 'm', width: 3000, depth: 1000, height: 4000, bays: 3, positions: 1, levels: [700, 700, 700, 700, 700] };
 
-test('MAXIMO distingue ubicaciones, calles y paredes, y añade profundidad cuando procede', () => {
-    const objects = [makeObject('rack', 'Estantería', 0, 0, model, 'rack'),
-        makeObject('floor-aisle', 'Suelo', 0, 3000, null, 'suelo'),
-        makeObject('rack-aisle', 'Estantes', 0, 6000, null, 'estantes'),
-        makeObject('traffic', 'Pasillo', 0, 9000, null, 'circulacion'), makeObject('wall', 'Pared', 0, 10000, null, 'pared')];
+function legacyObject(...args) {
+    const object = makeObject(...args);
+    delete object.code_style;
+    return object;
+}
+
+test('MAXIMO conserva las propuestas históricas y añade profundidad cuando procede', () => {
+    const objects = [legacyObject('rack', 'Estantería', 0, 0, model, 'rack'),
+        legacyObject('floor-aisle', 'Suelo', 0, 3000, null, 'suelo'),
+        legacyObject('rack-aisle', 'Estantes', 0, 6000, null, 'estantes'),
+        legacyObject('traffic', 'Pasillo', 0, 9000, null, 'circulacion'), legacyObject('wall', 'Pared', 0, 10000, null, 'pared')];
     numberElements(objects);
     const document = { pattern: 'MAXIMO', width: 15000, depth: 60000, height: 7000, models: [model], objects, links: [] };
     const plan = previewGeometry(document, 'N23-ENSAYO');
@@ -21,13 +28,64 @@ test('MAXIMO distingue ubicaciones, calles y paredes, y añade profundidad cuand
     document.models = [{ ...model, positions: 2 }];
     document.prefix = 'N19';
     assert.equal(previewGeometry(document, 'X').features[2].code, 'N19E1R1H1D2');
-    document.objects.push(makeObject('floor', 'Palés en suelo', 3000, 13000, null, 'floor1'));
+    document.objects.push(legacyObject('floor', 'Palés en suelo', 3000, 13000, null, 'floor1'));
     numberElements(document.objects);
     putOverride(document, 'rack:1:1:2', { code: 'N19ALTERNATIVO', name: 'Hueco profundo' });
     const updated = previewGeometry(document, 'X');
     assert.equal(updated.features[2].code, 'N19ALTERNATIVO');
     assert.equal(updated.features[2].name, 'Hueco profundo');
     assert.equal(updated.features.at(-1).code, 'N19U1');
+});
+
+test('las nuevas calles, zonas y posiciones adoptan códigos cortos en planos históricos', () => {
+    const rackModel = { ...model, bays: 4 };
+    const objects = [
+        { ...legacyObject('floor-aisle', 'Calle histórica', 0, 0, null, 'legacy'), aisle: '02' },
+        { ...makeObject('floor-aisle', 'Calle 1', 2000, 0, null, 'c1'), aisle: '01' },
+        { ...makeObject('floor-aisle', 'Calle 15', 4000, 0, null, 'c15'), aisle: '15' },
+        { ...makeObject('floor', 'Zona 2', 0, 10000, null, 'z2'), number: 2 },
+        { ...makeObject('rack', 'Estantería 3', 0, 13000, rackModel, 'e3'), number: 3 },
+        makeObject('traffic', 'Circulación', 6000, 0, null, 'p1'),
+    ];
+    numberElements(objects, false);
+    const document = { pattern: '{nave}-{calle}-{rack}-{nivel}-{posicion}', width: 10000, depth: 20000, height: 7000,
+        models: [rackModel], objects, links: [{ key: 'c1', location_id: 17 }] };
+    const get = (plan, key) => plan.features.find((f) => f.key === key);
+    const plan = previewGeometry(document, '23');
+    assert.equal(get(plan, 'legacy').code, '23-02-CALLE-HIST-RICA-01-01');
+    assert.equal(get(plan, 'legacy').compactCode, 'N23-CALLE-2');
+    assert.deepEqual(['c1', 'c15', 'z2', 'e3:4:2:1'].map((key) => get(plan, key).code),
+        ['N23-CALLE-1', 'N23-CALLE-15', 'N23-ZONA-2', 'N23-E03-02-04']);
+    assert.deepEqual(['c1', 'c15', 'z2'].map((key) => [get(plan, key).level, get(plan, key).position]),
+        [[null, null], [null, null], [null, null]]);
+    assert.equal(get(plan, 'p1'), undefined);
+    assert.equal(plan.features.find((f) => f.object === 'p1').type, 'aisle');
+    assert.equal(get(previewGeometry(document, 'Nave 38'), 'c1').code, 'N38-CALLE-1');
+    putOverride(document, 'c1', { code: 'N23-CALLE-ALFA', name: 'Calle Alfa' });
+    assert.equal(get(previewGeometry(document, '23'), 'c1').location_id, 17);
+    assert.equal(get(previewGeometry(document, '23'), 'c1').code, 'N23-CALLE-ALFA');
+    document.models[0] = { ...rackModel, positions: 2 };
+    assert.equal(get(previewGeometry(document, '23'), 'e3:4:2:2').code, 'N23-E03-02-04-02');
+});
+
+test('las medidas admiten decimales en español con precisión de un milímetro', () => {
+    assert.equal(mm('1,250'), 1250);
+    assert.equal(mm('1.250'), 1250);
+    assert.equal(mm(' 0,005 '), 5);
+    assert.equal(mm('0'), 0);
+    for (const value of ['', '1,2.50', '45,1234', '1e3', '1 234']) assert.throws(() => mm(value), /medidas/);
+});
+
+test('el panel separa palés acreditados, entradas comprometidas y disponibilidad', () => {
+    const capacity = { max: 24, occupied: 18, identified: 18, committed: 2, available: 4, percent: 75 };
+    assert.deepEqual(palletFacts(capacity, 24, true), {
+        occupied: '18 palés · 75 %', committed: '2', available: '4 plazas', state: 'Capacidad vigente · 24 palés',
+    });
+    assert.match(palletFacts({ ...capacity, occupied: 25 }, 24, true).state, /Sobreocupada/);
+    assert.match(palletFacts({ ...capacity, max: null, percent: null, available: null }, null, true).state, /Capacidad sin definir/);
+    assert.match(palletFacts({ ...capacity, occupied: null, available: null }, 24, true).occupied, /18 identificados · total sin acreditar/);
+    assert.notEqual(palletColor(capacity), palletColor({ ...capacity, occupied: null }));
+    assert.match(palletFacts(null, 24, false).state, /24 palés al publicar/);
 });
 
 test('los vínculos por parejas son atómicos y los datos personalizados se conservan en borrador', () => {
@@ -95,7 +153,7 @@ test('la separación uniforme mide el hueco entre bordes y la calibración conse
 });
 
 test('un hueco retirado no vuelve a aparecer en el rack hasta que se restaura', () => {
-    const rack = makeObject('rack', 'R1', 3000, 4000, model, 'r1');
+    const rack = legacyObject('rack', 'R1', 3000, 4000, model, 'r1');
     numberElements([rack]);
     const document = { width: 15000, depth: 60000, height: 7000, models: [model], objects: [rack],
         pattern: 'MAXIMO', links: [{ key: 'r1:2:1:1', location_id: 7 }],

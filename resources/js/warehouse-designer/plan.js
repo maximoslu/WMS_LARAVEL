@@ -1,4 +1,3 @@
-import { stateColors } from '../warehouse-visual/scene.js';
 import { metric, rect } from './layout.js';
 
 const colors = {
@@ -168,17 +167,18 @@ export class PlanCanvas {
                 ctx.lineWidth = 3;
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                const label = feature?.element_code ? feature.element_code + ' · ' + object.label : object.label;
+                const code = feature && this.callbacks.label(feature);
+                const label = code ? code + ' · ' + object.label : object.label;
                 ctx.strokeText(label, 0, 0, Math.max(span, run) - 5);
                 ctx.fillText(label, 0, 0, Math.max(span, run) - 5);
                 ctx.restore();
             }
         }
         if (this.slotsVisible) {
-            for (const slot of this.geometry.features.filter((f) => f.type === 'slot' && f.level === '01')) {
+            for (const slot of this.geometry.features.filter((f) => f.type === 'slot' && (!f.level || f.level === '01'))) {
                 const [left, top, span, run] = this.screenRect(slot);
                 ctx.globalAlpha = this.callbacks.visible(slot) ? .65 : .16;
-                ctx.fillStyle = stateColors[this.callbacks.state(slot)];
+                ctx.fillStyle = this.callbacks.color(slot);
                 ctx.fillRect(left + 1, top + 1, Math.max(0, span - 2), Math.max(0, run - 2));
             }
             ctx.globalAlpha = 1;
