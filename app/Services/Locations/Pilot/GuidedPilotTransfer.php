@@ -19,6 +19,8 @@ use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationEligibility;
 use App\Services\Locations\Eligibility\LocationMeasures;
 use App\Services\Locations\Eligibility\LocationUse;
+use App\Services\Locations\Eligibility\OperationalCapacity;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\OperationalTasks\TaskAccess;
@@ -40,6 +42,8 @@ final class GuidedPilotTransfer
         private readonly LocationAccreditation $accreditation,
         private readonly RecordedLocationStock $stock,
         private readonly LocationEligibility $eligibility,
+        private readonly PalletCapacity $pallets,
+        private readonly OperationalCapacity $operationalCapacity,
         private readonly StockBatchRelocationService $relocation,
         private readonly PilotReplenishmentRoute $replenishmentRoutes,
         private readonly StockAvailability $availability,
@@ -162,16 +166,26 @@ final class GuidedPilotTransfer
                     409, 'La unidad ya tiene una preparación o expedición en curso.');
             }
 
+            $pallets = null;
+            $positions = $integrated ? 1 : null;
+            $facts = $this->accreditation->settings($destination, currentRead: true)?->facts ?? [];
+            if (PalletCapacity::limit($facts) !== null) {
+                $pallets = $this->pallets->read([$destinationId], current: true, exceptHold: $integrated ? $task->id : null)->get($destinationId);
+                $positions = $this->operationalCapacity->stockLoad($batch)->pallets;
+                $restriction = $this->pallets->restriction($pallets, $positions);
+                abort_if($restriction !== null, 409, $restriction['message'] ?? '');
+            }
+
             $decision = $this->eligibility->revalidate(
                 $clientId,
                 $warehouseId,
                 $destinationId,
                 [$intent->destination_type],
                 null,
-                new LocationMeasures(['product_units' => (int) $batch->quantity_units, ...($integrated ? ['logistic_units' => 1] : [])]),
+                new LocationMeasures(['product_units' => (int) $batch->quantity_units, ...($positions !== null ? ['logistic_units' => $positions] : [])]),
                 $this->accreditation->reader(fn (Location $location, bool $currentRead): LocationMeasures => new LocationMeasures([
                     'product_units' => $this->stock->positiveProductUnits($location, $currentRead),
-                    'logistic_units' => $this->stock->identifiedLogisticUnits($location, $currentRead),
+                    'logistic_units' => $this->pallets->used($pallets, fn () => $this->stock->identifiedLogisticUnits($location, $currentRead)),
                 ])),
             );
             abort_unless($decision['status'] === 'eligible', 409, $decision['message']);

@@ -18,12 +18,14 @@ use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationEligibility;
 use App\Services\Locations\Eligibility\LocationMeasures;
 use App\Services\Locations\Eligibility\LocationUse;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\Eligibility\RecordedLocationStock;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Locations\Pilot\GuidedPilotTransfer;
 use App\Services\Locations\Pilot\PilotReplenishmentRoute;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -38,6 +40,7 @@ final class StockPutaway
         private readonly LocationCapacityLock $capacity,
         private readonly LocationIntegrityService $integrity,
         private readonly RecordedLocationStock $occupation,
+        private readonly PalletCapacity $pallets,
         private readonly StockBatchRelocationService $relocation,
         private readonly StockAvailability $availability,
         private readonly GuidedPilotTransfer $transfer,
@@ -392,15 +395,20 @@ final class StockPutaway
             ->when($row->replenishment_destination_id, fn ($query, $id) => $query->whereKey($id))
             ->orderBy('code')->orderBy('id')->get();
         $blocked = DB::table('stock_putaways')->whereNotNull('held_location_id')->pluck('held_location_id')->all();
+        $pallets = $this->pallets->read($locations->modelKeys());
+        $incoming = PalletCapacity::labelledPallets($unit->quantity(), collect([$unit]))['occupied'];
         $decisions = $this->eligibility->proposals($task->client_id, $task->warehouse_id, $locations->modelKeys(),
-            config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader());
+            config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader($pallets));
 
         $protected = $this->protectedLocations($task)->pluck('location_id')->map(fn ($id) => (int) $id)->all();
 
-        return $locations->map(function (Location $location) use ($row, $blocked, $decisions, $protected): array {
+        return $locations->map(function (Location $location) use ($row, $blocked, $decisions, $protected, $pallets, $incoming): array {
             $decision = $decisions[$location->id];
+            $restriction = $this->pallets->restriction($pallets->get($location->id), $incoming);
             if (in_array($location->id, $blocked, true)) {
                 $decision = ['status' => 'rejected', 'reason' => 'held', 'message' => 'Hay una instrucción física vigente.'];
+            } elseif ($restriction !== null && ($decision['metric'] === 'logistic_units' || $decision['status'] === 'eligible')) {
+                $decision = $restriction;
             } elseif ($decision['status'] === 'eligible' && (! in_array($location->id, $protected, true)
                 || ($row->replenishment_destination_id === null && ! in_array((int) $row->origin_location_id, $protected, true)))) {
                 $decision = ['status' => 'review', 'reason' => 'outside_pilot', 'message' => 'El origen y el destino requieren un perímetro acreditado.'];
@@ -425,13 +433,23 @@ final class StockPutaway
         if (! $this->integrity->isCanonicalActiveLocation($origin) || ! $this->integrity->isCanonicalActiveLocation($destination)) {
             $this->invalid('El origen o el destino requiere conciliación.');
         }
+        $facts = $this->accreditation->settings($destination, currentRead: true)?->facts ?? [];
+        $pallets = collect();
+        $incoming = null;
+        if (PalletCapacity::limit($facts) !== null) {
+            $pallets = $this->pallets->read([$destination->id], current: true, exceptHold: $task->id);
+            $incoming = PalletCapacity::labelledPallets($unit->quantity(), collect([$unit]))['occupied'];
+            if ($restriction = $this->pallets->restriction($pallets->get($destination->id), $incoming)) {
+                $this->invalid($restriction['message']);
+            }
+        }
         $result = $this->eligibility->revalidate($task->client_id, $task->warehouse_id, $destination->id,
-            config('wms.putaway_location_types'), null, $this->loadMeasures($unit), $this->reader());
+            config('wms.putaway_location_types'), null, $this->loadMeasures($unit, $incoming ?? 1), $this->reader($pallets));
         if ($result['status'] !== 'eligible') {
             $this->invalid($result['message']);
         }
 
-        return $this->accreditation->settings($destination, currentRead: true)->facts['type']['value'];
+        return $facts['type']['value'];
     }
 
     private function protectedLocations(OperationalTask $task): Builder
@@ -440,17 +458,18 @@ final class StockPutaway
             ->where('warehouse_id', $task->warehouse_id)->where('product_units_reconciled', true);
     }
 
-    private function reader(): \Closure
+    private function reader(Collection $pallets): \Closure
     {
         return $this->accreditation->reader(fn (Location $location, bool $current) => new LocationMeasures([
             'product_units' => $this->occupation->positiveProductUnits($location, $current),
-            'logistic_units' => $this->occupation->identifiedLogisticUnits($location, $current),
+            'logistic_units' => $this->pallets->used($pallets->get($location->id),
+                fn () => $this->occupation->identifiedLogisticUnits($location, $current)),
         ]));
     }
 
-    private function loadMeasures(LogisticUnit $unit): LocationMeasures
+    private function loadMeasures(LogisticUnit $unit, int $positions = 1): LocationMeasures
     {
-        return new LocationMeasures(['product_units' => $unit->quantity(), 'logistic_units' => 1]);
+        return new LocationMeasures(['product_units' => $unit->quantity(), 'logistic_units' => $positions]);
     }
 
     private function invalid(string $message): never

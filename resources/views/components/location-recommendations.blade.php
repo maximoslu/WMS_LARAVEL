@@ -12,3 +12,4 @@
     <p class="helper-text" data-recommendation-status role="status">Consulta la capacidad disponible para esta carga.</p>
     <ul class="wms-location-recommendations__results" data-recommendation-results hidden></ul>
 </details>
+<p class="helper-text" data-capacity-warning role="status" hidden></p>

@@ -2,6 +2,7 @@ import '../css/location-recommendations.css';
 
 const selector = '[data-location-recommendations]';
 const state = new WeakMap();
+const pendingWarnings = new WeakMap();
 
 const metricLabels = {
     product_units: 'Unidades de producto',
@@ -212,6 +213,41 @@ function invalidateResults(panel) {
     }
 }
 
+async function warnAtDestination(panel) {
+    const warning = panel.nextElementSibling;
+    const field = destinationField(panel);
+    if (!warning?.matches('[data-capacity-warning]') || !field) return;
+
+    pendingWarnings.get(panel)?.abort();
+    warning.hidden = true;
+    const context = {...recommendationContext(panel), destination_id: field.value, warehouse_id: ''};
+    if (!context.destination_id || !context.client_id || !context.item_id) return;
+    if (context.operation !== 'receipt' && !context.stock_pallet_id) return;
+    if (context.operation !== 'whole' && !(Number(context.quantity) > 0)) return;
+
+    const request = new AbortController();
+    pendingWarnings.set(panel, request);
+    try {
+        const response = await fetch(panel.dataset.endpoint, {
+            method: 'POST', credentials: 'same-origin', signal: request.signal,
+            headers: {
+                Accept: 'application/json', 'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': panel.closest('form').querySelector('[name="_token"]').value,
+            },
+            body: JSON.stringify(context),
+        });
+        if (!response.ok) return;
+        const {recommendations} = await response.json();
+        if (request.signal.aborted || !panel.isConnected) return;
+        const result = recommendations[0];
+        const text = result?.warning ?? (result?.metric === 'logistic_units' && result?.status !== 'eligible' ? result.message : '');
+        warning.textContent = text;
+        warning.hidden = !text;
+    } catch (error) {
+        if (error.name !== 'AbortError') warning.hidden = true;
+    }
+}
+
 document.addEventListener('click', (event) => {
     const panel = event.target.closest(selector);
     if (!panel) return;
@@ -250,3 +286,9 @@ for (const eventName of ['input', 'change']) {
         if (form) form.querySelectorAll(selector + '[open]').forEach(invalidateResults);
     });
 }
+
+document.addEventListener('change', (event) => {
+    if (!event.target.matches('[data-line-location], [data-line-quantity], [data-line-units], [data-line-physical-pallet-count], [data-allocation-location], [data-allocation-pallets], [data-whole-destination]')) return;
+    const row = event.target.closest('[data-line-row], [data-relocation-allocation-row], [data-relocation-panel]');
+    row?.querySelectorAll(selector).forEach(warnAtDestination);
+});
