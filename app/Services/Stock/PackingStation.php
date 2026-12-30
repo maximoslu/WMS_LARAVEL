@@ -100,17 +100,19 @@ final class PackingStation
             ->whereNotNull('handed_off_at')->whereNull('cancelled_at')->first();
     }
 
-    public function parcels(int $job): array
+    public function parcels(int $job, bool $currentRead = false): array
     {
-        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at')->orderBy('id')->get([
-            'id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents', 'evidence_mime',
-        ])->all();
+        // A writer holding the job lock needs the latest committed parcels, even if its transaction already read the actor.
+        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at')
+            ->when($currentRead, fn ($query) => $query->sharedLock())->orderBy('id')->get([
+                'id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents', 'evidence_mime',
+            ])->all();
     }
 
-    public function remaining(object $job): array
+    public function remaining(object $job, bool $currentRead = false): array
     {
         $remaining = array_column($this->decode($job->lines), 'quantity', 'line_id');
-        foreach ($this->parcels($job->id) as $parcel) {
+        foreach ($this->parcels($job->id, $currentRead) as $parcel) {
             foreach ($this->decode($parcel->contents) as $id => $quantity) {
                 $remaining[$id] -= $quantity;
             }
@@ -128,7 +130,7 @@ final class PackingStation
 
         return DB::transaction(function () use ($actor, $id, $measurements, $contents, $key, $evidence, $hash): string {
             $job = $this->job($actor, $id, true);
-            $existing = DB::table('packing_parcels')->where('operation_key', $key)->first();
+            $existing = DB::table('packing_parcels')->where('operation_key', $key)->sharedLock()->first();
             if ($existing) {
                 abort_unless((int) $existing->packing_job_id === $id && (int) $existing->user_id === $actor->id
                     && $existing->voided_at === null && hash_equals($existing->fingerprint, $hash), 409);
@@ -137,7 +139,7 @@ final class PackingStation
             }
             $this->assertWritable($job);
             abort_unless($job->state === 'pending', 409, 'El packing ya está confirmado.');
-            $remaining = $this->remaining($job);
+            $remaining = $this->remaining($job, currentRead: true);
             if ($contents === [] || collect($contents)->contains(fn ($qty, $line) => $qty < 1 || $qty > ($remaining[$line] ?? 0))) {
                 throw ValidationException::withMessages(['contents' => 'Indica artículos del pedido y cantidades que aún queden por embalar.']);
             }
@@ -164,7 +166,7 @@ final class PackingStation
             }
             $this->assertWritable($job);
             if ($confirmation) {
-                if (array_filter($this->remaining($job)) !== [] || $this->parcels($id) === []) {
+                if (array_filter($this->remaining($job, currentRead: true)) !== [] || $this->parcels($id, currentRead: true) === []) {
                     throw ValidationException::withMessages(['packing' => 'Embala todas las unidades verificadas antes de confirmar.']);
                 }
                 $changes = ['state' => 'packed', 'packed_by' => $actor->id, 'packed_at' => now()];
@@ -270,11 +272,12 @@ final class PackingStation
         return json_decode($value, true, flags: JSON_THROW_ON_ERROR);
     }
 
-    private function assertWritable(object $job): void
+    public function assertWritable(object $job, bool $currentRead = true): void
     {
-        abort_unless($this->profile((int) $job->client_id, (int) $job->warehouse_id, true)?->enabled,
+        abort_unless($this->profile((int) $job->client_id, (int) $job->warehouse_id, $currentRead)?->enabled,
             409, 'El packing no está habilitado para este ámbito.');
-        $status = MerchandiseRequest::query()->whereKey($job->merchandise_request_id)->sharedLock()->value('status');
+        $status = MerchandiseRequest::query()->whereKey($job->merchandise_request_id)->where('client_id', $job->client_id)
+            ->when($currentRead, fn ($query) => $query->sharedLock())->value('status');
         abort_unless(in_array($status, [MerchandiseRequest::STATUS_PREPARING, MerchandiseRequest::STATUS_PENDING,
             MerchandiseRequest::STATUS_PARTIALLY_FULFILLED], true), 409, 'El pedido ya no admite operaciones de packing.');
     }

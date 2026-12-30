@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
+use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\SessionController;
@@ -47,6 +48,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');
     });
 
+    Route::post('/tasks/packing/{job}/parcels', [PackingParcelController::class, 'store'])
+        ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-parcel', MobileBearer::class])
+        ->name('packing.parcels.store');
     Route::post('/inventory/blind-counts/{count}/lines/{line}/readings', [BlindInventoryCaptureController::class, 'store'])
         ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])
         ->middleware(['throttle:30,1,mobile-blind-capture', MobileBearer::class])->name('inventory.blind-counts.capture.store');

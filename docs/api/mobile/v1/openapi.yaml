@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.15
+  version: 1.8.0-lab.16
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -952,6 +952,61 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePackingPage' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcel-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    get:
+      operationId: readMobilePackingParcelContext
+      description: Trabajo pendiente y líneas por unidades disponibles en la pareja vigente del operario. Requiere packing.parcel.create y el indicador del recinto.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Pareja, referencia y líneas elegibles para el bulto.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingParcelContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcels:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    post:
+      operationId: createMobilePackingParcel
+      description: Registra un bulto con una línea por unidades, cotejando validez, saldo y etiqueta canónicos de PackingStation. Admite hasta 4096 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePackingParcelInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingParcelReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcel-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePackingParcelReceipt
+      description: Recupera el comprobante del mismo operario con pareja vigente. Conserva el código de etiqueta si WMS anuló el bulto.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingParcelReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/packing/{packingId}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1417,6 +1472,11 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobilePackingParcelJob:
+      name: job
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
     MobilePickingRunPath:
       name: run
       in: path
@@ -1447,6 +1507,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePackingParcelReceipt:
+      description: Comprobante del bulto con su etiqueta canónica.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePackingParcelReceipt' }
     MobilePickingExecutionReceipt:
       description: Comprobante del evento WMS. El cierre identifica el trabajo de packing creado.
       headers:
@@ -1528,6 +1596,65 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobilePackingParcelContext:
+      type: object
+      required: [jobId, clientId, warehouseId, orderReference, lines, page, nextPage]
+      additionalProperties: false
+      properties:
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        lines:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [id, sku, description, lot, remainingUnits]
+            additionalProperties: false
+            properties:
+              id: { $ref: '#/components/schemas/Identifier' }
+              sku: { type: string }
+              description: { type: [string, 'null'] }
+              lot: { type: [string, 'null'] }
+              remainingUnits: { type: integer, minimum: 1 }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobilePackingParcelInput:
+      type: object
+      required: [lineId, quantityUnits, packaging, weightGrams, lengthMm, widthMm, heightMm]
+      additionalProperties: false
+      properties:
+        lineId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+        quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
+        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
+        widthMm: { type: integer, minimum: 1, maximum: 12000 }
+        heightMm: { type: integer, minimum: 1, maximum: 12000 }
+    MobilePackingParcelReceipt:
+      type: object
+      required: [operationKey, jobId, parcelId, labelCode, lineId, quantityUnits, packaging, weightGrams, lengthMm, widthMm, heightMm, state, recordedAt, voidedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        parcelId: { $ref: '#/components/schemas/Identifier' }
+        labelCode: { type: string, pattern: '^PKG-[0-9A-F]{32}$' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
+        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
+        widthMm: { type: integer, minimum: 1, maximum: 12000 }
+        heightMm: { type: integer, minimum: 1, maximum: 12000 }
+        state: { type: string, enum: [registered, voided] }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        voidedAt:
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePutawayTask:
       type: object
       required: [taskId, version, phase, assignment, origin, serialCount, destination, reconciliation]
@@ -2237,7 +2364,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute y packing.parcel.create, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
