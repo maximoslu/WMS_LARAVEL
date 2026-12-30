@@ -20,6 +20,13 @@ final class PutawayPilot
         return app()->environment('local', 'testing') && config('wms.putaway_laboratory');
     }
 
+    public function canReadQueue(int $client, int $warehouse): bool
+    {
+        return $this->enabled()
+            && Warehouse::query()->whereKey($warehouse)->where('client_id', $client)->where('active', true)->exists()
+            && ! $this->row($client, $warehouse)->exists();
+    }
+
     public function assertOpen(int $client, int $warehouse): void
     {
         // The caller's transaction keeps the warehouse stable through commit.

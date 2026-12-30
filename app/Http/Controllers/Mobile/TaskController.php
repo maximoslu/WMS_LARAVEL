@@ -10,6 +10,8 @@ use App\Services\Mobile\MobileAccess;
 use App\Services\Mobile\MobileSessionService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\OperationalTasks\TaskCommands;
+use App\Services\Stock\PutawayPilot;
+use App\Services\Stock\StockPutaway;
 use App\Support\Mobile\MobileProblem;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -33,14 +35,47 @@ final class TaskController
     public function index(Request $request): JsonResponse
     {
         $actor = $this->actor($request);
-        $input = $request->validate([
+        $input = $request->validate($this->queueRules());
+        $query = $this->access->visible($actor, $request->boolean('available'))->where('source_type', 'receipt');
+
+        return $this->queuePage($query, $actor, $request, $input);
+    }
+
+    public function putawayIndex(Request $request, PutawayPilot $pilot): JsonResponse
+    {
+        abort_unless($pilot->enabled(), 404);
+        $actor = $this->actor($request);
+        $input = $request->validate($this->queueRules() + [
+            'clientId' => ['required', 'integer', 'min:1'],
+            'warehouseId' => ['required', 'integer', 'min:1'],
+        ]);
+        $clientId = (int) $input['clientId'];
+        $warehouseId = (int) $input['warehouseId'];
+        abort_unless($this->access->allows($actor, $clientId, $warehouseId)
+            && $pilot->canReadQueue($clientId, $warehouseId), 404);
+
+        $query = $this->access->visible($actor, $request->boolean('available', true))
+            ->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
+            ->where('source_type', StockPutaway::SOURCE)->where('status', '<>', OperationalTask::CLOSED)
+            ->whereExists(fn ($records) => $records->selectRaw('1')->from('stock_putaways')
+                ->whereColumn('operational_task_id', 'operational_tasks.id')->whereNull('replenishment_destination_id'));
+
+        return $this->queuePage($query, $actor, $request, $input);
+    }
+
+    private function queueRules(): array
+    {
+        return [
             'available' => ['sometimes', Rule::in(['0', '1', 'true', 'false'])],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
-        ]);
+        ];
+    }
+
+    private function queuePage(Builder $query, User $actor, Request $request, array $input): JsonResponse
+    {
         $session = $this->sessions->assignmentHash($request);
-        $queue = $this->access->visible($actor, $request->boolean('available'))->where('source_type', 'receipt')
-            ->orderBy('priority')->orderBy('created_at')->orderBy('id')
+        $queue = $query->orderBy('priority')->orderBy('created_at')->orderBy('id')
             ->simplePaginate((int) ($input['limit'] ?? 25), page: (int) ($input['page'] ?? 1));
 
         return response()->json([

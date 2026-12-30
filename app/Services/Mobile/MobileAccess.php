@@ -7,11 +7,15 @@ use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\GoodsReceipts\InboundNotices;
+use App\Services\Stock\PutawayPilot;
 use Illuminate\Database\Eloquent\Builder;
 
 final class MobileAccess
 {
-    public function __construct(private readonly InboundNotices $notices) {}
+    public function __construct(
+        private readonly InboundNotices $notices,
+        private readonly PutawayPilot $putaway,
+    ) {}
 
     public function capabilities(User $user): array
     {
@@ -51,6 +55,9 @@ final class MobileAccess
         }
         if ($this->canRelocateStock($user)) {
             $keys[] = 'stock.relocate';
+        }
+        if ($this->putaway->enabled() && in_array('tasks.read', $keys, true)) {
+            $keys[] = 'putaway.read';
         }
         $scope = array_diff_key($capability, ['key' => true]);
 

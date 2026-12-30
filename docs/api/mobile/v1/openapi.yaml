@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.6.0-lab.1
+  version: 1.7.0-lab.1
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -471,6 +471,30 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileTaskPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/putaway:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePutawayTasks
+      description: Cola de ubicación del piloto abierto, en la pareja cliente y nave autorizada. Requiere putaway.read. La vista disponible sigue las reglas vigentes de asignación. La vista de seguimiento muestra las tareas abiertas asignadas al operario o, para Administración, las abiertas de su ámbito.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: warehouseId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+        - { name: available, in: query, schema: { type: boolean, default: true } }
+      responses:
+        '200':
+          description: Resumen de tareas de ubicación, sin instrucciones físicas ni datos de mercancía.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /tasks/{task}:
     parameters:
