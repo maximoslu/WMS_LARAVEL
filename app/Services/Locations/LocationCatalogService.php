@@ -3,6 +3,8 @@
 namespace App\Services\Locations;
 
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
+use App\Models\Warehouse;
 use App\Support\Locations\LocationCode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -61,6 +63,10 @@ class LocationCatalogService
         $total = $to - $from + 1;
 
         DB::transaction(function () use ($warehouseId, $type, $from, $to, $apply, &$created, &$existing, &$errors): void {
+            if ($apply) {
+                Warehouse::query()->lockForUpdate()->findOrFail($warehouseId);
+            }
+            $aliases = LocationCodeAlias::query()->where('warehouse_id', $warehouseId)->pluck('location_id', 'code');
             for ($value = $from; $value <= $to; $value++) {
                 $payload = $this->payload($warehouseId, $type, (string) $value, active: true);
                 $exists = Location::query()->catalog()
@@ -70,6 +76,12 @@ class LocationCatalogService
 
                 if ($exists) {
                     $existing++;
+
+                    continue;
+                }
+
+                if ($aliases->has($payload['code'])) {
+                    $errors++;
 
                     continue;
                 }
@@ -125,6 +137,7 @@ class LocationCatalogService
         }
 
         DB::transaction(function () use ($warehouseId, $prefix, $moduleFrom, $moduleTo, $levels, $expectedCodes, &$created, &$existing): void {
+            Warehouse::query()->lockForUpdate()->findOrFail($warehouseId);
             $now = now();
             $storedCodes = Location::query()->catalog()
                 ->where('warehouse_id', $warehouseId)
@@ -144,6 +157,14 @@ class LocationCatalogService
                 }
 
                 $knownCodes[$identity] = true;
+            }
+
+            $protected = LocationCodeAlias::query()->where('warehouse_id', $warehouseId)
+                ->whereIn('code', array_keys(array_diff_key($expectedCodes, $knownCodes)))->orderBy('code')->value('code');
+            if ($protected !== null) {
+                throw ValidationException::withMessages([
+                    'prefix' => 'El código '.$protected.' corresponde a una etiqueta anterior de otra ubicación de esta nave.',
+                ]);
             }
 
             for ($module = $moduleFrom; $module <= $moduleTo; $module++) {

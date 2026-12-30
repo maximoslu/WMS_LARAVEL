@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class Location extends Model
 {
@@ -38,7 +39,26 @@ class Location extends Model
     {
         static::saving(function (self $location): void {
             $location->code = LocationCode::normalize($location->code);
+            if ($location->isDirty(['code', 'warehouse_id', 'catalog_version']) && ! $location->retired()) {
+                $owner = LocationCodeAlias::owner($location->warehouse_id, $location->code);
+                if ($owner !== null && $owner !== $location->id) {
+                    throw ValidationException::withMessages([
+                        'code' => 'El código '.$location->code.' corresponde a una etiqueta anterior de otra ubicación de esta nave.',
+                    ]);
+                }
+            }
         });
+    }
+
+    public function codeAliases(): HasMany
+    {
+        return $this->hasMany(LocationCodeAlias::class);
+    }
+
+    public function scopeWhereCodeAlias(Builder $query, string $code): Builder
+    {
+        return $query->whereHas('codeAliases', fn (Builder $aliases) => $aliases
+            ->whereColumn('location_code_aliases.warehouse_id', 'locations.warehouse_id')->where('code', $code));
     }
 
     public function scopeCatalog(Builder $query): Builder

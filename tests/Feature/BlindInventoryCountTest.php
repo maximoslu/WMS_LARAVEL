@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
@@ -63,10 +64,14 @@ class BlindInventoryCountTest extends TestCase
         $this->assertSame(1, $line->readings()->count());
         $this->assertSame(137, $batch->fresh()->quantity_units);
 
+        $location = $batch->location;
+        LocationCodeAlias::remember($location, $location->code);
+        $location->update(['code' => 'PRU-CALLE-101']);
+
         $this->post($read, Fixture::reading(2))->assertForbidden();
         $this->actingAs($recounter)->get($pda)->assertOk()->assertSee('Segundo recuento')
             ->assertDontSee('>137<', false)->assertDontSee('value="129"', false);
-        $this->post($read, Fixture::reading(2))->assertRedirect($pda);
+        $this->post($read, ['location' => 'PRU-CALLE-101'] + Fixture::reading(2))->assertRedirect($pda);
         $this->assertSame(137, $batch->fresh()->quantity_units);
         $this->assertSame(0, InventoryMovement::query()->count());
 

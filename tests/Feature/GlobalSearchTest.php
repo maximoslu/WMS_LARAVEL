@@ -8,6 +8,7 @@ use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
 use App\Models\Role;
@@ -387,6 +388,17 @@ class GlobalSearchTest extends TestCase
         $this->assertSame([], $this->resultsFor('locations', 'NO-EXISTE'));
         $this->actingAs($this->user(Role::CLIENTE));
         $this->postJson(route('global-search.index'), ['q' => 'RACK'])->assertForbidden();
+    }
+
+    public function test_location_result_from_previous_label_points_to_current_code(): void
+    {
+        $location = Location::factory()->create(['code' => 'PRU-CALLE-101']);
+        LocationCodeAlias::remember($location, 'N23-CALLE-1');
+        $this->actingAs($this->user(Role::SUPERADMIN));
+
+        $results = $this->resultsFor('locations', 'n23-calle-1');
+        $this->assertSame(['PRU-CALLE-101'], array_column($results, 'subtitle'));
+        $this->assertStringContainsString('search=PRU-CALLE-101', $results[0]['url']);
     }
 
     public function test_client_directory_is_available_only_to_admin_roles(): void

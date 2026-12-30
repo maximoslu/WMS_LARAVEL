@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\LogisticUnit;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
@@ -238,7 +239,7 @@ final class StockPutaway
             $this->invalid('Confirma el destino asignado a la instrucción física.');
         }
         $destination = $this->lockLocations($task, $row, $destinationId);
-        if (($intent['location'] ?? null) !== $destination->code) {
+        if (! LocationCodeAlias::matches($destination, $intent['location'] ?? null)) {
             $this->invalid('El código leído no corresponde a la ubicación asignada.');
         }
         [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
@@ -259,7 +260,7 @@ final class StockPutaway
         $this->lockLocations($task, $row, (int) $row->held_location_id);
         [$batch, $unit] = $this->loadUnit($task, $row, currentRead: true);
         $this->verifyUnit($batch, $unit, $intent);
-        if (($intent['location'] ?? null) !== $batch->location->code) {
+        if (! LocationCodeAlias::matches($batch->location, $intent['location'] ?? null)) {
             $this->invalid('Administración debe cotejar físicamente la mercancía en el origen.');
         }
         $removed = DB::table('pilot_guided_moves')->where('operational_task_step_id', $task->steps->sole()->id)

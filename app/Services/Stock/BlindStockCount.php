@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\InventoryMovement;
 use App\Models\ItemCode;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\Role;
 use App\Models\StockInventoryCountLine;
 use App\Models\StockInventorySession;
@@ -177,7 +178,7 @@ class BlindStockCount
             abort_unless($actor->active && $actor->hasRole(Role::ALMACEN) && $session->{$actorField} === $actor->id
                 && ($actor->client_id === null || $actor->client_id === $session->client_id), 403);
             $identity = $line->identity;
-            if ($scans['location'] !== LocationCode::normalize($identity['location_code'])
+            if (! $this->matchesLocationReading($line, $scans['location'])
                 || ! in_array($scans['item'], array_map(ItemCode::key(...), $identity['item_codes']), true)
                 || $scans['label'] !== mb_strtoupper((string) $identity['label'])
                 || ($identity['label'] === null && $scans['lot'] !== $identity['lot'])) {
@@ -206,7 +207,7 @@ class BlindStockCount
             }
 
             $batch = $this->lockBatch($line);
-            if ($batch === null || $this->lockedSnapshot($batch, $line->capturesSerials())['signature'] !== $line->stock_signature) {
+            if ($batch === null || $this->lockedSnapshot($batch, $line->capturesSerials(), $identity['location_code'])['signature'] !== $line->stock_signature) {
                 return $this->markStale($actor, $session, $line);
             }
 
@@ -248,14 +249,14 @@ class BlindStockCount
             }
 
             $batch = $this->lockBatch($line);
-            $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials() || $decision === 'restart') : null;
+            $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials() || $decision === 'restart', $line->identity['location_code']) : null;
 
             if ($decision === 'restart') {
                 $piece = collect($stock['units'] ?? [])->first(fn (array $candidate) => $candidate['id'] === $line->identity['unit_id']
                     && $candidate['label'] === $line->identity['label']);
 
                 if ($batch === null || ! $batch->active || $batch->location_id !== $line->identity['location_id']
-                    || $stock['location']?->code !== $line->identity['location_code'] || ! $stock['location']?->active
+                    || ! $stock['location']?->active || ! LocationCodeAlias::matches($stock['location'], $line->identity['location_code'])
                     || $stock['location']?->warehouse_id !== $session->scope_filters['warehouse_id']
                     || $stock['location']?->zone !== $session->scope_filters['zone']
                     || $batch->item?->sku !== $line->identity['sku'] || $batch->lot !== $line->identity['lot'] || $piece === null) {
@@ -303,7 +304,7 @@ class BlindStockCount
         }
         foreach ($lines as $line) {
             $batch = $this->lockBatch($line);
-            $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials()) : null;
+            $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials(), $line->identity['location_code']) : null;
             $matched = $line->state === 'matched' && $stock && $stock['signature'] === $line->stock_signature;
             $adjusted = $line->state === 'adjusted' && $stock && $stock['latest_movement_id'] === $line->movement_id
                 && $stock['location']?->active && $stock['location']->id === $line->identity['location_id']
@@ -355,9 +356,27 @@ class BlindStockCount
         return StockPallet::query()->whereKey($line->stock_pallet_id)->lockForUpdate()->first();
     }
 
-    private function lockedSnapshot(StockPallet $batch, bool $includeSerials = false): array
+    private function matchesLocationReading(StockInventoryCountLine $line, string $code): bool
+    {
+        if ($code === LocationCode::normalize($line->identity['location_code'])) {
+            return true;
+        }
+
+        $inventoryLocation = $line->inventoryLocation;
+        $location = $inventoryLocation->location;
+
+        return $location && $location->id === (int) $line->identity['location_id']
+            && $location->warehouse_id === $inventoryLocation->warehouse_id
+            && LocationCodeAlias::matches($location, $code);
+    }
+
+    private function lockedSnapshot(StockPallet $batch, bool $includeSerials = false, ?string $previousCode = null): array
     {
         $location = Location::query()->whereKey($batch->location_id)->sharedLock()->first();
+        $locationIdentity = $location?->only(['id', 'code', 'warehouse_id', 'zone', 'active']);
+        if ($location && $previousCode !== null && LocationCodeAlias::matches($location, $previousCode)) {
+            $locationIdentity['code'] = $previousCode;
+        }
         $movement = InventoryMovement::query()->where('stock_pallet_id', $batch->id)
             ->orderByDesc('id')->lockForUpdate()->first(['id']);
         $units = $batch->logisticUnits()->inStock()->orderBy('id')->lockForUpdate()->get()
@@ -397,7 +416,7 @@ class BlindStockCount
                 StockBatchIdentity::fromStockPallet($batch)->hash(), $batch->active, $batch->pallet_code,
                 $batch->quantity_units, $batch->full_pallets, (string) $batch->warehouse_pallets,
                 collect(range(1, StockPallet::MAX_PEAK_COLUMNS))->map(fn (int $i) => (int) $batch->{'peak_'.$i}),
-                $location?->only(['id', 'code', 'warehouse_id', 'zone', 'active']),
+                $locationIdentity,
                 $movement?->id, $units, ...($registered === null ? [] : [$registered]),
             ], JSON_THROW_ON_ERROR)),
         ];

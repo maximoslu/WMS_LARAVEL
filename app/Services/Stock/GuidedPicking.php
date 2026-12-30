@@ -8,6 +8,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingLine;
 use App\Models\GuidedPickingRun;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
@@ -315,11 +316,13 @@ final class GuidedPicking
             $this->invalid('Indica una cantidad válida y un motivo para el faltante. Las matrículas reservadas se preparan completas.');
         }
 
-        if ($quantity === 0 && $line->stock_reservation_id !== null
-            && (($observation['location'] ?? null) !== $plan['location']
-                || ! Location::query()->whereKey($plan['location_id'])->where('warehouse_id', $task->warehouse_id)
-                    ->where('code', $plan['location'])->where('active', true)->sharedLock()->first())) {
-            $this->invalid('Lee la ubicación donde comprobaste el faltante.');
+        if ($quantity === 0 && $line->stock_reservation_id !== null) {
+            $location = Location::query()->catalog()->whereKey($plan['location_id'])->where('warehouse_id', $task->warehouse_id)
+                ->where('active', true)->sharedLock()->first();
+            if ($location === null || ! LocationCodeAlias::matches($location, $plan['location'])
+                || ! LocationCodeAlias::matches($location, $observation['location'] ?? null)) {
+                $this->invalid('Lee la ubicación donde comprobaste el faltante.');
+            }
         }
 
         if ($quantity > 0) {
@@ -331,7 +334,7 @@ final class GuidedPicking
             $plate = $observation['logistic_unit'] ?? null;
             $byLabel = $line->canConfirmByLabel() && ! $batch->serial_tracked && $plate === $plan['logistic_unit'];
             if ((! ($byLabel && $article === null) && ! in_array($article, $codes, true))
-                || ($observation['location'] ?? null) !== $plan['location']
+                || ! LocationCodeAlias::matches($batch->location, $observation['location'] ?? null)
                 || ($plan['lot'] !== LotNormalizer::NO_LOT && ! ($byLabel && $lot === null) && $lot !== $plan['lot'])
                 || $plate !== $plan['logistic_unit']) {
                 $this->invalid('La lectura de artículo, ubicación, lote o matrícula no coincide con la partida reservada.');
@@ -374,7 +377,7 @@ final class GuidedPicking
         abort_unless($batch && $hold && (int) $batch->item_id === $plan['item_id']
             && (int) $batch->location_id === $plan['location_id'] && $batch->lot === $plan['lot']
             && $batch->location?->active && (int) $batch->location->warehouse_id === (int) $task->warehouse_id
-            && $batch->location->code === $plan['location'] && $hold->remaining_units >= $quantity
+            && LocationCodeAlias::matches($batch->location, $plan['location']) && $hold->remaining_units >= $quantity
             && $this->availability->eligibleUnits($batch) >= $quantity
             && array_diff($plan['serials'], $hold->serials ?? []) === []
             && $hold->logistic_unit_id === $plan['logistic_unit_id'], 409, 'La partida o su reserva cambió. Comprueba el faltante antes de continuar.');
