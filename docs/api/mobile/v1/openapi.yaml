@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.4.0-lab.1
+  version: 1.5.0-lab.1
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -388,6 +388,26 @@ paths:
         '200': { $ref: '#/components/responses/MobileOperationReceipt' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /receipts/confirmation-history:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listReceiptConfirmationHistory
+      description: Últimas confirmaciones del actor en su ámbito vigente, incluidas las entradas cuyas ubicaciones se hayan retirado de la misma nave. Permite cotejar confirmaciones cuando se pierde la clave local.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Confirmaciones acreditadas, de más reciente a más antigua.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptConfirmationHistory' }
+        default: { $ref: '#/components/responses/Error' }
   /operations/{idempotencyKey}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -397,7 +417,7 @@ paths:
         schema: { $ref: '#/components/schemas/IdempotencyKey' }
     get:
       operationId: readMobileReceiptOperation
-      description: Recupera el recibo de confirmación de entrada después de revalidar actor, cliente, nave y permiso vigente.
+      description: Recupera el recibo de confirmación de entrada después de revalidar actor, cliente, nave y permiso vigente. La retirada de una ubicación de la misma nave conserva la consulta histórica mientras se mantenga el ámbito.
       responses:
         '200': { $ref: '#/components/responses/MobileOperationReceipt' }
         '404': { $ref: '#/components/responses/Error' }
@@ -567,6 +587,25 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobileReceiptConfirmationHistory:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MobileHistoricalReceiptConfirmation' }
+    MobileHistoricalReceiptConfirmation:
+      type: object
+      required: [subjectId, reference, recordedAt, correlationId, state]
+      additionalProperties: false
+      properties:
+        subjectId: { $ref: '#/components/schemas/Identifier' }
+        reference: { type: string, maxLength: 255 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        state: { type: string, const: completed }
     MobilePendingReceiptPage:
       type: object
       required: [items, nextCursor]
