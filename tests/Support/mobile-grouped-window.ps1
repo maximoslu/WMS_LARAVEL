@@ -565,6 +565,7 @@ try {
             ) $scenarioEnvironment)
         }
         if ($ConsumerScript) {
+            if ($InboundAlertPreferences) { $scenarioEnvironment.MAXIMO_LAB_INBOUND_ALERT_PREFERENCES_E2E = '1' }
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
             $consumerEnvironment = @{
