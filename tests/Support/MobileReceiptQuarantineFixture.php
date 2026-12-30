@@ -55,9 +55,9 @@ final class MobileReceiptQuarantineFixture
             $control = $this->actor('almacen2');
             $first = $this->pair($this->prefix, $admin, $operator, self::PENDING_UNITS + self::HELD_UNITS);
             $second = $this->pair($this->prefix.'-CONTROL', $admin, $control, self::OTHER_UNITS);
-            $pending = $this->record($first, $operator, 'PENDING', self::PENDING_UNITS);
-            $held = $this->record($first, $operator, 'HELD', self::HELD_UNITS);
-            $other = $this->record($second, $control, 'OTHER', self::OTHER_UNITS);
+            $pending = $this->record($first, $admin, $operator, 'PENDING', self::PENDING_UNITS);
+            $held = $this->record($first, $admin, $operator, 'HELD', self::HELD_UNITS);
+            $other = $this->record($second, $admin, $control, 'OTHER', self::OTHER_UNITS);
             app(GoodsReceiptConfirmationService::class)->confirm($held, $operator);
 
             return [
@@ -131,20 +131,21 @@ final class MobileReceiptQuarantineFixture
         return compact('notice', 'location', 'item');
     }
 
-    private function record(array $pair, User $actor, string $suffix, int $units): GoodsReceipt
+    private function record(array $pair, User $admin, User $actor, string $suffix, int $units): GoodsReceipt
     {
         /** @var InboundNotice $notice */
         $notice = $pair['notice'];
         $number = $this->prefix.'-'.$suffix;
         $receipt = GoodsReceipt::query()->create([
-            'receipt_number' => $number, 'client_id' => $notice->client_id, 'inbound_notice_id' => $notice->id,
-            'created_by' => $actor->id, 'status' => GoodsReceipt::STATUS_PENDING_REVIEW,
+            'receipt_number' => $number, 'client_id' => $notice->client_id,
+            'created_by' => $actor->id, 'status' => GoodsReceipt::STATUS_DRAFT,
             'received_at' => today()->toDateString(), 'notify_on_confirmation' => false,
         ]);
         $line = $receipt->lines()->create([
             'item_id' => $pair['item']->id, 'sku' => $pair['item']->sku, 'description' => $pair['item']->description,
             'location_id' => $pair['location']->id, 'lot' => $number, 'quantity_units' => $units, 'units_per_pallet' => 0,
         ]);
+        $receipt = app(InboundNotices::class)->link($admin, $notice, $receipt);
         app(ReceiptQuarantine::class)->record(
             $actor, $receipt, $line, $units, 'Daño documentado en el ensayo sintético.',
             UploadedFile::fake()->createWithContent('prueba.pdf', "%PDF-1.4\n% Evidencia sintética del recinto\n"),
@@ -163,6 +164,12 @@ final class MobileReceiptQuarantineFixture
             'stock_pallets', 'stock_reservations', 'inventory_movements', 'audit_logs',
         ] as $table) {
             $rows[$table] = DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
+        }
+        foreach ($rows['goods_receipts'] as $receipt) {
+            $notice = $rows['inbound_notices']->firstWhere('id', $receipt->inbound_notice_id);
+            if ($notice === null || (int) $notice->client_id !== (int) $receipt->client_id) {
+                throw new RuntimeException('Cada retención sintética requiere su aviso en el cliente de origen.');
+            }
         }
         $receiptIds = $rows['goods_receipts']->pluck('id');
         $rows['goods_receipt_lines'] = DB::table('goods_receipt_lines')->whereIn('goods_receipt_id', $receiptIds)->orderBy('id')->get();

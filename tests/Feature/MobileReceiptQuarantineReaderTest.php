@@ -188,6 +188,11 @@ final class MobileReceiptQuarantineReaderTest extends TestCase
         }
         $fixture = new MobileReceiptQuarantineFixture('RL30DEC32F7');
         $manifest = $fixture->seed();
+        $linked = GoodsReceipt::query()->whereIn('receipt_number', [
+            $manifest['quarantinePendingReference'], $manifest['quarantineHeldReference'], $manifest['quarantineOtherReference'],
+        ])->whereNotNull('inbound_notice_id')->pluck('inbound_notice_id');
+        $this->assertCount(3, $linked);
+        $this->assertCount(2, $linked->unique());
         $client = Client::query()->findOrFail($manifest['quarantineClientId']);
         $warehouse = Warehouse::query()->findOrFail($manifest['quarantineWarehouseId']);
         $otherClient = Client::query()->findOrFail($manifest['quarantineOtherClientId']);
