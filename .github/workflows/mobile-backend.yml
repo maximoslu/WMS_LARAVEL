@@ -58,4 +58,4 @@ jobs:
       - name: Comprobar perímetro y circuitos móviles
         run: >-
           php vendor/phpunit/phpunit/phpunit --colors=never
-          --filter 'Mobile(LabBoundary|SessionService|ReceiptHistory|InboundAlertInbox|BlindInventoryCapture|OrderDetail|PackingReader|PackingLabFixture|PutawayConfirmation|ShipmentDetail|ShipmentDetailLabFixture|AgendaBlindFixture|PickingDetail|PortalDraft|PortalDraftEditLabFixture)Test'
+          --filter 'Mobile.*Test'
