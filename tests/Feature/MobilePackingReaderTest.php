@@ -29,8 +29,8 @@ final class MobilePackingReaderTest extends TestCase
         $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
         $this->seed(RoleSeeder::class);
         $client = Client::factory()->create(['active' => true]);
-        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
-        $otherWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['code' => 'MOB-PACKING-PRIMARY', 'active' => true]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'MOB-PACKING-SECONDARY', 'active' => true]);
         $operator = User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())->create();
         $scope = OperationalTaskScope::query()->create([
             'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'user_id' => $operator->id, 'enabled' => true,

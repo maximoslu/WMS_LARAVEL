@@ -55,7 +55,7 @@ jobs:
           test -z "$DB_URL"
           composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Comprobar perímetro, sesiones, historial y bandeja
+      - name: Comprobar perímetro y circuitos móviles
         run: >-
           php vendor/phpunit/phpunit/phpunit --colors=never
-          --filter 'MobileLabBoundaryTest|MobileSessionServiceTest|MobileReceiptHistoryTest|MobileInboundAlertInboxTest'
+          --filter 'Mobile(LabBoundary|SessionService|ReceiptHistory|InboundAlertInbox|BlindInventoryCapture|OrderDetail|PackingReader|PackingLabFixture)Test'

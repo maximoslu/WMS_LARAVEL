@@ -118,7 +118,7 @@ final class MobileInboundAlertInboxTest extends TestCase
         [$peer, $otherClient, $otherWarehouse] = $this->scope();
         $own = $this->notice($actor, $client, $warehouse);
         $this->notice($peer, $otherClient, $otherWarehouse);
-        $otherOwnWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $otherOwnWarehouse = Warehouse::factory()->for($client)->create(['code' => 'MOB-INBOX-SECONDARY', 'active' => true]);
         $this->allow($actor, $client, $otherOwnWarehouse);
         $this->evaluate();
         $this->authenticate($actor);
@@ -178,7 +178,7 @@ final class MobileInboundAlertInboxTest extends TestCase
     private function scope(): array
     {
         $client = Client::factory()->create(['active' => true]);
-        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['code' => 'MOB-INBOX-PRIMARY', 'active' => true]);
         $actor = $this->operator();
 
         return [$actor, $client, $warehouse, $this->allow($actor, $client, $warehouse)];
