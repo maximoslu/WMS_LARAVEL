@@ -74,6 +74,7 @@ final class MobileInboundAlertInbox
 
     private function visible(User $actor): Builder
     {
+        abort_unless(config('mobile.inbound_inbox') === true, 404);
         abort_unless($this->mobile->hasOperationalScope($actor), 403);
 
         return $this->alerts->visible($actor)->whereNull('resolved_at')->with('notice')

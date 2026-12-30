@@ -1,10 +1,14 @@
 <?php
 
+$grouped = env('WMS_MOBILE_LAB_VARIANT') === 'grouped';
+
 return [
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),
-    'relocations_enabled' => env('WMS_MOBILE_RELOCATIONS_LAB_ENABLED', false),
+    'variant' => $grouped ? 'grouped' : 'stable',
+    'relocations_enabled' => $grouped || (env('WMS_MOBILE_RELOCATIONS_LAB_ENABLED', false) === true),
     'lab_id' => env('WMS_MOBILE_LAB_ID'),
-    'portal_drafts' => env('WMS_MOBILE_LAB_PORTAL_DRAFTS', false),
+    'portal_drafts' => $grouped || (env('WMS_MOBILE_LAB_PORTAL_DRAFTS', false) === true),
+    'inbound_inbox' => $grouped,
     'revision' => 1,
     'minimum_revision' => 1,
 ];

@@ -111,7 +111,11 @@ final class MobilePutawayQueueTest extends TestCase
         $client = $warehouse->client;
         $outside = Warehouse::factory()->for($client)->create(['code' => 'MOB-PUTAWAY-OTHER']);
         $shared = Warehouse::factory()->create(['client_id' => null, 'code' => 'MOB-PUTAWAY-SHARED']);
-        $foreign = Client::factory()->create();
+        $foreign = Client::factory()->create(['active' => true]);
+        $secondPair = Warehouse::factory()->for($foreign)->create(['active' => true]);
+        OperationalTaskScope::query()->create([
+            'user_id' => $operator->id, 'client_id' => $foreign->id, 'warehouse_id' => $secondPair->id, 'enabled' => true,
+        ]);
         OperationalTaskScope::query()->create([
             'user_id' => $operator->id, 'client_id' => $client->id, 'warehouse_id' => $shared->id, 'enabled' => true,
         ]);
@@ -119,7 +123,12 @@ final class MobilePutawayQueueTest extends TestCase
         $owner = User::factory()->for($role)->for($client)->create();
         $delegate = User::factory()->for($role)->for($client)->create(['portal_permissions' => ['reports']]);
         $token = $this->signIn($operator);
-        $this->getJson('/api/mobile/v1/me', $this->headers($token))->assertOk()->assertJsonFragment(['key' => 'putaway.read']);
+        $account = $this->getJson('/api/mobile/v1/me', $this->headers($token))->assertOk()->json('capabilities');
+        $pairs = collect($account)->firstWhere('key', 'putaway.read')['scopes'];
+        $this->assertSame([
+            ['clientId' => (string) $client->id, 'clientName' => $client->name, 'warehouseId' => (string) $warehouse->id, 'warehouseName' => $warehouse->name],
+            ['clientId' => (string) $foreign->id, 'clientName' => $foreign->name, 'warehouseId' => (string) $secondPair->id, 'warehouseName' => $secondPair->name],
+        ], $pairs);
         $this->queue($this->signIn($owner), $warehouse)->assertForbidden();
         $this->queue($this->signIn($delegate), $warehouse)->assertForbidden();
         $this->queue($token, $outside)->assertNotFound()->assertJsonPath('code', 'not_found');
@@ -136,6 +145,8 @@ final class MobilePutawayQueueTest extends TestCase
         $b['task']->update(['status' => OperationalTask::CLOSED]);
         app(PutawayPilot::class)->close($admin, $client->id, $warehouse->id, (string) Str::uuid(), 'Cierre del piloto de ensayo.');
         $this->queue($token, $warehouse)->assertNotFound()->assertJsonPath('code', 'not_found');
+        $account = $this->getJson('/api/mobile/v1/me', $this->headers($token))->assertOk()->json('capabilities');
+        $this->assertSame([$pairs[1]], collect($account)->firstWhere('key', 'putaway.read')['scopes']);
     }
 
     private function signIn(User $user): string

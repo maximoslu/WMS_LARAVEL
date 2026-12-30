@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.7.0-lab.2
+  version: 1.7.0-lab.3
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1015,6 +1015,14 @@ components:
               destination_location: { type: [string, 'null'], maxLength: 255 }
               fill_truck: { type: boolean }
               required_units: { type: [integer, 'null'], minimum: 1 }
+    MobileOperationalScope:
+      type: object
+      required: [clientId, clientName, warehouseId, warehouseName]
+      properties:
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        clientName: { type: string, maxLength: 255 }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        warehouseName: { type: string, maxLength: 255 }
     Capability:
       type: object
       required: [key]
@@ -1035,6 +1043,12 @@ components:
           maxItems: 1000
           uniqueItems: true
           items: { $ref: '#/components/schemas/Identifier' }
+        scopes:
+          type: array
+          description: Parejas cliente y nave exactas del piloto de ubicación abierto. Hasta las primeras 100 ordenadas por identificadores.
+          maxItems: 100
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/MobileOperationalScope' }
     Identity:
       type: object
       required: [actorId, displayName, capabilities]

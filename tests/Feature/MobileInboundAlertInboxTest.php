@@ -32,6 +32,7 @@ final class MobileInboundAlertInboxTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
+        config(['mobile.inbound_inbox' => true]);
         $this->travelTo(CarbonImmutable::parse('2026-12-30 12:00', 'Europe/Madrid'));
         $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
         Notification::fake();
@@ -45,6 +46,11 @@ final class MobileInboundAlertInboxTest extends TestCase
         $this->allow($peer, $client, $warehouse);
         $this->evaluate();
         $this->authenticate($actor);
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'notifications.inbound']);
+        config(['mobile.inbound_inbox' => false]);
+        $this->getJson('/api/mobile/v1/notifications')->assertNotFound();
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonMissing(['key' => 'notifications.inbound']);
+        config(['mobile.inbound_inbox' => true]);
 
         $listed = $this->getJson('/api/mobile/v1/notifications?limit=1')->assertOk()->assertJsonCount(1, 'items')
             ->assertJsonPath('items.0.noticeReference', $notice->referenceCode())

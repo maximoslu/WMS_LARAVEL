@@ -73,6 +73,8 @@ final class MobilePortalDraftTest extends TestCase
         $outside = Client::factory()->create(['active' => true]);
         $owner = $this->owner($client);
         $this->authenticate($owner);
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'portal.order-drafts'])
+            ->assertJsonFragment(['key' => 'portal.drafts.create']);
         $key = (string) Str::uuid();
         $this->postJson(self::PATH, ['notes' => 'Borrador sintético guardado'], ['Idempotency-Key' => $key])->assertCreated();
 
@@ -85,11 +87,13 @@ final class MobilePortalDraftTest extends TestCase
         $delegate = $this->owner($client);
         $delegate->forceFill(['portal_permissions' => ['sections' => ['orders']]])->save();
         $this->authenticate($delegate);
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonMissing(['key' => 'portal.order-drafts']);
         $this->postJson(self::PATH, ['notes' => 'Delegación'], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertForbidden();
 
         $this->authenticate($owner);
         config(['mobile.portal_drafts' => false]);
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonMissing(['key' => 'portal.order-drafts']);
         $this->getJson($this->operation($key))->assertNotFound();
         $this->postJson(self::PATH, ['notes' => 'Cohorte deshabilitada'], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertNotFound();

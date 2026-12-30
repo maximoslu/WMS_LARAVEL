@@ -6,6 +6,7 @@ use App\Models\GoodsReceipt;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\Stock\PutawayPilot;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,11 +41,11 @@ final class MobileAccess
             $this->globalExecutive($user) => [
                 'executive.read', 'stock.read', 'orders.read', 'receipts.read',
                 'shipments.read', 'incidents.read', 'alerts.read', 'receipts.confirm', 'receipts.history',
-                'tasks.read', 'placements.read', 'notifications.inbound',
+                'tasks.read', 'placements.read',
             ],
             default => [
                 'stock.read', 'receipts.read', 'incidents.read', 'alerts.read', 'receipts.confirm',
-                'receipts.history', 'tasks.read', 'placements.read', 'notifications.inbound',
+                'receipts.history', 'tasks.read', 'placements.read',
             ],
         };
         if (! $this->globalExecutive($user) && $this->canReadExecutive($user)) {
@@ -56,12 +57,34 @@ final class MobileAccess
         if ($this->canRelocateStock($user)) {
             $keys[] = 'stock.relocate';
         }
-        if ($this->putaway->enabled() && in_array('tasks.read', $keys, true)) {
-            $keys[] = 'putaway.read';
-        }
         $scope = array_diff_key($capability, ['key' => true]);
+        $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if (in_array('tasks.read', $keys, true)) {
+            if (config('mobile.inbound_inbox') === true) {
+                $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
+            }
+            if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
+                $capabilities[] = ['key' => 'putaway.read', 'scopes' => $pairs] + $scope;
+            }
+        }
 
-        return [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        return $capabilities;
+    }
+
+    private function putawayReadingScopes(User $actor): array
+    {
+        return $this->putaway->openWarehouses()->whereHas('client', fn (Builder $clients) => $clients->where('active', true))
+            ->when(! $this->globalExecutive($actor), fn (Builder $warehouses) => $warehouses->whereIn('warehouses.id',
+                $this->documentScopes($actor)->whereColumn('operational_task_scopes.client_id', 'warehouses.client_id')
+                    ->select('warehouse_id')))
+            ->with('client:id,name')->orderBy('warehouses.client_id')->orderBy('warehouses.id')
+            ->limit(100)->get(['warehouses.id', 'warehouses.client_id', 'warehouses.name'])
+            ->map(fn (Warehouse $warehouse): array => [
+                'clientId' => (string) $warehouse->client_id,
+                'clientName' => $warehouse->client->name,
+                'warehouseId' => (string) $warehouse->id,
+                'warehouseName' => $warehouse->name,
+            ])->all();
     }
 
     public function canReadDocuments(User $user): bool

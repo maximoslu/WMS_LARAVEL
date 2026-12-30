@@ -32,6 +32,7 @@ final class ReadController
         $capabilities = [['key' => 'sessions.manage'], ...$this->access->capabilities($user)];
         if (config('mobile.portal_drafts') === true && $this->access->portalOwner($user)) {
             $capabilities[] = ['key' => 'portal.drafts.create'];
+            $capabilities[] = ['key' => 'portal.order-drafts'];
         }
 
         return response()->json([
