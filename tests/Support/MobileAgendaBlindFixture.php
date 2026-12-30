@@ -11,9 +11,11 @@ use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\StockInventorySession;
 use App\Models\StockPallet;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
@@ -94,8 +96,25 @@ final class MobileAgendaBlindFixture
                 'blindCountSku' => $item->sku, 'blindCountLocation' => $location->code,
                 'blindCountWarehouse' => $warehouse->name, 'blindCountLot' => $this->prefix.'-LOT',
                 'blindCountLineId' => (string) $primary->countLines()->sole()->id,
+                'portalDraftReference' => $this->portalDraftReference($owner),
             ];
         }, 3);
+    }
+
+    private function portalDraftReference(User $owner): ?string
+    {
+        $drafts = MerchandiseRequest::query()->where('client_id', $owner->client_id)->where('requested_by', $owner->id)
+            ->where('notes', 'MOB-DRAFT-RL30DEC32A3-UI')->where('status', MerchandiseRequest::STATUS_DRAFT)->limit(2)->get();
+        $draft = $drafts->count() === 1 ? $drafts->first() : null;
+
+        if ($draft === null || $draft->shipped_at !== null || $draft->goodsDispatches()->exists()
+            || StockReservation::query()->where('merchandise_request_id', $draft->id)->exists()
+            || ! DB::table('mobile_portal_draft_receipts')->where('merchandise_request_id', $draft->id)
+                ->where('client_id', $owner->client_id)->where('actor_id', $owner->id)->whereNotNull('completed_at')->exists()) {
+            return null;
+        }
+
+        return $draft->referenceCode();
     }
 
     private function createBooking(User $owner, string $warehouseCode, string $suffix, string $date): Booking

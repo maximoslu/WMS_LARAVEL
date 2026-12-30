@@ -6,6 +6,7 @@ use App\Http\Middleware\MobileAwareCors;
 use App\Http\Middleware\MobileLabRequest;
 use App\Models\Booking;
 use App\Models\Client;
+use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockInventorySession;
 use App\Models\User;
@@ -15,6 +16,7 @@ use App\Services\Stock\BlindStockCount;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileAgendaBlindFixture;
@@ -58,6 +60,7 @@ final class MobileAgendaBlindFixtureTest extends TestCase
     public function test_combined_fixture_exercises_real_authorization_and_retires_its_scopes(): void
     {
         $manifest = $this->fixture->seed();
+        $this->assertNull($manifest['portalDraftReference']);
         $owner = $this->headers('aurora');
         $this->getJson(self::API.'/bookings?query='.$manifest['bookingReference'], $owner)
             ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $manifest['bookingId']);
@@ -114,6 +117,23 @@ final class MobileAgendaBlindFixtureTest extends TestCase
             $this->assertSame(2, $this->fixture->close()['scopesRetired']);
         }
         $this->assertDatabaseCount('stock_inventory_readings', 1);
+    }
+
+    public function test_the_optional_portal_reference_requires_the_exact_owner_and_completed_receipt(): void
+    {
+        $owner = $this->actor('aurora');
+        $draft = MerchandiseRequest::factory()->create([
+            'client_id' => $owner->client_id, 'requested_by' => $owner->id, 'status' => MerchandiseRequest::STATUS_DRAFT,
+            'notes' => 'MOB-DRAFT-RL30DEC32A3-UI',
+        ]);
+        DB::table('mobile_portal_draft_receipts')->insert([
+            'operation_key' => (string) Str::uuid(), 'actor_id' => $owner->id, 'client_id' => $owner->client_id,
+            'merchandise_request_id' => $draft->id, 'fingerprint' => str_repeat('0', 64),
+            'correlation_id' => (string) Str::uuid(), 'completed_at' => now(),
+        ]);
+
+        $this->assertSame($draft->referenceCode(), $this->fixture->seed()['portalDraftReference']);
+        $this->assertSame(2, $this->fixture->close()['scopesRetired']);
     }
 
     private function actor(string $name): User

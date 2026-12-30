@@ -154,6 +154,9 @@ try {
                 MAXIMO_LAB_BLIND_COUNT_WAREHOUSE = $fixture.blindCountWarehouse
                 MAXIMO_LAB_BLIND_COUNT_LOT = $fixture.blindCountLot
             }
+            if ($fixture.portalDraftReference) {
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_DRAFT_REFERENCE = $fixture.portalDraftReference
+            }
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-agenda-blind-smoke.mjs')
             ) $scenarioEnvironment)
