@@ -48,6 +48,7 @@ final class MobileStockRelocationConfirmationTest extends TestCase
         $this->getJson('/api/mobile/v1/me', $this->headers($token))->assertOk()->assertJsonMissing(['key' => 'stock.relocate']);
         $this->preflight($batch, $destination, $token)->assertOk()->assertJsonMissingPath('relocationPrecondition');
         $this->confirm($batch, [], (string) Str::uuid(), $token)->assertNotFound();
+        $this->getJson('/api/mobile/v1/stock/relocations/history', $this->headers($token))->assertNotFound();
         $this->assertSame($origin->id, $batch->fresh()->location_id);
         $this->assertDatabaseCount('mobile_operation_receipts', 0);
     }
@@ -112,6 +113,37 @@ final class MobileStockRelocationConfirmationTest extends TestCase
         $this->receipt($key, $token)->assertNotFound();
         $this->assertDatabaseCount('mobile_operation_receipts', 1);
         $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_recent_history_recovers_without_the_key_after_restart_and_rechecks_both_warehouses(): void
+    {
+        config(['mobile.relocations_enabled' => true]);
+        [$batch, $origin, $destination, $actor, $other] = $this->fixtures();
+        $capacity = LocationCapacitySetting::query()->where('location_id', $destination->id)->sole();
+        LocationCapacitySetting::query()->create(['location_id' => $origin->id, 'version' => 1, 'facts' => $capacity->facts]);
+        $token = $this->signIn($actor);
+        $first = $this->confirm($batch, $this->confirmationBody($batch, $origin, $destination, $token),
+            (string) Str::uuid(), $token)->assertOk()->json();
+        $second = $this->confirm($batch->fresh(), $this->confirmationBody($batch->fresh(), $destination, $origin, $token),
+            (string) Str::uuid(), $token)->assertOk()->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', headers: $this->headers($token))->assertNoContent();
+        $path = '/api/mobile/v1/stock/relocations/history';
+        $this->getJson($path, $this->headers($token))->assertUnauthorized();
+
+        $headers = $this->headers($this->signIn($actor));
+        unset($first['key'], $second['key']);
+        $this->getJson($path, $headers)->assertOk()->assertExactJson(['items' => [$second, $first]]);
+        $this->getJson($path.'?stockId='.$batch->id.'&limit=1', $headers)->assertOk()->assertExactJson(['items' => [$second]]);
+        $this->getJson($path.'?stockId='.($batch->id + 1), $headers)->assertOk()->assertExactJson(['items' => []]);
+        $this->getJson($path.'?limit=21', $headers)->assertUnprocessable();
+        $this->getJson($path, $this->headers($this->signIn($other)))->assertOk()->assertExactJson(['items' => []]);
+
+        OperationalTaskScope::query()->where('user_id', $actor->id)->where('warehouse_id', $destination->warehouse_id)
+            ->update(['enabled' => false]);
+        $this->getJson($path, $headers)->assertOk()->assertExactJson(['items' => []]);
+        $this->assertDatabaseCount('mobile_operation_receipts', 2);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertSame(5, $batch->fresh()->quantity_units);
     }
 
     public function test_changed_stock_and_capacity_leave_no_claim_and_cannot_reuse_stale_review(): void

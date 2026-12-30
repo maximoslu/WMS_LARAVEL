@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.7.0-lab.1
+  version: 1.7.0-lab.2
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -310,6 +310,25 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/MobileRelocationReceipt' }
         '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /stock/relocations/history:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listStockRelocationHistory
+      description: Comprobantes recientes del actor con ámbito vigente en ambas naves. Una consulta vacía no confirma que una operación incierta haya fallado.
+      parameters:
+        - { name: stockId, in: query, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 20 } }
+      responses:
+        '200':
+          description: Historial de reubicaciones completadas accesibles, limitado a las más recientes.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileRelocationHistory' }
         default: { $ref: '#/components/responses/Error' }
   /stock/relocations/{key}:
     parameters:
@@ -1174,10 +1193,25 @@ components:
         destinationLocationId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         precondition: { $ref: '#/components/schemas/MobileRelocationPrecondition' }
     MobileRelocationReceipt:
+      allOf:
+        - { $ref: '#/components/schemas/MobileRelocationHistoryItem' }
+        - type: object
+          required: [key]
+          properties:
+            key: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobileRelocationHistory:
       type: object
-      required: [key, operation, state, stockId, originWarehouseId, originLocationId, destinationWarehouseId, destinationLocationId, movementRef, correlationId, recordedAt]
+      required: [items]
+      additionalProperties: false
       properties:
-        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MobileRelocationHistoryItem' }
+    MobileRelocationHistoryItem:
+      type: object
+      required: [operation, state, stockId, originWarehouseId, originLocationId, destinationWarehouseId, destinationLocationId, movementRef, correlationId, recordedAt]
+      properties:
         operation: { type: string, const: stock.relocate }
         state: { type: string, const: completed }
         stockId: { $ref: '#/components/schemas/MobilePhysicalStockId' }

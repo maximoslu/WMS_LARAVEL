@@ -8074,3 +8074,6 @@ Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 8
 ## 30/12/2026 · INC-004.2 · Prefijo de ubicaciones por nave
 
 Dirección · Servidor_MONGE · codex/inc-004-2. El Diseñador revisa y guarda la nomenclatura propia de cada nave, con PRU, N23 y N38 acreditados en laboratorio. El catálogo y la PDA reconocen etiquetas anteriores vía ID de ubicación. [Expediente técnico](docs/research/WMS_INC_004_2_PREFIJOS.md).
+## MOB-07 · Recuperación de reubicación cuando falta el registro local
+
+30/12/2026 12:46 Madrid · Codex en Servidor_MONGE · `codex/mobile-fase3/siguiente-backend` desde `298cba33`. Trabajo local sobre el controlador de reubicación, ámbito WMS, OpenAPI y prueba focal. La consulta buscará comprobantes terminados del actor, exigirá ámbito vigente en ambas naves y devolverá referencias sin claves de reintento. Mobile dependerá del contrato propuesto del mismo corte.

@@ -18,6 +18,7 @@ use App\Support\Locations\LocationCode;
 use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -84,6 +85,39 @@ final class StockRelocationConfirmationController
         abort_unless(preg_match(self::UUID_V4, $key), 404);
 
         return response()->json($this->recover($actor, $key));
+    }
+
+    public function history(Request $request): JsonResponse
+    {
+        $actor = $request->user();
+        $this->authorizeActor($actor);
+        $input = $request->validate([
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:20'],
+            'stockId' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $movements = InventoryMovement::query()
+            ->join('mobile_operation_receipts as receipt', fn (JoinClause $join) => $join
+                ->on('receipt.inventory_movement_id', '=', 'inventory_movements.id')
+                ->on('receipt.client_id', '=', 'inventory_movements.client_id')
+                ->on('receipt.subject_id', '=', 'inventory_movements.stock_pallet_id')
+                ->on('receipt.warehouse_id', '=', 'inventory_movements.from_warehouse_id')
+                ->on('receipt.actor_id', '=', 'inventory_movements.user_id')
+                ->on('receipt.correlation_id', '=', 'inventory_movements.correlation_id'))
+            ->where('receipt.actor_id', $actor->id)->where('receipt.operation', self::OPERATION)
+            ->whereNotNull('receipt.completed_at')
+            ->whereNotNull('inventory_movements.to_location_id')
+            ->where('inventory_movements.movement_type', InventoryMovement::TRANSFER)
+            ->when(isset($input['stockId']), fn ($query) => $query->where('receipt.subject_id', (int) $input['stockId']));
+
+        $this->access->withinScopes($movements, $actor, 'receipt');
+        $this->access->withinScopes($movements, $actor, 'inventory_movements', 'to_warehouse_id');
+        $rows = $movements->orderByDesc('receipt.completed_at')->orderByDesc('inventory_movements.id')
+            ->limit((int) ($input['limit'] ?? 20))->get(['inventory_movements.*', 'receipt.completed_at as receipt_completed_at']);
+
+        return response()->json([
+            'items' => $rows->map(fn (InventoryMovement $movement): array => $this->receiptDetails($movement, $movement->receipt_completed_at))->all(),
+        ]);
     }
 
     private function apply(User $actor, int $id, string $key, array $input, string $fingerprint, string $correlationId): array
@@ -203,8 +237,12 @@ final class StockRelocationConfirmationController
 
     private function formatReceipt(string $key, InventoryMovement $movement, string $recordedAt): array
     {
+        return ['key' => $key, ...$this->receiptDetails($movement, $recordedAt)];
+    }
+
+    private function receiptDetails(InventoryMovement $movement, string $recordedAt): array
+    {
         return [
-            'key' => $key,
             'operation' => self::OPERATION,
             'state' => 'completed',
             'stockId' => (string) $movement->stock_pallet_id,

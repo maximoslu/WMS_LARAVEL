@@ -20,6 +20,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware([MobileLabRequest::class
             ->middleware('throttle:60,1,mobile-logistics')->name('operations.show');
         Route::post('/stock/{stockId}/relocations', [StockRelocationConfirmationController::class, 'confirm'])
             ->whereNumber('stockId')->middleware('throttle:20,1,mobile-confirmation')->name('stock.relocations.confirm');
+        Route::get('/stock/relocations/history', [StockRelocationConfirmationController::class, 'history'])
+            ->middleware('throttle:60,1,mobile-logistics')->name('stock.relocations.history');
         Route::get('/stock/relocations/{key}', [StockRelocationConfirmationController::class, 'receipt'])
             ->where('key', '[0-9a-f-]{36}')->middleware('throttle:60,1,mobile-logistics')->name('stock.relocations.receipt');
     });
