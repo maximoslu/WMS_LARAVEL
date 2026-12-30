@@ -219,3 +219,10 @@ La opción autónoma `-LocationCapacity` requiere una cohorte nueva y `-Consumer
 El smoke coteja HTTPS, filtro, dos páginas, la nave compartida y la denegación a Almacén pese a su ámbito. Firefox recibe los identificadores, las cuentas y los códigos `MAXIMO_LAB_LOCATION_CAPACITY_*`. La auditoría compara una huella de catálogos, ámbitos, existencias, matrículas, recepciones, movimientos, reservas, compromisos y auditoría operativa. El cierre archiva el cliente, retira los tres ámbitos y conserva el inventario y los eventos. Una segunda lectura HTTP comprueba la retirada antes de restaurar el corte estable.
 
 Verificación aislada SQLite en memoria con 20 pruebas y 222 aserciones. El arranque de la ventana MySQL/HTTPS queda pendiente de coordinación.
+
+
+## Discrepancias de recuentos cerrados para supervisión
+
+31/12/2026, 00:39 Madrid · MOB-07 · Backend Almacén en `codex/mobile-fase3/inventory-count-discrepancies` sobre `6bb4a15c`. Reclamados el lector y rutas de inventario Mobile, proyección de comparación compartida con WMS, OpenAPI provisional 1.8.0-lab.28 y prueba focal. La vista `stock.counts.show` acredita Administración y Dirección. La API previa cubre exclusivamente la cola y escritura ciega de Almacén. Primera acción exacta. Consultar discrepancias decididas en un recuento ciego cerrado por la pareja viva cliente–nave, usando las lecturas de la versión final y el alcance operativo.
+
+DEC-001. Continuar en el Backend aislado de Servidor_MONGE. DEC-002. Registrar pruebas de roles, SQL y compatibilidad del contrato. Próximo paso: generar el contrato provisional y comprobar que la cola de Almacén conserva el secreto de los valores teóricos.
