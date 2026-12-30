@@ -27,6 +27,7 @@ final class MobileAccess
         private readonly MobilePickingShortageReader $pickingShortages,
         private readonly MobileReceiptQuarantineReader $receiptQuarantines,
         private readonly MobileLocationCapacity $locationCapacity,
+        private readonly MobileGuidedReceiptExecution $guidedReceipts,
     ) {}
 
     public function capabilities(User $user): array
@@ -97,6 +98,10 @@ final class MobileAccess
         if (config('mobile.variant') === 'grouped' && config('mobile.dispatch_loading_read') === true && $user->hasRole(Role::ALMACEN)
             && ($loadingScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => 'dispatch-loading.read', 'scopes' => $loadingScopes] + $scope;
+        }
+        if ($this->guidedReceipts->enabled() && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)
+            && ($guidedReceiptScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => 'receipts.guided.execute', 'scopes' => $guidedReceiptScopes] + $scope;
         }
         if ($this->receiptQuarantines->enabled() && $this->hasOperationalScope($user)
             && ($quarantineScopes = $this->receiptQuarantines->scopes($user, $this->visibleReceipts($user))) !== []) {
