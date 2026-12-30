@@ -101,6 +101,9 @@ final class MobileAccess
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
+                if ($this->inboundAlertPreferencesEnabled()) {
+                    $capabilities[] = ['key' => 'notifications.inbound.preferences'];
+                }
             }
             $pickingPairs = $this->picking->enabled() ? $this->picking->scopes($user) : [];
             if ($pickingPairs !== []) {
@@ -235,6 +238,12 @@ final class MobileAccess
     {
         return $user->active && $user->portal_permissions === null && $user->canAccessRole(Role::ALMACEN)
             && ($this->globalExecutive($user) || $this->documentScopes($user)->exists());
+    }
+
+    public function inboundAlertPreferencesEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.inbound_alert_preferences') === true
+            && config('mobile.inbound_inbox') === true;
     }
 
     public function canRelocateStock(User $user): bool

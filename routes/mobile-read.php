@@ -5,6 +5,7 @@ use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
+use App\Http\Controllers\Mobile\InboundAlertPreferenceController;
 use App\Http\Controllers\Mobile\InventoryMovementHistoryController;
 use App\Http\Controllers\Mobile\OperationsReadController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
@@ -35,6 +36,8 @@ Route::get('/incidents/{incidentId}', [OperationsReadController::class, 'inciden
     ->where('incidentId', 'entrada-[1-9][0-9]{0,18}')->name('incidents.show');
 Route::get('/alerts', [OperationsReadController::class, 'alerts'])->name('alerts.index');
 Route::get('/notifications', [InboundAlertInboxController::class, 'index'])->name('notifications.index');
+Route::match(['get', 'post'], '/notifications/inbound/preferences', InboundAlertPreferenceController::class)
+    ->name('notifications.inbound.preferences');
 Route::get('/notifications/{notification}', [InboundAlertInboxController::class, 'show'])
     ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.show');
 Route::post('/notifications/{notification}/read', [InboundAlertInboxController::class, 'markRead'])

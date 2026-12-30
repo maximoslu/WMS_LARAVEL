@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.22
+  version: 1.8.0-lab.23
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -816,6 +816,48 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileInboundAlertInbox' }
+        default: { $ref: '#/components/responses/Error' }
+  /notifications/inbound/preferences:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readMobileInboundAlertPreference
+      description: Preferencia de avisos de recepción en la sesión e instalación actuales. La capacidad notifications.inbound.preferences indica que el WMS habilitó el ajuste LAB para el ámbito vigente.
+      responses:
+        '200':
+          description: Consentimiento y aptitud de laboratorio.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileInboundAlertPreference' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: updateMobileInboundAlertPreference
+      description: Establece o retira el consentimiento explícito para la familia de sesión actual. La renovación de credenciales de la misma sesión lo conserva. El consentimiento caduca con la sesión. Si el ámbito cambia, todavía se puede retirar el consentimiento de esa sesión.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [consent]
+              properties:
+                consent: { type: boolean }
+      responses:
+        '200':
+          description: Consentimiento y aptitud de laboratorio resultantes.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileInboundAlertPreference' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /notifications/{notification}:
     parameters:
@@ -3162,6 +3204,14 @@ components:
         lot: { type: [string, 'null'] }
         lineTypeLabel: { type: string }
         loadedUnits: { type: [integer, 'null'], minimum: 0 }
+    MobileInboundAlertPreference:
+      type: object
+      additionalProperties: false
+      required: [mode, consent, eligible]
+      properties:
+        mode: { type: string, const: laboratory }
+        consent: { type: boolean, description: Consentimiento explícito de la sesión actual. Su valor inicial es false. }
+        eligible: { type: boolean, description: Coinciden consentimiento y ámbito operativo vigente para el ensayo LAB. }
     MobileInboundAlertInbox:
       type: object
       additionalProperties: false

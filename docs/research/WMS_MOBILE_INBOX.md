@@ -20,4 +20,14 @@ DEC-001. Conservar el WMS operativo y el recinto persistente durante la preparac
 
 Código 74f54111 sobre c1e5c518. PHP lint, Pint, Actionlint y diff conformes. Swagger Parser y AJV verificaron 42 esquemas y 32 operaciones en el contrato 1.7.0-lab.1. El foco SQLite efímero aprobó 17 pruebas y 181 aserciones. Los tres casos nuevos verificaron la identidad estable por generación, la persistencia idempotente por actor, el aislamiento de cuentas y perfiles, el cambio de alcance durante la sesión y la invalidación de referencias antiguas al cambiar de prioridad, resolver o reabrir el aviso. La reapertura en el mismo segundo acreditó una generación nueva. La prueba de proveedor simulado registró cero entregas intentadas y el WMS conservó el reconocimiento sin cambios.
 
-La integración HTTPS/MySQL, el consumidor y las opciones de registro y preferencias quedan como siguiente incremento. La migración solo se ejecutó en SQLite en memoria. El contrato propuesto queda separado de la candidata 0.4.0 LABORATORIO.
+En ese corte quedaron pendientes la integración HTTPS/MySQL, el consumidor y las opciones de registro y preferencias. La migración solo se ejecutó en SQLite en memoria. El contrato propuesto quedó separado de la candidata 0.4.0 LABORATORIO.
+
+## Preferencia LAB por sesión e instalación
+
+El contrato `1.8.0-lab.21` incorpora `GET` y `POST /api/mobile/v1/notifications/inbound/preferences` bajo la capacidad `notifications.inbound.preferences`. El POST solo acepta un booleano `consent`. La respuesta indica modo de laboratorio, decisión de la cuenta y aptitud en su ámbito vigente. La bandeja sigue usando sus rutas y permisos existentes.
+
+Solo se añade un booleano a la fila de sesión que ya acredita cuenta e instalación. Parte desactivado, se conserva durante la rotación de credenciales, y una sesión nueva requiere consentimiento propio. El cierre, la revocación desde otra instalación, el vencimiento y el reemplazo de la sesión dejan sin vigencia su preferencia. Con una sesión vigente, una cuenta que pierde el ámbito puede retirar el consentimiento guardado. La prueba local deja el transporte sin destinatarios, credenciales ni cola. El diseño de destinatarios, instalaciones compartidas y deduplicación de entrega sigue abierto.
+
+El lanzador agrupado aplica la migración aditiva y habilita el ajuste solo con `-InboundAlertPreferences`. Primero se puede verificar la lista de migraciones con `-Mode Plan`. Este incremento se verificó con SQLite en memoria. La validación HTTPS/MySQL queda para una ventana autorizada.
+
+El foco de preferencias, bandeja, sesiones y frontera LAB pasó 19 pruebas con 252 aserciones. Los dobles de notificación y cola registraron cero intentos. Swagger Parser y AJV validaron 86 operaciones y 113 esquemas del contrato.

@@ -175,7 +175,8 @@ final class MobileSessionService
         return $this->withLockedAccess($request, fn (User $actor): mixed => $operation($actor));
     }
 
-    private function withLockedAccess(Request $request, callable $operation): mixed
+    /** Invoke the operation with the current account and its installation session locked. */
+    public function withLockedAccess(Request $request, callable $operation): mixed
     {
         $digest = $this->digest((string) $request->bearerToken());
         $known = $this->activeAccess($request);

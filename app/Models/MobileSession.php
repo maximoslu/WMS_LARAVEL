@@ -12,12 +12,13 @@ final class MobileSession extends Model
         'access_hash', 'previous_access_hash', 'refresh_hash', 'access_expires_at', 'refresh_expires_at', 'revoked_at',
     ];
 
-    protected $hidden = ['access_hash', 'previous_access_hash', 'refresh_hash', 'password_stamp'];
+    protected $hidden = ['access_hash', 'previous_access_hash', 'refresh_hash', 'password_stamp', 'lab_inbound_alert_consent'];
 
     protected function casts(): array
     {
         return [
             'factor_version' => 'integer',
+            'lab_inbound_alert_consent' => 'boolean',
             'access_expires_at' => 'immutable_datetime',
             'refresh_expires_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
