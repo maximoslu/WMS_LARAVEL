@@ -12,7 +12,6 @@ use App\Models\StockInventorySchedule;
 use App\Models\StockInventorySession;
 use App\Models\User;
 use App\Services\Mobile\MobileSessionService;
-use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Stock\BlindStockCount;
 use App\Services\Stock\PickingShortageCounts;
 use Database\Seeders\RoleSeeder;
@@ -21,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\MobilePickingLabFixture;
+use Tests\Support\MobilePickingShortageReviewFixture;
 use Tests\TestCase;
 
 final class MobilePickingShortageReaderTest extends TestCase
@@ -159,28 +159,41 @@ final class MobilePickingShortageReaderTest extends TestCase
         $this->getJson($url, $headers)->assertOk()->assertJsonPath('reconciliation', ['state' => 'reported', 'reconciledAt' => null]);
     }
 
+    public function test_review_window_prepares_one_canonical_count_and_protects_its_two_cases_during_reads(): void
+    {
+        [$outside, , $outsideReference] = $this->report('RL30DEC32F8');
+        $admin = $this->actor('administracion');
+        StockInventorySchedule::query()->create([
+            'created_by' => $admin->id, 'scope' => [
+                'client_id' => (int) $outside['pickingClientId'], 'warehouse_id' => (int) $outside['pickingWarehouseId'],
+                'zone' => 'PICK-A', 'counter_id' => $this->actor('almacen')->id, 'recounter_id' => $this->actor('almacen2')->id,
+            ], 'interval_days' => 7, 'next_date' => today(), 'active' => true,
+        ]);
+        $scenario = new MobilePickingShortageReviewFixture('RL30DEC32F7');
+        $fixture = $scenario->seed();
+        $this->assertDatabaseCount('stock_inventory_sessions', 1);
+        $this->assertDatabaseMissing('inventory_shortage_cursors', ['reference' => $outsideReference]);
+        $this->assertDatabaseHas('inventory_shortage_cursors', ['reference' => $fixture['reviewReference'], 'result' => 'reconciled']);
+        $this->assertDatabaseMissing('inventory_shortage_cursors', ['reference' => $fixture['reviewOtherReference']]);
+
+        $pair = ['pickingClientId' => $fixture['reviewClientId'], 'pickingWarehouseId' => $fixture['reviewWarehouseId']];
+        $this->getJson($this->url($fixture['reviewReference'], $pair), $this->headers($admin))
+            ->assertOk()->assertJsonPath('reconciliation.state', 'reconciled');
+        $this->assertSame([
+            'pickingShortageReviewCases' => 2, 'pickingShortageReviewReconciled' => 1, 'pickingShortageReviewWrites' => 0,
+        ], $scenario->audit($fixture['reviewAuditSha256']));
+        $this->assertSame(['pickingShortageReviewScopesRetired' => 6, 'pickingShortageReviewArchived' => true], $scenario->close());
+        $this->assertDatabaseHas('clients', ['id' => $fixture['reviewClientId'], 'active' => false]);
+        $this->assertSame(StockInventorySession::STATUS_COMPLETED, StockInventorySession::query()->sole()->status);
+    }
+
     private function report(string $cohort): array
     {
-        $fixture = (new MobilePickingLabFixture($cohort, shortage: true))->seed();
+        $scenario = new MobilePickingLabFixture($cohort, shortage: true);
+        $fixture = $scenario->seed();
         $run = GuidedPickingRun::query()->findOrFail($fixture['pickingId']);
-        $task = $run->task;
-        $line = $run->lines()->sole();
-        $actor = $this->actor('almacen');
-        $commands = app(TaskCommands::class);
-        $family = 'fixture-family';
-        $assignment = (string) Str::uuid();
-        $commands->acquire($actor, $task->id, ['version' => $task->version, 'operation_key' => $assignment], $family);
-        foreach (['start', 'start_step', 'confirm_step'] as $action) {
-            $commands->execute($actor, $task->id, [
-                'action' => $action, 'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
-                'assignment_id' => $assignment, 'step_id' => $line->operational_task_step_id,
-            ] + ($action === 'confirm_step' ? ['observations' => [
-                'quantity_units' => 6, 'article' => $fixture['pickingSku'], 'location' => $fixture['pickingLocation'],
-                'lot' => $fixture['pickingLot'], 'shortage' => 'Observación interna del operario',
-            ]] : []), $family, guidedPickingConfirmation: $action === 'confirm_step');
-        }
 
-        return [$fixture, $run, 'PICK-SHORT-'.$line->id];
+        return [$fixture, $run, $scenario->reportShortage()->reference];
     }
 
     private function url(string $reference, array $fixture): string

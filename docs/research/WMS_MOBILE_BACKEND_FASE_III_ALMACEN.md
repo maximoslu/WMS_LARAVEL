@@ -161,3 +161,9 @@ El auditor coteja pedido, líneas, stock, reserva y eventos. Exige un comprobant
 `GET /inventory/movements` consulta el libro de Trazabilidad para Administración y Dirección cuando se activa `WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY`. Administración usa sus ámbitos explícitos. Dirección global descubre naves del cliente y pares de naves compartidas acreditados por ámbitos activos.
 
 El listado comprueba los extremos históricos conocidos, pagina por fecha y asiento y filtra por rango UTC y tipo. Proyecta el delta decimal exacto, referencia interna del artículo, naves y confianza de reconstrucción para conciliación.
+
+## Consulta de conciliación de faltantes
+
+El lector `picking.shortages.read` permite consultar una referencia `PICK-SHORT` por pareja activa de Administración o Dirección. Reutiliza el perímetro de PickingExceptions y la marca administrativa de PickingShortageCounts. El recuento cerrado conserva su estado hasta que WMS registra la conciliación. La respuesta proyecta la referencia, las cantidades y el estado de conciliación.
+
+La variante `-AgendaBlind -PickingShortageReview -ConsumerScript` prepara dos expedientes en parejas distintas. El principal usa la generación por referencia exacta, un recuento cotejado y la conciliación canónica. El control queda reportado. El auditor coteja expediente, reserva, inventario, pedido y recuento antes y después de las consultas.

@@ -16,6 +16,8 @@ use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
+use App\Models\StockInventorySchedule;
+use App\Models\StockInventorySession;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
@@ -23,7 +25,9 @@ use App\Models\Warehouse;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\Mobile\MobilePickingExecution;
+use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Stock\GuidedPicking;
+use App\Services\Stock\PickingShortageCounts;
 use App\Services\Stock\StockReservations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,13 +43,16 @@ final class MobilePickingLabFixture
 
     private readonly string $prefix;
 
-    public function __construct(string $cohort, private readonly bool $execute = false, private readonly bool $shortage = false)
-    {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($execute && $shortage)) {
+    public function __construct(
+        string $cohort, private readonly bool $execute = false, private readonly bool $shortage = false,
+        string $shortageSuffix = 'PICK-SHORT',
+    ) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($execute && $shortage)
+            || ! in_array($shortageSuffix, ['PICK-SHORT', 'PICK-REVIEW', 'PICK-REVIEW-CONTROL'], true)) {
             throw new RuntimeException('Cohorte sintética de picking inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match (true) {
-            $shortage => '-PICK-SHORT',
+            $shortage => '-'.$shortageSuffix,
             $execute => '-PICK-EXEC',
             default => '-PICK',
         };
@@ -226,6 +233,67 @@ final class MobilePickingLabFixture
             'pickingShortageReservedUnits' => self::UNITS, 'pickingShortageStockMoves' => 0,
             'pickingShortagePackingJobs' => 0, 'pickingShortageDispatches' => 0,
         ];
+    }
+
+    public function reportShortage(): object
+    {
+        if (! $this->shortage) {
+            throw new RuntimeException('La preparación no pertenece a una cohorte de faltante.');
+        }
+        $run = $this->run();
+        $task = $run->task;
+        $line = $run->lines()->sole();
+        $actor = $this->actor('almacen');
+        $commands = app(TaskCommands::class);
+        $family = 'fixture-family';
+        $assignment = (string) Str::uuid();
+        $commands->acquire($actor, $task->id, ['version' => $task->version, 'operation_key' => $assignment], $family);
+        foreach (['start', 'start_step', 'confirm_step'] as $action) {
+            $commands->execute($actor, $task->id, [
+                'action' => $action, 'version' => $task->fresh()->version, 'operation_key' => (string) Str::uuid(),
+                'assignment_id' => $assignment, 'step_id' => $line->operational_task_step_id,
+            ] + ($action === 'confirm_step' ? ['observations' => [
+                'quantity_units' => self::SHORTAGE_PICKED, 'article' => $line->plan['sku'], 'location' => $line->plan['location'],
+                'lot' => $line->plan['lot'], 'shortage' => self::SHORTAGE_REASON,
+            ]] : []), $family, guidedPickingConfirmation: $action === 'confirm_step');
+        }
+
+        return DB::table('guided_picking_shortages')->where('order_id', $run->merchandise_request_id)->sole();
+    }
+
+    public function reviewSnapshot(string $state): string
+    {
+        $run = $this->run();
+        $task = $run->task;
+        $shortage = DB::table('guided_picking_shortages')->where('order_id', $run->merchandise_request_id)->sole();
+        $confirmation = $task->events()->where('action', 'confirm_step')->sole();
+        $cursor = DB::table('inventory_shortage_cursors')->where('reference', $shortage->reference)->first();
+        $count = $cursor?->stock_inventory_session_id === null ? null : StockInventorySession::query()->findOrFail($cursor->stock_inventory_session_id);
+        $review = app(PickingShortageCounts::class);
+        $clientId = $task->client_id;
+        $audit = DB::table('audit_logs')->where('client_id', $clientId)->orderBy('id')->get()->all();
+
+        if (! $this->shortage || $review->reviewState($shortage) !== $state || (int) $shortage->missing_units !== self::UNITS - self::SHORTAGE_PICKED
+            || $run->lines()->sole()->picked_units !== self::SHORTAGE_PICKED || $task->status !== OperationalTask::IN_PROGRESS
+            || $run->handoff !== null || $run->handed_off_at !== null || $run->cancelled_at !== null
+            || $confirmation->result['confirmation']['quantity_units'] !== self::SHORTAGE_PICKED
+            || DB::table('packing_jobs')->where('client_id', $clientId)->exists()
+            || GoodsDispatch::query()->where('client_id', $clientId)->exists()
+            || ($state === 'reconciled' && ($cursor?->result !== 'reconciled' || $count?->status !== StockInventorySession::STATUS_COMPLETED))) {
+            throw new RuntimeException('El expediente de lectura de faltante no conserva su estado sintético acreditado.');
+        }
+
+        return hash('sha256', json_encode([
+            'ledger' => $this->shortageSnapshot($run), 'run' => $run->getRawOriginal(),
+            'lines' => $run->lines()->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'task' => $task->getRawOriginal(), 'events' => $task->events()->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'steps' => $task->steps()->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'shortage' => $shortage, 'cursor' => $cursor, 'count' => $count?->getRawOriginal(),
+            'readings' => $count?->countLines()->orderBy('id')->with('readings')->get()->toArray(),
+            'schedules' => StockInventorySchedule::query()->where('scope->client_id', (int) $clientId)
+                ->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'audit' => $audit,
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function shortageSnapshot(GuidedPickingRun $run): string

@@ -46,6 +46,8 @@ param(
 
     [switch]$PickingShortage,
 
+    [switch]$PickingShortageReview,
+
     [switch]$DraftSubmit,
 
     [switch]$DraftSubmitConsumer,
@@ -123,6 +125,9 @@ if ($PickingExecuteConsumer -and (!$PickingExecute -or !$ConsumerScript)) {
 if ($PickingShortage -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'El faltante de picking requiere AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($PickingShortageReview -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'La lectura de conciliación de faltante requiere AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
@@ -135,6 +140,7 @@ if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
+if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
@@ -200,6 +206,7 @@ try {
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
     $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
+    $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -238,6 +245,10 @@ try {
             }
             $environment.WMS_MOBILE_GROUP_PICKING_EXECUTE = if ($script:mobileGroupedPickingExecute) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPickingShortageReview) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+            }
             if ($script:mobileGroupedPickingExecute -or $script:mobileGroupedPickingShortage) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
                 $environment.WMS_MOBILE_LAB_PICKING_CONFIRM = 'true'
@@ -300,6 +311,12 @@ try {
                     throw 'Falta la huella de partida del faltante de picking.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_SNAPSHOT = $fixture.pickingShortage.pickingShortageAuditSha256
+            }
+            if ($PickingShortageReview) {
+                if ($fixture.pickingShortageReview.reviewAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+                    throw 'Falta la huella de partida de la lectura de conciliación.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_REVIEW_SNAPSHOT = $fixture.pickingShortageReview.reviewAuditSha256
             }
             if ($PackingRead) {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
@@ -494,6 +511,24 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_WAREHOUSE_ID = $shortage.pickingWarehouseId
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-picking-shortage-http.mjs')
+            ) $scenarioEnvironment)
+        }
+        if ($PickingShortageReview) {
+            $shortageReview = $fixture.pickingShortageReview
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_REFERENCE = $shortageReview.reviewReference
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_CLIENT_ID = $shortageReview.reviewClientId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_WAREHOUSE_ID = $shortageReview.reviewWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_OTHER_REFERENCE = $shortageReview.reviewOtherReference
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_OTHER_CLIENT_ID = $shortageReview.reviewOtherClientId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_OTHER_WAREHOUSE_ID = $shortageReview.reviewOtherWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_SKU = $shortageReview.reviewSku
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_LOCATION = $shortageReview.reviewLocation
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_PICKED_UNITS = [string]$shortageReview.reviewPickedUnits
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_MISSING_UNITS = [string]$shortageReview.reviewMissingUnits
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_ORDER_REFERENCE = $shortageReview.reviewOrderReference
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-picking-shortage-review-http.mjs')
             ) $scenarioEnvironment)
         }
         if ($PutawayConfirm) {

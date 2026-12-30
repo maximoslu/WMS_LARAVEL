@@ -18,7 +18,7 @@ final class PickingShortageCounts
 {
     public function __construct(private readonly BlindStockCount $counts, private readonly AuditLogService $audit) {}
 
-    public function generate(): int
+    public function generate(?string $reference = null): int
     {
         if (! Schema::hasTable('guided_picking_shortages')) {
             return 0;
@@ -26,6 +26,7 @@ final class PickingShortageCounts
 
         $created = 0;
         DB::table('guided_picking_shortages as shortage')->select('shortage.*')
+            ->when($reference !== null, fn ($query) => $query->where('shortage.reference', $reference))
             ->whereNotNull('shortage.location_id')->whereNotNull('shortage.item_id')->where('shortage.missing_units', '>', 0)
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('inventory_shortage_cursors')
                 ->whereColumn('reference', 'shortage.reference'))
