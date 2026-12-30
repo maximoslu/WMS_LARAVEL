@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use RuntimeException;
-use Tests\Support\MobilePortalDraftEditLabFixture;
+use Tests\Support\MobilePortalDraftLabFixture;
 use Tests\TestCase;
 
 final class MobilePortalDraftEditLabFixtureTest extends TestCase
@@ -26,7 +26,7 @@ final class MobilePortalDraftEditLabFixtureTest extends TestCase
 
     private const API = '/api/mobile/v1/portal';
 
-    private MobilePortalDraftEditLabFixture $fixture;
+    private MobilePortalDraftLabFixture $fixture;
 
     protected function setUp(): void
     {
@@ -49,7 +49,7 @@ final class MobilePortalDraftEditLabFixtureTest extends TestCase
         }
 
         Queue::fake();
-        $this->fixture = new MobilePortalDraftEditLabFixture('RL30DEC32F8');
+        $this->fixture = new MobilePortalDraftLabFixture('RL30DEC32F8');
     }
 
     public function test_fixture_audits_one_owner_edit_and_receipt_without_stock_or_external_effects(): void

@@ -76,6 +76,7 @@ if ($PutawayConfirmConsumer -and (!$PutawayConfirm -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de ubicación requiere PutawayConfirm y ConsumerScript.'
 }
 if ($DraftEdit -and !$AgendaBlind) { throw 'La edición de borrador requiere la ventana AgendaBlind.' }
+if ($DraftSubmit -and !$AgendaBlind) { throw 'El envío de borrador requiere la ventana AgendaBlind.' }
 if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de edición requiere DraftEdit y ConsumerScript.'
 }
@@ -189,7 +190,11 @@ try {
     $groupFixtureSeeded = $false
     $groupConsumerStarted = $false
     $groupShipmentSeeded = $false
-    $groupDraftEditSeeded = $false
+    $groupDraftFixtures = [ordered]@{}
+    $groupDraftOperations = [ordered]@{
+        edit = @{ Enabled = $DraftEdit.IsPresent; AuditProperty = 'draftEditAuditSha256' }
+        submit = @{ Enabled = $DraftSubmit.IsPresent; AuditProperty = 'draftSubmitAuditSha256' }
+    }
     try {
         Stop-LabApplication
         & git -C $repo switch $groupBranch
@@ -235,15 +240,20 @@ try {
             if ($shipmentFixture.shipmentAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de expedición.' }
             $shipmentFixtureEnvironment.WMS_MOBILE_GROUP_SHIPMENT_SNAPSHOT = $shipmentFixture.shipmentAuditSha256
         }
-        if ($DraftEdit) {
-            $draftEditFixtureScript = Join-Path $repo 'tests/Support/mobile-draft-edit-fixture.php'
-            $draftEditFixtureEnvironment = $groupFixtureEnvironment.Clone()
-            $draftEditResult = Invoke-CapturedLabProcess $php @($draftEditFixtureScript, 'seed') $draftEditFixtureEnvironment
-            Write-LabTestResult $draftEditResult
-            $groupDraftEditSeeded = $true
-            $draftEditFixture = $draftEditResult.Stdout | ConvertFrom-Json
-            if ($draftEditFixture.draftEditAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de edición.' }
-            $draftEditFixtureEnvironment.WMS_MOBILE_GROUP_DRAFT_EDIT_SNAPSHOT = $draftEditFixture.draftEditAuditSha256
+        $draftFixtureScript = Join-Path $repo 'tests/Support/mobile-portal-draft-fixture.php'
+        foreach ($operation in $groupDraftOperations.Keys) {
+            $draftOption = $groupDraftOperations[$operation]
+            if (!$draftOption.Enabled) { continue }
+
+            $draftFixtureEnvironment = $groupFixtureEnvironment.Clone()
+            $draftFixtureResult = Invoke-CapturedLabProcess $php @($draftFixtureScript, $operation, 'seed') $draftFixtureEnvironment
+            Write-LabTestResult $draftFixtureResult
+            $groupDraftFixtures[$operation] = @{ Environment = $draftFixtureEnvironment; Manifest = $null }
+            $draftManifest = $draftFixtureResult.Stdout | ConvertFrom-Json -AsHashtable
+            $snapshot = $draftManifest[$draftOption.AuditProperty]
+            if ($snapshot -cnotmatch '\A[0-9a-f]{64}\z') { throw "Falta la huella de partida de borrador ($operation)." }
+            $draftFixtureEnvironment.WMS_MOBILE_GROUP_DRAFT_SNAPSHOT = $snapshot
+            $groupDraftFixtures[$operation].Manifest = $draftManifest
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -359,6 +369,7 @@ try {
         }
         $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_E2E = if ($DraftEditConsumer) { '1' } else { '0' }
         if ($DraftEdit) {
+            $draftEditFixture = $groupDraftFixtures['edit'].Manifest
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_ID = $draftEditFixture.draftEditId
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_REFERENCE = $draftEditFixture.draftEditReference
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_OTHER_ID = $draftEditFixture.draftEditOtherId
@@ -367,6 +378,17 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_NOTE = $draftEditFixture.draftEditNote
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-draft-edit-smoke.mjs')
+            ) $scenarioEnvironment)
+        }
+        if ($DraftSubmit) {
+            $draftSubmitFixture = $groupDraftFixtures['submit'].Manifest
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_ID = $draftSubmitFixture.draftSubmitId
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_REFERENCE = $draftSubmitFixture.draftSubmitReference
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_OTHER_ID = $draftSubmitFixture.draftSubmitOtherId
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_OTHER_REFERENCE = $draftSubmitFixture.draftSubmitOtherReference
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_SKU = $draftSubmitFixture.draftSubmitSku
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-draft-submit-smoke.mjs')
             ) $scenarioEnvironment)
         }
         if ($ConsumerScript) {
@@ -420,9 +442,17 @@ try {
                                 }
                             }
                         } finally {
-                            if ($groupDraftEditSeeded) {
-                                Write-LabTestResult (Invoke-CapturedLabProcess $php @($draftEditFixtureScript, 'audit') $draftEditFixtureEnvironment)
+                            $draftAuditFailures = @()
+                            foreach ($operation in $groupDraftFixtures.Keys) {
+                                try {
+                                    Write-LabTestResult (Invoke-CapturedLabProcess $php @(
+                                        $draftFixtureScript, $operation, 'audit'
+                                    ) $groupDraftFixtures[$operation].Environment)
+                                } catch {
+                                    $draftAuditFailures += "${operation}: $($_.Exception.Message)"
+                                }
                             }
+                            if ($draftAuditFailures.Count -gt 0) { throw ($draftAuditFailures -join [Environment]::NewLine) }
                         }
                     }
                 }

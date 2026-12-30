@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
-use Tests\Support\MobilePortalDraftEditLabFixture;
+use Tests\Support\MobilePortalDraftLabFixture;
 use Tests\TestCase;
 
 final class MobilePortalDraftSubmitTest extends TestCase
@@ -73,9 +73,9 @@ final class MobilePortalDraftSubmitTest extends TestCase
     {
         config(['mobile.portal_draft_submit' => true]);
         $this->travelTo(CarbonImmutable::parse('2026-12-30T08:00:00Z'));
-        $fixture = (new MobilePortalDraftEditLabFixture('RL30DEC32F9'))->seed();
-        $order = MerchandiseRequest::query()->findOrFail($fixture['draftEditId']);
-        $order->update(['requested_delivery_date' => '2027-01-04']);
+        $fixture = new MobilePortalDraftLabFixture('RL30DEC32F9', 'submit');
+        $manifest = $fixture->seed();
+        $order = MerchandiseRequest::query()->findOrFail($manifest['draftSubmitId']);
         $this->assertSame('2026-12-30', $order->requested_date->toDateString());
         $balance = DB::table('stock_pallets')->orderBy('id')->get()->all();
         $movements = DB::table('inventory_movements')->orderBy('id')->get()->all();
@@ -85,7 +85,7 @@ final class MobilePortalDraftSubmitTest extends TestCase
         $aurora = $this->headers('aurora');
         $brisa = $this->headers('brisa');
         $draft = self::DRAFTS.'/'.$order->id;
-        $other = self::DRAFTS.'/'.$fixture['draftEditOtherId'];
+        $other = self::DRAFTS.'/'.$manifest['draftSubmitOtherId'];
         $schedule = app(MerchandiseRequestScheduleService::class);
         $this->getJson(self::API.'/me', $aurora)->assertOk()
             ->assertJsonFragment(['key' => 'portal.drafts.submit', 'clientIds' => [(string) $order->client_id]])
@@ -116,13 +116,16 @@ final class MobilePortalDraftSubmitTest extends TestCase
         $this->assertSame($sent->referenceCode(), $receipt['reference']);
         $this->assertStringStartsWith('SOL-', $receipt['reference']);
 
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $aurora)->assertNoContent();
+        $this->getJson(self::OPERATIONS.$key, $aurora)->assertUnauthorized();
+        $aurora = $this->headers('aurora');
+        $this->getJson(self::OPERATIONS.$key, $aurora)->assertOk()->assertExactJson($receipt);
         $this->postJson($draft.'/submissions', $intent, $aurora + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
         $this->postJson($draft.'/submissions', $intent, $aurora + ['Idempotency-Key' => (string) Str::uuid()])
             ->assertConflict()->assertJsonPath('code', 'draft_already_submitted');
         $this->postJson($draft.'/submissions', ['version' => str_repeat('0', 64)], $aurora + ['Idempotency-Key' => $key])
             ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
         $this->getJson(self::OPERATIONS.$key, $brisa)->assertNotFound();
-        $this->getJson(self::OPERATIONS.$key, $this->headers('aurora'))->assertOk()->assertExactJson($receipt);
         $this->getJson($draft, $aurora)->assertNotFound();
         $this->getJson(self::API.'/orders/'.$receipt['orderId'], $aurora)->assertOk()->assertJsonPath('order.id', 'pedido-'.$order->id)
             ->assertJsonPath('items.0.requestedUnits', 5);
@@ -133,7 +136,7 @@ final class MobilePortalDraftSubmitTest extends TestCase
 
         $this->assertDatabaseCount('mobile_portal_draft_submit_receipts', 1);
         $this->assertDatabaseCount('merchandise_requests', 2);
-        $this->assertDatabaseHas('merchandise_requests', ['id' => $fixture['draftEditOtherId'], 'status' => MerchandiseRequest::STATUS_DRAFT]);
+        $this->assertDatabaseHas('merchandise_requests', ['id' => $manifest['draftSubmitOtherId'], 'status' => MerchandiseRequest::STATUS_DRAFT]);
         $this->assertDatabaseHas('merchandise_request_lines', ['merchandise_request_id' => $order->id, 'requested_units' => 5]);
         $this->assertDatabaseCount('goods_dispatches', 0);
         $this->assertDatabaseCount('stock_reservations', 0);
@@ -149,11 +152,15 @@ final class MobilePortalDraftSubmitTest extends TestCase
         Notification::assertNothingSent();
         Mail::assertNothingOutgoing();
         Http::assertNothingSent();
+        $this->assertSame([
+            'draftSubmissions' => 1, 'draftSubmitReceipts' => 1,
+            'draftSubmitReservations' => 0, 'draftSubmitShipments' => 0, 'draftSubmitNotices' => 0,
+        ], $fixture->audit($manifest['draftSubmitAuditSha256']));
     }
 
     public function test_submission_requires_its_opt_in_and_the_latest_saved_version(): void
     {
-        $manifest = (new MobilePortalDraftEditLabFixture('RL30DEC32FA'))->seed();
+        $manifest = (new MobilePortalDraftLabFixture('RL30DEC32FA'))->seed();
         $draft = self::DRAFTS.'/'.$manifest['draftEditId'];
         $aurora = $this->headers('aurora');
         $key = (string) Str::uuid();
