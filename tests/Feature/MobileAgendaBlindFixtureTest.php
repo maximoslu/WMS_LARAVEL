@@ -154,6 +154,32 @@ final class MobileAgendaBlindFixtureTest extends TestCase
         $this->assertSame(0, StockReservation::query()->where('client_id', $manifest['pickingClientId'])->sum('remaining_units'));
     }
 
+    public function test_capture_window_audits_each_receipt_once_without_changing_the_physical_balance(): void
+    {
+        config(['mobile.blind_capture' => true]);
+        $manifest = $this->fixture->seed();
+        foreach ([
+            ['almacen2', 'blindCountOtherId', 'blindCountOtherLineId', 11],
+            ['almacen', 'blindCountId', 'blindCountLineId', 11],
+        ] as [$operator, $id, $line, $physical]) {
+            $path = self::API.'/inventory/blind-counts/'.$manifest[$id].'/lines/'.$manifest[$line].'/readings';
+            $headers = $this->headers($operator) + ['Idempotency-Key' => (string) Str::uuid()];
+            $body = [
+                'version' => 1, 'round' => 1, 'location' => $manifest['blindCountLocation'],
+                'item' => $manifest['blindCountSku'], 'lot' => $manifest['blindCountLot'], 'physical' => $physical,
+            ];
+            $receipt = $this->postJson($path, $body, $headers)->assertOk()->json();
+            $this->postJson($path, $body, $headers)->assertOk()->assertExactJson($receipt);
+        }
+
+        $audit = $this->fixture->audit(httpCapture: true, browserCapture: true);
+        $this->assertSame(2, $audit['countReadings']);
+        $this->assertSame(2, $audit['countReceipts']);
+        $this->assertSame(0, $audit['countDecisions']);
+        $this->assertSame(0, $audit['inventoryMovementsAfterSeed']);
+        $this->assertSame(2, $this->fixture->close()['scopesRetired']);
+    }
+
     private function actor(string $name): User
     {
         return User::query()->where('email', $name.'@mobile-lab.test')->sole();

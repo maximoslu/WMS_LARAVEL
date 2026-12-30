@@ -37,6 +37,8 @@ try {
         DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     }
 
+    $capture = config('mobile.blind_capture') === true;
+    $browserCapture = $capture && getenv('WMS_MOBILE_GROUP_CAPTURE_BROWSER') === 'true';
     $pickingResult = [];
     if ($action === 'close') {
         try {
@@ -45,7 +47,9 @@ try {
             $pickingResult = $picking?->close() ?? [];
         }
     } else {
-        $result = DB::transaction(fn (): array => $fixture->{$action}() + ($picking?->{$action}() ?? []), $action === 'audit' ? 1 : 3);
+        $result = DB::transaction(fn (): array => (
+            $action === 'audit' ? $fixture->audit($capture, $browserCapture) : $fixture->seed()
+        ) + ($picking?->{$action}() ?? []), $action === 'audit' ? 1 : 3);
     }
     echo json_encode($result + $pickingResult, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $exception) {

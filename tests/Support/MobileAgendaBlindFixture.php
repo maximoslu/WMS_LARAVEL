@@ -13,6 +13,7 @@ use App\Models\Item;
 use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
+use App\Models\StockInventoryCountLine;
 use App\Models\StockInventorySession;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
@@ -96,6 +97,7 @@ final class MobileAgendaBlindFixture
                 'blindCountSku' => $item->sku, 'blindCountLocation' => $location->code,
                 'blindCountWarehouse' => $warehouse->name, 'blindCountLot' => $this->prefix.'-LOT',
                 'blindCountLineId' => (string) $primary->countLines()->sole()->id,
+                'blindCountOtherLineId' => (string) $control->countLines()->sole()->id,
                 'portalDraftReference' => $this->portalDraftReference($owner),
             ];
         }, 3);
@@ -146,9 +148,9 @@ final class MobileAgendaBlindFixture
         app(GoodsReceiptConfirmationService::class)->confirm($receipt, $admin);
     }
 
-    public function audit(): array
+    public function audit(bool $httpCapture = false, bool $browserCapture = false): array
     {
-        return DB::transaction(function (): array {
+        return DB::transaction(function () use ($httpCapture, $browserCapture): array {
             $bookings = $this->bookings();
             if ($bookings->count() !== 2 || $bookings->contains(fn (Booking $booking): bool => $booking->status !== Booking::STATUS_PLANNED
                 || $booking->google_calendar_event_id !== null || $booking->google_calendar_synced_at !== null
@@ -158,7 +160,10 @@ final class MobileAgendaBlindFixture
 
             $warehouse = $this->warehouse();
             $recounter = User::query()->where('email', $this->recounterEmail())->where('active', true)->sole();
-            $expected = [$this->actor('almacen')->id, $this->actor('almacen2')->id];
+            $operator = $this->actor('almacen');
+            $other = $this->actor('almacen2');
+            $expected = [$operator->id, $other->id];
+            $expectedCapture = [$operator->id => $browserCapture, $other->id => $httpCapture];
             $counts = StockInventorySession::query()->where('client_id', $warehouse->client_id)
                 ->where('scope_filters->warehouse_id', $warehouse->id)->where('scope_filters->zone', $this->prefix)
                 ->orderBy('counter_id')->get();
@@ -172,16 +177,24 @@ final class MobileAgendaBlindFixture
                 $line = $count->countLines()->sole();
                 $batchIds[] = (int) $line->stock_pallet_id;
                 $audit = DB::table('audit_logs')->where('auditable_type', $count->getMorphClass())->where('auditable_id', $count->id)
-                    ->where('module', 'stock_inventory')->pluck('event')->all();
-                if ($count->mode !== StockInventorySession::MODE_BLIND || $count->status !== StockInventorySession::STATUS_IN_PROGRESS
-                    || (int) $count->recounter_id !== (int) $recounter->id || $count->final_summary !== null
-                    || $line->state !== 'first' || (int) $line->version !== 1 || (int) $line->expected_units !== 17
-                    || $line->decided_by !== null || $line->movement_id !== null || $line->readings()->exists()
-                    || $audit !== ['stock_count_started']) {
+                    ->where('module', 'stock_inventory')->orderBy('id')->pluck('event')->all();
+                if ($count->mode !== StockInventorySession::MODE_BLIND || (int) $count->recounter_id !== (int) $recounter->id
+                    || (int) $line->version !== 1 || (int) $line->expected_units !== 17
+                    || $line->decided_by !== null || $line->movement_id !== null) {
+                    throw new RuntimeException('Hubo una decisión o movimiento de recuento inesperado.');
+                }
+                if ($expectedCapture[$count->counter_id]) {
+                    $this->auditCapture($count, $line, $audit);
+                } elseif ($count->status !== StockInventorySession::STATUS_IN_PROGRESS || $count->final_summary !== null
+                    || $line->state !== 'first' || $line->readings()->exists() || $audit !== ['stock_count_started']) {
                     throw new RuntimeException('Hubo una escritura de recuento, decisión o movimiento inesperado.');
                 }
             }
 
+            $readings = (int) $httpCapture + (int) $browserCapture;
+            if ($readings > 0 && DB::table('mobile_blind_reading_receipts')->whereIn('count_id', $counts->modelKeys())->count() !== $readings) {
+                throw new RuntimeException('El total de recibos no concilia con las lecturas autorizadas.');
+            }
             if (count(array_unique($batchIds)) !== 1) {
                 throw new RuntimeException('Los recuentos no comparten la partida de control.');
             }
@@ -194,10 +207,28 @@ final class MobileAgendaBlindFixture
 
             return [
                 'cohort' => $this->cohort, 'bookings' => 2, 'calendarSyncs' => 0, 'blindCounts' => 2,
-                'countLines' => 2, 'countReadings' => 0, 'countDecisions' => 0, 'inventoryMovementsAfterSeed' => 0,
+                'countLines' => 2, 'countReadings' => $readings,
+                'countDecisions' => 0, 'inventoryMovementsAfterSeed' => 0,
                 'units' => 17,
-            ];
+            ] + ($readings > 0 ? ['countReceipts' => $readings] : []);
         });
+    }
+
+    private function auditCapture(StockInventorySession $count, StockInventoryCountLine $line, array $audit): void
+    {
+        $reading = $line->readings()->sole();
+        $receipt = DB::table('mobile_blind_reading_receipts')->where('count_id', $count->id)->sole();
+        $finished = (int) $reading->physical_units === (int) $line->expected_units;
+        $expectedAudit = $finished ? ['stock_count_started', 'stock_count_completed'] : ['stock_count_started'];
+        $expectedStatus = $finished ? StockInventorySession::STATUS_COMPLETED : StockInventorySession::STATUS_IN_PROGRESS;
+        if ((int) $reading->round !== 1 || (int) $reading->version !== 1 || (int) $reading->user_id !== (int) $count->counter_id
+            || $line->state !== ($finished ? 'matched' : 'second') || $count->status !== $expectedStatus || $audit !== $expectedAudit
+            || (int) $receipt->actor_id !== (int) $reading->user_id || (int) $receipt->client_id !== (int) $count->client_id
+            || (int) $receipt->warehouse_id !== (int) $count->scope_filters['warehouse_id'] || (int) $receipt->line_id !== (int) $line->id
+            || (int) $receipt->reading_id !== (int) $reading->id || (int) $receipt->round !== 1 || (int) $receipt->version !== 1
+            || $receipt->state !== 'recorded' || $receipt->completed_at === null) {
+            throw new RuntimeException('La lectura de laboratorio no concilia con su recibo y la ronda asignada.');
+        }
     }
 
     public function close(): array

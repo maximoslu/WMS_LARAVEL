@@ -16,7 +16,11 @@ param(
 
     [switch]$AgendaBlind,
 
-    [switch]$PickingPlanning
+    [switch]$PickingPlanning,
+
+    [switch]$BlindCapture,
+
+    [switch]$BlindCaptureConsumer
 )
 
 Set-StrictMode -Version Latest
@@ -38,14 +42,21 @@ if ((& git -C $groupTree rev-parse HEAD) -ne $GroupCommit -or (& git -C $groupTr
     throw 'El worktree debe estar limpio en el commit agrupado aprobado.'
 }
 $candidateMigrations = & git -C $groupTree diff --name-status $groupBaseline $GroupCommit -- database/migrations
-$expectedMigrations = $groupMigrations | ForEach-Object { "A" + [char]9 + $_ }
+$captureMigration = 'database/migrations/2026_12_30_161000_create_mobile_blind_reading_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
+if ($BlindCapture -and !$AgendaBlind) { throw 'La captura ciega requiere la ventana AgendaBlind.' }
+if ($BlindCaptureConsumer -and (!$BlindCapture -or !$ConsumerScript)) {
+    throw 'La auditoría del consumidor de captura requiere BlindCapture y ConsumerScript.'
+}
+if ($BlindCapture) { $groupMigrations += $captureMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if ($PickingPlanning -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
-if ($AgendaBlind) { Write-Output 'Recorrido de solo lectura: Agenda y recuentos ciegos.' }
+if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
+if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
@@ -96,6 +107,7 @@ try {
     $script:mobileGroupedExistingEnvironment = (Get-Command Get-WmsEnvironment -CommandType Function).ScriptBlock
     $script:mobileGroupedEnabled = $false
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
+    $script:mobileGroupedCapture = $BlindCapture.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -103,6 +115,9 @@ try {
             $environment.WMS_PUTAWAY_LABORATORY = 'true'
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
+            if ($script:mobileGroupedCapture) {
+                $environment.WMS_MOBILE_LAB_BLIND_CAPTURE = 'true'
+            }
             if ($script:mobileGroupedPicking) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
                 $environment.WMS_MOBILE_GROUP_PICKING = 'true'
@@ -158,11 +173,14 @@ try {
                 MAXIMO_LAB_BLIND_COUNT_ID = $fixture.blindCountId
                 MAXIMO_LAB_BLIND_COUNT_OTHER_ID = $fixture.blindCountOtherId
                 MAXIMO_LAB_BLIND_COUNT_LINE_ID = $fixture.blindCountLineId
+                MAXIMO_LAB_BLIND_COUNT_OTHER_LINE_ID = $fixture.blindCountOtherLineId
                 MAXIMO_LAB_BLIND_COUNT_SKU = $fixture.blindCountSku
                 MAXIMO_LAB_BLIND_COUNT_LOCATION = $fixture.blindCountLocation
                 MAXIMO_LAB_BLIND_COUNT_WAREHOUSE = $fixture.blindCountWarehouse
                 MAXIMO_LAB_BLIND_COUNT_LOT = $fixture.blindCountLot
             }
+            if ($BlindCapture) { $scenarioEnvironment.MAXIMO_LAB_BLIND_CAPTURE = '1' }
+            if ($BlindCaptureConsumer) { $scenarioEnvironment.MAXIMO_LAB_BLIND_CAPTURE_E2E = '1' }
             if ($PickingPlanning) {
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_ID = $fixture.pickingId
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_ORDER_REFERENCE = $fixture.pickingOrderReference
@@ -182,6 +200,11 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
+        }
+        if ($BlindCapture) {
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-blind-capture-http.mjs')
+            ) ($scenarioEnvironment + @{ WMS_MOBILE_BLIND_CAPTURE_HTTP = '1' }))
         }
         if ($ConsumerScript) {
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
@@ -204,6 +227,7 @@ try {
             }
             try {
                 $groupConsumerStarted = $true
+                if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {
