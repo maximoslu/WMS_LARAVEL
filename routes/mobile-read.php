@@ -9,11 +9,13 @@ use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingReaderController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
+use App\Http\Controllers\Mobile\PortalExperienceRecognitionController;
 use App\Http\Controllers\Mobile\StockPlacementController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/portal/overview', [OperationsReadController::class, 'overview'])->name('portal.overview');
 Route::get('/portal/experience', [OperationsReadController::class, 'experience'])->name('portal.experience');
+Route::get('/portal/experience/recognition', PortalExperienceRecognitionController::class)->name('portal.experience.recognition');
 Route::get('/stock', [OperationsReadController::class, 'stock'])->name('stock.index');
 Route::get('/stock/{stockId}/placement', StockPlacementController::class)
     ->whereNumber('stockId')->name('stock.placement');

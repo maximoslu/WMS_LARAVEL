@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.18
+  version: 1.8.0-lab.19
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -442,6 +442,29 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PortalExperienceOverview' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/experience/recognition:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readMobileExperienceRecognition
+      x-mobile-capability: experience.recognition
+      description: Nivel, puntos y logros de la cuenta titular según los registros de MAXIMO Experience. El filtro available selecciona logros disponibles que aún se pueden obtener.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, earned, available], default: all }
+      responses:
+        '200':
+          description: Reconocimiento personal y página de logros visibles según la configuración y preferencias vigentes.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileExperienceRecognition' }
         default: { $ref: '#/components/responses/Error' }
   /stock:
     parameters:
@@ -2591,6 +2614,50 @@ components:
         arrivalCount: { type: integer, minimum: 0 }
         incidentCount: { type: integer, minimum: 0 }
         storedPallets: { type: [number, 'null'] }
+    MobileExperienceRecognition:
+      type: object
+      additionalProperties: false
+      required: [state, points, level, nextLevel, items, page, nextPage]
+      properties:
+        state: { type: string, enum: [available, disabled, unavailable] }
+        points: { type: [integer, 'null'], minimum: 0 }
+        level:
+          anyOf:
+            - { $ref: '#/components/schemas/MobileExperienceLevel' }
+            - { type: 'null' }
+        nextLevel:
+          anyOf:
+            - { $ref: '#/components/schemas/MobileExperienceLevel' }
+            - { type: 'null' }
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/MobileExperienceAchievement' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileExperienceLevel:
+      type: object
+      additionalProperties: false
+      required: [key, label, minimumPoints]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 48 }
+        label: { type: string, minLength: 1, maxLength: 80 }
+        minimumPoints: { type: integer, minimum: 0 }
+    MobileExperienceAchievement:
+      type: object
+      additionalProperties: false
+      required: [key, label, description, criterion, earned, available, earnedAt, points]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 48 }
+        label: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 240 }
+        criterion: { type: string, maxLength: 240 }
+        earned: { type: boolean }
+        available:
+          type: boolean
+          description: El logro está disponible en el catálogo vigente. Los logros obtenidos conservan su reconocimiento aunque dejen de estar disponibles.
+        earnedAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        points: { type: integer, minimum: 0 }
     PortalExperienceOverview:
       type: object
       required: [points, level, academyCompleted, academyTotal]
