@@ -7,6 +7,7 @@ use App\Models\StockPallet;
 use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\Mobile\MobileAccess;
+use App\Services\Mobile\StockRelocationPrecondition;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\Locations\LocationCode;
 use App\Support\Mobile\MobileProblem;
@@ -90,6 +91,9 @@ final class StockPlacementController
             ],
             'capacity' => ['status' => $decision['status'], 'reason' => $decision['reason'], 'message' => $message],
             'observedAt' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
+            ...($decision['status'] === 'eligible' && $mobile->canRelocateStock($actor)
+                ? ['relocationPrecondition' => StockRelocationPrecondition::for($actor, $batch, $destination)]
+                : []),
         ]);
     }
 }

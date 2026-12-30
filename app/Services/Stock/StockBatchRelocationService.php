@@ -26,12 +26,19 @@ class StockBatchRelocationService
     ) {}
 
     /** The caller authorizes the operation and validates the selected batch and destination. */
-    public function relocateWhole(int $stockPalletId, int $destinationLocationId, User $actor): InventoryMovement
-    {
-        return DB::transaction(function () use ($stockPalletId, $destinationLocationId, $actor): InventoryMovement {
+    public function relocateWhole(
+        int $stockPalletId,
+        int $destinationLocationId,
+        User $actor,
+        ?Closure $validateLocked = null,
+        ?string $mobileCorrelationId = null,
+    ): InventoryMovement {
+        return DB::transaction(function () use ($stockPalletId, $destinationLocationId, $actor, $validateLocked, $mobileCorrelationId): InventoryMovement {
             $destination = Location::query()->with('warehouse')->findOrFail($destinationLocationId);
-            $stockPallet = $this->lockForRelocation($stockPalletId, $destination);
-            $correlationId = $this->audit->correlationId();
+            $stockPallet = $this->lockForRelocation(
+                $stockPalletId, $destination, validateLocked: $validateLocked, requireAccredited: $mobileCorrelationId !== null,
+            );
+            $correlationId = $this->audit->correlationId($mobileCorrelationId);
             $before = $this->movements->snapshot($stockPallet);
             $oldValues = $stockPallet->only(['location_id', 'location_text']);
 
@@ -65,6 +72,7 @@ class StockBatchRelocationService
                 newValues: $fresh->only(['location_id', 'location_text']),
                 metadata: ['item_id' => $fresh->item_id, 'sku' => $fresh->item?->sku, 'lot' => $fresh->lot],
                 correlationId: $correlationId,
+                source: $mobileCorrelationId === null ? 'web' : 'mobile',
                 severity: 'important',
             );
 
@@ -81,6 +89,8 @@ class StockBatchRelocationService
         ?Location $destination,
         string $destinationErrorKey = 'destination_location_id',
         bool $validateCapacity = true,
+        ?Closure $validateLocked = null,
+        bool $requireAccredited = false,
     ): StockPallet {
         $candidate = StockPallet::query()->findOrFail($stockPalletId);
         if ($validateCapacity) {
@@ -100,6 +110,7 @@ class StockBatchRelocationService
             ->lockForUpdate()
             ->findOrFail($stockPalletId);
 
+        $validateLocked?->__invoke($stockPallet, $destination);
         if (StockBatchIdentity::fromStockPallet($stockPallet)->hash() !== $sourceIdentity->hash()) {
             throw ValidationException::withMessages([
                 'stock_pallet_id' => 'La identidad de la partida ha cambiado durante la reubicacion. Vuelve a intentarlo.',
@@ -125,6 +136,7 @@ class StockBatchRelocationService
                 $stockPallet->item,
                 $this->operationalCapacity->stockLoad($stockPallet),
                 $destinationErrorKey,
+                requireAccredited: $requireAccredited,
             );
         }
 

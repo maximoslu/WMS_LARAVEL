@@ -171,8 +171,14 @@ final class OperationalCapacity
     }
 
     /** The caller locks the source and destination and keeps the transaction open through the write. */
-    public function assertAdmission(Location $location, Item $item, LocationMeasures $load, string $errorKey, bool $quarantine = false): void
-    {
+    public function assertAdmission(
+        Location $location,
+        Item $item,
+        LocationMeasures $load,
+        string $errorKey,
+        bool $quarantine = false,
+        bool $requireAccredited = false,
+    ): void {
         if ($location->getConnection()->transactionLevel() === 0) {
             throw new LogicException('La admisión requiere una transacción con la ubicación bloqueada.');
         }
@@ -186,7 +192,8 @@ final class OperationalCapacity
         }
         $pallets = PalletCapacity::limit($facts) === null ? null : $this->palletCapacity->read([$location->id], current: true)->get($location->id);
         $decision = $this->assess($warehouse, $location, $facts, $amounts, $held, $item, $load, $quarantine, $pallets);
-        if ($decision['status'] === 'rejected' || in_array($decision['reason'], ['measure_missing', 'family_missing', 'orientation_missing'], true)) {
+        if ($decision['status'] === 'rejected' || ($requireAccredited && $decision['status'] !== 'eligible')
+            || in_array($decision['reason'], ['measure_missing', 'family_missing', 'orientation_missing'], true)) {
             throw ValidationException::withMessages([$errorKey => $decision['message']]);
         }
     }

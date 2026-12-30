@@ -11,6 +11,7 @@ use App\Services\Auth\AccountTwoFactor;
 use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -167,6 +168,11 @@ final class MobileSessionService
         return $this->withLockedAccess($request, fn (User $actor, MobileSession $session): mixed => $operation(
             $actor, $this->hashSessionFamily($session),
         ));
+    }
+
+    public function withLockedActor(Request $request, Closure $operation): mixed
+    {
+        return $this->withLockedAccess($request, fn (User $actor): mixed => $operation($actor));
     }
 
     private function withLockedAccess(Request $request, callable $operation): mixed

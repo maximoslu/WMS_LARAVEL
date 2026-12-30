@@ -49,6 +49,9 @@ final class MobileAccess
         if ($user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)) {
             $keys[] = 'tasks.acquire';
         }
+        if ($this->canRelocateStock($user)) {
+            $keys[] = 'stock.relocate';
+        }
         $scope = array_diff_key($capability, ['key' => true]);
 
         return [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
@@ -84,6 +87,12 @@ final class MobileAccess
     {
         return $user->active && $user->portal_permissions === null && $user->canAccessRole(Role::ALMACEN)
             && ($this->globalExecutive($user) || $this->documentScopes($user)->exists());
+    }
+
+    public function canRelocateStock(User $user): bool
+    {
+        return app()->environment('local', 'testing') && config('mobile.relocations_enabled') === true
+            && $this->hasOperationalScope($user);
     }
 
     public function firstOperationalScope(User $user): ?OperationalTaskScope
