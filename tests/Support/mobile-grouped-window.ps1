@@ -22,7 +22,11 @@ param(
 
     [switch]$BlindCapture,
 
-    [switch]$BlindCaptureConsumer
+    [switch]$BlindCaptureConsumer,
+
+    [switch]$PutawayConfirm,
+
+    [switch]$PutawayConfirmConsumer
 )
 
 Set-StrictMode -Version Latest
@@ -53,6 +57,10 @@ if ($BlindCapture -and !$AgendaBlind) { throw 'La captura ciega requiere la vent
 if ($BlindCaptureConsumer -and (!$BlindCapture -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de captura requiere BlindCapture y ConsumerScript.'
 }
+if ($PutawayConfirm -and !$AgendaBlind) { throw 'La confirmación de ubicación requiere la ventana AgendaBlind.' }
+if ($PutawayConfirmConsumer -and (!$PutawayConfirm -or !$ConsumerScript)) {
+    throw 'La auditoría del consumidor de ubicación requiere PutawayConfirm y ConsumerScript.'
+}
 if ($BlindCapture) { $groupMigrations += $captureMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
@@ -62,6 +70,7 @@ if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
 if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
+if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -113,6 +122,7 @@ try {
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
+    $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -121,6 +131,9 @@ try {
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPutaway) {
+                $environment.WMS_MOBILE_LAB_PUTAWAY_CONFIRM = 'true'
+            }
             if ($script:mobileGroupedCapture) {
                 $environment.WMS_MOBILE_LAB_BLIND_CAPTURE = 'true'
             }
@@ -229,6 +242,26 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-blind-capture-http.mjs')
             ) ($scenarioEnvironment + @{ WMS_MOBILE_BLIND_CAPTURE_HTTP = '1' }))
         }
+        if ($PutawayConfirm) {
+            $putawayHttp = @{
+                WMS_MOBILE_PUTAWAY_CONFIRM_HTTP = '1'
+                WMS_MOBILE_PUTAWAY_HTTP_FIXTURE = ($fixture.putawayHttp | ConvertTo-Json -Compress)
+            }
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-putaway-confirmation-http.mjs')
+            ) $putawayHttp)
+        }
+        if ($PutawayConfirmConsumer) {
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_CONFIRM_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_TASK_ID = $fixture.putawayConsumer.taskId
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_REFERENCE = $fixture.putawayConsumer.reference
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_CLIENT_ID = $fixture.putawayConsumer.clientId
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_WAREHOUSE_ID = $fixture.putawayConsumer.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_DESTINATION_ID = $fixture.putawayConsumer.destinationId
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_LOCATION = $fixture.putawayConsumer.location
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_UNIT = $fixture.putawayConsumer.unit
+            $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_SERIALS = ConvertTo-Json -InputObject @($fixture.putawayConsumer.serials) -Compress
+        }
         if ($ConsumerScript) {
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
@@ -251,6 +284,7 @@ try {
             try {
                 $groupConsumerStarted = $true
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
+                if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {

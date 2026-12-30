@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
+use Tests\Support\MobilePutawayWindowFixture;
 
 $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
@@ -42,26 +43,36 @@ try {
 
     $capture = config('mobile.blind_capture') === true;
     $browserCapture = $capture && getenv('WMS_MOBILE_GROUP_CAPTURE_BROWSER') === 'true';
-    $pickingResult = [];
-    $packingResult = [];
+    $putaway = config('mobile.putaway_confirm') === true ? new MobilePutawayWindowFixture($cohort) : null;
+    $browserPutaway = $putaway !== null && getenv('WMS_MOBILE_GROUP_PUTAWAY_BROWSER') === 'true';
     if ($action === 'close') {
-        try {
-            $result = $fixture->close();
-        } finally {
+        $close = [
+            $fixture->close(...),
+            fn (): array => $picking?->close() ?? [],
+            fn (): array => $packing?->close($packingSnapshot) ?? [],
+            fn (): array => $putaway?->close() ?? [],
+        ];
+        $result = [];
+        $failure = null;
+        foreach ($close as $complete) {
             try {
-                $pickingResult = $picking?->close() ?? [];
-            } finally {
-                $packingResult = $packing?->close($packingSnapshot) ?? [];
+                $result += $complete();
+            } catch (Throwable $exception) {
+                $failure ??= $exception;
             }
         }
+        if ($failure !== null) {
+            throw $failure;
+        }
+    } elseif ($action === 'audit') {
+        $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($picking?->audit() ?? []) + ($packing?->audit($packingSnapshot) ?? [])
+            + ($putaway?->audit($browserPutaway) ?? []));
     } else {
-        $result = DB::transaction(fn (): array => (
-            $action === 'audit' ? $fixture->audit($capture, $browserCapture) : $fixture->seed()
-        ) + ($picking?->{$action}() ?? []) + ($action === 'audit'
-            ? ($packing?->audit($packingSnapshot) ?? [])
-            : ($packing?->seed() ?? [])), $action === 'audit' ? 1 : 3);
+        $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
+            + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []), 3);
     }
-    echo json_encode($result + $pickingResult + $packingResult, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
+    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $exception) {
     fwrite(STDERR, 'Falló la cohorte Agenda e inventario ['.get_class($exception).'] en fase '.$action.PHP_EOL);
     exit(1);

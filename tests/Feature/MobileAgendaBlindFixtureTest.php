@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobilePickingLabFixture;
+use Tests\Support\MobilePutawayWindowFixture;
 use Tests\TestCase;
 
 final class MobileAgendaBlindFixtureTest extends TestCase
@@ -178,6 +179,40 @@ final class MobileAgendaBlindFixtureTest extends TestCase
         $this->assertSame(0, $audit['countDecisions']);
         $this->assertSame(0, $audit['inventoryMovementsAfterSeed']);
         $this->assertSame(2, $this->fixture->close()['scopesRetired']);
+    }
+
+    public function test_putaway_window_uses_two_distinct_accredited_destinations_and_retires_test_scopes(): void
+    {
+        config(['mobile.putaway_confirm' => true, 'wms.putaway_laboratory' => true]);
+        $fixture = new MobilePutawayWindowFixture('RL30DEC32F6');
+        $manifest = $fixture->seed();
+        foreach ([
+            ['almacen2', 'putawayHttp'],
+            ['almacen', 'putawayConsumer'],
+        ] as [$actor, $sample]) {
+            $work = $manifest[$sample];
+            $path = self::API.'/tasks/putaway/'.$work['taskId'];
+            $headers = $this->headers($actor);
+            $state = $this->getJson($path, $headers)->assertOk()->json();
+            $assignment = (string) Str::uuid();
+            $receipt = $this->postJson($path.'/assignment', ['version' => $state['version']], $headers + ['Idempotency-Key' => $assignment])
+                ->assertOk()->json();
+            $intent = ['destinationId' => $work['destinationId'], 'unit' => $work['unit'], 'serials' => $work['serials']];
+            foreach (['start' => [], 'issue' => $intent, 'confirm' => $intent + ['location' => $work['location']], 'close' => []] as $action => $fields) {
+                if ($action === 'issue') {
+                    $this->getJson($path, $headers)->assertOk()->assertJsonPath('destination.id', $work['destinationId']);
+                }
+                $receipt = $this->postJson($path.'/actions', [
+                    'action' => $action, 'version' => $receipt['version'], 'assignmentId' => $assignment,
+                ] + $fields, $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertOk()->json();
+            }
+            $this->assertSame('closed', $receipt['taskStatus']);
+        }
+        $this->assertSame([
+            'putawayCohort' => 'RL30DEC32F6', 'putawayStockUnits' => 4, 'putawayTransfers' => 2,
+            'putawayDelta' => 0, 'putawayReceipts' => 2, 'putawayActiveHolds' => 0,
+        ], $fixture->audit(browser: true));
+        $this->assertSame(['putawayScopesRetired' => 2, 'putawayPilotClosed' => true], $fixture->close());
     }
 
     private function actor(string $name): User
