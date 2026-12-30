@@ -38,7 +38,6 @@ class LocationController extends Controller
         $filters = $this->selection->filters($request->query());
         $physical = $this->selection->query($filters)
             ->with(['warehouse'])
-            ->withExists(['stockPallets as occupied' => fn (Builder $stock) => $stock->withPhysicalStock()])
             ->orderBy('warehouse_id');
         $locations = LocationCode::applyNaturalOrder($physical)->paginate(20)->withQueryString();
         if ($locations->currentPage() > $locations->lastPage()) {
@@ -132,7 +131,7 @@ class LocationController extends Controller
         return Warehouse::query()
             ->when($warehouseId, fn (Builder $sites, int $id) => $sites->whereKey($id))
             ->withCount(['unlocatedStockPallets as unlocated_count' => fn (Builder $stock) => $stock->withPhysicalStock()])
-            ->orderBy('name')->get()
+            ->orderBy('name')->orderBy('code')->orderBy('id')->get()
             ->filter(fn (Warehouse $warehouse) => $warehouseId > 0 || $warehouse->active || $warehouse->unlocated_count > 0);
     }
 

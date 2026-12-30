@@ -151,6 +151,25 @@ function setupLocationSelection(root) {
         if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     }
 
+    function positionMenu() {
+        if (!menuTrigger) return;
+
+        const gutter = 8;
+        const height = document.documentElement.clientHeight;
+        const width = document.documentElement.clientWidth;
+        const bounds = menuTrigger.getBoundingClientRect();
+        if (bounds.bottom <= 0 || bounds.top >= height) {
+            closeMenu();
+            return;
+        }
+        const positionAbove = bounds.bottom + gutter + menu.offsetHeight > height && bounds.top > height - bounds.bottom;
+        const candidateTop = positionAbove ? bounds.top - menu.offsetHeight - 4 : bounds.bottom + 4;
+        const top = Math.max(gutter, Math.min(candidateTop, height - menu.offsetHeight - gutter));
+        const left = Math.max(gutter, Math.min(bounds.right - menu.offsetWidth, width - menu.offsetWidth - gutter));
+        menu.style.top = top + 'px';
+        menu.style.left = left + 'px';
+    }
+
     function showMenu(trigger, last = false) {
         if (trigger === menuTrigger) {
             closeMenu(true);
@@ -165,16 +184,7 @@ function setupLocationSelection(root) {
 
         menu.hidden = false;
         if (typeof menu.showPopover === 'function') menu.showPopover();
-        const gutter = 8;
-        const height = document.documentElement.clientHeight;
-        const width = document.documentElement.clientWidth;
-        const bounds = trigger.getBoundingClientRect();
-        const positionAbove = bounds.bottom + gutter + menu.offsetHeight > height && bounds.top > height - bounds.bottom;
-        const candidateTop = positionAbove ? bounds.top - menu.offsetHeight - 4 : bounds.bottom + 4;
-        const top = Math.max(gutter, Math.min(candidateTop, height - menu.offsetHeight - gutter));
-        const left = Math.max(gutter, Math.min(bounds.right - menu.offsetWidth, width - menu.offsetWidth - gutter));
-        menu.style.top = top + 'px';
-        menu.style.left = left + 'px';
+        positionMenu();
         menuItems[last ? menuItems.length - 1 : 0].focus({ preventScroll: true });
     }
 
@@ -208,9 +218,9 @@ function setupLocationSelection(root) {
     document.addEventListener('pointerdown', (event) => {
         if (menuTrigger && !menu.contains(event.target) && !event.target.closest('[data-row-menu]')) closeMenu();
     });
-    window.addEventListener('resize', () => closeMenu(true));
+    window.addEventListener('resize', positionMenu);
     window.addEventListener('scroll', (event) => {
-        if (menuTrigger && (!(event.target instanceof Node) || !menu.contains(event.target))) closeMenu(true);
+        if (!(event.target instanceof Node) || !menu.contains(event.target)) positionMenu();
     }, true);
 
     function bind() {

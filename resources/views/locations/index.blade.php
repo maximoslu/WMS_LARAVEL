@@ -119,7 +119,9 @@
                     </div>
                 </dl>
                 @if (! $selectedWarehouse && $virtualWarehouses->count() === 1)
-                    @php($pendingWarehouse = $virtualWarehouses->first())
+                    @php
+                        $pendingWarehouse = $virtualWarehouses->first();
+                    @endphp
                     <div class="location-pending-stock">
                         <span><strong>SIN UBICAR</strong> · {{ $pendingWarehouse->name }}</span>
                         <a href="{{ route('stock.index', ['warehouse_id' => $pendingWarehouse->id, 'location_state' => 'unlocated']) }}">Ver mercancía de {{ $pendingWarehouse->name }}</a>
