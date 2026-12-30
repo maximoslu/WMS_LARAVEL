@@ -695,6 +695,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OperationalList' }
         default: { $ref: '#/components/responses/Error' }
+  /receipts/quarantines:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReceiptQuarantines
+      x-mobile-capability: receipts.quarantine.read
+      description: Casos ordinarios de entrada pendientes de contabilizar o retenidos con partida bloqueada cotejada en la pareja vigente. Requiere receipts.quarantine.read y el indicador del recinto. Los totales cubren toda la pareja y se calculan sobre casos acreditados independientemente de la página.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: warehouseId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Casos abiertos, separados por estado y sin datos privados del expediente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptQuarantinePage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /receipts/{receiptId}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -3016,7 +3041,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
@@ -3213,6 +3238,51 @@ components:
     MobileReceiptRecordId:
       type: string
       pattern: '^entrada-[1-9][0-9]{0,18}$'
+    MobileReceiptQuarantinePage:
+      type: object
+      required: [clientId, warehouseId, totals, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        totals:
+          type: object
+          required: [pendingCases, pendingUnits, heldCases, heldUnits]
+          additionalProperties: false
+          properties:
+            pendingCases: { type: integer, minimum: 0 }
+            pendingUnits: { type: integer, minimum: 0 }
+            heldCases: { type: integer, minimum: 0 }
+            heldUnits: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReceiptQuarantineItem' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReceiptQuarantineItem:
+      type: object
+      required: [id, receiptId, receiptReference, lineId, sku, lot, location, units, state, recordedAt, heldAt]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        receiptReference: { type: [string, 'null'] }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        sku: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        location: { type: [string, 'null'] }
+        units: { type: integer, minimum: 1 }
+        state:
+          type: string
+          enum: [pending, held]
+          description: Pending representa daño registrado antes de contabilizar la entrada. Held representa una partida contabilizada en cuarentena.
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        heldAt:
+          description: Fecha de contabilización en cuarentena. Nula para los casos pendientes.
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
     MobileReceiptDetail:
       type: object
       additionalProperties: false
