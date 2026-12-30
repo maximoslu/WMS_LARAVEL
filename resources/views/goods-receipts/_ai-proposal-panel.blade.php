@@ -1,9 +1,11 @@
 @php
     $proposal = is_array($receipt->ai_extracted_data) ? $receipt->ai_extracted_data : [];
     $proposalLines = old('lines', data_get($proposal, 'reviewed_payload.lines', data_get($proposal, 'lines', [])));
-    $selectedSupplierId = old('supplier_id', data_get($proposal, 'reviewed_payload.supplier_id', data_get($proposal, 'matched_supplier_id', $receipt->supplier_id)));
-    $proposalReceiptNumber = old('receipt_number', data_get($proposal, 'reviewed_payload.receipt_number', data_get($proposal, 'delivery_note_number', $receipt->receipt_number)));
-    $proposalReceivedAt = old('received_at', data_get($proposal, 'reviewed_payload.received_at', data_get($proposal, 'received_date', optional($receipt->received_at)->format('Y-m-d'))));
+    $selectedSupplierId = old('supplier_id', $receipt->supplier_id ?? data_get($proposal, 'matched_supplier_id'));
+    $proposalReceiptNumber = old('receipt_number', $receipt->receipt_number ?? data_get($proposal, 'delivery_note_number'));
+    $proposalReceivedAt = old('received_at', $receipt->received_at?->format('Y-m-d'));
+    $detectedDocumentDate = $proposal['document_date'] ?? $proposal['received_date'] ?? null;
+    $proposalDocumentDate = old('document_date', $receipt->document_date?->format('Y-m-d') ?? $detectedDocumentDate);
     $proposalWarnings = collect(data_get($proposal, 'warnings', []))
         ->filter(fn ($warning) => is_string($warning) && trim($warning) !== '')
         ->values();
@@ -13,7 +15,7 @@
     <div class="ops-index-heading">
         <div>
             <strong>Propuesta IA del albaran</strong>
-            <span class="ops-page-meta">La IA propone datos a partir del documento. Aplicar lineas no suma stock: el stock solo se aplica al confirmar la entrada.</span>
+            <span class="ops-page-meta">Comprueba la propuesta con el documento. El stock se aplica al confirmar la entrada.</span>
         </div>
         <span class="goods-receipt-ai-status goods-receipt-ai-status--{{ $receipt->ai_status ?: 'pending' }}">{{ $receipt->aiStatusLabel() }}</span>
     </div>
@@ -35,6 +37,7 @@
                 <select name="supplier_id" class="auth-input">
                     <option value="">Sin proveedor</option>
                     @foreach ($suppliers as $supplier)
+                        @continue($supplier->client_id !== null && (int) $supplier->client_id !== (int) $receipt->client_id)
                         <option value="{{ $supplier->id }}" @selected((string) $selectedSupplierId === (string) $supplier->id)>
                             {{ $supplier->name }}
                         </option>
@@ -49,13 +52,24 @@
             </label>
 
             <label class="auth-field">
-                <span>Numero de albaran</span>
+                <span>Número de albarán</span>
                 <input type="text" name="receipt_number" value="{{ $proposalReceiptNumber }}" class="auth-input">
+                @if (filled($proposal['delivery_note_number'] ?? null) && $proposal['delivery_note_number'] !== $proposalReceiptNumber)
+                    <small class="helper-text">En el documento {{ $proposal['delivery_note_number'] }}</small>
+                @endif
             </label>
 
             <label class="auth-field">
-                <span>Fecha recepcion</span>
+                <span>Fecha de recepción</span>
                 <input type="date" name="received_at" value="{{ $proposalReceivedAt }}" class="auth-input">
+            </label>
+
+            <label class="auth-field">
+                <span>Fecha del albarán</span>
+                <input type="date" name="document_date" value="{{ $proposalDocumentDate }}" class="auth-input">
+                @if ($detectedDocumentDate && $detectedDocumentDate !== $proposalDocumentDate)
+                    <small class="helper-text">En el documento {{ $detectedDocumentDate }}</small>
+                @endif
             </label>
 
             <div class="goods-receipt-ai-confidence">
@@ -76,7 +90,10 @@
                     $lineWarnings = collect($line['warnings'] ?? [])->filter(fn ($warning) => is_string($warning) && trim($warning) !== '');
                     $quantityUnits = $line['quantity_units'] ?? $line['total_units'] ?? null;
                     $palletCount = $line['pallet_count'] ?? $line['full_pallets'] ?? 0;
-                    $peakUnits = $line['pico_units'] ?? $line['peak_units'] ?? null;
+                    $peakValues = array_values(array_filter(array_map(fn ($n) => $line['peak_' . $n] ?? null, range(1, 10)), fn ($value) => filled($value)));
+                    $peakValues = $peakValues ?: array_slice($line['peaks'] ?? [], 0, 10);
+                    $peakValues = $peakValues ?: [$line['pico_units'] ?? $line['peak_units'] ?? null];
+                    $serials = $line['serial_numbers'] ?? '';
                 @endphp
                 <article class="surface-card goods-receipt-ai-line-card">
                     <div class="goods-receipt-ai-line-head">
@@ -129,14 +146,23 @@
                         </label>
 
                         <label class="auth-field">
-                            <span>Pallets</span>
+                            <span>Palés completos</span>
                             <input type="number" min="0" step="1" name="lines[{{ $index }}][pallet_count]" value="{{ $palletCount }}" class="auth-input">
                         </label>
 
-                        <label class="auth-field">
-                            <span>Pico</span>
-                            <input type="number" min="0" step="1" name="lines[{{ $index }}][pico_units]" value="{{ $peakUnits }}" class="auth-input">
-                        </label>
+                        @foreach ($peakValues as $peakIndex => $peakValue)
+                            <label class="auth-field">
+                                <span>Pico {{ $peakIndex + 1 }}</span>
+                                <input type="number" min="1" step="1" name="lines[{{ $index }}][peak_{{ $peakIndex + 1 }}]" value="{{ $peakValue ?: '' }}" class="auth-input">
+                            </label>
+                        @endforeach
+
+                        @if ($serials !== '' && $serials !== [])
+                            <label class="auth-field goods-receipt-ai-line-field--wide">
+                                <span>Series</span>
+                                <textarea name="lines[{{ $index }}][serial_numbers]" class="auth-input" rows="2">{{ is_array($serials) ? implode("\n", $serials) : $serials }}</textarea>
+                            </label>
+                        @endif
 
                         <label class="auth-field goods-receipt-ai-line-field--wide">
                             <span>Ubicacion</span>
