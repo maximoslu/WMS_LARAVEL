@@ -159,6 +159,7 @@ body.brand-body.app-shell-body .receipt-workflow .goods-receipt-line-card { disp
 .receipt-line-actions { border-top: 1px solid #e1e9ee; padding: .55rem .85rem; }
 .receipt-line-details > [data-location-recommendations], .receipt-line-details > .helper-text,
 .receipt-line-details > .goods-receipt-line-warning { margin: .3rem .85rem .55rem; }
+.receipt-workflow [data-recommendation-warehouse-field] { display: none; }
 .receipt-line-notice { color: #744700; }
 .receipt-review-lines { display: grid; gap: .25rem; list-style: none; margin: 0; padding: 0; }
 .receipt-review-lines li { align-items: center; border-bottom: 1px solid #e1e9ee; display: grid; gap: .45rem; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); padding: .4rem .1rem; }

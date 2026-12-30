@@ -1654,6 +1654,15 @@ const setupGoodsReceiptLines = () => {
             return;
         }
 
+        if (workflow) {
+            warning.hidden = false;
+            warning.textContent = description === ''
+                ? `La referencia ${sku} está pendiente de identificar. Busca el artículo o describe la mercancía.`
+                : `La referencia ${sku} es nueva. Podrás crear el artículo desde esta línea o al confirmar la entrada.`;
+            warning.classList.add('is-pending');
+            return;
+        }
+
         if (description === '' || !Number.isFinite(unitsPerPallet) || unitsPerPallet <= 0) {
             warning.hidden = false;
             warning.textContent = `El SKU ${sku} no existe todavia. Completa descripcion y uds/palet para crearlo al guardar la entrada.`;
@@ -1936,11 +1945,17 @@ const setupGoodsReceiptLines = () => {
     const addRow = (focus = true) => {
         const markup = template.innerHTML.replaceAll('__INDEX__', String(nextLineIndex));
         nextLineIndex += 1;
-        container.insertAdjacentHTML(workflow ? 'beforeend' : 'afterbegin', markup);
+        if (workflow) container.insertAdjacentHTML('beforeend', markup);
+        else container.insertAdjacentHTML('afterbegin', markup);
         const row = workflow ? container.lastElementChild : container.querySelector('[data-line-row]');
         bindRow(row);
         renumberRows();
         if (focus) {
+            if (workflow) {
+                container.querySelectorAll('[data-receipt-line-details][open]').forEach(details => {
+                    if (!row.contains(details)) details.open = false;
+                });
+            }
             row?.querySelector('[data-autocomplete-input]')?.focus({ preventScroll: true });
             row?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
