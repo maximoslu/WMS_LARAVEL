@@ -1,0 +1,28 @@
+<?php
+
+use App\Http\Controllers\Mobile\ReadController;
+use App\Http\Controllers\Mobile\SessionController;
+use App\Http\Middleware\MobileBearer;
+use App\Http\Middleware\MobileLabRequest;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)->group(function (): void {
+    Route::get('/environment', [SessionController::class, 'environment'])->middleware('throttle:30,1,mobile-environment')->name('environment');
+
+    Route::prefix('auth/sessions')->middleware('throttle:30,1,mobile-auth')->group(function (): void {
+        Route::post('/', [SessionController::class, 'store'])->name('session.store');
+        Route::post('/mfa', [SessionController::class, 'mfa'])->name('session.mfa');
+        Route::post('/refresh', [SessionController::class, 'refresh'])->name('session.refresh');
+        Route::delete('/current', [SessionController::class, 'destroy'])->name('session.destroy');
+    });
+
+    Route::middleware(['throttle:120,1,mobile-read', MobileBearer::class])->group(function (): void {
+        require __DIR__.'/mobile-read.php';
+        require __DIR__.'/mobile-tasks.php';
+
+        Route::get('/me', [ReadController::class, 'me'])->name('me');
+        Route::get('/documents', [ReadController::class, 'documents'])->name('documents.index');
+        Route::get('/documents/{documentId}/content', [ReadController::class, 'content'])
+            ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');
+    });
+});

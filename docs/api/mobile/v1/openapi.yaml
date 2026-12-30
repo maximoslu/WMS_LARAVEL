@@ -1,0 +1,897 @@
+openapi: 3.1.1
+info:
+  title: MAXIMO WMS Mobile
+  version: 1.3.0-lab.1
+  description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
+servers:
+  - url: https://localhost:18191/api/mobile/v1
+    description: Origen TLS fijo del laboratorio móvil.
+security:
+  - MobileSession: []
+paths:
+  /environment:
+    get:
+      operationId: readEnvironment
+      security: []
+      responses:
+        '200':
+          description: Entorno e intervalo de revisión admitido.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Environment' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/sessions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: createSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignIn' }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '202':
+          description: Credenciales válidas. Completar segundo factor para obtener una sesión.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaChallenge' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/sessions/mfa:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: completeMfa
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MfaAnswer' }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/sessions/refresh:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: refreshSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Refresh' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/sessions/current:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    delete:
+      operationId: revokeSession
+      description: Revoca la familia vigente de la instalación. Repetir tras un 401 no concede acceso.
+      responses:
+        '204':
+          description: Familia de sesión revocada.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /me:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readIdentity
+      responses:
+        '200':
+          description: Actor activo y capacidades para los ámbitos que el WMS le concede.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Identity' }
+        '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /documents:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listDocuments
+      description: El servidor aplica autorización antes de filtrar, ordenar o paginar.
+      parameters:
+        - name: cursor
+          in: query
+          schema: { $ref: '#/components/schemas/Identifier' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: query
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '200':
+          description: Página ordenada por fecha descendente y desempate estable por ID.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /documents/{documentId}/content:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readDocument
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Identifier' }
+      responses:
+        '200':
+          description: Contenido protegido. Sin redirección, caché compartida ni URL reutilizable.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/pdf: {}
+            text/plain: {}
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/overview:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readPortalOverview
+      responses:
+        '200':
+          description: Indicadores reales del titular de cliente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalOverview' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/experience:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readPortalExperience
+      responses:
+        '200':
+          description: Progreso y academia del titular de cliente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortalExperienceOverview' }
+        default: { $ref: '#/components/responses/Error' }
+  /stock:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listStock
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, enum: [25, 50, 100] } }
+        - { $ref: '#/components/parameters/MobileQuery' }
+        - { name: lot, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: availability, in: query, schema: { type: string, enum: [available, unavailable, reserved, prepared] } }
+        - { name: clientId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: warehouseId, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Stock y disponibilidad del servicio WMS con los filtros de la vista web y el ámbito vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileStockPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /orders:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listOrders
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+        - { $ref: '#/components/parameters/MobileQuery' }
+        - { $ref: '#/components/parameters/MobileStatus' }
+      responses:
+        '200':
+          description: Pedidos del titular o Dirección con progreso del servicio WMS.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalList' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listReceipts
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+        - { $ref: '#/components/parameters/MobileQuery' }
+        - { $ref: '#/components/parameters/MobileStatus' }
+      responses:
+        '200':
+          description: Entradas y albaranes visibles al usuario en su ámbito vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalList' }
+        default: { $ref: '#/components/responses/Error' }
+  /shipments:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listShipments
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+        - { $ref: '#/components/parameters/MobileQuery' }
+        - { $ref: '#/components/parameters/MobileStatus' }
+      responses:
+        '200':
+          description: Expediciones y fechas acreditadas del titular o Dirección.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalList' }
+        default: { $ref: '#/components/responses/Error' }
+  /incidents:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listIncidents
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+        - { $ref: '#/components/parameters/MobileQuery' }
+        - { $ref: '#/components/parameters/MobileStatus' }
+      responses:
+        '200':
+          description: Entradas vigentes con incidencia visible al usuario.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalList' }
+        default: { $ref: '#/components/responses/Error' }
+  /alerts:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listInboundAlerts
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+      responses:
+        '200':
+          description: Alertas internas de entrada sin resolver en pares autorizados.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalList' }
+        default: { $ref: '#/components/responses/Error' }
+  /executive:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readExecutiveIndicators
+      parameters:
+        - { name: month, in: query, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
+        - { name: clientId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: warehouseId, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Indicadores de Dirección procedentes de Executive Operations, Orders y Receipts.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExecutiveIndicators' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts/pending:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePendingReceipts
+      description: Bandeja de personal autorizado para entradas de una única nave activa y de hasta 100 líneas.
+      parameters:
+        - name: cursor
+          in: query
+          schema: { $ref: '#/components/schemas/Identifier' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+      responses:
+        '200':
+          description: Entradas revisables y paginadas.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePendingReceiptPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts/{receiptId}/confirmation:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: receiptId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Identifier' }
+    post:
+      operationId: confirmMobileReceipt
+      description: Confirma con el servicio WMS y guarda recibo en la misma transacción. Misma clave y contenido autorizados devuelven el mismo recibo.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200': { $ref: '#/components/responses/MobileOperationReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /operations/{idempotencyKey}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: idempotencyKey
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileReceiptOperation
+      description: Recupera el recibo de confirmación de entrada después de revalidar actor, cliente, nave y permiso vigente.
+      responses:
+        '200': { $ref: '#/components/responses/MobileOperationReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileTasks
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+        - { name: available, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Cola visible de tareas de recepción o asignaciones del mismo actor.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileTaskPath' }
+    get:
+      operationId: readMobileTask
+      responses:
+        '200':
+          description: Tarea visible en su alcance y estado de la asignación del solicitante.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTask' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/assignment:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileTaskPath' }
+    post:
+      operationId: acquireMobileTask
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { $ref: '#/components/schemas/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileTaskAcquire' }
+      responses:
+        '200':
+          description: Reclamo del operario con autorización vigente, versión y familia de sesión. El resultado se registra con TaskCommands.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/assignment/renew:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileTaskPath' }
+    post:
+      operationId: renewMobileTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileTaskRenew' }
+      responses:
+        '200':
+          description: Renovación del arrendamiento por el actor y familia que lo iniciaron.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskAssignment' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileTaskPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileTaskReceipt
+      responses:
+        '200':
+          description: Recibo inmutable del reclamo, visible durante la asignación vigente por la misma familia de sesión.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobilePage:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+    MobileLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    MobileQuery:
+      name: query
+      in: query
+      schema: { type: string, minLength: 1, maxLength: 120 }
+    MobileStatus:
+      name: status
+      in: query
+      schema: { type: string }
+    MobileTaskPath:
+      name: task
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+    MobileRevision:
+      name: X-Mobile-Revision
+      in: header
+      required: true
+      schema: { type: string, const: '1' }
+  securitySchemes:
+    MobileSession:
+      type: http
+      scheme: bearer
+      description: Credencial opaca emitida para identidad WMS e instalación. Acceso de 15 minutos, renovación rotativa hasta 8 horas desde el inicio.
+  headers:
+    Correlation:
+      required: true
+      schema: { $ref: '#/components/schemas/Identifier' }
+  responses:
+    MobileOperationReceipt:
+      description: Comprobante de la confirmación de entrada.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Receipt' }
+    Session:
+      description: Sesión activa. Renovación rota la credencial de actualización.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AccessSession' }
+    Error:
+      description: Error sin trazas ni datos privados. En 429 indicar segundos en Retry-After.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Retry-After: { schema: { type: integer, minimum: 1 } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    MobilePendingReceiptPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePendingReceipt' }
+        nextCursor:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+    MobilePendingReceipt:
+      type: object
+      required: [id, title, receivedOn, warehouse, lines]
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        title: { type: string, maxLength: 255 }
+        receivedOn: { type: [string, 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        warehouse: { type: string, maxLength: 255 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/MobilePendingReceiptLine' }
+    MobilePendingReceiptLine:
+      type: object
+      required: [sku, lot, units]
+      properties:
+        sku: { type: string, maxLength: 255 }
+        lot: { type: [string, 'null'], maxLength: 255 }
+        units: { type: integer, minimum: 0 }
+    Identifier:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,128}$'
+    IdempotencyKey:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    UtcTimestamp:
+      type: string
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,3})?Z$'
+      format: date-time
+    Credential:
+      type: string
+      pattern: '^[A-Za-z0-9._~-]{1,2048}$'
+    Environment:
+      type: object
+      required: [environment, apiRevision, minimumClientRevision]
+      properties:
+        environment: { type: string, enum: [laboratory, beta, production] }
+        apiRevision: { type: integer, minimum: 1 }
+        minimumClientRevision: { type: integer, minimum: 1 }
+    Installation:
+      type: object
+      required: [id, platform]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        platform: { type: string, enum: [android, ios, web] }
+    SignIn:
+      type: object
+      required: [login, password, installation]
+      additionalProperties: false
+      properties:
+        login: { type: string, minLength: 1, maxLength: 254, description: Correo electrónico de la cuenta WMS }
+        password: { type: string, minLength: 1, maxLength: 1024, writeOnly: true }
+        installation: { $ref: '#/components/schemas/Installation' }
+    MfaChallenge:
+      type: object
+      required: [id, expiresAt, methods]
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        expiresAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        methods:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          maxItems: 2
+          items: { type: string, enum: [totp, recovery] }
+    MfaAnswer:
+      type: object
+      required: [challengeId, installationId, method, code]
+      additionalProperties: false
+      properties:
+        challengeId: { $ref: '#/components/schemas/Identifier' }
+        installationId: { $ref: '#/components/schemas/Identifier' }
+        method: { type: string, enum: [totp, recovery] }
+        code: { type: string, minLength: 1, maxLength: 128, writeOnly: true }
+    Refresh:
+      type: object
+      required: [refreshToken, installationId]
+      additionalProperties: false
+      properties:
+        refreshToken: { $ref: '#/components/schemas/Credential' }
+        installationId: { $ref: '#/components/schemas/Identifier' }
+    AccessSession:
+      type: object
+      required: [accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, installationId]
+      properties:
+        accessToken: { $ref: '#/components/schemas/Credential' }
+        accessExpiresAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        refreshToken: { $ref: '#/components/schemas/Credential' }
+        refreshExpiresAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        installationId: { $ref: '#/components/schemas/Identifier' }
+    Capability:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9._-]{0,95}$' }
+        clientIds:
+          type: array
+          maxItems: 1000
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Identifier' }
+        warehouseIds:
+          type: array
+          maxItems: 1000
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Identifier' }
+        assignmentIds:
+          type: array
+          maxItems: 1000
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Identifier' }
+    Identity:
+      type: object
+      required: [actorId, displayName, capabilities]
+      properties:
+        actorId: { $ref: '#/components/schemas/Identifier' }
+        displayName: { type: string, minLength: 1, maxLength: 200 }
+        role: { type: string, enum: [superadmin, administracion, almacen, cliente] }
+        capabilities:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Capability' }
+    Document:
+      type: object
+      required: [id, title, mimeType, sizeBytes, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        title: { type: string, minLength: 1, maxLength: 180 }
+        mimeType: { type: string, enum: [application/pdf, text/plain] }
+        sizeBytes: { type: integer, minimum: 1, maximum: 10485760 }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    DocumentPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/Document' }
+        nextCursor:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+    Receipt:
+      type: object
+      required: [key, state, operation, subjectId, recordedAt, correlationId]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        state: { type: string, enum: [pending, completed, rejected] }
+        operation: { type: string, pattern: '^[a-z][a-z0-9._-]{0,95}$' }
+        subjectId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    Problem:
+      type: object
+      required: [code, correlationId]
+      properties:
+        code: { type: string, pattern: '^[a-z][a-z0-9._-]{0,95}$' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        invalidFields:
+          type: array
+          maxItems: 30
+          items: { type: string, pattern: '^[A-Za-z][A-Za-z0-9._-]{0,95}$' }
+
+    PortalOverview:
+      type: object
+      required: [orderCount, arrivalCount, incidentCount, storedPallets]
+      properties:
+        orderCount: { type: integer, minimum: 0 }
+        arrivalCount: { type: integer, minimum: 0 }
+        incidentCount: { type: integer, minimum: 0 }
+        storedPallets: { type: [number, 'null'] }
+    PortalExperienceOverview:
+      type: object
+      required: [points, level, academyCompleted, academyTotal]
+      properties:
+        points: { type: [integer, 'null'] }
+        level: { type: [string, 'null'] }
+        academyCompleted: { type: integer, minimum: 0 }
+        academyTotal: { type: integer, minimum: 0 }
+    OperationalRecord:
+      type: object
+      required: [id, reference, status, statusLabel, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        reference: { type: string }
+        status: { type: string }
+        statusLabel: { type: string }
+        createdAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        sentAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        deliveredAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        hasIncident: { type: boolean }
+        pendingUnits: { type: integer, minimum: 0 }
+        progress:
+          type: object
+          description: Cantidades por estado y viajes calculados por MerchandiseRequestProgress.
+          properties:
+            requested_units: { type: integer }
+            target_units: { type: integer }
+            reserved_units: { type: integer }
+            prepared_units: { type: [integer, 'null'] }
+            served_units: { type: integer }
+            pending_units: { type: integer }
+            unserved_units: { type: integer }
+            sent_shipments: { type: integer }
+            delivered_shipments: { type: integer }
+    OperationalList:
+      type: object
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/OperationalRecord' }
+        page: { type: integer, minimum: 1 }
+        nextPage: { type: [integer, 'null'] }
+    MobileOptionalDate:
+      oneOf:
+        - { $ref: '#/components/schemas/UtcTimestamp' }
+        - { type: 'null' }
+    MobileStockPage:
+      type: object
+      required: [items, page, nextPage, scope]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [id, sku, description, lot, registeredUnits, availableUnits, reservedUnits, preparedUnits, pallets, peaks, state]
+            properties:
+              id: { $ref: '#/components/schemas/Identifier' }
+              sku: { type: string }
+              description: { type: string }
+              lot: { type: string }
+              registeredUnits: { type: integer }
+              availableUnits: { type: integer }
+              reservedUnits: { type: integer }
+              preparedUnits: { type: integer }
+              pallets: { type: integer }
+              peaks: { type: integer }
+              state: { type: string }
+        page: { type: integer, minimum: 1 }
+        nextPage: { type: [integer, 'null'] }
+        scope:
+          type: object
+          required: [clientId, warehouseId]
+          properties:
+            clientId: { type: [string, 'null'] }
+            warehouseId: { type: [string, 'null'] }
+    ExecutiveIndicators:
+      type: object
+      required: [from, to, receivedUnits, shippedUnits, receipts, shipments, ordersTotal, receiptsTotal, trend, occupancy, limitations, scope]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        receivedUnits: { type: integer }
+        shippedUnits: { type: integer }
+        receipts: { type: integer }
+        shipments: { type: integer }
+        scope:
+          type: object
+          required: [clientId, warehouseId]
+          properties:
+            clientId: { type: [string, 'null'] }
+            warehouseId: { type: [string, 'null'] }
+        ordersTotal: { type: [integer, 'null'] }
+        receiptsTotal: { type: [integer, 'null'] }
+        trend:
+          type: array
+          items:
+            type: object
+            required: [month, receivedUnits, shippedUnits]
+            properties:
+              month: { type: string }
+              receivedUnits: { type: integer }
+              shippedUnits: { type: integer }
+        occupancy:
+          type: object
+          required: [locations, units]
+          properties:
+            locations: { type: integer }
+            units: { type: integer }
+        limitations:
+          type: array
+          items: { type: string }
+
+    MobileTaskStatus:
+      type: string
+      enum: [pending, in_progress, paused, incident, closed]
+    MobileTaskAssignment:
+      type: object
+      required: [id, status, expiresAt, heartbeatSeconds]
+      properties:
+        id:
+          oneOf:
+            - { $ref: '#/components/schemas/IdempotencyKey' }
+            - { type: 'null' }
+        status: { type: string, enum: [closed, current, busy, expired, unclaimed] }
+        expiresAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        heartbeatSeconds: { type: integer, minimum: 1 }
+    MobileTask:
+      type: object
+      required: [id, reference, status, priority, version, createdAt, clientId, warehouseId, assignment]
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        reference: { type: string }
+        status: { $ref: '#/components/schemas/MobileTaskStatus' }
+        priority: { type: integer, minimum: 1, maximum: 4 }
+        version: { type: integer, minimum: 1 }
+        createdAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }
+    MobileTaskPage:
+      type: object
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileTask' }
+        page: { type: integer, minimum: 1 }
+        nextPage: { type: [integer, 'null'] }
+    MobileTaskAcquire:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+    MobileTaskRenew:
+      type: object
+      additionalProperties: false
+      required: [assignmentId]
+      properties:
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobileTaskReceipt:
+      type: object
+      required: [key, operation, state, taskId, taskStatus, version, recordedAt, assignment]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        operation: { type: string, const: task.acquire }
+        state: { type: string, const: completed }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        taskStatus: { $ref: '#/components/schemas/MobileTaskStatus' }
+        version: { type: integer, minimum: 1 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }

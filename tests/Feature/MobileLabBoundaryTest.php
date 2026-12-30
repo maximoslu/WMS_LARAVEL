@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature;
+
+use Symfony\Component\HttpFoundation\Request;
+use Tests\TestCase;
+
+final class MobileLabBoundaryTest extends TestCase
+{
+    private function enableMobileLab(): void
+    {
+        $this->app->detectEnvironment(fn () => 'local');
+        config([
+            'mobile.enabled' => true,
+            'mobile.lab_id' => 'wms-mobile-lab',
+            'database.default' => 'mysql',
+            'database.connections.mysql' => [
+                'driver' => 'mysql',
+                'host' => '127.0.0.1',
+                'port' => '33191',
+                'database' => 'wms_mobile_lab',
+                'username' => 'wms_mobile_lab',
+            ],
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        // No se necesita un servidor SQL en estos casos de perímetro.
+        Request::setTrustedProxies([], 0);
+
+        parent::tearDown();
+    }
+
+    public function test_a_disabled_or_nonlocal_environment_responds_without_identifying_the_lab(): void
+    {
+        $this->getJson('/api/mobile/v1/environment')->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->enableMobileLab();
+
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on'])
+            ->getJson('/api/mobile/v1/environment')->assertNotFound();
+    }
+
+    public function test_guard_rejects_a_database_url_and_alternate_mysql_identity(): void
+    {
+        $this->enableMobileLab();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on']);
+
+        config(['database.connections.mysql.url' => 'mysql://127.0.0.1/wms_wrong']);
+        $this->getJson('/api/mobile/v1/environment')->assertNotFound();
+
+        config(['database.connections.mysql.url' => null, 'database.connections.mysql.username' => 'root']);
+        $this->getJson('/api/mobile/v1/environment')->assertNotFound();
+    }
+
+    public function test_discovery_only_advertises_the_lab_on_the_trusted_tls_boundary(): void
+    {
+        $this->enableMobileLab();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->getJson('/api/mobile/v1/environment')->assertNotFound();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.1'])
+            ->getJson('/api/mobile/v1/environment', ['X-Forwarded-Proto' => 'https'])->assertNotFound();
+
+        $response = $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->getJson('/api/mobile/v1/environment', ['X-Forwarded-Proto' => 'https']);
+
+        $response->assertOk()->assertExactJson([
+            'environment' => 'laboratory',
+            'apiRevision' => 1,
+            'minimumClientRevision' => 1,
+        ])->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('X-Correlation-Id');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control', ''));
+    }
+
+    public function test_revision_and_json_contract_are_checked_before_credentials(): void
+    {
+        $this->enableMobileLab();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on']);
+
+        $this->postJson('https://localhost:18191/api/mobile/v1/auth/sessions', [])
+            ->assertStatus(426)->assertJsonPath('code', 'client_revision_unsupported');
+        $this->postJson('https://localhost:18191/api/mobile/v1/auth/sessions', [], ['X-Mobile-Revision' => '1'])
+            ->assertUnprocessable()->assertJsonPath('code', 'validation_failed')->assertJsonStructure(['invalidFields']);
+        $this->post('https://localhost:18191/api/mobile/v1/auth/sessions', [], ['X-Mobile-Revision' => '1'])
+            ->assertStatus(415)->assertJsonPath('code', 'content_type_unsupported');
+    }
+
+    public function test_only_fixed_native_origins_get_cors_headers(): void
+    {
+        $this->enableMobileLab();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on']);
+
+        $allowed = $this->call('OPTIONS', 'https://localhost:18191/api/mobile/v1/auth/sessions', [], [], [], [
+            'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_ORIGIN' => 'capacitor://localhost',
+            'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+        ]);
+        $allowed->assertNoContent()->assertHeader('Access-Control-Allow-Origin', 'capacitor://localhost')
+            ->assertHeaderMissing('Access-Control-Allow-Credentials');
+
+        $this->getJson('https://localhost:18191/api/mobile/v1/environment', ['Origin' => 'https://other.invalid'])
+            ->assertForbidden()->assertHeaderMissing('Access-Control-Allow-Origin')->assertJsonPath('code', 'origin_forbidden');
+
+        $this->getJson('https://localhost:18191/api/mobile/v1/me', ['Origin' => 'https://localhost', 'X-Mobile-Revision' => '1'])
+            ->assertUnauthorized()->assertHeader('Access-Control-Allow-Origin', 'https://localhost');
+    }
+}
