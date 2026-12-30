@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.17
+  version: 1.8.0-lab.18
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -984,6 +984,67 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePackingPage' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/confirmation-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    get:
+      operationId: readMobilePackingConfirmationContext
+      description: Estado de Packing en la pareja vigente del operario. Requiere packing.confirm y el indicador del recinto. La precondición se emite para un trabajo pendiente que solo contiene líneas por unidades y tiene bultos activos y saldo cero.
+      responses:
+        '200':
+          description: Estado actual del trabajo y precondición de confirmación, si está disponible.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingConfirmationContext' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/confirm:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    post:
+      operationId: confirmMobilePacking
+      description: Confirma el trabajo mediante PackingStation con la precondición vigente. Solo finaliza el embalaje. Repetir la misma operación conserva el comprobante original.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { $ref: '#/components/schemas/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePackingConfirmationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingConfirmationReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/confirmation-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePackingConfirmationReceipt
+      description: Recupera el comprobante del cierre registrado por el mismo operario con pareja vigente. Para consultar si el trabajo sigue confirmado tras una eventual reapertura, usar el contexto actual.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingConfirmationReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /tasks/packing/{job}/parcel-context:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1539,6 +1600,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePackingConfirmationReceipt:
+      description: Comprobante de la confirmación de Packing registrada y auditada.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePackingConfirmationReceipt' }
     MobilePackingParcelReceipt:
       description: Comprobante del bulto con su etiqueta canónica.
       headers:
@@ -1636,6 +1705,38 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobilePackingConfirmationContext:
+      type: object
+      required: [jobId, clientId, warehouseId, orderReference, state, parcels, remainingUnits, precondition]
+      additionalProperties: false
+      properties:
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        state: { type: string, enum: [pending, packed, handed] }
+        parcels: { type: integer, minimum: 0 }
+        remainingUnits: { type: integer, minimum: 0 }
+        precondition:
+          oneOf:
+            - { type: string, pattern: '^[0-9a-f]{64}$' }
+            - { type: 'null' }
+    MobilePackingConfirmationInput:
+      type: object
+      required: [precondition]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobilePackingConfirmationReceipt:
+      type: object
+      required: [operationKey, jobId, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        state: { type: string, const: packed }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePackingParcelContext:
       type: object
       required: [jobId, clientId, warehouseId, orderReference, lines, page, nextPage]
@@ -2425,7 +2526,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute y packing.parcel.create, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }

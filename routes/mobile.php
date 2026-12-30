@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
+use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
@@ -51,6 +52,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');
     });
 
+    Route::post('/tasks/packing/{job}/confirm', [PackingConfirmationController::class, 'confirm'])
+        ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-confirm', MobileBearer::class])
+        ->name('packing.confirmation.store');
     Route::post('/tasks/packing/{job}/parcels', [PackingParcelController::class, 'store'])
         ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-parcel', MobileBearer::class])
         ->name('packing.parcels.store');

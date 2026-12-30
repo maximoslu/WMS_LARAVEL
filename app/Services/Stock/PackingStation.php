@@ -111,8 +111,13 @@ final class PackingStation
 
     public function remaining(object $job, bool $currentRead = false): array
     {
+        return $this->remainingFromParcels($job, $this->parcels($job->id, $currentRead));
+    }
+
+    public function remainingFromParcels(object $job, array $parcels): array
+    {
         $remaining = array_column($this->decode($job->lines), 'quantity', 'line_id');
-        foreach ($this->parcels($job->id, $currentRead) as $parcel) {
+        foreach ($parcels as $parcel) {
             foreach ($this->decode($parcel->contents) as $id => $quantity) {
                 $remaining[$id] -= $quantity;
             }
@@ -166,7 +171,8 @@ final class PackingStation
             }
             $this->assertWritable($job);
             if ($confirmation) {
-                if (array_filter($this->remaining($job, currentRead: true)) !== [] || $this->parcels($id, currentRead: true) === []) {
+                $parcels = $this->parcels($id, currentRead: true);
+                if ($parcels === [] || array_filter($this->remainingFromParcels($job, $parcels)) !== []) {
                     throw ValidationException::withMessages(['packing' => 'Embala todas las unidades verificadas antes de confirmar.']);
                 }
                 $changes = ['state' => 'packed', 'packed_by' => $actor->id, 'packed_at' => now()];

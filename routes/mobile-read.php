@@ -5,6 +5,7 @@ use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\OperationsReadController;
+use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingReaderController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
@@ -48,6 +49,10 @@ Route::get('/inventory/blind-counts/{count}', [BlindInventoryReaderController::c
 Route::get('/bookings', [BookingAgendaController::class, 'index'])->name('bookings.index');
 Route::get('/bookings/{bookingId}', [BookingAgendaController::class, 'show'])->whereNumber('bookingId')->name('bookings.show');
 Route::get('/tasks/packing', [PackingReaderController::class, 'index'])->name('packing.index');
+Route::get('/tasks/packing/{job}/confirmation-context', [PackingConfirmationController::class, 'context'])
+    ->where('job', '[1-9][0-9]{0,17}')->name('packing.confirmation.context');
+Route::get('/tasks/packing/{job}/confirmation-operations/{key}', [PackingConfirmationController::class, 'operation'])
+    ->where(['job' => '[1-9][0-9]{0,17}', 'key' => '[0-9a-f-]{36}'])->name('packing.confirmation.operation');
 Route::get('/tasks/packing/{job}/parcel-context', [PackingParcelController::class, 'context'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.parcels.context');
 Route::get('/tasks/packing/{job}/parcel-operations/{key}', [PackingParcelController::class, 'operation'])

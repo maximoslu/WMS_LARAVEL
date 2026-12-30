@@ -127,3 +127,9 @@ El fixture crea dos naves del mismo cliente sintético Aurora y concede al prime
 Variables para Firefox: MAXIMO_LAB_PACKING_ID, MAXIMO_LAB_PACKING_OTHER_ID, MAXIMO_LAB_PACKING_REFERENCE, MAXIMO_LAB_PACKING_OTHER_REFERENCE, MAXIMO_LAB_PACKING_CLIENT_ID, MAXIMO_LAB_PACKING_WAREHOUSE_ID, MAXIMO_LAB_PACKING_OTHER_WAREHOUSE_ID, MAXIMO_LAB_PACKING_PARCELS, MAXIMO_LAB_PACKING_REMAINING_UNITS, MAXIMO_LAB_ORDER_ID y MAXIMO_LAB_ORDER_REFERENCE.
 
 El auditor compara una huella de partida de la cohorte con las filas al terminar. Comprueba perfiles, ámbitos, trabajos, bultos, pedidos y líneas, artículos, stock, salidas, reservas, movimientos y auditoría del pedido. En el cierre retira los ámbitos y desactiva los perfiles. Si la huella se conserva, cancela los dos pedidos sintéticos y guarda los bultos. Si cambió, reserva los pedidos para conciliación.
+
+## Confirmación móvil de packing por unidades
+
+El indicador `WMS_MOBILE_LAB_PACKING_CONFIRM` habilita `packing.confirm` con lectura de packing en el recinto agrupado. La precondición identifica un trabajo unitario pendiente con bultos activos y saldo cero. La transacción verifica la pareja vigente, los bultos y la última reapertura antes de cerrar con `PackingStation`. El comprobante, el cierre y la auditoría se guardan juntos. El mismo operario puede recuperar el comprobante mientras conserve su ámbito, incluso si se reabre el trabajo.
+
+El cierre termina en `packed`. La carga y la expedición continúan en sus circuitos WMS.
