@@ -68,7 +68,9 @@ param(
 
     [switch]$PortalReturns,
 
-    [switch]$PortalReturnsPilot
+    [switch]$PortalReturnsPilot,
+
+    [switch]$LocationCapacity
 )
 
 Set-StrictMode -Version Latest
@@ -82,7 +84,14 @@ if ($PortalReturns -and $PortalReturnsPilot) { throw 'Elige el modo general o pi
 if ($runPortalReturns -and ($AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences)) {
     throw 'La auditoría de devoluciones requiere su propia ventana sin otros ejercicios.'
 }
-$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns
+if ($LocationCapacity -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail -or
+    $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns)) {
+    throw 'La auditoría de capacidad requiere una ventana autónoma.'
+}
+if ($LocationCapacity -and (!$GroupCohort -or !$ConsumerScript)) {
+    throw 'Capacidad requiere una cohorte sintética nueva y su guion de consumidor.'
+}
+$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -181,6 +190,9 @@ if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditor�
 if ($InboundAlertPreferences) { Write-Output 'Opt-in adicional: consentimiento de avisos de recepción LAB por sesión.' }
 if ($PortalReturns) { Write-Output 'Devoluciones: consulta en autoservicio general sintético.' }
 if ($PortalReturnsPilot) { Write-Output 'Devoluciones: verificación del cierre en piloto sintético.' }
+if ($LocationCapacity) {
+    Write-Output 'Capacidad: dos calles sintéticas, filtro/página, denegación compartida y por perfil, auditoría y retirada de ámbitos.'
+}
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 if ($ExperienceRecognition -and !$GroupCohort) { throw 'Experience requiere una cohorte sintética nueva.' }
@@ -249,6 +261,7 @@ try {
     $script:mobileGroupedPortalIncidentCases = $PortalIncidentCases.IsPresent
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
+    $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -260,6 +273,7 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_INBOUND_ALERT_PREFERENCES = if ($script:mobileGroupedInboundAlertPreferences) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_LOCATION_CAPACITY = if ($script:mobileGroupedLocationCapacity) { 'true' } else { 'false' }
             if ($script:mobileGroupedPortalIncidentCases) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
@@ -316,6 +330,8 @@ try {
     $portalIncidentCasesSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
+    $locationCapacitySeeded = $false
+    $locationCapacitySmoked = $false
     $groupDraftFixtures = [ordered]@{}
     $groupDraftOperations = [ordered]@{
         edit = @{ Enabled = $DraftEdit.IsPresent; AuditProperty = 'draftEditAuditSha256' }
@@ -444,6 +460,17 @@ try {
             $returnsFixture = $returnsResult.Stdout | ConvertFrom-Json
             if ($returnsFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de devoluciones.' }
             $returnsEnvironment.WMS_MOBILE_GROUP_PORTAL_RETURNS_SNAPSHOT = $returnsFixture.sha256
+        }
+        if ($LocationCapacity) {
+            $capacityFixtureScript = Join-Path $repo 'tests/Support/mobile-location-capacity-fixture.php'
+            $capacitySmokeScript = Join-Path $repo 'tests/Support/mobile-location-capacity-smoke.mjs'
+            $capacityEnvironment = $groupFixtureEnvironment.Clone()
+            $capacityResult = Invoke-CapturedLabProcess $php @($capacityFixtureScript, 'seed') $capacityEnvironment
+            $locationCapacitySeeded = $capacityResult.ExitCode -eq 0
+            Write-LabTestResult $capacityResult
+            $capacityFixture = $capacityResult.Stdout | ConvertFrom-Json
+            if ($capacityFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de capacidad.' }
+            $capacityEnvironment.WMS_MOBILE_GROUP_LOCATION_CAPACITY_SNAPSHOT = $capacityFixture.sha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -729,6 +756,19 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-portal-returns-smoke.mjs')
             ) $scenarioEnvironment)
         }
+        if ($LocationCapacity) {
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_OWNER_LOGIN = $capacityFixture.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_CONTROL_LOGIN = $capacityFixture.controlLogin
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_CLIENT_ID = $capacityFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_WAREHOUSE_ID = $capacityFixture.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_SHARED_WAREHOUSE_ID = $capacityFixture.sharedWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_KNOWN_CODE = $capacityFixture.knownCode
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_PENDING_CODE = $capacityFixture.pendingCode
+            $scenarioEnvironment.MAXIMO_LAB_LOCATION_CAPACITY_QUERY = $capacityFixture.query
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @($capacitySmokeScript) $scenarioEnvironment)
+            $locationCapacitySmoked = $true
+        }
         if ($ConsumerScript) {
             if ($InboundAlertPreferences) { $scenarioEnvironment.MAXIMO_LAB_INBOUND_ALERT_PREFERENCES_E2E = '1' }
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
@@ -767,6 +807,26 @@ try {
         }
     } finally {
         $readFixtureFailure = $null
+        if ($locationCapacitySeeded) {
+            try {
+                try {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($capacityFixtureScript, 'audit') $capacityEnvironment)
+                } finally {
+                    $capacityClosed = Invoke-CapturedLabProcess $php @($capacityFixtureScript, 'close') $capacityEnvironment
+                    Write-LabTestResult $capacityClosed
+                    $capacityRetirement = $capacityClosed.Stdout | ConvertFrom-Json
+                    if ($capacityRetirement.retiredScopes -ne 3 -or $capacityRetirement.clientArchived -ne $true) {
+                        throw 'No se acreditó la retirada de los tres ámbitos sintéticos de capacidad.'
+                    }
+                    if ($locationCapacitySmoked) {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $node @($capacitySmokeScript, 'closed') $scenarioEnvironment)
+                    }
+                }
+            } catch {
+                $readFixtureFailure = $_
+                Write-Warning ('Falló la auditoría o el cierre de capacidad. ' + $_.Exception.Message)
+            }
+        }
         if ($groupExperienceSeeded) {
             try {
                 try {

@@ -209,3 +209,13 @@ SQLite efímero, 31 pruebas y 665 aserciones. El fixture `MobileGuidedReceiptFix
 La variante `-AgendaBlind -GuidedReceipt -ConsumerScript` prepara una tarea disponible sin operario ni asignación. Solo el navegador realiza la admisión. El proceso de ensayo fija 30 segundos de asignación y latido de 5, para permitir que el titular recupere el comprobante en una sesión nueva y tome de nuevo la tarea cuando venza la anterior. El auditor de solo lectura coteja aviso, tarea cerrada, un evento de confirmación y su movimiento de +6, stock disponible de 6 y saldo pendiente de 3. El cierre archiva el cliente sintético y retira sus ámbitos con stock y evidencias conservados. La regresión que ejercita también el auditor y el cierre dio 31 pruebas y 671 aserciones. Los dos indicadores de ejecución se aplican solo al opt-in de ventana. Faltan MySQL/HTTPS y Firefox.
 
 DEC-001. Continuar en el Backend aislado de Servidor_MONGE. DEC-002. Preservar el corte activo y anotar las pruebas SQLite, HTTPS, el resultado del consumidor y el saldo auditado en ramas de trabajo antes de valorar su integración.
+
+## Cohorte de capacidad por ubicación
+
+DEC-002. Primera acción exacta. Trazar la acreditación del Diseñador y la confirmación de las dos entradas del fixture. Añadir opt-in al lanzador agrupado, smoke y callback Firefox, auditoría de solo lectura y retirada exacta de ámbitos. El recinto no se abre y la rama queda local.
+
+La opción autónoma `-LocationCapacity` requiere una cohorte nueva y `-ConsumerScript`. El fixture crea un cliente exclusivo de la cohorte, dos calles en su nave dedicada y una nave compartida de control. Usa las cuentas sintéticas de Administración y Almacén y tres ámbitos temporales. Las recepciones canónicas aportan 180 y 30 unidades. El Diseñador acredita 24 plazas por calle. En la primera se acreditaron 18 palés, quedan 6 plazas y el porcentaje es 75 %. La segunda conserva la cantidad de producto con ocupación, disponibilidad y porcentaje pendientes. El compromiso es cero en las dos calles.
+
+El smoke coteja HTTPS, filtro, dos páginas, la nave compartida y la denegación a Almacén pese a su ámbito. Firefox recibe los identificadores, las cuentas y los códigos `MAXIMO_LAB_LOCATION_CAPACITY_*`. La auditoría compara una huella de catálogos, ámbitos, existencias, matrículas, recepciones, movimientos, reservas, compromisos y auditoría operativa. El cierre archiva el cliente, retira los tres ámbitos y conserva el inventario y los eventos. Una segunda lectura HTTP comprueba la retirada antes de restaurar el corte estable.
+
+Verificación aislada SQLite en memoria con 20 pruebas y 222 aserciones. El arranque de la ventana MySQL/HTTPS queda pendiente de coordinación.
