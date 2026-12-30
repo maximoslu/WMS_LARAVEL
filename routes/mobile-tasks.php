@@ -27,6 +27,10 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
         Route::post('/assignment/renew', [PickingExecutionController::class, 'renew'])->name('renew');
         Route::post('/actions', [PickingExecutionController::class, 'execute'])
             ->middleware('throttle:30,1,mobile-picking-command')->name('execute');
+        Route::post('/shortages', [PickingExecutionController::class, 'recordShortage'])
+            ->middleware('throttle:30,1,mobile-picking-command')->name('shortages.record');
+        Route::get('/shortage-operations/{key}', [PickingExecutionController::class, 'shortageOperation'])
+            ->where('key', '[0-9a-f-]{36}')->name('shortages.operation');
     });
     Route::get('/{task}', [TaskController::class, 'show'])->whereNumber('task')->name('show');
     Route::post('/{task}/assignment', [TaskController::class, 'acquire'])->whereNumber('task')->name('assignment.acquire');

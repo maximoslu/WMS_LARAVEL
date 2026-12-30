@@ -38,7 +38,8 @@ final class MobilePickingExecution
         $assignment = $this->commands->assignment($task, $actor, $family);
         $phase = match (true) {
             $task->status === OperationalTask::CLOSED => 'closed',
-            in_array($task->status, [OperationalTask::PAUSED, OperationalTask::INCIDENT], true) => 'review_required',
+            in_array($task->status, [OperationalTask::PAUSED, OperationalTask::INCIDENT], true)
+                || $this->hasShortage($line) => 'review_required',
             $assignment['status'] === 'busy' => 'busy',
             $step->status === OperationalTask::IN_PROGRESS && $assignment['status'] !== 'current' => 'review_required',
             $assignment['status'] !== 'current' => 'claim',
@@ -60,7 +61,7 @@ final class MobilePickingExecution
     {
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
         [$step, $line] = $this->singleStep($run, $task, lock: true);
-        if ($step->status === OperationalTask::IN_PROGRESS) {
+        if ($step->status === OperationalTask::IN_PROGRESS || $this->hasShortage($line)) {
             throw new MobileProblem(409, 'picking_review_required');
         }
         $this->requireReservation($task, $step, $line);
@@ -72,7 +73,10 @@ final class MobilePickingExecution
     public function renew(User $actor, string $runId, string $family, string $assignmentId): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
-        $this->singleStep($run, $task, lock: true);
+        [, $line] = $this->singleStep($run, $task, lock: true);
+        if ($this->hasShortage($line)) {
+            throw new MobileProblem(409, 'picking_review_required');
+        }
 
         return $this->assignment($this->commands->renew($actor, $task->id, $assignmentId, $family));
     }
@@ -82,11 +86,11 @@ final class MobilePickingExecution
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
         [$step, $line] = $this->singleStep($run, $task, lock: true);
         $action = $input['action'];
+        if ($this->hasShortage($line)) {
+            throw new MobileProblem(409, 'picking_review_required');
+        }
         if ($action !== 'close' || $task->status !== OperationalTask::CLOSED) {
-            $assignment = $this->commands->assignment($task, $actor, $family);
-            if ($assignment['status'] !== 'current' || $assignment['id'] !== $input['assignmentId']) {
-                throw new MobileProblem(409, 'picking_assignment_unavailable');
-            }
+            $this->requireAssignment($task, $actor, $family, $input['assignmentId']);
             $this->requireReservation($task, $step, $line);
         }
 
@@ -113,11 +117,41 @@ final class MobilePickingExecution
         return $receipt;
     }
 
+    public function recordShortage(User $actor, string $runId, string $family, array $input, string $key): array
+    {
+        [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
+        [$step, $line] = $this->singleStep($run, $task, lock: true);
+        $this->requireAssignment($task, $actor, $family, $input['assignmentId']);
+        $this->requireReservation($task, $step, $line);
+        abort_unless($input['quantityUnits'] < $line->planned_units, 422, 'Indica la cantidad parcial preparada.');
+
+        $this->commands->execute($actor, $task->id, [
+            'action' => 'confirm_step', 'step_id' => $step->id, 'version' => $input['version'],
+            'operation_key' => $key, 'assignment_id' => $input['assignmentId'],
+            'observations' => [
+                'quantity_units' => $input['quantityUnits'], 'article' => $input['article'],
+                'location' => $input['location'], 'lot' => $input['lot'] ?? null, 'shortage' => $input['reason'],
+            ],
+        ], $family, guidedPickingConfirmation: true);
+
+        return $this->shortageReceipt($run, $task, $this->event($task, $actor, $key, ['confirm_step']));
+    }
+
+    public function shortageOperation(User $actor, string $runId, string $key): array
+    {
+        [$run, $task] = $this->assignedRun($actor, $runId, historical: true);
+
+        return $this->shortageReceipt($run, $task, $this->event($task, $actor, $key, ['confirm_step']));
+    }
+
     public function operation(User $actor, string $runId, string $key): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, historical: true);
 
-        return $this->receipt($run, $this->event($task, $actor, $key, ['acquire', ...self::ACTIONS]));
+        $event = $this->event($task, $actor, $key, ['acquire', ...self::ACTIONS]);
+        abort_if(($event->result['confirmation']['pending_units'] ?? 0) > 0, 404);
+
+        return $this->receipt($run, $event);
     }
 
     private function assignedRun(User $actor, string $runId, bool $lock = false, bool $historical = false): array
@@ -167,6 +201,19 @@ final class MobilePickingExecution
         return [$step, $line];
     }
 
+    private function hasShortage(GuidedPickingLine $line): bool
+    {
+        return $line->picked_units !== null && $line->picked_units < $line->planned_units;
+    }
+
+    private function requireAssignment(OperationalTask $task, User $actor, string $family, string $id): void
+    {
+        $assignment = $this->commands->assignment($task, $actor, $family);
+        if ($assignment['status'] !== 'current' || $assignment['id'] !== $id) {
+            throw new MobileProblem(409, 'picking_assignment_unavailable');
+        }
+    }
+
     private function requireReservation(OperationalTask $task, OperationalTaskStep $step, GuidedPickingLine $line): void
     {
         $client = Client::query()->whereKey($task->client_id)->where('active', true)
@@ -187,6 +234,27 @@ final class MobilePickingExecution
     {
         return $task->events()->where('operation_key', $key)->where('actor_id', $actor->id)
             ->whereIn('action', $actions)->firstOrFail();
+    }
+
+    private function shortageReceipt(GuidedPickingRun $run, OperationalTask $task, OperationalTaskEvent $event): array
+    {
+        $confirmation = $event->result['confirmation'] ?? [];
+        abort_unless(($event->result['mobile_picking_shortage'] ?? false) === true
+            && ($confirmation['mode'] ?? null) === 'picking' && ($confirmation['quantity_units'] ?? 0) > 0
+            && ($confirmation['pending_units'] ?? 0) > 0 && $event->operational_task_step_id !== null, 404);
+        $reference = DB::table('guided_picking_shortages')->where('guided_picking_line_id', $confirmation['picking_line_id'])
+            ->where('client_id', $task->client_id)->where('warehouse_id', $task->warehouse_id)
+            ->where('order_id', $task->source_id)->where('confirmed_by', $event->actor_id)
+            ->where('missing_units', $confirmation['pending_units'])->value('reference');
+        abort_unless($reference !== null, 404);
+
+        return [
+            'operationKey' => $event->operation_key, 'runId' => (string) $run->id, 'taskId' => (string) $task->id,
+            'stepId' => (string) $event->operational_task_step_id, 'version' => (int) $event->result['version'],
+            'pickedUnits' => $confirmation['quantity_units'], 'missingUnits' => $confirmation['pending_units'],
+            'shortageReference' => $reference, 'recordedAt' => $event->created_at->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+            'correlationId' => $event->correlation_id,
+        ];
     }
 
     private function receipt(GuidedPickingRun $run, OperationalTaskEvent $event): array

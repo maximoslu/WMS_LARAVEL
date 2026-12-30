@@ -7,6 +7,7 @@ use App\Http\Middleware\MobileLabRequest;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\OperationalTask;
+use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockReservation;
 use App\Models\User;
@@ -163,6 +164,146 @@ final class MobilePickingExecutionTest extends TestCase
         DB::table('packing_profiles')->insert(['client_id' => $multi['client']->id, 'warehouse_id' => $multi['warehouse']->id, 'enabled' => true]);
         $this->getJson(self::API.'/'.$multiRun->id.'/execution', $this->userHeaders($multi['operator']))->assertNotFound();
         $this->assertDatabaseCount('packing_jobs', 0);
+    }
+
+    public function test_a_positive_shortage_commits_once_and_recovers_without_releasing_reservation_or_routing_to_packing(): void
+    {
+        [$fixture, $run] = $this->fixture();
+        config(['mobile.picking_shortage' => true]);
+        $actor = $this->headers('almacen');
+        $newFamily = $this->headers('almacen');
+        $other = $this->headers('almacen2');
+        $path = self::API.'/'.$run->id;
+        $assignment = $this->issue($run, $actor);
+        $version = $run->task()->value('version');
+        $line = $run->lines()->sole();
+        $reservation = $line->reservation;
+        $hold = $reservation->getRawOriginal();
+        $stock = $reservation->batch()->firstOrFail()->getRawOriginal();
+        $ledger = InventoryMovement::query()->count();
+        $order = $run->order()->firstOrFail()->getRawOriginal();
+        $key = (string) Str::uuid();
+        $receiptPath = $path.'/shortage-operations/'.$key;
+        $body = array_replace($this->observation($run), [
+            'assignmentId' => $assignment, 'version' => $version, 'quantityUnits' => 6, 'reason' => '  Solo seis unidades encontradas  ',
+        ]);
+        $writer = $actor + ['Idempotency-Key' => $key];
+
+        $this->getJson($receiptPath, $newFamily)->assertNotFound();
+        $this->postJson($path.'/shortages', $body, $newFamily + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'picking_assignment_unavailable');
+        $this->postJson($path.'/shortages', $body, $other + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->getJson('/api/mobile/v1/me', $actor)->assertOk()->assertJsonFragment(['key' => 'picking.shortage'])
+            ->assertJsonFragment(['clientId' => $fixture['pickingClientId'], 'warehouseId' => $fixture['pickingWarehouseId']]);
+
+        $first = $this->postJson($path.'/shortages', $body, $writer)->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('runId', (string) $run->id)
+            ->assertJsonPath('taskId', (string) $run->operational_task_id)->assertJsonPath('stepId', (string) $line->operational_task_step_id)
+            ->assertJsonPath('version', $version + 1)->assertJsonPath('pickedUnits', 6)->assertJsonPath('missingUnits', 3)
+            ->assertJsonPath('shortageReference', 'PICK-SHORT-'.$line->id)->assertJsonPath('correlationId', $key)->json();
+        $this->postJson($path.'/shortages', $body, $writer)->assertOk()->assertExactJson($first);
+        $this->postJson($path.'/shortages', array_replace($body, ['reason' => 'Motivo diferente']), $writer)->assertConflict();
+        $this->postJson($path.'/shortages', $body, $actor + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->getJson($path.'/operations/'.$key, $actor)->assertNotFound();
+        $this->getJson($receiptPath, $other)->assertNotFound();
+        $this->command($run, $actor, $assignment, 'close')->assertConflict()->assertJsonPath('code', 'picking_review_required');
+        $this->postJson($path.'/assignment/renew', ['assignmentId' => $assignment], $actor)
+            ->assertConflict()->assertJsonPath('code', 'picking_review_required');
+
+        $run->task()->update(['assignment_expires_at' => now()->subSecond()]);
+        $this->postJson($path.'/shortages', $body, $writer)->assertConflict()->assertJsonPath('code', 'picking_assignment_unavailable');
+        $this->getJson($receiptPath, $newFamily)->assertOk()->assertExactJson($first);
+        $this->getJson($path.'/execution', $newFamily)->assertOk()->assertJsonPath('phase', 'review_required');
+        $this->postJson($path.'/assignment', ['version' => $version + 1], $newFamily + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict()->assertJsonPath('code', 'picking_review_required');
+        $this->assertSame(OperationalTask::IN_PROGRESS, $run->task()->value('status'));
+        $this->assertSame(6, $line->fresh()->picked_units);
+        $this->assertSame(1, $run->task->events()->where('action', 'confirm_step')->count());
+        $this->assertDatabaseCount('guided_picking_shortages', 1);
+        $this->assertDatabaseHas('guided_picking_shortages', [
+            'guided_picking_line_id' => $line->id, 'missing_units' => 3, 'reason' => 'Solo seis unidades encontradas',
+            'confirmed_by' => $run->task->assignee_id, 'released_units' => 0,
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'operational_task_confirm_step', 'correlation_id' => $key]);
+        $this->assertSame($order, $run->order()->firstOrFail()->getRawOriginal());
+        $this->assertSame($hold, $reservation->fresh()->getRawOriginal());
+        $this->assertSame($stock, $reservation->batch()->firstOrFail()->getRawOriginal());
+        $this->assertDatabaseCount('inventory_movements', $ledger);
+        $this->assertDatabaseCount('packing_jobs', 0);
+        $this->assertDatabaseCount('goods_dispatches', 0);
+
+        (new MobilePickingLabFixture('RL30DEC32F8', execute: true))->seed();
+        OperationalTaskScope::query()->where('user_id', $run->task->assignee_id)
+            ->where('client_id', $fixture['pickingClientId'])->where('warehouse_id', $fixture['pickingWarehouseId'])
+            ->update(['enabled' => false]);
+        $this->getJson($receiptPath, $newFamily)->assertNotFound();
+    }
+
+    public function test_shortage_is_closed_by_default_and_rejects_bad_scans_empty_reason_or_non_partial_quantities(): void
+    {
+        [, $run] = $this->fixture();
+        $actor = $this->headers('almacen');
+        $path = self::API.'/'.$run->id;
+        $assignment = $this->issue($run, $actor);
+        $version = $run->task()->value('version');
+        $key = (string) Str::uuid();
+        $headers = $actor + ['Idempotency-Key' => $key];
+        $input = array_replace($this->observation($run), [
+            'assignmentId' => $assignment, 'version' => $version, 'quantityUnits' => 4, 'reason' => 'Faltan unidades',
+        ]);
+
+        $this->postJson($path.'/shortages', $input, $headers)->assertNotFound();
+        $this->getJson($path.'/shortage-operations/'.$key, $actor)->assertNotFound();
+        $this->getJson('/api/mobile/v1/me', $actor)->assertOk()->assertJsonMissing(['key' => 'picking.shortage']);
+        config(['mobile.picking_shortage' => true]);
+        $this->postJson($path.'/shortages', $input, $this->headers('administracion') + ['Idempotency-Key' => $key])->assertForbidden();
+        foreach ([
+            ['quantityUnits' => 0], ['quantityUnits' => 9], ['quantityUnits' => '4'],
+            ['article' => 'SKU-INCORRECTO'], ['location' => 'UBICACION-INCORRECTA'], ['lot' => null], ['lot' => 'LOTE-INCORRECTO'],
+            ['reason' => '   '], ['reason' => str_repeat('a', 1001)], ['reason' => null], ['serials' => []],
+        ] as $invalid) {
+            $this->postJson($path.'/shortages', array_replace($input, $invalid), $headers)->assertUnprocessable();
+        }
+        $this->postJson($path.'/shortages', array_replace($input, ['reason' => str_repeat('🧪', 1000)]), $headers)->assertStatus(413);
+        $this->postJson($path.'/shortages', array_replace($input, ['version' => $version - 1]), $headers)->assertConflict();
+        $this->command($run, $actor, $assignment, 'confirm', ['quantityUnits' => 4] + $this->observation($run))->assertUnprocessable();
+        $this->assertDatabaseCount('guided_picking_shortages', 0);
+        $this->assertNull($run->lines()->sole()->picked_units);
+        $this->assertSame($version, $run->task()->value('version'));
+
+        $this->command($run, $actor, $assignment, 'confirm', $this->observation($run), $key)->assertOk();
+        $this->getJson($path.'/shortage-operations/'.$key, $actor)->assertNotFound();
+    }
+
+    public function test_shortage_rolls_back_if_its_canonical_receipt_fails(): void
+    {
+        [, $run] = $this->fixture();
+        config(['mobile.picking_shortage' => true]);
+        $actor = $this->headers('almacen');
+        $path = self::API.'/'.$run->id;
+        $assignment = $this->issue($run, $actor);
+        $version = $run->task()->value('version');
+        $key = (string) Str::uuid();
+        $headers = $actor + ['Idempotency-Key' => $key];
+        $input = array_replace($this->observation($run), [
+            'assignmentId' => $assignment, 'version' => $version, 'quantityUnits' => 4, 'reason' => 'Faltan unidades',
+        ]);
+        $failReceipt = true;
+        DB::listen(static function (QueryExecuted $query) use (&$failReceipt): void {
+            if ($failReceipt && str_starts_with($query->sql, 'insert into "operational_task_events"')) {
+                throw new RuntimeException('fixture: shortage receipt insert failed');
+            }
+        });
+
+        $this->postJson($path.'/shortages', $input, $headers)->assertInternalServerError();
+        $this->getJson($path.'/shortage-operations/'.$key, $actor)->assertNotFound();
+        $this->assertSame($version, $run->task()->value('version'));
+        $this->assertNull($run->lines()->sole()->picked_units);
+        $this->assertDatabaseCount('guided_picking_shortages', 0);
+        $this->assertDatabaseCount('packing_jobs', 0);
+        $failReceipt = false;
+        $this->postJson($path.'/shortages', $input, $headers)->assertOk()->assertJsonPath('missingUnits', 5);
+        $this->assertDatabaseCount('guided_picking_shortages', 1);
     }
 
     private function fixture(): array

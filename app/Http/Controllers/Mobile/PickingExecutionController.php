@@ -87,6 +87,35 @@ final class PickingExecutionController
         return response()->json($receipt);
     }
 
+    public function recordShortage(Request $request, string $run): JsonResponse
+    {
+        $this->actor($request, shortage: true);
+        $key = $this->key($request->header('Idempotency-Key'), 422);
+        $input = $this->input($request, [
+            'version' => $this->versionRule(),
+            'assignmentId' => ['required', 'string', 'regex:'.self::UUID],
+            'quantityUnits' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'article' => ['required', 'string', 'max:191'],
+            'location' => ['required', 'string', 'max:120'],
+            'lot' => ['nullable', 'string', 'max:191'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $key, $input): array {
+            $this->authorize($actor);
+
+            return $this->execution->recordShortage($actor, $run, $family, $input, $key);
+        });
+
+        return response()->json($receipt);
+    }
+
+    public function shortageOperation(Request $request, string $run, string $key): JsonResponse
+    {
+        $actor = $this->actor($request, shortage: true);
+
+        return response()->json($this->execution->shortageOperation($actor, $run, $this->key($key, 404)));
+    }
+
     public function operation(Request $request, string $run, string $key): JsonResponse
     {
         $actor = $this->actor($request);
@@ -94,9 +123,10 @@ final class PickingExecutionController
         return response()->json($this->execution->operation($actor, $run, $this->key($key, 404)));
     }
 
-    private function actor(Request $request): User
+    private function actor(Request $request, bool $shortage = false): User
     {
-        abort_unless(config('mobile.picking_confirm') === true && $this->planning->detailEnabled(), 404);
+        abort_unless(config('mobile.picking_confirm') === true && $this->planning->detailEnabled()
+            && (! $shortage || config('mobile.picking_shortage') === true), 404);
         $actor = $request->user();
         $this->authorize($actor);
 

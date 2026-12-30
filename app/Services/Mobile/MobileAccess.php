@@ -109,6 +109,9 @@ final class MobileAccess
                     ->unique(fn (array $pair): string => $pair['clientId'].':'.$pair['warehouseId'])->take(100)->values()->all();
                 if ($executionScopes !== []) {
                     $capabilities[] = ['key' => 'picking.execute', 'scopes' => $executionScopes] + $scope;
+                    if (config('mobile.picking_shortage') === true) {
+                        $capabilities[] = ['key' => 'picking.shortage', 'scopes' => $executionScopes] + $scope;
+                    }
                 }
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {

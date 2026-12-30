@@ -278,6 +278,9 @@ final class TaskCommands
                     [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations, $guidedPickingConfirmation);
                     if ($isPicking && $action === 'confirm_step' && $step->kind === 'physical') {
                         app(PickingWaves::class)->releaseCart($task);
+                        if ($guidedPickingConfirmation && ($confirmation['pending_units'] ?? 0) > 0) {
+                            $putawayResult['mobile_picking_shortage'] = true;
+                        }
                     }
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
