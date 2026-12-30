@@ -187,7 +187,7 @@ final class InboundNoticeAlertTest extends TestCase
             'client_id' => $notice->client_id, 'supplier_id' => null, 'status' => $status,
         ]);
         $receipt->forceFill(['inbound_notice_id' => $notice->id])->save();
-        $location = Location::factory()->for($notice->warehouse)->create();
+        $location = Location::factory()->for($notice->warehouse)->create(['code' => 'AVISO-'.$receipt->id]);
         GoodsReceiptLine::factory()->create([
             'goods_receipt_id' => $receipt->id, 'item_id' => $item->id, 'location_id' => $location->id,
             'quantity_units' => $quantity, 'units_per_pallet' => 0, 'pallet_count' => 0, 'pico_units' => 0,
