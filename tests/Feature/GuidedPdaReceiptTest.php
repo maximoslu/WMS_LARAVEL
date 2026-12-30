@@ -258,6 +258,42 @@ class GuidedPdaReceiptTest extends TestCase
         $this->assertSame(GoodsReceipt::STATUS_CONFIRMED, $receipt->fresh()->status);
     }
 
+    public function test_guided_pda_admits_the_last_pallet_with_an_explicit_physical_count_and_replays_once(): void
+    {
+        [$client, $warehouse, $item, $admin, , $notice, $login] = $this->fixture();
+        [$receipt, $line, $task] = $this->receiptTask($notice, $item, $admin, 100);
+        $destination = Location::factory()->for($warehouse)->create(['code' => 'N23-CALLE-1']);
+        $fact = static fn ($value) => ['status' => 'accredited', 'value' => $value];
+        LocationCapacitySetting::query()->create(['location_id' => $destination->id, 'version' => 1, 'facts' => [
+            'use' => $fact('available'), 'type' => $fact('calle'), 'families' => $fact(['*']), 'clients' => $fact([$client->id]),
+            'logistic_units' => $fact(1) + ['source' => 'designer'],
+            ...array_fill_keys(['product_units', 'volume_cm3', 'weight_g', 'dimensions'], ['status' => 'not_applicable']),
+        ]]);
+
+        $login();
+        $assignment = $this->start($task);
+        $path = route('pda.tasks.receipt-destinations', ['task' => $task->id, 'line_id' => $line->id, 'quantity' => 100, 'physical_pallet_count' => 1]);
+        $this->getJson($path)->assertOk()->assertJsonPath('recommendations.0.code', $destination->code)
+            ->assertJsonPath('recommendations.0.status', 'eligible');
+
+        $payload = $this->payload($task, [
+            'assignment_id' => $assignment, 'action' => 'confirm_step', 'step_id' => $task->steps()->sole()->id,
+            'receipt_lines' => [$this->lineInput($line, 100) + ['location_code' => $destination->code]],
+        ]);
+        $command = route('pda.tasks.command', $task);
+        $this->postJson($command, $payload)->assertUnprocessable()->assertJsonValidationErrors('goods_receipt');
+        $this->assertNull($line->refresh()->physical_pallet_count);
+        $this->assertDatabaseCount('inventory_movements', 0);
+
+        $payload['receipt_lines'][0]['physical_pallet_count'] = 1;
+        $this->postJson($command, $payload)->assertOk()->assertJsonPath('confirmation.quantity_units', 100);
+        $this->postJson($command, $payload)->assertOk()->assertJsonPath('confirmation.quantity_units', 100);
+        $this->assertSame(1, $line->fresh()->physical_pallet_count);
+        $this->assertSame(1, StockPallet::query()->sole()->evidencedPallets());
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertSame(GoodsReceipt::STATUS_CONFIRMED, $receipt->fresh()->status);
+    }
+
     private function fixture(): array
     {
         config(['wms.pda_guided_receipts' => true]);

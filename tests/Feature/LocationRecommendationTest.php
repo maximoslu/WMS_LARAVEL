@@ -11,8 +11,10 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\DesignerPalletFixture;
 use Tests\TestCase;
 
 final class LocationRecommendationTest extends TestCase
@@ -98,6 +100,28 @@ final class LocationRecommendationTest extends TestCase
         self::assertSame(16, $batch->fresh()->quantity_units);
         $this->assertDatabaseCount('stock_pallets', 1);
         $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_selected_destination_warns_when_the_explicit_receipt_fills_the_lane(): void
+    {
+        $this->seed(RoleSeeder::class);
+        [$lane, $item, $actor] = DesignerPalletFixture::lane();
+        $this->actingAs($operator = $this->user(Role::ALMACEN, $item->client));
+        $this->grantScope($operator, $lane->warehouse);
+        app(GoodsReceiptConfirmationService::class)->confirm(DesignerPalletFixture::receipt($lane, $item, 18), $actor);
+
+        $input = [
+            'operation' => 'receipt', 'client_id' => $item->client_id, 'item_id' => $item->id,
+            'quantity' => 60, 'units_per_pallet' => 10, 'destination_id' => $lane->id,
+        ];
+        $route = route('locations.recommendations');
+        $this->postJson($route, $input)->assertOk()->assertJsonPath('recommendations.0.reason', 'measure_missing');
+        $this->postJson($route, $input + ['physical_pallet_count' => 6])->assertOk()->assertJsonCount(1, 'recommendations')
+            ->assertJsonPath('recommendations.0.warning', 'La calle quedará sin plazas disponibles para palés.');
+        $this->postJson($route, array_replace($input, ['quantity' => 70, 'physical_pallet_count' => 7]))
+            ->assertOk()->assertJsonPath('recommendations.0.reason', 'insufficient_capacity');
+
+        $this->assertSame(180, $lane->stockPallets()->sole()->quantity_units);
     }
 
     private function recordCapacity(Location $location, string $use = 'available'): void
