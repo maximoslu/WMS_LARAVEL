@@ -11,6 +11,7 @@ use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
 use Tests\Support\MobilePutawayWindowFixture;
+use Tests\Support\MobileReceiptQuarantineFixture;
 
 $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
@@ -33,6 +34,8 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $receiptQuarantine = config('mobile.receipt_quarantine_read') === true ? new MobileReceiptQuarantineFixture($cohort) : null;
+    $receiptQuarantineSnapshot = (string) getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_SNAPSHOT');
     $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
     $execution = config('mobile.picking_confirm') === true && getenv('WMS_MOBILE_GROUP_PICKING_EXECUTE') !== 'false'
@@ -61,6 +64,7 @@ try {
     if ($action === 'close') {
         $close = [
             $fixture->close(...),
+            fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
             fn (): array => $shortage?->close() ?? [],
@@ -89,6 +93,7 @@ try {
             default => $packing->audit($packingSnapshot),
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
             + ($picking?->audit() ?? []) + $auditPacking()
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? [])
@@ -96,6 +101,7 @@ try {
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
+            + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
             + ($shortage === null ? [] : ['pickingShortage' => $shortage->seed()])

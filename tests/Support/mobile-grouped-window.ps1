@@ -48,6 +48,8 @@ param(
 
     [switch]$PickingShortageReview,
 
+    [switch]$ReceiptQuarantineRead,
+
     [switch]$DraftSubmit,
 
     [switch]$DraftSubmitConsumer,
@@ -137,6 +139,9 @@ if ($PickingShortage -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)
 if ($PickingShortageReview -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La lectura de conciliación de faltante requiere AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'La lectura de retenciones exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
@@ -150,6 +155,7 @@ if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de pickin
 if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
+if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
@@ -219,6 +225,7 @@ try {
     $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
+    $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -263,6 +270,7 @@ try {
             $environment.WMS_MOBILE_GROUP_PICKING_EXECUTE = if ($script:mobileGroupedPickingExecute) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
             if ($script:mobileGroupedPickingShortageReview) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
             }
@@ -335,6 +343,12 @@ try {
                     throw 'Falta la huella de partida de la lectura de conciliación.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_REVIEW_SNAPSHOT = $fixture.pickingShortageReview.reviewAuditSha256
+            }
+            if ($ReceiptQuarantineRead) {
+                if ($fixture.receiptQuarantine.quarantineAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+                    throw 'Falta la huella de partida de la cola de retenciones.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_SNAPSHOT = $fixture.receiptQuarantine.quarantineAuditSha256
             }
             if ($PackingRead) {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
@@ -558,6 +572,22 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_ORDER_REFERENCE = $shortageReview.reviewOrderReference
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-picking-shortage-review-http.mjs')
+            ) $scenarioEnvironment)
+        }
+        if ($ReceiptQuarantineRead) {
+            $quarantine = $fixture.receiptQuarantine
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_CLIENT_ID = $quarantine.quarantineClientId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_WAREHOUSE_ID = $quarantine.quarantineWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_PENDING_REFERENCE = $quarantine.quarantinePendingReference
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_HELD_REFERENCE = $quarantine.quarantineHeldReference
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_PENDING_UNITS = [string]$quarantine.quarantinePendingUnits
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_HELD_UNITS = [string]$quarantine.quarantineHeldUnits
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_OTHER_CLIENT_ID = $quarantine.quarantineOtherClientId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_OTHER_WAREHOUSE_ID = $quarantine.quarantineOtherWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_OTHER_REFERENCE = $quarantine.quarantineOtherReference
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-receipt-quarantine-http.mjs')
             ) $scenarioEnvironment)
         }
         if ($PutawayConfirm) {

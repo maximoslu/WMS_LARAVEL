@@ -29,6 +29,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Tests\Support\MobileReceiptQuarantineFixture;
 use Tests\TestCase;
 
 final class MobileReceiptQuarantineReaderTest extends TestCase
@@ -174,6 +176,47 @@ final class MobileReceiptQuarantineReaderTest extends TestCase
             ->assertJsonPath('totals', ['pendingCases' => 0, 'pendingUnits' => 0, 'heldCases' => 0, 'heldUnits' => 0]);
         $this->assertDatabaseCount('inventory_movements', $before);
         $this->assertSame(ReceiptQuarantineCase::HELD, $case->fresh()->status);
+    }
+
+    public function test_window_fixture_reconciles_three_cases_and_archives_their_scope_without_releasing_stock(): void
+    {
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $operator = $this->actor(Role::ALMACEN);
+        $control = $this->actor(Role::ALMACEN);
+        foreach (['administracion' => $admin, 'almacen' => $operator, 'almacen2' => $control] as $actorName => $user) {
+            $user->update(['email' => $actorName.'@mobile-lab.test']);
+        }
+        $fixture = new MobileReceiptQuarantineFixture('RL30DEC32F7');
+        $manifest = $fixture->seed();
+        $client = Client::query()->findOrFail($manifest['quarantineClientId']);
+        $warehouse = Warehouse::query()->findOrFail($manifest['quarantineWarehouseId']);
+        $otherClient = Client::query()->findOrFail($manifest['quarantineOtherClientId']);
+        $otherWarehouse = Warehouse::query()->findOrFail($manifest['quarantineOtherWarehouseId']);
+        $headers = $this->headers($operator);
+        $controlHeaders = $this->headers($control);
+
+        $this->getJson($this->url($client, $warehouse), $headers)->assertOk()->assertJsonCount(2, 'items')
+            ->assertJsonPath('totals', ['pendingCases' => 1, 'pendingUnits' => 4, 'heldCases' => 1, 'heldUnits' => 6]);
+        $this->getJson($this->url($otherClient, $otherWarehouse), $headers)->assertNotFound();
+        $this->getJson($this->url($otherClient, $otherWarehouse), $controlHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.receiptReference', $manifest['quarantineOtherReference']);
+        $this->assertSame([
+            'quarantineReadPendingCases' => 2, 'quarantineReadHeldCases' => 1, 'quarantineReadTrackedUnits' => 13, 'quarantineReadWrites' => 0,
+        ], $fixture->audit($manifest['quarantineAuditSha256']));
+        $case = ReceiptQuarantineCase::query()->where('status', ReceiptQuarantineCase::HELD)->sole();
+        $row = DB::table('receipt_quarantine_cases')->where('id', $case->id);
+        $row->update(['reason' => 'Cambio sintético para comprobar el auditor.']);
+        try {
+            $fixture->audit($manifest['quarantineAuditSha256']);
+            $this->fail('El auditor aceptó una modificación.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('La consulta modificó retenciones', $exception->getMessage());
+        }
+        $row->update(['reason' => $case->reason]);
+        $this->assertSame(['quarantineReadScopesRetired' => 4, 'quarantineReadClientsArchived' => 2], $fixture->close());
+        $this->assertSame(ReceiptQuarantineCase::HELD, $case->fresh()->status);
+        $this->assertSame(StockPallet::STATUS_BLOCKED, StockPallet::query()->sole()->status);
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 
     private function pair(): array
