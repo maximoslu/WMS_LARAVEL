@@ -124,7 +124,11 @@ class LocationCapacitySettingsTest extends TestCase
 
         $facts = array_replace($this->facts(), ['logistic_units' => $this->fact(60)]);
         $this->store($facts, 1)->assertSessionHasNoErrors();
-        $this->assertSame($managed, $setting->fresh()->facts['logistic_units']);
+        $stored = $setting->fresh()->facts['logistic_units'];
+        $this->assertCount(count($managed), $stored);
+        foreach ($managed as $field => $value) {
+            $this->assertSame($value, $stored[$field]);
+        }
         $this->assertSame($facts['weight_g']['value'], $setting->fresh()->facts['weight_g']['value']);
     }
 
