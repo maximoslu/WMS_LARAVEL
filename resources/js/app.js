@@ -8,6 +8,7 @@ import './global-search';
 import './operational-tables';
 import './order-selection';
 import './inbound-notices';
+import './goods-receipt-documents';
 import './location-recommendations';
 import './location-selection';
 import { revealRecentRecognition } from './client-experience';
