@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.5
+  version: 1.8.0-lab.6
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -760,6 +760,41 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePackingJobs
+      description: Packing habilitado en las parejas cliente y nave del personal de almacén, Administración o Dirección.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+      responses:
+        '200':
+          description: Preparaciones y bultos activos de la estación WMS.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{packingId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: packingId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    get:
+      operationId: readMobilePackingJob
+      responses:
+        '200':
+          description: Estado de packing y unidades pendientes según el circuito WMS.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingDetail' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/picking:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1070,6 +1105,34 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobilePackingSummary:
+      type: object
+      required: [id, reference, clientName, warehouseName, status, parcels]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: [string, 'null'] }
+        clientName: { type: string, minLength: 1 }
+        warehouseName: { type: string, minLength: 1 }
+        status: { type: string, enum: [pending, packed, handed] }
+        parcels: { type: integer, minimum: 0 }
+    MobilePackingPage:
+      type: object
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 24
+          items: { $ref: '#/components/schemas/MobilePackingSummary' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePackingDetail:
+      allOf:
+        - { $ref: '#/components/schemas/MobilePackingSummary' }
+        - type: object
+          required: [remainingUnits, instructions]
+          properties:
+            remainingUnits: { type: integer, minimum: 0 }
+            instructions: { type: [string, 'null'] }
     MobilePickingPlanningPage:
       type: object
       required: [items, page, nextPage, workload]

@@ -5,6 +5,7 @@ use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\OperationsReadController;
+use App\Http\Controllers\Mobile\PackingReaderController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
 use App\Http\Controllers\Mobile\StockPlacementController;
 use Illuminate\Support\Facades\Route;
@@ -37,3 +38,5 @@ Route::get('/inventory/blind-counts/{count}', [BlindInventoryReaderController::c
     ->where('count', '[1-9][0-9]{0,17}')->name('inventory.blind-counts.show');
 Route::get('/bookings', [BookingAgendaController::class, 'index'])->name('bookings.index');
 Route::get('/bookings/{bookingId}', [BookingAgendaController::class, 'show'])->whereNumber('bookingId')->name('bookings.show');
+Route::get('/tasks/packing', [PackingReaderController::class, 'index'])->name('packing.index');
+Route::get('/tasks/packing/{packingId}', [PackingReaderController::class, 'show'])->whereNumber('packingId')->name('packing.show');

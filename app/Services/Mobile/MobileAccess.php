@@ -55,6 +55,9 @@ final class MobileAccess
         if ($this->canReadBookings($user)) {
             $keys[] = 'bookings.read';
         }
+        if ($this->canReadPacking($user)) {
+            $keys[] = 'packing.read';
+        }
         if ($user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)) {
             $keys[] = 'tasks.acquire';
             if (config('mobile.blind_counts') === true) {
@@ -129,6 +132,12 @@ final class MobileAccess
     public function canReadBookings(User $user): bool
     {
         return $this->portalOwner($user) || $this->canReadExecutive($user);
+    }
+
+    public function canReadPacking(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.packing_read') === true
+            && $this->hasOperationalScope($user);
     }
 
     public function hasOperationalScope(User $user): bool

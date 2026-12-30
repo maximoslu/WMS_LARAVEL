@@ -3,6 +3,7 @@
 $grouped = env('WMS_MOBILE_LAB_VARIANT') === 'grouped';
 
 return [
+    'packing_read' => env('WMS_MOBILE_LAB_PACKING_READ', false),
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),
     'variant' => $grouped ? 'grouped' : 'stable',
     'relocations_enabled' => $grouped || (env('WMS_MOBILE_RELOCATIONS_LAB_ENABLED', false) === true),
