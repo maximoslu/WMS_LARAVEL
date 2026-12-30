@@ -44,7 +44,9 @@ param(
 
     [switch]$DraftSubmitConsumer,
 
-    [switch]$PortalIncidentCases
+    [switch]$PortalIncidentCases,
+
+    [switch]$PortalIncidentCasesConsumer
 )
 
 Set-StrictMode -Version Latest
@@ -89,6 +91,10 @@ if ($DraftSubmitConsumer -and (!$DraftSubmit -or !$ConsumerScript)) {
 }
 if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de edición requiere DraftEdit y ConsumerScript.'
+}
+if ($PortalIncidentCases -and !$GroupCohort) { throw 'El ensayo de casos requiere una cohorte sintética nueva.' }
+if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScript)) {
+    throw 'La auditoría del consumidor de casos requiere PortalIncidentCases y ConsumerScript.'
 }
 if ($BlindCapture) { $groupMigrations += $captureMigration }
 if ($DraftEdit) { $groupMigrations += $draftEditMigration }
@@ -214,6 +220,7 @@ try {
     $groupFixtureSeeded = $false
     $groupConsumerStarted = $false
     $groupShipmentSeeded = $false
+    $portalIncidentCasesSeeded = $false
     $groupDraftFixtures = [ordered]@{}
     $groupDraftOperations = [ordered]@{
         edit = @{ Enabled = $DraftEdit.IsPresent; AuditProperty = 'draftEditAuditSha256' }
@@ -235,6 +242,8 @@ try {
             $groupFixtureEnvironment = Get-WmsEnvironment
             $groupFixtureEnvironment.WMS_MOBILE_GROUP_COHORT = $GroupCohort
             $groupFixtureEnvironment.WMS_MOBILE_GROUP_ISOLATED_UUID = $uuidBefore
+        }
+        if ($GroupCohort -and ($AgendaBlind -or !$PortalIncidentCases)) {
             if ($AgendaBlind) {
                 $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-agenda-blind-fixture.php'
             } else {
@@ -278,6 +287,16 @@ try {
             if ($snapshot -cnotmatch '\A[0-9a-f]{64}\z') { throw "Falta la huella de partida de borrador ($operation)." }
             $draftFixtureEnvironment.WMS_MOBILE_GROUP_DRAFT_SNAPSHOT = $snapshot
             $groupDraftFixtures[$operation].Manifest = $draftManifest
+        }
+        if ($PortalIncidentCases) {
+            $portalIncidentCaseFixtureScript = Join-Path $repo 'tests/Support/mobile-portal-incident-case-fixture.php'
+            $portalIncidentCaseFixtureEnvironment = $groupFixtureEnvironment.Clone()
+            $portalIncidentCaseFixtureResult = Invoke-CapturedLabProcess $php @(
+                $portalIncidentCaseFixtureScript, 'seed'
+            ) $portalIncidentCaseFixtureEnvironment
+            Write-LabTestResult $portalIncidentCaseFixtureResult
+            $portalIncidentCasesSeeded = $true
+            $portalIncidentCaseFixture = $portalIncidentCaseFixtureResult.Stdout | ConvertFrom-Json
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -347,7 +366,7 @@ try {
                     (Join-Path $repo 'tests/Support/mobile-shipment-detail-smoke.mjs')
                 ) $scenarioEnvironment)
             }
-        } else {
+        } elseif (!$PortalIncidentCases) {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
@@ -423,6 +442,18 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-draft-submit-smoke.mjs')
             ) $scenarioEnvironment)
         }
+        $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_E2E = if ($PortalIncidentCasesConsumer) { '1' } else { '0' }
+        if ($PortalIncidentCases) {
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_CLIENT_ID = $portalIncidentCaseFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_OWNER_LOGIN = $portalIncidentCaseFixture.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_DELEGATE_LOGIN = $portalIncidentCaseFixture.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_CONTROL_LOGIN = $portalIncidentCaseFixture.controlLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_SUBJECT = $portalIncidentCaseFixture.subject
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_BODY = $portalIncidentCaseFixture.body
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-portal-incident-case-smoke.mjs')
+            ) $scenarioEnvironment)
+        }
         if ($ConsumerScript) {
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
@@ -432,7 +463,7 @@ try {
                 MAXIMO_LAB_FIXTURE_FILE = $fixtureFile
                 NODE_EXTRA_CA_CERTS = $proxyCa
             } + $scenarioEnvironment
-            if (!$AgendaBlind) {
+            if (!$AgendaBlind -and $groupFixtureSeeded) {
                 $consumerEnvironment.MAXIMO_LAB_PUTAWAY_REFERENCE = $fixture.putawayReference
                 $consumerEnvironment.MAXIMO_LAB_INBOX_REFERENCE = $fixture.inboxReference
                 $consumerEnvironment.MAXIMO_LAB_DRAFT_SKU = $fixture.draftSku
@@ -491,25 +522,39 @@ try {
                 }
             }
         } finally {
-            $script:mobileGroupedEnabled = $false
-            $script:inboxOptIn = $false
-            Stop-LabApplication
-            & git -C $repo switch 'feature/mobile-api-v1'
-            if ($LASTEXITCODE -ne 0 -or (& git -C $repo rev-parse HEAD) -ne $groupBaseline) {
-                throw 'No se restauró el corte base del Backend móvil.'
+            try {
+                if ($portalIncidentCasesSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @(
+                            $portalIncidentCaseFixtureScript, 'audit'
+                        ) $portalIncidentCaseFixtureEnvironment)
+                    } finally {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @(
+                            $portalIncidentCaseFixtureScript, 'close'
+                        ) $portalIncidentCaseFixtureEnvironment)
+                    }
+                }
+            } finally {
+                $script:mobileGroupedEnabled = $false
+                $script:inboxOptIn = $false
+                Stop-LabApplication
+                & git -C $repo switch 'feature/mobile-api-v1'
+                if ($LASTEXITCODE -ne 0 -or (& git -C $repo rev-parse HEAD) -ne $groupBaseline) {
+                    throw 'No se restauró el corte base del Backend móvil.'
+                }
+                Start-LabApplication
+                try { Show-LabStatus } catch { Show-LabStatus }
+                if ((Read-ManagedProcess 'mysql').Id -ne $workerBefore -or (Assert-DatabaseIdentity -PassThru) -ne $uuidBefore) {
+                    throw 'La identidad de MySQL cambió durante la ventana.'
+                }
+                if ((Get-FileHash -LiteralPath $index -Algorithm SHA256).Hash -ne $indexBefore) {
+                    throw 'El índice web estable cambió durante la ventana.'
+                }
+                Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                    (Join-Path $groupTree 'tests/Support/mobile-grouped-smoke.mjs'), 'stable'
+                ) @{})
+                Write-Output "Corte base $groupBaseline restaurado. MySQL mantuvo PID $workerBefore e índice web $indexBefore."
             }
-            Start-LabApplication
-            try { Show-LabStatus } catch { Show-LabStatus }
-            if ((Read-ManagedProcess 'mysql').Id -ne $workerBefore -or (Assert-DatabaseIdentity -PassThru) -ne $uuidBefore) {
-                throw 'La identidad de MySQL cambió durante la ventana.'
-            }
-            if ((Get-FileHash -LiteralPath $index -Algorithm SHA256).Hash -ne $indexBefore) {
-                throw 'El índice web estable cambió durante la ventana.'
-            }
-            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
-                (Join-Path $groupTree 'tests/Support/mobile-grouped-smoke.mjs'), 'stable'
-            ) @{})
-            Write-Output "Corte base $groupBaseline restaurado. MySQL mantuvo PID $workerBefore e índice web $indexBefore."
         }
     }
 } finally {
