@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.21
+  version: 1.8.0-lab.22
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -853,6 +853,49 @@ paths:
             X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /inventory/movements:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileInventoryMovements
+      description: Libro de movimientos para Dirección y Administración con `inventory-movements.read`. La pareja y los extremos conocidos deben conservar autorización vigente. Orden descendente por fecha efectiva e identificador interno.
+      parameters:
+        - name: clientId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/MobileInventoryHistoryScopeId' }
+        - name: warehouseId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/MobileInventoryHistoryScopeId' }
+        - name: from
+          in: query
+          description: Fecha UTC inclusiva. Por defecto, 30 días antes de `to`. El intervalo admite hasta 90 días entre fechas.
+          schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        - name: to
+          in: query
+          description: Fecha UTC inclusiva. Por defecto, hoy.
+          schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/MobileInventoryMovementType' }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Página del libro de movimientos.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileInventoryMovementPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /executive:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1863,6 +1906,48 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobileInventoryHistoryScopeId:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    MobileInventoryMovementType:
+      type: string
+      enum: [opening_balance, receipt, dispatch, manual_adjustment, import, import_retirement, transfer, location_consolidation, warehouse_consolidation, block, unblock, cancel, reversal, correction]
+    MobileInventoryMovement:
+      type: object
+      required: [id, type, effectiveAt, itemId, unitsDelta, confidence, fromWarehouseId, toWarehouseId]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' }
+        type: { $ref: '#/components/schemas/MobileInventoryMovementType' }
+        effectiveAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        itemId:
+          oneOf:
+            - { type: string, pattern: '^[1-9][0-9]{0,19}$' }
+            - { type: 'null' }
+        unitsDelta:
+          type: string
+          pattern: '^-?(0|[1-9][0-9]{0,18})$'
+          description: Delta firmado del asiento canónico, codificado como cadena decimal para conservar su precisión.
+        confidence: { type: string, enum: [exact, reconstructed] }
+        fromWarehouseId:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileInventoryHistoryScopeId' }
+            - { type: 'null' }
+        toWarehouseId:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileInventoryHistoryScopeId' }
+            - { type: 'null' }
+    MobileInventoryMovementPage:
+      type: object
+      required: [items, page, nextPage]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileInventoryMovement' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
     MobileDispatchLoadingId:
       type: string
       pattern: '^[1-9][0-9]{0,17}$'

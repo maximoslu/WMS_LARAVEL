@@ -155,3 +155,9 @@ El opt-in `picking.shortage` usa el paso unitario emitido, la pareja y la asigna
 La variante `-AgendaBlind -PickingShortage -ConsumerScript` exige una cohorte nueva y crea `MOB-<cohorte>-PICK-SHORT` con nueve unidades reservadas. El consumidor `almacen` prepara seis y declara `Solo seis unidades encontradas`. Hereda las credenciales de archivo y la CA del recinto. Las variables `MAXIMO_LAB_PICKING_SHORTAGE_*` identifican la preparación, referencia, pareja, SKU, ubicación, lote, cantidades y motivo. El smoke verifica contexto, reserva y permisos antes del callback. La preparación completa de `-PickingExecute` conserva su fixture separado.
 
 El auditor coteja pedido, líneas, stock, reserva y eventos. Exige un comprobante y un `PICK-SHORT` para tres unidades, con trazabilidad de actor y ubicación y cero trabajos de packing o expediciones. El cierre archiva la cohorte y retira sus ámbitos con la preparación y la reserva preservadas.
+
+## Histórico operativo de inventario
+
+`GET /inventory/movements` consulta el libro de Trazabilidad para Administración y Dirección cuando se activa `WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY`. Administración usa sus ámbitos explícitos. Dirección global descubre naves del cliente y pares de naves compartidas acreditados por ámbitos activos.
+
+El listado comprueba los extremos históricos conocidos, pagina por fecha y asiento y filtra por rango UTC y tipo. Proyecta el delta decimal exacto, referencia interna del artículo, naves y confianza de reconstrucción para conciliación.

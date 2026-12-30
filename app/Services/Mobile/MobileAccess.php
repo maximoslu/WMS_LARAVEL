@@ -23,6 +23,7 @@ final class MobileAccess
         private readonly InboundNotices $notices,
         private readonly PutawayPilot $putaway,
         private readonly MobilePickingPlanning $picking,
+        private readonly MobileInventoryMovementHistory $inventoryMovements,
     ) {}
 
     public function capabilities(User $user): array
@@ -82,6 +83,10 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if (config('mobile.variant') === 'grouped' && config('mobile.inventory_movement_history') === true && $this->canReadExecutive($user)
+            && ($movementScopes = $this->inventoryMovements->scopes($user)) !== []) {
+            $capabilities[] = ['key' => 'inventory-movements.read', 'scopes' => $movementScopes] + $scope;
+        }
         if (config('mobile.variant') === 'grouped' && config('mobile.dispatch_loading_read') === true && $user->hasRole(Role::ALMACEN)
             && ($loadingScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => 'dispatch-loading.read', 'scopes' => $loadingScopes] + $scope;
