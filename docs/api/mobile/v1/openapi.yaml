@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.27
+  version: 1.8.0-lab.28
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1935,6 +1935,49 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /inventory/count-discrepancies:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+      - { $ref: '#/components/parameters/MobilePage' }
+      - { $ref: '#/components/parameters/MobileCountReviewLimit' }
+    get:
+      operationId: listMobileCountDiscrepancies
+      x-mobile-capability: inventory-count-discrepancies.read
+      description: Recuentos ciegos cerrados con líneas ajustadas o cerradas sin ajuste. Expone solo la pareja solicitada con permiso de supervisión vigente.
+      responses:
+        '200':
+          description: Página de recuentos con discrepancias decididas en WMS.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileCountDiscrepancyPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/count-discrepancies/{count}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBlindCountPath' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+      - { $ref: '#/components/parameters/MobilePage' }
+      - { $ref: '#/components/parameters/MobileCountReviewLimit' }
+    get:
+      operationId: readMobileCountDiscrepancies
+      x-mobile-capability: inventory-count-discrepancies.read
+      description: Comparación de la última versión de las líneas resueltas del recuento cerrado en la pareja solicitada. Solo disponible para Administración o Dirección con acceso vigente.
+      responses:
+        '200':
+          description: Resumen del recuento y página de líneas ajustadas o cerradas sin ajuste.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileCountDiscrepancyDetail' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   parameters:
     IdempotencyKeyHeader:
@@ -1963,6 +2006,20 @@ components:
       name: status
       in: query
       schema: { type: string }
+    MobileCountReviewClient:
+      name: clientId
+      in: query
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobileCountReviewWarehouse:
+      name: warehouseId
+      in: query
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobileCountReviewLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
     MobileBlindCountPath:
       name: count
       in: path
@@ -2872,6 +2929,64 @@ components:
           description: La lectura quedó registrada o la línea requiere revisión por un cambio de stock. No indica el resultado de la comparación ni transmite cantidades, escaneos o series.
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileCountDiscrepancySummary:
+      type: object
+      required: [id, clientId, clientName, warehouseId, warehouseName, zone, completedAt, discrepancyLines]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        clientName: { type: string }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        warehouseName: { type: string }
+        zone: { type: [string, 'null'] }
+        completedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        discrepancyLines: { type: integer, minimum: 1 }
+    MobileCountDiscrepancyPage:
+      type: object
+      required: [items, page, nextPage]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileCountDiscrepancySummary' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileCountDiscrepancyDetail:
+      type: object
+      required: [count, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        count: { $ref: '#/components/schemas/MobileCountDiscrepancySummary' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileCountDiscrepancyLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileCountDiscrepancyLine:
+      type: object
+      required: [id, location, sku, lot, logisticUnit, state, serialTracked, expectedUnits, firstUnits, secondUnits, deltaUnits, movementId]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        location: { type: string }
+        sku: { type: string }
+        lot: { type: [string, 'null'] }
+        logisticUnit: { type: [string, 'null'] }
+        state: { type: string, enum: [adjusted, dismissed] }
+        serialTracked: { type: boolean }
+        expectedUnits: { type: integer, minimum: 0 }
+        firstUnits: { type: [integer, 'null'], minimum: 0 }
+        secondUnits: { type: [integer, 'null'], minimum: 0 }
+        deltaUnits:
+          type: [integer, 'null']
+          description: Segunda cantidad menos teórica si existe segunda lectura, o primera menos teórica. Nulo si falta lectura de la versión final.
+        movementId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
     MobileBlindCountSummary:
       type: object
       required: [id, clientId, clientName, warehouseId, warehouseName, pendingLines]
