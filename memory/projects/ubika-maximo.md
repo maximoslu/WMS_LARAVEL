@@ -831,3 +831,7 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ## 28/12/2026 · B1 · Operativa PDA
 
 Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 86894228. El terminal PDA incorpora Mi turno, toma y reanudación, recuperación del comprobante UUID, lectura asistida, destinos C1 en Recepción y progreso A1 en Carga. Agenda de guías y capturas actualizada. Laravel/MySQL 1.453 aprobadas, 15.539 aserciones y una omisión prevista. Dos carreras MySQL, 22 aserciones, Chromium 320/360/390/430, JavaScript 60/60, Vite 100 y Pint conformes. Queda el ensayo físico ALM-001. [Expediente](../../docs/research/WMS_B1_PDA.md).
+
+## 30/12/2026 · INC-004.1
+
+Dirección, Administración y Almacén · Servidor_MONGE. Ubicaciones compacto y Diseñador maestro con códigos cortos, Calle de suelo única y capacidad acreditada por ID. MySQL confirmó el bloqueo de la última plaza en concurrencia. 18102 sincronizado, 692 unidades ficticias conciliadas. Nave 38 activa ID 9, históricos diferenciados. Queda la aceptación física con mercancía y equipos de Almacén. [Expediente](../../docs/research/WMS_INC_004_1.md) · [GitHub main](https://github.com/maximoslu/WMS_LARAVEL/commit/3b90ebea2bd6cb7301f438ad74a0fffe9d4f0b05) · [Forge](https://forge.laravel.com/maximo-servicios-logisticos/wms-production/3225771/deployments/87086806).
