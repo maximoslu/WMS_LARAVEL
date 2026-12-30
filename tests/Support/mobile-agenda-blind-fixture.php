@@ -6,9 +6,10 @@ use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
+use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
-use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\Support\MobileGuidedReceiptFixture;
+use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
@@ -36,6 +37,8 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $countDiscrepancies = config('mobile.inventory_count_discrepancies') === true ? new MobileCountDiscrepancyLabFixture($cohort) : null;
+    $countDiscrepancySnapshot = (string) getenv('WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT');
     $guidedReceipt = config('mobile.guided_receipts') === true && config('wms.pda_guided_receipts') === true
         && getenv('WMS_MOBILE_GROUP_GUIDED_RECEIPT') === 'true' ? new MobileGuidedReceiptFixture($cohort) : null;
     $browserGuidedReceipt = $guidedReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER') === 'true';
@@ -70,6 +73,7 @@ try {
     if ($action === 'close') {
         $close = [
             $fixture->close(...),
+            fn (): array => $countDiscrepancies?->close() ?? [],
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
@@ -101,6 +105,7 @@ try {
             default => $packing->audit($packingSnapshot),
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($countDiscrepancies?->audit($countDiscrepancySnapshot) ?? [])
             + ($guidedReceipt?->audit($browserGuidedReceipt) ?? [])
             + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
             + ($picking?->audit() ?? []) + $auditPacking()
@@ -111,6 +116,7 @@ try {
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
+            + ($countDiscrepancies === null ? [] : ['countDiscrepancies' => $countDiscrepancies->seed()])
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])

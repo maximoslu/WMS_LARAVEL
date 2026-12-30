@@ -54,6 +54,8 @@ param(
 
     [switch]$GuidedReceipt,
 
+    [switch]$CountDiscrepancies,
+
     [switch]$DraftSubmit,
 
     [switch]$DraftSubmitConsumer,
@@ -158,6 +160,9 @@ if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerS
 if ($GuidedReceipt -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La recepción guiada exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($CountDiscrepancies -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'La consulta de discrepancias exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
@@ -173,6 +178,7 @@ if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de pic
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
+if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
@@ -249,6 +255,7 @@ try {
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
+    $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -299,6 +306,7 @@ try {
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCIES_READ = if ($script:mobileGroupedCountDiscrepancies) { 'true' } else { 'false' }
             if ($script:mobileGroupedGuidedReceipt) {
                 $environment.WMS_PDA_GUIDED_RECEIPTS = 'true'
                 $environment.WMS_MOBILE_GROUP_GUIDED_RECEIPT = 'true'
@@ -379,6 +387,12 @@ try {
                     throw 'Falta la huella de partida de la lectura de conciliación.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_REVIEW_SNAPSHOT = $fixture.pickingShortageReview.reviewAuditSha256
+            }
+            if ($CountDiscrepancies) {
+                if ($fixture.countDiscrepancies.countDiscrepancyAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+                    throw 'Falta la huella de partida de la cohorte de discrepancias.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT = $fixture.countDiscrepancies.countDiscrepancyAuditSha256
             }
             if ($ReceiptQuarantineRead) {
                 if ($fixture.receiptQuarantine.quarantineAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
@@ -619,6 +633,24 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-picking-shortage-http.mjs')
             ) $scenarioEnvironment)
+        }
+        if ($CountDiscrepancies) {
+            $differences = $fixture.countDiscrepancies
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_COUNT_ID = $differences.countId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_OTHER_COUNT_ID = $differences.otherCountId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_CLIENT_ID = $differences.clientId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_WAREHOUSE_ID = $differences.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_OTHER_CLIENT_ID = $differences.otherClientId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_OTHER_WAREHOUSE_ID = $differences.otherWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_SKU = $differences.sku
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_LOCATION = $differences.location
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_ZONE = $differences.zone
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_EXPECTED_UNITS = [string]$differences.expectedUnits
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_FIRST_UNITS = [string]$differences.firstUnits
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_SECOND_UNITS = [string]$differences.secondUnits
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_DELTA_UNITS = [string]$differences.deltaUnits
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_MOVEMENT_ID = $differences.movementId
         }
         if ($GuidedReceipt) {
             $guided = $fixture.guidedReceipt
