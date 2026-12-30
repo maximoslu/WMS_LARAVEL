@@ -15,3 +15,9 @@ La bandeja funciona por consulta. Un futuro adaptador externo solo debe transpor
 ## Continuidad
 
 DEC-001. Conservar el WMS operativo y el recinto persistente durante la preparación del incremento. DEC-002. Registrar resultados y commits de las pruebas SQLite antes de transferir el paquete. Primera acción exacta. Verificar el contrato posterior y ejecutar la migración y el recorrido HTTPS sobre la rama integrada cuando exista una ventana autorizada. Mantener el proveedor externo pendiente.
+
+## Validación del corte local
+
+Código 74f54111 sobre c1e5c518. PHP lint, Pint, Actionlint y diff conformes. Swagger Parser y AJV verificaron 42 esquemas y 32 operaciones en el contrato 1.7.0-lab.1. El foco SQLite efímero aprobó 17 pruebas y 181 aserciones. Los tres casos nuevos verificaron la identidad estable por generación, la persistencia idempotente por actor, el aislamiento de cuentas y perfiles, el cambio de alcance durante la sesión y la invalidación de referencias antiguas al cambiar de prioridad, resolver o reabrir el aviso. La reapertura en el mismo segundo acreditó una generación nueva. La prueba de proveedor simulado registró cero entregas intentadas y el WMS conservó el reconocimiento sin cambios.
+
+La integración HTTPS/MySQL, el consumidor y las opciones de registro y preferencias quedan como siguiente incremento. La migración solo se ejecutó en SQLite en memoria. El contrato propuesto queda separado de la candidata 0.4.0 LABORATORIO.
