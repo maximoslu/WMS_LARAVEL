@@ -15,6 +15,7 @@ use App\Services\GoodsReceipts\GoodsReceiptStockApplicationService;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\GoodsReceipts\ReceiptQuarantine;
 use App\Services\Locations\Eligibility\OperationalCapacity;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\LocationIntegrityService;
 use App\Services\OperationalTasks\TaskOrigin;
 use App\Support\Locations\LocationCode;
@@ -66,6 +67,7 @@ final class PdaReceipt
                     'pending_retention' => $pending->get($line->id),
                     'articleCodes' => $this->codes($line, $task),
                     'quantity' => $line->quantity_units,
+                    'physical_pallet_count' => $line->physical_pallet_count,
                     'lot' => LotNormalizer::isNoLotAlias($line->lot) ? null : $line->lot,
                     'shelf_life' => $line->shelf_life,
                     'serials' => $line->serial_numbers ?? [],
@@ -81,7 +83,7 @@ final class PdaReceipt
         ];
     }
 
-    public function recommend(User $actor, GoodsReceipt $receipt, OperationalTask $task, OperationalTaskStep $step, int $lineId, int $quantity): array
+    public function recommend(User $actor, GoodsReceipt $receipt, OperationalTask $task, OperationalTaskStep $step, int $lineId, int $quantity, ?int $pallets = null): array
     {
         abort_unless($this->guided($receipt, $step) && $step->status === OperationalTask::IN_PROGRESS, 409);
         $this->origins->validateStep($receipt, $task, $step);
@@ -98,10 +100,15 @@ final class PdaReceipt
         }
 
         $warehouse = Warehouse::query()->where('active', true)->findOrFail($task->warehouse_id);
+        $unitsPerPallet = $this->stock->receiptCapacity($line->item, $line);
+        if ($pallets !== null) {
+            $line->physical_pallet_count = $pallets;
+        }
         $load = $this->capacity->receiptLoad(
             $line->item,
             $quantity,
-            unitHandled: $this->stock->receiptCapacity($line->item, $line) <= 0,
+            unitHandled: $unitsPerPallet <= 0,
+            pallets: PalletCapacity::declaredReceiptPallets($line, $unitsPerPallet, $quantity),
         );
         $choices = $this->capacity->recommend(
             $warehouse,
@@ -195,7 +202,15 @@ final class PdaReceipt
                 'lot' => $lot,
                 'shelf_life' => array_filter(['expiry' => $data['expiry'] ?? null, 'best_before' => $data['best_before'] ?? null]) ?: null,
                 'serial_numbers' => $data['serials'] ?? [],
-            ])->save();
+            ]);
+            if (array_key_exists('physical_pallet_count', $data)) {
+                $line->physical_pallet_count = $data['physical_pallet_count'];
+            }
+            if ($line->physical_pallet_count !== null && PalletCapacity::declaredReceiptPallets($line,
+                $this->stock->receiptCapacity($line->item, $line), $data['quantity']) === null) {
+                $this->invalid('receipt_lines', 'El recuento debe coincidir con los palés completos de una línea sin picos.');
+            }
+            $line->save();
         }
 
         $result = ['goods_receipt_id' => $receipt->id, 'quantity_units' => $lines->sum('quantity_units')];

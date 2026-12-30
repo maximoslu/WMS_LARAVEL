@@ -193,6 +193,7 @@
                             <div class="pda-receipt-fields" data-pda-receipt-fields>
                                 <label>Código del artículo <input type="text" data-field="articleCode" maxlength="120" autocomplete="off"></label>
                                 <label>Unidades recibidas <input type="text" data-field="quantity" inputmode="numeric" autocomplete="off"></label>
+                                <label>Palés completos contados <input type="number" min="1" step="1" data-field="physicalPalletCount" inputmode="numeric" autocomplete="off"></label>
                                 <label>Código de destino <input type="text" data-field="locationCode" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="pda-destination-help"></label>
                                 <p class="pda-help" id="pda-destination-help">Escanea o escribe el código. Si lo dejas vacío, se utiliza la ubicación del albarán.</p>
                                 <label>Lote <input type="text" data-field="lot" maxlength="120" autocomplete="off"></label>

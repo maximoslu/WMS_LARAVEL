@@ -33,6 +33,8 @@ final class LocationRecommendationController extends Controller
             'warehouse_id' => 'nullable|integer|min:1',
             'stock_pallet_id' => 'required_unless:operation,receipt|integer|min:1',
             'quantity' => 'required_unless:operation,whole|integer|min:1|max:2147483647',
+            'physical_pallet_count' => 'nullable|integer|min:1|max:2147483647',
+            'units_per_pallet' => 'nullable|integer|min:1|max:2147483647',
             'logistic_unit_codes' => 'nullable|string|max:6000',
         ]);
 
@@ -72,7 +74,7 @@ final class LocationRecommendationController extends Controller
         $recommendations = [];
         if ($warehouse !== null) {
             $load = $batch === null
-                ? $capacity->receiptLoad($item, (int) $input['quantity'])
+                ? $capacity->receiptLoad($item, (int) $input['quantity'], pallets: $this->receiptPallets($input, $item))
                 : $this->relocationLoad($capacity, $batch, $input);
             $choices = $capacity->recommend(
                 $warehouse,
@@ -120,6 +122,14 @@ final class LocationRecommendationController extends Controller
 
         $units = $loose ? $quantity : $quantity * (int) $batch->units_per_pallet;
 
-        return $capacity->stockLoad($batch, $units, LogisticUnits::codes($input['logistic_unit_codes'] ?? null));
+        return $capacity->stockLoad($batch, $units, LogisticUnits::codes($input['logistic_unit_codes'] ?? null), pallets: $loose ? null : $quantity);
+    }
+
+    private function receiptPallets(array $input, Item $item): ?int
+    {
+        $pallets = (int) ($input['physical_pallet_count'] ?? 0);
+        $unitsPerPallet = (int) ($input['units_per_pallet'] ?? $item->units_per_pallet);
+
+        return $pallets > 0 && $unitsPerPallet > 0 && $pallets * $unitsPerPallet === (int) $input['quantity'] ? $pallets : null;
     }
 }

@@ -109,6 +109,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                     'quantity_units' => $quantityUnits,
                     'units_per_pallet' => $unitsPerPallet,
                     'pallet_count' => $palletCount ?? 0,
+                    'physical_pallet_count' => $line['physical_pallet_count'] ?? null,
                     'pico_units' => ($picoUnits ?? 0) > 0 ? $picoUnits : null,
                     'location_id' => $locationId,
                     'expiry_date' => $line['expiry_date'] ?? null,
@@ -179,6 +180,7 @@ class StoreGoodsReceiptRequest extends FormRequest
             'lines.*.quantity_units' => ['required', 'integer', 'min:0'],
             'lines.*.units_per_pallet' => ['nullable', 'integer', 'min:1'],
             'lines.*.pallet_count' => ['nullable', 'integer', 'min:0'],
+            'lines.*.physical_pallet_count' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'lines.*.pico_units' => ['nullable', 'integer', 'min:0'],
             'lines.*.location_id' => ['nullable', 'exists:locations,id'],
             'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
@@ -264,6 +266,11 @@ class StoreGoodsReceiptRequest extends FormRequest
 
                 if ($unitsPerPallet === null && ($palletCount > 0 || ($picoUnits ?? 0) > 0)) {
                     $validator->errors()->add("lines.$index.units_per_pallet", 'Para informar pallets completos o pico, indica tambien las unidades por pallet.');
+                }
+
+                if (filled($line['physical_pallet_count'] ?? null)
+                    && ((int) $line['physical_pallet_count'] !== $palletCount || $picoUnits > 0)) {
+                    $validator->errors()->add("lines.$index.physical_pallet_count", 'El recuento debe coincidir con los palés completos de una línea sin picos.');
                 }
 
                 if ($quantityUnits <= 0 && $palletCount <= 0 && $picoUnits <= 0) {

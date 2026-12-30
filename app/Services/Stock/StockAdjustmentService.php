@@ -9,6 +9,10 @@ use App\Models\Location;
 use App\Models\StockPallet;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Locations\Eligibility\LocationAccreditation;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
+use App\Services\Locations\Eligibility\OperationalCapacity;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Support\Stock\StockBatchIdentity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -20,6 +24,9 @@ class StockAdjustmentService
         private readonly InventoryMovementService $movements,
         private readonly AuditLogService $audit,
         private readonly StockBatchIdentityService $batchIdentities,
+        private readonly LocationCapacityLock $locationLock,
+        private readonly LocationAccreditation $accreditation,
+        private readonly OperationalCapacity $capacity,
     ) {}
 
     public function apply(StoreStockAdjustmentRequest $request): StockPallet
@@ -74,6 +81,7 @@ class StockAdjustmentService
     private function adjustExistingStock(StoreStockAdjustmentRequest $request): StockPallet
     {
         $candidate = StockPallet::query()->findOrFail($request->stockPalletId());
+        $location = $candidate->location_id === null ? null : $this->locationLock->acquire([(int) $candidate->location_id])->first();
         $sourceIdentity = StockBatchIdentity::fromStockPallet($candidate);
         $futureUnitsPerPallet = (int) $candidate->quantity_units <= 0
             ? $request->unitsPerPallet()
@@ -137,6 +145,13 @@ class StockAdjustmentService
                 'full_pallets' => 'No puedes quitar mas stock del disponible en la partida seleccionada.',
             ]);
         }
+        $pallets = $this->countedPallets($request);
+        if ($request->action() === StoreStockAdjustmentRequest::ACTION_ADD) {
+            $this->assertPalletAdmission($location, $stockPallet->item, $quantityDelta, $pallets);
+        }
+        if ($pallets !== null && ($stockPallet->evidencedPallets() !== null || $isEmptyBatch && (float) $stockPallet->warehouse_pallets === 0.0)) {
+            $stockPallet->setPalletCountEvidence(true);
+        }
 
         $this->applyBreakdown($stockPallet, $request, $afterQuantity);
         $stockPallet->units_per_pallet = $isEmptyBatch
@@ -171,8 +186,10 @@ class StockAdjustmentService
     {
         $item = Item::query()->findOrFail($request->itemId());
         $location = $request->locationId() !== null
-            ? Location::query()->findOrFail($request->locationId())
+            ? $this->locationLock->acquire([$request->locationId()])->firstOrFail()
             : null;
+        $pallets = $this->countedPallets($request);
+        $this->assertPalletAdmission($location, $item, $request->quantityDelta(), $pallets);
         $attributes = [
             'client_id' => $request->clientId(),
             'item_id' => $item->id,
@@ -221,6 +238,9 @@ class StockAdjustmentService
             }
 
             $request->attributes->set('stock_adjustment_before_snapshot', $this->movements->snapshot($stockPallet));
+            if ($pallets !== null && $stockPallet->evidencedPallets() !== null) {
+                $stockPallet->setPalletCountEvidence(true);
+            }
             $this->applyBreakdown(
                 $stockPallet,
                 $request,
@@ -235,7 +255,28 @@ class StockAdjustmentService
 
         $request->attributes->set('stock_adjustment_before_snapshot', $this->movements->snapshot(null));
 
-        return StockPallet::query()->create($attributes)->fresh(['client', 'item', 'location.warehouse']);
+        $stock = new StockPallet($attributes);
+        if ($pallets !== null) {
+            $stock->setPalletCountEvidence(true);
+        }
+        $stock->save();
+
+        return $stock->fresh(['client', 'item', 'location.warehouse']);
+    }
+
+    private function countedPallets(StoreStockAdjustmentRequest $request): ?int
+    {
+        return $request->integer('quantity_units') === 0 && $request->peakUnits() === 0
+            && $request->fullPallets() > 0 && $request->unitsPerPallet() > 0 ? $request->fullPallets() : null;
+    }
+
+    private function assertPalletAdmission(?Location $location, Item $item, int $quantity, ?int $pallets): void
+    {
+        if ($location === null || PalletCapacity::limit($this->accreditation->settings($location, currentRead: true)?->facts ?? []) === null) {
+            return;
+        }
+
+        $this->capacity->assertAdmission($location, $item, $this->capacity->receiptLoad($item, $quantity, pallets: $pallets), 'location_id');
     }
 
     /** @return array<string, mixed> */

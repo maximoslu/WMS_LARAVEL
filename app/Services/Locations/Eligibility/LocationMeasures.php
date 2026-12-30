@@ -16,7 +16,11 @@ final readonly class LocationMeasures
         public ?int $heightMm = null,
         public ?string $orientation = null,
         public bool $physicalLoadKnown = true,
+        public ?int $pallets = null,
     ) {
+        if ($pallets !== null && $pallets < 0) {
+            throw new InvalidArgumentException('El número de palés no puede ser negativo.');
+        }
         foreach ($amounts as $unit => $amount) {
             if (! in_array($unit, ['product_units', 'logistic_units', 'weight_g', 'volume_cm3'], true)
                 || ($amount !== null && (! is_int($amount) || $amount < 0))) {
