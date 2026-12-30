@@ -529,6 +529,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OperationalList' }
         default: { $ref: '#/components/responses/Error' }
+  /shipments/{shipmentId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: shipmentId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileShipmentId' }
+    get:
+      operationId: readShipmentDetail
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+      responses:
+        '200':
+          description: Fechas y líneas de una expedición en el mismo ámbito que el listado.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileShipmentDetail' }
+        default: { $ref: '#/components/responses/Error' }
   /incidents:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1880,6 +1901,43 @@ components:
         servedUnits: { type: integer, minimum: 0 }
         pendingUnits: { type: integer, minimum: 0 }
         unservedUnits: { type: integer, minimum: 0 }
+    MobileShipmentId:
+      type: string
+      pattern: '^expedicion-[1-9][0-9]{0,18}$'
+    MobileShipmentDetail:
+      type: object
+      additionalProperties: false
+      required: [shipment, items, page, nextPage]
+      properties:
+        shipment:
+          type: object
+          additionalProperties: false
+          required: [id, reference, status, statusLabel, createdAt, sentAt, deliveredAt]
+          properties:
+            id: { $ref: '#/components/schemas/MobileShipmentId' }
+            reference: { type: string }
+            status: { type: string }
+            statusLabel: { type: string }
+            createdAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+            sentAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+            deliveredAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/MobileShipmentLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileShipmentLine:
+      type: object
+      additionalProperties: false
+      required: [id, sku, description, lot, lineTypeLabel, loadedUnits]
+      properties:
+        id: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        sku: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        lineTypeLabel: { type: string }
+        loadedUnits: { type: [integer, 'null'], minimum: 0 }
     MobileInboundAlertInbox:
       type: object
       additionalProperties: false

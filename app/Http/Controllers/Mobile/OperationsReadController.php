@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mobile;
 
 use App\Models\Client;
 use App\Models\GoodsDispatch;
+use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
 use App\Models\InboundNoticeAlert;
 use App\Models\MerchandiseRequest;
@@ -256,26 +257,63 @@ final class OperationsReadController
 
     public function shipments(Request $request): JsonResponse
     {
-        $actor = $request->user();
+        $scope = $this->visibleShipments($request->user());
+        $input = $this->filters($request, array_keys(GoodsDispatch::statusOptions()));
+        $paginator = $this->listing($scope, $input, ['dispatch_number']);
+        $items = $paginator->getCollection()->map($this->shipmentSummary(...))->all();
+
+        return response()->json($this->page($paginator, $items));
+    }
+
+    public function shipmentDetail(Request $request, string $shipmentId): JsonResponse
+    {
+        $shipment = $this->visibleShipments($request->user())->findOrFail(substr($shipmentId, strlen('expedicion-')));
+        $input = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $page = (int) ($input['page'] ?? 1);
+        $lines = $shipment->lines()->with('allocations')
+            ->where(fn (Builder $line) => $line->whereNull('item_id')->orWhereHas('item', fn (Builder $item) =>
+                $item->where('client_id', $shipment->client_id)))
+            ->orderBy('id')->simplePaginate((int) ($input['limit'] ?? 25), page: $page);
+
+        return response()->json([
+            'shipment' => $this->shipmentSummary($shipment),
+            'items' => $lines->getCollection()->map(static fn (GoodsDispatchLine $line): array => [
+                'id' => (string) $line->id,
+                'sku' => $line->sku,
+                'description' => $line->description,
+                'lot' => $line->lot,
+                'lineTypeLabel' => $line->lineTypeLabel(),
+                'loadedUnits' => $line->hasActualLoadedQuantity() ? $line->loadedUnitsTotal() : null,
+            ])->all(),
+            'page' => $page,
+            'nextPage' => $page < 1000 && $lines->hasMorePages() ? $page + 1 : null,
+        ]);
+    }
+
+    private function visibleShipments(User $actor): Builder
+    {
         $portal = $this->access->portalOwner($actor);
         $this->requireAllowed($portal || $this->access->globalExecutive($actor));
 
-        $input = $this->filters($request, array_keys(GoodsDispatch::statusOptions()));
-        $scope = GoodsDispatch::query()->with('manifestShipment.manifest')
+        return GoodsDispatch::query()->with('manifestShipment.manifest')
             ->whereHas('client', fn (Builder $client) => $client->where('active', true))
             ->where(fn (Builder $orders) => $orders->whereNull('merchandise_request_id')
                 ->orWhereHas('merchandiseRequest', fn (Builder $order) => $order->whereColumn('client_id', 'goods_dispatches.client_id')))
             ->when($portal, fn (Builder $own) => $own->where('client_id', $actor->client_id)
                 ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED]));
-        $paginator = $this->listing($scope, $input, ['dispatch_number']);
-        $items = $paginator->getCollection()->map(fn (GoodsDispatch $dispatch): array => $this->entry(
+    }
+
+    private function shipmentSummary(GoodsDispatch $dispatch): array
+    {
+        return $this->entry(
             'expedicion-'.$dispatch->id, $dispatch->dispatchNumber(), $dispatch->status, $dispatch->statusLabel(), $dispatch->created_at,
         ) + [
             'sentAt' => $this->whenUtc($dispatch->sent_at),
             'deliveredAt' => $this->whenUtc(MerchandiseRequestProgress::deliveredAt($dispatch)),
-        ])->all();
-
-        return response()->json($this->page($paginator, $items));
+        ];
     }
 
     public function alerts(Request $request, InboundNoticeAlerts $alerts): JsonResponse
