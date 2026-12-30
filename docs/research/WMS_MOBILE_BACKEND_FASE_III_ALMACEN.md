@@ -244,3 +244,9 @@ Se añadieron lecturas bloqueantes a las subconsultas de reversiones y solicitud
 La opción `-PortalReturnRequest` requiere cohorte nueva y callback. Siembra únicamente una expedición contabilizada de ocho unidades en el par principal y abre acceso temporal a cuatro cuentas sintéticas. La titular puede ver la partida y la delegada conserva solo la consulta. El smoke HTTP valida la expedición y el saldo inicial. Firefox puede descartar la respuesta de una única solicitud de una unidad, recuperar el acuse y acreditar el aislamiento de la delegada.
 
 La auditoría compara la huella de partida de la expedición, sus líneas, existencias, movimientos, reservas, entradas, avisos y trabajos pendientes. Requiere un expediente, una línea y un evento `requested` de la titular para la expedición, un comprobante y saldo siete. El cierre archiva los clientes, desactiva las cuatro cuentas, revoca sus sesiones y conserva la evidencia. La regresión corta de los fixtures de consulta, piloto y alta pasó en SQLite con tres pruebas y 63 aserciones. La ventana HTTPS queda pendiente de coordinación.
+
+## Preparación guiada sucesiva de dos líneas
+
+31/12/2026, 00:54 Madrid · MOB-07 · Backend Almacén en `codex/mobile-fase3/picking-multi` sobre `6a567a30`. Se reclama contrato provisional 1.8.0-lab.29, capacidad, ejecución Mobile y pruebas focales. TaskCommands protege el orden de los pasos físicos y GuidedPicking verifica las reservas y agrupa todas las líneas en una única entrega a Packing. Primera acción exacta. Exponer una preparación de dos pasos completos por unidades del mismo pedido y unir cada comprobante a su paso, versión y familia.
+
+DEC-001. Continuar en el Backend aislado de Servidor_MONGE. DEC-002. Versionar diseño y evidencia focal. Mantener el incremento en rama local y verificar reservas, inventario, expedición y el único trabajo de Packing antes de proponer una ventana.
