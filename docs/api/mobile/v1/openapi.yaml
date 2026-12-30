@@ -1716,6 +1716,60 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileTask' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-execution:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileGuidedReceiptExecution
+      x-mobile-capability: receipts.guided.execute
+      description: Contexto de una tarea asignada con aviso y una línea intacta por unidades. La precondición acredita la línea declarada y el destino físico vigente.
+      responses:
+        '200':
+          description: Paso autorizado, estado del aviso y datos mínimos para cotejar la recepción.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileGuidedReceiptExecution' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-actions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    post:
+      operationId: executeMobileGuidedReceipt
+      x-mobile-capability: receipts.guided.execute
+      description: Ejecuta el paso y registra su comprobante WMS con la asignación vigente. Confirmar admite la cantidad física positiva hasta la declarada. La diferencia permanece pendiente en el aviso WMS y la constancia queda ligada al movimiento canónico.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileGuidedReceiptAction' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileGuidedReceiptProof' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileGuidedReceiptProof
+      x-mobile-capability: receipts.guided.execute
+      description: Recupera el comprobante del mismo operario con pareja vigente. Puede consultarse desde una nueva sesión y después del cierre de la tarea.
+      responses:
+        '200': { $ref: '#/components/responses/MobileGuidedReceiptProof' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/assignment:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1938,6 +1992,11 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobileReceiptTaskPath:
+      name: task
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
     MobilePutawayTaskPath:
       name: task
       in: path
@@ -1995,6 +2054,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingShortageReceipt' }
+    MobileGuidedReceiptProof:
+      description: Constancia del comando. Una admisión identifica las unidades y el movimiento WMS confirmado.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileGuidedReceiptProof' }
     MobilePutawayReceipt:
       description: Constancia inmutable del comando WMS. La confirmación enlaza con el movimiento de inventario verificable.
       headers:
@@ -2458,6 +2525,86 @@ components:
           properties:
             remainingUnits: { type: integer, minimum: 0 }
             instructions: { type: [string, 'null'] }
+    MobileGuidedReceiptPrecondition:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+    MobileGuidedReceiptExecution:
+      type: object
+      required: [taskId, receiptId, stepId, clientId, warehouseId, receiptReference, noticeReference, version, phase, assignment, line, balance, precondition]
+      additionalProperties: false
+      properties:
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        receiptReference: { type: [string, 'null'] }
+        noticeReference: { type: string }
+        version: { type: integer, minimum: 1 }
+        phase: { type: string, enum: [claim, start, issue, instructed, confirmed, closed, busy, review_required] }
+        assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }
+        line:
+          type: object
+          required: [id, sku, location, lot, declaredUnits]
+          additionalProperties: false
+          properties:
+            id: { $ref: '#/components/schemas/Identifier' }
+            sku: { type: string }
+            location: { type: string }
+            lot: { type: [string, 'null'] }
+            declaredUnits: { type: integer, minimum: 1 }
+        balance:
+          type: object
+          required: [expectedUnits, receivedUnits, admittedUnits, pendingUnits]
+          additionalProperties: false
+          properties:
+            expectedUnits: { type: integer, minimum: 0 }
+            receivedUnits: { type: integer, minimum: 0 }
+            admittedUnits: { type: integer, minimum: 0 }
+            pendingUnits: { type: integer, minimum: 0 }
+        precondition:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileGuidedReceiptPrecondition' }
+            - { type: 'null' }
+    MobileGuidedReceiptAction:
+      oneOf:
+        - type: object
+          required: [action, assignmentId, version]
+          additionalProperties: false
+          properties:
+            action: { type: string, enum: [start, issue, close] }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+        - type: object
+          required: [action, assignmentId, version, precondition, quantityUnits, article, location]
+          additionalProperties: false
+          properties:
+            action: { type: string, const: confirm }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+            precondition: { $ref: '#/components/schemas/MobileGuidedReceiptPrecondition' }
+            quantityUnits: { type: integer, minimum: 1, maximum: 4294967294 }
+            article: { type: string, minLength: 1, maxLength: 120 }
+            location: { type: string, minLength: 1, maxLength: 120 }
+            lot: { type: [string, 'null'], maxLength: 120 }
+    MobileGuidedReceiptProof:
+      type: object
+      required: [operationKey, taskId, receiptId, action, taskStatus, version, units, movementId, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        action: { type: string, enum: [start, issue, confirm, close] }
+        taskStatus: { type: string, enum: [pending, in_progress, paused, incident, closed] }
+        version: { type: integer, minimum: 1 }
+        units: { type: [integer, 'null'], minimum: 1 }
+        movementId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePickingExecution:
       type: object
       required: [runId, taskId, stepId, version, phase, plannedUnits, assignment]
@@ -3202,7 +3349,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute, parejas autorizadas para recepción guiada. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
