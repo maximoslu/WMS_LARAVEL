@@ -290,6 +290,40 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileStockPage' }
         default: { $ref: '#/components/responses/Error' }
+  /stock/{stockId}/relocations:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: stockId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    post:
+      operationId: confirmStockRelocation
+      description: Requiere el piloto de reubicación, la capacidad stock.relocate y una precondición vigente para las ubicaciones autorizadas.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileRelocationConfirmation' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileRelocationReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /stock/relocations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: recoverStockRelocation
+      description: Recupera el comprobante del actor que confirmó la reubicación y revalida el ámbito de las dos naves.
+      responses:
+        '200': { $ref: '#/components/responses/MobileRelocationReceipt' }
+        default: { $ref: '#/components/responses/Error' }
   /stock/{stockId}/placement:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -734,6 +768,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileRelocationReceipt:
+      description: Traslado completo registrado y auditado.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileRelocationReceipt' }
     MobilePortalDraftReceipt:
       description: Comprobante de creación de borrador.
       headers:
@@ -1111,6 +1153,44 @@ components:
       oneOf:
         - { $ref: '#/components/schemas/UtcTimestamp' }
         - { type: 'null' }
+    MobilePhysicalStockId:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+    MobileRelocationPrecondition:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+    MobileRelocationConfirmation:
+      type: object
+      additionalProperties: false
+      required: [clientId, originWarehouseId, originLocationId, destinationWarehouseId, destinationLocationId, precondition]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        originWarehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        originLocationId:
+          oneOf:
+            - { $ref: '#/components/schemas/MobilePhysicalStockId' }
+            - { type: 'null' }
+        destinationWarehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        destinationLocationId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        precondition: { $ref: '#/components/schemas/MobileRelocationPrecondition' }
+    MobileRelocationReceipt:
+      type: object
+      required: [key, operation, state, stockId, originWarehouseId, originLocationId, destinationWarehouseId, destinationLocationId, movementRef, correlationId, recordedAt]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        operation: { type: string, const: stock.relocate }
+        state: { type: string, const: completed }
+        stockId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        originWarehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        originLocationId:
+          oneOf:
+            - { $ref: '#/components/schemas/MobilePhysicalStockId' }
+            - { type: 'null' }
+        destinationWarehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        destinationLocationId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        movementRef: { $ref: '#/components/schemas/IdempotencyKey' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobileStockPlacement:
       type: object
       required: [stockId, clientId, origin, destination, capacity, observedAt]
@@ -1143,6 +1223,7 @@ components:
             reason: { type: string }
             message: { type: string }
         observedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        relocationPrecondition: { $ref: '#/components/schemas/MobileRelocationPrecondition' }
     MobileStockPage:
       type: object
       required: [items, page, nextPage, scope]
