@@ -49,6 +49,23 @@ final class MobilePickingPlanning
             ])->values()->all();
     }
 
+    public function receiptScopes(User $actor): array
+    {
+        $tasks = $this->access->withinScopes(OperationalTask::query(), $actor, 'operational_tasks');
+
+        return $tasks->where('operational_tasks.source_type', GuidedPicking::SOURCE)
+            ->whereHas('events', fn (Builder $events) => $events->where('actor_id', $actor->id)
+                ->whereIn('action', ['acquire', 'start', 'start_step', 'confirm_step', 'close']))
+            ->join('clients', 'clients.id', '=', 'operational_tasks.client_id')
+            ->join('warehouses', 'warehouses.id', '=', 'operational_tasks.warehouse_id')
+            ->distinct()->orderBy('clients.id')->orderBy('warehouses.id')->limit(100)
+            ->get(['clients.id as client_id', 'clients.name as client_name', 'warehouses.id as warehouse_id', 'warehouses.name as warehouse_name'])
+            ->map(fn (OperationalTask $task): array => [
+                'clientId' => (string) $task->client_id, 'clientName' => $task->client_name,
+                'warehouseId' => (string) $task->warehouse_id, 'warehouseName' => $task->warehouse_name,
+            ])->all();
+    }
+
     public function page(User $actor, int $clientId, int $warehouseId, int $page, int $limit): array
     {
         abort_unless($this->access->allows($actor, $clientId, $warehouseId), 404);

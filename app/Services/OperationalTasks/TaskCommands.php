@@ -180,7 +180,7 @@ final class TaskCommands
         ];
     }
 
-    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null): array
+    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null, bool $guidedPickingConfirmation = false): array
     {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
@@ -204,7 +204,7 @@ final class TaskCommands
         ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -234,7 +234,7 @@ final class TaskCommands
                 // MySQL must read the receipt committed by any writer that held the task lock.
                 $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
                 if ($event) {
-                    if ($validateConfirmation !== null) {
+                    if ($validateConfirmation !== null || $guidedPickingConfirmation) {
                         $this->requireAssignment($task, $sessionHash, $assignmentId);
                     }
                     if (! $managed && ! ($action === 'close' && $task->status === OperationalTask::CLOSED)) {
@@ -275,7 +275,7 @@ final class TaskCommands
                     abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
-                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations, $guidedPickingConfirmation);
                     if ($isPicking && $action === 'confirm_step' && $step->kind === 'physical') {
                         app(PickingWaves::class)->releaseCart($task);
                     }
@@ -378,7 +378,7 @@ final class TaskCommands
         $task->closed_at = now();
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash, array $observations): array
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash, array $observations, bool $guidedPickingConfirmation): array
     {
         $isPutaway = $task->source_type === StockPutaway::SOURCE;
         if ($isPutaway) {
@@ -402,7 +402,7 @@ final class TaskCommands
             }
             $step->status = OperationalTask::IN_PROGRESS;
         } elseif ($task->source_type === GuidedPicking::SOURCE) {
-            abort_unless($validateConfirmation !== null && $evidenceId === null
+            abort_unless(($validateConfirmation !== null || $guidedPickingConfirmation) && $evidenceId === null
                 && ($step->kind === 'check' || $step->status === OperationalTask::IN_PROGRESS), 409, 'Inicia y confirma el paso desde la PDA.');
             $this->origins->validateStep($origin, $task, $step);
             $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations, $actor);

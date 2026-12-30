@@ -16,6 +16,7 @@ return [
     'blind_capture' => $grouped && env('WMS_MOBILE_LAB_BLIND_CAPTURE', false) === true,
     'picking_planning' => $grouped,
     'picking_detail' => $grouped,
+    'picking_confirm' => $grouped && env('WMS_MOBILE_LAB_PICKING_CONFIRM', false) === true,
     'revision' => 1,
     'minimum_revision' => 1,
 ];

@@ -920,6 +920,96 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/execution:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    get:
+      operationId: readMobilePickingExecution
+      description: Contexto optativo para preparación de una sola línea física reservada por unidades, asignada al operario y con packing habilitado.
+      responses:
+        '200':
+          description: Paso, versión, fase y asignación del operario.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePickingExecution' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/assignment:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    post:
+      operationId: acquireMobilePickingRun
+      description: Reclama la preparación elegible para la familia actual. La clave del recibo identifica la asignación.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileTaskAcquire' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingExecutionReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/assignment/renew:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    post:
+      operationId: renewMobilePickingAssignment
+      description: Renueva la asignación mientras su familia permanece vigente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileTaskRenew' }
+      responses:
+        '200':
+          description: Asignación y tiempo de renovación.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskAssignment' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/actions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    post:
+      operationId: executeMobilePickingAction
+      description: Arranca, emite, confirma completo o cierra para entregar a packing. Requiere versión, ámbito, reserva y familia vigentes. Admite hasta 4096 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePickingAction' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingExecutionReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePickingReceipt
+      description: Recupera el evento WMS del mismo operario con pareja vigente. El recibo sobrevive a la caducidad de la familia y al cierre.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingExecutionReceipt' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/putaway/{task}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1229,6 +1319,11 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobilePickingRunPath:
+      name: run
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
     MobilePutawayTaskPath:
       name: task
       in: path
@@ -1254,6 +1349,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePickingExecutionReceipt:
+      description: Comprobante del evento WMS. El cierre identifica el trabajo de packing creado.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePickingReceipt' }
     MobilePutawayReceipt:
       description: Constancia inmutable del comando WMS. La confirmación enlaza con el movimiento de inventario verificable.
       headers:
@@ -1437,6 +1540,59 @@ components:
           properties:
             remainingUnits: { type: integer, minimum: 0 }
             instructions: { type: [string, 'null'] }
+    MobilePickingExecution:
+      type: object
+      required: [runId, taskId, stepId, version, phase, plannedUnits, assignment]
+      additionalProperties: false
+      properties:
+        runId: { $ref: '#/components/schemas/Identifier' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        stepId: { $ref: '#/components/schemas/Identifier' }
+        version: { type: integer, minimum: 1 }
+        phase:
+          type: string
+          enum: [claim, start, issue, instructed, confirmed, closed, busy, review_required]
+          description: Un paso físico emitido con asignación vencida requiere revisar la preparación antes de volver a actuar.
+        plannedUnits: { type: integer, minimum: 1 }
+        assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }
+    MobilePickingAction:
+      oneOf:
+        - type: object
+          required: [action, assignmentId, version]
+          additionalProperties: false
+          properties:
+            action: { type: string, enum: [start, issue, close] }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+        - type: object
+          required: [action, assignmentId, version, quantityUnits, article, location]
+          additionalProperties: false
+          properties:
+            action: { type: string, const: confirm }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+            quantityUnits: { type: integer, minimum: 1, maximum: 2147483647 }
+            article: { type: string, minLength: 1, maxLength: 191 }
+            location: { type: string, minLength: 1, maxLength: 120 }
+            lot: { type: [string, 'null'], maxLength: 191 }
+    MobilePickingReceipt:
+      type: object
+      required: [operationKey, runId, taskId, action, taskStatus, version, pickedUnits, packingJobId, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        runId: { $ref: '#/components/schemas/Identifier' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        action: { type: string, enum: [acquire, start, issue, confirm, close] }
+        taskStatus: { type: string, enum: [pending, in_progress, paused, incident, closed] }
+        version: { type: integer, minimum: 1 }
+        pickedUnits: { type: [integer, 'null'], minimum: 0 }
+        packingJobId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePickingRunDetail:
       type: object
       required: [id, taskId, orderReference, clientId, warehouseId, status, version, nextStepId, progress, steps, page, nextPage]
@@ -1947,7 +2103,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }

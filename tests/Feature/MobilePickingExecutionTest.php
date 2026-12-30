@@ -1,0 +1,209 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\MobileAwareCors;
+use App\Http\Middleware\MobileLabRequest;
+use App\Models\GuidedPickingRun;
+use App\Models\InventoryMovement;
+use App\Models\OperationalTask;
+use App\Models\Role;
+use App\Models\StockReservation;
+use App\Models\User;
+use App\Services\Mobile\MobileSessionService;
+use App\Services\Stock\GuidedPicking;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use RuntimeException;
+use Tests\Support\GuidedPickingFixture;
+use Tests\Support\MobilePickingLabFixture;
+use Tests\TestCase;
+
+final class MobilePickingExecutionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const API = '/api/mobile/v1/tasks/picking';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['mobile.picking_planning' => true, 'mobile.picking_detail' => true, 'mobile.picking_confirm' => true, 'wms.picking_laboratory' => true]);
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        $this->seed(RoleSeeder::class);
+        foreach (['administracion' => Role::ADMINISTRACION, 'almacen' => Role::ALMACEN, 'almacen2' => Role::ALMACEN] as $name => $role) {
+            User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create([
+                'email' => $name.'@mobile-lab.test', 'active' => true,
+            ]);
+        }
+    }
+
+    public function test_one_full_reserved_step_is_confirmed_once_and_closed_into_packing_with_recoverable_receipts(): void
+    {
+        [$fixture, $run] = $this->fixture();
+        $path = self::API.'/'.$run->id;
+        $first = $this->headers('almacen');
+        $newFamily = $this->headers('almacen');
+        $other = $this->headers('almacen2');
+        $this->getJson($path.'/execution', $other)->assertNotFound();
+        $this->getJson($path.'/execution', $first)->assertOk()->assertJsonPath('phase', 'claim')->assertJsonPath('plannedUnits', 9);
+        $assignment = $this->issue($run, $first);
+        $this->getJson($path.'/execution', $first)->assertOk()->assertJsonPath('phase', 'instructed');
+        $this->postJson($path.'/assignment/renew', ['assignmentId' => $assignment], $newFamily)->assertConflict();
+        $this->postJson($path.'/assignment/renew', ['assignmentId' => $assignment], $first)->assertOk()->assertJsonPath('id', $assignment);
+        $key = (string) Str::uuid();
+        $version = $run->task()->value('version');
+        $observation = $this->observation($run);
+        $reservation = StockReservation::query()->where('merchandise_request_id', $run->merchandise_request_id)->sole();
+        $stock = $reservation->batch->fresh()->getRawOriginal();
+        $ledger = InventoryMovement::query()->count();
+
+        $this->command($run, $first, $assignment, 'confirm', array_replace($observation, ['quantityUnits' => 8]), $key)->assertUnprocessable();
+        $this->command($run, $first, $assignment, 'confirm', array_replace($observation, ['location' => 'INCORRECTA']), $key)->assertUnprocessable();
+        $this->command($run, $newFamily, $assignment, 'confirm', $observation, $key)->assertConflict()->assertJsonPath('code', 'picking_assignment_unavailable');
+        $proof = $this->command($run, $first, $assignment, 'confirm', $observation, $key)
+            ->assertOk()->assertJsonPath('pickedUnits', 9)->assertJsonPath('packingJobId', null)->json();
+        $this->command($run, $first, $assignment, 'confirm', $observation, $key, $version)->assertOk()->assertExactJson($proof);
+        $this->command($run, $first, $assignment, 'confirm', $observation, (string) Str::uuid(), $version)->assertConflict();
+        $this->getJson($path.'/operations/'.$key, $newFamily)->assertOk()->assertExactJson($proof);
+        $this->getJson($path.'/operations/'.$key, $other)->assertNotFound();
+        $this->assertSame(1, $run->task->events()->where('action', 'confirm_step')->count());
+
+        $closeKey = (string) Str::uuid();
+        $close = $this->command($run, $first, $assignment, 'close', key: $closeKey)->assertOk()
+            ->assertJsonPath('taskStatus', 'closed')->json();
+        $job = DB::table('packing_jobs')->where('preparation_key', $run->preparation_uuid)->sole();
+        $this->assertSame((string) $job->id, $close['packingJobId']);
+        $this->assertSame(9, json_decode($job->lines, true, flags: JSON_THROW_ON_ERROR)[0]['quantity']);
+        $this->getJson($path.'/operations/'.$closeKey, $newFamily)->assertOk()->assertExactJson($close);
+        $this->getJson('/api/mobile/v1/me', $newFamily)->assertOk()->assertJsonFragment(['key' => 'picking.execute'])
+            ->assertJsonMissing(['key' => 'picking.read'])->assertJsonMissing(['key' => 'picking.detail']);
+        $this->assertSame(9, $reservation->fresh()->remaining_units);
+        $this->assertSame($stock, $reservation->batch()->firstOrFail()->getRawOriginal());
+        $this->assertDatabaseCount('inventory_movements', $ledger);
+        $this->assertDatabaseCount('goods_dispatches', 0);
+    }
+
+    public function test_an_expired_issued_step_stays_for_review_and_does_not_release_stock(): void
+    {
+        [, $run] = $this->fixture();
+        $first = $this->headers('almacen');
+        $later = $this->headers('almacen');
+        $path = self::API.'/'.$run->id;
+        $assignment = $this->issue($run, $first);
+        $run->task()->update(['assignment_expires_at' => now()->subSecond()]);
+        $this->getJson($path.'/execution', $later)->assertOk()->assertJsonPath('phase', 'review_required');
+        $this->postJson($path.'/assignment', ['version' => $run->task()->value('version')], $later + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict()->assertJsonPath('code', 'picking_review_required');
+        $this->command($run, $later, $assignment, 'confirm', $this->observation($run))->assertConflict();
+        $this->assertSame(OperationalTask::IN_PROGRESS, $run->task->steps()->sole()->status);
+        $this->assertNull($run->lines()->sole()->picked_units);
+        $this->assertSame(9, $run->lines()->sole()->reservation->remaining_units);
+        $this->assertDatabaseCount('packing_jobs', 0);
+    }
+
+    public function test_losing_the_receipt_write_rolls_back_confirmation_and_keeps_that_step_recoverable(): void
+    {
+        [, $run] = $this->fixture();
+        $actor = $this->headers('almacen');
+        $assignment = $this->issue($run, $actor);
+        $key = (string) Str::uuid();
+        $failReceipt = true;
+        DB::listen(static function (QueryExecuted $query) use (&$failReceipt): void {
+            if ($failReceipt && str_starts_with($query->sql, 'insert into "operational_task_events"')) {
+                throw new RuntimeException('fixture: task receipt insert failed');
+            }
+        });
+        $this->command($run, $actor, $assignment, 'confirm', $this->observation($run), $key)->assertInternalServerError();
+        $this->assertNull($run->lines()->sole()->picked_units);
+        $this->assertSame(OperationalTask::IN_PROGRESS, $run->task->steps()->sole()->status);
+        $this->assertSame(0, $run->task->events()->where('action', 'confirm_step')->count());
+        $failReceipt = false;
+        $this->command($run, $actor, $assignment, 'confirm', $this->observation($run), $key)->assertOk();
+        $this->assertSame(1, $run->task->events()->where('action', 'confirm_step')->count());
+    }
+
+    public function test_flags_packing_profile_reservation_and_single_line_are_all_required(): void
+    {
+        [$fixture, $run] = $this->fixture();
+        $header = $this->headers('almacen');
+        $path = self::API.'/'.$run->id;
+        config(['mobile.picking_confirm' => false]);
+        $this->getJson($path.'/execution', $header)->assertNotFound();
+        $this->getJson('/api/mobile/v1/me', $header)->assertOk()->assertJsonMissing(['key' => 'picking.execute']);
+        config(['mobile.picking_confirm' => true]);
+        DB::table('packing_profiles')->where('client_id', $fixture['pickingClientId'])->update(['enabled' => false]);
+        $this->getJson($path.'/execution', $header)->assertNotFound();
+        DB::table('packing_profiles')->where('client_id', $fixture['pickingClientId'])->update(['enabled' => true]);
+        $run->lines()->sole()->reservation->update(['expires_at' => now()->subSecond()]);
+        $this->postJson($path.'/assignment', ['version' => $run->task()->value('version')], $header + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict()->assertJsonPath('code', 'picking_reservation_unavailable');
+
+        $multi = GuidedPickingFixture::make();
+        $multiRun = app(GuidedPicking::class)->create(
+            $multi['admin'], $multi['order']->id, $multi['warehouse']->id, $multi['operator']->id, (string) Str::uuid(),
+        );
+        DB::table('packing_profiles')->insert(['client_id' => $multi['client']->id, 'warehouse_id' => $multi['warehouse']->id, 'enabled' => true]);
+        $this->getJson(self::API.'/'.$multiRun->id.'/execution', $this->userHeaders($multi['operator']))->assertNotFound();
+        $this->assertDatabaseCount('packing_jobs', 0);
+    }
+
+    private function fixture(): array
+    {
+        $manifest = (new MobilePickingLabFixture('RL30DEC32F7'))->seed();
+        DB::table('packing_profiles')->insert([
+            'client_id' => $manifest['pickingClientId'], 'warehouse_id' => $manifest['pickingWarehouseId'], 'enabled' => true,
+        ]);
+
+        return [$manifest, GuidedPickingRun::query()->findOrFail($manifest['pickingId'])];
+    }
+
+    private function issue(GuidedPickingRun $run, array $headers): string
+    {
+        $key = (string) Str::uuid();
+        $this->postJson(self::API.'/'.$run->id.'/assignment', ['version' => $run->task()->value('version')], $headers + ['Idempotency-Key' => $key])
+            ->assertOk();
+        $this->command($run, $headers, $key, 'start')->assertOk();
+        $this->command($run, $headers, $key, 'issue')->assertOk();
+
+        return $key;
+    }
+
+    private function command(GuidedPickingRun $run, array $headers, string $assignment, string $action, array $fields = [], ?string $key = null, ?int $version = null): TestResponse
+    {
+        return $this->postJson(self::API.'/'.$run->id.'/actions', [
+            'assignmentId' => $assignment, 'action' => $action, 'version' => $version ?? $run->task()->value('version'),
+        ] + $fields, $headers + ['Idempotency-Key' => $key ?? (string) Str::uuid()]);
+    }
+
+    private function observation(GuidedPickingRun $run): array
+    {
+        $line = $run->lines()->sole();
+
+        return [
+            'quantityUnits' => $line->planned_units, 'article' => $line->plan['sku'],
+            'location' => $line->plan['location'], 'lot' => $line->plan['lot'],
+        ];
+    }
+
+    private function headers(string $name): array
+    {
+        return $this->userHeaders(User::query()->where('email', $name.'@mobile-lab.test')->sole());
+    }
+
+    private function userHeaders(User $actor): array
+    {
+        $session = app(MobileSessionService::class)->signIn(
+            Request::create('https://localhost:18191'), $actor->email, 'password',
+            ['id' => (string) Str::uuid(), 'platform' => 'web'],
+        );
+
+        return ['X-Mobile-Revision' => '1', 'Authorization' => 'Bearer '.$session['accessToken']];
+    }
+}

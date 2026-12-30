@@ -76,10 +76,18 @@ final class MobileAccess
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
             }
-            if ($this->picking->enabled() && ($pairs = $this->picking->scopes($user)) !== []) {
-                $capabilities[] = ['key' => 'picking.read', 'scopes' => $pairs] + $scope;
+            $pickingPairs = $this->picking->enabled() ? $this->picking->scopes($user) : [];
+            if ($pickingPairs !== []) {
+                $capabilities[] = ['key' => 'picking.read', 'scopes' => $pickingPairs] + $scope;
                 if ($this->picking->detailEnabled()) {
-                    $capabilities[] = ['key' => 'picking.detail', 'scopes' => $pairs] + $scope;
+                    $capabilities[] = ['key' => 'picking.detail', 'scopes' => $pickingPairs] + $scope;
+                }
+            }
+            if (config('mobile.picking_confirm') === true && $user->hasRole(Role::ALMACEN) && $this->picking->detailEnabled()) {
+                $executionScopes = collect([...$this->picking->receiptScopes($user), ...$pickingPairs])
+                    ->unique(fn (array $pair): string => $pair['clientId'].':'.$pair['warehouseId'])->take(100)->values()->all();
+                if ($executionScopes !== []) {
+                    $capabilities[] = ['key' => 'picking.execute', 'scopes' => $executionScopes] + $scope;
                 }
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
