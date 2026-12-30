@@ -68,6 +68,8 @@ param(
 
     [switch]$InboundAlertPreferences,
 
+    [switch]$PortalReturnRequest,
+
     [switch]$PortalReturns,
 
     [switch]$PortalReturnsPilot,
@@ -81,8 +83,13 @@ $groupTree = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Provi
 $groupBaseline = '21264e7da0dcd149e3afb2d9623d67fba8480d25'
 $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Substring(0, 8)
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
-$runPortalReturns = $PortalReturns -or $PortalReturnsPilot
-if ($PortalReturns -and $PortalReturnsPilot) { throw 'Elige el modo general o piloto de devoluciones.' }
+$runPortalReturns = $PortalReturnRequest -or $PortalReturns -or $PortalReturnsPilot
+if (($PortalReturns -and $PortalReturnsPilot) -or ($PortalReturnRequest -and ($PortalReturns -or $PortalReturnsPilot))) {
+    throw 'Elige un único modo de devoluciones.'
+}
+if ($PortalReturnRequest -and (!$GroupCohort -or !$ConsumerScript)) {
+    throw 'La solicitud de devolución requiere una cohorte sintética nueva y su guion de consumidor.'
+}
 if ($runPortalReturns -and ($AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences)) {
     throw 'La auditoría de devoluciones requiere su propia ventana sin otros ejercicios.'
 }
@@ -194,6 +201,7 @@ if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titul
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
 if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
 if ($InboundAlertPreferences) { Write-Output 'Opt-in adicional: consentimiento de avisos de recepción LAB por sesión.' }
+if ($PortalReturnRequest) { Write-Output 'Devoluciones: solicitud recuperable de una unidad, comprobante, auditoría de existencias y retirada.' }
 if ($PortalReturns) { Write-Output 'Devoluciones: consulta en autoservicio general sintético.' }
 if ($PortalReturnsPilot) { Write-Output 'Devoluciones: verificación del cierre en piloto sintético.' }
 if ($LocationCapacity) {
@@ -266,7 +274,7 @@ try {
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
     $script:mobileGroupedDraftSubmit = $DraftSubmit.IsPresent
     $script:mobileGroupedPortalIncidentCases = $PortalIncidentCases.IsPresent
-    $script:mobileGroupedPortalReturnsMode = if ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
+    $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
     function Get-WmsEnvironment {
@@ -285,6 +293,7 @@ try {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
             }
+            $environment.WMS_MOBILE_LAB_PORTAL_RETURN_REQUESTS = if ($script:mobileGroupedPortalReturnsMode -eq 'request') { 'true' } else { 'false' }
             if ($script:mobileGroupedPortalReturnsMode) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = if ($script:mobileGroupedPortalReturnsMode -eq 'pilot') { 'true' } else { 'false' }
@@ -769,7 +778,21 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-experience-recognition-smoke.mjs')
             ) $scenarioEnvironment)
         }
-        if ($runPortalReturns) {
+        if ($PortalReturnRequest) {
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_OWNER_LOGIN = $returnsFixture.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_DELEGATE_LOGIN = $returnsFixture.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_OTHER_LOGIN = $returnsFixture.otherLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_CLIENT_ID = $returnsFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_SHIPMENT_ID = $returnsFixture.shipmentId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_SHIPMENT_REFERENCE = $returnsFixture.shipmentReference
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_ARTICLE = $returnsFixture.article
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_LOT = $returnsFixture.lot
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_REQUEST_AVAILABLE_UNITS = [string]$returnsFixture.availableUnits
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-portal-return-request-smoke.mjs')
+            ) $scenarioEnvironment)
+        } elseif ($runPortalReturns) {
             $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_MODE = $script:mobileGroupedPortalReturnsMode
             $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OWNER_LOGIN = $returnsFixture.ownerLogin
             $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_DELEGATE_LOGIN = $returnsFixture.delegateLogin
@@ -874,6 +897,9 @@ try {
         if ($portalReturnsSeeded) {
             try {
                 try {
+                    if ($PortalReturnRequest) {
+                        $returnsEnvironment.WMS_MOBILE_GROUP_PORTAL_RETURN_REQUEST_APPLIED = if ($groupConsumerStarted) { 'true' } else { 'false' }
+                    }
                     Write-LabTestResult (Invoke-CapturedLabProcess $php @($returnsFixtureScript, 'audit') $returnsEnvironment)
                 } finally {
                     Write-LabTestResult (Invoke-CapturedLabProcess $php @($returnsFixtureScript, 'close') $returnsEnvironment)
