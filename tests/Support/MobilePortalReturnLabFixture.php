@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Returns\ClientReturns;
+use App\Support\WmsLineType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -28,9 +29,9 @@ final class MobilePortalReturnLabFixture
 
     private readonly string $prefix;
 
-    public function __construct(private readonly string $cohort, private readonly bool $pilot)
+    public function __construct(private readonly string $cohort, private readonly bool $pilot, private readonly bool $request = false)
     {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request)) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.'-RET';
@@ -67,6 +68,22 @@ final class MobilePortalReturnLabFixture
                 ]);
             }
 
+            $manifest = [
+                'ownerLogin' => $logins['owner'], 'delegateLogin' => $logins['delegate'],
+                'controlLogin' => $logins['control'], 'otherLogin' => $logins['other'],
+                'clientId' => (string) $clients['own']->id, 'otherClientId' => (string) $clients['other']->id,
+            ];
+            if ($this->request) {
+                [$dispatch, $movement] = $this->createExpedition($clients['own'], $staff);
+                $snapshot = $this->snapshot($clients['own'], $clients['other']);
+                $this->checkRequest($clients['own'], $snapshot, false);
+
+                return $manifest + [
+                    'shipmentId' => 'expedicion-'.$dispatch->id, 'shipmentReference' => $dispatch->dispatchNumber(),
+                    'article' => $movement->sku, 'lot' => $movement->lot, 'availableUnits' => 8, 'sha256' => $snapshot['sha256'],
+                ];
+            }
+
             $references = $this->createReturns($clients['own'], $actors['owner'], $staff, 7);
             [$otherReference] = $this->createReturns($clients['other'], $actors['other'], $staff, 1);
             $detail = ReturnCase::query()->where('client_id', $clients['own']->id)->where('external_reference', end($references))->sole();
@@ -81,25 +98,31 @@ final class MobilePortalReturnLabFixture
                 throw new RuntimeException('La cohorte de devoluciones no corresponde a las dos expediciones sintéticas acreditadas.');
             }
 
-            return [
-                'ownerLogin' => $logins['owner'], 'delegateLogin' => $logins['delegate'],
-                'controlLogin' => $logins['control'], 'otherLogin' => $logins['other'],
-                'clientId' => (string) $clients['own']->id, 'otherClientId' => (string) $clients['other']->id,
+            return $manifest + [
                 'references' => array_reverse($references), 'otherReference' => $otherReference,
                 'detailId' => $detail->public_id, 'sha256' => $snapshot['sha256'],
             ];
         }, 3);
     }
 
-    public function audit(string $expected): array
+    public function audit(string $expected, bool $submitted = false): array
     {
         $clients = Client::query()->whereIn('code', $this->codes())->where('active', true)->get()->keyBy('code');
-        $snapshot = $this->snapshot($clients->get($this->codes()['own']), $clients->get($this->codes()['other']));
+        $own = $clients->get($this->codes()['own']);
+        $snapshot = $this->snapshot($own, $clients->get($this->codes()['other']));
         if (preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1 || ! hash_equals($expected, $snapshot['sha256'])) {
             throw new RuntimeException('La consulta modificó las devoluciones, la trazabilidad, las expediciones o los avisos de la cohorte.');
         }
 
-        return ['returns' => $snapshot['returns'], 'lines' => $snapshot['lines'], 'newStockWrites' => 0, 'newCaseWrites' => 0, 'newNotices' => 0, 'sha256' => $expected];
+        if ($this->request) {
+            $this->checkRequest($own, $snapshot, $submitted);
+        }
+
+        return [
+            'returns' => $snapshot['returns'], 'lines' => $snapshot['lines'],
+            'newStockWrites' => 0, 'newCaseWrites' => $this->request ? $snapshot['returns'] : 0,
+            'newNotices' => 0, 'sha256' => $expected,
+        ];
     }
 
     public function close(): array
@@ -119,7 +142,8 @@ final class MobilePortalReturnLabFixture
         }, 3);
     }
 
-    private function createReturns(Client $client, User $owner, User $staff, int $count): array
+    /** @return array{GoodsDispatch, InventoryMovement} */
+    private function createExpedition(Client $client, User $staff): array
     {
         $warehouse = Warehouse::factory()->for($client)->create(['code' => $client->code, 'name' => 'Nave sintética '.$client->code]);
         $location = Location::factory()->for($warehouse)->create(['code' => 'DEV-01', 'active' => true]);
@@ -135,13 +159,25 @@ final class MobilePortalReturnLabFixture
             'created_by' => $staff->id, 'dispatch_number' => 'SAL-'.$client->code, 'status' => GoodsDispatch::STATUS_SENT,
             'stock_applied_at' => now(), 'sent_at' => now(),
         ]);
+        $line = $this->request ? $dispatch->lines()->create([
+            'item_id' => $item->id, 'stock_pallet_id' => $stock->id, 'line_type' => WmsLineType::UNIT,
+            'sku' => $item->sku, 'description' => $item->description, 'lot' => $stock->lot,
+            'pallets' => 0, 'requested_units' => 8, 'loaded_partial_units' => 8,
+        ]) : null;
         $ledger = app(InventoryMovementService::class);
         $after = $ledger->snapshot($stock);
         $movement = $ledger->record(
             before: array_replace($after, ['units' => 8]), after: $after, movementType: InventoryMovement::DISPATCH,
             idempotencyKey: (string) Str::uuid(), correlationId: (string) Str::uuid(), source: $dispatch, user: $staff,
-            sourceLabel: 'mobile_lab',
+            sourceLine: $line, sourceLabel: 'mobile_lab',
         );
+
+        return [$dispatch, $movement];
+    }
+
+    private function createReturns(Client $client, User $owner, User $staff, int $count): array
+    {
+        [$dispatch, $movement] = $this->createExpedition($client, $staff);
         $returns = app(ClientReturns::class);
         $references = [];
         for ($position = 1; $position <= $count; $position++) {
@@ -154,6 +190,39 @@ final class MobilePortalReturnLabFixture
         }
 
         return $references;
+    }
+
+    private function checkRequest(Client $own, array $snapshot, bool $submitted): void
+    {
+        $expected = $submitted ? 1 : 0;
+        if ($snapshot['returns'] !== $expected || $snapshot['lines'] !== $expected || $snapshot['events'] !== $expected
+            || $snapshot['stock'] !== 1 || $snapshot['stockMovements'] !== 1 || $snapshot['dispatches'] !== 1 || $snapshot['dispatchLines'] !== 1
+            || $snapshot['receipts'] !== 0 || $snapshot['reservations'] !== 0 || $snapshot['notices'] !== 0 || $snapshot['deliveries'] !== 0) {
+            throw new RuntimeException('La solicitud sintética no dejó la huella exacta esperada.');
+        }
+
+        $owner = User::query()->where('client_id', $own->id)->where('email', $this->logins()['owner'])->sole();
+        $dispatch = GoodsDispatch::query()->where('client_id', $own->id)->sole();
+        $returns = app(ClientReturns::class);
+        $lines = $returns->requestOptions($owner, $dispatch->id)['lines'];
+        if (count($lines) !== 1 || $lines[0]['shipped_units'] !== 8 || $lines[0]['requestable_units'] !== 8 - $expected) {
+            throw new RuntimeException('La partida sintética debe reservar exactamente una unidad tras el alta.');
+        }
+        if (! $submitted) {
+            return;
+        }
+
+        $case = ReturnCase::query()->where('client_id', $own->id)->where('created_by', $owner->id)
+            ->where('goods_dispatch_id', $dispatch->id)->where('kind', 'announced')->where('state', 'requested')->sole();
+        $line = $case->lines()->sole();
+        $event = $case->events()->where('user_id', $owner->id)->where('action', 'requested')->where('visibility', 'client')->sole();
+        $receipt = $returns->requestReceipt($owner, $case->portal_request_key);
+        if ((int) $line->inventory_movement_id !== $lines[0]['movement_id'] || (int) $line->expected_units !== 1
+            || (int) $case->warehouse_id !== $lines[0]['warehouse_id'] || $line->goods_receipt_id !== null || $line->received_units !== null
+            || $event->operation_key !== $case->portal_request_key || ! hash_equals($case->creation_hash, $event->fingerprint)
+            || $receipt['public_id'] !== $case->public_id) {
+            throw new RuntimeException('El comprobante y el expediente de devolución deben acreditar la misma partida y solicitud.');
+        }
     }
 
     private function snapshot(Client $own, Client $other): array
@@ -175,6 +244,8 @@ final class MobilePortalReturnLabFixture
         $scoped = fn (string $table) => DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
         $returns = $scoped('return_cases');
         $caseIds = $returns->pluck('id');
+        $dispatches = $scoped('goods_dispatches');
+        $dispatchLines = DB::table('goods_dispatch_lines')->whereIn('goods_dispatch_id', $dispatches->pluck('id'))->orderBy('id')->get();
         $recipients = [...$logins, ...array_map(fn (int $id): string => 'user:'.$id, $actorIds)];
         $rows = [
             'returns' => $returns,
@@ -182,7 +253,9 @@ final class MobilePortalReturnLabFixture
             'events' => DB::table('return_events')->whereIn('return_case_id', $caseIds)->orderBy('id')->get(),
             'stock' => $scoped('stock_pallets'),
             'stockMovements' => $scoped('inventory_movements'),
-            'dispatches' => $scoped('goods_dispatches'),
+            'dispatches' => $dispatches,
+            'dispatchLines' => $dispatchLines,
+            'dispatchAllocations' => DB::table('goods_dispatch_line_allocations')->whereIn('goods_dispatch_line_id', $dispatchLines->pluck('id'))->orderBy('id')->get(),
             'receipts' => $scoped('goods_receipts'),
             'reservations' => $scoped('stock_reservations'),
             'supportCases' => $scoped('portal_cases'),
@@ -197,7 +270,9 @@ final class MobilePortalReturnLabFixture
             'jobs' => DB::table('jobs')->orderBy('id')->get(),
         ];
 
-        return array_map(fn ($items): int => $items->count(), $rows) + ['sha256' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR))];
+        $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
+
+        return array_map(fn ($items): int => $items->count(), $rows) + ['sha256' => hash('sha256', json_encode($stable, JSON_THROW_ON_ERROR))];
     }
 
     private function logins(): array

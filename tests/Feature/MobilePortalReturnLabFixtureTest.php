@@ -26,16 +26,7 @@ final class MobilePortalReturnLabFixtureTest extends TestCase
     #[DataProvider('selfServiceModes')]
     public function test_fixture_prepares_canonical_returns_and_audits_the_window(bool $pilot): void
     {
-        $this->seed(RoleSeeder::class);
-        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
-        config(['wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => $pilot]);
-        Queue::fake();
-        $aurora = Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]);
-        User::factory()->withRole(Role::query()->where('slug', Role::CLIENTE)->sole())->create([
-            'client_id' => $aurora->id, 'email' => 'aurora@mobile-lab.test', 'active' => true, 'portal_permissions' => null,
-        ]);
-        User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())
-            ->create(['email' => 'administracion@mobile-lab.test', 'active' => true]);
+        $aurora = $this->prepareAccounts($pilot);
         $fixture = new MobilePortalReturnLabFixture('RL4700000002', $pilot);
         $manifest = $fixture->seed();
         $owner = $this->headers($manifest['ownerLogin']);
@@ -80,6 +71,72 @@ final class MobilePortalReturnLabFixtureTest extends TestCase
         $this->assertDatabaseCount('goods_receipts', 0);
         $this->assertDatabaseCount('return_cases', 8);
         $this->getJson($route, $owner)->assertUnauthorized();
+    }
+
+    public function test_request_fixture_audits_exactly_one_unit_and_retires_access(): void
+    {
+        $aurora = $this->prepareAccounts(false);
+        config(['mobile.variant' => 'grouped', 'mobile.portal_return_requests' => true]);
+        $fixture = new MobilePortalReturnLabFixture('RL4700000003', false, request: true);
+        $manifest = $fixture->seed();
+        $hash = $manifest['sha256'];
+        $this->assertSame(0, $fixture->audit($hash)['newCaseWrites']);
+        $owner = $this->headers($manifest['ownerLogin']);
+        $delegate = $this->headers($manifest['delegateLogin']);
+        $other = $this->headers($manifest['otherLogin']);
+        $shipment = '/api/mobile/v1/shipments/'.$manifest['shipmentId'];
+        $options = $shipment.'/return-options';
+
+        $this->getJson($shipment, $owner)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('shipment.reference', $manifest['shipmentReference'])->assertJsonPath('items.0.loadedUnits', 8);
+        $line = $this->getJson($options, $owner)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.requestableUnits', $manifest['availableUnits'])->assertJsonPath('items.0.article', $manifest['article'])
+            ->assertJsonPath('items.0.lot', $manifest['lot'])->json('items.0.id');
+        $this->getJson($options, $delegate)->assertForbidden();
+        $this->getJson($options, $other)->assertNotFound();
+        $key = (string) Str::uuid();
+        $receiptPath = '/api/mobile/v1/portal/return-requests/operations/'.$key;
+        $receipt = $this->postJson($shipment.'/return-requests', [
+            'lines' => [['id' => $line, 'quantity' => 1]], 'reason' => 'Alta sintética de una unidad',
+        ], $owner + ['Idempotency-Key' => $key])->assertCreated()->json();
+        $resume = $this->headers($manifest['ownerLogin']);
+        $this->getJson($receiptPath, $resume)->assertOk()->assertExactJson($receipt);
+        $this->getJson($receiptPath, $delegate)->assertForbidden();
+        $this->getJson($receiptPath, $other)->assertNotFound();
+        $this->assertSame([
+            'returns' => 1, 'lines' => 1, 'newStockWrites' => 0, 'newCaseWrites' => 1, 'newNotices' => 0, 'sha256' => $hash,
+        ], $fixture->audit($hash, submitted: true));
+        DB::table('goods_dispatch_lines')->where('goods_dispatch_id', substr($manifest['shipmentId'], strlen('expedicion-')))
+            ->update(['loaded_partial_units' => 9]);
+        try {
+            $fixture->audit($hash, submitted: true);
+            $this->fail('El auditor debe rechazar cambios de una línea expedida.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('modificó las devoluciones', $exception->getMessage());
+        }
+
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'revokedSessions' => 4], $fixture->close());
+        $this->getJson($receiptPath, $resume)->assertUnauthorized();
+        $this->assertTrue($aurora->fresh()->active);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('return_cases', 1);
+    }
+
+    private function prepareAccounts(bool $pilot): Client
+    {
+        $this->seed(RoleSeeder::class);
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        config(['wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => $pilot]);
+        Queue::fake();
+        $aurora = Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]);
+        User::factory()->withRole(Role::query()->where('slug', Role::CLIENTE)->sole())->create([
+            'client_id' => $aurora->id, 'email' => 'aurora@mobile-lab.test', 'active' => true, 'portal_permissions' => null,
+        ]);
+        User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())
+            ->create(['email' => 'administracion@mobile-lab.test', 'active' => true]);
+
+        return $aurora;
     }
 
     public static function selfServiceModes(): array
