@@ -9,17 +9,21 @@
         'receipt_number' => $proposal['delivery_note_number'] ?? null,
         'document_date' => $documentDate,
     ]);
+    if (isset($headerSuggestion['supplier_id'])) {
+        $headerSuggestion['supplier_name'] = $proposal['matched_supplier_name'] ?? $proposal['supplier_name'] ?? null;
+    }
     $supplierNames = array_unique(array_filter([$proposal['supplier_name'] ?? null, $proposal['supplier_legal_name'] ?? null]));
     $measures = ['units' => 'unidades', 'boxes' => 'cajas', 'packages' => 'bultos', 'pallets' => 'palés'];
     $formatNumber = fn ($quantity) => number_format((float) $quantity, floor((float) $quantity) == $quantity ? 0 : 2, ',', '.');
-    $ready = in_array($receipt->ai_status, [\App\Models\GoodsReceipt::AI_STATUS_COMPLETED, \App\Models\GoodsReceipt::AI_STATUS_REVIEWED], true);
+    $fromDetail = $fromDetail ?? false;
+    $ready = $fromDetail || in_array($receipt->ai_status, [\App\Models\GoodsReceipt::AI_STATUS_COMPLETED, \App\Models\GoodsReceipt::AI_STATUS_REVIEWED], true);
 @endphp
 
 @if ($receipt->ai_status === \App\Models\GoodsReceipt::AI_STATUS_FAILED)
     <p class="form-error" role="status">{{ $receipt->ai_error ?: 'La interpretación no se pudo completar. Puedes reintentar o continuar manualmente.' }}</p>
 @elseif ($ready && $proposal !== [])
     <section class="goods-receipt-ai-card" aria-labelledby="receipt-ai-summary-title">
-        <h3 id="receipt-ai-summary-title">Propuesta del albarán</h3>
+        <h3 id="receipt-ai-summary-title">{{ $fromDetail ? 'Propuesta IA del albaran' : 'Propuesta del albarán' }}</h3>
 
         @if (isset($summary['references']))
             <p>
@@ -104,7 +108,14 @@
             </details>
         @endforeach
 
-        @if ($headerSuggestion !== [] || $proposalLines !== [])
+        @if ($fromDetail && ($isEditable ?? false) && ! $receipt->isConfirmed())
+            <div class="action-buttons">
+                <a class="button-primary compact-button" href="{{ route('goods-receipts.edit', [$receipt, 'step' => 2]) }}">Aplicar lineas en el editor</a>
+                @if ($supplierNames !== [] && empty($proposal['matched_supplier_id']) && ($canCreateSuppliers ?? false))
+                    <a class="button-secondary compact-button" href="{{ route('suppliers.create') }}">Crear proveedor</a>
+                @endif
+            </div>
+        @elseif (! $fromDetail && ($headerSuggestion !== [] || $proposalLines !== []))
             <div class="action-buttons">
                 @if ($headerSuggestion !== [])
                     <button type="button" class="button-secondary compact-button" data-use-ai-header

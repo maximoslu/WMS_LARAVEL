@@ -23,10 +23,17 @@ class GoodsReceiptAiExtractionService
         $result = $this->extractor->extractFromDocument($receipt);
         $payload = $result->toArray();
         $warnings = $payload['warnings'];
-        $supplierId = $this->matchSupplierId($receipt, $payload);
+        $supplier = $this->matchSupplier($receipt, $payload);
+        $supplierId = $supplier?->id;
 
         if (($payload['supplier_name'] || $payload['supplier_legal_name'] || $payload['supplier_tax_id']) && $supplierId === null) {
             $warnings[] = 'El proveedor detectado no coincide automaticamente con un proveedor activo del cliente. Revisa la cabecera antes de aplicar.';
+        } elseif ($supplier !== null && $this->normalizeTaxId($payload['supplier_tax_id']) === '' && ! in_array(
+            $this->normalizeSupplierName($supplier->name),
+            $this->documentSupplierNames($payload),
+            true,
+        )) {
+            $warnings[] = 'La coincidencia del proveedor es parcial. Comprueba el nombre antes de aceptarlo.';
         }
         if ($payload['confidence'] !== null && $payload['confidence'] < 0.6) {
             $warnings[] = 'La confianza general es baja. Comprueba los campos con el albarán.';
@@ -57,6 +64,7 @@ class GoodsReceiptAiExtractionService
 
         return $result->withReview([
             'matched_supplier_id' => $supplierId,
+            'matched_supplier_name' => $supplier?->name,
             'possible_duplicate' => $possibleDuplicate,
             'header_conflicts' => $conflicts,
             'summary' => [
@@ -100,12 +108,9 @@ class GoodsReceiptAiExtractionService
         });
     }
 
-    private function matchSupplierId(GoodsReceipt $receipt, array $payload): ?int
+    private function matchSupplier(GoodsReceipt $receipt, array $payload): ?Supplier
     {
-        $names = array_filter([
-            $this->normalizeSupplierName($payload['supplier_name']),
-            $this->normalizeSupplierName($payload['supplier_legal_name']),
-        ]);
+        $names = $this->documentSupplierNames($payload);
         $taxId = $this->normalizeTaxId($payload['supplier_tax_id']);
         if ($names === [] && $taxId === '') {
             return null;
@@ -118,13 +123,35 @@ class GoodsReceiptAiExtractionService
 
         $byTax = $taxId === '' ? collect() : $suppliers->filter(fn (Supplier $supplier): bool => $this->normalizeTaxId($supplier->tax_id) === $taxId);
         if ($byTax->isNotEmpty()) {
-            return $byTax->count() === 1 ? $byTax->first()->id : null;
+            return $byTax->count() === 1 ? $byTax->first() : null;
         }
 
         $byName = $suppliers->filter(fn (Supplier $supplier): bool => in_array($this->normalizeSupplierName($supplier->name), $names, true)
             && ($taxId === '' || $this->normalizeTaxId($supplier->tax_id) === ''));
 
-        return $byName->count() === 1 ? $byName->first()->id : null;
+        if ($byName->isNotEmpty() || $taxId !== '') {
+            return $byName->count() === 1 ? $byName->first() : null;
+        }
+
+        $byAlias = $suppliers->filter(function (Supplier $supplier) use ($names): bool {
+            $catalogName = $this->normalizeSupplierName($supplier->name);
+            if (strlen($catalogName) < 4) {
+                return false;
+            }
+
+            return collect($names)->contains(fn (string $detected): bool => strlen($detected) >= 4
+                && (str_contains(' '.$catalogName.' ', ' '.$detected.' ') || str_contains(' '.$detected.' ', ' '.$catalogName.' ')));
+        });
+
+        return $byAlias->count() === 1 ? $byAlias->first() : null;
+    }
+
+    private function documentSupplierNames(array $payload): array
+    {
+        return array_filter([
+            $this->normalizeSupplierName($payload['supplier_name']),
+            $this->normalizeSupplierName($payload['supplier_legal_name']),
+        ]);
     }
 
     private function possibleDuplicate(GoodsReceipt $receipt, ?string $number, ?int $supplierId): bool
