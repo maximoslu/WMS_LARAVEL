@@ -147,3 +147,11 @@ La escritura de `DispatchManifestWorkflow::scan()` exige el dispositivo acredita
 La ventana `-AgendaBlind -DispatchLoadingRead` añade una cohorte nueva de carga. El fixture asocia dos salidas al vehículo A por DispatchManifestWorkflow. Una matrícula de 10 unidades queda leída mediante la PDA sintética habilitada, y un bulto de cinco unidades queda pendiente. El vehículo B conserva otra nave y otro operario autorizado. El smoke HTTP coteja ambos estados y la denegación de una unidad del otro vehículo. El callback Firefox recibe el prefijo `MAXIMO_LAB_DISPATCH_LOADING_` con `E2E`, `CLIENT_ID`, `WAREHOUSE_ID`, `VEHICLE`, `OTHER_VEHICLE`, `REFERENCE`, `PENDING_CODE`, `VERIFIED_CODE` y `OTHER_CODE`, y `MAXIMO_LAB_FIXTURE_FILE`.
 
 El auditor compara las asignaciones, los bultos, la prueba PDA, el inventario, las salidas y la auditoría con la partida inicial. Exige una lectura previa conservada, un bulto pendiente, cero movimientos y cero expediciones. El cierre revoca el terminal sintético por PdaIdentity y retira los cuatro ámbitos temporales.
+
+## Faltante positivo en preparación
+
+El opt-in `picking.shortage` usa el paso unitario emitido, la pareja y la asignación vigente para registrar la cantidad parcial con su motivo y abrir el faltante en WMS. La preparación queda en revisión. El comprobante se puede recuperar desde una nueva sesión con autorización vigente.
+
+La variante `-AgendaBlind -PickingShortage -ConsumerScript` exige una cohorte nueva y crea `MOB-<cohorte>-PICK-SHORT` con nueve unidades reservadas. El consumidor `almacen` prepara seis y declara `Solo seis unidades encontradas`. Hereda las credenciales de archivo y la CA del recinto. Las variables `MAXIMO_LAB_PICKING_SHORTAGE_*` identifican la preparación, referencia, pareja, SKU, ubicación, lote, cantidades y motivo. El smoke verifica contexto, reserva y permisos antes del callback. La preparación completa de `-PickingExecute` conserva su fixture separado.
+
+El auditor coteja pedido, líneas, stock, reserva y eventos. Exige un comprobante y un `PICK-SHORT` para tres unidades, con trazabilidad de actor y ubicación y cero trabajos de packing o expediciones. El cierre archiva la cohorte y retira sus ámbitos con la preparación y la reserva preservadas.

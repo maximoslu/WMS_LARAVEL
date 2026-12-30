@@ -44,6 +44,8 @@ param(
 
     [switch]$PickingExecuteConsumer,
 
+    [switch]$PickingShortage,
+
     [switch]$DraftSubmit,
 
     [switch]$DraftSubmitConsumer,
@@ -114,6 +116,9 @@ if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensay
 if ($PickingExecuteConsumer -and (!$PickingExecute -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de picking requiere PickingExecute y ConsumerScript.'
 }
+if ($PickingShortage -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'El faltante de picking requiere AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
@@ -125,6 +130,7 @@ if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
 if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
+if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
@@ -188,6 +194,7 @@ try {
     $script:mobileGroupedEnabled = $false
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
     $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
+    $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -222,7 +229,9 @@ try {
             if ($script:mobileGroupedCapture) {
                 $environment.WMS_MOBILE_LAB_BLIND_CAPTURE = 'true'
             }
-            if ($script:mobileGroupedPickingExecute) {
+            $environment.WMS_MOBILE_GROUP_PICKING_EXECUTE = if ($script:mobileGroupedPickingExecute) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPickingExecute -or $script:mobileGroupedPickingShortage) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
                 $environment.WMS_MOBILE_LAB_PICKING_CONFIRM = 'true'
                 $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '30'
@@ -279,6 +288,12 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($PickingShortage) {
+                if ($fixture.pickingShortage.pickingShortageAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
+                    throw 'Falta la huella de partida del faltante de picking.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_SNAPSHOT = $fixture.pickingShortage.pickingShortageAuditSha256
+            }
             if ($PackingRead) {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_SNAPSHOT = $fixture.packingAuditSha256
@@ -457,6 +472,23 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_LOT = $execution.pickingLot
             $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_UNITS = [string]$execution.pickingUnits
         }
+        if ($PickingShortage) {
+            $shortage = $fixture.pickingShortage
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_RUN_ID = $shortage.pickingId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REFERENCE = $shortage.pickingOrderReference
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_SKU = $shortage.pickingSku
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_LOCATION = $shortage.pickingLocation
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_LOT = $shortage.pickingLot
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_PLANNED_UNITS = [string]$shortage.pickingUnits
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_PICKED_UNITS = [string]$shortage.pickingPickedUnits
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REASON = $shortage.pickingShortageReason
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_CLIENT_ID = $shortage.pickingClientId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_WAREHOUSE_ID = $shortage.pickingWarehouseId
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-picking-shortage-http.mjs')
+            ) $scenarioEnvironment)
+        }
         if ($PutawayConfirm) {
             $putawayHttp = @{
                 WMS_MOBILE_PUTAWAY_CONFIRM_HTTP = '1'
@@ -550,6 +582,7 @@ try {
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($PackingParcel) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER = 'true' }
                 if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
+                if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {

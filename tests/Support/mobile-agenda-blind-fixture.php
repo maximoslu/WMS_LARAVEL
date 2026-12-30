@@ -34,13 +34,17 @@ try {
     $fixture = new MobileAgendaBlindFixture($cohort);
     $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
-    $execution = config('mobile.picking_confirm') === true ? new MobilePickingLabFixture($cohort, execute: true) : null;
+    $execution = config('mobile.picking_confirm') === true && getenv('WMS_MOBILE_GROUP_PICKING_EXECUTE') !== 'false'
+        ? new MobilePickingLabFixture($cohort, execute: true) : null;
+    $shortage = config('mobile.picking_shortage') === true ? new MobilePickingLabFixture($cohort, shortage: true) : null;
+    $shortageSnapshot = (string) getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_SNAPSHOT');
+    $browserShortage = $shortage !== null && getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER') === 'true';
     $packingConfirm = config('mobile.packing_confirm') === true;
     $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
     $browserPackingConfirm = $packingConfirm && getenv('WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER') === 'true';
-    if (($picking !== null || $execution !== null) && config('wms.picking_laboratory') !== true) {
+    if (($picking !== null || $execution !== null || $shortage !== null) && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
     if ($action === 'audit') {
@@ -56,6 +60,7 @@ try {
             $fixture->close(...),
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
+            fn (): array => $shortage?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
             fn (): array => $dispatchLoading?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
@@ -82,11 +87,13 @@ try {
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
             + ($picking?->audit() ?? []) + $auditPacking()
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
-            + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? []));
+            + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? [])
+            + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
-            + ($execution === null ? [] : ['pickingExecution' => $execution->seed()]), 3);
+            + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
+            + ($shortage === null ? [] : ['pickingShortage' => $shortage->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $exception) {

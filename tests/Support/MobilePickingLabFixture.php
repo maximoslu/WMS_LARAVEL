@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
+use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
@@ -14,12 +15,14 @@ use App\Models\Location;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
+use App\Models\OperationalTaskStep;
 use App\Models\StockPallet;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsReceipts\GoodsReceiptConfirmationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
+use App\Services\Mobile\MobilePickingExecution;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\StockReservations;
 use Illuminate\Support\Facades\DB;
@@ -30,14 +33,22 @@ final class MobilePickingLabFixture
 {
     private const UNITS = 9;
 
+    private const SHORTAGE_PICKED = 6;
+
+    private const SHORTAGE_REASON = 'Solo seis unidades encontradas';
+
     private readonly string $prefix;
 
-    public function __construct(string $cohort, private readonly bool $execute = false)
+    public function __construct(string $cohort, private readonly bool $execute = false, private readonly bool $shortage = false)
     {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
-            throw new RuntimeException('Cohorte sintética inválida.');
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($execute && $shortage)) {
+            throw new RuntimeException('Cohorte sintética de picking inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.($execute ? '-PICK-EXEC' : '-PICK');
+        $this->prefix = 'MOB-'.$cohort.match (true) {
+            $shortage => '-PICK-SHORT',
+            $execute => '-PICK-EXEC',
+            default => '-PICK',
+        };
     }
 
     public function seed(): array
@@ -90,7 +101,7 @@ final class MobilePickingLabFixture
             ]);
             app(StockReservations::class)->revise($order, $line->id, $batch->id, self::UNITS, (string) Str::uuid(), $admin);
             $run = app(GuidedPicking::class)->create($admin, $order->id, $warehouse->id, $operator->id, (string) Str::uuid());
-            if ($this->execute) {
+            if ($this->execute || $this->shortage) {
                 DB::table('packing_profiles')->insert([
                     'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
                 ]);
@@ -101,7 +112,11 @@ final class MobilePickingLabFixture
                 'pickingClientId' => (string) $client->id, 'pickingWarehouseId' => (string) $warehouse->id,
                 'pickingWarehouse' => $warehouse->name, 'pickingLocation' => $location->code, 'pickingUnits' => self::UNITS,
                 'pickingSku' => $item->sku, 'pickingLot' => $this->prefix,
-            ];
+            ] + ($this->shortage ? [
+                'pickingPickedUnits' => self::SHORTAGE_PICKED,
+                'pickingShortageReason' => self::SHORTAGE_REASON,
+                'pickingShortageAuditSha256' => $this->shortageSnapshot($run),
+            ] : []);
         }, 3);
     }
 
@@ -156,12 +171,95 @@ final class MobilePickingLabFixture
             'pickingJobsCreated' => 1, 'pickingExecutionStockMoves' => 0, 'pickingExecutionDispatches' => 0];
     }
 
+    public function auditShortage(string $expected, bool $consumerStarted): array
+    {
+        $run = $this->run();
+        $task = $run->task;
+        $line = $run->lines()->sole();
+        $shortages = DB::table('guided_picking_shortages')->where('order_id', $run->merchandise_request_id);
+        if (! $this->shortage || ! hash_equals($expected, $this->shortageSnapshot($run))
+            || DB::table('packing_jobs')->where('client_id', $task->client_id)->exists()
+            || GoodsDispatch::query()->where('client_id', $task->client_id)->exists()
+            || $run->handoff !== null || $run->handed_off_at !== null
+            || $run->cancelled_at !== null || $task->events()->where('action', 'close')->exists()) {
+            throw new RuntimeException('El faltante sintético alteró el perímetro de preparación, reserva, inventario o salida.');
+        }
+
+        if (! $consumerStarted) {
+            if ($shortages->exists() || $task->events()->whereIn('action', ['acquire', 'start', 'start_step', 'confirm_step'])->exists()) {
+                throw new RuntimeException('Se encontró una escritura de picking antes de abrir el consumidor.');
+            }
+
+            return $this->audit() + ['pickingShortageReceipts' => 0];
+        }
+
+        $operator = $this->actor('almacen');
+        $step = $task->steps()->sole();
+        $event = $task->events()->where('action', 'confirm_step')->sole();
+        $shortage = $shortages->sole();
+        $confirmation = $event->result['confirmation'];
+        $missing = self::UNITS - self::SHORTAGE_PICKED;
+        $context = app(MobilePickingExecution::class)->show($operator, (string) $run->id, 'fixture-audit');
+        $audits = DB::table('audit_logs')->where('event', 'operational_task_confirm_step')
+            ->where('correlation_id', $event->operation_key)->where('user_id', $operator->id)->count();
+
+        if ($context['phase'] !== 'review_required' || $task->status !== OperationalTask::IN_PROGRESS
+            || $line->planned_units !== self::UNITS || $line->picked_units !== self::SHORTAGE_PICKED
+            || $step->status !== OperationalTaskStep::CONFIRMED || (int) $step->evidence_id !== $line->id
+            || (int) $event->operational_task_step_id !== $step->id || (int) $event->actor_id !== $operator->id
+            || ($event->result['mobile_picking_shortage'] ?? false) !== true || $event->result['version'] !== $task->version
+            || $event->correlation_id !== $event->operation_key || $audits !== 1
+            || ($confirmation['picking_line_id'] ?? null) !== $line->id || ($confirmation['quantity_units'] ?? null) !== self::SHORTAGE_PICKED
+            || ($confirmation['pending_units'] ?? null) !== $missing || (int) $shortage->guided_picking_line_id !== $line->id
+            || $shortage->reference !== 'PICK-SHORT-'.$line->id || (int) $shortage->missing_units !== $missing
+            || $shortage->reason !== self::SHORTAGE_REASON || (int) $shortage->confirmed_by !== $operator->id
+            || (int) $shortage->client_id !== $task->client_id || (int) $shortage->warehouse_id !== $task->warehouse_id
+            || (int) $shortage->stock_pallet_id !== $line->stock_pallet_id || (int) $shortage->location_id !== $line->plan['location_id']
+            || (int) $shortage->item_id !== $line->plan['item_id'] || (int) $shortage->order_line_id !== $line->merchandise_request_line_id
+            || (int) $shortage->released_units !== 0 || $shortage->reconciled_at !== null) {
+            throw new RuntimeException('No concilian el comprobante, el paso en revisión y el faltante PICK-SHORT.');
+        }
+
+        return [
+            'pickingShortageReceipts' => 1, 'pickingShortageRows' => 1, 'pickingShortageReview' => true,
+            'pickingShortagePickedUnits' => self::SHORTAGE_PICKED, 'pickingShortageMissingUnits' => $missing,
+            'pickingShortageReservedUnits' => self::UNITS, 'pickingShortageStockMoves' => 0,
+            'pickingShortagePackingJobs' => 0, 'pickingShortageDispatches' => 0,
+        ];
+    }
+
+    private function shortageSnapshot(GuidedPickingRun $run): string
+    {
+        $order = $run->order;
+        $holds = StockReservation::query()->where('merchandise_request_id', $order->id)->orderBy('id')->get();
+        $stock = StockPallet::query()->where('client_id', $order->client_id);
+        $movements = InventoryMovement::query()->where('client_id', $order->client_id);
+
+        return hash('sha256', json_encode([
+            'order' => $order->getRawOriginal(),
+            'orderLines' => $order->lines()->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'holds' => $holds->map->getRawOriginal()->all(),
+            'holdEvents' => $holds->map(fn (StockReservation $hold) => $hold->events()->orderBy('id')->get()->map->getRawOriginal()->all())->all(),
+            'stock' => $stock->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'movements' => $movements->orderBy('id')->get()->map->getRawOriginal()->all(),
+        ], JSON_THROW_ON_ERROR));
+    }
+
     public function close(): array
     {
         $run = $this->run();
         $client = $run->order->client;
         $retired = OperationalTaskScope::query()->where('client_id', $client->id)
             ->where('warehouse_id', $run->task->warehouse_id)->where('enabled', true)->update(['enabled' => false]);
+
+        if ($this->shortage) {
+            $client->update(['active' => false]);
+            if ($retired !== 3) {
+                throw new RuntimeException('La cohorte de faltante queda aislada para conciliar su ámbito.');
+            }
+
+            return ['pickingShortageScopesRetired' => $retired, 'pickingShortageArchived' => true];
+        }
 
         if ($this->execute) {
             $client->update(['active' => false]);

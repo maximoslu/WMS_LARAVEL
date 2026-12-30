@@ -168,7 +168,10 @@ final class MobilePickingExecutionTest extends TestCase
 
     public function test_a_positive_shortage_commits_once_and_recovers_without_releasing_reservation_or_routing_to_packing(): void
     {
-        [$fixture, $run] = $this->fixture();
+        $shortageFixture = new MobilePickingLabFixture('RL30DEC32F7', shortage: true);
+        $fixture = $shortageFixture->seed();
+        $run = GuidedPickingRun::query()->findOrFail($fixture['pickingId']);
+        $this->assertSame(0, $shortageFixture->auditShortage($fixture['pickingShortageAuditSha256'], false)['pickingShortageReceipts']);
         config(['mobile.picking_shortage' => true]);
         $actor = $this->headers('almacen');
         $newFamily = $this->headers('almacen');
@@ -232,11 +235,38 @@ final class MobilePickingExecutionTest extends TestCase
         $this->assertDatabaseCount('packing_jobs', 0);
         $this->assertDatabaseCount('goods_dispatches', 0);
 
+        $proof = $shortageFixture->auditShortage($fixture['pickingShortageAuditSha256'], true);
+        $this->assertSame([
+            'pickingShortageReceipts' => 1, 'pickingShortageRows' => 1, 'pickingShortageReview' => true,
+            'pickingShortagePickedUnits' => 6, 'pickingShortageMissingUnits' => 3,
+            'pickingShortageReservedUnits' => 9, 'pickingShortageStockMoves' => 0,
+            'pickingShortagePackingJobs' => 0, 'pickingShortageDispatches' => 0,
+        ], $proof);
         (new MobilePickingLabFixture('RL30DEC32F8', execute: true))->seed();
-        OperationalTaskScope::query()->where('user_id', $run->task->assignee_id)
-            ->where('client_id', $fixture['pickingClientId'])->where('warehouse_id', $fixture['pickingWarehouseId'])
-            ->update(['enabled' => false]);
+        $scope = OperationalTaskScope::query()->where('user_id', $run->task->assignee_id)
+            ->where('client_id', $fixture['pickingClientId'])->where('warehouse_id', $fixture['pickingWarehouseId'])->sole();
+        $scope->update(['enabled' => false]);
         $this->getJson($receiptPath, $newFamily)->assertNotFound();
+        $scope->update(['enabled' => true]);
+
+        $this->assertSame(['pickingShortageScopesRetired' => 3, 'pickingShortageArchived' => true], $shortageFixture->close());
+        $this->assertSame($hold, $reservation->fresh()->getRawOriginal());
+        $this->assertSame(OperationalTask::IN_PROGRESS, $run->task()->value('status'));
+    }
+
+    public function test_shortage_fixture_uses_its_own_run_and_detects_a_changed_reservation(): void
+    {
+        [$execution] = $this->fixture();
+        $shortage = new MobilePickingLabFixture('RL30DEC32F7', shortage: true);
+        $fixture = $shortage->seed();
+        $this->assertNotSame($execution['pickingId'], $fixture['pickingId']);
+        $this->assertNotSame($execution['pickingClientId'], $fixture['pickingClientId']);
+        $this->assertStringEndsWith('-PICK-EXEC', $execution['pickingSku']);
+        $this->assertStringEndsWith('-PICK-SHORT', $fixture['pickingSku']);
+        $run = GuidedPickingRun::query()->findOrFail($fixture['pickingId']);
+        $run->lines()->sole()->reservation->update(['remaining_units' => 8]);
+        $this->expectExceptionMessage('El faltante sintético alteró el perímetro');
+        $shortage->auditShortage($fixture['pickingShortageAuditSha256'], false);
     }
 
     public function test_shortage_is_closed_by_default_and_rejects_bad_scans_empty_reason_or_non_partial_quantities(): void
