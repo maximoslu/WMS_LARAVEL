@@ -548,10 +548,14 @@ paths:
       - { $ref: '#/components/parameters/MobileRevision' }
     get:
       operationId: listMobileInboundAlertInbox
-      description: Bandeja personal de alertas activas de recepción en el ámbito vigente.
+      description: Bandeja personal de alertas activas de recepción en el ámbito vigente. El estado de lectura corresponde al usuario y a la generación actual del aviso.
       parameters:
         - { $ref: '#/components/parameters/MobilePage' }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - name: state
+          in: query
+          description: Con unread, filtra los avisos sin lectura personal vigente antes de paginar.
+          schema: { type: string, enum: [all, unread], default: all }
       responses:
         '200':
           description: Avisos de recepción y estado personal de lectura.

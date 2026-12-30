@@ -79,6 +79,39 @@ final class MobileInboundAlertInboxTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_unread_filter_paginates_personal_unread_alerts_inside_the_current_scope(): void
+    {
+        [$actor, $client, $warehouse] = $this->scope();
+        $oldest = $this->notice($actor, $client, $warehouse);
+        $second = $this->notice($actor, $client, $warehouse);
+        $newest = $this->notice($actor, $client, $warehouse);
+        [$outsider, $otherClient, $otherWarehouse] = $this->scope();
+        $this->notice($outsider, $otherClient, $otherWarehouse);
+        $peer = $this->operator();
+        $this->allow($peer, $client, $warehouse);
+        $this->evaluate();
+        $this->authenticate($actor);
+
+        $path = '/api/mobile/v1/notifications';
+        $read = $this->getJson($path.'?state=all&limit=1')->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.noticeReference', $newest->referenceCode())->json('items.0.reference');
+        $this->markRead($path.'/'.$read)->assertNoContent();
+
+        $this->getJson($path.'?state=unread&limit=1')->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.noticeReference', $second->referenceCode())
+            ->assertJsonPath('items.0.readAt', null)->assertJsonPath('page', 1)->assertJsonPath('nextPage', 2);
+        $this->getJson($path.'?state=unread&limit=1&page=2')->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.noticeReference', $oldest->referenceCode())
+            ->assertJsonPath('page', 2)->assertJsonPath('nextPage', null);
+        $this->getJson($path.'?state=unread&limit=1&page=3')->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($path.'?state=read')->assertUnprocessable();
+
+        $this->authenticate($peer);
+        $this->getJson($path.'?state=unread&limit=1')->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.noticeReference', $newest->referenceCode())->assertJsonPath('items.0.readAt', null);
+        Notification::assertNothingSent();
+    }
+
     public function test_generation_and_scope_are_revalidated_when_accessing_an_old_reference(): void
     {
         [$actor, $client, $warehouse, $scope] = $this->scope();
@@ -98,7 +131,7 @@ final class MobileInboundAlertInboxTest extends TestCase
         $this->evaluate();
         $this->getJson($old)->assertNotFound();
         $this->markRead($old)->assertNotFound();
-        $second = $this->getJson('/api/mobile/v1/notifications')->assertOk()->assertJsonCount(1, 'items')
+        $second = $this->getJson('/api/mobile/v1/notifications?state=unread')->assertOk()->assertJsonCount(1, 'items')
             ->assertJsonPath('items.0.priority', 'overdue')->assertJsonPath('items.0.readAt', null)->json('items.0');
         $this->assertNotSame($first['id'], $second['id']);
         $now = '/api/mobile/v1/notifications/'.$second['reference'];
@@ -134,7 +167,7 @@ final class MobileInboundAlertInboxTest extends TestCase
         $notice->update(['expected_on' => '2026-12-30']);
         $this->evaluate();
         $this->getJson($path)->assertNotFound();
-        $new = $this->getJson('/api/mobile/v1/notifications')->assertOk()->assertJsonCount(1, 'items')
+        $new = $this->getJson('/api/mobile/v1/notifications?state=unread')->assertOk()->assertJsonCount(1, 'items')
             ->assertJsonPath('items.0.readAt', null)->json('items.0');
         $this->assertSame($existing['openedAt'], $new['openedAt']);
         $this->assertNotSame($existing['id'], $new['id']);

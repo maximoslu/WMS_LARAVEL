@@ -19,10 +19,14 @@ final class InboundAlertInboxController
         $input = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            'state' => ['sometimes', 'string', 'in:all,unread'],
         ]);
 
         return response()->json($this->inbox->list(
-            $request->user(), (int) ($input['page'] ?? 1), (int) ($input['limit'] ?? 20),
+            $request->user(),
+            (int) ($input['page'] ?? 1),
+            (int) ($input['limit'] ?? 20),
+            unreadOnly: ($input['state'] ?? 'all') === 'unread',
         ));
     }
 

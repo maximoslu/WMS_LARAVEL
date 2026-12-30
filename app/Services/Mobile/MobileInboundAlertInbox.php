@@ -9,6 +9,7 @@ use App\Services\OperationalTasks\TaskAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -24,10 +25,15 @@ final class MobileInboundAlertInbox
         private readonly TaskAccess $taskAccess,
     ) {}
 
-    public function list(User $actor, int $page, int $limit): array
+    public function list(User $actor, int $page, int $limit, bool $unreadOnly = false): array
     {
-        $alerts = $this->visible($actor)->orderByDesc('opened_at')->orderByDesc('id')
-            ->simplePaginate($limit, page: $page);
+        $query = $this->visible($actor)->orderByDesc('inbound_notice_alerts.opened_at')
+            ->orderByDesc('inbound_notice_alerts.id');
+        if ($unreadOnly) {
+            return $this->unreadPage($query, $actor, $page, $limit);
+        }
+
+        $alerts = $query->simplePaginate($limit, page: $page);
         $reads = DB::table('mobile_inbound_alert_reads')->where('user_id', $actor->id)
             ->whereIn('inbound_notice_alert_id', $alerts->getCollection()->modelKeys())
             ->get()->keyBy('inbound_notice_alert_id');
@@ -40,6 +46,25 @@ final class MobileInboundAlertInbox
             ))->all(),
             'page' => $alerts->currentPage(),
             'nextPage' => $alerts->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    private function unreadPage(Builder $query, User $actor, int $page, int $limit): array
+    {
+        $unread = $query->leftJoin('mobile_inbound_alert_reads as personal_read', function (JoinClause $join) use ($actor): void {
+            $join->on('personal_read.inbound_notice_alert_id', 'inbound_notice_alerts.id')
+                ->where('personal_read.user_id', $actor->id);
+        })->addSelect('personal_read.generation as personal_generation');
+
+        // A past generation can remain in the personal read table after a reopening or priority change.
+        $alerts = $unread->lazy(100)
+            ->filter(fn (InboundNoticeAlert $alert): bool => $alert->personal_generation !== $this->generation($alert))
+            ->skip(($page - 1) * $limit)->take($limit + 1)->collect();
+
+        return [
+            'items' => $alerts->take($limit)->values()->map(fn (InboundNoticeAlert $alert): array => $this->entry($actor, $alert, null))->all(),
+            'page' => $page,
+            'nextPage' => $alerts->count() > $limit && $page < 1000 ? $page + 1 : null,
         ];
     }
 
