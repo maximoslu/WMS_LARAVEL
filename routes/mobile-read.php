@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
@@ -28,6 +29,10 @@ Route::post('/notifications/{notification}/read', [InboundAlertInboxController::
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
 Route::get('/tasks/picking', PickingPlanningController::class)->name('tasks.picking');
 Route::get('/inventory/blind-counts', [BlindInventoryReaderController::class, 'index'])->name('inventory.blind-counts.index');
+Route::get('/inventory/blind-counts/reading-operations/{key}', [BlindInventoryCaptureController::class, 'operation'])
+    ->where('key', '[0-9a-f-]{36}')->name('inventory.blind-counts.capture.operation');
+Route::get('/inventory/blind-counts/{count}/lines/{line}/reading-context', [BlindInventoryCaptureController::class, 'context'])
+    ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])->name('inventory.blind-counts.capture.context');
 Route::get('/inventory/blind-counts/{count}', [BlindInventoryReaderController::class, 'show'])
     ->where('count', '[1-9][0-9]{0,17}')->name('inventory.blind-counts.show');
 Route::get('/bookings', [BookingAgendaController::class, 'index'])->name('bookings.index');

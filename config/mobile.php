@@ -10,6 +10,7 @@ return [
     'portal_drafts' => $grouped || (env('WMS_MOBILE_LAB_PORTAL_DRAFTS', false) === true),
     'inbound_inbox' => $grouped,
     'blind_counts' => $grouped,
+    'blind_capture' => $grouped && env('WMS_MOBILE_LAB_BLIND_CAPTURE', false) === true,
     'picking_planning' => $grouped,
     'revision' => 1,
     'minimum_revision' => 1,

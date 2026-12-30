@@ -59,6 +59,9 @@ final class MobileAccess
             $keys[] = 'tasks.acquire';
             if (config('mobile.blind_counts') === true) {
                 $keys[] = 'blind-counts.read';
+                if (config('mobile.blind_capture') === true) {
+                    $keys[] = 'blind-counts.capture';
+                }
             }
         }
         if ($this->canRelocateStock($user)) {
@@ -144,6 +147,11 @@ final class MobileAccess
     {
         return config('mobile.blind_counts') === true && $user->hasRole(Role::ALMACEN)
             && $this->hasOperationalScope($user);
+    }
+
+    public function canCaptureBlindCounts(User $user): bool
+    {
+        return config('mobile.blind_capture') === true && $this->canReadBlindCounts($user);
     }
 
     public function firstOperationalScope(User $user): ?OperationalTaskScope

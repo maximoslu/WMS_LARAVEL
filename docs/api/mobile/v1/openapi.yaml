@@ -887,10 +887,7 @@ paths:
       - { $ref: '#/components/parameters/MobileRevision' }
       - { $ref: '#/components/parameters/MobilePage' }
       - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
-      - name: count
-        in: path
-        required: true
-        schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+      - { $ref: '#/components/parameters/MobileBlindCountPath' }
     get:
       operationId: readMobileBlindCount
       description: Líneas pendientes de la ronda asignada al operario con autorización vigente. El detalle conserva el carácter ciego del recuento.
@@ -903,6 +900,66 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileBlindCountDetail' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/{count}/lines/{line}/reading-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBlindCountPath' }
+      - { $ref: '#/components/parameters/MobileBlindCountLinePath' }
+    get:
+      operationId: readMobileBlindCaptureContext
+      description: Versión y ronda de una línea pendiente asignada al operario. Requiere blind-counts.capture en la variante agrupada con captura optativa.
+      responses:
+        '200':
+          description: Precondición de lectura ciega y necesidad de series.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBlindCaptureContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/{count}/lines/{line}/readings:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBlindCountPath' }
+      - { $ref: '#/components/parameters/MobileBlindCountLinePath' }
+    post:
+      operationId: captureMobileBlindReading
+      description: Registra la lectura física mediante el comando PDA. Revalida actor, pareja, asignación, ronda y versión. No aplica ajustes de stock. La misma clave e intención recuperan el recibo original.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileBlindReadingInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileBlindReadingReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: La clave ya corresponde a otra entrada o la ronda dejó de estar pendiente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/reading-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileBlindReadingReceipt
+      description: Recupera el comprobante inmutable del operario en una sesión nueva si conserva el ámbito y la ronda. Una ausencia no acredita que se pueda repetir la captura.
+      responses:
+        '200': { $ref: '#/components/responses/MobileBlindReadingReceipt' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -934,6 +991,16 @@ components:
       name: status
       in: query
       schema: { type: string }
+    MobileBlindCountPath:
+      name: count
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobileBlindCountLinePath:
+      name: line
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
     MobileTaskPath:
       name: task
       in: path
@@ -954,6 +1021,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileBlindReadingReceipt:
+      description: Comprobante neutral de lectura o revisión. Solo se proporciona al operario que todavía tiene autorización.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileBlindReadingReceipt' }
     MobileRelocationReceipt:
       description: Traslado completo registrado y auditado.
       headers:
@@ -1028,6 +1103,48 @@ components:
         nextLocation: { type: [string, 'null'] }
         zone: { type: [string, 'null'] }
         atRisk: { type: boolean }
+    MobileBlindCaptureContext:
+      type: object
+      required: [countId, lineId, round, version, requiresSerials]
+      additionalProperties: false
+      properties:
+        countId: { $ref: '#/components/schemas/Identifier' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        round: { type: integer, enum: [1, 2] }
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
+        requiresSerials: { type: boolean }
+    MobileBlindReadingInput:
+      type: object
+      required: [version, round, location, item, physical]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
+        round: { type: integer, enum: [1, 2] }
+        location: { type: string, minLength: 1, maxLength: 100 }
+        item: { type: string, minLength: 1, maxLength: 191 }
+        label: { type: [string, 'null'], maxLength: 191 }
+        lot: { type: [string, 'null'], maxLength: 191 }
+        physical: { type: integer, minimum: 0, maximum: 2147483647 }
+        serials:
+          type: [string, 'null']
+          maxLength: 605000
+          description: Una serie distinta por línea y por unidad cuando se requiere. Hasta 100 caracteres imprimibles por serie, con un cuerpo total de hasta 700000 bytes.
+    MobileBlindReadingReceipt:
+      type: object
+      required: [operationKey, countId, lineId, round, version, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        countId: { $ref: '#/components/schemas/Identifier' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        round: { type: integer, enum: [1, 2] }
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
+        state:
+          type: string
+          enum: [recorded, review_required]
+          description: La lectura quedó registrada o la línea requiere revisión por un cambio de stock. No indica el resultado de la comparación ni transmite cantidades, escaneos o series.
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileBlindCountSummary:
       type: object
       required: [id, clientId, clientName, warehouseId, warehouseName, pendingLines]
