@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Mobile;
 
 use App\Http\Requests\StoreMobilePortalDraftRequest;
+use App\Models\AuditLog;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
 use App\Services\Mobile\MobileAccess;
@@ -14,6 +16,7 @@ use App\Support\Mobile\MobileProblem;
 use App\Support\Stock\StockVariantCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +24,7 @@ use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\DB;
 use JsonException;
 use stdClass;
+use Symfony\Component\HttpFoundation\InputBag;
 
 final class PortalDraftController
 {
@@ -84,6 +88,106 @@ final class PortalDraftController
         });
 
         return response()->json($result, 201);
+    }
+
+    public function editState(Request $request, string $draftId): JsonResponse
+    {
+        $state = $this->sessions->withLockedActor($request, function (User $actor) use ($draftId): array {
+            $this->editClientId($actor);
+            $draft = $this->visibleDrafts($actor)->sharedLock()->findOrFail($this->editId($draftId));
+            $lines = $this->editableLines($draft);
+            $state = [
+                'subjectId' => (string) $draft->id,
+                'version' => $this->editVersion($draft, $lines),
+                'draft' => [
+                    'notes' => $draft->notes,
+                    'service_level' => $draft->service_level?->value,
+                    'camion_propio' => (bool) $draft->camion_propio,
+                    'delivery_address_override' => (bool) $draft->delivery_address_override,
+                    'delivery_address_text' => $draft->delivery_address_text,
+                    'lines' => $lines->map(fn (MerchandiseRequestLine $line): array => $line->draftSelection())->all(),
+                ],
+            ];
+            if (strlen(json_encode(['version' => $state['version'], 'draft' => $state['draft']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) > 8192) {
+                throw new MobileProblem(422, 'draft_too_large');
+            }
+
+            return $state;
+        });
+
+        return response()->json($state);
+    }
+
+    public function edit(Request $request, string $draftId): JsonResponse
+    {
+        $key = $request->header('Idempotency-Key');
+        abort_unless(is_string($key) && preg_match(self::UUID, $key) === 1 && $request->query() === [], 422);
+        abort_unless($request->isJson(), 415);
+        abort_if(strlen($request->getContent()) > 8192, 413);
+        try {
+            $body = json_decode($request->getContent(), false, 16, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new MobileProblem(422, 'validation_failed');
+        }
+        abort_unless($body instanceof stdClass && count((array) $body) === 2
+            && is_string($body->version ?? null) && preg_match('/\A[0-9a-f]{64}\z/', $body->version) === 1
+            && ($body->draft ?? null) instanceof stdClass && is_array($body->draft->lines ?? null), 422);
+        $payload = $request->json('draft');
+        $fields = ['lines', 'notes', 'service_level', 'camion_propio', 'delivery_address_override', 'delivery_address_text'];
+        abort_unless(is_array($payload) && count($payload) === count($fields) && array_diff($fields, array_keys($payload)) === [], 422);
+        $id = $this->editId($draftId);
+        $version = $body->version;
+        $fingerprint = hash('sha256', json_encode($this->canonical([$id, $version, $payload]), JSON_THROW_ON_ERROR));
+        $correlation = MobileApiResponse::correlation($request);
+
+        $result = $this->sessions->withLockedActor($request, function (User $actor) use ($request, $key, $id, $version, $payload, $fingerprint, $correlation): array {
+            $clientId = $this->editClientId($actor);
+            $draft = $this->visibleDrafts($actor)->lockForUpdate()->findOrFail($id);
+            try {
+                DB::table('mobile_portal_draft_edit_receipts')->insert([
+                    'operation_key' => $key, 'actor_id' => $actor->id, 'client_id' => $clientId,
+                    'merchandise_request_id' => $id, 'fingerprint' => $fingerprint, 'correlation_id' => $correlation,
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                $saved = $this->visibleEditReceipt($actor, $clientId, $key, lock: true);
+                if (! hash_equals($saved->fingerprint, $fingerprint)) {
+                    throw new MobileProblem(409, 'idempotency_conflict');
+                }
+
+                return $this->encodeEdit($saved);
+            }
+
+            $lines = $this->editableLines($draft);
+            if (! hash_equals($this->editVersion($draft, $lines), $version)) {
+                throw new MobileProblem(409, 'draft_version_conflict');
+            }
+            $input = StoreMobilePortalDraftRequest::createFrom($request, new StoreMobilePortalDraftRequest);
+            $input->setJson(new InputBag($payload));
+            $input->setUserResolver(static fn () => $actor);
+            $input->setContainer(app())->setRedirector(app(Redirector::class));
+            $input->validateResolved();
+            $this->creation->replaceDraft($draft, $actor, $input->draftAttributes(), $input->validatedLines(),
+                submit: false, auditSource: 'mobile_lab', auditCorrelationId: $correlation);
+            $draft->refresh();
+            DB::table('mobile_portal_draft_edit_receipts')->where('operation_key', $key)->update([
+                'version' => $this->editVersion($draft, $this->editableLines($draft)),
+                'completed_at' => now(),
+            ]);
+
+            return $this->encodeEdit($this->visibleEditReceipt($actor, $clientId, $key, lock: true));
+        });
+
+        return response()->json($result);
+    }
+
+    public function editOperation(Request $request, string $key): JsonResponse
+    {
+        abort_unless(preg_match(self::UUID, $key) === 1, 404);
+        $actor = $this->sessions->user($request);
+        $saved = $this->visibleEditReceipt($actor, $this->editClientId($actor), $key);
+        $this->visibleDrafts($actor)->findOrFail($saved->merchandise_request_id);
+
+        return response()->json($this->encodeEdit($saved));
     }
 
     public function operation(Request $request, string $key): JsonResponse
@@ -204,6 +308,73 @@ final class PortalDraftController
             'subjectId' => (string) $saved->merchandise_request_id,
             'correlationId' => $saved->correlation_id,
             'recordedAt' => CarbonImmutable::parse($saved->completed_at)->utc()->format('Y-m-d\TH:i:s\Z'),
+        ];
+    }
+
+    private function editClientId(User $actor): int
+    {
+        abort_unless(config('mobile.portal_draft_edit') === true, 404);
+
+        return $this->clientId($actor);
+    }
+
+    private function editId(string $draftId): int
+    {
+        $id = filter_var($draftId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($id === false, 404);
+
+        return $id;
+    }
+
+    /** @return Collection<int, MerchandiseRequestLine> */
+    private function editableLines(MerchandiseRequest $draft): Collection
+    {
+        if ($draft->goodsDispatches()->exists() || StockReservation::query()->where('merchandise_request_id', $draft->id)->exists()) {
+            throw new MobileProblem(409, 'draft_not_editable');
+        }
+        $lines = $draft->lines()->with(['item:id,client_id', 'stockPallet:id,client_id'])->orderBy('id')->limit(51)->get();
+        if ($lines->count() > 50) {
+            throw new MobileProblem(422, 'draft_too_large');
+        }
+        if ($lines->contains(fn (MerchandiseRequestLine $line): bool => $line->item?->client_id !== $draft->client_id
+            || ($line->stock_pallet_id !== null && $line->stockPallet?->client_id !== $draft->client_id)
+            || ($line->box_package !== null && (int) ($line->box_package['units_per_box'] ?? 0) < 1))) {
+            throw new MobileProblem(409, 'draft_not_editable');
+        }
+
+        return $lines;
+    }
+
+    private function editVersion(MerchandiseRequest $draft, Collection $lines): string
+    {
+        // The last audit identity changes even for two canonical saves within the same second.
+        $lastSave = AuditLog::query()->where('auditable_type', $draft->getMorphClass())->where('auditable_id', $draft->id)
+            ->where('event', 'merchandise_request_draft_saved')->max('id');
+        $snapshot = $this->canonical([$draft->getAttributes(), $lines->map->getAttributes()->all(), $lastSave]);
+
+        return hash_hmac('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
+
+    private function visibleEditReceipt(User $actor, int $clientId, string $key, bool $lock = false): object
+    {
+        $saved = DB::table('mobile_portal_draft_edit_receipts')->where('operation_key', $key)
+            ->where('actor_id', $actor->id)->where('client_id', $clientId)->whereNotNull('completed_at')
+            ->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        abort_unless($saved, 404);
+
+        return $saved;
+    }
+
+    private function encodeEdit(object $saved): array
+    {
+        return [
+            'key' => $saved->operation_key,
+            'operation' => 'portal.order-draft.edit',
+            'state' => 'completed',
+            'subjectId' => (string) $saved->merchandise_request_id,
+            'correlationId' => $saved->correlation_id,
+            'recordedAt' => CarbonImmutable::parse($saved->completed_at)->utc()->format('Y-m-d\TH:i:s\Z'),
+            'version' => $saved->version,
         ];
     }
 

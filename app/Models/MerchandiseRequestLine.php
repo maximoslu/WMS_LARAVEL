@@ -120,6 +120,22 @@ class MerchandiseRequestLine extends Model
         };
     }
 
+    public function draftSelection(): array
+    {
+        return [
+            'item_id' => $this->item_id,
+            'stock_pallet_id' => $this->stock_pallet_id,
+            'line_type' => $this->box_package === null ? $this->lineType() : 'box',
+            'box_name' => $this->box_package['name'] ?? null,
+            'box_factor' => $this->box_package['units_per_box'] ?? null,
+            'stock_peak_index' => $this->stock_peak_index,
+            'quantity' => $this->requestedQuantity(),
+            'destination_location' => $this->destination_location,
+            'required_units' => $this->required_units,
+            'fill_truck' => (bool) $this->fill_truck,
+        ];
+    }
+
     public function requestedQuantityLabel(): string
     {
         $quantity = $this->requestedQuantity();

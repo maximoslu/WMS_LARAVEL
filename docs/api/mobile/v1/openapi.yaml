@@ -274,6 +274,60 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/MobilePortalDraftReceipt' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/order-drafts/{draftId}/edit-state:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: draftId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    get:
+      operationId: readMyPortalOrderDraftEditState
+      description: Datos editables y versión vigente del borrador existente y propio. Requiere el permiso portal.drafts.edit.
+      responses:
+        '200':
+          description: Estado vigente de edición.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalDraftEditState' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/order-drafts/{draftId}/edits:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: draftId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    post:
+      operationId: editMyPortalOrderDraft
+      description: Sustituye el contenido editable del borrador conservando su estado. Requiere versión vigente y clave idempotente.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalDraftEditCommand' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalDraftEditReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/order-draft-edit-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readPortalOrderDraftEditReceipt
+      description: Comprueba la edición completada mientras el pedido sigue siendo un borrador de la cuenta y cliente vigentes.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalDraftEditReceipt' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/overview:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1222,6 +1276,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileRelocationReceipt' }
+    MobilePortalDraftEditReceipt:
+      description: Comprobante de edición del borrador existente.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalDraftEditReceipt' }
     MobilePortalDraftReceipt:
       description: Comprobante de creación de borrador.
       headers:
@@ -1812,6 +1874,47 @@ components:
               destination_location: { type: [string, 'null'], maxLength: 255 }
               fill_truck: { type: boolean }
               required_units: { type: [integer, 'null'], minimum: 1 }
+    MobilePortalDraftVersion:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+    MobilePortalDraftEditPayload:
+      type: object
+      additionalProperties: false
+      required: [lines, notes, service_level, camion_propio, delivery_address_override, delivery_address_text]
+      properties:
+        lines: { $ref: '#/components/schemas/MobilePortalDraftInput/properties/lines' }
+        notes: { $ref: '#/components/schemas/MobilePortalDraftInput/properties/notes' }
+        service_level: { $ref: '#/components/schemas/MobilePortalDraftInput/properties/service_level' }
+        camion_propio: { $ref: '#/components/schemas/MobilePortalDraftInput/properties/camion_propio' }
+        delivery_address_override: { $ref: '#/components/schemas/MobilePortalDraftInput/properties/delivery_address_override' }
+        delivery_address_text: { $ref: '#/components/schemas/MobilePortalDraftInput/properties/delivery_address_text' }
+    MobilePortalDraftEditState:
+      type: object
+      additionalProperties: false
+      required: [subjectId, version, draft]
+      properties:
+        subjectId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        version: { $ref: '#/components/schemas/MobilePortalDraftVersion' }
+        draft: { $ref: '#/components/schemas/MobilePortalDraftEditPayload' }
+    MobilePortalDraftEditCommand:
+      type: object
+      additionalProperties: false
+      required: [version, draft]
+      properties:
+        version: { $ref: '#/components/schemas/MobilePortalDraftVersion' }
+        draft: { $ref: '#/components/schemas/MobilePortalDraftEditPayload' }
+    MobilePortalDraftEditReceipt:
+      type: object
+      additionalProperties: false
+      required: [key, operation, state, subjectId, correlationId, recordedAt, version]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        operation: { type: string, enum: [portal.order-draft.edit] }
+        state: { type: string, enum: [completed] }
+        subjectId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        version: { $ref: '#/components/schemas/MobilePortalDraftVersion' }
     MobileOperationalScope:
       type: object
       required: [clientId, clientName, warehouseId, warehouseName]

@@ -29,6 +29,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/me', [ReadController::class, 'me'])->name('me');
         Route::get('/portal/order-draft-operations/{key}', [PortalDraftController::class, 'operation'])
             ->name('portal.order-drafts.operation');
+        Route::get('/portal/order-draft-edit-operations/{key}', [PortalDraftController::class, 'editOperation'])
+            ->name('portal.order-drafts.edit.operation');
+        Route::get('/portal/order-drafts/{draftId}/edit-state', [PortalDraftController::class, 'editState'])
+            ->whereNumber('draftId')->name('portal.order-drafts.edit-state');
         Route::get('/portal/order-draft-options', [PortalDraftController::class, 'options'])
             ->name('portal.order-drafts.options');
         Route::get('/portal/order-drafts', [PortalDraftController::class, 'index'])->name('portal.order-drafts.index');
@@ -42,6 +46,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/inventory/blind-counts/{count}/lines/{line}/readings', [BlindInventoryCaptureController::class, 'store'])
         ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])
         ->middleware(['throttle:30,1,mobile-blind-capture', MobileBearer::class])->name('inventory.blind-counts.capture.store');
+    Route::post('/portal/order-drafts/{draftId}/edits', [PortalDraftController::class, 'edit'])
+        ->whereNumber('draftId')->middleware(['throttle:30,1,mobile-portal-draft-edits', MobileBearer::class])
+        ->name('portal.order-drafts.edit');
     Route::post('/portal/order-drafts', [PortalDraftController::class, 'store'])
         ->middleware(['throttle:30,1,mobile-portal-drafts', MobileBearer::class])->name('portal.order-drafts.store');
 });

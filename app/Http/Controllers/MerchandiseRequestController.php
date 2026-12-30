@@ -926,18 +926,7 @@ class MerchandiseRequestController extends Controller
     private function linePayloadForBuilder(MerchandiseRequest $merchandiseRequest): array
     {
         return $merchandiseRequest->lines
-            ->map(fn (MerchandiseRequestLine $line): array => [
-                'item_id' => $line->item_id,
-                'stock_pallet_id' => $line->stock_pallet_id,
-                'line_type' => $line->box_package === null ? $line->lineType() : 'box',
-                'box_name' => $line->box_package['name'] ?? null,
-                'box_factor' => $line->box_package['units_per_box'] ?? null,
-                'stock_peak_index' => $line->stock_peak_index,
-                'quantity' => $line->requestedQuantity(),
-                'destination_location' => $line->destination_location,
-                'required_units' => $line->required_units,
-                'fill_truck' => (bool) $line->fill_truck,
-            ])
+            ->map(fn (MerchandiseRequestLine $line): array => $line->draftSelection())
             ->values()
             ->all();
     }

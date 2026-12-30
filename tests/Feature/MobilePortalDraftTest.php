@@ -176,6 +176,132 @@ final class MobilePortalDraftTest extends TestCase
         $this->assertDatabaseCount('stock_reservations', 0);
     }
 
+    public function test_edits_only_the_existing_draft_and_replays_its_receipt_without_wms_side_effects(): void
+    {
+        config(['mobile.portal_draft_edit' => true]);
+        Notification::fake();
+        Queue::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $owner = $this->owner($client);
+        $stock = $this->stock($client, 'SKU-EDITAR');
+        $this->authenticate($owner);
+        $initial = [
+            'notes' => 'Original', 'lines' => [[
+                'item_id' => $stock->item_id, 'stock_pallet_id' => $stock->id, 'line_type' => WmsLineType::PALLET, 'quantity' => 1,
+            ]],
+        ];
+        $id = $this->postJson(self::PATH, $initial, ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()->json('subjectId');
+        $state = $this->getJson(self::PATH.'/'.$id.'/edit-state')->assertOk()->assertJsonPath('subjectId', $id)->json();
+        $this->assertSame(1, $state['draft']['lines'][0]['quantity']);
+        $this->getJson('/api/mobile/v1/me')->assertOk()
+            ->assertJsonFragment(['key' => 'portal.drafts.edit', 'clientIds' => [(string) $client->id]]);
+        $state['draft']['notes'] = 'Actualizado';
+        $state['draft']['lines'][0]['quantity'] = 2;
+        $payload = ['version' => $state['version'], 'draft' => $state['draft']];
+        $key = (string) Str::uuid();
+        $path = self::PATH.'/'.$id.'/edits';
+        $receipt = $this->postJson($path, $payload, ['Idempotency-Key' => $key])
+            ->assertOk()->assertJsonPath('subjectId', $id)->assertJsonPath('operation', 'portal.order-draft.edit')
+            ->assertJsonPath('key', $key)->json();
+        $this->assertNotSame($state['version'], $receipt['version']);
+        $this->postJson($path, $payload, ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
+        $this->getJson('/api/mobile/v1/portal/order-draft-edit-operations/'.$key)->assertOk()->assertExactJson($receipt);
+        $this->getJson(self::PATH.'/'.$id.'/edit-state')->assertOk()->assertJsonPath('version', $receipt['version'])
+            ->assertJsonPath('draft.lines.0.quantity', 2);
+        $this->postJson($path, $payload, ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict()->assertJsonPath('code', 'draft_version_conflict');
+
+        $payload['draft']['notes'] = 'Contenido diferente';
+        $this->postJson($path, $payload, ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->assertDatabaseCount('mobile_portal_draft_edit_receipts', 1);
+        $this->assertDatabaseCount('merchandise_requests', 1);
+        $this->assertDatabaseCount('merchandise_request_lines', 1);
+        $this->assertDatabaseHas('merchandise_requests', ['id' => $id, 'status' => MerchandiseRequest::STATUS_DRAFT, 'notes' => 'Actualizado']);
+        $this->assertDatabaseHas('merchandise_request_lines', ['merchandise_request_id' => $id, 'requested_units' => 200]);
+        $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'merchandise_request_draft_saved', 'correlation_id' => $receipt['correlationId'], 'source' => 'mobile_lab',
+        ]);
+        Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
+    public function test_edit_is_opt_in_for_the_exact_current_owner_and_draft(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $outside = Client::factory()->create(['active' => true]);
+        $owner = $this->owner($client);
+        $this->authenticate($owner);
+        $id = $this->postJson(self::PATH, ['notes' => null], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()->json('subjectId');
+        $path = self::PATH.'/'.$id;
+        $this->getJson($path.'/edit-state')->assertNotFound();
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonMissing(['key' => 'portal.drafts.edit']);
+
+        config(['mobile.portal_draft_edit' => true]);
+        $state = $this->getJson($path.'/edit-state')->assertOk()->json();
+        $payload = ['version' => $state['version'], 'draft' => $state['draft']];
+        $key = (string) Str::uuid();
+        $this->postJson($path.'/edits', $payload, ['Idempotency-Key' => $key])->assertOk();
+
+        foreach ([$this->owner($client), $this->owner($outside)] as $differentOwner) {
+            $this->authenticate($differentOwner);
+            $this->getJson($path.'/edit-state')->assertNotFound();
+            $this->postJson($path.'/edits', $payload, ['Idempotency-Key' => $key])->assertNotFound();
+            $this->getJson('/api/mobile/v1/portal/order-draft-edit-operations/'.$key)->assertNotFound();
+        }
+
+        $delegate = $this->owner($client);
+        $delegate->forceFill(['portal_permissions' => ['sections' => ['orders']]])->save();
+        $this->authenticate($delegate);
+        $this->getJson($path.'/edit-state')->assertForbidden();
+        $this->postJson($path.'/edits', $payload, ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+
+        $this->authenticate($owner);
+        MerchandiseRequest::query()->whereKey($id)->update(['status' => MerchandiseRequest::STATUS_PENDING]);
+        $this->postJson($path.'/edits', $payload, ['Idempotency-Key' => $key])->assertNotFound();
+        $this->getJson('/api/mobile/v1/portal/order-draft-edit-operations/'.$key)->assertNotFound();
+        $this->assertDatabaseCount('mobile_portal_draft_edit_receipts', 1);
+    }
+
+    public function test_same_second_web_save_invalidates_edit_version_and_mobile_cannot_submit(): void
+    {
+        config(['mobile.portal_draft_edit' => true]);
+        $this->freezeTime();
+        $client = Client::factory()->create(['active' => true]);
+        $owner = $this->owner($client);
+        $this->authenticate($owner);
+        $id = $this->postJson(self::PATH, ['notes' => null], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()->json('subjectId');
+        $path = self::PATH.'/'.$id;
+        $state = $this->getJson($path.'/edit-state')->assertOk()->json();
+        $this->actingAs($owner)->patch(route('merchandise-requests.draft.update', $id), $state['draft'] + ['submit_action' => 'draft'])
+            ->assertRedirect();
+        $next = $this->getJson($path.'/edit-state')->assertOk()->json();
+        $this->assertNotSame($state['version'], $next['version']);
+
+        $key = (string) Str::uuid();
+        $headers = ['Idempotency-Key' => $key];
+        $this->postJson($path.'/edits', ['version' => $state['version'], 'draft' => $state['draft']], $headers)
+            ->assertConflict()->assertJsonPath('code', 'draft_version_conflict');
+        $next['draft']['submit_action'] = 'submit';
+        $this->postJson($path.'/edits', ['version' => $next['version'], 'draft' => $next['draft']], $headers)
+            ->assertUnprocessable();
+        unset($next['draft']['submit_action']);
+        $foreign = $this->stock(Client::factory()->create(['active' => true]), 'SKU-FUERA-DEL-AMBITO');
+        $next['draft']['lines'] = [[
+            'item_id' => $foreign->item_id, 'stock_pallet_id' => $foreign->id, 'line_type' => WmsLineType::PALLET, 'quantity' => 1,
+        ]];
+        $this->postJson($path.'/edits', ['version' => $next['version'], 'draft' => $next['draft']], $headers)
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('merchandise_requests', ['id' => $id, 'status' => MerchandiseRequest::STATUS_DRAFT]);
+        $this->assertDatabaseCount('mobile_portal_draft_edit_receipts', 0);
+    }
+
     private function stock(Client $client, string $sku): StockPallet
     {
         $item = Item::factory()->create(['client_id' => $client->id, 'sku' => $sku, 'active' => true, 'units_per_pallet' => 100]);
