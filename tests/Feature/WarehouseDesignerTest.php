@@ -221,7 +221,7 @@ final class WarehouseDesignerTest extends TestCase
         $preview = $this->postJson($this->route('preview', $site), ['version' => 0, 'document' => $document])->assertOk()->json();
         $this->postJson($this->route('publish', $site), ['version' => 0, 'document' => $document, 'token' => $preview['token'],
             'confirmed' => true])->assertOk()->assertJsonPath('created', 15);
-        $old = $site->locations()->where('code', 'N23E1R1H1')->sole();
+        $old = $site->locations()->where('code', 'N23-E01-01-01')->sole();
 
         DB::transaction(function () use ($manager, $site, $old): void {
             $locked = Warehouse::query()->lockForUpdate()->findOrFail($site->id);
@@ -328,7 +328,7 @@ final class WarehouseDesignerTest extends TestCase
         $document['overrides'] = [['key' => 'r1:1:1:1', 'code' => 'N23E1R1H1', 'name' => 'Estantería 1 · Nivel bajo']];
         $this->actingAs($admin)->postJson($this->route('save', $site), ['version' => 0, 'document' => $document])->assertCreated();
         $review = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
-            ->assertJsonPath('geometry.features.0.element_code', 'N23C1')
+            ->assertJsonPath('geometry.features.0.element_code', 'N23-CALLE-1')
             ->assertJsonPath('geometry.features.63.element_code', 'N23P1')
             ->assertJsonPath('catalog_changes.0.before.code', 'LEGADO-01')
             ->assertJsonPath('catalog_changes.0.after.code', 'N23E1R1H1')
@@ -378,7 +378,7 @@ final class WarehouseDesignerTest extends TestCase
         $repaired = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
             ->assertJsonPath('linked.0.location_id', $existing->id)->assertJsonPath('linked.0.code', 'LEGADO-01')
             ->assertJsonCount(0, 'conflicts')->json();
-        $this->assertContains('N19E2R3H5D2', array_column($repaired['new'], 'code'));
+        $this->assertContains('N19-E02-05-03-02', array_column($repaired['new'], 'code'));
         $this->assertSame('LEGADO-01', $existing->fresh()->code);
     }
 
