@@ -36,6 +36,8 @@ param(
 
     [switch]$DispatchLoadingRead,
 
+    [switch]$InventoryMovementHistory,
+
     [switch]$DraftEdit,
 
     [switch]$DraftEditConsumer,
@@ -164,6 +166,8 @@ if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requi
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
 if ($DispatchLoadingRead -and !$AgendaBlind) { throw 'El ensayo de carga de vehículos requiere la ventana AgendaBlind.' }
 if ($DispatchLoadingRead) { Write-Output 'Opt-in adicional: lectura y cotejo de carga de vehículos.' }
+if ($InventoryMovementHistory -and !$AgendaBlind) { throw 'El ensayo del histórico de inventario requiere la ventana AgendaBlind.' }
+if ($InventoryMovementHistory) { Write-Output 'Opt-in adicional: histórico de movimientos de inventario.' }
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
 if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titular.' }
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
@@ -230,6 +234,7 @@ try {
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
     $script:mobileGroupedDispatchLoading = $DispatchLoadingRead.IsPresent
+    $script:mobileGroupedInventoryHistory = $InventoryMovementHistory.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
@@ -261,6 +266,7 @@ try {
             $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_DISPATCH_LOADING_READ = if ($script:mobileGroupedDispatchLoading) { 'true' } else { 'false' }
             if ($script:mobileGroupedDispatchLoading) { $environment.DECA_DISPATCH_ENABLED = 'false' }
+            $environment.WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY = if ($script:mobileGroupedInventoryHistory) { 'true' } else { 'false' }
             if ($script:mobileGroupedPutaway) {
                 $environment.WMS_MOBILE_LAB_PUTAWAY_CONFIRM = 'true'
             }
@@ -361,6 +367,10 @@ try {
             if ($DispatchLoadingRead) {
                 if ($fixture.dispatchLoadingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de carga de vehículos.' }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT = $fixture.dispatchLoadingAuditSha256
+            }
+            if ($InventoryMovementHistory) {
+                if ($fixture.inventoryMovementAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida del histórico de inventario.' }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_INVENTORY_HISTORY_SNAPSHOT = $fixture.inventoryMovementAuditSha256
             }
         }
         if ($ShipmentDetail) {
@@ -491,6 +501,19 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_PENDING_CODE = $fixture.dispatchLoadingPendingCode
                 $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_VERIFIED_CODE = $fixture.dispatchLoadingVerifiedCode
                 $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_OTHER_CODE = $fixture.dispatchLoadingOtherCode
+            }
+            if ($InventoryMovementHistory) {
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_E2E = '1'
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_CLIENT_ID = $fixture.inventoryMovementClientId
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_WAREHOUSE_ID = $fixture.inventoryMovementWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_OTHER_WAREHOUSE_ID = $fixture.inventoryMovementOtherWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_DATE = $fixture.inventoryMovementDate
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_MOVEMENT_ID = $fixture.inventoryMovementId
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_OTHER_MOVEMENT_ID = $fixture.inventoryMovementOtherId
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_TYPE = $fixture.inventoryMovementType
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_CONFIDENCE = $fixture.inventoryMovementConfidence
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_DELTA = $fixture.inventoryMovementDelta
+                $scenarioEnvironment.MAXIMO_LAB_INVENTORY_MOVEMENTS_OTHER_DELTA = $fixture.inventoryMovementOtherDelta
             }
             if ($fixture.portalDraftReference) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_DRAFT_REFERENCE = $fixture.portalDraftReference
