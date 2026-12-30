@@ -33,7 +33,7 @@ try {
     for (const path of ['/stock/relocations/history', '/tasks/putaway?' + pair, '/notifications']) {
       assert.ok(Array.isArray(json(await call('GET', path, as(operator)), 200).items))
     }
-    json(await call('GET', '/portal/order-draft-options', as(owner)), 200)
+    assert.ok(Array.isArray(json(await call('GET', '/portal/order-draft-options?query=MOB', as(owner)), 200).items))
     console.log('Perfil agrupado HTTPS: reubicación con historial, ubicación por pareja, portal y bandeja activos.')
   } else {
     for (const capabilities of operatorCapabilities) {

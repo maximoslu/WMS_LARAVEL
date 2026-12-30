@@ -100,6 +100,7 @@ try {
     $inboxBranch = $groupBranch
     $InboxCommit = $GroupCommit
     $groupFixtureSeeded = $false
+    $groupConsumerStarted = $false
     try {
         Stop-LabApplication
         & git -C $repo switch $groupBranch
@@ -148,6 +149,7 @@ try {
                 [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
             }
             try {
+                $groupConsumerStarted = $true
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {
@@ -160,7 +162,7 @@ try {
         try {
             if ($groupFixtureSeeded) {
                 try {
-                    if ($ConsumerScript) {
+                    if ($groupConsumerStarted) {
                         Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'audit') $groupFixtureEnvironment)
                     }
                 } finally {
