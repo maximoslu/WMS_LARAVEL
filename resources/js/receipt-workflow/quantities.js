@@ -21,16 +21,18 @@ export function attestReceiptCount({ total, full, unitsPerPallet, peaks }, count
 export function partitionReceiptLine(source, { fullOrUnits, peakIndexes, serials }) {
     const { total, full, unitsPerPallet, peaks, accredited, serials: originalSerials } = source;
     const indexes = new Set(peakIndexes);
-    if (!Number.isSafeInteger(fullOrUnits) || fullOrUnits < 0 || fullOrUnits > (unitsPerPallet ? full : total)
+    const hasBreakdown = unitsPerPallet > 0 || peaks.length > 0;
+    const available = unitsPerPallet ? full : (hasBreakdown ? 0 : total);
+    if (!Number.isSafeInteger(fullOrUnits) || fullOrUnits < 0 || fullOrUnits > available
         || indexes.size !== peakIndexes.length || peakIndexes.some(index => !Number.isInteger(index) || index < 0 || index >= peaks.length)) {
         throw new Error('Selecciona cantidades y picos de esta línea.');
     }
-    if (unitsPerPallet && total !== sumReceiptBreakdown(full, unitsPerPallet, peaks)) {
+    if (hasBreakdown && total !== sumReceiptBreakdown(full, unitsPerPallet, peaks)) {
         throw new Error('Concilia primero el total con los palés y picos de la línea.');
     }
 
     const movedPeaks = peaks.filter((_, index) => indexes.has(index));
-    const movedUnits = unitsPerPallet ? sumReceiptBreakdown(fullOrUnits, unitsPerPallet, movedPeaks) : fullOrUnits;
+    const movedUnits = hasBreakdown ? sumReceiptBreakdown(fullOrUnits, unitsPerPallet, movedPeaks) : fullOrUnits;
     if (movedUnits <= 0 || movedUnits >= total) throw new Error('Elige una parte de la cantidad. Para mover todo, cambia el destino.');
 
     const key = value => value.toLocaleUpperCase('es');

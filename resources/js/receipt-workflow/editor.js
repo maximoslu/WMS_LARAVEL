@@ -8,7 +8,7 @@ const value = (row, key) => field(row, key)?.value?.trim() || '';
 const number = (row, key) => wholeNumber(value(row, key));
 const peakFields = row => [...row.querySelectorAll('[data-line-peak]')];
 const serialField = row => find(row, '[name$="[serial_numbers]"]');
-const parseSerials = text => String(text ?? '').split(/[\r\n;,]+/).map(entry => entry.trim()).filter(Boolean);
+const parseSerials = text => String(text ?? '').split(/\r\n|[\n\r\v\f\x85\u2028\u2029]/u).map(entry => entry.trim()).filter(Boolean);
 
 function assign(input, content) {
     if (input) input.value = content ?? '';
@@ -154,7 +154,7 @@ function lineState(row) {
     const item = value(row, 'item-id');
     const description = value(row, 'description');
     const entered = Boolean(sku || item || description || line.total);
-    const validBalance = (!line.unitsPerPallet || (!line.full && !line.peaks.length))
+    const validBalance = (!line.full && !line.peaks.length)
         || line.total === sumReceiptBreakdown(line.full, line.unitsPerPallet, line.peaks);
     const pending = entered && (!line.total || !(item || (sku && description)) || !validBalance || line.observed > 0
         || (!value(row, 'location') && !value(row, 'unlocated')) || row.dataset.reviewAi === 'true');
@@ -200,7 +200,8 @@ function reviewLine(row, data) {
 
 function summarizeHeader(workflow, form) {
     for (const output of workflow.querySelectorAll('[data-review-header]')) {
-        const input = form.elements.namedItem(output.dataset.reviewHeader);
+        const input = output.dataset.reviewHeader === 'client_id' ? find(form, '[data-receipt-client]')
+            : form.elements.namedItem(output.dataset.reviewHeader);
         const date = input?.value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
         const current = input?.selectedOptions?.[0]?.value ? input.selectedOptions[0].textContent.trim()
             : input?.name === 'supplier_id' && input.value ? find(form, '[data-receipt-supplier-picker] [data-autocomplete-input]')?.value
@@ -216,7 +217,7 @@ function setSerials(row, serials) {
 }
 
 function updateSplitRow(row, split, sourcePerPallet) {
-    find(row, '[data-quantity-mode]').value = sourcePerPallet ? 'breakdown' : 'total';
+    find(row, '[data-quantity-mode]').value = sourcePerPallet || split.peaks.length ? 'breakdown' : 'total';
     assign(field(row, 'quantity'), split.total);
     assign(field(row, 'units'), sourcePerPallet || '');
     assign(field(row, 'pallet-count'), split.full);
@@ -262,7 +263,8 @@ function setupSplit(dialog, workflow, createRow, refresh) {
     function preview() {
         const picked = selection();
         const peaks = source.peaks.filter((_, index) => picked.peakIndexes.includes(index));
-        const moved = source.unitsPerPallet ? sumReceiptBreakdown(picked.fullOrUnits, source.unitsPerPallet, peaks) : picked.fullOrUnits;
+        const moved = source.unitsPerPallet || source.peaks.length
+            ? sumReceiptBreakdown(picked.fullOrUnits, source.unitsPerPallet, peaks) : picked.fullOrUnits;
         setText(dialog, '[data-split-summary]', `${format.format(moved)} unidades al nuevo destino · ${format.format(source.total - moved)} quedan en origen`);
     }
 
@@ -279,12 +281,13 @@ function setupSplit(dialog, workflow, createRow, refresh) {
             label.append(checkbox, ` Pico ${index + 1} · ${format.format(units)} unidades`);
             return label;
         }));
-        find(dialog, '[data-split-peaks]').hidden = !source.peaks.length || !source.unitsPerPallet;
+        find(dialog, '[data-split-peaks]').hidden = !source.peaks.length;
+        find(dialog, '[data-split-quantity-group]').hidden = !source.unitsPerPallet && source.peaks.length > 0;
         find(dialog, '[data-split-serial-group]').hidden = !source.serials.length;
         setText(dialog, '[data-split-origin]', `${value(row, 'sku') || 'Referencia'} · ${format.format(source.total)} unidades`);
         setText(dialog, '[data-split-quantity-label]', source.unitsPerPallet ? 'Palés completos que se trasladan' : 'Unidades que se trasladan');
         amount.value = '0';
-        amount.max = source.unitsPerPallet ? source.full : source.total;
+        amount.max = source.unitsPerPallet ? source.full : (source.peaks.length ? 0 : source.total);
         serials.value = '';
         alert.hidden = true;
         preview();
@@ -334,7 +337,10 @@ function importAi(workflow, button, createRow, rows, refresh) {
         setSerials(row, line.serial_numbers ?? []);
         find(row, '[data-quantity-mode]').value = line.full_pallets || line.peaks?.length ? 'breakdown' : 'total';
         row.dataset.reviewAi = 'true';
-        row.dataset.aiWarning = (line.warnings ?? []).slice(0, 2).join(' ') || 'Revisa los datos propuestos antes de confirmar.';
+        const declared = !line.total_units && line.reported_quantity && line.unit_of_measure_label
+            ? `Documento: ${format.format(line.reported_quantity)} ${line.unit_of_measure_label}. Indica su equivalencia en unidades de producto.` : '';
+        row.dataset.aiWarning = [declared, ...(line.warnings ?? []).slice(0, 2)].filter(Boolean).join(' ')
+            || 'Revisa los datos propuestos antes de confirmar.';
         find(row, '[data-receipt-line-details]').open = false;
         updateReceiptQuantities(row);
     }
@@ -473,7 +479,8 @@ export function setupReceiptWorkflow(form, createRow) {
         for (const [attribute, reason] of quantityReasons) {
             if (row && Object.hasOwn(event.target.dataset, attribute)) updateReceiptQuantities(row, reason);
         }
-        if (row?.dataset.reviewAi === 'true' && !event.target.matches('[data-autocomplete-input]')) {
+        if (row?.dataset.reviewAi === 'true' && event.target.matches('[data-line-quantity], [data-line-units], [data-line-pallet-count], [data-line-peak]')
+            && lineState(row).validBalance && number(row, 'quantity')) {
             delete row.dataset.reviewAi;
             delete row.dataset.aiWarning;
         }
@@ -493,11 +500,12 @@ export function setupReceiptWorkflow(form, createRow) {
     });
     form.addEventListener('receipt-lines-updated', refresh);
     document.addEventListener('receipt-document-changed', event => {
-        if (documentName) documentName.textContent = event.detail.document?.name || 'Sin documento';
+        const attached = event.detail?.document;
+        if (documentName) documentName.textContent = attached?.name || 'Sin documento';
         if (!ai) return;
-        ai.disabled = ai.dataset.aiEnabled !== '1' || !event.detail.document;
+        ai.disabled = ai.dataset.aiEnabled !== '1' || !attached;
         setText(workflow, '[data-receipt-interpret-help]', ai.dataset.aiEnabled !== '1' ? 'IA no disponible'
-            : event.detail.document ? 'Genera una propuesta para revisar.' : 'Adjunta un albarán en el paso anterior.');
+            : attached ? 'Genera una propuesta para revisar.' : 'Adjunta un albarán en el paso anterior.');
     });
     form.addEventListener('invalid', event => {
         const invalidStep = Number(event.target.closest('[data-receipt-panel]')?.dataset.receiptPanel);

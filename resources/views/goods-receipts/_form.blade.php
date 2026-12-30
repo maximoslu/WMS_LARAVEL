@@ -4,7 +4,8 @@
 
     $isEditing = $receipt->exists;
     $isConfirmed = $receipt->isConfirmed();
-    $selectedStep = $isEditing ? min(3, max(1, (int) old('receipt_step', request()->integer('step', $isConfirmed ? 3 : 2)))) : 1;
+    $fixedClient = $isEditing;
+    $selectedStep = $isEditing ? min(3, max(1, (int) old('receipt_step', $receiptStep ?? request()->integer('step', $isConfirmed ? 3 : 2)))) : 1;
     $steps = [1 => 'Recepción y documentación', 2 => 'Mercancía y ubicación', 3 => 'Revisión y confirmación'];
     $breadcrumbs = [
         ['label' => 'Panel de control', 'href' => route('dashboard'), 'icon' => 'dashboard'],
@@ -30,7 +31,7 @@
         <ol>
             @foreach ($steps as $number => $label)
                 <li>
-                    <button type="button" class="receipt-step-control" data-receipt-step="{{ $number }}" aria-controls="receipt-step-{{ $number }}"
+                    <button type="button" class="receipt-step-control" data-receipt-step="{{ $number }}" @if ($isEditing || $number === 1) aria-controls="receipt-step-{{ $number }}" @endif
                         @if ($selectedStep === $number) aria-current="step" @endif @disabled(!$isEditing && $number > 1)>
                         <span class="receipt-step-number" aria-hidden="true">{{ $number }}</span>
                         <span>{{ $label }}</span>
@@ -69,14 +70,17 @@
         <section id="receipt-step-1" class="surface-card receipt-step" data-receipt-panel="1" aria-labelledby="receipt-step-heading-1" @if ($selectedStep !== 1) hidden @endif>
             <h3 id="receipt-step-heading-1" tabindex="-1">Recepción y documentación</h3>
             <div class="receipt-fields receipt-fields--header">
+                @if ($fixedClient)
+                    <input type="hidden" name="client_id" value="{{ $receipt->client_id }}">
+                @endif
                 <label class="auth-field">
                     <span>Cliente</span>
-                    <select name="client_id" class="auth-input" required data-receipt-client
+                    <select @unless ($fixedClient) name="client_id" required @endunless class="auth-input" data-receipt-client @disabled($fixedClient)
                         @error('client_id') aria-invalid="true" aria-describedby="receipt-client-error" @enderror>
                         <option value="">Selecciona cliente</option>
                         @foreach ($clients as $client)
                             <option value="{{ $client->id }}" data-requires-vehicle-type="{{ $client->requiresVehicleType() ? 1 : 0 }}"
-                                @selected((string) old('client_id', $receipt->client_id) === (string) $client->id)>{{ $client->name }}</option>
+                                @selected((string) ($fixedClient ? $receipt->client_id : old('client_id', $receipt->client_id)) === (string) $client->id)>{{ $client->name }}</option>
                         @endforeach
                     </select>
                     @error('client_id')<small id="receipt-client-error" class="form-error">{{ $message }}</small>@enderror
@@ -107,13 +111,16 @@
                 </label>
             </div>
 
-            @if (View::exists('goods-receipts._draft-documents'))
+            @if (!$isConfirmed && view()->exists('goods-receipts._draft-documents'))
                 @include('goods-receipts._draft-documents', ['receiptForDocuments' => $isEditing ? $receipt : null])
             @else
                 <label class="auth-field">
                     <span>Albarán adjunto</span>
                     <input type="file" name="document" class="auth-input" accept=".pdf,.jpg,.jpeg,.png" data-receipt-document-input>
                     <small class="helper-text">{{ GoodsReceiptDocumentRules::helperText() }}</small>
+                    @if ($receipt->document_path)
+                        <a href="{{ route('goods-receipts.document', $receipt) }}" target="_blank" rel="noreferrer">Ver {{ $receipt->document_original_name }}</a>
+                    @endif
                 </label>
             @endif
 
@@ -131,7 +138,7 @@
                 @unless ($isConfirmed)
                     <div class="receipt-methods" aria-label="Introducir mercancía">
                         <div class="receipt-method">
-                            <button type="submit" name="interpret_after_save" value="1" class="button-secondary compact-button" data-receipt-interpret
+                            <button type="submit" name="interpret_after_save" value="1" formnovalidate class="button-secondary compact-button" data-receipt-interpret
                                 data-ai-enabled="{{ (int) config('services.openai.receipt_enabled', false) }}" @disabled(!$receipt->document_path || !config('services.openai.receipt_enabled', false))>
                                 Interpretar con IA
                             </button>
@@ -194,9 +201,15 @@
                         @error('vehicle_type')<small class="form-error">{{ $message }}</small>@enderror
                     </label>
                     <div data-receipt-transport-mode>
-                        @include('components.transport-mode-fields', ['movement' => $receipt])
+                        @include('components.transport-mode-fields', ['movement' => $receipt, 'compactTransport' => true])
                     </div>
                 </section>
+                @if ($receipt->inbound_notice_id && auth()->user()->canAccessRole(\App\Models\Role::ADMINISTRACION))
+                    <label class="auth-field receipt-notes">
+                        <span>Motivo si autoriza un exceso</span>
+                        <input class="auth-input" type="text" name="excess_reason" maxlength="1000" value="{{ old('excess_reason') }}">
+                    </label>
+                @endif
                 <section class="receipt-review-section" aria-label="Incidencias y notificación">
                     @include('goods-receipts._incident-fields', ['receipt' => $receipt])
                     @unless ($isConfirmed)
@@ -219,7 +232,7 @@
 
             <footer class="receipt-workflow-footer surface-card">
                 <button type="button" class="button-secondary compact-button" data-receipt-previous @if ($selectedStep === 1) hidden @endif>Volver</button>
-                <button type="submit" class="{{ $isConfirmed ? 'button-primary' : 'button-secondary' }} compact-button">{{ $isConfirmed ? 'Guardar corrección' : 'Guardar borrador' }}</button>
+                <button type="submit" class="{{ $isConfirmed ? 'button-primary' : 'button-secondary' }} compact-button" @unless ($isConfirmed) formnovalidate @endunless>{{ $isConfirmed ? 'Guardar corrección' : 'Guardar borrador' }}</button>
                 <button type="button" class="button-primary compact-button" data-receipt-next @if ($selectedStep === 3) hidden @endif>Continuar</button>
                 @unless ($isConfirmed)
                     <button type="submit" class="button-primary compact-button" name="confirm_after_save" value="1" data-receipt-confirm

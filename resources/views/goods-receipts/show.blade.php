@@ -129,7 +129,7 @@
                 <a href="{{ route('labels.goods-receipt', $receipt) }}" target="_blank" rel="noopener noreferrer" class="button-primary compact-button btn-compact">Generar etiquetas</a>
             @endif
             @if ($isEditable)
-                <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-compact">Editar</a>
+                <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-compact">{{ $receipt->isConfirmed() ? 'Editar' : 'Continuar borrador' }}</a>
                 <button type="button" class="button-primary compact-button btn-compact goods-receipt-manual-action" data-add-line>Añadir línea manual</button>
                 <button type="submit" form="goods-receipt-update-form" class="button-primary compact-button btn-compact">Guardar</button>
 

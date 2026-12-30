@@ -14,14 +14,23 @@
             </select>
             @error('transport_mode')<small class="form-error">{{ $message }}</small>@enderror
         </label>
-        <div class="transport-mode-help">
+        @if ($compactTransport ?? false)
+            <details class="transport-mode-help">
+                <summary>Cómo se contabiliza el transporte</summary>
+        @else
+            <div class="transport-mode-help">
+        @endif
             <p data-transport-monge>Selecciona un vehículo activo de Monge. Para un tráiler a cargo de MAXIMO selecciona Subcontratado.</p>
             <p>Monge y subcontratado por MAXIMO suman un servicio de transporte. La agencia y el transporte del cliente no suman viajes de MAXIMO.</p>
             <small class="helper-text" aria-label="Cami&oacute;n propio">Equivalencia anterior: Camión propio MAXIMO corresponde a Monge o subcontratado; Camión externo corresponde al transporte del cliente.</small>
             @if ($movement->exists && $movement->transport_mode === null)
                 <p>Registro anterior: {{ \App\Support\TransportMode::label(null, (bool) $movement->camion_propio) }}. Selecciona la modalidad real antes de confirmar.</p>
             @endif
-        </div>
+        @if ($compactTransport ?? false)
+            </details>
+        @else
+            </div>
+        @endif
     </div>
     <label class="auth-field"><span>Matrícula del vehículo / tractora</span>
         <input name="transport[tractor_plate]" list="monge-vehicles" maxlength="20" class="auth-input" value="{{ old('transport.tractor_plate', $data['tractor_plate'] ?? '') }}" data-transport-plate>
