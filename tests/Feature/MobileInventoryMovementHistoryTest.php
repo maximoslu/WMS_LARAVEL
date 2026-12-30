@@ -19,6 +19,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\TestCase;
 
 final class MobileInventoryMovementHistoryTest extends TestCase
@@ -123,6 +125,57 @@ final class MobileInventoryMovementHistoryTest extends TestCase
         config(['mobile.inventory_movement_history' => false]);
         $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonMissing(['key' => 'inventory-movements.read']);
         $this->getJson(self::PATH.$this->pair())->assertNotFound();
+    }
+
+    public function test_the_window_uses_canonical_receipts_and_retires_only_the_temporary_scopes(): void
+    {
+        $this->client->update(['code' => 'MOB-AURORA']);
+        $this->admin->update(['email' => 'administracion@mobile-lab.test']);
+        $operator = $this->actor(Role::ALMACEN);
+        $operator->update(['email' => 'almacen@mobile-lab.test']);
+        $this->actor(Role::ALMACEN)->update(['email' => 'almacen2@mobile-lab.test']);
+        $director = $this->actor(Role::SUPERADMIN);
+        $director->update(['email' => 'direccion@mobile-lab.test']);
+        $fixture = new MobileInventoryMovementHistoryLabFixture('RL30DEC32F9');
+        $manifest = $fixture->seed();
+        $pair = [
+            'warehouseId' => $manifest['inventoryMovementWarehouseId'], 'type' => $manifest['inventoryMovementType'],
+            'from' => $manifest['inventoryMovementDate'], 'to' => $manifest['inventoryMovementDate'],
+        ];
+        $otherPair = ['warehouseId' => $manifest['inventoryMovementOtherWarehouseId']] + $pair;
+        $this->authenticate($this->admin);
+        $this->getJson(self::PATH.$this->pair($pair))->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $manifest['inventoryMovementId'])->assertJsonPath('items.0.unitsDelta', '17')
+            ->assertJsonPath('items.0.confidence', 'exact')->assertJsonPath('items.0.fromWarehouseId', null)
+            ->assertJsonPath('items.0.toWarehouseId', $manifest['inventoryMovementWarehouseId']);
+        $this->getJson(self::PATH.$this->pair($otherPair))->assertNotFound();
+        $this->getJson(self::PATH.$this->pair(['type' => 'dispatch'] + $pair))->assertOk()->assertJsonPath('items', []);
+        $this->authenticate($operator);
+        $this->getJson(self::PATH.$this->pair($pair))->assertForbidden();
+        $this->authenticate($director);
+        $this->getJson(self::PATH.$this->pair($otherPair))->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $manifest['inventoryMovementOtherId'])->assertJsonPath('items.0.unitsDelta', '13');
+        $this->assertSame([
+            'inventoryHistoryReceipts' => 2, 'inventoryHistoryMovements' => 2, 'inventoryHistoryUnits' => 30,
+            'inventoryHistoryNewMovements' => 0, 'inventoryHistoryConfidence' => 'exact',
+        ], $fixture->audit($manifest['inventoryMovementAuditSha256']));
+
+        $warehouse = Warehouse::query()->findOrFail($manifest['inventoryMovementWarehouseId']);
+        $this->movement(InventoryMovement::MANUAL_ADJUSTMENT, $warehouse, $warehouse, -1);
+        try {
+            $fixture->audit($manifest['inventoryMovementAuditSha256']);
+            $this->fail('La auditoría debía detectar el movimiento adicional.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('Cambió la cohorte sintética', $exception->getMessage());
+        }
+
+        $this->assertSame(['inventoryHistoryScopesRetired' => 3], $fixture->close());
+        $this->assertSame(['inventoryHistoryScopesRetired' => 0], $fixture->close());
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('stock_pallets', 2);
+        $this->authenticate($this->admin);
+        $this->getJson(self::PATH.$this->pair($pair))->assertNotFound();
+        $this->getJson(self::PATH.$this->pair())->assertOk()->assertJsonPath('items', []);
     }
 
     private function movement(string $type, ?Warehouse $from, ?Warehouse $to, int $delta, string $when = '2026-12-30 08:00:00', string $confidence = 'exact'): InventoryMovement

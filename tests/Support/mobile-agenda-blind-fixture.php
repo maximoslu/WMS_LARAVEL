@@ -7,6 +7,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
+use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
@@ -34,6 +35,7 @@ try {
 
     $fixture = new MobileAgendaBlindFixture($cohort);
     $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
+    $inventoryHistory = config('mobile.inventory_movement_history') === true ? new MobileInventoryMovementHistoryLabFixture($cohort) : null;
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
     $execution = config('mobile.picking_confirm') === true && getenv('WMS_MOBILE_GROUP_PICKING_EXECUTE') !== 'false'
         ? new MobilePickingLabFixture($cohort, execute: true) : null;
@@ -67,6 +69,7 @@ try {
             fn (): array => $shortageReview?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
             fn (): array => $dispatchLoading?->close() ?? [],
+            fn (): array => $inventoryHistory?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
         ];
         $result = [];
@@ -91,12 +94,14 @@ try {
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
             + ($picking?->audit() ?? []) + $auditPacking()
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
+            + ($inventoryHistory?->audit((string) getenv('WMS_MOBILE_GROUP_INVENTORY_HISTORY_SNAPSHOT')) ?? [])
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? [])
             + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? [])
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
+            + ($inventoryHistory?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
             + ($shortage === null ? [] : ['pickingShortage' => $shortage->seed()])
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
