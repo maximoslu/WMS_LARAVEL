@@ -67,6 +67,20 @@ final class SessionController
         return response()->noContent();
     }
 
+    public function index(Request $request, MobileSessionService $sessions): JsonResponse
+    {
+        $input = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000']]);
+
+        return response()->json($sessions->activeForAccount($request, (int) ($input['page'] ?? 1)));
+    }
+
+    public function destroyOther(Request $request, MobileSessionService $sessions, string $mobileSession): Response
+    {
+        $sessions->revokeOther($request, $mobileSession);
+
+        return response()->noContent();
+    }
+
     private function json(Request $request, array $rules): array
     {
         $keys = array_filter(array_keys($rules), fn (string $key): bool => ! str_contains($key, '.'));

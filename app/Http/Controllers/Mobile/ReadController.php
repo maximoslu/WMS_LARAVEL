@@ -34,7 +34,7 @@ final class ReadController
             'actorId' => (string) $user->id,
             'displayName' => Str::limit($user->name, 200, ''),
             'role' => $user->role->slug,
-            'capabilities' => $this->access->capabilities($user),
+            'capabilities' => [['key' => 'sessions.manage'], ...$this->access->capabilities($user)],
         ]);
     }
 

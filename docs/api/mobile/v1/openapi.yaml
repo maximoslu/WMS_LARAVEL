@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.5.0-lab.1
+  version: 1.6.0-lab.1
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -25,6 +25,20 @@ paths:
   /auth/sessions:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listOwnSessions
+      description: Lista hasta 20 familias móviles vigentes de la misma cuenta. La credencial de instalación permanece en el servidor.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+      responses:
+        '200':
+          description: Sesiones ordenadas por identificador descendente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileOwnSessionsPage' }
+        default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createSession
       security: []
@@ -88,6 +102,24 @@ paths:
           headers:
             X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
         '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/sessions/{mobileSession}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: mobileSession
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+    delete:
+      operationId: revokeOtherSession
+      description: Revoca otra familia vigente de la misma cuenta. Respeta las comprobaciones de identidad del WMS.
+      responses:
+        '204':
+          description: Familia de sesión revocada.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /me:
     parameters:
@@ -710,6 +742,25 @@ components:
         refreshToken: { $ref: '#/components/schemas/Credential' }
         refreshExpiresAt: { $ref: '#/components/schemas/UtcTimestamp' }
         installationId: { $ref: '#/components/schemas/Identifier' }
+    MobileOwnSession:
+      type: object
+      required: [id, platform, current, startedAt, expiresAt]
+      properties:
+        id: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        platform: { type: string, enum: [android, ios, web] }
+        current: { type: boolean }
+        startedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        expiresAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobileOwnSessionsPage:
+      type: object
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MobileOwnSession' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     Capability:
       type: object
       required: [key]

@@ -164,6 +164,13 @@ final class MobileSessionService
 
     public function withLockedAssignmentContext(Request $request, callable $operation): mixed
     {
+        return $this->withLockedAccess($request, fn (User $actor, MobileSession $session): mixed => $operation(
+            $actor, $this->hashSessionFamily($session),
+        ));
+    }
+
+    private function withLockedAccess(Request $request, callable $operation): mixed
+    {
         $digest = $this->digest((string) $request->bearerToken());
         $known = $this->activeAccess($request);
 
@@ -172,7 +179,7 @@ final class MobileSessionService
             $session = MobileSession::query()->lockForUpdate()->find($known->id);
             $this->requireCurrentAccess($session, $actor, $digest);
 
-            return $operation($actor, $this->hashSessionFamily($session));
+            return $operation($actor, $session);
         }, 3);
     }
 
@@ -198,6 +205,44 @@ final class MobileSessionService
     private function hashSessionFamily(MobileSession $session): string
     {
         return hash_hmac('sha256', 'wms-mobile-task-family:v1:'.$session->id, (string) config('app.key'));
+    }
+
+    public function activeForAccount(Request $request, int $page): array
+    {
+        $current = $this->activeAccess($request);
+        $actor = $current->user;
+        $sessions = MobileSession::query()->where('user_id', $actor->id)
+            ->whereNull('revoked_at')->where('refresh_expires_at', '>', now())
+            ->where('factor_version', $this->factorVersion($actor))
+            ->where('password_stamp', $this->passwordStamp($actor))
+            ->orderByDesc('id')->simplePaginate(20, page: $page);
+
+        return [
+            'items' => $sessions->getCollection()->map(fn (MobileSession $session) => [
+                'id' => (string) $session->id,
+                'platform' => $session->platform,
+                'current' => $session->id === $current->id,
+                'startedAt' => $this->iso($session->created_at),
+                'expiresAt' => $this->iso($session->refresh_expires_at),
+            ])->all(),
+            'page' => $sessions->currentPage(),
+            'nextPage' => $sessions->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    public function revokeOther(Request $request, string $id): void
+    {
+        $this->withLockedAccess($request, function (User $actor, MobileSession $current) use ($request, $id): void {
+            if ((string) $current->id === $id) {
+                throw new MobileProblem(409, 'session_is_current');
+            }
+            $session = MobileSession::query()->where('user_id', $actor->id)->lockForUpdate()->find($id);
+            if ($session === null || ! $this->valid($session, $actor)) {
+                throw new MobileProblem(404, 'not_found');
+            }
+            $session->update(['revoked_at' => now()]);
+            $this->audit($request, $actor, 'mobile_session_revoked', 'Sesión móvil cerrada desde otra instalación.');
+        });
     }
 
     public function revoke(Request $request): void

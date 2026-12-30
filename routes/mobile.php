@@ -20,6 +20,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         require __DIR__.'/mobile-read.php';
         require __DIR__.'/mobile-tasks.php';
 
+        Route::get('/auth/sessions', [SessionController::class, 'index'])->name('session.index');
+        Route::delete('/auth/sessions/{mobileSession}', [SessionController::class, 'destroyOther'])
+            ->where('mobileSession', '[1-9][0-9]{0,18}')->name('session.destroy-other');
+
         Route::get('/me', [ReadController::class, 'me'])->name('me');
         Route::get('/documents', [ReadController::class, 'documents'])->name('documents.index');
         Route::get('/documents/{documentId}/content', [ReadController::class, 'content'])
