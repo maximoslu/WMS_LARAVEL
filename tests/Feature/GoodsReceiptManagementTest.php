@@ -3049,7 +3049,8 @@ class GoodsReceiptManagementTest extends TestCase
             ->get(route('goods-receipts.show', $receipt))
             ->assertOk()
             ->assertSee('Error IA')
-            ->assertSee('Fallo de interpretacion IA de prueba.');
+            ->assertSee('Revisa el albarán y vuelve a intentarlo.')
+            ->assertDontSee('Fallo de interpretacion IA de prueba.');
     }
 
     public function test_detalle_entrada_con_documento_pendiente_muestra_boton_interpretar(): void
