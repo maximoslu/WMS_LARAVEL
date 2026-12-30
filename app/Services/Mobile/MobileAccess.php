@@ -24,6 +24,7 @@ final class MobileAccess
         private readonly PutawayPilot $putaway,
         private readonly MobilePickingPlanning $picking,
         private readonly MobileInventoryMovementHistory $inventoryMovements,
+        private readonly MobileCountDiscrepancies $countDiscrepancies,
         private readonly MobilePickingShortageReader $pickingShortages,
         private readonly MobileReceiptQuarantineReader $receiptQuarantines,
         private readonly MobileLocationCapacity $locationCapacity,
@@ -94,6 +95,9 @@ final class MobileAccess
         if (config('mobile.variant') === 'grouped' && config('mobile.inventory_movement_history') === true && $this->canReadExecutive($user)
             && ($movementScopes = $this->inventoryMovements->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'inventory-movements.read', 'scopes' => $movementScopes] + $scope;
+        }
+        if (($discrepancyScopes = $this->countDiscrepancies->scopes($user)) !== []) {
+            $capabilities[] = ['key' => 'inventory-count-discrepancies.read', 'scopes' => $discrepancyScopes] + $scope;
         }
         if (config('mobile.variant') === 'grouped' && config('mobile.dispatch_loading_read') === true && $user->hasRole(Role::ALMACEN)
             && ($loadingScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {

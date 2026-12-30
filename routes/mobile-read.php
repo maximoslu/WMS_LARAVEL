@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
+use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\InboundAlertPreferenceController;
@@ -52,6 +53,9 @@ Route::post('/notifications/{notification}/read', [InboundAlertInboxController::
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
 Route::get('/executive/location-capacity', LocationCapacityController::class)->name('executive.location-capacity');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
+Route::get('/inventory/count-discrepancies', [CountDiscrepanciesController::class, 'index'])->name('inventory.count-discrepancies.index');
+Route::get('/inventory/count-discrepancies/{count}', [CountDiscrepanciesController::class, 'show'])
+    ->where('count', '[1-9][0-9]{0,17}')->name('inventory.count-discrepancies.show');
 Route::get('/tasks/picking', PickingPlanningController::class)->name('tasks.picking');
 Route::get('/tasks/picking/shortages/{reference}', PickingShortageReaderController::class)
     ->where('reference', 'PICK-SHORT-[1-9][0-9]{0,18}')->name('tasks.picking.shortages.show');

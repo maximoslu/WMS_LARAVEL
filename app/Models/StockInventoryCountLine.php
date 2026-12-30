@@ -38,6 +38,21 @@ class StockInventoryCountLine extends Model
         return $this->hasMany(StockInventoryReading::class)->orderBy('id');
     }
 
+    public function comparison(): array
+    {
+        $current = $this->readings->where('version', $this->version);
+        $first = $current->firstWhere('round', 1);
+        $second = $current->firstWhere('round', 2);
+        $physical = ($second ?? $first)?->physical_units;
+
+        return [
+            'readings' => $current,
+            'first' => $first,
+            'second' => $second,
+            'delta' => $physical === null ? null : $physical - $this->expected_units,
+        ];
+    }
+
     public function capturesSerials(): bool
     {
         return isset($this->identity['expected_serials']);

@@ -69,11 +69,7 @@
                     <tbody>
                         @forelse ($lines as $line)
                             @php
-                                $current = $line->readings->where('version', $line->version);
-                                $first = $current->firstWhere('round', 1);
-                                $second = $current->firstWhere('round', 2);
-                                $physical = ($second ?? $first)?->physical_units;
-                                $delta = $physical === null ? null : $physical - $line->expected_units;
+                                ['readings' => $current, 'first' => $first, 'second' => $second, 'delta' => $delta] = $line->comparison();
                             @endphp
                             <tr>
                                 <td><strong>{{ $line->identity['sku'] }}</strong><div>{{ $line->inventoryLocation->location_code }}</div></td>

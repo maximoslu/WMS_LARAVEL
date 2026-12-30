@@ -24,7 +24,7 @@ use Illuminate\View\View;
 
 class StockInventoryCountController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, BlindStockCount $counts): View
     {
         $actor = $request->user();
         $manager = $actor->canAccessRole(Role::ADMINISTRACION);
@@ -32,8 +32,7 @@ class StockInventoryCountController extends Controller
 
         return view('stock.inventory.counts.index', [
             'manager' => $manager,
-            'sessions' => StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)
-                ->when($actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
+            'sessions' => $counts->clientSessions($actor)
                 ->when(! $manager, fn (Builder $query) => $query->where(fn (Builder $staff) => $staff->where('counter_id', $actor->id)->orWhere('recounter_id', $actor->id)))
                 ->when(filled($filter['status'] ?? null), fn (Builder $query) => $query->where('status', $filter['status']))
                 ->with(['client', 'counter', 'recounter'])

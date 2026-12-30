@@ -19,6 +19,7 @@ return [
     'portal_incident_cases' => $grouped && env('WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES', false) === true,
     'inbound_inbox' => $grouped,
     'inbound_alert_preferences' => $grouped && env('WMS_MOBILE_LAB_INBOUND_ALERT_PREFERENCES', false) === true,
+    'inventory_count_discrepancies' => $grouped && env('WMS_MOBILE_LAB_COUNT_DISCREPANCIES_READ', false) === true,
     'blind_counts' => $grouped,
     'putaway_confirm' => $grouped && env('WMS_MOBILE_LAB_PUTAWAY_CONFIRM', false) === true,
     'blind_capture' => $grouped && env('WMS_MOBILE_LAB_BLIND_CAPTURE', false) === true,

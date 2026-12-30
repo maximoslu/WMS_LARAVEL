@@ -30,10 +30,15 @@ class BlindStockCount
         private readonly AuditLogService $audit,
     ) {}
 
+    public function clientSessions(User $actor): Builder
+    {
+        return StockInventorySession::query()->where('stock_inventory_sessions.mode', StockInventorySession::MODE_BLIND)
+            ->when($actor->client_id !== null, fn (Builder $counts) => $counts->where('stock_inventory_sessions.client_id', $actor->client_id));
+    }
+
     public function assignedSessions(User $actor): Builder
     {
-        return StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)
-            ->when($actor->client_id !== null, fn (Builder $counts) => $counts->where('client_id', $actor->client_id))
+        return $this->clientSessions($actor)
             ->where(fn (Builder $assigned) => $assigned->where('counter_id', $actor->id)->orWhere('recounter_id', $actor->id));
     }
 
