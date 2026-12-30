@@ -9,6 +9,7 @@ use App\Models\Client;
 use App\Models\MerchandiseRequest;
 use App\Models\Role;
 use App\Models\StockInventorySession;
+use App\Models\StockReservation;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Mobile\MobileSessionService;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileAgendaBlindFixture;
+use Tests\Support\MobilePickingLabFixture;
 use Tests\TestCase;
 
 final class MobileAgendaBlindFixtureTest extends TestCase
@@ -134,6 +136,22 @@ final class MobileAgendaBlindFixtureTest extends TestCase
 
         $this->assertSame($draft->referenceCode(), $this->fixture->seed()['portalDraftReference']);
         $this->assertSame(2, $this->fixture->close()['scopesRetired']);
+    }
+
+    public function test_optional_picking_callback_reads_one_plan_and_releases_the_synthetic_reservation_on_close(): void
+    {
+        config(['mobile.picking_planning' => true, 'wms.picking_laboratory' => true]);
+        $picking = new MobilePickingLabFixture('RL30DEC32F2');
+        $manifest = $picking->seed();
+        $path = self::API.'/tasks/picking?clientId='.$manifest['pickingClientId'].'&warehouseId='.$manifest['pickingWarehouseId'];
+        $this->getJson($path, $this->headers('almacen'))->assertOk()
+            ->assertJsonPath('items.0.id', $manifest['pickingId'])->assertJsonPath('items.0.nextLocation', $manifest['pickingLocation'])
+            ->assertJsonPath('workload.remainingUnits', $manifest['pickingUnits']);
+        $this->getJson($path, $this->headers('almacen2'))->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($path, $this->headers('aurora'))->assertForbidden();
+        $this->assertSame(0, $picking->audit()['pickingWrites']);
+        $this->assertSame(['pickingScopesRetired' => 3, 'pickingPlanClosed' => true, 'pickingOrderCancelled' => true], $picking->close());
+        $this->assertSame(0, StockReservation::query()->where('client_id', $manifest['pickingClientId'])->sum('remaining_units'));
     }
 
     private function actor(string $name): User

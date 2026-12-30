@@ -113,3 +113,7 @@ SQLite efímero: 7 pruebas, 93 aserciones. Incluye la denegación cruzada, el ci
 2026-12-30 18:57 Madrid. DEC-001. Rama aislada codex/mobile-fase3/picking-planning desde 195f8181. Preparar una lectura de preparaciones activas por pareja autorizada y por asignación, reutilizando GuidedPickingQueue. Mantener el indicador de picking del WMS y el perfil agrupado del laboratorio.
 
 DEC-002. Primera acción exacta. Añadir la vista de cola y su contrato con pruebas SQLite sobre GuidedPickingFixture. La activación en un proceso HTTPS se coordina después del ensayo aislado.
+
+OpenAPI 1.8.0-lab.4. GET /tasks/picking sirve una página de preparaciones activas por pareja exacta, con prioridad, ubicación siguiente y carga según GuidedPickingQueue. Almacén ve sus asignaciones y Administración/Dirección los datos de las parejas autorizadas. El historial, el detalle físico y las escrituras quedan en su circuito WMS. La API y la capacidad requieren ambos indicadores de laboratorio.
+
+SQLite efímero sobre INC-004.3: 11 pruebas y 398 aserciones de picking móvil y PDA, ubicación y ventana conjunta. El modo opcional -PickingPlanning de -AgendaBlind añade una preparación sintética de nueve unidades, verifica lectura y asignación en el smoke HTTPS, preserva stock y reserva durante el callback y cancela el pedido con liberación de reserva al cerrar. Foco del fixture y lector: 6 pruebas y 66 aserciones. Primera acción exacta. Coordinar cohorte nueva y repetir el Plan de migraciones antes de abrir la ventana con ambos flags. La comprobación HTTPS queda pendiente.

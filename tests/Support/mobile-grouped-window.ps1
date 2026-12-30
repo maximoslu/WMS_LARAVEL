@@ -14,7 +14,9 @@ param(
 
     [string]$ConsumerScript,
 
-    [switch]$AgendaBlind
+    [switch]$AgendaBlind,
+
+    [switch]$PickingPlanning
 )
 
 Set-StrictMode -Version Latest
@@ -42,7 +44,9 @@ if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateM
 }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
+if ($PickingPlanning -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
 if ($AgendaBlind) { Write-Output 'Recorrido de solo lectura: Agenda y recuentos ciegos.' }
+if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -91,6 +95,7 @@ try {
 
     $script:mobileGroupedExistingEnvironment = (Get-Command Get-WmsEnvironment -CommandType Function).ScriptBlock
     $script:mobileGroupedEnabled = $false
+    $script:mobileGroupedPicking = $PickingPlanning.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -98,6 +103,10 @@ try {
             $environment.WMS_PUTAWAY_LABORATORY = 'true'
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
+            if ($script:mobileGroupedPicking) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+                $environment.WMS_MOBILE_GROUP_PICKING = 'true'
+            }
         }
         return $environment
     }
@@ -153,6 +162,15 @@ try {
                 MAXIMO_LAB_BLIND_COUNT_LOCATION = $fixture.blindCountLocation
                 MAXIMO_LAB_BLIND_COUNT_WAREHOUSE = $fixture.blindCountWarehouse
                 MAXIMO_LAB_BLIND_COUNT_LOT = $fixture.blindCountLot
+            }
+            if ($PickingPlanning) {
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_ID = $fixture.pickingId
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_ORDER_REFERENCE = $fixture.pickingOrderReference
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_CLIENT_ID = $fixture.pickingClientId
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_WAREHOUSE_ID = $fixture.pickingWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_WAREHOUSE = $fixture.pickingWarehouse
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_LOCATION = $fixture.pickingLocation
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_UNITS = [string]$fixture.pickingUnits
             }
             if ($fixture.portalDraftReference) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_DRAFT_REFERENCE = $fixture.portalDraftReference

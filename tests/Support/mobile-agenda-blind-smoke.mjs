@@ -58,6 +58,23 @@ try {
   assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_ID, other), 404).code, 'not_found')
   assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_OTHER_ID, other), 200).count.pendingLines, 1)
   console.log('Agenda e inventario ciego HTTPS: ámbito titular, delegado y asignaciones cruzadas comprobados.')
+
+  if (process.env.MAXIMO_LAB_PICKING_ID) {
+    const { MAXIMO_LAB_PICKING_ID: id, MAXIMO_LAB_PICKING_CLIENT_ID: clientId, MAXIMO_LAB_PICKING_WAREHOUSE_ID: warehouseId,
+      MAXIMO_LAB_PICKING_LOCATION: location, MAXIMO_LAB_PICKING_ORDER_REFERENCE: reference, MAXIMO_LAB_PICKING_UNITS: units } = process.env
+    for (const entry of [id, clientId, warehouseId, units]) assert.match(entry, /^[1-9][0-9]{0,17}$/)
+    const endpoint = '/tasks/picking?' + new URLSearchParams({ clientId, warehouseId, limit: 1 })
+    const authorized = json(await call('GET', endpoint, first), 200)
+    assert.equal(authorized.items[0].id, id)
+    assert.equal(authorized.items[0].orderReference, reference)
+    assert.equal(authorized.items[0].nextLocation, location)
+    assert.equal(authorized.workload.remainingUnits, Number(units))
+    assert.deepEqual(json(await call('GET', endpoint, other), 200), {
+      items: [], page: 1, nextPage: null, workload: { tasks: 0, remainingUnits: 0, atRisk: 0 },
+    })
+    assert.equal(json(await call('GET', endpoint, owner), 403).code, 'forbidden')
+    console.log('Picking HTTPS: preparación, ubicación, carga y asignación del operario comprobadas.')
+  }
 } finally {
   await Promise.allSettled(sessions.map(revoke))
 }

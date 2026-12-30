@@ -6,6 +6,7 @@ use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
+use Tests\Support\MobilePickingLabFixture;
 
 $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
@@ -27,11 +28,26 @@ try {
         exit(65);
     }
 
+    $fixture = new MobileAgendaBlindFixture($cohort);
+    $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
+    if ($picking !== null && config('wms.picking_laboratory') !== true) {
+        exit(65);
+    }
     if ($action === 'audit') {
         DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     }
-    $fixture = new MobileAgendaBlindFixture($cohort);
-    echo json_encode($fixture->{$action}(), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
+
+    $pickingResult = [];
+    if ($action === 'close') {
+        try {
+            $result = $fixture->close();
+        } finally {
+            $pickingResult = $picking?->close() ?? [];
+        }
+    } else {
+        $result = DB::transaction(fn (): array => $fixture->{$action}() + ($picking?->{$action}() ?? []), $action === 'audit' ? 1 : 3);
+    }
+    echo json_encode($result + $pickingResult, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $exception) {
     fwrite(STDERR, 'Falló la cohorte Agenda e inventario ['.get_class($exception).'] en fase '.$action.PHP_EOL);
     exit(1);
