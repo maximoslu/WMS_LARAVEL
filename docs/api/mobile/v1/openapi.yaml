@@ -1332,6 +1332,32 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+    get:
+      operationId: readMobilePickingShortage
+      description: Consulta un faltante canónico por referencia y pareja vigente. Requiere picking.shortages.read y el indicador del recinto. Administración y Dirección conservan el acceso al expediente conciliado mientras esté vigente su ámbito.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: warehouseId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Identificación operativa del faltante y estado de conciliación registrado por el WMS.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePickingShortageDetail' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/picking/{run}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2348,9 +2374,47 @@ components:
         version: { type: integer, minimum: 1 }
         pickedUnits: { type: integer, minimum: 1 }
         missingUnits: { type: integer, minimum: 1 }
-        shortageReference: { type: string, pattern: '^PICK-SHORT-[1-9][0-9]{0,18}$' }
+        shortageReference: { $ref: '#/components/schemas/MobilePickingShortageReference' }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobilePickingShortageReference:
+      type: string
+      pattern: '^PICK-SHORT-[1-9][0-9]{0,18}$'
+    MobilePickingShortageDetail:
+      type: object
+      required: [reference, runId, clientId, warehouseId, orderReference, sku, location, pickedUnits, missingUnits, reportedAt, reconciliation]
+      additionalProperties: false
+      properties:
+        reference: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+        runId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        sku: { type: string }
+        location: { type: [string, 'null'] }
+        pickedUnits: { type: integer, minimum: 0 }
+        missingUnits: { type: integer, minimum: 1 }
+        reportedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        reconciliation:
+          oneOf:
+            - type: object
+              required: [state, reconciledAt]
+              additionalProperties: false
+              properties:
+                state:
+                  type: string
+                  enum: [reported, counting, count_closed]
+                  description: Reportado, recuento vigente en curso o recuento vigente cerrado pendiente de conciliación administrativa.
+                reconciledAt: { type: 'null' }
+            - type: object
+              required: [state, reconciledAt]
+              additionalProperties: false
+              properties:
+                state:
+                  type: string
+                  const: reconciled
+                  description: Conciliación administrativa registrada en el WMS.
+                reconciledAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobilePickingRunDetail:
       type: object
       required: [id, taskId, orderReference, clientId, warehouseId, status, version, nextStepId, progress, steps, page, nextPage]
@@ -2910,7 +2974,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
