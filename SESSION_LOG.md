@@ -8074,3 +8074,7 @@ Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 8
 ## 30/12/2026 · INC-004.2 · Prefijo de ubicaciones por nave
 
 Dirección · Servidor_MONGE · codex/inc-004-2. El Diseñador revisa y guarda la nomenclatura propia de cada nave, con PRU, N23 y N38 acreditados en laboratorio. El catálogo y la PDA reconocen etiquetas anteriores vía ID de ubicación. [Expediente técnico](docs/research/WMS_INC_004_2_PREFIJOS.md).
+
+## 30/12/2026 · INC-005 · Entrada de mercancía
+
+Dirección, Administración y Almacén · Servidor_MONGE. Entradas en tres pasos con borrador recuperable, captura móvil privada y editor común manual e IA. La revisión `d70dd14b` fue publicada en `main`, desplegada en Forge `87098271` y sincronizada en 18102. El laboratorio concilió 729 unidades ficticias y dos carreras MySQL. Producción comprobada en lectura. [Expediente técnico](docs/research/WMS_INC_005.md).

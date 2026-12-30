@@ -835,3 +835,7 @@ Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 8
 ## 30/12/2026 · INC-004.2 · Prefijo de ubicaciones por nave
 
 El Diseñador confirma equivalencias y conserva los IDs, existencias y medidas de las ubicaciones. El prefijo se registra en la nave y los códigos anteriores se conservan para búsquedas y lecturas PDA. [Expediente](../../docs/research/WMS_INC_004_2_PREFIJOS.md).
+
+## 30/12/2026 · INC-005 · Recepción de mercancía
+
+La recepción tiene tres pasos y guarda un borrador sin líneas ni movimientos de stock. La fecha documental, el QR de captura y el destino SIN UBICAR quedan vinculados a su ámbito. El editor común distingue propuesta IA, recuento físico y capacidad acreditada. `main` en `d70dd14b`, Forge `87098271` y 18102 verificados. Las pruebas IA fueron simuladas y la captura se ensayó en Chromium. [Expediente](../../docs/research/WMS_INC_005.md).
