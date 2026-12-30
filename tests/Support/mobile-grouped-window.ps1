@@ -26,7 +26,9 @@ param(
 
     [switch]$PutawayConfirm,
 
-    [switch]$PutawayConfirmConsumer
+    [switch]$PutawayConfirmConsumer,
+
+    [switch]$ShipmentDetail
 )
 
 Set-StrictMode -Version Latest
@@ -71,6 +73,8 @@ if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
+if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
+if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -149,6 +153,7 @@ try {
     $InboxCommit = $GroupCommit
     $groupFixtureSeeded = $false
     $groupConsumerStarted = $false
+    $groupShipmentSeeded = $false
     try {
         Stop-LabApplication
         & git -C $repo switch $groupBranch
@@ -182,6 +187,17 @@ try {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_SNAPSHOT = $fixture.packingAuditSha256
             }
+        }
+        if ($ShipmentDetail) {
+            $shipmentFixtureScript = Join-Path $repo 'tests/Support/mobile-shipment-detail-fixture.php'
+            $shipmentFixtureEnvironment = $groupFixtureEnvironment.Clone()
+            $shipmentFixtureEnvironment.WMS_MOBILE_GROUP_SHIPMENT_DETAIL = 'true'
+            $shipmentResult = Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'seed') $shipmentFixtureEnvironment
+            Write-LabTestResult $shipmentResult
+            $groupShipmentSeeded = $true
+            $shipmentFixture = $shipmentResult.Stdout | ConvertFrom-Json
+            if ($shipmentFixture.shipmentAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de expedición.' }
+            $shipmentFixtureEnvironment.WMS_MOBILE_GROUP_SHIPMENT_SNAPSHOT = $shipmentFixture.shipmentAuditSha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -232,6 +248,16 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-agenda-blind-smoke.mjs')
             ) $scenarioEnvironment)
+            if ($ShipmentDetail) {
+                $scenarioEnvironment.MAXIMO_LAB_SHIPMENT_ID = $shipmentFixture.shipmentId
+                $scenarioEnvironment.MAXIMO_LAB_SHIPMENT_REFERENCE = $shipmentFixture.shipmentReference
+                $scenarioEnvironment.MAXIMO_LAB_SHIPMENT_OTHER_ID = $shipmentFixture.shipmentOtherId
+                $scenarioEnvironment.MAXIMO_LAB_SHIPMENT_OTHER_REFERENCE = $shipmentFixture.shipmentOtherReference
+                $scenarioEnvironment.MAXIMO_LAB_SHIPMENT_SKU = $shipmentFixture.shipmentSku
+                Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                    (Join-Path $repo 'tests/Support/mobile-shipment-detail-smoke.mjs')
+                ) $scenarioEnvironment)
+            }
         } else {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
@@ -301,7 +327,17 @@ try {
                         Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'audit') $groupFixtureEnvironment)
                     }
                 } finally {
-                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment)
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment)
+                    } finally {
+                        if ($groupShipmentSeeded) {
+                            try {
+                                Write-LabTestResult (Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'audit') $shipmentFixtureEnvironment)
+                            } finally {
+                                Write-LabTestResult (Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'close') $shipmentFixtureEnvironment)
+                            }
+                        }
+                    }
                 }
             }
         } finally {
