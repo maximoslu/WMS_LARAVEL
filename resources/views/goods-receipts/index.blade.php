@@ -225,7 +225,7 @@
                                             <a href="{{ route('goods-receipts.show', $receipt) }}" class="button-secondary compact-button btn-table">{{ $filters['incidents'] ? 'Revisar entrada' : 'Ver' }}</a>
 
                                             @if (($canDeleteReceipts || ! $receipt->isConfirmed()) && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED)
-                                                <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-table">Editar</a>
+                                                <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-table">{{ $receipt->isConfirmed() ? 'Editar' : 'Continuar borrador' }}</a>
                                             @endif
 
                                             @if ($canDeleteReceipts)
@@ -284,7 +284,7 @@
                         <div class="wms-row-actions goods-receipts-row-actions">
                             <a href="{{ route('goods-receipts.show', $receipt) }}" class="button-secondary compact-button btn-table">{{ $filters['incidents'] ? 'Revisar entrada' : 'Ver' }}</a>
                             @if (($canDeleteReceipts || ! $receipt->isConfirmed()) && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED)
-                                <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-table">Editar</a>
+                                <a href="{{ route('goods-receipts.edit', $receipt) }}" class="button-secondary compact-button btn-table">{{ $receipt->isConfirmed() ? 'Editar' : 'Continuar borrador' }}</a>
                             @endif
                             @if ($canDeleteReceipts)
                                 <form

@@ -66,6 +66,10 @@ class GoodsReceiptConfirmationService
                 ]);
             }
 
+            if ($receipt->has_incident && blank($receipt->incident_notes)) {
+                throw ValidationException::withMessages(['incident_notes' => 'Describe la incidencia antes de confirmar la entrada.']);
+            }
+
             if (! $receipt->hasStockApplied()) {
                 $this->stockApplicationService->apply($receipt, $user, $correlationId, excessReason: $excessReason);
             }

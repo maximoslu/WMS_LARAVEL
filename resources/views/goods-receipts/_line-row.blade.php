@@ -1,5 +1,6 @@
 @php
     $row = is_array($line ?? null) ? $line : [];
+    $workflowLine = $workflowLine ?? false;
     $peakValues = collect(range(1, 10))
         ->mapWithKeys(fn (int $number): array => [$number => $row['peak_'.$number] ?? null])
         ->filter(fn (mixed $value): bool => $value !== null && $value !== '');
@@ -11,6 +12,14 @@
 @endphp
 
 <article class="surface-card compact-card goods-receipt-line-card" data-line-row data-line-index="{{ $index }}">
+    @if ($workflowLine)
+    <details class="receipt-line-details" data-receipt-line-details @if ($index === 0 || $index === '__INDEX__' || $errors->has("lines.$index.*")) open @endif>
+        <summary>
+            <span class="receipt-line-title" data-receipt-line-title>{{ ($row['sku'] ?? null) ?: 'Nueva referencia' }}</span>
+            <span class="receipt-line-meta" data-receipt-line-meta></span>
+            <span class="receipt-line-state" data-receipt-line-state>Pendiente</span>
+        </summary>
+    @else
     <div class="goods-receipt-line-card-head">
         <div class="goods-receipt-line-card-copy">
             <span class="status-chip small-badge badge-compact" data-line-number>Linea</span>
@@ -19,17 +28,21 @@
 
         <button type="button" class="button-secondary compact-button btn-table" data-remove-line>Quitar linea</button>
     </div>
+    @endif
 
     <div class="goods-receipt-line-grid">
+        @if ($workflowLine)
+            <div class="receipt-line-section-title"><h5>Identificación</h5></div>
+        @endif
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--wide goods-receipt-line-field--article">
-            <span>Articulo</span>
+            <span>{{ $workflowLine ? 'Artículo o código de barras' : 'Articulo' }}</span>
             <div
                 class="ajax-autocomplete goods-receipt-line-picker"
                 data-ajax-autocomplete
                 data-endpoint="{{ $searchEndpoint }}"
                 data-min-chars="2"
-                data-empty-message="Escribe al menos 2 caracteres para buscar articulos."
-                data-no-results-message="Sin resultados. Crear articulo nuevo."
+                data-empty-message="Escribe al menos 2 caracteres para buscar artículos."
+                data-no-results-message="Sin resultados. Puedes crear un artículo."
                 data-searching-message="Buscando..."
                 data-error-message="Error al buscar"
                 data-autocomplete-floating="fixed"
@@ -44,7 +57,7 @@
                         value="{{ old('lines.'.$index.'.item_search', $row['item_search'] ?? '') }}"
                         class="auth-input"
                         autocomplete="off"
-                        placeholder="Buscar articulo o escribir SKU"
+                        placeholder="Buscar artículo o escribir SKU"
                         data-autocomplete-input
                     >
                     <button type="button" class="ajax-autocomplete-clear" data-autocomplete-clear {{ blank($row['item_id'] ?? null) ? 'hidden' : '' }}>Limpiar</button>
@@ -58,12 +71,19 @@
                 <small class="form-error">{{ $message }}</small>
             @enderror
             <div class="goods-receipt-line-create-item" data-line-create-item hidden>
-                <button type="button" class="button-secondary compact-button btn-compact" data-line-create-item-trigger>Crear articulo nuevo</button>
+                <button type="button" class="button-secondary compact-button btn-compact" data-line-create-item-trigger>Crear artículo nuevo</button>
                 <small class="helper-text" data-line-create-item-feedback></small>
             </div>
         </label>
 
-        <label class="auth-field goods-receipt-line-field goods-receipt-line-field--sku">
+        @if ($workflowLine)
+        <div class="receipt-line-scan" hidden data-receipt-scan>
+            <label for="receipt-scan-{{ $index }}" class="button-secondary compact-button">Escanear código</label>
+            <input id="receipt-scan-{{ $index }}" type="file" accept="image/*" capture="environment" class="receipt-scan-input" aria-label="Escanear código con cámara">
+        </div>
+        @endif
+
+        <label class="auth-field goods-receipt-line-field goods-receipt-line-field--sku" @if ($workflowLine) data-receipt-catalog-field @endif>
             <span>SKU</span>
             <input
                 type="text"
@@ -80,8 +100,8 @@
             @enderror
         </label>
 
-        <label class="auth-field goods-receipt-line-field goods-receipt-line-field--wide goods-receipt-line-field--description">
-            <span>Descripcion</span>
+        <label class="auth-field goods-receipt-line-field goods-receipt-line-field--wide goods-receipt-line-field--description" @if ($workflowLine) data-receipt-catalog-field @endif>
+            <span>Descripción</span>
             <input
                 type="text"
                 name="lines[{{ $index }}][description]"
@@ -107,7 +127,7 @@
                 maxlength="100"
                 data-line-lot
             >
-            <small class="helper-text goods-receipt-inline-help">Trazabilidad de esta entrada. No se guarda como maestro del articulo.</small>
+            @unless ($workflowLine)<small class="helper-text goods-receipt-inline-help">Trazabilidad de esta entrada. No se guarda como maestro del articulo.</small>@endunless
             @error("lines.$index.lot")
                 <small class="form-error">{{ $message }}</small>
             @enderror
@@ -141,8 +161,21 @@
             @error("lines.$index.serial_numbers")<small class="form-error">{{ $message }}</small>@enderror
         </fieldset>
 
+        @if ($workflowLine)
+            <div class="receipt-line-section-title">
+                <h5>Cantidades y paletizado</h5>
+                <label class="receipt-quantity-mode">
+                    <span class="sr-only">Introducir cantidades por</span>
+                    <select class="auth-input" data-quantity-mode>
+                        <option value="total">Por total de unidades</option>
+                        <option value="breakdown" @selected((int) ($row['pallet_count'] ?? 0) > 0 || $peakValues->isNotEmpty())>Por palés y picos</option>
+                    </select>
+                </label>
+            </div>
+        @endif
+
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--quantity">
-            <span>Total uds</span>
+            <span>{{ $workflowLine ? 'Total de unidades' : 'Total uds' }}</span>
             <input
                 type="number"
                 min="0"
@@ -157,7 +190,7 @@
         </label>
 
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--units">
-            <span>Uds/palet</span>
+            <span>{{ $workflowLine ? 'Unidades por palé' : 'Uds/palet' }}</span>
             <input
                 type="number"
                 min="1"
@@ -167,14 +200,14 @@
                 data-line-units
                 data-autofill-target="units_per_pallet"
             >
-            <small class="helper-text goods-receipt-inline-help">Puedes ajustar este paletizado solo para la entrada actual.</small>
+            @unless ($workflowLine)<small class="helper-text goods-receipt-inline-help">Puedes ajustar este paletizado solo para la entrada actual.</small>@endunless
             @error("lines.$index.units_per_pallet")
                 <small class="form-error">{{ $message }}</small>
             @enderror
         </label>
 
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--pallets">
-            <span>Pallets completos</span>
+            <span>{{ $workflowLine ? 'Palés completos' : 'Pallets completos' }}</span>
             <input
                 type="number"
                 min="0"
@@ -188,6 +221,21 @@
             @enderror
         </label>
 
+        @if ($workflowLine)
+        <div class="auth-field receipt-physical-field">
+            <label for="receipt-counted-{{ $index }}">Palés físicos contados</label>
+            <div class="receipt-physical-control">
+                <input id="receipt-counted-{{ $index }}" type="number" min="1" max="2147483647" step="1" inputmode="numeric" class="auth-input"
+                    value="{{ $row['observed_pallet_count'] ?? $row['physical_pallet_count'] ?? '' }}" data-line-observed-count>
+                <button type="button" class="button-secondary compact-button" data-use-proposed-count hidden></button>
+            </div>
+            <input type="hidden" name="lines[{{ $index }}][physical_pallet_count]" value="{{ $row['physical_pallet_count'] ?? '' }}" data-line-physical-pallet-count>
+            <input type="hidden" name="lines[{{ $index }}][observed_pallet_count]" value="{{ $row['observed_pallet_count'] ?? '' }}" data-line-observed-pallet-count>
+            <small class="helper-text" data-line-physical-help></small>
+            @error("lines.$index.physical_pallet_count")<small class="form-error">{{ $message }}</small>@enderror
+            @error("lines.$index.observed_pallet_count")<small class="form-error">{{ $message }}</small>@enderror
+        </div>
+        @else
         <label class="auth-field goods-receipt-line-field">
             <span>Palés completos contados</span>
             <input type="number" min="1" step="1" name="lines[{{ $index }}][physical_pallet_count]"
@@ -195,10 +243,11 @@
             <small class="helper-text">Indica el recuento físico para colocar esta línea en una calle con límite de palés.</small>
             @error("lines.$index.physical_pallet_count")<small class="form-error">{{ $message }}</small>@enderror
         </label>
+        @endif
 
         <div class="auth-field goods-receipt-line-field goods-receipt-line-field--wide goods-receipt-line-field--peaks goods-receipt-peaks" data-line-peaks>
             <div class="goods-receipt-peaks-head">
-                <span>Picos</span>
+                <span>{{ $workflowLine ? 'Picos de producto' : 'Picos' }}</span>
                 <button type="button" class="button-secondary compact-button btn-table" data-add-peak>Añadir pico</button>
             </div>
             <input type="hidden" name="lines[{{ $index }}][pico_units]" value="{{ $row['pico_units'] ?? '' }}" data-line-pico-total>
@@ -224,20 +273,26 @@
                     </div>
                 @endforeach
             </div>
-            <small class="helper-text">Hasta 10 picos separados. El total de la línea se actualiza automáticamente.</small>
+            @unless ($workflowLine)<small class="helper-text">Hasta 10 picos separados. El total de la línea se actualiza automáticamente.</small>@endunless
         </div>
 
+        @if ($workflowLine)
+            <dl class="receipt-line-tally" data-line-tally></dl>
+            <div class="receipt-line-section-title"><h5>Ubicación de destino</h5></div>
+            @include('goods-receipts._workflow-warehouse', ['row' => $row])
+        @endif
         <label class="auth-field goods-receipt-line-field goods-receipt-line-field--wide goods-receipt-line-field--location">
-            <span>Ubicacion</span>
+            <span>{{ $workflowLine ? 'Ubicación' : 'Ubicacion' }}</span>
             <select name="lines[{{ $index }}][location_id]" class="auth-input" data-line-location>
-                <option value="">Sin ubicacion</option>
+                <option value="">{{ $workflowLine ? 'Elige una ubicación' : 'Sin ubicacion' }}</option>
                 @foreach ($locations as $location)
                     <option
                         value="{{ $location->id }}"
+                        @if ($workflowLine) data-warehouse-id="{{ $location->warehouse_id }}" @endif
                         data-compatible-clients="{{ implode(',', $locationClientOptions[$location->id] ?? []) }}"
                         @selected((string) ($row['location_id'] ?? null) === (string) $location->id)
                     >
-                        {{ $location->displayLabel() }}
+                        {{ $workflowLine ? $location->code . ($location->name && $location->name !== $location->code ? ' · '.$location->name : '') : $location->displayLabel() }}
                     </option>
                 @endforeach
             </select>
@@ -245,9 +300,25 @@
                 <small class="form-error">{{ $message }}</small>
             @enderror
         </label>
+        @if ($workflowLine)
+            <label class="wms-checkbox-inline receipt-line-unlocated">
+                <input type="checkbox" data-line-unlocated-toggle @checked(filled($row['unlocated_warehouse_id'] ?? null))>
+                <span>Dejar en SIN UBICAR de la nave</span>
+            </label>
+            <input type="hidden" name="lines[{{ $index }}][unlocated_warehouse_id]" value="{{ $row['unlocated_warehouse_id'] ?? '' }}" data-line-unlocated>
+            @error("lines.$index.unlocated_warehouse_id")<small class="form-error">{{ $message }}</small>@enderror
+        @endif
     </div>
 
     <x-location-recommendations operation="receipt" />
 
     <p class="goods-receipt-line-warning" data-line-new-item-warning hidden></p>
+    @if ($workflowLine)
+        <p class="helper-text receipt-line-notice" data-line-warning hidden></p>
+        <div class="receipt-line-actions">
+            <button type="button" class="button-secondary compact-button" data-line-split>Repartir en otra ubicación</button>
+            <button type="button" class="button-secondary compact-button" data-remove-line>Quitar línea</button>
+        </div>
+    </details>
+    @endif
 </article>

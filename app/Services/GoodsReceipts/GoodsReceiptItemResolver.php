@@ -14,7 +14,7 @@ class GoodsReceiptItemResolver
     /**
      * @param  array<string, mixed>  $line
      */
-    public function resolveForPayload(int $clientId, array $line): ?Item
+    public function resolveForPayload(int $clientId, array $line, bool $create = true): ?Item
     {
         $itemId = isset($line['item_id']) ? (int) $line['item_id'] : 0;
 
@@ -34,6 +34,10 @@ class GoodsReceiptItemResolver
 
         if ($sku === null) {
             return null;
+        }
+
+        if (! $create) {
+            return Item::query()->where('client_id', $clientId)->where('sku', $sku)->first();
         }
 
         $description = $this->normalizeNullableText($line['description'] ?? null);

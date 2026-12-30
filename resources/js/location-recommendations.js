@@ -34,6 +34,7 @@ function recommendationContext(panel) {
 
     if (operation === 'receipt') {
         const row = panel.closest('[data-line-row]');
+        data.warehouse_id = value(row, '[data-line-warehouse]') || data.warehouse_id;
         data.item_id = value(row, '[data-line-item-id]');
         data.quantity = value(row, '[data-line-quantity]');
         data.physical_pallet_count = value(row, '[data-line-physical-pallet-count]');
@@ -240,7 +241,14 @@ async function warnAtDestination(panel) {
         const {recommendations} = await response.json();
         if (request.signal.aborted || !panel.isConnected) return;
         const result = recommendations[0];
-        const text = result?.warning ?? (result?.metric === 'logistic_units' && result?.status !== 'eligible' ? result.message : '');
+        const workflow = Boolean(panel.closest('[data-receipt-workflow]'));
+        const spaces = workflow && result
+            ? Number.isInteger(result.pallets_available)
+                ? `Capacidad disponible: ${new Intl.NumberFormat('es-ES').format(result.pallets_available)} ${result.pallets_available === 1 ? 'plaza' : 'plazas'}.`
+                : 'Plazas en palés sin determinar.'
+            : '';
+        const limitation = result?.warning ?? (result?.status !== 'eligible' && (workflow || result?.metric === 'logistic_units') ? result?.message : '');
+        const text = [spaces, limitation].filter(Boolean).join(' ');
         warning.textContent = text;
         warning.hidden = !text;
     } catch (error) {

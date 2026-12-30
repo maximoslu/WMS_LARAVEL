@@ -1,0 +1,139 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\ProcessGoodsReceiptDocumentNotificationsJob;
+use App\Models\Client;
+use App\Models\GoodsReceipt;
+use App\Models\InventoryMovement;
+use App\Models\Item;
+use App\Models\Location;
+use App\Models\LocationCapacitySetting;
+use App\Models\Role;
+use App\Models\StockPallet;
+use App\Models\User;
+use App\Models\Warehouse;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class GoodsReceiptDraftWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_header_capture_resumes_one_empty_draft_without_notifying_or_creating_stock(): void
+    {
+        [$actor, $client] = $this->fixture();
+        Storage::fake('local');
+        Queue::fake();
+        $request = [
+            'receipt_flow' => 1, 'receipt_step' => 2, 'submission_token' => (string) Str::uuid(),
+            'client_id' => $client->id, 'received_at' => '2026-12-30', 'document_date' => '2026-12-29',
+            'receipt_number' => 'LAB-INC005-001',
+        ];
+        $this->actingAs($actor)->post(route('goods-receipts.store'), $request + [
+            'document' => UploadedFile::fake()->createWithContent('albaran.pdf', "%PDF-1.4\n%%EOF"),
+        ])->assertSessionHasNoErrors();
+
+        $receipt = GoodsReceipt::query()->sole();
+        $this->assertSame(GoodsReceipt::STATUS_DRAFT, $receipt->status);
+        $this->assertSame(GoodsReceipt::AI_STATUS_PENDING, $receipt->ai_status);
+        $this->assertSame('2026-12-30', $receipt->received_at->toDateString());
+        $this->assertSame('2026-12-29', $receipt->document_date->toDateString());
+        Storage::disk('local')->assertExists($receipt->document_path);
+        $this->post(route('goods-receipts.store'), $request + ['start_capture' => 1])
+            ->assertRedirect(route('goods-receipts.edit', [$receipt, 'step' => 1, 'capture' => 1]));
+        $this->get(route('goods-receipts.index', ['status' => 'draft']))->assertOk()->assertSee('LAB-INC005-001');
+        $this->get(route('goods-receipts.edit', [$receipt, 'step' => 1]))->assertOk()->assertViewHas('receiptStep', 1);
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('goods_receipt_lines', 0);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        Queue::assertNotPushed(ProcessGoodsReceiptDocumentNotificationsJob::class);
+    }
+
+    public function test_draft_does_not_create_new_articles_and_requires_complete_lines_before_confirmation(): void
+    {
+        [$actor, $client] = $this->fixture();
+        $receipt = GoodsReceipt::factory()->for($client)->create(['created_by' => $actor->id, 'supplier_id' => null]);
+        $request = ['receipt_flow' => 1, 'receipt_step' => 2, 'client_id' => $client->id];
+
+        $this->actingAs($actor)->put(route('goods-receipts.update', $receipt), $request + [
+            'lines' => [['sku' => 'PENDIENTE-005', 'description' => 'Propuesta de ensayo']],
+        ])->assertRedirect(route('goods-receipts.edit', [$receipt, 'step' => 2]))->assertSessionHasNoErrors();
+        $this->assertSame('PENDIENTE-005', $receipt->lines()->sole()->sku);
+        $this->assertNull($receipt->lines()->sole()->item_id);
+        $this->assertDatabaseMissing('items', ['sku' => 'PENDIENTE-005']);
+
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasErrors('goods_receipt');
+        $this->assertDatabaseMissing('items', ['sku' => 'PENDIENTE-005']);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertSame(GoodsReceipt::STATUS_DRAFT, $receipt->fresh()->status);
+    }
+
+    public function test_confirmation_preserves_distributed_stock_and_scopes_unlocated_batches_by_warehouse(): void
+    {
+        [$actor, $client] = $this->fixture();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 10]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $lane = Location::factory()->for($warehouse)->create(['code' => 'N23-CALLE-1']);
+        LocationCapacitySetting::query()->create(['location_id' => $lane->id, 'version' => 1, 'facts' => [
+            'logistic_units' => ['status' => 'accredited', 'source' => 'designer', 'value' => 1],
+        ]]);
+        $receipt = GoodsReceipt::factory()->for($client)->create(['created_by' => $actor->id, 'supplier_id' => null]);
+        $line = ['item_id' => $item->id, 'lot' => 'LAB-INC005', 'units_per_pallet' => 10, 'pallet_count' => 1, 'quantity_units' => 10];
+        $data = ['receipt_flow' => 1, 'receipt_step' => 3, 'client_id' => $client->id, 'notify_on_confirmation' => 0, 'lines' => [
+            $line + ['location_id' => $lane->id, 'physical_pallet_count' => 1],
+            $line + ['unlocated_warehouse_id' => $warehouse->id, 'observed_pallet_count' => 1],
+            $line + ['unlocated_warehouse_id' => $otherWarehouse->id],
+        ]];
+
+        $this->actingAs($actor)->put(route('goods-receipts.update', $receipt), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasNoErrors();
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasErrors('goods_receipt');
+        $this->assertSame(GoodsReceipt::STATUS_CONFIRMED, $receipt->fresh()->status);
+        $this->assertSame(30, (int) StockPallet::query()->sum('quantity_units'));
+        $this->assertSame(1, StockPallet::query()->where('location_id', $lane->id)->sole()->evidencedPallets());
+        foreach ([$warehouse, $otherWarehouse] as $site) {
+            $stock = StockPallet::query()->where('unlocated_warehouse_id', $site->id)->sole();
+            $this->assertNull($stock->location_id);
+            $this->assertSame(10, $stock->quantity_units);
+        }
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertSame(30, (int) InventoryMovement::query()->sum('units_delta'));
+    }
+
+    public function test_receipt_permissions_and_inactive_destinations_are_rechecked_before_posting(): void
+    {
+        [$actor, $client] = $this->fixture();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 10]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $receipt = GoodsReceipt::factory()->for($client)->create(['created_by' => $actor->id, 'supplier_id' => null]);
+        $outsider = User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())->for(Client::factory())->create();
+        $this->actingAs($outsider)->get(route('goods-receipts.edit', $receipt))->assertNotFound();
+        $this->actingAs($actor)->put(route('goods-receipts.update', $receipt), [
+            'receipt_flow' => 1, 'client_id' => $client->id, 'lines' => [[
+                'item_id' => $item->id, 'quantity_units' => 10, 'units_per_pallet' => 10, 'pallet_count' => 1,
+                'unlocated_warehouse_id' => $warehouse->id,
+            ]],
+        ])->assertSessionHasNoErrors();
+        $warehouse->update(['active' => false]);
+        $this->patch(route('goods-receipts.confirm', $receipt))->assertSessionHasErrors('goods_receipt');
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    private function fixture(): array
+    {
+        $this->withoutVite()->seed(RoleSeeder::class);
+        $actor = User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())->create(['client_id' => null]);
+
+        return [$actor, Client::factory()->create()];
+    }
+}

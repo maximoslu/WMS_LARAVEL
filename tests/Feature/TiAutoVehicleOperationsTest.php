@@ -71,7 +71,7 @@ class TiAutoVehicleOperationsTest extends TestCase
         $this->assertNotNull($other->fresh()->stock_applied_at);
     }
 
-    public function test_receipt_creation_and_inline_update_store_both_independent_fields(): void
+    public function test_receipt_workflow_and_detail_preserve_both_independent_transport_fields(): void
     {
         $item = Item::factory()->create(['client_id' => $this->client->id, 'units_per_pallet' => 100]);
         $payload = ['client_id' => $this->client->id, 'received_at' => '2026-10-13', 'vehicle_type' => 'trailer', 'camion_propio' => '0', 'lines' => [['item_id' => $item->id, 'quantity_units' => 1000, 'units_per_pallet' => 100, 'pallet_count' => 10]]];
@@ -79,7 +79,11 @@ class TiAutoVehicleOperationsTest extends TestCase
         $receipt = GoodsReceipt::latest('id')->firstOrFail();
         $this->assertSame('trailer', $receipt->vehicle_type);
         $this->assertFalse($receipt->camion_propio);
-        $this->get(route('goods-receipts.show', $receipt))->assertOk()->assertSee('Tipo de vehículo');
+        $this->get(route('goods-receipts.show', $receipt))
+            ->assertOk()->assertSeeText('Tipo de vehículo')->assertSeeText('Tráiler')->assertSeeText('Transporte');
+        $this->get(route('goods-receipts.edit', [$receipt, 'step' => 3]))
+            ->assertOk()->assertSee('data-current-step="3"', false)->assertSee('name="vehicle_type"', false)
+            ->assertSee('value="trailer" selected', false);
         $payload['vehicle_type'] = 'rigid';
         $payload['camion_propio'] = '1';
         $this->put(route('goods-receipts.update', $receipt), $payload)->assertSessionHasNoErrors();

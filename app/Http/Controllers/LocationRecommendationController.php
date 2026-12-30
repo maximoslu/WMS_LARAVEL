@@ -96,7 +96,7 @@ final class LocationRecommendationController extends Controller
                 ->groupBy('status')
                 ->flatMap(fn ($group, string $status) => $group->take($status === 'eligible' ? 6 : 3))
                 ->map(function (array $candidate) use ($actor): array {
-                    $result = Arr::only($candidate, ['id', 'code', 'status', 'reason', 'message', 'metric', 'source', 'revision', 'warning']);
+                    $result = Arr::only($candidate, ['id', 'code', 'status', 'reason', 'message', 'metric', 'source', 'revision', 'warning', 'pallets_available']);
                     if (! $actor->isSuperAdmin() || $actor->client_id !== null) {
                         $result['source'] = filled($result['source'] ?? null) ? 'Ficha de capacidad' : null;
                     }

@@ -290,6 +290,8 @@ Route::middleware(['auth', 'minimum.role:'.Role::ALMACEN])->prefix('gestion/ubic
         Route::get('/comprobantes/{key}', [PilotRetirementController::class, 'event'])->whereUuid('key')->name('event');
     });
 
+require __DIR__.'/receipt-documents.php';
+
 Route::middleware('auth')->group(function (): void {
 
     Route::middleware('minimum.role:'.Role::ADMINISTRACION)->prefix('direccion/indicadores')->name('executive.')->group(function (): void {

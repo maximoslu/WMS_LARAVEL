@@ -29,6 +29,7 @@ class GoodsReceiptLine extends Model
         'units_per_pallet',
         'pallet_count',
         'physical_pallet_count',
+        'observed_pallet_count',
         'pico_units',
         'peak_1',
         'peak_2',
@@ -41,6 +42,7 @@ class GoodsReceiptLine extends Model
         'peak_9',
         'peak_10',
         'location_id',
+        'unlocated_warehouse_id',
         'notes',
     ];
 
@@ -53,6 +55,7 @@ class GoodsReceiptLine extends Model
             'units_per_pallet' => 'integer',
             'pallet_count' => 'integer',
             'physical_pallet_count' => 'integer',
+            'observed_pallet_count' => 'integer',
             'pico_units' => 'integer',
             'peak_1' => 'integer',
             'peak_2' => 'integer',
@@ -96,5 +99,10 @@ class GoodsReceiptLine extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function unlocatedWarehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class, 'unlocated_warehouse_id');
     }
 }

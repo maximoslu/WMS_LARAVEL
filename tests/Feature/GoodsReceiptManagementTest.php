@@ -294,7 +294,7 @@ class GoodsReceiptManagementTest extends TestCase
             ->assertDontSee('Documento e IA futura');
     }
 
-    public function test_goods_receipt_create_form_is_simplified_and_uses_cards_without_line_notes(): void
+    public function test_goods_receipt_create_opens_documentation_without_goods_or_transport_fields(): void
     {
         $this->seed(RoleSeeder::class);
 
@@ -303,17 +303,10 @@ class GoodsReceiptManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('goods-receipts.create'))
             ->assertOk()
-            ->assertDontSee('Documento externo')
-            ->assertSee('Documento del proveedor / albaran')
-            ->assertSee('goods-receipt-line-list', false)
-            ->assertDontSee('goods-receipt-lines-table', false)
-            ->assertDontSee('[notes]', false)
-            ->assertSee('Linea')
-            ->assertSee('SKU, lote, cantidades y ubicacion.')
-            ->assertSee('Crear borrador e interpretar con IA')
-            ->assertSee('Cami&oacute;n propio', false)
-            ->assertSee('Formatos admitidos: PDF, JPG, JPEG o PNG. Tamaño máximo: 50 MB.')
-            ->assertSee('Si vas a interpretar un albaran con IA, puedes dejar las lineas vacias.');
+            ->assertSeeInOrder(['Cliente', 'Proveedor', 'Fecha de recepción', 'Número de albarán', 'Fecha del albarán', 'Crear borrador y continuar'])
+            ->assertDontSee('data-receipt-lines', false)
+            ->assertDontSee('name="transport_mode"', false)
+            ->assertDontSee('Interpretar con IA');
     }
 
     public function test_goods_receipt_creation_replay_is_idempotent_for_header_lines_document_and_audit(): void
@@ -465,8 +458,7 @@ class GoodsReceiptManagementTest extends TestCase
         $this->actingAs($warehouseUser)
             ->get(route('goods-receipts.create'))
             ->assertOk()
-            ->assertSee('Incidencia')
-            ->assertSee('Observación de incidencia');
+            ->assertDontSee('Observación de incidencia');
 
         $this->actingAs($warehouseUser)
             ->post(route('goods-receipts.store'), [
@@ -495,6 +487,11 @@ class GoodsReceiptManagementTest extends TestCase
         $this->assertTrue($receipt->hasIncident());
         $this->assertSame('Un pallet llegó con embalaje exterior dañado.', $receipt->incident_notes);
         $this->assertFalse($receipt->hasStockApplied());
+
+        $this->get(route('goods-receipts.edit', [$receipt, 'step' => 3]))
+            ->assertOk()
+            ->assertSee('Incidencia')
+            ->assertSee('Observación de incidencia');
 
         $this->actingAs($warehouseUser)
             ->get(route('goods-receipts.show', $receipt))
@@ -599,20 +596,13 @@ class GoodsReceiptManagementTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $content = $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->get(route('goods-receipts.create'))
-            ->assertOk()
-            ->assertDontSee('value="'.$duplicateId.'"', false)
-            ->getContent();
+            ->assertOk();
 
-        $position1 = strpos($content, 'NAVE 38 - Calle 1');
-        $position2 = strpos($content, 'NAVE 38 - Calle 2');
-        $position10 = strpos($content, 'NAVE 38 - Calle 10');
-
-        $this->assertNotFalse($position1);
-        $this->assertNotFalse($position2);
-        $this->assertNotFalse($position10);
-        $this->assertTrue($position1 < $position2 && $position2 < $position10);
+        $options = $response->viewData('locations')->where('warehouse_id', $warehouse->id);
+        $this->assertNotContains($duplicateId, $options->pluck('id'));
+        $this->assertSame(['1', '2', '10'], $options->pluck('code')->all());
     }
 
     public function test_goods_receipt_location_options_include_compatible_client_metadata(): void
@@ -627,13 +617,12 @@ class GoodsReceiptManagementTest extends TestCase
         $location = Location::factory()->create(['warehouse_id' => $warehouse->id, 'code' => 'A-1']);
         $otherLocation = Location::factory()->create(['warehouse_id' => $otherWarehouse->id, 'code' => 'B-1']);
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->get(route('goods-receipts.create'))
-            ->assertOk()
-            ->assertSee('value="'.$location->id.'"', false)
-            ->assertSee('data-compatible-clients="'.$client->id.'"', false)
-            ->assertSee('value="'.$otherLocation->id.'"', false)
-            ->assertSee('data-compatible-clients="'.$otherClient->id.'"', false);
+            ->assertOk();
+        $metadata = $response->viewData('locationClientOptions');
+        $this->assertSame([$client->id], $metadata[$location->id]);
+        $this->assertSame([$otherClient->id], $metadata[$otherLocation->id]);
     }
 
     public function test_goods_receipt_create_form_builds_location_compatibility_in_bulk(): void
@@ -675,22 +664,14 @@ class GoodsReceiptManagementTest extends TestCase
 
         DB::disableQueryLog();
 
-        $content = $response
+        $response
             ->assertOk()
-            ->assertSee('data-goods-receipt-form', false)
-            ->assertSee('value="'.$firstLocation->id.'"', false)
-            ->assertSee('value="'.$lastLocation->id.'"', false)
-            ->getContent();
+            ->assertSee('data-goods-receipt-form', false);
 
         $this->assertLessThan(300, $queryCount);
-        $this->assertMatchesRegularExpression(
-            '/value="'.$firstLocation->id.'"\\s+data-compatible-clients="'.$clients->first()->id.'"/',
-            $content
-        );
-        $this->assertDoesNotMatchRegularExpression(
-            '/value="'.$firstLocation->id.'"\\s+data-compatible-clients="[^"]*'.$clients->last()->id.'[^"]*"/',
-            $content
-        );
+        $metadata = $response->viewData('locationClientOptions');
+        $this->assertSame([$clients->first()->id], $metadata[$firstLocation->id]);
+        $this->assertSame([$clients->last()->id], $metadata[$lastLocation->id]);
     }
 
     public function test_edelvives_location_options_are_nave_38_client_scoped_and_naturally_sorted(): void
@@ -723,23 +704,15 @@ class GoodsReceiptManagementTest extends TestCase
             'code' => 'A',
         ]);
 
-        $content = $this->actingAs($user)
+        $response = $this->actingAs($user)
             ->get(route('goods-receipts.create'))
-            ->assertOk()
-            ->assertSee('data-compatible-clients="'.$edelvives->id.'"', false)
-            ->assertSee('data-compatible-clients="'.$friesland->id.'"', false)
-            ->assertSee('value="'.$otherLocation->id.'"', false)
-            ->getContent();
+            ->assertOk();
 
-        $position1 = strpos($content, 'NAVE 38 - Calle 1');
-        $position2 = strpos($content, 'NAVE 38 - Calle 2');
-        $position10 = strpos($content, 'NAVE 38 - Calle 10');
-        $this->assertNotFalse($position1);
-        $this->assertNotFalse($position2);
-        $this->assertNotFalse($position10);
-        $this->assertTrue($position1 < $position2 && $position2 < $position10);
-        $this->assertMatchesRegularExpression('/value="'.$otherLocation->id.'"\\s+data-compatible-clients="'.$friesland->id.'"/', $content);
-        $this->assertDoesNotMatchRegularExpression('/value="'.$otherLocation->id.'"\\s+data-compatible-clients="'.$edelvives->id.'"/', $content);
+        $options = $response->viewData('locations')->where('warehouse_id', $nave38->id);
+        $metadata = $response->viewData('locationClientOptions');
+        $this->assertSame(['1', '2', '10'], $options->pluck('code')->all());
+        $this->assertSame([$edelvives->id], $metadata[$options->first()->id]);
+        $this->assertSame([$friesland->id], $metadata[$otherLocation->id]);
     }
 
     public function test_existing_edelvives_receipt_location_selector_deduplicates_equivalent_nave_38_warehouses(): void
@@ -775,23 +748,15 @@ class GoodsReceiptManagementTest extends TestCase
             'supplier_id' => $supplier->id,
         ]);
 
-        $content = $this->actingAs($user)
-            ->get(route('goods-receipts.show', $receipt))
+        $response = $this->actingAs($user)
+            ->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
             ->assertOk()
-            ->assertSee('value="'.$location10->id.'"', false)
-            ->getContent();
+            ->assertSee('value="'.$location10->id.'"', false);
 
-        $this->assertDoesNotMatchRegularExpression('/<option[^>]+value="'.$duplicateLocation->id.'"[^>]*>\s*NAVE 38 - Calle 10\s*<\/option>/s', $content);
-        $this->assertDoesNotMatchRegularExpression('/<option[^>]+value="'.$foreignLocation->id.'"[^>]*>\s*NAVE 38 - Calle 10\s*<\/option>/s', $content);
-
-        $position1 = strpos($content, 'NAVE 38 - Calle 1');
-        $position2 = strpos($content, 'NAVE 38 - Calle 2');
-        $position10 = strpos($content, 'NAVE 38 - Calle 10');
-
-        $this->assertNotFalse($position1);
-        $this->assertNotFalse($position2);
-        $this->assertNotFalse($position10);
-        $this->assertTrue($position1 < $position2 && $position2 < $position10);
+        $ids = $response->viewData('locations')->pluck('id')->all();
+        $this->assertSame([$location1->id, $location2->id, $location10->id], $ids);
+        $this->assertNotContains($duplicateLocation->id, $ids);
+        $this->assertNotContains($foreignLocation->id, $ids);
     }
 
     public function test_goods_receipt_rejects_location_from_another_client(): void
@@ -930,7 +895,7 @@ class GoodsReceiptManagementTest extends TestCase
         ]);
     }
 
-    public function test_detalle_borrador_con_ia_desactivada_permite_edicion_manual_desde_la_misma_pantalla(): void
+    public function test_detalle_borrador_con_ia_desactivada_abre_el_editor_manual_compartido(): void
     {
         Storage::fake('local');
         $this->seed(RoleSeeder::class);
@@ -943,11 +908,14 @@ class GoodsReceiptManagementTest extends TestCase
             ->get(route('goods-receipts.show', $receipt))
             ->assertOk()
             ->assertSee('IA desactivada')
-            ->assertSee('Datos básicos')
-            ->assertSee('Añadir línea manual')
-            ->assertSee('Guardar')
-            ->assertSee('data-goods-receipt-form', false)
-            ->assertSee('El stock no se aplica hasta confirmar entrada.');
+            ->assertSee('Continuar borrador')
+            ->assertSee(route('goods-receipts.edit', $receipt))
+            ->assertDontSee('data-goods-receipt-form', false);
+
+        $this->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
+            ->assertOk()
+            ->assertSee('Introducir mercancía manualmente')
+            ->assertSee('data-goods-receipt-form', false);
     }
 
     public function test_superadmin_ve_boton_borrar_entrada_en_listado_con_confirmacion_fuerte(): void
@@ -1079,18 +1047,22 @@ class GoodsReceiptManagementTest extends TestCase
         $this->assertDatabaseMissing('goods_receipt_lines', ['goods_receipt_id' => $receipt->id]);
     }
 
-    public function test_crear_borrador_con_documento_muestra_cta_ia(): void
+    public function test_saved_draft_offers_explicit_interpretation_with_document(): void
     {
         $this->seed(RoleSeeder::class);
 
         $user = $this->makeUserWithRole(Role::ALMACEN);
+        $receipt = $this->createDraftReceipt($user);
+        $receipt->update(['document_path' => 'receipt-documents/qa.pdf']);
+        config(['services.openai.receipt_enabled' => true]);
 
         $this->actingAs($user)
-            ->get(route('goods-receipts.create'))
+            ->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
             ->assertOk()
-            ->assertSee('Crear borrador')
-            ->assertSee('Crear borrador e interpretar con IA')
-            ->assertSee('Adjunta un albaran para activar la interpretacion IA desde este paso.');
+            ->assertSee('Interpretar con IA')
+            ->assertSee('name="interpret_after_save"', false)
+            ->assertSee('Introducir mercancía manualmente')
+            ->assertSee('Guardar borrador');
     }
 
     public function test_superadmin_can_create_supplier(): void
@@ -1407,9 +1379,9 @@ class GoodsReceiptManagementTest extends TestCase
         $this->assertSame(0, $receipt->lines()->count());
 
         $this->actingAs($user)
-            ->get(route('goods-receipts.show', $receipt))
+            ->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
             ->assertOk()
-            ->assertSee('Añadir línea manual');
+            ->assertSee('Añadir línea');
 
         // Simulates pressing "Anadir linea manual" (JS adds a blank row) and
         // then "Guardar", which submits the full line set via update().
@@ -3072,7 +3044,8 @@ class GoodsReceiptManagementTest extends TestCase
             ->get(route('goods-receipts.show', $receipt))
             ->assertOk()
             ->assertSee('Error IA')
-            ->assertSee('Fallo de interpretacion IA de prueba.');
+            ->assertSee('Revisa el albarán y vuelve a intentarlo.')
+            ->assertDontSee('Fallo de interpretacion IA de prueba.');
     }
 
     public function test_detalle_entrada_con_documento_pendiente_muestra_boton_interpretar(): void
@@ -4923,8 +4896,8 @@ class GoodsReceiptManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('goods-receipts.create'))
             ->assertOk()
-            ->assertSee('Nueva entrada de mercancia')
-            ->assertSee('Añadir linea')
+            ->assertSee('Nueva entrada de mercancía')
+            ->assertSee('data-receipt-supplier-picker', false)
             ->assertSee('data-autocomplete-floating="fixed"', false)
             ->assertSee('goods-receipt-line-picker', false)
             ->assertDontSee('AÃ±adir')
@@ -4941,8 +4914,8 @@ class GoodsReceiptManagementTest extends TestCase
             $this->actingAs($user)
                 ->get(route('goods-receipts.create'))
                 ->assertOk()
-                ->assertSee('Nueva entrada de mercancia')
-                ->assertSee('Crear borrador');
+                ->assertSee('Nueva entrada de mercancía')
+                ->assertSee('Crear borrador y continuar');
         }
     }
 

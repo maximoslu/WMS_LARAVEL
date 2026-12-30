@@ -261,6 +261,7 @@ final class InboundNotices
 
     public function authorizeReceipt(User $actor, GoodsReceipt $receipt): void
     {
+        abort_if($actor->client_id !== null && (int) $actor->client_id !== (int) $receipt->client_id, 404);
         if ($receipt->inbound_notice_id !== null) {
             $notice = $receipt->inboundNotice;
             abort_unless($notice && (int) $notice->client_id === (int) $receipt->client_id, 404);
@@ -355,7 +356,8 @@ final class InboundNotices
         }
         $receipt->load(['lines.item', 'lines.location']);
         if ($receipt->lines->isEmpty() || $receipt->lines->contains(fn (GoodsReceiptLine $line) => (int) $line->item?->client_id !== (int) $notice->client_id
-            || $line->quantity_units < 1 || ($line->location_id !== null && (int) $line->location?->warehouse_id !== (int) $notice->warehouse_id))) {
+            || $line->quantity_units < 1 || ($line->location_id !== null && (int) $line->location?->warehouse_id !== (int) $notice->warehouse_id)
+            || ($line->unlocated_warehouse_id !== null && (int) $line->unlocated_warehouse_id !== (int) $notice->warehouse_id))) {
             $this->invalid('goods_receipt', 'El albarán debe tener artículos del cliente, unidades positivas y ubicaciones de la nave del aviso.');
         }
     }

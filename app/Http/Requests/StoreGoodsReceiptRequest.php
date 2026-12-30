@@ -4,9 +4,11 @@ namespace App\Http\Requests;
 
 use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
+use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\Role;
 use App\Models\Supplier;
+use App\Models\Warehouse;
 use App\Services\Locations\LocationIntegrityService;
 use App\Support\GoodsReceipts\GoodsReceiptDocumentRules;
 use App\Support\Stock\LotNormalizer;
@@ -67,6 +69,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                 $peaks = $this->normalizePeaks($line);
                 $picoUnits = $this->validPeakTotal($peaks);
                 $locationId = $this->normalizeNullableInteger($line['location_id'] ?? null);
+                $unlocatedWarehouseId = $this->normalizeNullableInteger($line['unlocated_warehouse_id'] ?? null);
                 $manualPicoUnitsProvided = collect($peaks)->contains(fn (mixed $value): bool => $value !== null && $value !== '');
                 $manualPalletCountProvided = array_key_exists('pallet_count', $line)
                     && $line['pallet_count'] !== ''
@@ -110,8 +113,10 @@ class StoreGoodsReceiptRequest extends FormRequest
                     'units_per_pallet' => $unitsPerPallet,
                     'pallet_count' => $palletCount ?? 0,
                     'physical_pallet_count' => $line['physical_pallet_count'] ?? null,
+                    'observed_pallet_count' => $line['observed_pallet_count'] ?? null,
                     'pico_units' => ($picoUnits ?? 0) > 0 ? $picoUnits : null,
                     'location_id' => $locationId,
+                    'unlocated_warehouse_id' => $unlocatedWarehouseId,
                     'expiry_date' => $line['expiry_date'] ?? null,
                     'expiry_unknown' => $line['expiry_unknown'] ?? null,
                     'best_before_date' => $line['best_before_date'] ?? null,
@@ -128,7 +133,9 @@ class StoreGoodsReceiptRequest extends FormRequest
                     || $line['pallet_count'] > 0
                     || ($line['pico_units'] ?? 0) > 0
                     || collect(range(1, 10))->contains(fn (int $number): bool => filled($line['peak_'.$number] ?? null))
-                    || $line['location_id'] !== null;
+                    || $line['location_id'] !== null
+                    || $line['unlocated_warehouse_id'] !== null
+                    || filled($line['observed_pallet_count']);
             })
             ->values()
             ->all();
@@ -152,10 +159,15 @@ class StoreGoodsReceiptRequest extends FormRequest
             'submission_token' => [$this->isMethod('post') ? 'required' : 'nullable', 'uuid'],
             'action' => ['nullable', 'in:'.implode(',', [self::ACTION_CREATE_DRAFT, self::ACTION_CREATE_AND_EXTRACT_AI])],
             'client_id' => ['required', 'exists:clients,id'],
+            'receipt_flow' => ['sometimes', 'boolean'],
+            'receipt_step' => ['sometimes', 'integer', 'between:1,3'],
+            'start_capture' => ['sometimes', 'boolean'],
+            'interpret_after_save' => ['sometimes', 'boolean'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
             'receipt_number' => ['nullable', 'string', 'max:150'],
             'external_document_number' => ['nullable', 'string', 'max:150'],
             'received_at' => ['nullable', 'date'],
+            'document_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'notes' => ['nullable', 'string'],
             'has_incident' => ['boolean'],
             'incident_notes' => ['nullable', 'string', 'max:2000'],
@@ -163,14 +175,14 @@ class StoreGoodsReceiptRequest extends FormRequest
             'confirm_after_save' => ['nullable', 'boolean'],
             'notify_on_confirmation' => ['sometimes', 'required', 'boolean'],
             'vehicle_type' => ['nullable', 'in:rigid,trailer'],
-            'transport_mode' => [$this->has('transport_mode') ? 'required' : 'nullable', 'in:monge,subcontracted,client,agency'],
+            'transport_mode' => [$this->has('transport_mode') && ! $this->isDraftSave() ? 'required' : 'nullable', 'in:monge,subcontracted,client,agency'],
             'transport' => ['sometimes', 'array:tractor_plate,trailer_plate,carrier_name,carrier_tax_id'],
             'transport.tractor_plate' => ['nullable', 'string', 'max:20'],
             'transport.trailer_plate' => ['nullable', 'string', 'max:20'],
             'transport.carrier_name' => ['nullable', 'string', 'max:180'],
             'transport.carrier_tax_id' => ['nullable', 'string', 'max:30'],
             'document' => GoodsReceiptDocumentRules::rules(),
-            'lines' => $this->expectsAiCreationFlow()
+            'lines' => $this->expectsAiCreationFlow() || $this->isDraftSave()
                 ? ['present', 'array']
                 : ['required', 'array', 'min:1'],
             'lines.*.item_id' => ['nullable', 'exists:items,id'],
@@ -181,8 +193,10 @@ class StoreGoodsReceiptRequest extends FormRequest
             'lines.*.units_per_pallet' => ['nullable', 'integer', 'min:1'],
             'lines.*.pallet_count' => ['nullable', 'integer', 'min:0'],
             'lines.*.physical_pallet_count' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
+            'lines.*.observed_pallet_count' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'lines.*.pico_units' => ['nullable', 'integer', 'min:0'],
             'lines.*.location_id' => ['nullable', 'exists:locations,id'],
+            'lines.*.unlocated_warehouse_id' => ['nullable', 'exists:warehouses,id'],
             'lines.*.expiry_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
             'lines.*.expiry_unknown' => ['nullable', 'boolean'],
             'lines.*.best_before_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1000-01-01'],
@@ -204,18 +218,18 @@ class StoreGoodsReceiptRequest extends FormRequest
                 return;
             }
 
-            if (! $this->expectsAiCreationFlow() && count($this->input('lines', [])) === 0) {
-                $validator->errors()->add('lines', 'Añade al menos una linea o usa "Crear borrador e interpretar con IA" con un documento adjunto.');
-
-                return;
-            }
-
-            if ($this->boolean('has_incident') && blank($this->input('incident_notes'))) {
+            $draftSave = $this->isDraftSave();
+            if (! $draftSave && $this->boolean('has_incident') && blank($this->input('incident_notes'))) {
                 $validator->errors()->add('incident_notes', 'Describe brevemente la incidencia para poder comunicarla al cliente.');
             }
 
             $clientId = $this->integer('client_id');
             $client = Client::query()->find($clientId);
+            abort_if($this->user()?->client_id !== null && (int) $this->user()->client_id !== $clientId, 403);
+            $receipt = $this->route('goodsReceipt');
+            if ($this->boolean('receipt_flow') && $receipt instanceof GoodsReceipt && (int) $receipt->client_id !== $clientId) {
+                $validator->errors()->add('client_id', 'El cliente del borrador queda fijado al crearlo.');
+            }
             $supplierId = $this->integer('supplier_id');
 
             if ($supplierId > 0) {
@@ -226,6 +240,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                 }
             }
 
+            $locations = app(LocationIntegrityService::class);
             foreach ($this->input('lines', []) as $index => $line) {
                 $itemId = (int) ($line['item_id'] ?? 0);
                 $sku = trim((string) ($line['sku'] ?? ''));
@@ -236,6 +251,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                 $picoUnits = collect(range(1, 10))
                     ->sum(fn (int $number): int => (int) ($line['peak_'.$number] ?? 0));
                 $locationId = (int) ($line['location_id'] ?? 0);
+                $unlocatedWarehouseId = (int) ($line['unlocated_warehouse_id'] ?? 0);
 
                 if ($itemId > 0) {
                     $itemData = Item::query()
@@ -249,7 +265,7 @@ class StoreGoodsReceiptRequest extends FormRequest
                     if (! ($itemData?->active ?? false)) {
                         $validator->errors()->add("lines.$index.item_id", 'El articulo seleccionado no esta activo para nuevas entradas.');
                     }
-                } else {
+                } elseif (! $draftSave) {
                     if ($sku === '') {
                         $validator->errors()->add("lines.$index.sku", 'Indica un SKU o selecciona un articulo existente.');
                     }
@@ -264,32 +280,47 @@ class StoreGoodsReceiptRequest extends FormRequest
                     }
                 }
 
-                if ($unitsPerPallet === null && ($palletCount > 0 || ($picoUnits ?? 0) > 0)) {
+                if (! $draftSave && $unitsPerPallet === null && ($palletCount > 0 || $picoUnits > 0)) {
                     $validator->errors()->add("lines.$index.units_per_pallet", 'Para informar pallets completos o pico, indica tambien las unidades por pallet.');
                 }
 
                 if (filled($line['physical_pallet_count'] ?? null)
-                    && ((int) $line['physical_pallet_count'] !== $palletCount || $picoUnits > 0)) {
+                    && ((int) $line['physical_pallet_count'] !== $palletCount || $picoUnits > 0
+                        || filled($line['observed_pallet_count'] ?? null))) {
                     $validator->errors()->add("lines.$index.physical_pallet_count", 'El recuento debe coincidir con los palés completos de una línea sin picos.');
                 }
 
-                if ($quantityUnits <= 0 && $palletCount <= 0 && $picoUnits <= 0) {
+                if (! $draftSave && $quantityUnits <= 0 && $palletCount <= 0 && $picoUnits <= 0) {
                     $validator->errors()->add("lines.$index.quantity_units", 'Indica la cantidad total, los pallets completos o algun pico para la linea.');
                 }
 
-                if ($unitsPerPallet !== null && ($palletCount > 0 || $picoUnits !== null)) {
-                    $computedTotal = ($palletCount * $unitsPerPallet) + (int) ($picoUnits ?? 0);
+                if (! $draftSave && $unitsPerPallet !== null) {
+                    $computedTotal = ($palletCount * $unitsPerPallet) + $picoUnits;
 
                     if ($quantityUnits > 0 && $computedTotal !== $quantityUnits) {
                         $validator->errors()->add("lines.$index.quantity_units", 'La cantidad total debe coincidir con pallets completos y pico. Ajusta cantidad o paletizado.');
                     }
                 }
 
-                if ($locationId > 0 && ! app(LocationIntegrityService::class)->isLocationCompatibleWithClient($locationId, $clientId)) {
+                if ($locationId > 0 && ! $locations->isLocationCompatibleWithClient($locationId, $clientId)) {
                     $validator->errors()->add("lines.$index.location_id", 'La ubicación debe pertenecer a un almacén compatible con el cliente seleccionado.');
+                }
+                if ($unlocatedWarehouseId > 0) {
+                    $warehouse = Warehouse::query()->find($unlocatedWarehouseId);
+                    if ($locationId > 0 || $warehouse === null || ! $locations->warehouseMatchesClient($warehouse, $clientId)) {
+                        $validator->errors()->add("lines.$index.unlocated_warehouse_id", 'Selecciona SIN UBICAR de una nave compatible y deja vacío el destino físico.');
+                    }
                 }
             }
         });
+    }
+
+    private function isDraftSave(): bool
+    {
+        $receipt = $this->route('goodsReceipt');
+
+        return $this->boolean('receipt_flow') && ! $this->boolean('confirm_after_save')
+            && (! $receipt instanceof GoodsReceipt || in_array($receipt->status, [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW], true));
     }
 
     /** @return array<string, string> */

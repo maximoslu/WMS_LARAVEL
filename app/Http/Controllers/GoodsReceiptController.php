@@ -66,6 +66,7 @@ class GoodsReceiptController extends Controller
 
     public function index(Request $request): View|StreamedResponse
     {
+        $actorClientId = $request->user()->client_id;
         $clientFilter = $request->integer('client_id');
         $supplierFilter = $request->integer('supplier_id');
         $search = trim((string) $request->string('search'));
@@ -74,6 +75,7 @@ class GoodsReceiptController extends Controller
         $incidents = $request->boolean('incidents');
 
         $scope = $this->inboundNotices->visibleReceipts($request->user())
+            ->when($actorClientId !== null, fn ($query) => $query->where('client_id', $actorClientId))
             ->with(['client', 'supplier', 'creator'])
             ->withCount(['lines', 'stockPallets'])
             ->when($incidents, TodayDashboard::receiptIncidents(...))
@@ -109,8 +111,8 @@ class GoodsReceiptController extends Controller
             'receipts' => $list->query()->paginate(25)->withQueryString(),
             'operationalTable' => $list,
             'operationalCounts' => $list->counts(),
-            'clients' => Client::query()->orderBy('name')->get(),
-            'suppliers' => Supplier::query()->where('active', true)->orderBy('name')->get(),
+            'clients' => Client::query()->when($actorClientId !== null, fn ($query) => $query->whereKey($actorClientId))->orderBy('name')->get(),
+            'suppliers' => $this->visibleSuppliers($request),
             'filters' => [
                 'client_id' => $clientFilter > 0 ? $clientFilter : null,
                 'supplier_id' => $supplierFilter > 0 ? $supplierFilter : null,
@@ -129,12 +131,14 @@ class GoodsReceiptController extends Controller
         return view('goods-receipts.create', $this->formData($request, new GoodsReceipt([
             'status' => GoodsReceipt::STATUS_DRAFT,
             'received_at' => today(),
+            'client_id' => $request->user()->client_id,
         ])));
     }
 
     public function quickCreateItem(QuickCreateGoodsReceiptItemRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        abort_if($request->user()->client_id !== null && (int) $request->user()->client_id !== (int) $validated['client_id'], 403);
 
         try {
             $result = $this->itemResolver->createOrReuseForQuickAdd(
@@ -173,6 +177,7 @@ class GoodsReceiptController extends Controller
     public function quickCreateSupplier(QuickCreateGoodsReceiptSupplierRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        abort_if($request->user()->client_id !== null && (int) $request->user()->client_id !== (int) $validated['client_id'], 403);
 
         try {
             $result = $this->supplierResolver->createOrReuseForQuickAdd(
@@ -204,12 +209,13 @@ class GoodsReceiptController extends Controller
     public function store(StoreGoodsReceiptRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $expectsAiFlow = $request->expectsAiCreationFlow();
+        $receiptFlow = $request->boolean('receipt_flow');
+        $expectsAiFlow = ! $receiptFlow && $request->expectsAiCreationFlow();
         $submissionToken = (string) $validated['submission_token'];
         $storedDocumentPath = null;
 
         try {
-            $result = DB::transaction(function () use ($request, $validated, $submissionToken, &$storedDocumentPath): array {
+            $result = DB::transaction(function () use ($request, $validated, $submissionToken, $receiptFlow, &$storedDocumentPath): array {
                 User::query()
                     ->whereKey($request->user()->id)
                     ->lockForUpdate()
@@ -221,6 +227,8 @@ class GoodsReceiptController extends Controller
                     ->first();
 
                 if ($existingReceipt instanceof GoodsReceipt) {
+                    abort_if((int) $existingReceipt->client_id !== (int) $validated['client_id'], 409, 'El borrador de esta solicitud corresponde a otro cliente.');
+
                     return [
                         'receipt' => $existingReceipt,
                         'created' => false,
@@ -241,6 +249,7 @@ class GoodsReceiptController extends Controller
                     'status' => GoodsReceipt::STATUS_DRAFT,
                     'notify_on_confirmation' => (bool) ($validated['notify_on_confirmation'] ?? true),
                     'received_at' => $validated['received_at'] ?? today()->toDateString(),
+                    'document_date' => $validated['document_date'] ?? null,
                     'notes' => $validated['notes'] ?? null,
                     'has_incident' => (bool) ($validated['has_incident'] ?? false),
                     'incident_notes' => $validated['incident_notes'] ?? null,
@@ -255,7 +264,7 @@ class GoodsReceiptController extends Controller
                     $validated['transport_mode'] = TransportMode::AGENCY;
                 }
                 $this->saveTransport($receipt, $validated);
-                $this->syncLines($receipt, $validated['lines']);
+                $this->syncLines($receipt, $validated['lines'], deferCatalog: $receiptFlow);
 
                 $this->audit->record(
                     event: 'goods_receipt_created',
@@ -264,7 +273,7 @@ class GoodsReceiptController extends Controller
                     auditable: $receipt,
                     user: $request->user(),
                     clientId: $receipt->client_id,
-                    newValues: $receipt->only(['client_id', 'supplier_id', 'receipt_number', 'received_at', 'status', 'has_incident', 'incident_notes']),
+                    newValues: $receipt->only(['client_id', 'supplier_id', 'receipt_number', 'received_at', 'document_date', 'status', 'has_incident', 'incident_notes']),
                 );
 
                 return [
@@ -280,8 +289,8 @@ class GoodsReceiptController extends Controller
                 ->where('submission_token', $submissionToken)
                 ->first();
 
-            if ($existingReceipt instanceof GoodsReceipt) {
-                return $this->submissionReplayResponse($existingReceipt);
+            if ($existingReceipt instanceof GoodsReceipt && (int) $existingReceipt->client_id === (int) $validated['client_id']) {
+                return $this->submissionReplayResponse($existingReceipt, $request);
             }
 
             throw $exception;
@@ -291,7 +300,11 @@ class GoodsReceiptController extends Controller
         $receipt = $result['receipt'];
 
         if (! $result['created']) {
-            return $this->submissionReplayResponse($receipt);
+            return $this->submissionReplayResponse($receipt, $request);
+        }
+
+        if ($receiptFlow) {
+            return $this->resumeDraft($receipt, $request)->with('status', 'Borrador creado.');
         }
 
         if ($receipt->document_path !== null) {
@@ -335,11 +348,23 @@ class GoodsReceiptController extends Controller
             ->with('status', 'Entrada creada correctamente como borrador.');
     }
 
-    private function submissionReplayResponse(GoodsReceipt $receipt): RedirectResponse
+    private function submissionReplayResponse(GoodsReceipt $receipt, Request $request): RedirectResponse
     {
+        if ($request->boolean('receipt_flow') && in_array($receipt->status, [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW], true)) {
+            return $this->resumeDraft($receipt, $request)->with('status', 'Se ha recuperado el borrador existente.');
+        }
+
         return redirect()
             ->route('goods-receipts.show', $receipt)
             ->with('status', 'La entrada ya se habia creado. Se ha recuperado la existente sin duplicarla.');
+    }
+
+    private function resumeDraft(GoodsReceipt $receipt, Request $request): RedirectResponse
+    {
+        $capture = $request->boolean('start_capture');
+
+        return to_route('goods-receipts.edit', [$receipt, 'step' => $capture ? 1 : $request->integer('receipt_step', 2)]
+            + ($capture ? ['capture' => 1] : []));
     }
 
     public function show(Request $request, GoodsReceipt $goodsReceipt, ReceiptQuarantine $quarantine): View
@@ -352,8 +377,10 @@ class GoodsReceiptController extends Controller
             'confirmer',
             'lines.item',
             'lines.location',
+            'lines.unlocatedWarehouse',
             'stockPallets.item',
             'stockPallets.location',
+            'stockPallets.unlocatedWarehouse',
             'inboundNotice',
             'returnLine.returnCase',
             'quarantineCases.recorder',
@@ -371,27 +398,11 @@ class GoodsReceiptController extends Controller
                 ->filter(fn ($line) => $quarantine->canRecord($request->user(), $goodsReceipt, $line))
             : collect();
 
-        $locations = $this->locationOptions((int) $goodsReceipt->client_id);
-        $clients = Client::query()->where('active', true)->orderBy('name')->get();
-
         return view('goods-receipts.show', [
             'receipt' => $goodsReceipt,
             'quarantineCases' => $cases,
             'quarantineRecordableLines' => $recordable,
-            'locations' => $locations,
-            'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
-            'suppliers' => Supplier::query()
-                ->where('active', true)
-                ->where(function ($query) use ($goodsReceipt): void {
-                    $query
-                        ->whereNull('client_id')
-                        ->orWhere('client_id', $goodsReceipt->client_id);
-                })
-                ->orderBy('name')
-                ->get(),
             'aiEnabled' => (bool) config('services.openai.receipt_enabled', false),
-            'lineValues' => $this->lineValues($request, $goodsReceipt),
-            'searchEndpoint' => route('ajax.items'),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -410,9 +421,10 @@ class GoodsReceiptController extends Controller
         $this->authorizeEdit($goodsReceipt, $request);
 
         $validated = $request->validated();
+        $receiptFlow = $request->boolean('receipt_flow');
         $excessReason = $request->validate(['excess_reason' => ['nullable', 'string', 'max:1000']])['excess_reason'] ?? null;
         $documentReplaced = $request->hasFile('document');
-        $previousDocumentPath = $goodsReceipt->document_path;
+        $previousDocumentPath = null;
         $documentPayload = $documentReplaced
             ? $this->documentStorage->store($request->file('document'), $goodsReceipt)
             : [];
@@ -422,13 +434,13 @@ class GoodsReceiptController extends Controller
             || $goodsReceipt->stockPallets()->exists();
 
         try {
-            DB::transaction(function () use ($request, $validated, $goodsReceipt, $documentPayload, $wasConfirmed, $confirmAfterSave, $hadStockApplied, $excessReason): void {
+            DB::transaction(function () use ($request, $validated, $goodsReceipt, $documentPayload, $wasConfirmed, $confirmAfterSave, $hadStockApplied, $excessReason, $receiptFlow, &$previousDocumentPath): void {
                 $locked = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
                 abort_if($locked->status !== $goodsReceipt->status || $locked->inbound_notice_id !== $goodsReceipt->inbound_notice_id, 409, 'La entrada ha cambiado. Vuelve a abrirla.');
                 $goodsReceipt = $locked;
                 $this->authorizeEdit($goodsReceipt, $request);
                 $correlationId = $this->audit->correlationId();
-                $oldValues = $goodsReceipt->only(['client_id', 'supplier_id', 'receipt_number', 'external_document_number', 'received_at', 'status', 'has_incident', 'incident_notes', 'camion_propio', 'vehicle_type']);
+                $oldValues = $goodsReceipt->only(['client_id', 'supplier_id', 'receipt_number', 'external_document_number', 'received_at', 'document_date', 'status', 'has_incident', 'incident_notes', 'camion_propio', 'vehicle_type']);
                 $mustReapplyStock = $wasConfirmed && $hadStockApplied;
                 $mustApplyConfirmedStock = $wasConfirmed && ! $hadStockApplied;
 
@@ -454,6 +466,7 @@ class GoodsReceiptController extends Controller
                     'receipt_number' => $validated['receipt_number'] ?? null,
                     'external_document_number' => $validated['external_document_number'] ?? null,
                     'received_at' => $validated['received_at'] ?? null,
+                    'document_date' => $request->has('document_date') ? ($validated['document_date'] ?? null) : $goodsReceipt->document_date,
                     'notes' => $validated['notes'] ?? null,
                     'has_incident' => (bool) ($validated['has_incident'] ?? false),
                     'incident_notes' => $validated['incident_notes'] ?? null,
@@ -462,6 +475,7 @@ class GoodsReceiptController extends Controller
                 ];
 
                 if ($documentPayload !== []) {
+                    $previousDocumentPath = $goodsReceipt->document_path;
                     $payload = [...$payload, ...$documentPayload];
                 }
 
@@ -473,7 +487,7 @@ class GoodsReceiptController extends Controller
                     $goodsReceipt->update(['notify_on_confirmation' => (bool) $validated['notify_on_confirmation']]);
                 }
                 $this->saveTransport($goodsReceipt, $validated);
-                $this->syncLines($goodsReceipt, $validated['lines']);
+                $this->syncLines($goodsReceipt, $validated['lines'], deferCatalog: $receiptFlow && ! $wasConfirmed);
                 $this->inboundNotices->validateLinkedReceipt($request->user(), $goodsReceipt);
 
                 if ($mustReapplyStock || $mustApplyConfirmedStock) {
@@ -514,8 +528,7 @@ class GoodsReceiptController extends Controller
         } catch (ValidationException $exception) {
             $this->documentStorage->delete($documentPayload['document_path'] ?? null);
 
-            return redirect()
-                ->route('goods-receipts.show', $goodsReceipt)
+            return ($receiptFlow && ! $wasConfirmed ? $this->resumeDraft($goodsReceipt, $request) : to_route('goods-receipts.show', $goodsReceipt))
                 ->withErrors($exception->errors())
                 ->withInput();
         } catch (\Throwable $exception) {
@@ -528,8 +541,16 @@ class GoodsReceiptController extends Controller
             $this->documentStorage->delete($previousDocumentPath);
         }
 
-        if ($documentReplaced) {
+        if ($documentReplaced && (! $receiptFlow || $wasConfirmed)) {
             $this->documentNotificationService->notifyDocumentAvailable($goodsReceipt->fresh());
+        }
+
+        if ($receiptFlow && ! $wasConfirmed && ! $confirmAfterSave) {
+            if ($request->boolean('interpret_after_save')) {
+                return $this->extractAi($goodsReceipt->fresh(), $request);
+            }
+
+            return $this->resumeDraft($goodsReceipt, $request)->with('status', 'Borrador guardado.');
         }
 
         return redirect()
@@ -627,13 +648,14 @@ class GoodsReceiptController extends Controller
     public function attachDocument(AttachGoodsReceiptDocumentRequest $request, GoodsReceipt $goodsReceipt): RedirectResponse
     {
         $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
-        $previousDocumentPath = $goodsReceipt->document_path;
+        $previousDocumentPath = null;
         $documentPayload = $this->documentStorage->store($request->file('document'), $goodsReceipt);
 
         try {
-            DB::transaction(function () use ($goodsReceipt, $documentPayload, $request): void {
+            DB::transaction(function () use ($goodsReceipt, $documentPayload, $request, &$previousDocumentPath): void {
                 $goodsReceipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
                 $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
+                $previousDocumentPath = $goodsReceipt->document_path;
                 $goodsReceipt->update($documentPayload);
 
                 $this->audit->record(
@@ -663,6 +685,7 @@ class GoodsReceiptController extends Controller
 
     public function destroy(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
     {
+        $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
         abort_if($goodsReceipt->returnLine()->exists(), 409, 'El albarán pertenece a una devolución.');
         try {
             $this->deletionService->delete($goodsReceipt, $request->user());
@@ -680,17 +703,18 @@ class GoodsReceiptController extends Controller
     public function extractAi(GoodsReceipt $goodsReceipt, Request $request): RedirectResponse
     {
         $this->inboundNotices->authorizeReceipt($request->user(), $goodsReceipt);
+        $destination = $request->boolean('receipt_flow')
+            ? to_route('goods-receipts.edit', [$goodsReceipt, 'step' => 2])
+            : to_route('goods-receipts.show', $goodsReceipt);
         if ($goodsReceipt->isConfirmed() || $goodsReceipt->status === GoodsReceipt::STATUS_CANCELLED) {
-            return redirect()
-                ->route('goods-receipts.show', $goodsReceipt)
+            return $destination
                 ->withErrors([
                     'goods_receipt' => 'Solo se puede interpretar con IA una entrada en borrador o pendiente de revision.',
                 ]);
         }
 
         if ($goodsReceipt->document_path === null) {
-            return redirect()
-                ->route('goods-receipts.show', $goodsReceipt)
+            return $destination
                 ->withErrors([
                     'goods_receipt' => 'Adjunta un albaran o documento del proveedor para poder interpretarlo con IA.',
                 ]);
@@ -698,11 +722,12 @@ class GoodsReceiptController extends Controller
 
         try {
             $this->performAiExtraction($goodsReceipt);
+        } catch (ValidationException $exception) {
+            return $destination->withErrors($exception->errors());
         } catch (\Throwable $exception) {
             $this->audit->record(event: 'goods_receipt_ai_failed', module: 'goods_receipts', description: 'La interpretacion IA de la entrada ha fallado.', auditable: $goodsReceipt, user: $request->user(), clientId: $goodsReceipt->client_id, metadata: ['exception' => $exception::class], severity: 'warning');
 
-            return redirect()
-                ->route('goods-receipts.show', $goodsReceipt)
+            return $destination
                 ->withErrors([
                     'goods_receipt' => 'La interpretacion IA no pudo completarse. Revisa el error y vuelve a intentarlo.',
                 ]);
@@ -710,8 +735,7 @@ class GoodsReceiptController extends Controller
 
         $this->audit->record(event: 'goods_receipt_ai_extracted', module: 'goods_receipts', description: 'Documento de entrada interpretado mediante IA.', auditable: $goodsReceipt, user: $request->user(), clientId: $goodsReceipt->client_id);
 
-        return redirect()
-            ->route('goods-receipts.show', $goodsReceipt)
+        return $destination
             ->with('status', 'Documento interpretado con IA. Revisa la propuesta antes de aplicarla.');
     }
 
@@ -745,9 +769,9 @@ class GoodsReceiptController extends Controller
             $currentAiData = is_array($goodsReceipt->ai_extracted_data) ? $goodsReceipt->ai_extracted_data : [];
 
             $goodsReceipt->update([
-                'supplier_id' => $validated['supplier_id'] ?? null,
-                'receipt_number' => $validated['receipt_number'] ?? null,
-                'received_at' => $validated['received_at'] ?? null,
+                'supplier_id' => $validated['supplier_id'] ?? $goodsReceipt->supplier_id,
+                'receipt_number' => $validated['receipt_number'] ?? $goodsReceipt->receipt_number,
+                'document_date' => $validated['document_date'] ?? $goodsReceipt->document_date,
                 'ai_status' => GoodsReceipt::AI_STATUS_REVIEWED,
                 'ai_error' => null,
                 'ai_extracted_data' => [
@@ -755,7 +779,7 @@ class GoodsReceiptController extends Controller
                     'reviewed_payload' => [
                         'supplier_id' => $validated['supplier_id'] ?? null,
                         'receipt_number' => $validated['receipt_number'] ?? null,
-                        'received_at' => $validated['received_at'] ?? null,
+                        'document_date' => $validated['document_date'] ?? null,
                         'lines' => $validated['lines'],
                     ],
                     'applied_at' => now()->toIso8601String(),
@@ -797,12 +821,16 @@ class GoodsReceiptController extends Controller
     {
         $lineValues = $this->lineValues($request, $receipt);
         $clientId = $this->selectedClientId($request, $receipt);
+        $actorClientId = $request->user()->client_id;
 
         return [
             'receipt' => $receipt,
-            'clients' => $clients = Client::query()->where('active', true)->orderBy('name')->get(),
-            'suppliers' => Supplier::query()->where('active', true)->orderBy('name')->get(),
-            'locations' => $locations = $this->locationOptions($this->selectedClientId($request, $receipt)),
+            'clients' => $clients = Client::query()->where('active', true)
+                ->when($actorClientId !== null, fn ($query) => $query->whereKey($actorClientId))->orderBy('name')->get(),
+            'suppliers' => $this->visibleSuppliers($request),
+            'locations' => $locations = $this->locationOptions($clientId),
+            'warehouseOptions' => $clientId === null ? collect() : $this->locationIntegrityService->compatibleWarehouseOptionsForClient($clientId),
+            'receiptStep' => $receipt->exists ? min(3, max(1, (int) $request->old('receipt_step', $request->integer('step', 2)))) : 1,
             'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
             'lineValues' => $lineValues,
             'shelfLifePolicies' => Item::query()
@@ -816,6 +844,15 @@ class GoodsReceiptController extends Controller
         ];
     }
 
+    private function visibleSuppliers(Request $request): Collection
+    {
+        $clientId = $request->user()->client_id;
+
+        return Supplier::query()->where('active', true)
+            ->when($clientId !== null, fn ($query) => $query->where(fn ($scope) => $scope->where('client_id', $clientId)->orWhereNull('client_id')))
+            ->orderBy('name')->get();
+    }
+
     /** @return Collection<int, Location> */
     private function locationOptions(?int $clientId = null): Collection
     {
@@ -826,6 +863,10 @@ class GoodsReceiptController extends Controller
 
     private function selectedClientId(Request $request, GoodsReceipt $receipt): ?int
     {
+        if ($request->user()->client_id !== null) {
+            return (int) $request->user()->client_id;
+        }
+
         $clientId = $request->old('client_id', $receipt->client_id);
 
         return is_numeric($clientId) && (int) $clientId > 0 ? (int) $clientId : null;
@@ -859,11 +900,13 @@ class GoodsReceiptController extends Controller
                     'units_per_pallet' => $line->units_per_pallet,
                     'pallet_count' => $line->pallet_count,
                     'physical_pallet_count' => $line->physical_pallet_count,
+                    'observed_pallet_count' => $line->observed_pallet_count,
                     'pico_units' => $line->pico_units,
                     ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))
                         ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $line->{'peak_'.$number}])
                         ->all(),
                     'location_id' => $line->location_id,
+                    'unlocated_warehouse_id' => $line->unlocated_warehouse_id,
                 ])
                 ->all();
 
@@ -899,13 +942,13 @@ class GoodsReceiptController extends Controller
     /**
      * @param  array<int, array<string, mixed>>  $lines
      */
-    private function syncLines(GoodsReceipt $receipt, array $lines): void
+    private function syncLines(GoodsReceipt $receipt, array $lines, bool $deferCatalog = false): void
     {
         abort_if($receipt->hasQuarantineHistory(lock: true), 409, 'El albarán tiene historial de cuarentena.');
         $receipt->lines()->delete();
 
         foreach ($lines as $line) {
-            $item = $this->itemResolver->resolveForPayload((int) $receipt->client_id, $line);
+            $item = $this->itemResolver->resolveForPayload((int) $receipt->client_id, $line, create: ! $deferCatalog);
             $usesUnits = $item && $item->effectiveMerchandiseManagementMode() !== MerchandiseManagementMode::Pallets;
 
             $receipt->lines()->create([
@@ -919,40 +962,58 @@ class GoodsReceiptController extends Controller
                 'units_per_pallet' => $usesUnits ? ($line['units_per_pallet'] ?? null) : ($line['units_per_pallet'] ?? $item?->units_per_pallet),
                 'pallet_count' => $line['pallet_count'] ?? 0,
                 'physical_pallet_count' => $line['physical_pallet_count'] ?? null,
+                'observed_pallet_count' => $line['observed_pallet_count'] ?? null,
                 'pico_units' => $line['pico_units'] ?? null,
                 ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))
                     ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $line['peak_'.$number] ?? null])
                     ->all(),
                 'location_id' => $line['location_id'] ?? null,
+                'unlocated_warehouse_id' => $line['unlocated_warehouse_id'] ?? null,
             ]);
         }
     }
 
     private function performAiExtraction(GoodsReceipt $goodsReceipt): void
     {
-        $goodsReceipt->update([
-            'ai_status' => GoodsReceipt::AI_STATUS_PROCESSING,
-            'ai_error' => null,
-        ]);
+        $goodsReceipt = DB::transaction(function () use ($goodsReceipt): GoodsReceipt {
+            $locked = GoodsReceipt::query()->lockForUpdate()->findOrFail($goodsReceipt->id);
+            if ($locked->document_path !== $goodsReceipt->document_path || $locked->client_id !== $goodsReceipt->client_id
+                || ! in_array($locked->status, [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW], true)) {
+                throw ValidationException::withMessages(['goods_receipt' => 'La entrada o el documento cambiaron. Abre el borrador vigente.']);
+            }
+            if ($locked->ai_status === GoodsReceipt::AI_STATUS_PROCESSING && $locked->updated_at?->gt(now()->subMinutes(5))) {
+                throw ValidationException::withMessages(['goods_receipt' => 'Ya hay una interpretación en curso para este albarán.']);
+            }
+            $locked->update(['ai_status' => GoodsReceipt::AI_STATUS_PROCESSING, 'ai_error' => null]);
+
+            return $locked;
+        }, 3);
+
+        $current = fn () => GoodsReceipt::query()->whereKey($goodsReceipt->id)
+            ->where('document_path', $goodsReceipt->document_path)
+            ->where('client_id', $goodsReceipt->client_id)
+            ->whereIn('status', [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW])
+            ->where('ai_status', GoodsReceipt::AI_STATUS_PROCESSING);
 
         try {
             $result = $this->aiExtractionService->extractFromDocument($goodsReceipt);
-
-            $goodsReceipt->update([
-                'ai_status' => GoodsReceipt::AI_STATUS_COMPLETED,
-                'ai_extracted_data' => $result->toArray(),
-                'ai_error' => null,
-                'document_processed_at' => now(),
-            ]);
         } catch (\Throwable $exception) {
-            report($exception);
-
-            $goodsReceipt->update([
+            $current()->update([
                 'ai_status' => GoodsReceipt::AI_STATUS_FAILED,
-                'ai_error' => Str::limit(trim($exception->getMessage()) ?: 'No se pudo interpretar el documento.', 500),
+                'ai_error' => 'Fallo de interpretacion IA. Revisa el albarán y vuelve a intentarlo.',
             ]);
 
             throw $exception;
+        }
+
+        $updated = $current()->update([
+            'ai_status' => GoodsReceipt::AI_STATUS_COMPLETED,
+            'ai_extracted_data' => json_encode($result->toArray(), JSON_THROW_ON_ERROR),
+            'ai_error' => null,
+            'document_processed_at' => now(),
+        ]);
+        if ($updated !== 1) {
+            throw ValidationException::withMessages(['goods_receipt' => 'El documento cambió mientras se interpretaba. Revisa el adjunto vigente.']);
         }
     }
 }

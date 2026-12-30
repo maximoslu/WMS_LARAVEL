@@ -139,6 +139,7 @@ final class OperationalCapacity
                     'code' => $location->code,
                     ...$decision,
                     'warning' => $warning,
+                    'pallets_available' => $tally['available'] ?? null,
                     'revision' => $setting?->version,
                     'source' => $this->source($facts, $decision['metric']),
                     'rank' => [

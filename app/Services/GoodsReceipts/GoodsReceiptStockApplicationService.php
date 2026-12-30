@@ -11,10 +11,12 @@ use App\Models\Location;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Locations\Eligibility\PalletCapacity;
+use App\Services\Locations\LocationIntegrityService;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
@@ -35,6 +37,7 @@ class GoodsReceiptStockApplicationService
         private readonly ReceiptQuarantine $quarantine,
         private readonly LocationCapacityLock $locationLock,
         private readonly OperationalCapacity $operationalCapacity,
+        private readonly LocationIntegrityService $locationIntegrity,
     ) {}
 
     /** @param  list<int>  $newLocationIds */
@@ -68,7 +71,15 @@ class GoodsReceiptStockApplicationService
         $holds = $this->quarantine->pendingForApply($receipt, $user);
         $returnQuarantine = $holds->isNotEmpty() && $receipt->returnLine()->exists();
         $locations = $this->locationLock->acquire($receipt->lines->pluck('location_id')->filter()->unique()->values()->all())->keyBy('id');
+        $unlocatedIds = $receipt->lines->pluck('unlocated_warehouse_id')->filter()->unique()->values()->all();
+        $warehouses = Warehouse::query()->whereKey($unlocatedIds)->orderBy('id')->sharedLock()->get()->keyBy('id');
         foreach ($receipt->lines as $line) {
+            if ($line->unlocated_warehouse_id !== null) {
+                $warehouse = $warehouses->get($line->unlocated_warehouse_id);
+                if ($line->location_id !== null || $warehouse === null || ! $this->locationIntegrity->warehouseMatchesClient($warehouse, (int) $receipt->client_id)) {
+                    throw ValidationException::withMessages(['goods_receipt' => 'El destino SIN UBICAR de la línea ya no corresponde a una nave activa del cliente.']);
+                }
+            }
             if ($line->location_id === null) {
                 continue;
             }
@@ -282,6 +293,7 @@ class GoodsReceiptStockApplicationService
         // manual edit of the batch (location, lot...) does not falsely block reversion.
         $target = $candidateBatches->first(function (StockPallet $batch) use ($line): bool {
             return (int) $batch->location_id === (int) $line->location_id
+                && (int) $batch->unlocated_warehouse_id === (int) $line->unlocated_warehouse_id
                 && LotNormalizer::normalize($batch->lot) === LotNormalizer::normalize($line->lot)
                 && (int) $batch->units_per_pallet === (int) $line->units_per_pallet;
         }) ?? $candidateBatches->sortByDesc('quantity_units')->first();
@@ -372,6 +384,7 @@ class GoodsReceiptStockApplicationService
                 ?? ($stockPallet->stock_import_id === null ? $receipt->id : null),
             'location_id' => $line->location_id,
             'location_text' => $line->location?->code,
+            'unlocated_warehouse_id' => $line->unlocated_warehouse_id,
             'lot' => LotNormalizer::normalize($line->lot),
             'shelf_life' => $line->shelf_life,
             'serial_tracked' => ! empty($line->serial_numbers),
@@ -405,6 +418,7 @@ class GoodsReceiptStockApplicationService
             metadata: [
                 'receipt_number' => $receipt->receipt_number,
                 ...($declaredPallets !== null ? ['declared_pallets' => $declaredPallets] : []),
+                ...($line->observed_pallet_count !== null ? ['observed_pallets' => $line->observed_pallet_count] : []),
                 ...($line->serial_numbers ? ['serial_numbers' => $line->serial_numbers] : []),
                 ...($hold ? ['quarantine_case_id' => $hold->id] : []),
             ],
@@ -538,6 +552,7 @@ class GoodsReceiptStockApplicationService
             blockedReason: $hold?->batchMarker(),
             shelfLifeKey: ShelfLife::key($line->shelf_life),
             serialTracked: ! empty($line->serial_numbers),
+            unlocatedWarehouseId: $line->unlocated_warehouse_id === null ? null : (int) $line->unlocated_warehouse_id,
         );
     }
 
