@@ -79,8 +79,8 @@ class GoodsReceiptDraftWorkflowTest extends TestCase
     {
         [$actor, $client] = $this->fixture();
         $item = Item::factory()->for($client)->create(['units_per_pallet' => 10]);
-        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
-        $otherWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['code' => 'INC005-A', 'active' => true]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'INC005-B', 'active' => true]);
         $lane = Location::factory()->for($warehouse)->create(['code' => 'N23-CALLE-1']);
         LocationCapacitySetting::query()->create(['location_id' => $lane->id, 'version' => 1, 'facts' => [
             'logistic_units' => ['status' => 'accredited', 'source' => 'designer', 'value' => 1],
