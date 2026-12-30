@@ -11,6 +11,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\MobileSession;
+use App\Models\ReturnCase;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -68,8 +69,13 @@ final class MobilePortalReturnLabFixture
 
             $references = $this->createReturns($clients['own'], $actors['owner'], $staff, 7);
             [$otherReference] = $this->createReturns($clients['other'], $actors['other'], $staff, 1);
+            $detail = ReturnCase::query()->where('client_id', $clients['own']->id)->where('external_reference', end($references))->sole();
+            $detail->events()->create([
+                'user_id' => $staff->id, 'operation_key' => (string) Str::uuid(), 'fingerprint' => str_repeat('a', 64),
+                'action' => 'recorded', 'visibility' => 'internal', 'message' => 'Nota interna sintética de devolución',
+            ]);
             $snapshot = $this->snapshot($clients['own'], $clients['other']);
-            if ($snapshot['returns'] !== 8 || $snapshot['lines'] !== 8 || $snapshot['events'] !== 8
+            if ($snapshot['returns'] !== 8 || $snapshot['lines'] !== 8 || $snapshot['events'] !== 9
                 || $snapshot['stockMovements'] !== 2 || $snapshot['dispatches'] !== 2 || $snapshot['receipts'] !== 0
                 || $snapshot['reservations'] !== 0 || $snapshot['notices'] !== 0 || $snapshot['deliveries'] !== 0) {
                 throw new RuntimeException('La cohorte de devoluciones no corresponde a las dos expediciones sintéticas acreditadas.');
@@ -79,7 +85,8 @@ final class MobilePortalReturnLabFixture
                 'ownerLogin' => $logins['owner'], 'delegateLogin' => $logins['delegate'],
                 'controlLogin' => $logins['control'], 'otherLogin' => $logins['other'],
                 'clientId' => (string) $clients['own']->id, 'otherClientId' => (string) $clients['other']->id,
-                'references' => array_reverse($references), 'otherReference' => $otherReference, 'sha256' => $snapshot['sha256'],
+                'references' => array_reverse($references), 'otherReference' => $otherReference,
+                'detailId' => $detail->public_id, 'sha256' => $snapshot['sha256'],
             ];
         }, 3);
     }

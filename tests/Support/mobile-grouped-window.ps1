@@ -691,6 +691,7 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OTHER_CLIENT_ID = $returnsFixture.otherClientId
             $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_REFERENCES = ConvertTo-Json -Compress -InputObject @($returnsFixture.references)
             $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OTHER_REFERENCE = $returnsFixture.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_DETAIL_ID = $returnsFixture.detailId
             if ($ConsumerScript) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_E2E = if ($PortalReturns) { '1' } else { '0' }
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_PILOT_E2E = if ($PortalReturnsPilot) { '1' } else { '0' }
