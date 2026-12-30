@@ -18,11 +18,15 @@ final class PalletCapacity
     /** @param list<int> $ids */
     public function read(array $ids, bool $current = false, ?int $exceptHold = null): Collection
     {
-        if ($current && DB::transactionLevel() === 0) {
-            throw new LogicException('La ocupación actual requiere una transacción con las ubicaciones bloqueadas.');
-        }
         if ($ids === []) {
             return collect();
+        }
+        if (DB::transactionLevel() === 0) {
+            if ($current) {
+                throw new LogicException('La ocupación actual requiere una transacción con las ubicaciones bloqueadas.');
+            }
+
+            return DB::transaction(fn () => $this->read($ids, exceptHold: $exceptHold));
         }
 
         $settings = LocationCapacitySetting::query()->whereIntegerInRaw('location_id', $ids)
