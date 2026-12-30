@@ -456,6 +456,22 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/return-requests/operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePortalReturnRequestReceipt
+      x-mobile-capability: portal.returns.request
+      description: Recupera el comprobante canónico para la misma identidad creadora y cliente mientras conserve el autoservicio general. El comprobante acredita la solicitud original aunque el expediente haya avanzado.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalReturnRequestReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/overview:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -804,6 +820,59 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileShipmentDetail' }
+        default: { $ref: '#/components/responses/Error' }
+  /shipments/{shipmentId}/return-options:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: shipmentId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileShipmentId' }
+    get:
+      operationId: readMobilePortalReturnRequestOptions
+      x-mobile-capability: portal.returns.request
+      description: Devuelve partidas trazadas de una expedición propia contabilizada y el saldo vigente que admite el WMS. El titular dispone de esta operación en autoservicio general.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+      responses:
+        '200':
+          description: Página de partidas de la expedición.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalReturnRequestOptions' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /shipments/{shipmentId}/return-requests:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: shipmentId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileShipmentId' }
+    post:
+      operationId: submitMobilePortalReturnRequest
+      x-mobile-capability: portal.returns.request
+      description: Registra la solicitud y el cupo de devolución del titular en el WMS. Las partidas deben pertenecer a una única nave de origen activa. El registro conserva las existencias y omite avisos externos. Una repetición de la misma intención devuelve el mismo comprobante.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalReturnRequestInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobilePortalReturnRequestReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /incidents:
     parameters:
@@ -2079,6 +2148,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePortalReturnRequestReceipt:
+      description: Comprobante inmutable de la solicitud registrada.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalReturnRequestReceipt' }
     MobilePackingConfirmationReceipt:
       description: Comprobante de la confirmación de Packing registrada y auditada.
       headers:
@@ -3344,6 +3421,63 @@ components:
               message: { type: [string, 'null'] }
               decision: { enum: [approved, declined, null] }
               createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobilePortalReturnRequestLineId:
+      type: string
+      pattern: '^partida-[1-9][0-9]{0,18}$'
+    MobilePortalReturnRequestOptions:
+      type: object
+      additionalProperties: false
+      required: [shipmentId, expeditionReference, orderReference, items, page, nextPage]
+      properties:
+        shipmentId: { $ref: '#/components/schemas/MobileShipmentId' }
+        expeditionReference: { type: string }
+        orderReference: { type: [string, 'null'] }
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, warehouseId, warehouseName, article, lot, shippedUnits, requestableUnits]
+            properties:
+              id: { $ref: '#/components/schemas/MobilePortalReturnRequestLineId' }
+              warehouseId: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+              warehouseName: { type: string }
+              article: { type: [string, 'null'] }
+              lot: { type: [string, 'null'] }
+              shippedUnits: { type: integer, minimum: 1 }
+              requestableUnits: { type: integer, minimum: 0 }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalReturnRequestInput:
+      type: object
+      additionalProperties: false
+      required: [lines, reason]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, quantity]
+            properties:
+              id: { $ref: '#/components/schemas/MobilePortalReturnRequestLineId' }
+              quantity: { type: integer, minimum: 1, maximum: 2147483647 }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        externalReference: { type: [string, 'null'], maxLength: 120 }
+    MobilePortalReturnRequestReceipt:
+      type: object
+      additionalProperties: false
+      required: [key, shipmentId, returnId, reference, state, requestedAt]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        shipmentId: { $ref: '#/components/schemas/MobileShipmentId' }
+        returnId: { type: string, format: uuid }
+        reference: { type: string, maxLength: 120 }
+        state: { type: string, enum: [requested] }
+        requestedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobilePortalIncidentCaseCommand:
       type: object
       additionalProperties: false
