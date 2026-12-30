@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.13
+  version: 1.8.0-lab.14
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -619,6 +619,29 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OperationalList' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts/{receiptId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: receiptId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+    get:
+      operationId: readMobileReceiptDetail
+      x-mobile-capability: receipts.detail
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+      responses:
+        '200':
+          description: Fechas y líneas registradas en el ámbito vigente del listado para el titular, Administración acreditada o Dirección.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptDetail' }
         default: { $ref: '#/components/responses/Error' }
   /shipments:
     parameters:
@@ -2344,6 +2367,52 @@ components:
         servedUnits: { type: integer, minimum: 0 }
         pendingUnits: { type: integer, minimum: 0 }
         unservedUnits: { type: integer, minimum: 0 }
+    MobileReceiptRecordId:
+      type: string
+      pattern: '^entrada-[1-9][0-9]{0,18}$'
+    MobileReceiptDetail:
+      type: object
+      additionalProperties: false
+      required: [receipt, items, page, nextPage]
+      properties:
+        receipt:
+          type: object
+          additionalProperties: false
+          required: [id, reference, status, statusLabel, createdAt, hasIncident, receivedOn, confirmedAt]
+          properties:
+            id: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+            reference: { type: string }
+            status: { type: string }
+            statusLabel: { type: string }
+            createdAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+            hasIncident: { type: boolean }
+            receivedOn: { type: [string, 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+            confirmedAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/MobileReceiptLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReceiptLine:
+      type: object
+      additionalProperties: false
+      required: [id, sku, description, lot, recordedUnits, unitsPerPallet, palletCount, peakUnits]
+      properties:
+        id: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        sku: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        recordedUnits:
+          type: integer
+          minimum: 0
+          description: Unidades registradas en la línea. El estado de la entrada indica si se confirmó.
+        unitsPerPallet: { type: [integer, 'null'], minimum: 0 }
+        palletCount: { type: integer, minimum: 0 }
+        peakUnits:
+          type: array
+          maxItems: 10
+          items: { type: integer, minimum: 1 }
     MobileShipmentId:
       type: string
       pattern: '^expedicion-[1-9][0-9]{0,18}$'

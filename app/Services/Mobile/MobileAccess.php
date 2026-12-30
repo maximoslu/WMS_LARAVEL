@@ -10,6 +10,8 @@ use App\Models\Warehouse;
 use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\Stock\PutawayPilot;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class MobileAccess
 {
@@ -49,6 +51,9 @@ final class MobileAccess
                 'receipts.history', 'tasks.read', 'placements.read',
             ],
         };
+        if ($this->canReadReceiptDetail($user)) {
+            $keys[] = 'receipts.detail';
+        }
         if (! $this->globalExecutive($user) && $this->canReadExecutive($user)) {
             $keys[] = 'executive.read';
         }
@@ -143,6 +148,11 @@ final class MobileAccess
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
     }
 
+    public function canReadReceiptDetail(User $user): bool
+    {
+        return $this->portalOwner($user) || $this->canReadExecutive($user);
+    }
+
     public function canReadBookings(User $user): bool
     {
         return $this->portalOwner($user) || $this->canReadExecutive($user);
@@ -214,6 +224,23 @@ final class MobileAccess
             ->where(fn (Builder $receipts) => $receipts->whereNull('inbound_notice_id')
                 ->orWhereHas('inboundNotice', fn (Builder $notice) => $notice
                     ->whereColumn('inbound_notices.client_id', 'goods_receipts.client_id')));
+    }
+
+    public function visibleReceiptLines(User $user, GoodsReceipt $receipt): HasMany
+    {
+        $clientId = $receipt->client_id;
+        $warehouses = Warehouse::query()->select('warehouses.id')
+            ->where(fn (Builder $warehouse) => $warehouse->whereNull('client_id')->orWhere('client_id', $clientId));
+        if (! $this->portalOwner($user) && ! $this->globalExecutive($user)) {
+            $warehouses->whereIn('warehouses.id', $this->documentScopes($user)->where('client_id', $clientId)->select('warehouse_id'));
+        }
+
+        return $receipt->lines()->with(['item' => fn (BelongsTo $item) => $item->where('client_id', $clientId)->select('id', 'sku', 'description')])
+            ->where(fn (Builder $line) => $line->whereNull('item_id')
+                ->orWhereHas('item', fn (Builder $item) => $item->where('client_id', $clientId)))
+            ->where(fn (Builder $line) => $line->whereNull('location_id')
+                ->orWhereHas('location', fn (Builder $location) => $location->whereIn('warehouse_id', $warehouses)))
+            ->where(fn (Builder $line) => $line->whereNull('unlocated_warehouse_id')->orWhereIn('unlocated_warehouse_id', $warehouses));
     }
 
     private function documentScopes(User $user): Builder

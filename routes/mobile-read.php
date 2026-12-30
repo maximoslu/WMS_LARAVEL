@@ -19,6 +19,8 @@ Route::get('/orders', [OperationsReadController::class, 'orders'])->name('orders
 Route::get('/orders/{orderId}', [OperationsReadController::class, 'orderDetail'])
     ->where('orderId', 'pedido-[1-9][0-9]{0,18}')->name('orders.show');
 Route::get('/receipts', [OperationsReadController::class, 'receipts'])->name('receipts.index');
+Route::get('/receipts/{receiptId}', [OperationsReadController::class, 'receiptDetail'])
+    ->where('receiptId', 'entrada-[1-9][0-9]{0,18}')->name('receipts.show');
 Route::get('/shipments', [OperationsReadController::class, 'shipments'])->name('shipments.index');
 Route::get('/shipments/{shipmentId}', [OperationsReadController::class, 'shipmentDetail'])
     ->where('shipmentId', 'expedicion-[1-9][0-9]{0,18}')->name('shipments.show');

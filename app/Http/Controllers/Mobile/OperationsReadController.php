@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptLine;
 use App\Models\InboundNoticeAlert;
 use App\Models\MerchandiseRequest;
 use App\Models\MerchandiseRequestLine;
@@ -233,6 +234,39 @@ final class OperationsReadController
         return $this->receiptList($request, false);
     }
 
+    public function receiptDetail(Request $request, string $receiptId): JsonResponse
+    {
+        $actor = $request->user();
+        $this->requireAllowed($this->access->canReadReceiptDetail($actor));
+        $receipt = $this->receiptScope($actor)->findOrFail(substr($receiptId, strlen('entrada-')));
+        $input = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $page = (int) ($input['page'] ?? 1);
+        $lines = $this->access->visibleReceiptLines($actor, $receipt)
+            ->orderBy('id')->simplePaginate((int) ($input['limit'] ?? 25), page: $page);
+
+        return response()->json([
+            'receipt' => $this->receiptSummary($receipt) + [
+                'receivedOn' => $receipt->received_at?->toDateString(),
+                'confirmedAt' => $this->whenUtc($receipt->confirmed_at),
+            ],
+            'items' => $lines->getCollection()->map(static fn (GoodsReceiptLine $line): array => [
+                'id' => (string) $line->id,
+                'sku' => $line->item?->sku ?: $line->sku,
+                'description' => $line->description ?: $line->item?->description,
+                'lot' => $line->lot,
+                'recordedUnits' => $line->quantity_units,
+                'unitsPerPallet' => $line->units_per_pallet,
+                'palletCount' => $line->pallet_count,
+                'peakUnits' => $line->peakUnits(),
+            ])->all(),
+            'page' => $page,
+            'nextPage' => $page < 1000 && $lines->hasMorePages() ? $page + 1 : null,
+        ]);
+    }
+
     public function incidents(Request $request): JsonResponse
     {
         return $this->receiptList($request, true);
@@ -240,19 +274,29 @@ final class OperationsReadController
 
     private function receiptList(Request $request, bool $incidents): JsonResponse
     {
-        $actor = $request->user();
-        $this->requireAllowed($this->access->canReadDocuments($actor));
-        $scope = $this->access->visibleReceipts($actor);
+        $scope = $this->receiptScope($request->user());
         if ($incidents) {
             $scope = TodayDashboard::receiptIncidents($scope);
         }
         $input = $this->filters($request, array_keys(ExecutiveReceipts::STATES));
         $paginator = $this->listing($scope, $input, ['receipt_number', 'external_document_number']);
-        $items = $paginator->getCollection()->map(fn (GoodsReceipt $receipt): array => $this->entry(
-            'entrada-'.$receipt->id, $receipt->receipt_number, $receipt->status, $receipt->statusLabel(), $receipt->created_at,
-        ) + ['hasIncident' => (bool) $receipt->has_incident])->all();
+        $items = $paginator->getCollection()->map($this->receiptSummary(...))->all();
 
         return response()->json($this->page($paginator, $items));
+    }
+
+    private function receiptScope(User $actor): Builder
+    {
+        $this->requireAllowed($this->access->canReadDocuments($actor));
+
+        return $this->access->visibleReceipts($actor);
+    }
+
+    private function receiptSummary(GoodsReceipt $receipt): array
+    {
+        return $this->entry(
+            'entrada-'.$receipt->id, $receipt->receipt_number, $receipt->status, $receipt->statusLabel(), $receipt->created_at,
+        ) + ['hasIncident' => (bool) $receipt->has_incident];
     }
 
     public function shipments(Request $request): JsonResponse
