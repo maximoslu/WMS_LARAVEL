@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.7
+  version: 1.8.0-lab.8
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -818,6 +818,97 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/putaway/{task}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePutawayTaskPath' }
+    get:
+      operationId: readMobilePutawayTask
+      description: Detalle con putaway.confirm, pareja autorizada y piloto abierto. Solo la familia asignada ve la instrucción física.
+      responses:
+        '200':
+          description: Estado de la tarea, asignación e instrucción disponible.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePutawayTask' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/putaway/{task}/assignment:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePutawayTaskPath' }
+    post:
+      operationId: acquireMobilePutawayTask
+      description: Reclama una tarea con la versión vigente. La clave del recibo identifica la asignación.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileTaskAcquire' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePutawayReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/putaway/{task}/assignment/renew:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePutawayTaskPath' }
+    post:
+      operationId: renewMobilePutawayAssignment
+      description: Renueva la asignación de la familia vigente según la cadencia indicada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileTaskRenew' }
+      responses:
+        '200':
+          description: Asignación y tiempo de renovación.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileTaskAssignment' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/putaway/{task}/actions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePutawayTaskPath' }
+    post:
+      operationId: executeMobilePutawayAction
+      description: Arranca la tarea, emite la instrucción física, confirma el traslado o cierra la tarea. Requiere versión, ámbito y familia de asignación. El cuerpo admite hasta 700000 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePutawayAction' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePutawayReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/putaway/{task}/operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePutawayTaskPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePutawayReceipt
+      description: Recupera el comprobante canónico del mismo operario con permisos actuales por cliente y nave, también después del vencimiento de la asignación o cierre del piloto. Una ausencia no acredita que se pueda repetir la acción física.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePutawayReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1036,6 +1127,11 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobilePutawayTaskPath:
+      name: task
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
     MobileTaskPath:
       name: task
       in: path
@@ -1056,6 +1152,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePutawayReceipt:
+      description: Constancia inmutable del comando WMS. La confirmación enlaza con el movimiento de inventario verificable.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePutawayReceipt' }
     MobileBlindReadingReceipt:
       description: Comprobante neutral de lectura o revisión. Solo se proporciona al operario que todavía tiene autorización.
       headers:
@@ -1105,6 +1209,96 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobilePutawayTask:
+      type: object
+      required: [taskId, version, phase, assignment, origin, serialCount, destination, reconciliation]
+      additionalProperties: false
+      properties:
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        version: { type: integer, minimum: 1 }
+        phase:
+          type: string
+          enum: [claim, start, choose_destination, instructed, confirmed, closed, busy, review_required]
+          description: review_required exige conciliación en WMS antes de reemitir la instrucción.
+        assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }
+        origin: { type: [string, 'null'] }
+        serialCount: { type: [integer, 'null'], minimum: 0 }
+        destination:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [id, label]
+              additionalProperties: false
+              properties:
+                id: { $ref: '#/components/schemas/Identifier' }
+                label: { type: string }
+        reconciliation:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [outcome, instructionVersion, version, movementId, recordedAt]
+              additionalProperties: false
+              properties:
+                outcome: { type: string, enum: [origin, destination, unknown] }
+                instructionVersion: { type: integer, minimum: 1 }
+                version: { type: integer, minimum: 1 }
+                movementId:
+                  oneOf:
+                    - { $ref: '#/components/schemas/Identifier' }
+                    - { type: 'null' }
+                recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobilePutawayAction:
+      oneOf:
+        - type: object
+          required: [action, assignmentId, version]
+          additionalProperties: false
+          properties:
+            action: { type: string, enum: [start, close] }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+        - type: object
+          required: [action, assignmentId, version, destinationId, unit]
+          additionalProperties: false
+          properties:
+            action: { type: string, const: issue }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+            destinationId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+            unit: { type: string, pattern: '^WMS-[0-9A-F]{20}$' }
+            serials: { $ref: '#/components/schemas/MobilePutawaySerials' }
+        - type: object
+          required: [action, assignmentId, version, destinationId, unit, location]
+          additionalProperties: false
+          properties:
+            action: { type: string, const: confirm }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+            destinationId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+            unit: { type: string, pattern: '^WMS-[0-9A-F]{20}$' }
+            serials: { $ref: '#/components/schemas/MobilePutawaySerials' }
+            location: { type: string, minLength: 1, maxLength: 120 }
+    MobilePutawaySerials:
+      type: array
+      description: Series físicamente cotejadas. WMS verifica las series de la unidad asignada cuando lleva seguimiento.
+      maxItems: 5000
+      uniqueItems: true
+      items: { type: string, minLength: 1, maxLength: 120 }
+    MobilePutawayReceipt:
+      type: object
+      required: [operationKey, taskId, action, taskStatus, version, movementId, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        action: { type: string, enum: [acquire, start, issue, confirm, close] }
+        taskStatus: { type: string, enum: [pending, in_progress, paused, incident, closed] }
+        version: { type: integer, minimum: 1 }
+        movementId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePackingSummary:
       type: object
       required: [id, reference, clientName, warehouseName, status, parcels]
@@ -1536,7 +1730,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read, pilotos abiertos. Para picking.read, parejas con preparaciones visibles. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read, parejas con preparaciones visibles. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }

@@ -81,6 +81,9 @@ final class MobileAccess
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
                 $capabilities[] = ['key' => 'putaway.read', 'scopes' => $pairs] + $scope;
+                if (config('mobile.putaway_confirm') === true && $user->hasRole(Role::ALMACEN)) {
+                    $capabilities[] = ['key' => 'putaway.confirm', 'scopes' => $pairs] + $scope;
+                }
             }
         }
 

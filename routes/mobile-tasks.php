@@ -1,11 +1,22 @@
 <?php
 
+use App\Http\Controllers\Mobile\PutawayConfirmationController;
 use App\Http\Controllers\Mobile\TaskController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('tasks')->name('tasks.')->group(function (): void {
     Route::get('/', [TaskController::class, 'index'])->name('index');
     Route::get('/putaway', [TaskController::class, 'putawayIndex'])->name('putaway.index');
+    Route::prefix('putaway/{task}')->where(['task' => '[1-9][0-9]{0,17}'])->name('putaway.')->group(function (): void {
+        Route::get('/', [PutawayConfirmationController::class, 'show'])->name('show');
+        Route::get('/operations/{key}', [PutawayConfirmationController::class, 'operation'])
+            ->where('key', '[0-9a-f-]{36}')->name('operation');
+        Route::post('/assignment', [PutawayConfirmationController::class, 'acquire'])
+            ->middleware('throttle:30,1,mobile-putaway-command')->name('acquire');
+        Route::post('/assignment/renew', [PutawayConfirmationController::class, 'renew'])->name('renew');
+        Route::post('/actions', [PutawayConfirmationController::class, 'execute'])
+            ->middleware('throttle:30,1,mobile-putaway-command')->name('execute');
+    });
     Route::get('/{task}', [TaskController::class, 'show'])->whereNumber('task')->name('show');
     Route::post('/{task}/assignment', [TaskController::class, 'acquire'])->whereNumber('task')->name('assignment.acquire');
     Route::post('/{task}/assignment/renew', [TaskController::class, 'renew'])->whereNumber('task')->name('assignment.renew');
