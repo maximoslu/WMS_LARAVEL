@@ -13,6 +13,7 @@ use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -122,14 +123,48 @@ final class ReceiptConfirmationController
     {
         $key = $this->key($idempotencyKey);
         $actor = $this->staff($request);
-        $saved = DB::table('mobile_operation_receipts')->where('operation_key', $key)
-            ->where('actor_id', $actor->id)->whereNotNull('completed_at')->first();
+        $saved = $this->recoverableReceipts($actor)->where('mobile_operation_receipts.operation_key', $key)->first();
         abort_if($saved === null, 404);
-        [$target, $warehouse] = $this->target($actor, (int) $saved->subject_id);
-        abort_unless($saved->operation === self::OPERATION
-            && (int) $target->client_id === (int) $saved->client_id && $warehouse === (int) $saved->warehouse_id, 404);
 
         return response()->json($this->receipt($saved));
+    }
+
+    public function history(Request $request): JsonResponse
+    {
+        $actor = $this->staff($request);
+        $input = $request->validate(['limit' => ['sometimes', 'integer', 'min:1', 'max:20']]);
+        $rows = $this->recoverableReceipts($actor)
+            ->orderByDesc('mobile_operation_receipts.completed_at')->orderByDesc('mobile_operation_receipts.operation_key')
+            ->limit((int) ($input['limit'] ?? 20))->get();
+
+        return response()->json([
+            'items' => $rows->map(fn (object $value): array => [
+                'subjectId' => $this->identifier((int) $value->subject_id),
+                'reference' => $value->receipt_number ?: 'Entrada sin número',
+                'recordedAt' => $this->recordedAt($value),
+                'correlationId' => $value->correlation_id,
+                'state' => 'completed',
+            ])->all(),
+        ]);
+    }
+
+    private function recoverableReceipts(User $actor): QueryBuilder
+    {
+        $subjects = $this->visible($actor, historical: true)
+            ->select('goods_receipts.id')
+            ->whereColumn('goods_receipts.id', 'mobile_operation_receipts.subject_id')
+            ->whereColumn('goods_receipts.client_id', 'mobile_operation_receipts.client_id')
+            ->whereHas('lines.location', fn (Builder $locations) => $locations->whereColumn('locations.warehouse_id', 'mobile_operation_receipts.warehouse_id'))
+            ->where(fn (Builder $receipts) => $receipts->whereNull('inbound_notice_id')
+                ->orWhereHas('inboundNotice', fn (Builder $notice) => $notice->whereColumn('inbound_notices.client_id', 'goods_receipts.client_id')));
+
+        return DB::table('mobile_operation_receipts')
+            ->join('goods_receipts as historical_receipt', 'historical_receipt.id', '=', 'mobile_operation_receipts.subject_id')
+            ->where('mobile_operation_receipts.operation', self::OPERATION)
+            ->where('mobile_operation_receipts.actor_id', $actor->id)
+            ->whereNotNull('mobile_operation_receipts.completed_at')
+            ->whereExists($subjects->toBase())
+            ->select('mobile_operation_receipts.*', 'historical_receipt.receipt_number');
     }
 
     private function staff(Request $request, bool $lock = false): User
@@ -144,7 +179,7 @@ final class ReceiptConfirmationController
         return $actor;
     }
 
-    private function visible(User $actor): Builder
+    private function visible(User $actor, bool $historical = false): Builder
     {
         return $this->notices->visibleReceipts($actor)
             ->when($actor->client_id !== null, fn (Builder $query) => $query->where('goods_receipts.client_id', $actor->client_id))
@@ -155,7 +190,8 @@ final class ReceiptConfirmationController
                 ->select('line.goods_receipt_id')->groupBy('line.goods_receipt_id')
                 ->havingRaw('COUNT(DISTINCT location.warehouse_id) = 1'))
             ->whereDoesntHave('lines', fn (Builder $lines) => $lines
-                ->whereDoesntHave('location', fn (Builder $locations) => $locations->catalog()->where('locations.active', true)
+                ->whereDoesntHave('location', fn (Builder $locations) => $locations
+                    ->when(! $historical, fn (Builder $current) => $current->catalog()->where('locations.active', true))
                     ->whereHas('warehouse', fn (Builder $warehouses) => $warehouses->where('warehouses.active', true)
                         ->where(fn (Builder $compatible) => $compatible->whereNull('warehouses.client_id')
                             ->orWhereColumn('warehouses.client_id', 'goods_receipts.client_id'))
@@ -209,8 +245,13 @@ final class ReceiptConfirmationController
             'state' => 'completed',
             'operation' => $value->operation,
             'subjectId' => $this->identifier((int) $value->subject_id),
-            'recordedAt' => CarbonImmutable::parse($value->completed_at)->utc()->format('Y-m-d\TH:i:s\Z'),
+            'recordedAt' => $this->recordedAt($value),
             'correlationId' => $value->correlation_id,
         ];
+    }
+
+    private function recordedAt(object $value): string
+    {
+        return CarbonImmutable::parse($value->completed_at)->utc()->format('Y-m-d\TH:i:s\Z');
     }
 }
