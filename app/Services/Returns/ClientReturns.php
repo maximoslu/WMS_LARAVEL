@@ -148,10 +148,10 @@ final class ClientReturns
     }
 
     /** @return LengthAwarePaginator<int, array> */
-    public function list(User $actor, int $perPage = 20): LengthAwarePaginator
+    public function list(User $actor, int $perPage = 20, ?int $page = null): LengthAwarePaginator
     {
         return $this->query($actor)->with(['dispatch.merchandiseRequest'])->withCount('lines')
-            ->latest('id')->paginate(max(1, min(50, $perPage)))->through(fn (ReturnCase $case) => $this->summary($case));
+            ->latest('id')->paginate(max(1, min(50, $perPage)), page: $page)->through(fn (ReturnCase $case) => $this->summary($case));
     }
 
     public function detail(User $actor, string $publicId): array

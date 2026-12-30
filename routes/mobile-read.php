@@ -14,10 +14,12 @@ use App\Http\Controllers\Mobile\PackingReaderController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
 use App\Http\Controllers\Mobile\PickingShortageReaderController;
 use App\Http\Controllers\Mobile\PortalExperienceRecognitionController;
+use App\Http\Controllers\Mobile\PortalReturnController;
 use App\Http\Controllers\Mobile\StockPlacementController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/portal/overview', [OperationsReadController::class, 'overview'])->name('portal.overview');
+Route::get('/portal/returns', PortalReturnController::class)->name('portal.returns.index');
 Route::get('/portal/experience', [OperationsReadController::class, 'experience'])->name('portal.experience');
 Route::get('/portal/experience/recognition', PortalExperienceRecognitionController::class)->name('portal.experience.recognition');
 Route::get('/stock', [OperationsReadController::class, 'stock'])->name('stock.index');

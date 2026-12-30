@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Mobile;
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\GoodsReceipt;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsReceipts\GoodsReceiptDocumentStorage;
@@ -43,6 +44,10 @@ final class ReadController
 
         if ($this->access->canOpenPortalIncidentCase($user)) {
             $capabilities[] = ['key' => 'portal.incident-cases.create', 'clientIds' => [(string) $user->client_id]];
+        }
+
+        if ($this->access->hasPortalReturnsPermission($user) && EnsureClientPortalSelfService::allowsReturns($user->client)) {
+            $capabilities[] = ['key' => 'portal.returns.read', 'clientIds' => [(string) $user->client_id]];
         }
 
         return response()->json([

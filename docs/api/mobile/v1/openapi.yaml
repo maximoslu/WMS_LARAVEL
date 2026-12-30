@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.23
+  version: 1.8.0-lab.24
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -414,6 +414,26 @@ paths:
       description: Recupera el comprobante del envío para el mismo titular y cliente mientras conserve el permiso sobre el pedido.
       responses:
         '200': { $ref: '#/components/responses/MobilePortalDraftSubmitReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/returns:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePortalReturns
+      description: Proyección del listado Web de devoluciones del cliente de la sesión, en orden de alta descendente. Disponible para titulares y cuentas delegadas con permiso de devoluciones cuando el portal de autoservicio general anuncia portal.returns.read. El piloto de autoservicio mantiene esta consulta cerrada.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Página de devoluciones registradas para el cliente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalReturnPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/overview:
     parameters:
@@ -2854,6 +2874,28 @@ components:
               destination_location: { type: [string, 'null'], maxLength: 255 }
               fill_truck: { type: boolean }
               required_units: { type: [integer, 'null'], minimum: 1 }
+    MobilePortalReturnPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePortalReturn' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalReturn:
+      type: object
+      additionalProperties: false
+      required: [id, reference, state, stateLabel, linesCount, createdAt]
+      properties:
+        id: { type: string, pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
+        reference: { type: string, maxLength: 120, description: Referencia que muestra el listado del portal Web. }
+        state: { type: string, enum: [requested, authorized, inspection, closed, declined] }
+        stateLabel: { type: string, minLength: 1 }
+        linesCount: { type: integer, minimum: 0 }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobilePortalIncidentCaseCommand:
       type: object
       additionalProperties: false

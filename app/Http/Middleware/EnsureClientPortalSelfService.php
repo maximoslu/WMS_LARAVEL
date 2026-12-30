@@ -25,12 +25,19 @@ final class EnsureClientPortalSelfService
             && (! self::pilotMode() || $client->portal_self_service_pilot_enabled);
     }
 
+    public static function allowsReturns(?Client $client): bool
+    {
+        return self::allowsClient($client) && ! self::pilotMode();
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         abort_unless(self::enabled(), 404);
         if ($request->routeIs('client-portal.*')) {
-            abort_unless(self::allowsClient($request->user()?->client), 404);
-            abort_if(self::pilotMode() && $request->routeIs('client-portal.returns.*', 'client-portal.return-request.*'), 404);
+            $client = $request->user()?->client;
+            $allowed = $request->routeIs('client-portal.returns.*', 'client-portal.return-request.*')
+                ? self::allowsReturns($client) : self::allowsClient($client);
+            abort_unless($allowed, 404);
         }
 
         return $next($request);

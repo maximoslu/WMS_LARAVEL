@@ -222,6 +222,12 @@ final class MobileAccess
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.store');
     }
 
+    public function hasPortalReturnsPermission(User $user): bool
+    {
+        return EnsureClientPortalAccess::allows($user)
+            && RestrictPortalDelegates::allowsRoute($user, 'client-portal.returns.index');
+    }
+
     public function canReadReceiptDetail(User $user): bool
     {
         return $this->portalOwner($user) || $this->canReadExecutive($user);
