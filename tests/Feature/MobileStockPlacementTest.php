@@ -91,6 +91,8 @@ final class MobileStockPlacementTest extends TestCase
         $otherWarehouse = $this->warehouse($client, 'PLACEMENT-B');
         $origin = Location::factory()->for($warehouse)->create(['code' => 'WH-00']);
         $destination = Location::factory()->for($warehouse)->create(['code' => '2']);
+        // Historical rows can retain a printed code from before catalog normalization.
+        DB::table('locations')->where('id', $destination->id)->update(['code' => '02']);
         $otherDestination = Location::factory()->for($otherWarehouse)->create(['code' => '2']);
         $batch = $this->batch($warehouse, $origin);
         $pending = $this->batch($warehouse, null);
@@ -99,6 +101,8 @@ final class MobileStockPlacementTest extends TestCase
         $token = $this->signIn($operator);
 
         $this->read($batch, '2', $token)->assertOk()->assertJsonPath('destination.locationId', (string) $destination->id);
+        $this->read($batch, '02', $token)->assertOk()
+            ->assertJsonPath('destination.locationId', (string) $destination->id)->assertJsonPath('destination.code', '02');
         $this->read($batch, '2', $token, $otherWarehouse)->assertNotFound()->assertJsonPath('code', 'not_found');
         $this->grantScope($operator, $otherWarehouse);
         $this->read($batch, '2', $token, $otherWarehouse)->assertOk()

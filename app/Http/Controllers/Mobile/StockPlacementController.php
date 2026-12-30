@@ -59,7 +59,8 @@ final class StockPlacementController
         $code = strtoupper($input['code']);
         $destination = $catalog->compatibleLocationOptionsForClient($clientId)
             ->first(fn (Location $location): bool => (int) $location->warehouse_id === $warehouseId
-                && ! $location->retired() && LocationCode::normalize($location->code) === $code);
+                && ! $location->retired()
+                && ($location->code === $code || LocationCode::normalize($location->code) === $code));
         abort_if($destination === null || $destination->is($origin), 404);
 
         $decisions = $capacity->recommend(
@@ -85,7 +86,7 @@ final class StockPlacementController
             'destination' => [
                 'warehouseId' => (string) $warehouseId,
                 'locationId' => (string) $destination->id,
-                'code' => $destination->code,
+                'code' => $code,
             ],
             'capacity' => ['status' => $decision['status'], 'reason' => $decision['reason'], 'message' => $message],
             'observedAt' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
