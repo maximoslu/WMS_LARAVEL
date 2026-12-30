@@ -36,7 +36,9 @@ param(
 
     [switch]$PickingExecute,
 
-    [switch]$PickingExecuteConsumer
+    [switch]$PickingExecuteConsumer,
+
+    [switch]$DraftSubmit
 )
 
 Set-StrictMode -Version Latest
@@ -60,7 +62,8 @@ if ((& git -C $groupTree rev-parse HEAD) -ne $GroupCommit -or (& git -C $groupTr
 $candidateMigrations = & git -C $groupTree diff --name-status $groupBaseline $GroupCommit -- database/migrations
 $captureMigration = 'database/migrations/2026_12_30_161000_create_mobile_blind_reading_receipts.php'
 $draftEditMigration = 'database/migrations/2026_12_30_230500_create_mobile_portal_draft_edit_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$draftSubmitMigration = 'database/migrations/2026_12_30_233000_create_mobile_portal_draft_submit_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
@@ -78,6 +81,7 @@ if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
 }
 if ($BlindCapture) { $groupMigrations += $captureMigration }
 if ($DraftEdit) { $groupMigrations += $draftEditMigration }
+if ($DraftSubmit) { $groupMigrations += $draftSubmitMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
@@ -94,6 +98,7 @@ if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicaci�
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
+if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titular.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -148,6 +153,7 @@ try {
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
+    $script:mobileGroupedDraftSubmit = $DraftSubmit.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -156,6 +162,7 @@ try {
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             if ($script:mobileGroupedPutaway) {
                 $environment.WMS_MOBILE_LAB_PUTAWAY_CONFIRM = 'true'

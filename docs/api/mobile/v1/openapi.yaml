@@ -328,6 +328,61 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/MobilePortalDraftEditReceipt' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/order-drafts/{draftId}/submit-state:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: draftId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    get:
+      operationId: readMyPortalOrderDraftSubmitState
+      description: Versión vigente del borrador propio y aviso del horario contractual WMS. Requiere portal.drafts.submit.
+      responses:
+        '200':
+          description: Información para revisar el envío.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalDraftSubmitState' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/order-drafts/{draftId}/submissions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: draftId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    post:
+      operationId: submitMyPortalOrderDraft
+      description: Confirma la versión guardada del borrador y la convierte en pedido pendiente. Admite un único envío por borrador y conserva el comprobante al repetir la misma clave y versión.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalDraftSubmitCommand' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalDraftSubmitReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/order-draft-submit-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readPortalOrderDraftSubmitReceipt
+      description: Recupera el comprobante del envío para el mismo titular y cliente mientras conserve el permiso sobre el pedido.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalDraftSubmitReceipt' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/overview:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1381,6 +1436,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileRelocationReceipt' }
+    MobilePortalDraftSubmitReceipt:
+      description: Comprobante del envío del borrador como pedido pendiente.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalDraftSubmitReceipt' }
     MobilePortalDraftEditReceipt:
       description: Comprobante de edición del borrador existente.
       headers:
@@ -2073,6 +2136,34 @@ components:
         correlationId: { $ref: '#/components/schemas/Identifier' }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         version: { $ref: '#/components/schemas/MobilePortalDraftVersion' }
+    MobilePortalDraftSubmitState:
+      type: object
+      additionalProperties: false
+      required: [subjectId, version, scheduleWarning]
+      properties:
+        subjectId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        version: { $ref: '#/components/schemas/MobilePortalDraftVersion' }
+        scheduleWarning: { type: [string, 'null'] }
+    MobilePortalDraftSubmitCommand:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/MobilePortalDraftVersion' }
+    MobilePortalDraftSubmitReceipt:
+      type: object
+      additionalProperties: false
+      required: [key, operation, state, subjectId, correlationId, recordedAt, orderId, reference, scheduleWarning]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        operation: { type: string, enum: [portal.order-draft.submit] }
+        state: { type: string, enum: [completed] }
+        subjectId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        orderId: { type: string, pattern: '^pedido-[1-9][0-9]{0,18}$' }
+        reference: { type: string, minLength: 1, maxLength: 120 }
+        scheduleWarning: { type: [string, 'null'] }
     MobileOperationalScope:
       type: object
       required: [clientId, clientName, warehouseId, warehouseName]

@@ -36,6 +36,9 @@ final class ReadController
             if (config('mobile.portal_draft_edit') === true) {
                 $capabilities[] = ['key' => 'portal.drafts.edit', 'clientIds' => [(string) $user->client_id]];
             }
+            if (config('mobile.portal_draft_submit') === true) {
+                $capabilities[] = ['key' => 'portal.drafts.submit', 'clientIds' => [(string) $user->client_id]];
+            }
         }
 
         return response()->json([

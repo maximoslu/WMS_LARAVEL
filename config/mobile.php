@@ -10,6 +10,7 @@ return [
     'lab_id' => env('WMS_MOBILE_LAB_ID'),
     'portal_drafts' => $grouped || (env('WMS_MOBILE_LAB_PORTAL_DRAFTS', false) === true),
     'portal_draft_edit' => $grouped && env('WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT', false) === true,
+    'portal_draft_submit' => $grouped && env('WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT', false) === true,
     'inbound_inbox' => $grouped,
     'blind_counts' => $grouped,
     'putaway_confirm' => $grouped && env('WMS_MOBILE_LAB_PUTAWAY_CONFIRM', false) === true,

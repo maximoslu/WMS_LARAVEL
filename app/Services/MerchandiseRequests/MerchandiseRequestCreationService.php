@@ -2,6 +2,7 @@
 
 namespace App\Services\MerchandiseRequests;
 
+use App\Models\AuditLog;
 use App\Models\MerchandiseRequest;
 use App\Models\StockReservation;
 use App\Models\User;
@@ -79,7 +80,7 @@ final class MerchandiseRequestCreationService
         bool $submit = false,
         string $auditSource = 'web',
         ?string $auditCorrelationId = null,
-    ): void {
+    ): AuditLog {
         if (! $draft->isDraft()) {
             throw ValidationException::withMessages(['order_state' => 'El pedido ya no es un borrador.']);
         }
@@ -96,7 +97,7 @@ final class MerchandiseRequestCreationService
         $draft->lines()->delete();
         $this->persistLines($draft, $lines);
 
-        $this->audit->record(
+        return $this->audit->record(
             event: $submit ? 'merchandise_request_draft_submitted' : 'merchandise_request_draft_saved',
             module: 'merchandise_requests',
             description: $submit ? 'Borrador de pedido enviado como pedido definitivo.' : 'Borrador de pedido actualizado.',
