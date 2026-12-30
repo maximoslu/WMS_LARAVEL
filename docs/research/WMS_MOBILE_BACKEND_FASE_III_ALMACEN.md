@@ -107,3 +107,9 @@ DEC-002. Primera acción exacta. Reutilizar las reglas de Booking y BlindStockCo
 El modo `-AgendaBlind` conserva las guardas, migraciones y retorno del lanzador agrupado. Genera dos bookings sintéticos de clientes distintos y dos recuentos con asignaciones cruzadas en una nave temporal, sobre una recepción canónica de 17 unidades. El smoke HTTP valida ámbito y datos ciegos. El auditor comprueba que las únicas entradas de auditoría de inventario son las altas del fixture y que no hubo lecturas, decisiones, movimientos posteriores ni sincronización de calendario. El cierre cancela los bookings, retira dos ámbitos y desactiva al recounter sintético. Se conservan las evidencias del recuento.
 
 SQLite efímero: 7 pruebas, 93 aserciones. Incluye la denegación cruzada, el cierre y detección de una lectura añadida deliberadamente en el test. Siguiente acción exacta. Coordinar una cohorte nueva y ejecutar `mobile-grouped-window.ps1 -Mode Window -AgendaBlind -GroupCommit <sha> -GroupCohort <cohorte>`. Puede añadirse `-ConsumerScript` para Firefox. El smoke HTTP y la auditoría se ejecutan sin callback.
+
+## Planificación de picking en solo lectura
+
+2026-12-30 18:57 Madrid. DEC-001. Rama aislada codex/mobile-fase3/picking-planning desde 195f8181. Preparar una lectura de preparaciones activas por pareja autorizada y por asignación, reutilizando GuidedPickingQueue. Mantener el indicador de picking del WMS y el perfil agrupado del laboratorio.
+
+DEC-002. Primera acción exacta. Añadir la vista de cola y su contrato con pruebas SQLite sobre GuidedPickingFixture. La activación en un proceso HTTPS se coordina después del ensayo aislado.
