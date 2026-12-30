@@ -137,3 +137,9 @@ El cierre termina en `packed`. La carga y la expedición continúan en sus circu
 El ensayo agrupado requiere `-AgendaBlind -PackingRead -PackingConfirm` y un `-ConsumerScript` en WORKTREES. Usa una cohorte sintética nueva, separada de `-PackingParcel`. El fixture deja dos bultos canónicos de tres y cinco unidades en el primer trabajo. El smoke HTTP valida la pareja, ambos bultos y la precondición. El lanzador proporciona `MAXIMO_LAB_PACKING_CONFIRM_E2E=1`, `MAXIMO_LAB_PACKING_CONFIRM_JOB_ID` y `MAXIMO_LAB_PACKING_CONFIRM_REFERENCE` al callback. El mismo operario puede recuperar el comprobante tras descartar la respuesta y volver a iniciar sesión.
 
 El auditor exige una única confirmación de `pending` a `packed`, su comprobante y auditoría con la misma correlación, el saldo cero y ambos bultos originales. Verifica la huella de las otras filas y ausencia de modificaciones de manifiesto, carga, expedición, existencias y reservas. Si el callback no arranca, se verifica la huella inicial. El cierre retira los ámbitos y perfiles sintéticos y conserva las evidencias del trabajo confirmado. El plan puede verificarse en `-Mode Plan`; el ensayo real queda pendiente de coordinación.
+
+## Cotejo de carga de expediciones
+
+`dispatch-loading.read` anuncia las parejas vigentes de Almacén cuando está activo `WMS_MOBILE_LAB_DISPATCH_LOADING_READ`. La cola muestra vehículos abiertos con unidades adscritas. El detalle pagina sus salidas y el cotejo comprueba si el código pertenece al manifiesto y si la PDA ya lo verificó. El estado distingue lecturas completas y firma registrada.
+
+La escritura de `DispatchManifestWorkflow::scan()` exige el dispositivo acreditado en `PdaIdentity`, su PIN, sesión y pareja. La instalación Mobile requiere ese vínculo para registrar lecturas en el WMS. El cotejo disponible usa la normalización del WMS y consulta un solo código.

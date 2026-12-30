@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
+use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\OperationsReadController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
@@ -50,6 +51,9 @@ Route::get('/inventory/blind-counts/{count}', [BlindInventoryReaderController::c
     ->where('count', '[1-9][0-9]{0,17}')->name('inventory.blind-counts.show');
 Route::get('/bookings', [BookingAgendaController::class, 'index'])->name('bookings.index');
 Route::get('/bookings/{bookingId}', [BookingAgendaController::class, 'show'])->whereNumber('bookingId')->name('bookings.show');
+Route::get('/tasks/dispatch-loading', [DispatchLoadingController::class, 'index'])->name('dispatch-loading.index');
+Route::get('/tasks/dispatch-loading/{manifest}', [DispatchLoadingController::class, 'detail'])
+    ->where('manifest', '[1-9][0-9]{0,17}')->name('dispatch-loading.detail');
 Route::get('/tasks/packing', [PackingReaderController::class, 'index'])->name('packing.index');
 Route::get('/tasks/packing/{job}/confirmation-context', [PackingConfirmationController::class, 'context'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.confirmation.context');
