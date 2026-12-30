@@ -11,6 +11,7 @@ import './inbound-notices';
 import './location-recommendations';
 import './location-selection';
 import { revealRecentRecognition } from './client-experience';
+import { addReceiptPeak, bindWorkflowLine, setupReceiptWorkflow, syncReceiptDestination, updateReceiptQuantities } from './receipt-workflow/editor';
 
 revealRecentRecognition(document.querySelector('[data-experience-new-achievement]'), window);
 
@@ -1469,8 +1470,10 @@ const setupGoodsReceiptLines = () => {
     const documentInput = document.querySelector('[data-receipt-document-input]');
     const aiSubmitButton = document.querySelector('[data-ai-create-submit]');
     const aiSubmitHelp = document.querySelector('[data-ai-submit-help]');
+    const workflow = Boolean(form?.closest('[data-receipt-workflow]'));
 
     if (!form || !container || addButtons.length === 0 || !template || !clientSelect || container.dataset.linesBound === 'true') {
+        if (workflow && !container) setupReceiptWorkflow(form);
         return;
     }
 
@@ -1559,7 +1562,11 @@ const setupGoodsReceiptLines = () => {
         recalculateTotalFromBreakdown(row);
     };
 
-    const syncRowTotals = (row) => {
+    const syncRowTotals = (row, reason) => {
+        if (workflow) {
+            updateReceiptQuantities(row, reason);
+            return;
+        }
         const hasManualBreakdown = (row.querySelector('[data-line-pallet-count]')?.value ?? '') !== ''
             || peakFields(row).some((field) => field.value !== '');
 
@@ -1607,6 +1614,10 @@ const setupGoodsReceiptLines = () => {
         }
 
         const clientId = clientSelect.value ?? '';
+        if (workflow) {
+            syncReceiptDestination(field.closest('[data-line-row]'), clientId);
+            return;
+        }
 
         Array.from(field.options).forEach((option) => {
             option.hidden = !optionMatchesClient(option, clientId);
@@ -1767,9 +1778,10 @@ const setupGoodsReceiptLines = () => {
                     }
                 }
 
-                syncRowTotals(row);
+                syncRowTotals(row, 'catalog');
                 updateNewItemWarning(row);
                 hideCreateItem();
+                if (workflow) form.dispatchEvent(new Event('receipt-lines-updated'));
             },
             onInputChange: () => {
                 resetShelfLife(row);
@@ -1866,23 +1878,22 @@ const setupGoodsReceiptLines = () => {
             }
         });
 
-        quantityField?.addEventListener('input', () => {
-            recalculateBreakdownFromTotal(row);
-            updateNewItemWarning(row);
-        });
+        if (!workflow) {
+            quantityField?.addEventListener('input', () => {
+                recalculateBreakdownFromTotal(row);
+                updateNewItemWarning(row);
+            });
+
+            row.querySelector('[data-line-pallet-count]')?.addEventListener('input', () => recalculateTotalFromBreakdown(row));
+            peakFields(row).forEach((field) => {
+                field.addEventListener('input', () => recalculateTotalFromBreakdown(row));
+            });
+        }
 
         unitsField?.addEventListener('input', () => {
             markAutofilled(unitsField, false);
-            syncRowTotals(row);
+            if (!workflow) syncRowTotals(row);
             updateNewItemWarning(row);
-        });
-
-        row.querySelector('[data-line-pallet-count]')?.addEventListener('input', () => {
-            recalculateTotalFromBreakdown(row);
-        });
-
-        peakFields(row).forEach((field) => {
-            field.addEventListener('input', () => recalculateTotalFromBreakdown(row));
         });
 
         [skuField, descriptionField].forEach((field) => {
@@ -1897,6 +1908,7 @@ const setupGoodsReceiptLines = () => {
         filterLocationField(locationField, true);
         syncRowTotals(row);
         updateNewItemWarning(row);
+        if (workflow) bindWorkflowLine(row);
     };
 
     const resetRow = (row) => {
@@ -1920,19 +1932,22 @@ const setupGoodsReceiptLines = () => {
         return Number.isFinite(index) ? Math.max(highest, index + 1) : highest;
     }, rowCount());
 
-    const addRow = () => {
+    const addRow = (focus = true) => {
         const markup = template.innerHTML.replaceAll('__INDEX__', String(nextLineIndex));
         nextLineIndex += 1;
-        container.insertAdjacentHTML('afterbegin', markup);
-        const row = container.querySelector('[data-line-row]');
+        container.insertAdjacentHTML(workflow ? 'beforeend' : 'afterbegin', markup);
+        const row = workflow ? container.lastElementChild : container.querySelector('[data-line-row]');
         bindRow(row);
         renumberRows();
-        row?.querySelector('[data-autocomplete-input]')?.focus({ preventScroll: true });
-        row?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (focus) {
+            row?.querySelector('[data-autocomplete-input]')?.focus({ preventScroll: true });
+            row?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        return row;
     };
 
     addButtons.forEach((button) => {
-        button.addEventListener('click', addRow);
+        button.addEventListener('click', () => addRow());
     });
 
     container.addEventListener('click', (event) => {
@@ -1953,21 +1968,12 @@ const setupGoodsReceiptLines = () => {
             )));
             const peakNumber = Array.from({ length: 10 }, (_, index) => index + 1)
                 .find((number) => !usedPeakNumbers.has(number));
-            const lineIndex = row.dataset.lineIndex;
-
             if (!peakNumber) {
                 return;
             }
-            list.insertAdjacentHTML('beforeend', `
-                <div class="goods-receipt-peak-entry" data-line-peak-entry data-peak-number="${peakNumber}">
-                    <label for="line-${lineIndex}-peak-${peakNumber}">Pico ${peakNumber}</label>
-                    <input id="line-${lineIndex}-peak-${peakNumber}" type="number" min="1" step="1" name="lines[${lineIndex}][peak_${peakNumber}]" class="auth-input" inputmode="numeric" data-line-peak>
-                    <button type="button" class="button-secondary compact-button btn-table" data-remove-peak aria-label="Quitar pico ${peakNumber}">Quitar</button>
-                </div>
-            `);
-            const field = peakFields(row).at(-1);
-            field?.addEventListener('input', () => recalculateTotalFromBreakdown(row));
-            field?.focus();
+            const field = addReceiptPeak(row, peakNumber);
+            if (!workflow) field.addEventListener('input', () => recalculateTotalFromBreakdown(row));
+            field.focus();
             addPeakTrigger.disabled = peakFields(row).length >= 10;
             return;
         }
@@ -1990,7 +1996,8 @@ const setupGoodsReceiptLines = () => {
             }
 
             row.querySelector('[data-add-peak]')?.removeAttribute('disabled');
-            recalculateTotalFromBreakdown(row);
+            if (workflow) updateReceiptQuantities(row, 'breakdown');
+            else recalculateTotalFromBreakdown(row);
             return;
         }
 
@@ -2006,7 +2013,7 @@ const setupGoodsReceiptLines = () => {
             return;
         }
 
-        if (rowCount() === 1) {
+        if (!workflow && rowCount() === 1) {
             resetRow(row);
             updateNewItemWarning(row);
             return;
@@ -2041,6 +2048,7 @@ const setupGoodsReceiptLines = () => {
 
     container.dataset.linesBound = 'true';
     updateAiSubmitState();
+    if (workflow) setupReceiptWorkflow(form, addRow);
 };
 
 const setupItemCatalog = () => {
