@@ -50,7 +50,9 @@ param(
 
     [switch]$PortalIncidentCases,
 
-    [switch]$PortalIncidentCasesConsumer
+    [switch]$PortalIncidentCasesConsumer,
+
+    [switch]$ExperienceRecognition
 )
 
 Set-StrictMode -Version Latest
@@ -132,8 +134,10 @@ if ($DispatchLoadingRead) { Write-Output 'Opt-in adicional: lectura y cotejo de 
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
 if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titular.' }
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
+if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
+if ($ExperienceRecognition -and !$GroupCohort) { throw 'Experience requiere una cohorte sintética nueva.' }
 
 $worktreesDirectory = Split-Path -Parent $groupTree
 $centralDirectory = Split-Path -Parent $worktreesDirectory
@@ -236,6 +240,7 @@ try {
     $groupConsumerStarted = $false
     $groupShipmentSeeded = $false
     $portalIncidentCasesSeeded = $false
+    $groupExperienceSeeded = $false
     $groupDraftFixtures = [ordered]@{}
     $groupDraftOperations = [ordered]@{
         edit = @{ Enabled = $DraftEdit.IsPresent; AuditProperty = 'draftEditAuditSha256' }
@@ -320,6 +325,17 @@ try {
             Write-LabTestResult $portalIncidentCaseFixtureResult
             $portalIncidentCasesSeeded = $true
             $portalIncidentCaseFixture = $portalIncidentCaseFixtureResult.Stdout | ConvertFrom-Json
+        }
+        if ($ExperienceRecognition) {
+            $experienceFixtureScript = Join-Path $repo 'tests/Support/mobile-experience-recognition-fixture.php'
+            $experienceEnvironment = $groupFixtureEnvironment.Clone()
+            $experienceEnvironment.WMS_MOBILE_GROUP_EXPERIENCE_RECOGNITION = 'true'
+            $experienceResult = Invoke-CapturedLabProcess $php @($experienceFixtureScript, 'seed') $experienceEnvironment
+            Write-LabTestResult $experienceResult
+            $groupExperienceSeeded = $true
+            $experienceFixture = $experienceResult.Stdout | ConvertFrom-Json
+            if ($experienceFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de Experience.' }
+            $experienceEnvironment.WMS_MOBILE_GROUP_EXPERIENCE_SNAPSHOT = $experienceFixture.sha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -496,6 +512,17 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-portal-incident-case-smoke.mjs')
             ) $scenarioEnvironment)
         }
+        if ($ExperienceRecognition) {
+            $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_OWNER_LOGIN = $experienceFixture.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_DELEGATE_LOGIN = $experienceFixture.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_CLIENT_ID = $experienceFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_POINTS = [string]$experienceFixture.points
+            $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_EARNED_KEY = $experienceFixture.earnedKey
+            if ($ConsumerScript) { $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_E2E = '1' }
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-experience-recognition-smoke.mjs')
+            ) $scenarioEnvironment)
+        }
         if ($ConsumerScript) {
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
@@ -530,6 +557,19 @@ try {
             }
         }
     } finally {
+        $experienceFailure = $null
+        if ($groupExperienceSeeded) {
+            try {
+                try {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($experienceFixtureScript, 'audit') $experienceEnvironment)
+                } finally {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($experienceFixtureScript, 'close') $experienceEnvironment)
+                }
+            } catch {
+                $experienceFailure = $_
+                Write-Warning ('Falló la auditoría o el cierre de Experience. ' + $_.Exception.Message)
+            }
+        }
         try {
             if ($groupFixtureSeeded) {
                 try {
@@ -598,6 +638,7 @@ try {
                 ) @{})
                 Write-Output "Corte base $groupBaseline restaurado. MySQL mantuvo PID $workerBefore e índice web $indexBefore."
             }
+            if ($experienceFailure) { throw $experienceFailure }
         }
     }
 } finally {
