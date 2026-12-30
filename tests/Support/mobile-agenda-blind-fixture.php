@@ -32,9 +32,10 @@ try {
 
     $fixture = new MobileAgendaBlindFixture($cohort);
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
+    $execution = config('mobile.picking_confirm') === true ? new MobilePickingLabFixture($cohort, execute: true) : null;
     $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
-    if ($picking !== null && config('wms.picking_laboratory') !== true) {
+    if (($picking !== null || $execution !== null) && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
     if ($action === 'audit') {
@@ -49,6 +50,7 @@ try {
         $close = [
             $fixture->close(...),
             fn (): array => $picking?->close() ?? [],
+            fn (): array => $execution?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
             fn (): array => $putaway?->close() ?? [],
         ];
@@ -67,10 +69,11 @@ try {
     } elseif ($action === 'audit') {
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
             + ($picking?->audit() ?? []) + ($packing?->audit($packingSnapshot) ?? [])
-            + ($putaway?->audit($browserPutaway) ?? []));
+            + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
-            + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []), 3);
+            + ($packing?->seed() ?? []) + ($putaway?->seed() ?? [])
+            + ($execution === null ? [] : ['pickingExecution' => $execution->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $exception) {

@@ -46,7 +46,7 @@ final class MobilePickingExecutionTest extends TestCase
 
     public function test_one_full_reserved_step_is_confirmed_once_and_closed_into_packing_with_recoverable_receipts(): void
     {
-        [$fixture, $run] = $this->fixture();
+        [, $run, $fixture] = $this->fixture();
         $path = self::API.'/'.$run->id;
         $first = $this->headers('almacen');
         $newFamily = $this->headers('almacen');
@@ -75,8 +75,12 @@ final class MobilePickingExecutionTest extends TestCase
         $this->getJson($path.'/operations/'.$key, $other)->assertNotFound();
         $this->assertSame(1, $run->task->events()->where('action', 'confirm_step')->count());
 
+        $run->task()->update(['assignment_expires_at' => now()->subSecond()]);
+        $newAssignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => $run->task()->value('version')], $newFamily + ['Idempotency-Key' => $newAssignment])
+            ->assertOk()->assertJsonPath('action', 'acquire');
         $closeKey = (string) Str::uuid();
-        $close = $this->command($run, $first, $assignment, 'close', key: $closeKey)->assertOk()
+        $close = $this->command($run, $newFamily, $newAssignment, 'close', key: $closeKey)->assertOk()
             ->assertJsonPath('taskStatus', 'closed')->json();
         $job = DB::table('packing_jobs')->where('preparation_key', $run->preparation_uuid)->sole();
         $this->assertSame((string) $job->id, $close['packingJobId']);
@@ -88,6 +92,13 @@ final class MobilePickingExecutionTest extends TestCase
         $this->assertSame($stock, $reservation->batch()->firstOrFail()->getRawOriginal());
         $this->assertDatabaseCount('inventory_movements', $ledger);
         $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->assertSame([
+            'pickingExecutions' => 1, 'pickingConfirmationReceipts' => 1, 'pickingExecutionReservedUnits' => 9,
+            'pickingJobsCreated' => 1, 'pickingExecutionStockMoves' => 0, 'pickingExecutionDispatches' => 0,
+        ], $fixture->auditExecution());
+        $this->assertSame(['pickingExecutionScopesRetired' => 3, 'pickingExecutionArchived' => true], $fixture->close());
+        $this->assertSame(9, $reservation->fresh()->remaining_units);
+        $this->assertDatabaseCount('packing_jobs', 1);
     }
 
     public function test_an_expired_issued_step_stays_for_review_and_does_not_release_stock(): void
@@ -156,12 +167,10 @@ final class MobilePickingExecutionTest extends TestCase
 
     private function fixture(): array
     {
-        $manifest = (new MobilePickingLabFixture('RL30DEC32F7'))->seed();
-        DB::table('packing_profiles')->insert([
-            'client_id' => $manifest['pickingClientId'], 'warehouse_id' => $manifest['pickingWarehouseId'], 'enabled' => true,
-        ]);
+        $fixture = new MobilePickingLabFixture('RL30DEC32F7', execute: true);
+        $manifest = $fixture->seed();
 
-        return [$manifest, GuidedPickingRun::query()->findOrFail($manifest['pickingId'])];
+        return [$manifest, GuidedPickingRun::query()->findOrFail($manifest['pickingId']), $fixture];
     }
 
     private function issue(GuidedPickingRun $run, array $headers): string

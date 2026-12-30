@@ -32,7 +32,11 @@ param(
 
     [switch]$DraftEdit,
 
-    [switch]$DraftEditConsumer
+    [switch]$DraftEditConsumer,
+
+    [switch]$PickingExecute,
+
+    [switch]$PickingExecuteConsumer
 )
 
 Set-StrictMode -Version Latest
@@ -76,11 +80,15 @@ if ($BlindCapture) { $groupMigrations += $captureMigration }
 if ($DraftEdit) { $groupMigrations += $draftEditMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
-if ($PickingPlanning -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
+if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
+if ($PickingExecuteConsumer -and (!$PickingExecute -or !$ConsumerScript)) {
+    throw 'La auditoría del consumidor de picking requiere PickingExecute y ConsumerScript.'
+}
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
 if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
+if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
@@ -135,6 +143,7 @@ try {
     $script:mobileGroupedExistingEnvironment = (Get-Command Get-WmsEnvironment -CommandType Function).ScriptBlock
     $script:mobileGroupedEnabled = $false
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
+    $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
@@ -153,6 +162,12 @@ try {
             }
             if ($script:mobileGroupedCapture) {
                 $environment.WMS_MOBILE_LAB_BLIND_CAPTURE = 'true'
+            }
+            if ($script:mobileGroupedPickingExecute) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+                $environment.WMS_MOBILE_LAB_PICKING_CONFIRM = 'true'
+                $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '30'
+                $environment.WMS_TASK_HEARTBEAT_SECONDS = '5'
             }
             if ($script:mobileGroupedPicking) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
@@ -293,6 +308,27 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-blind-capture-http.mjs')
             ) ($scenarioEnvironment + @{ WMS_MOBILE_BLIND_CAPTURE_HTTP = '1' }))
+        }
+        if ($PickingExecute) {
+            $execution = $fixture.pickingExecution
+            $executionHttp = @{
+                WMS_MOBILE_PICKING_EXECUTE_HTTP = if ($PickingExecuteConsumer) { 'read' } else { 'write' }
+                WMS_MOBILE_PICKING_EXECUTE_FIXTURE = ($execution | ConvertTo-Json -Compress)
+            }
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-picking-execution-http.mjs')
+            ) $executionHttp)
+        }
+        if ($PickingExecuteConsumer) {
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_ID = $execution.pickingId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_ORDER_REFERENCE = $execution.pickingOrderReference
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_CLIENT_ID = $execution.pickingClientId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_WAREHOUSE_ID = $execution.pickingWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_ARTICLE = $execution.pickingSku
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_LOCATION = $execution.pickingLocation
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_LOT = $execution.pickingLot
+            $scenarioEnvironment.MAXIMO_LAB_PICKING_EXECUTE_UNITS = [string]$execution.pickingUnits
         }
         if ($PutawayConfirm) {
             $putawayHttp = @{
