@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Inventory\InventoryMovementService;
 use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\OperationalCapacity;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
@@ -212,6 +213,10 @@ class GoodsReceiptStockApplicationService
             return;
         }
 
+        $declared = $movement->metadata['declared_pallets'] ?? null;
+        if ($stockPallet->evidencedPallets() !== null && is_int($declared) && $warehousePallets === (float) $declared) {
+            $stockPallet->setPalletCountEvidence(true);
+        }
         $stockPallet->forceFill([
             'quantity_units' => $remainingUnits,
             'warehouse_pallets' => $remainingWarehousePallets,
@@ -329,6 +334,7 @@ class GoodsReceiptStockApplicationService
             ? $this->splitLine($line, $unitsPerPallet, $quantityUnits)
             : [0, []];
         $picoUnits = array_sum($peakUnits);
+        $declaredPallets = PalletCapacity::declaredReceiptPallets($line, $unitsPerPallet, $quantityUnits);
 
         if ($unitsPerPallet > 0 && $fullPallets === 0 && $picoUnits === 0) {
             throw ValidationException::withMessages([
@@ -341,7 +347,7 @@ class GoodsReceiptStockApplicationService
             $this->operationalCapacity->assertAdmission(
                 $line->location,
                 $item,
-                $this->operationalCapacity->receiptLoad($item, $quantityUnits, unitHandled: $unitsPerPallet <= 0),
+                $this->operationalCapacity->receiptLoad($item, $quantityUnits, unitHandled: $unitsPerPallet <= 0, pallets: $declaredPallets),
                 'goods_receipt',
                 quarantine: $hold !== null,
             );
@@ -354,6 +360,8 @@ class GoodsReceiptStockApplicationService
             ? (float) ($stockPallet->warehouse_pallets ?? ((int) $stockPallet->full_pallets + (int) $stockPallet->peaks_count))
             : 0.0;
         $nextWarehousePallets = $existingWarehousePallets + $fullPallets + count($peakUnits);
+        $knownBefore = $existingWarehousePallets === 0.0 && (int) $stockPallet->quantity_units === 0
+            ? 0 : $this->operationalCapacity->stockLoad($stockPallet)->pallets;
 
         $stockPeaks = $this->mergedStockPeaks($stockPallet, $peakUnits, $line);
 
@@ -377,6 +385,9 @@ class GoodsReceiptStockApplicationService
             'quantity_units' => $nextQuantityUnits,
             ...$this->peakAttributes($stockPeaks),
         ]);
+        if ($knownBefore !== null && $declaredPallets !== null && (float) ($knownBefore + $declaredPallets) === $nextWarehousePallets) {
+            $stockPallet->setPalletCountEvidence(true);
+        }
         $stockPallet->save();
         StockSerials::registerReceipt($stockPallet, $line);
         $after = $this->movements->snapshot($stockPallet->fresh(['client', 'item', 'location.warehouse']));
@@ -393,6 +404,7 @@ class GoodsReceiptStockApplicationService
             effectiveAt: $receipt->received_at?->copy()->startOfDay(),
             metadata: [
                 'receipt_number' => $receipt->receipt_number,
+                ...($declaredPallets !== null ? ['declared_pallets' => $declaredPallets] : []),
                 ...($line->serial_numbers ? ['serial_numbers' => $line->serial_numbers] : []),
                 ...($hold ? ['quarantine_case_id' => $hold->id] : []),
             ],
@@ -541,6 +553,9 @@ class GoodsReceiptStockApplicationService
 
         /** @var StockPallet $keeper */
         $keeper = $batches->first();
+        if ($batches->every(fn (StockPallet $batch) => $batch->evidencedPallets() !== null)) {
+            $keeper->setPalletCountEvidence(true);
+        }
         $duplicateIds = $batches->slice(1)->pluck('id')->all();
         $peaks = $batches
             ->flatMap(fn (StockPallet $batch): Collection => collect(range(1, StockPallet::MAX_PEAK_COLUMNS))

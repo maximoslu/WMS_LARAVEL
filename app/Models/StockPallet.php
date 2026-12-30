@@ -38,6 +38,8 @@ class StockPallet extends Model
 
     public const CATEGORY_MISC = Item::CATEGORY_MISC;
 
+    private bool $palletEvidenceProvided = false;
+
     protected $fillable = [
         'client_id',
         'item_id',
@@ -85,6 +87,7 @@ class StockPallet extends Model
             'full_pallets' => 'integer',
             'peaks_count' => 'integer',
             'warehouse_pallets' => 'decimal:2',
+            'pallet_count_evidenced' => 'boolean',
             'peak_1' => 'integer',
             'peak_2' => 'integer',
             'peak_3' => 'integer',
@@ -200,6 +203,13 @@ class StockPallet extends Model
                 $stockPallet->warehouse_pallets = (int) $stockPallet->full_pallets + (int) $stockPallet->peaks_count;
             }
 
+            if ($stockPallet->pallet_count_evidenced && ($stockPallet->evidencedPallets() === null
+                || (! $stockPallet->palletEvidenceProvided && $stockPallet->isDirty(['quantity_units', 'units_per_pallet', 'full_pallets', 'peaks_count', 'warehouse_pallets',
+                    ...array_map(fn (int $number): string => 'peak_'.$number, range(1, self::MAX_PEAK_COLUMNS))])))) {
+                $stockPallet->pallet_count_evidenced = false;
+            }
+            $stockPallet->palletEvidenceProvided = false;
+
             if ($stockPallet->exists && $stockPallet->isDirty()) {
                 app(LogisticUnits::class)->assertCovered($stockPallet);
                 app(StockReservations::class)->assertCovered($stockPallet);
@@ -213,6 +223,23 @@ class StockPallet extends Model
                 throw ValidationException::withMessages(['logistic_units' => 'La partida tiene matrículas en almacén.']);
             }
         });
+    }
+
+    public function setPalletCountEvidence(bool $evidenced): void
+    {
+        $this->palletEvidenceProvided = true;
+        $this->pallet_count_evidenced = $evidenced;
+    }
+
+    public function evidencedPallets(): ?int
+    {
+        $quantity = (int) $this->quantity_units;
+        $perPallet = (int) $this->units_per_pallet;
+        $full = (int) $this->full_pallets;
+
+        return $this->pallet_count_evidenced && $quantity >= 0 && $perPallet > 0
+            && (int) $this->peaks_count === 0 && $quantity === $full * $perPallet
+            && (float) $this->warehouse_pallets === (float) $full ? $full : null;
     }
 
     public function assertOutsideReceiptQuarantine(string $field = 'stock'): void

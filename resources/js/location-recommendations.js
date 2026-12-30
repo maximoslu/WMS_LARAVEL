@@ -35,6 +35,8 @@ function recommendationContext(panel) {
         const row = panel.closest('[data-line-row]');
         data.item_id = value(row, '[data-line-item-id]');
         data.quantity = value(row, '[data-line-quantity]');
+        data.physical_pallet_count = value(row, '[data-line-physical-pallet-count]');
+        data.units_per_pallet = value(row, '[data-line-units]');
         return data;
     }
 

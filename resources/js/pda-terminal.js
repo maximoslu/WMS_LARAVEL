@@ -47,7 +47,9 @@ function setupTerminal(root) {
     const guidedReceipt = attachGuidedReceipt(root, (action, lines) => command(action, {
         step_id: activeTask.step.id, receipt_lines: lines,
     }), registerDamage, () => Boolean(session && activeTask?.step?.receipt && !working && !pending && !node('step-form').hidden), reading.reset,
-    (line_id, quantity) => request(api + '/tareas/' + activeTask.task.id + '/destinos-recepcion?' + new URLSearchParams({line_id, quantity})),
+    (line_id, quantity, pallets) => request(api + '/tareas/' + activeTask.task.id + '/destinos-recepcion?' + new URLSearchParams({
+        line_id, quantity, ...(pallets ? {physical_pallet_count: pallets} : {}),
+    })),
     reading.reject);
 
     async function request(url, method = 'GET', body = null) {

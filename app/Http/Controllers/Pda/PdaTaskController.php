@@ -199,6 +199,7 @@ class PdaTaskController extends Controller
         $data = $request->validate([
             'line_id' => ['required', 'integer', 'min:1'],
             'quantity' => ['required', 'integer', 'min:1', 'max:4294967294'],
+            'physical_pallet_count' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
         ]);
         $context = $this->identity->context($request);
         $record = $this->task($context, $task)->load('steps');
@@ -210,7 +211,8 @@ class PdaTaskController extends Controller
         abort_unless($origin instanceof GoodsReceipt && $this->receipts->guided($origin, $step), 404);
 
         return $this->json([
-            'recommendations' => $this->receipts->recommend($context['user'], $origin, $record, $step, (int) $data['line_id'], (int) $data['quantity']),
+            'recommendations' => $this->receipts->recommend($context['user'], $origin, $record, $step, (int) $data['line_id'], (int) $data['quantity'],
+                isset($data['physical_pallet_count']) ? (int) $data['physical_pallet_count'] : null),
         ]);
     }
 
@@ -235,7 +237,8 @@ class PdaTaskController extends Controller
             'observations.serials.*' => ['required', 'string', 'max:120', 'distinct:strict'],
             'observations.logistic_unit' => ['sometimes', 'required', 'string', 'max:120'],
             'receipt_lines' => ['prohibited_unless:action,confirm_step,review_receipt', 'sometimes', 'required', 'array', 'list'],
-            'receipt_lines.*' => ['required', 'array:id,article,quantity,lot,expiry,best_before,serials,condition,location_code'],
+            'receipt_lines.*' => ['required', 'array:id,article,quantity,lot,expiry,best_before,serials,condition,location_code,physical_pallet_count'],
+            'receipt_lines.*.physical_pallet_count' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
             'receipt_lines.*.location_code' => ['nullable', 'string', 'max:120'],
             'receipt_lines.*.id' => ['required', 'integer', 'min:1', 'distinct'],
             'receipt_lines.*.article' => ['required', 'string', 'max:120'],
@@ -263,6 +266,9 @@ class PdaTaskController extends Controller
             $data['receipt_lines'] = collect($data['receipt_lines'])->sortBy('id')->values()->map(function (array $line): array {
                 $line['id'] = (int) $line['id'];
                 $line['quantity'] = (int) $line['quantity'];
+                if (isset($line['physical_pallet_count'])) {
+                    $line['physical_pallet_count'] = (int) $line['physical_pallet_count'];
+                }
                 ksort($line);
 
                 return $line;

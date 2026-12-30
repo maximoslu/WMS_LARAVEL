@@ -164,6 +164,7 @@ class StockBatchRelocationService
         }
 
         $movedUnits = $loose ? $requestedUnits : $requestedPallets * $unitsPerPallet;
+        $sourcePallets = $loose ? null : $this->operationalCapacity->stockLoad($stockPallet)->pallets;
         $remainingUnits = (int) $stockPallet->quantity_units - $movedUnits;
         $peakUnits = collect(range(1, StockPallet::MAX_PEAK_COLUMNS))
             ->sum(fn (int $peakNumber): int => (int) ($stockPallet->{'peak_'.$peakNumber} ?? 0));
@@ -217,20 +218,24 @@ class StockBatchRelocationService
             $this->operationalCapacity->assertAdmission(
                 $destination,
                 $stockPallet->item,
-                $this->operationalCapacity->stockLoad($stockPallet, $units, $codes),
+                $this->operationalCapacity->stockLoad($stockPallet, $units, $codes, pallets: $loose ? null : $pallets),
                 $allocation['error_key'],
             );
             $serials = StockSerials::take($stockPallet, $allocation['serial_numbers'] ?? [], $units, $allocation['error_key']);
             $destinationStock = $destinationBatches->first();
 
             if ($destinationStock instanceof StockPallet) {
+                $destinationPallets = $loose ? null : $this->operationalCapacity->stockLoad($destinationStock)->pallets;
                 $destinationStock->quantity_units = (int) $destinationStock->quantity_units + $units;
                 if (! $loose) {
                     $destinationStock->warehouse_pallets = null;
                 }
+                if ($destinationPallets !== null && (int) $destinationStock->quantity_units === ($destinationPallets + $pallets) * $unitsPerPallet) {
+                    $destinationStock->setPalletCountEvidence(true);
+                }
                 $destinationStock->save();
             } else {
-                $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units);
+                $destinationStock = $this->createDestinationBatch($stockPallet, $destination, $units, evidenced: ! $loose);
             }
             StockSerials::register($destinationStock, $serials, $allocation['error_key']);
             app(LogisticUnits::class)->relocate($stockPallet, $destinationStock, $codes, $pallets, array_column($serials, 'number'));
@@ -253,6 +258,9 @@ class StockBatchRelocationService
         $stockPallet->quantity_units = $remainingUnits;
         if (! $loose) {
             $stockPallet->warehouse_pallets = null;
+        }
+        if ($sourcePallets !== null && $remainingUnits === ($sourcePallets - $requestedPallets) * $unitsPerPallet) {
+            $stockPallet->setPalletCountEvidence(true);
         }
         $stockPallet->active = (int) $stockPallet->quantity_units > 0;
         $stockPallet->save();
@@ -304,7 +312,7 @@ class StockBatchRelocationService
         );
     }
 
-    private function createDestinationBatch(StockPallet $source, Location $destination, int $units): StockPallet
+    private function createDestinationBatch(StockPallet $source, Location $destination, int $units, bool $evidenced): StockPallet
     {
         $attributes = $source->only([
             'client_id',
@@ -337,8 +345,10 @@ class StockBatchRelocationService
             $attributes['peak_'.$peakNumber] = 0;
         }
 
-        return StockPallet::query()
-            ->create($attributes)
-            ->fresh(['client', 'item', 'location.warehouse']);
+        $stock = new StockPallet($attributes);
+        $stock->setPalletCountEvidence($evidenced);
+        $stock->save();
+
+        return $stock->fresh(['client', 'item', 'location.warehouse']);
     }
 }

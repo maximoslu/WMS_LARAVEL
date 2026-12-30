@@ -59,7 +59,7 @@ final class OperationalOccupation
      * Catalog measurements describe one unit of the stocked article. They do
      * not describe a loaded pallet, stacking height or packaging outside the SKU.
      */
-    public function article(array $catalog, int $quantity, ?int $logisticUnits = null, bool $unitHandled = true): LocationMeasures
+    public function article(array $catalog, int $quantity, ?int $logisticUnits = null, bool $unitHandled = true, ?int $pallets = null): LocationMeasures
     {
         $length = $this->rounded($catalog['length_mm'] ?? null);
         $width = $this->rounded($catalog['width_mm'] ?? null);
@@ -73,7 +73,7 @@ final class OperationalOccupation
             'logistic_units' => $logisticUnits,
             'weight_g' => $weight,
             'volume_cm3' => $volume,
-        ], $length, $width, $height, physicalLoadKnown: $unitHandled);
+        ], $length, $width, $height, physicalLoadKnown: $unitHandled, pallets: $pallets);
     }
 
     public function unitHandled(StockPallet $batch): bool

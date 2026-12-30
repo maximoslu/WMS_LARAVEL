@@ -858,6 +858,7 @@ class GoodsReceiptController extends Controller
                     'quantity_units' => $line->quantity_units,
                     'units_per_pallet' => $line->units_per_pallet,
                     'pallet_count' => $line->pallet_count,
+                    'physical_pallet_count' => $line->physical_pallet_count,
                     'pico_units' => $line->pico_units,
                     ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))
                         ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $line->{'peak_'.$number}])
@@ -917,6 +918,7 @@ class GoodsReceiptController extends Controller
                 'quantity_units' => $line['quantity_units'] ?? 0,
                 'units_per_pallet' => $usesUnits ? ($line['units_per_pallet'] ?? null) : ($line['units_per_pallet'] ?? $item?->units_per_pallet),
                 'pallet_count' => $line['pallet_count'] ?? 0,
+                'physical_pallet_count' => $line['physical_pallet_count'] ?? null,
                 'pico_units' => $line['pico_units'] ?? null,
                 ...collect(range(1, GoodsReceiptLine::MAX_PEAK_COLUMNS))
                     ->mapWithKeys(fn (int $number): array => ['peak_'.$number => $line['peak_'.$number] ?? null])
