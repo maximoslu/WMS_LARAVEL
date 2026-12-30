@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\OperationsReadController;
 use App\Http\Controllers\Mobile\StockPlacementController;
@@ -21,3 +22,6 @@ Route::get('/notifications/{notification}', [InboundAlertInboxController::class,
 Route::post('/notifications/{notification}/read', [InboundAlertInboxController::class, 'markRead'])
     ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.read');
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
+Route::get('/inventory/blind-counts', [BlindInventoryReaderController::class, 'index'])->name('inventory.blind-counts.index');
+Route::get('/inventory/blind-counts/{count}', [BlindInventoryReaderController::class, 'show'])
+    ->where('count', '[1-9][0-9]{0,17}')->name('inventory.blind-counts.show');

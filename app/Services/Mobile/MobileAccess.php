@@ -53,6 +53,9 @@ final class MobileAccess
         }
         if ($user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)) {
             $keys[] = 'tasks.acquire';
+            if (config('mobile.blind_counts') === true) {
+                $keys[] = 'blind-counts.read';
+            }
         }
         if ($this->canRelocateStock($user)) {
             $keys[] = 'stock.relocate';
@@ -122,6 +125,12 @@ final class MobileAccess
     public function canRelocateStock(User $user): bool
     {
         return app()->environment('local', 'testing') && config('mobile.relocations_enabled') === true
+            && $this->hasOperationalScope($user);
+    }
+
+    public function canReadBlindCounts(User $user): bool
+    {
+        return config('mobile.blind_counts') === true && $user->hasRole(Role::ALMACEN)
             && $this->hasOperationalScope($user);
     }
 

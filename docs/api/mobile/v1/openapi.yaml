@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.7.0-lab.3
+  version: 1.8.0-lab.1
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -739,6 +739,50 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileTaskReceipt' }
         default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePage' }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    get:
+      operationId: listMobileBlindCounts
+      description: Recuentos ciegos activos asignados al operario, en parejas cliente y nave habilitadas. Requiere blind-counts.read y la variante agrupada del laboratorio.
+      responses:
+        '200':
+          description: Cola paginada de recuentos asignados y número de líneas pendientes en la ronda del solicitante.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBlindCountQueue' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/{count}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePage' }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      - name: count
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    get:
+      operationId: readMobileBlindCount
+      description: Líneas pendientes de la ronda asignada al operario con autorización vigente. El detalle conserva el carácter ciego del recuento.
+      responses:
+        '200':
+          description: Identificación de las líneas de trabajo de la ronda. Solo lectura.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBlindCountDetail' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
 components:
   parameters:
     IdempotencyKeyHeader:
@@ -828,6 +872,52 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobileBlindCountSummary:
+      type: object
+      required: [id, clientId, clientName, warehouseId, warehouseName, pendingLines]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        clientName: { type: string }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        warehouseName: { type: string }
+        pendingLines: { type: integer, minimum: 0 }
+    MobileBlindCountQueue:
+      type: object
+      required: [items, page, nextPage]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileBlindCountSummary' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileBlindCountDetail:
+      type: object
+      required: [count, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        count: { $ref: '#/components/schemas/MobileBlindCountSummary' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileBlindCountLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileBlindCountLine:
+      type: object
+      required: [id, location, sku, lot, logisticUnit, round, requiresSerials]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        location: { type: string }
+        sku: { type: string }
+        lot: { type: [string, 'null'] }
+        logisticUnit: { type: [string, 'null'] }
+        round: { type: integer, enum: [1, 2] }
+        requiresSerials: { type: boolean }
     MobileReceiptConfirmationHistory:
       type: object
       required: [items]

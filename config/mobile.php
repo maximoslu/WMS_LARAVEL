@@ -9,6 +9,7 @@ return [
     'lab_id' => env('WMS_MOBILE_LAB_ID'),
     'portal_drafts' => $grouped || (env('WMS_MOBILE_LAB_PORTAL_DRAFTS', false) === true),
     'inbound_inbox' => $grouped,
+    'blind_counts' => $grouped,
     'revision' => 1,
     'minimum_revision' => 1,
 ];

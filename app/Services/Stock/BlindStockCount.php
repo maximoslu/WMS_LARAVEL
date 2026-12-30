@@ -30,6 +30,28 @@ class BlindStockCount
         private readonly AuditLogService $audit,
     ) {}
 
+    public function assignedSessions(User $actor): Builder
+    {
+        return StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)
+            ->when($actor->client_id !== null, fn (Builder $counts) => $counts->where('client_id', $actor->client_id))
+            ->where(fn (Builder $assigned) => $assigned->where('counter_id', $actor->id)->orWhere('recounter_id', $actor->id));
+    }
+
+    public function pendingFor(Builder $lines, int $operator): Builder
+    {
+        return $lines->where(function (Builder $rounds) use ($operator): void {
+            $rounds->where(fn (Builder $first) => $this->pendingRound($first, 'first', 'counter_id', $operator))
+                ->orWhere(fn (Builder $second) => $this->pendingRound($second, 'second', 'recounter_id', $operator));
+        });
+    }
+
+    private function pendingRound(Builder $lines, string $state, string $assignment, int $operator): Builder
+    {
+        return $lines->where('state', $state)->whereIn(
+            'stock_inventory_session_id', StockInventorySession::query()->where($assignment, $operator)->select('id'),
+        );
+    }
+
     public function start(User $actor, array $scope, string $origin = 'manual', ?string $operationKey = null): ?StockInventorySession
     {
         $scope = [
