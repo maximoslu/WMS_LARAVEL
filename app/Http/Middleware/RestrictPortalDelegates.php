@@ -30,7 +30,7 @@ final class RestrictPortalDelegates
 
         $actions = self::actions();
         foreach ($actor->portal_permissions as $action) {
-            if (array_key_exists($action, $actions) && Str::startsWith($name, "client-portal.$action.")) {
+            if (is_string($action) && array_key_exists($action, $actions) && Str::startsWith($name, "client-portal.$action.")) {
                 return true;
             }
         }
