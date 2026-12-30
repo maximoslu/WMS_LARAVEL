@@ -51,6 +51,7 @@ final class MobileOrderDetailTest extends TestCase
         $second = MerchandiseRequestLine::factory()->for($order)->for($foreignItem, 'item')->create();
 
         $this->authenticate($owner);
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'orders.detail']);
         $this->getJson('/api/mobile/v1/orders')->assertOk()->assertJsonPath('items.0.id', 'pedido-'.$order->id);
         $path = $this->path($order);
         $response = $this->getJson($path.'?limit=1')->assertOk()

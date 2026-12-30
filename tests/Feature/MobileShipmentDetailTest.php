@@ -50,6 +50,7 @@ final class MobileShipmentDetailTest extends TestCase
         $this->withToken($session['accessToken']);
         $path = '/api/mobile/v1/shipments/expedicion-';
 
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'shipments.detail']);
         $this->getJson('/api/mobile/v1/shipments')->assertOk()->assertJsonCount(1, 'items');
         $this->getJson($path.$shipment->id.'?limit=1')->assertOk()
             ->assertJsonPath('shipment.id', 'expedicion-'.$shipment->id)

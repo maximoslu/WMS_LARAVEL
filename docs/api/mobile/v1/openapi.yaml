@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.11
+  version: 1.8.0-lab.12
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -532,6 +532,7 @@ paths:
         schema: { $ref: '#/components/schemas/MobileOrderId' }
     get:
       operationId: readMobileOrderDetail
+      x-mobile-capability: orders.detail
       description: Pedido operativo visible para su titular o Dirección y página de líneas con progreso WMS. Excluye borradores.
       parameters:
         - { $ref: '#/components/parameters/MobilePage' }
@@ -592,6 +593,7 @@ paths:
         schema: { $ref: '#/components/schemas/MobileShipmentId' }
     get:
       operationId: readShipmentDetail
+      x-mobile-capability: shipments.detail
       parameters:
         - { $ref: '#/components/parameters/MobilePage' }
         - { $ref: '#/components/parameters/MobileLimit' }

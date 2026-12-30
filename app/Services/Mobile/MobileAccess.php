@@ -36,12 +36,12 @@ final class MobileAccess
 
         $keys = match (true) {
             $this->portalOwner($user) => [
-                'portal.overview', 'stock.read', 'orders.read', 'receipts.read',
-                'shipments.read', 'incidents.read', 'experience.read',
+                'portal.overview', 'stock.read', 'orders.read', 'orders.detail', 'receipts.read',
+                'shipments.read', 'shipments.detail', 'incidents.read', 'experience.read',
             ],
             $this->globalExecutive($user) => [
-                'executive.read', 'stock.read', 'orders.read', 'receipts.read',
-                'shipments.read', 'incidents.read', 'alerts.read', 'receipts.confirm', 'receipts.history',
+                'executive.read', 'stock.read', 'orders.read', 'orders.detail', 'receipts.read',
+                'shipments.read', 'shipments.detail', 'incidents.read', 'alerts.read', 'receipts.confirm', 'receipts.history',
                 'tasks.read', 'placements.read',
             ],
             default => [
