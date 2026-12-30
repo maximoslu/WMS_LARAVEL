@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.1
+  version: 1.8.0-lab.2
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -375,6 +375,46 @@ paths:
               schema: { $ref: '#/components/schemas/MobileStockPlacement' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileBookings
+      description: Agenda del cliente titular o de Dirección y Administración en su ámbito vigente.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileQuery' }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: type, in: query, schema: { type: string, enum: [entrada, salida, mixto, otro] } }
+        - { name: status, in: query, schema: { type: string, enum: [solicitado, aprobado, planificado, en_curso, completado, cancelado, rechazado] } }
+      responses:
+        '200':
+          description: Agenda paginada por fecha y franja horaria WMS.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBookingPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: bookingId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    get:
+      operationId: readMobileBooking
+      responses:
+        '200':
+          description: Horario y datos operativos del booking visible en el ámbito vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBooking' }
         default: { $ref: '#/components/responses/Error' }
   /orders:
     parameters:
@@ -1060,6 +1100,32 @@ components:
           items: { $ref: '#/components/schemas/MobileOwnSession' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileBookingPage:
+      type: object
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/MobileBooking' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileBooking:
+      type: object
+      required: [id, reference, clientName, warehouseName, typeLabel, statusLabel, scheduledDate, timeFrom, timeTo, palletsExpected, loadingDock]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: string, minLength: 1 }
+        clientName: { type: [string, 'null'] }
+        warehouseName: { type: [string, 'null'] }
+        typeLabel: { type: string, minLength: 1 }
+        statusLabel: { type: string, minLength: 1 }
+        scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        timeFrom: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        timeTo: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        palletsExpected: { type: [integer, 'null'], minimum: 0 }
+        loadingDock: { type: [string, 'null'] }
     MobilePortalDraftOption:
       type: object
       required: [id, sku, description, lot, quantityMin, quantityMax, selection]

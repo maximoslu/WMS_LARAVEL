@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 30/12/2026 · MOB-05/06 · Agenda móvil
+
+18:16 Madrid · Codex en Servidor_MONGE · `codex/mobile-fase3/agenda-backend` desde `38bd5a67`. Lectura de bookings con la consulta WMS existente y los ámbitos Mobile vigentes. Contrato, filtros, detalle y pruebas en Laravel aislado.
+
 ## 28/12/2026 · C1 · Capacidad y ubicación inteligente
 
 Dirección, Administración y Almacén · Servidor_MONGE. Candidata C1 sobre F1 97cbfe11 en WORKTREES/c1-capacidad. Usa la ficha acreditada de capacidad, stock físico y matrículas vigentes. Mantiene el piloto guiado y revalida las admisiones ordinarias bajo bloqueo; los límites pendientes quedan señalados. Visor bajo demanda y recomendaciones de Entradas y Reubicaciones. [Informe y continuidad](docs/research/MAXIMO_C1_CAPACIDAD.md).

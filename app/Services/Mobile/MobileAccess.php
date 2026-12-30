@@ -51,6 +51,9 @@ final class MobileAccess
         if (! $this->globalExecutive($user) && $this->canReadExecutive($user)) {
             $keys[] = 'executive.read';
         }
+        if ($this->canReadBookings($user)) {
+            $keys[] = 'bookings.read';
+        }
         if ($user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)) {
             $keys[] = 'tasks.acquire';
             if (config('mobile.blind_counts') === true) {
@@ -114,6 +117,11 @@ final class MobileAccess
     {
         return $this->globalExecutive($user)
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
+    }
+
+    public function canReadBookings(User $user): bool
+    {
+        return $this->portalOwner($user) || $this->canReadExecutive($user);
     }
 
     public function hasOperationalScope(User $user): bool
