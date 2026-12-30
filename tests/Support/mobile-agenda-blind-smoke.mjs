@@ -63,7 +63,8 @@ try {
     const { MAXIMO_LAB_PACKING_ID: id, MAXIMO_LAB_PACKING_OTHER_ID: otherId,
       MAXIMO_LAB_PACKING_REFERENCE: reference, MAXIMO_LAB_PACKING_OTHER_REFERENCE: otherReference,
       MAXIMO_LAB_PACKING_PARCELS: parcels, MAXIMO_LAB_PACKING_REMAINING_UNITS: remaining } = process.env
-    for (const entry of [id, otherId, parcels, remaining]) assert.match(entry, /^[1-9][0-9]{0,17}$/)
+    for (const entry of [id, otherId, parcels]) assert.match(entry, /^[1-9][0-9]{0,17}$/)
+    assert.match(remaining, /^(0|[1-9][0-9]{0,17})$/)
     assert.ok(reference && otherReference && reference !== otherReference && id !== otherId)
     for (const result of identities) assert.ok(json(result, 200).capabilities.some(entry => entry.key === 'packing.read'))
 
@@ -98,6 +99,25 @@ try {
     } else {
       assert.equal(creation, undefined)
       assert.equal(json(await call('GET', contextPath, first), 404).code, 'not_found')
+    }
+
+    const confirmation = json(identities[0], 200).capabilities.find(entry => entry.key === 'packing.confirm')
+    const confirmationPath = endpoint + '/' + id + '/confirmation-context'
+    if (process.env.MAXIMO_LAB_PACKING_CONFIRM_E2E === '1') {
+      const { MAXIMO_LAB_PACKING_CLIENT_ID: clientId, MAXIMO_LAB_PACKING_WAREHOUSE_ID: warehouseId } = process.env
+      assert.ok(confirmation?.scopes.some(scope => scope.clientId === clientId && scope.warehouseId === warehouseId))
+      const context = json(await call('GET', confirmationPath, first), 200)
+      assert.deepEqual([context.jobId, context.clientId, context.warehouseId, context.orderReference], [id, clientId, warehouseId, reference])
+      assert.equal(context.state, 'pending')
+      assert.equal(context.parcels, 2)
+      assert.equal(context.remainingUnits, 0)
+      assert.match(context.precondition, /^[0-9a-f]{64}$/)
+      assert.equal(json(await call('GET', confirmationPath, other), 404).code, 'not_found')
+      assert.equal(json(await call('GET', confirmationPath, owner), 403).code, 'forbidden')
+      console.log('Confirmación de Packing HTTPS: dos bultos, saldo cero y precondición comprobados antes del consumidor.')
+    } else {
+      assert.equal(confirmation, undefined)
+      assert.equal(json(await call('GET', confirmationPath, first), 404).code, 'not_found')
     }
   }
 

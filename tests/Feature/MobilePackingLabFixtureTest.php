@@ -149,6 +149,44 @@ final class MobilePackingLabFixtureTest extends TestCase
         $this->getJson($path.'/parcel-operations/'.$key)->assertForbidden();
     }
 
+    public function test_fixture_audits_the_single_closure_of_prepacked_units_and_retires_access(): void
+    {
+        $fixture = new MobilePackingLabFixture('RL30DEC32F6', confirmation: true);
+        $manifest = $fixture->seed();
+        $this->assertSame(2, $manifest['packingParcels']);
+        $this->assertSame(0, $manifest['packingRemainingUnits']);
+        $this->assertSame(0, $fixture->audit($manifest['packingAuditSha256'])['packingWrites']);
+        $path = '/api/mobile/v1/tasks/packing/'.$manifest['packingId'];
+        $this->authenticate($this->operator);
+        config(['mobile.variant' => 'grouped', 'mobile.packing_read' => true, 'mobile.packing_confirm' => true]);
+        $context = $this->getJson($path.'/confirmation-context')->assertOk()->assertJsonPath('remainingUnits', 0)
+            ->assertJsonPath('parcels', 2)->assertJsonPath('state', 'pending');
+        $key = (string) Str::uuid();
+        $receipt = $this->postJson($path.'/confirm', ['precondition' => $context->json('precondition')], ['Idempotency-Key' => $key])
+            ->assertOk()->json();
+        $this->authenticate($this->operator);
+        $this->getJson($path.'/confirmation-operations/'.$key)->assertOk()->assertExactJson($receipt);
+        $this->assertSame([
+            'packingJobs' => 2, 'packingParcels' => 2, 'packingRemainingUnits' => 0, 'packingWrites' => 1,
+            'packingConfirmationReceipts' => 1, 'packingInventoryMovements' => 0, 'packingDispatches' => 0, 'packingManifestUnits' => 0,
+        ], $fixture->auditConfirmation($manifest['packingAuditSha256'], $manifest['packingJobUpdatedAt']));
+
+        DB::table('packing_parcels')->where('packing_job_id', $manifest['packingId'])->update(['weight_g' => 51]);
+        try {
+            $fixture->auditConfirmation($manifest['packingAuditSha256'], $manifest['packingJobUpdatedAt']);
+            $this->fail('La conciliación debía detectar una alteración de los bultos preparados.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('fuera de la única confirmación Mobile esperada', $exception->getMessage());
+        }
+
+        $closed = $fixture->close($manifest['packingAuditSha256']);
+        $this->assertSame(2, $closed['packingScopesRetired']);
+        $this->assertSame(0, $closed['packingOrdersCancelled']);
+        $this->assertDatabaseHas('mobile_operation_receipts', ['operation_key' => $key]);
+        $this->assertDatabaseHas('packing_jobs', ['id' => $manifest['packingId'], 'state' => 'packed']);
+        $this->getJson($path.'/confirmation-operations/'.$key)->assertForbidden();
+    }
+
     private function actor(string $name, string $role, ?Client $client = null): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create([

@@ -13,6 +13,7 @@ use App\Models\OperationalTaskScope;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
+use App\Services\Mobile\MobilePackingConfirmation;
 use App\Services\Mobile\MobilePackingParcels;
 use App\Services\Stock\PackingStation;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,7 +34,7 @@ final class MobilePackingLabFixture
 
     private readonly string $prefix;
 
-    public function __construct(string $cohort)
+    public function __construct(string $cohort, private readonly bool $confirmation = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética inválida.');
@@ -80,8 +81,11 @@ final class MobilePackingLabFixture
                 ]);
                 $job = $station->enqueue($order, $warehouse->id, (string) Str::uuid(), [$line->id => self::UNITS]);
                 if ($side === 'A') {
-                    $station->add($operator, $job, ['packaging' => 'box', 'weight_g' => 50, 'width_mm' => 70,
-                        'length_mm' => 80, 'height_mm' => 60], [$line->id => self::BOXED], (string) Str::uuid(), null);
+                    $sizes = ['packaging' => 'box', 'weight_g' => 50, 'width_mm' => 70, 'length_mm' => 80, 'height_mm' => 60];
+                    $station->add($operator, $job, $sizes, [$line->id => self::BOXED], (string) Str::uuid(), null);
+                    if ($this->confirmation) {
+                        $station->add($operator, $job, $sizes, [$line->id => self::UNITS - self::BOXED], (string) Str::uuid(), null);
+                    }
                 }
                 $rows[$side] = ['job' => $job, 'order' => $order, 'warehouse' => $warehouse];
             }
@@ -91,7 +95,9 @@ final class MobilePackingLabFixture
                 'packingReference' => $rows['A']['order']->referenceCode(), 'packingOtherReference' => $rows['B']['order']->referenceCode(),
                 'packingClientId' => (string) $client->id,
                 'packingWarehouseId' => (string) $rows['A']['warehouse']->id, 'packingOtherWarehouseId' => (string) $rows['B']['warehouse']->id,
-                'packingParcels' => 1, 'packingRemainingUnits' => self::UNITS - self::BOXED,
+                'packingParcels' => $this->confirmation ? 2 : 1,
+                'packingRemainingUnits' => $this->confirmation ? 0 : self::UNITS - self::BOXED,
+                'packingJobUpdatedAt' => DB::table('packing_jobs')->where('id', $rows['A']['job'])->value('updated_at'),
                 'packingOrderId' => 'pedido-'.$rows['A']['order']->id,
                 'packingSku' => $item->sku, 'packingParcelUnits' => self::MOBILE_BOXED,
                 'packingAuditSha256' => $this->snapshot($client),
@@ -106,21 +112,19 @@ final class MobilePackingLabFixture
             throw new RuntimeException('Cambió la cohorte sintética de packing después de preparar el fixture.');
         }
 
-        return ['packingJobs' => 2, 'packingParcels' => 1, 'packingRemainingUnits' => self::UNITS - self::BOXED, 'packingWrites' => 0];
+        return [
+            'packingJobs' => 2, 'packingParcels' => $this->confirmation ? 2 : 1,
+            'packingRemainingUnits' => $this->confirmation ? 0 : self::UNITS - self::BOXED, 'packingWrites' => 0,
+        ];
     }
 
     public function auditParcel(string $expected): array
     {
         $client = $this->client();
         $operator = $this->actor('almacen');
-        $warehouse = $this->warehouses($client)->where('code', $this->prefix.'-A')->sole();
-        $order = $this->orders($client)->where('notes', $this->prefix.'-A')->sole();
+        [$order, $job] = $this->primaryJob($client);
         $line = $order->lines()->sole();
-        $job = DB::table('packing_jobs')->where('merchandise_request_id', $order->id)
-            ->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)->sole();
-        $event = AuditLog::query()->where('auditable_type', $order->getMorphClass())->where('auditable_id', $order->id)
-            ->where('client_id', $client->id)->where('user_id', $operator->id)->where('source', 'mobile')
-            ->where('event', MobilePackingParcels::EVENT)->sole();
+        $event = $this->mobileEvent($order, $operator, MobilePackingParcels::EVENT);
         $parcel = DB::table('packing_parcels')->where('packing_job_id', $job->id)
             ->where('user_id', $operator->id)->where('operation_key', $event->correlation_id)->sole();
 
@@ -137,13 +141,41 @@ final class MobilePackingLabFixture
             || (int) ($event->new_values['units'] ?? 0) !== self::MOBILE_BOXED
             || count($station->parcels($job->id)) !== 2 || $station->remaining($job) !== [$line->id => $remaining]
             || preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1
-            || ! hash_equals($expected, $this->snapshot($client, (int) $parcel->id, $event->id))) {
+            || ! hash_equals($expected, $this->snapshot($client, $event))) {
             throw new RuntimeException('Cambió la cohorte de packing fuera del único bulto Mobile esperado.');
         }
 
         return [
             'packingJobs' => 2, 'packingParcels' => 2, 'packingRemainingUnits' => $remaining, 'packingWrites' => 1,
             'packingParcelReceipts' => 1, 'packingInventoryMovements' => 0, 'packingLabelCode' => $parcel->code,
+        ];
+    }
+
+    public function auditConfirmation(string $expected, string $initialUpdatedAt): array
+    {
+        $client = $this->client();
+        $operator = $this->actor('almacen');
+        [$order, $job] = $this->primaryJob($client);
+        $event = $this->mobileEvent($order, $operator, MobilePackingConfirmation::EVENT);
+        $receipt = DB::table('mobile_operation_receipts')->where('operation', MobilePackingConfirmation::OPERATION)
+            ->where('subject_id', $job->id)->where('actor_id', $operator->id)->where('client_id', $client->id)
+            ->where('warehouse_id', $job->warehouse_id)->sole();
+        $station = app(PackingStation::class);
+        if (! $this->confirmation || $job->state !== 'packed' || (int) $job->packed_by !== $operator->id || $job->packed_at === null
+            || $job->handed_by !== null || $job->handed_at !== null || $job->goods_dispatch_id !== null
+            || $receipt->operation_key !== $event->correlation_id || $receipt->correlation_id !== $event->correlation_id
+            || $receipt->completed_at !== $job->packed_at || (int) ($event->metadata['packing_job_id'] ?? 0) !== (int) $job->id
+            || ($event->old_values['state'] ?? null) !== 'pending' || ($event->new_values['state'] ?? null) !== 'packed'
+            || ($event->new_values['packed_at'] ?? null) !== $job->packed_at || (int) ($event->metadata['parcels'] ?? 0) !== 2
+            || count($station->parcels($job->id)) !== 2 || array_filter($station->remaining($job)) !== []
+            || preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1
+            || ! hash_equals($expected, $this->snapshot($client, $event, $initialUpdatedAt))) {
+            throw new RuntimeException('Cambió la cohorte de packing fuera de la única confirmación Mobile esperada.');
+        }
+
+        return [
+            'packingJobs' => 2, 'packingParcels' => 2, 'packingRemainingUnits' => 0, 'packingWrites' => 1,
+            'packingConfirmationReceipts' => 1, 'packingInventoryMovements' => 0, 'packingDispatches' => 0, 'packingManifestUnits' => 0,
         ];
     }
 
@@ -186,7 +218,7 @@ final class MobilePackingLabFixture
         return ['packingScopesRetired' => $scopes, 'packingProfilesDisabled' => 2, 'packingOrdersCancelled' => $cancelled];
     }
 
-    private function snapshot(Client $client, ?int $mobileParcelId = null, ?int $mobileAuditId = null): string
+    private function snapshot(Client $client, ?AuditLog $event = null, ?string $initialUpdatedAt = null): string
     {
         $warehouses = $this->warehouses($client)->orderBy('id')->get()->toArray();
         $orders = $this->orders($client)->orderBy('id')->get()->toArray();
@@ -195,6 +227,17 @@ final class MobilePackingLabFixture
         $jobs = DB::table('packing_jobs')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get();
         $items = DB::table('items')->where('client_id', $client->id)->where('sku', $this->prefix)->orderBy('id')->get();
         $stock = DB::table('stock_pallets')->whereIn('item_id', $items->pluck('id'))->orderBy('id')->get();
+        $manifests = DB::table('dispatch_manifests')->whereIn('warehouse_id', $warehouseIds)->orderBy('id')->get();
+        $shipments = DB::table('dispatch_manifest_shipments')->whereIn('dispatch_manifest_id', $manifests->pluck('id'))->orderBy('id')->get();
+        $mobileParcelId = $event?->event === MobilePackingParcels::EVENT ? (int) $event->metadata['packing_parcel_id'] : null;
+        $confirmedKey = $event?->event === MobilePackingConfirmation::EVENT ? $event->correlation_id : null;
+        if ($confirmedKey !== null) {
+            $job = $jobs->firstWhere('id', $event->metadata['packing_job_id']);
+            $job->state = 'pending';
+            $job->packed_at = null;
+            $job->packed_by = null;
+            $job->updated_at = $initialUpdatedAt;
+        }
 
         return hash('sha256', json_encode([
             'client' => $client->only(['id', 'code', 'name', 'active']),
@@ -204,15 +247,37 @@ final class MobilePackingLabFixture
             'scopes' => DB::table('operational_task_scopes')->whereIn('warehouse_id', $warehouseIds)->orderBy('id')->get(),
             'parcels' => DB::table('packing_parcels')->whereIn('packing_job_id', $jobs->pluck('id'))
                 ->when($mobileParcelId !== null, fn ($query) => $query->where('id', '!=', $mobileParcelId))->orderBy('id')->get(),
+            'confirmationReceipts' => DB::table('mobile_operation_receipts')->where('operation', MobilePackingConfirmation::OPERATION)
+                ->whereIn('subject_id', $jobs->pluck('id'))->when($confirmedKey !== null, fn ($query) => $query->where('operation_key', '!=', $confirmedKey))
+                ->orderBy('operation_key')->get(),
             'dispatches' => DB::table('goods_dispatches')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
+            'manifests' => $manifests, 'manifestShipments' => $shipments,
+            'manifestUnits' => DB::table('dispatch_manifest_units')->whereIn('dispatch_manifest_shipment_id', $shipments->pluck('id'))->orderBy('id')->get(),
             'reservations' => DB::table('stock_reservations')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
             'movements' => DB::table('inventory_movements')->whereIn('stock_pallet_id', $stock->pluck('id'))
                 ->orWhereIn('item_id', $items->pluck('id'))->orWhereIn('warehouse_id', $warehouseIds)
                 ->orWhereIn('from_warehouse_id', $warehouseIds)->orWhereIn('to_warehouse_id', $warehouseIds)->orderBy('id')->get(),
             'audit' => DB::table('audit_logs')->where('auditable_type', (new MerchandiseRequest)->getMorphClass())
-                ->whereIn('auditable_id', $orderIds)->when($mobileAuditId !== null, fn ($query) => $query->where('id', '!=', $mobileAuditId))
+                ->whereIn('auditable_id', $orderIds)->when($event !== null, fn ($query) => $query->where('id', '!=', $event->id))
                 ->orderBy('id')->get(),
         ], JSON_THROW_ON_ERROR));
+    }
+
+    private function primaryJob(Client $client): array
+    {
+        $warehouse = $this->warehouses($client)->where('code', $this->prefix.'-A')->sole();
+        $order = $this->orders($client)->where('notes', $this->prefix.'-A')->sole();
+        $job = DB::table('packing_jobs')->where('merchandise_request_id', $order->id)
+            ->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)->sole();
+
+        return [$order, $job];
+    }
+
+    private function mobileEvent(MerchandiseRequest $order, User $operator, string $event): AuditLog
+    {
+        return AuditLog::query()->where('auditable_type', $order->getMorphClass())->where('auditable_id', $order->id)
+            ->where('client_id', $order->client_id)->where('user_id', $operator->id)->where('source', 'mobile')
+            ->where('event', $event)->sole();
     }
 
     private function client(): Client

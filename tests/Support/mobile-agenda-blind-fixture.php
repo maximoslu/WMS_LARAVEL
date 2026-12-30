@@ -33,9 +33,11 @@ try {
     $fixture = new MobileAgendaBlindFixture($cohort);
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
     $execution = config('mobile.picking_confirm') === true ? new MobilePickingLabFixture($cohort, execute: true) : null;
-    $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort) : null;
+    $packingConfirm = config('mobile.packing_confirm') === true;
+    $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
+    $browserPackingConfirm = $packingConfirm && getenv('WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER') === 'true';
     if (($picking !== null || $execution !== null) && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
@@ -68,9 +70,14 @@ try {
             throw $failure;
         }
     } elseif ($action === 'audit') {
+        $auditPacking = fn (): array => match (true) {
+            $packing === null => [],
+            $browserPackingConfirm => $packing->auditConfirmation($packingSnapshot, (string) getenv('WMS_MOBILE_GROUP_PACKING_UPDATED_AT')),
+            $browserPackingParcel => $packing->auditParcel($packingSnapshot),
+            default => $packing->audit($packingSnapshot),
+        };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
-            + ($picking?->audit() ?? [])
-            + (($browserPackingParcel ? $packing?->auditParcel($packingSnapshot) : $packing?->audit($packingSnapshot)) ?? [])
+            + ($picking?->audit() ?? []) + $auditPacking()
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])

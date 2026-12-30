@@ -22,6 +22,8 @@ param(
 
     [switch]$PackingParcel,
 
+    [switch]$PackingConfirm,
+
     [switch]$BlindCapture,
 
     [switch]$BlindCaptureConsumer,
@@ -110,12 +112,16 @@ if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la v
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
 }
+if ($PackingConfirm -and (!$PackingRead -or !$ConsumerScript -or $PackingParcel)) {
+    throw 'La confirmación de Packing requiere PackingRead, ConsumerScript y la cohorte con sus bultos ya registrados.'
+}
 if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
 if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
 if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
+if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
@@ -174,6 +180,7 @@ try {
     $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
+    $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
@@ -195,6 +202,7 @@ try {
             }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm) { 'true' } else { 'false' }
             if ($script:mobileGroupedPutaway) {
                 $environment.WMS_MOBILE_LAB_PUTAWAY_CONFIRM = 'true'
             }
@@ -260,6 +268,10 @@ try {
             if ($PackingRead) {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_SNAPSHOT = $fixture.packingAuditSha256
+                if ($PackingConfirm) {
+                    if ($fixture.packingJobUpdatedAt -cnotmatch '\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z') { throw 'Falta la fecha inicial del trabajo de packing.' }
+                    $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_UPDATED_AT = $fixture.packingJobUpdatedAt
+                }
             }
         }
         if ($ShipmentDetail) {
@@ -349,6 +361,11 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCEL_REFERENCE = $fixture.packingReference
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCEL_SKU = $fixture.packingSku
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCEL_UNITS = [string]$fixture.packingParcelUnits
+            }
+            if ($PackingConfirm) {
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_E2E = '1'
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_JOB_ID = $fixture.packingId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_REFERENCE = $fixture.packingReference
             }
             if ($fixture.portalDraftReference) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_DRAFT_REFERENCE = $fixture.portalDraftReference
@@ -478,6 +495,7 @@ try {
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($PackingParcel) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER = 'true' }
+                if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {
