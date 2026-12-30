@@ -28,6 +28,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/me', [ReadController::class, 'me'])->name('me');
         Route::get('/portal/order-draft-operations/{key}', [PortalDraftController::class, 'operation'])
             ->name('portal.order-drafts.operation');
+        Route::get('/portal/order-draft-options', [PortalDraftController::class, 'options'])
+            ->name('portal.order-drafts.options');
         Route::get('/documents', [ReadController::class, 'documents'])->name('documents.index');
         Route::get('/documents/{documentId}/content', [ReadController::class, 'content'])
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');

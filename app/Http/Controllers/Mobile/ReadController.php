@@ -29,12 +29,16 @@ final class ReadController
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
+        $capabilities = [['key' => 'sessions.manage'], ...$this->access->capabilities($user)];
+        if (config('mobile.portal_drafts') === true && $this->access->portalOwner($user)) {
+            $capabilities[] = ['key' => 'portal.drafts.create'];
+        }
 
         return response()->json([
             'actorId' => (string) $user->id,
             'displayName' => Str::limit($user->name, 200, ''),
             'role' => $user->role->slug,
-            'capabilities' => [['key' => 'sessions.manage'], ...$this->access->capabilities($user)],
+            'capabilities' => $capabilities,
         ]);
     }
 

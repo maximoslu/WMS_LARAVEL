@@ -117,16 +117,16 @@ final class MobilePortalDraftTest extends TestCase
     public function test_draft_uses_canonical_stock_lines_and_replays_after_catalog_change(): void
     {
         $client = Client::factory()->create(['active' => true]);
-        $item = Item::factory()->create(['client_id' => $client->id, 'active' => true, 'units_per_pallet' => 100]);
-        $warehouse = Warehouse::factory()->create(['client_id' => $client->id, 'active' => true]);
-        $location = Location::factory()->create(['warehouse_id' => $warehouse->id, 'active' => true]);
-        $stock = StockPallet::query()->create([
-            'item_id' => $item->id, 'client_id' => $client->id, 'quantity_units' => 200,
-            'units_per_pallet' => 100, 'full_pallets' => 2, 'peaks_count' => 0, 'lot' => 'F3-DRAFT',
-            'active' => true, 'status' => StockPallet::STATUS_AVAILABLE, 'stock_category' => StockPallet::CATEGORY_IN_USE,
-            'location_id' => $location->id,
-        ]);
+        $outside = Client::factory()->create(['active' => true]);
+        $stock = $this->stock($client, 'PORTAL-F3-OWN');
+        $foreign = $this->stock($outside, 'PORTAL-F3-OTHER');
+        $item = $stock->item;
         $this->authenticate($this->owner($client));
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'portal.drafts.create']);
+        $this->getJson('/api/mobile/v1/portal/order-draft-options?query=PORTAL-F3')
+            ->assertOk()->assertJsonPath('items.0.sku', $item->sku)
+            ->assertJsonPath('items.0.selection.stock_pallet_id', $stock->id)
+            ->assertJsonMissing(['sku' => $foreign->item->sku]);
         $headers = ['Idempotency-Key' => (string) Str::uuid()];
         $body = ['lines' => [[
             'item_id' => $item->id, 'stock_pallet_id' => $stock->id,
@@ -143,6 +143,20 @@ final class MobilePortalDraftTest extends TestCase
         $this->postJson(self::PATH, $body, ['Idempotency-Key' => (string) Str::uuid()])->assertUnprocessable();
         $this->assertDatabaseCount('merchandise_request_lines', 1);
         $this->assertDatabaseCount('stock_reservations', 0);
+    }
+
+    private function stock(Client $client, string $sku): StockPallet
+    {
+        $item = Item::factory()->create(['client_id' => $client->id, 'sku' => $sku, 'active' => true, 'units_per_pallet' => 100]);
+        $warehouse = Warehouse::factory()->create(['client_id' => $client->id, 'active' => true]);
+        $location = Location::factory()->create(['warehouse_id' => $warehouse->id, 'active' => true]);
+
+        return StockPallet::query()->create([
+            'item_id' => $item->id, 'client_id' => $client->id, 'quantity_units' => 200,
+            'units_per_pallet' => 100, 'full_pallets' => 2, 'peaks_count' => 0, 'lot' => 'F3-DRAFT',
+            'active' => true, 'status' => StockPallet::STATUS_AVAILABLE, 'stock_category' => StockPallet::CATEGORY_IN_USE,
+            'location_id' => $location->id,
+        ]);
     }
 
     private function owner(Client $client): User

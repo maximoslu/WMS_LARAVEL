@@ -183,6 +183,33 @@ paths:
             text/plain: {}
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/order-draft-options:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: findPortalOrderDraftOptions
+      description: Variantes visibles y vigentes del catálogo de pedidos para el titular del piloto.
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 120 }
+      responses:
+        '200':
+          description: Hasta 15 variantes elegibles.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 15
+                    items: { $ref: '#/components/schemas/MobilePortalDraftOption' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/order-drafts:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -823,6 +850,26 @@ components:
           items: { $ref: '#/components/schemas/MobileOwnSession' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalDraftOption:
+      type: object
+      required: [id, sku, description, lot, quantityMin, quantityMax, selection]
+      properties:
+        id: { type: string }
+        sku: { type: string }
+        description: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        quantityMin: { type: integer, minimum: 1 }
+        quantityMax: { type: [integer, 'null'], minimum: 0 }
+        selection:
+          type: object
+          required: [item_id, line_type, stock_pallet_id, stock_peak_index, box_name, box_factor]
+          properties:
+            item_id: { type: integer }
+            line_type: { type: string, enum: [pallet, peak, unit, box] }
+            stock_pallet_id: { type: [integer, 'null'] }
+            stock_peak_index: { type: [integer, 'null'] }
+            box_name: { type: [string, 'null'] }
+            box_factor: { type: [integer, 'null'] }
     MobilePortalDraftInput:
       type: object
       additionalProperties: false

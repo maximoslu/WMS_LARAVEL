@@ -10,6 +10,7 @@ use App\Services\Mobile\MobileAccess;
 use App\Services\Mobile\MobileSessionService;
 use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
+use App\Support\Stock\StockVariantCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +90,30 @@ final class PortalDraftController
         $actor = $this->sessions->user($request);
 
         return response()->json($this->encode($this->visibleReceipt($actor, $this->clientId($actor), $key)));
+    }
+
+    public function options(Request $request, StockVariantCatalog $catalog): JsonResponse
+    {
+        $clientId = $this->clientId($this->sessions->user($request));
+        $input = $request->validate(['query' => ['required', 'string', 'min:2', 'max:120']]);
+        $variants = $catalog->search($input['query'], $clientId, 15, true, true, forOrder: true, includeBoxes: true);
+
+        return response()->json(['items' => array_map(static fn (array $variant): array => [
+            'id' => $variant['variant_key'],
+            'sku' => $variant['sku'],
+            'description' => $variant['description'],
+            'lot' => $variant['lot'],
+            'quantityMin' => $variant['quantity_min'],
+            'quantityMax' => $variant['quantity_max'],
+            'selection' => [
+                'item_id' => $variant['item_id'],
+                'line_type' => $variant['line_type'],
+                'stock_pallet_id' => $variant['stock_pallet_id'],
+                'stock_peak_index' => $variant['stock_peak_index'],
+                'box_name' => $variant['box_name'] ?? null,
+                'box_factor' => $variant['box_factor'] ?? null,
+            ],
+        ], $variants)]);
     }
 
     private function clientId(User $actor): int
