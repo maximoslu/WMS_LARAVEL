@@ -52,6 +52,8 @@ param(
 
     [switch]$ReceiptQuarantineRead,
 
+    [switch]$GuidedReceipt,
+
     [switch]$DraftSubmit,
 
     [switch]$DraftSubmitConsumer,
@@ -144,6 +146,9 @@ if ($PickingShortageReview -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerS
 if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La lectura de retenciones exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($GuidedReceipt -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'La recepción guiada exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
@@ -158,6 +163,7 @@ if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una prepara
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
+if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
@@ -230,6 +236,7 @@ try {
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
+    $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -277,6 +284,13 @@ try {
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt) { 'true' } else { 'false' }
+            if ($script:mobileGroupedGuidedReceipt) {
+                $environment.WMS_PDA_GUIDED_RECEIPTS = 'true'
+                $environment.WMS_MOBILE_GROUP_GUIDED_RECEIPT = 'true'
+                $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '30'
+                $environment.WMS_TASK_HEARTBEAT_SECONDS = '5'
+            }
             if ($script:mobileGroupedPickingShortageReview) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
             }
@@ -579,6 +593,21 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-picking-shortage-http.mjs')
             ) $scenarioEnvironment)
         }
+        if ($GuidedReceipt) {
+            $guided = $fixture.guidedReceipt
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_TASK_ID = $guided.guidedReceiptTaskId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_RECEIPT_ID = $guided.guidedReceiptRecordId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_CLIENT_ID = $guided.guidedReceiptClientId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_WAREHOUSE_ID = $guided.guidedReceiptWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_REFERENCE = $guided.guidedReceiptReference
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_NOTICE = $guided.guidedReceiptNotice
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_ARTICLE = $guided.guidedReceiptArticle
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_LOCATION = $guided.guidedReceiptLocation
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_LOT = $guided.guidedReceiptLot
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_DECLARED_UNITS = [string]$guided.guidedReceiptDeclaredUnits
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_ACCEPTED_UNITS = [string]$guided.guidedReceiptAcceptedUnits
+        }
         if ($PickingShortageReview) {
             $shortageReview = $fixture.pickingShortageReview
             $scenarioEnvironment.MAXIMO_LAB_PICKING_SHORTAGE_REVIEW_E2E = '1'
@@ -727,6 +756,7 @@ try {
                 if ($PackingParcel) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER = 'true' }
                 if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
+                if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {

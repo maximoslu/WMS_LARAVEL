@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\MobileAwareCors;
 use App\Http\Middleware\MobileLabRequest;
+use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\InventoryMovement;
 use App\Models\OperationalTask;
@@ -46,6 +47,8 @@ final class MobileGuidedReceiptExecutionTest extends TestCase
     public function test_partial_receipt_admits_only_scanned_units_and_keeps_canonical_movement_receipt_after_close(): void
     {
         [$fixture, $task, $receipt] = $this->fixture();
+        $audit = new MobileGuidedReceiptFixture('RL31DEC3201');
+        $this->assertSame(['guidedReceiptFixtureUntouched' => true], $audit->audit(false));
         $original = $this->headers('almacen');
         $newFamily = $this->headers('almacen');
         $other = $this->headers('almacen2');
@@ -91,12 +94,20 @@ final class MobileGuidedReceiptExecutionTest extends TestCase
         $task->update(['assignment_expires_at' => now()->subSecond()]);
         $secondAssignment = $this->acquire($task, $newFamily);
         $close = (string) Str::uuid();
-        $this->command($task, $newFamily, $secondAssignment, 'close', key: $close)
-            ->assertOk()->assertJsonPath('taskStatus', 'closed')->assertJsonPath('movementId', null);
+        $closingVersion = $task->fresh()->version;
+        $this->command($task, $newFamily, $secondAssignment, 'close', key: $close, version: $closingVersion)
+            ->assertOk()->assertJsonPath('taskStatus', 'closed')->assertJsonPath('movementId', null)->assertJsonPath('version', $closingVersion + 1);
         $this->getJson($path.'/receipt-operations/'.$key, $newFamily)->assertOk()->assertExactJson($proof);
         $this->getJson($path.'/receipt-execution', $newFamily)->assertOk()->assertJsonPath('phase', 'closed');
         $this->assertDatabaseCount('inventory_movements', 1);
         $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->assertSame([
+            'guidedReceiptAdmissions' => 1, 'guidedReceiptMovementId' => (string) $movement->id,
+            'guidedReceiptAdmittedUnits' => 6, 'guidedReceiptPendingUnits' => 3, 'guidedReceiptTaskClosed' => true,
+        ], $audit->audit(true));
+        $this->assertSame(['guidedReceiptScopesRetired' => 3, 'guidedReceiptClientArchived' => true], $audit->close());
+        $this->assertFalse(Client::query()->findOrFail($fixture['guidedReceiptClientId'])->active);
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 
     public function test_rejects_stale_precondition_scans_and_out_of_scope_without_admitting_stock(): void

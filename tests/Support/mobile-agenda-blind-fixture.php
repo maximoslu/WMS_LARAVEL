@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\Support\MobileInventoryMovementHistoryLabFixture;
+use Tests\Support\MobileGuidedReceiptFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
@@ -35,6 +36,9 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $guidedReceipt = config('mobile.guided_receipts') === true && config('wms.pda_guided_receipts') === true
+        && getenv('WMS_MOBILE_GROUP_GUIDED_RECEIPT') === 'true' ? new MobileGuidedReceiptFixture($cohort) : null;
+    $browserGuidedReceipt = $guidedReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER') === 'true';
     $receiptQuarantine = config('mobile.receipt_quarantine_read') === true ? new MobileReceiptQuarantineFixture($cohort) : null;
     $receiptQuarantineSnapshot = (string) getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_SNAPSHOT');
     $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
@@ -66,6 +70,7 @@ try {
     if ($action === 'close') {
         $close = [
             $fixture->close(...),
+            fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
@@ -96,6 +101,7 @@ try {
             default => $packing->audit($packingSnapshot),
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($guidedReceipt?->audit($browserGuidedReceipt) ?? [])
             + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
             + ($picking?->audit() ?? []) + $auditPacking()
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
@@ -105,6 +111,7 @@ try {
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
+            + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
