@@ -60,6 +60,8 @@ $ErrorActionPreference = 'Stop'
 $groupTree = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).ProviderPath
 $groupBaseline = '21264e7da0dcd149e3afb2d9623d67fba8480d25'
 $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Substring(0, 8)
+$standaloneExperience = $ExperienceRecognition -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
+$runGenericScenario = !$PortalIncidentCases -and !$standaloneExperience
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -263,7 +265,7 @@ try {
             $groupFixtureEnvironment.WMS_MOBILE_GROUP_COHORT = $GroupCohort
             $groupFixtureEnvironment.WMS_MOBILE_GROUP_ISOLATED_UUID = $uuidBefore
         }
-        if ($GroupCohort -and ($AgendaBlind -or !$PortalIncidentCases)) {
+        if ($GroupCohort -and ($AgendaBlind -or $runGenericScenario)) {
             if ($AgendaBlind) {
                 $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-agenda-blind-fixture.php'
             } else {
@@ -424,7 +426,7 @@ try {
                     (Join-Path $repo 'tests/Support/mobile-shipment-detail-smoke.mjs')
                 ) $scenarioEnvironment)
             }
-        } elseif (!$PortalIncidentCases) {
+        } elseif ($runGenericScenario) {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
