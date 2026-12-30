@@ -70,6 +70,54 @@ final class MerchandiseRequestCreationService
         });
     }
 
+    /** The caller must lock the draft for the complete transaction. */
+    public function replaceDraft(
+        MerchandiseRequest $draft,
+        User $actor,
+        array $attributes,
+        array $lines,
+        bool $submit = false,
+        string $auditSource = 'web',
+        ?string $auditCorrelationId = null,
+    ): void {
+        if (! $draft->isDraft()) {
+            throw ValidationException::withMessages(['order_state' => 'El pedido ya no es un borrador.']);
+        }
+
+        $draft->update([
+            'status' => $submit ? MerchandiseRequest::STATUS_PENDING : MerchandiseRequest::STATUS_DRAFT,
+            'service_level' => $attributes['service_level'],
+            'requested_date' => $submit ? now()->toDateString() : $draft->requested_date,
+            'camion_propio' => $attributes['camion_propio'],
+            'delivery_address_override' => $attributes['delivery_address_override'],
+            'delivery_address_text' => $attributes['delivery_address_text'],
+            'notes' => $attributes['notes'],
+        ]);
+        $draft->lines()->delete();
+        $this->persistLines($draft, $lines);
+
+        $this->audit->record(
+            event: $submit ? 'merchandise_request_draft_submitted' : 'merchandise_request_draft_saved',
+            module: 'merchandise_requests',
+            description: $submit ? 'Borrador de pedido enviado como pedido definitivo.' : 'Borrador de pedido actualizado.',
+            auditable: $draft,
+            user: $actor,
+            clientId: $draft->client_id,
+            newValues: [
+                'status' => $draft->status,
+                'service_level' => $draft->service_level?->value,
+                'service_level_label' => $draft->serviceLevelLabel(),
+                'line_count' => count($lines),
+                'requested_pallets' => collect($lines)->sum('requested_pallets'),
+                'requested_peaks' => collect($lines)->sum('requested_peaks'),
+                'requested_units' => collect($lines)->sum('requested_units'),
+                'has_notes' => filled($draft->notes),
+            ],
+            correlationId: $auditCorrelationId,
+            source: $auditSource,
+        );
+    }
+
     public function replacePending(MerchandiseRequest $order, User $actor, array $attributes, array $lines): void
     {
         DB::transaction(function () use ($order, $actor, $attributes, $lines): void {

@@ -113,6 +113,17 @@ class StoreMerchandiseRequestRequest extends FormRequest
         ]);
     }
 
+    public function draftAttributes(): array
+    {
+        return [
+            'service_level' => $this->input('service_level'),
+            'camion_propio' => $this->boolean('camion_propio'),
+            'delivery_address_override' => $this->boolean('delivery_address_override'),
+            'delivery_address_text' => $this->input('delivery_address_text'),
+            'notes' => $this->input('notes'),
+        ];
+    }
+
     public function rules(): array
     {
         return [
