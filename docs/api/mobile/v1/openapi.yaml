@@ -3474,7 +3474,7 @@ components:
       properties:
         key: { $ref: '#/components/schemas/IdempotencyKey' }
         shipmentId: { $ref: '#/components/schemas/MobileShipmentId' }
-        returnId: { type: string, format: uuid }
+        returnId: { type: string, pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' }
         reference: { type: string, maxLength: 120 }
         state: { type: string, enum: [requested] }
         requestedAt: { $ref: '#/components/schemas/UtcTimestamp' }
