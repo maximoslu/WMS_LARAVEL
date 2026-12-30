@@ -64,18 +64,6 @@
                 <h2 class="ops-page-title page-title-compact">{{ $receipt->receipt_number ?: 'Entrada #'.$receipt->id }}</h2>
                 <span class="receipt-status-pill receipt-status-pill--{{ $receipt->status }}">{{ $receipt->statusLabel() }}</span>
             </div>
-
-            <div class="goods-receipt-toolbar-meta wms-receipt-toolbar-meta">
-                <span><strong>Cliente:</strong> {{ $receipt->client->name }}</span>
-                @if ($receipt->client->requiresVehicleType())
-                    <span><strong>Vehículo:</strong> {{ \App\Support\VehicleType::label($receipt->vehicle_type) }}</span>
-                @endif
-                <span><strong>Transporte:</strong> {{ \App\Support\TransportMode::label($receipt->transport_mode, (bool) $receipt->camion_propio) }}</span>
-                <span><strong>Proveedor:</strong> {{ $receipt->supplier?->name ?: 'Sin proveedor' }}</span>
-                <span><strong>Fecha:</strong> {{ optional($receipt->received_at)->format('d/m/Y') ?: 'Pendiente' }}</span>
-                <span><strong>IA:</strong> {{ $aiStatusLabel }}</span>
-                <span><strong>Stock:</strong> {{ $stockStatusLabel }}</span>
-            </div>
         </div>
 
         <dl class="order-meta wms-detail-meta wms-receipt-meta">
@@ -227,6 +215,16 @@
                 @if ($hasDocument)
                     <small><a href="{{ route('goods-receipts.document', $receipt) }}" target="_blank" rel="noreferrer">Descargar documento</a></small>
                 @endif
+            </div>
+            @if ($receipt->client->requiresVehicleType())
+                <div class="goods-receipt-readonly-field">
+                    <span>Tipo de vehículo</span>
+                    <strong>{{ \App\Support\VehicleType::label($receipt->vehicle_type) }}</strong>
+                </div>
+            @endif
+            <div class="goods-receipt-readonly-field">
+                <span>Transporte</span>
+                <strong>{{ \App\Support\TransportMode::label($receipt->transport_mode, (bool) $receipt->camion_propio) }}</strong>
             </div>
             <div class="goods-receipt-readonly-field goods-receipt-readonly-field--wide">
                 <span>Notas</span>
