@@ -18,6 +18,8 @@ param(
 
     [switch]$PickingPlanning,
 
+    [switch]$PackingRead,
+
     [switch]$BlindCapture,
 
     [switch]$BlindCaptureConsumer
@@ -55,9 +57,11 @@ if ($BlindCapture) { $groupMigrations += $captureMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if ($PickingPlanning -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
+if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
 if ($AgendaBlind) { Write-Output 'Recorrido de Agenda y recuentos ciegos.' }
 if ($BlindCapture) { Write-Output 'Opt-in adicional: captura de inventario ciego.' }
 if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de picking.' }
+if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -107,6 +111,7 @@ try {
     $script:mobileGroupedExistingEnvironment = (Get-Command Get-WmsEnvironment -CommandType Function).ScriptBlock
     $script:mobileGroupedEnabled = $false
     $script:mobileGroupedPicking = $PickingPlanning.IsPresent
+    $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
@@ -115,6 +120,7 @@ try {
             $environment.WMS_PUTAWAY_LABORATORY = 'true'
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
+            $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             if ($script:mobileGroupedCapture) {
                 $environment.WMS_MOBILE_LAB_BLIND_CAPTURE = 'true'
             }
@@ -159,6 +165,10 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($PackingRead) {
+                if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_SNAPSHOT = $fixture.packingAuditSha256
+            }
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -189,6 +199,19 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_WAREHOUSE = $fixture.pickingWarehouse
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_LOCATION = $fixture.pickingLocation
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_UNITS = [string]$fixture.pickingUnits
+            }
+            if ($PackingRead) {
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_ID = $fixture.packingId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_OTHER_ID = $fixture.packingOtherId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_REFERENCE = $fixture.packingReference
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_OTHER_REFERENCE = $fixture.packingOtherReference
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_CLIENT_ID = $fixture.packingClientId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_WAREHOUSE_ID = $fixture.packingWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_OTHER_WAREHOUSE_ID = $fixture.packingOtherWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCELS = [string]$fixture.packingParcels
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_REMAINING_UNITS = [string]$fixture.packingRemainingUnits
+                $scenarioEnvironment.MAXIMO_LAB_ORDER_ID = $fixture.packingOrderId
+                $scenarioEnvironment.MAXIMO_LAB_ORDER_REFERENCE = $fixture.packingReference
             }
             if ($fixture.portalDraftReference) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_DRAFT_REFERENCE = $fixture.portalDraftReference

@@ -6,6 +6,7 @@ use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
+use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
 
 $repository = getenv('WMS_MOBILE_BACKEND');
@@ -30,6 +31,8 @@ try {
 
     $fixture = new MobileAgendaBlindFixture($cohort);
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
+    $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort) : null;
+    $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     if ($picking !== null && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
@@ -40,18 +43,25 @@ try {
     $capture = config('mobile.blind_capture') === true;
     $browserCapture = $capture && getenv('WMS_MOBILE_GROUP_CAPTURE_BROWSER') === 'true';
     $pickingResult = [];
+    $packingResult = [];
     if ($action === 'close') {
         try {
             $result = $fixture->close();
         } finally {
-            $pickingResult = $picking?->close() ?? [];
+            try {
+                $pickingResult = $picking?->close() ?? [];
+            } finally {
+                $packingResult = $packing?->close($packingSnapshot) ?? [];
+            }
         }
     } else {
         $result = DB::transaction(fn (): array => (
             $action === 'audit' ? $fixture->audit($capture, $browserCapture) : $fixture->seed()
-        ) + ($picking?->{$action}() ?? []), $action === 'audit' ? 1 : 3);
+        ) + ($picking?->{$action}() ?? []) + ($action === 'audit'
+            ? ($packing?->audit($packingSnapshot) ?? [])
+            : ($packing?->seed() ?? [])), $action === 'audit' ? 1 : 3);
     }
-    echo json_encode($result + $pickingResult, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
+    echo json_encode($result + $pickingResult + $packingResult, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (Throwable $exception) {
     fwrite(STDERR, 'Falló la cohorte Agenda e inventario ['.get_class($exception).'] en fase '.$action.PHP_EOL);
     exit(1);

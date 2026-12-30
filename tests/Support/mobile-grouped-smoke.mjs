@@ -37,14 +37,14 @@ try {
     console.log('Perfil agrupado HTTPS: reubicación con historial, ubicación por pareja, portal y bandeja activos.')
   } else {
     for (const capabilities of operatorCapabilities) {
-      for (const key of ['stock.relocate', 'notifications.inbound', 'putaway.read']) assert.equal(entries(capabilities, key), undefined)
+      for (const key of ['stock.relocate', 'notifications.inbound', 'putaway.read', 'packing.read']) assert.equal(entries(capabilities, key), undefined)
     }
     assert.equal(draft, undefined)
-    for (const path of ['/stock/relocations/history', '/tasks/putaway', '/notifications']) {
+    for (const path of ['/stock/relocations/history', '/tasks/putaway', '/notifications', '/tasks/packing']) {
       assert.equal(json(await call('GET', path, as(operator)), 404).code, 'not_found')
     }
     assert.equal(json(await call('GET', '/portal/order-draft-options', as(owner)), 404).code, 'not_found')
-    console.log('Perfil estable HTTPS: las cuatro capacidades están cerradas.')
+    console.log('Perfil estable HTTPS: reubicación, ubicación, portal, bandeja y packing cerrados.')
   }
 } finally {
   await Promise.allSettled(sessions.map(revoke))

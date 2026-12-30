@@ -117,3 +117,13 @@ DEC-002. Primera acción exacta. Añadir la vista de cola y su contrato con prue
 OpenAPI 1.8.0-lab.4. GET /tasks/picking sirve una página de preparaciones activas por pareja exacta, con prioridad, ubicación siguiente y carga según GuidedPickingQueue. Almacén ve sus asignaciones y Administración/Dirección los datos de las parejas autorizadas. El historial, el detalle físico y las escrituras quedan en su circuito WMS. La API y la capacidad requieren ambos indicadores de laboratorio.
 
 SQLite efímero sobre INC-004.3: 11 pruebas y 398 aserciones de picking móvil y PDA, ubicación y ventana conjunta. El modo opcional -PickingPlanning de -AgendaBlind añade una preparación sintética de nueve unidades, verifica lectura y asignación en el smoke HTTPS, preserva stock y reserva durante el callback y cancela el pedido con liberación de reserva al cerrar. Foco del fixture y lector: 6 pruebas y 66 aserciones. Primera acción exacta. Coordinar cohorte nueva y repetir el Plan de migraciones antes de abrir la ventana con ambos flags. La comprobación HTTPS queda pendiente.
+
+## MOB-08 · Lectura de Packing en la ventana agrupada
+
+El opt-in -PackingRead requiere -AgendaBlind y admite -BlindCapture. Antes de abrir una cohorte nueva, comprobar el Plan y el corte aprobado. El lanzador habilita WMS_MOBILE_LAB_PACKING_READ en los procesos de la ventana junto con el ámbito agrupado.
+
+El fixture crea dos naves del mismo cliente sintético Aurora y concede al primer operario solo la primera y al segundo solo la segunda. PackingStation crea ambos trabajos. El primero tiene ocho unidades y un único bulto con tres, de modo que restan cinco. La prueba HTTPS comprueba lista, detalle, acceso cruzado denegado y cuenta cliente sin permiso de Packing. El mismo pedido titular se puede consultar por el flujo de Pedidos cuando esté incluido en el consumidor.
+
+Variables para Firefox: MAXIMO_LAB_PACKING_ID, MAXIMO_LAB_PACKING_OTHER_ID, MAXIMO_LAB_PACKING_REFERENCE, MAXIMO_LAB_PACKING_OTHER_REFERENCE, MAXIMO_LAB_PACKING_CLIENT_ID, MAXIMO_LAB_PACKING_WAREHOUSE_ID, MAXIMO_LAB_PACKING_OTHER_WAREHOUSE_ID, MAXIMO_LAB_PACKING_PARCELS, MAXIMO_LAB_PACKING_REMAINING_UNITS, MAXIMO_LAB_ORDER_ID y MAXIMO_LAB_ORDER_REFERENCE.
+
+El auditor compara una huella de partida de la cohorte con las filas al terminar. Comprueba perfiles, ámbitos, trabajos, bultos, pedidos y líneas, artículos, stock, salidas, reservas, movimientos y auditoría del pedido. En el cierre retira los ámbitos y desactiva los perfiles. Si la huella se conserva, cancela los dos pedidos sintéticos y guarda los bultos. Si cambió, reserva los pedidos para conciliación.

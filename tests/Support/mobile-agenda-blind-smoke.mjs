@@ -59,6 +59,29 @@ try {
   assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_OTHER_ID, other), 200).count.pendingLines, 1)
   console.log('Agenda e inventario ciego HTTPS: ámbito titular, delegado y asignaciones cruzadas comprobados.')
 
+  if (process.env.MAXIMO_LAB_PACKING_ID) {
+    const { MAXIMO_LAB_PACKING_ID: id, MAXIMO_LAB_PACKING_OTHER_ID: otherId,
+      MAXIMO_LAB_PACKING_REFERENCE: reference, MAXIMO_LAB_PACKING_OTHER_REFERENCE: otherReference,
+      MAXIMO_LAB_PACKING_PARCELS: parcels, MAXIMO_LAB_PACKING_REMAINING_UNITS: remaining } = process.env
+    for (const entry of [id, otherId, parcels, remaining]) assert.match(entry, /^[1-9][0-9]{0,17}$/)
+    assert.ok(reference && otherReference && reference !== otherReference && id !== otherId)
+    for (const result of identities) assert.ok(json(result, 200).capabilities.some(entry => entry.key === 'packing.read'))
+
+    const endpoint = '/tasks/packing'
+    const queue = json(await call('GET', endpoint, first), 200).items
+    assert.ok(queue.some(row => row.id === id && row.reference === reference && row.parcels === Number(parcels)))
+    assert.ok(!queue.some(row => row.id === otherId || row.reference === otherReference))
+    const detail = json(await call('GET', endpoint + '/' + id, first), 200)
+    assert.equal(detail.status, 'pending')
+    assert.equal(detail.parcels, Number(parcels))
+    assert.equal(detail.remainingUnits, Number(remaining))
+    assert.equal(json(await call('GET', endpoint + '/' + otherId, first), 404).code, 'not_found')
+    assert.equal(json(await call('GET', endpoint + '/' + id, other), 404).code, 'not_found')
+    assert.equal(json(await call('GET', endpoint + '/' + otherId, other), 200).reference, otherReference)
+    assert.equal(json(await call('GET', endpoint, owner), 403).code, 'forbidden')
+    console.log('Packing HTTPS: bulto y unidades pendientes comprobados; ámbitos cruzados ocultos.')
+  }
+
   if (process.env.MAXIMO_LAB_PICKING_ID) {
     const { MAXIMO_LAB_PICKING_ID: id, MAXIMO_LAB_PICKING_CLIENT_ID: clientId, MAXIMO_LAB_PICKING_WAREHOUSE_ID: warehouseId,
       MAXIMO_LAB_PICKING_LOCATION: location, MAXIMO_LAB_PICKING_ORDER_REFERENCE: reference, MAXIMO_LAB_PICKING_UNITS: units } = process.env

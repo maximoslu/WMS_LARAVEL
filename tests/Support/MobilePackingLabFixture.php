@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Enums\MerchandiseManagementMode;
+use App\Models\Client;
+use App\Models\Item;
+use App\Models\MerchandiseRequest;
+use App\Models\OperationalTaskScope;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
+use App\Services\Stock\PackingStation;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use JsonException;
+use RuntimeException;
+
+final class MobilePackingLabFixture
+{
+    private const UNITS = 8;
+
+    private const BOXED = 3;
+
+    private const INSTRUCTIONS = 'Embalaje sintético de laboratorio.';
+
+    private readonly string $prefix;
+
+    public function __construct(string $cohort)
+    {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
+            throw new RuntimeException('Cohorte sintética inválida.');
+        }
+        $this->prefix = 'MOB-'.$cohort.'-PACK';
+    }
+
+    public function seed(): array
+    {
+        return DB::transaction(function (): array {
+            $client = $this->client();
+            if ($this->warehouses($client)->exists() || $this->orders($client)->exists()) {
+                throw new RuntimeException('Usa una cohorte nueva para el ensayo de packing.');
+            }
+
+            $owner = $this->actor('aurora');
+            if ($owner->client_id !== $client->id || ! $client->active) {
+                throw new RuntimeException('Falta el titular del cliente sintético de packing.');
+            }
+            $item = Item::query()->create([
+                'client_id' => $client->id, 'sku' => $this->prefix, 'description' => 'Artículo sintético de packing',
+                'units_per_pallet' => 0, 'active' => true, 'status' => Item::STATUS_ACTIVE,
+                'merchandise_management_mode' => MerchandiseManagementMode::Units,
+            ]);
+            $station = app(PackingStation::class);
+            $rows = [];
+            foreach (['A' => 'almacen', 'B' => 'almacen2'] as $side => $account) {
+                $operator = $this->actor($account);
+                $warehouse = Warehouse::query()->create([
+                    'client_id' => $client->id, 'code' => $this->prefix.'-'.$side,
+                    'name' => 'Nave de packing '.$this->prefix.' '.$side, 'active' => true,
+                ]);
+                $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id];
+                OperationalTaskScope::query()->create($scope + ['user_id' => $operator->id, 'enabled' => true]);
+                DB::table('packing_profiles')->insert($scope + ['enabled' => true, 'instructions' => self::INSTRUCTIONS]);
+
+                $order = MerchandiseRequest::query()->create([
+                    'client_id' => $client->id, 'requested_by' => $owner->id, 'status' => MerchandiseRequest::STATUS_PREPARING,
+                    'requested_date' => today()->toDateString(), 'notes' => $this->prefix.'-'.$side, 'camion_propio' => false,
+                ]);
+                $line = $order->lines()->create([
+                    'item_id' => $item->id, 'line_type' => 'unit', 'requested_units' => self::UNITS,
+                    'requested_pallets' => 0, 'requested_peaks' => 0, 'units_per_pallet' => 0,
+                ]);
+                $job = $station->enqueue($order, $warehouse->id, (string) Str::uuid(), [$line->id => self::UNITS]);
+                if ($side === 'A') {
+                    $station->add($operator, $job, ['packaging' => 'box', 'weight_g' => 50, 'width_mm' => 70,
+                        'length_mm' => 80, 'height_mm' => 60], [$line->id => self::BOXED], (string) Str::uuid(), null);
+                }
+                $rows[$side] = ['job' => $job, 'order' => $order, 'warehouse' => $warehouse];
+            }
+
+            return [
+                'packingId' => (string) $rows['A']['job'], 'packingOtherId' => (string) $rows['B']['job'],
+                'packingReference' => $rows['A']['order']->referenceCode(), 'packingOtherReference' => $rows['B']['order']->referenceCode(),
+                'packingClientId' => (string) $client->id,
+                'packingWarehouseId' => (string) $rows['A']['warehouse']->id, 'packingOtherWarehouseId' => (string) $rows['B']['warehouse']->id,
+                'packingParcels' => 1, 'packingRemainingUnits' => self::UNITS - self::BOXED,
+                'packingOrderId' => 'pedido-'.$rows['A']['order']->id,
+                'packingAuditSha256' => $this->snapshot($client),
+            ];
+        }, 3);
+    }
+
+    public function audit(string $expected): array
+    {
+        $client = $this->client();
+        if (preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1 || ! hash_equals($expected, $this->snapshot($client))) {
+            throw new RuntimeException('Cambió la cohorte sintética de packing después de preparar el fixture.');
+        }
+
+        return ['packingJobs' => 2, 'packingParcels' => 1, 'packingRemainingUnits' => self::UNITS - self::BOXED, 'packingWrites' => 0];
+    }
+
+    public function close(string $expected): array
+    {
+        $client = $this->client();
+        $warehouses = $this->warehouses($client)->pluck('id');
+        $operators = [$this->actor('almacen')->id, $this->actor('almacen2')->id];
+        $orders = $this->orders($client)->get();
+        if ($warehouses->count() !== 2 || $orders->count() !== 2) {
+            throw new RuntimeException('No coincide la identificación del fixture de packing.');
+        }
+        try {
+            $fixtureUnchanged = preg_match('/\A[0-9a-f]{64}\z/', $expected) === 1
+                && hash_equals($expected, $this->snapshot($client));
+        } catch (JsonException) {
+            $fixtureUnchanged = false;
+        }
+
+        $scopes = DB::transaction(function () use ($client, $warehouses, $operators): int {
+            DB::table('packing_profiles')->where('client_id', $client->id)
+                ->whereIn('warehouse_id', $warehouses)->update(['enabled' => false]);
+
+            return OperationalTaskScope::query()->where('client_id', $client->id)->whereIn('warehouse_id', $warehouses)
+                ->whereIn('user_id', $operators)->where('enabled', true)->update(['enabled' => false]);
+        }, 3);
+
+        $cancelled = 0;
+        if ($fixtureUnchanged) {
+            $admin = $this->actor('administracion');
+            DB::transaction(function () use ($admin, $orders): void {
+                $cancellation = app(MerchandiseRequestCancellationService::class);
+                foreach ($orders as $order) {
+                    $cancellation->cancel($order, $admin);
+                }
+            }, 3);
+            $cancelled = $orders->count();
+        }
+
+        return ['packingScopesRetired' => $scopes, 'packingProfilesDisabled' => 2, 'packingOrdersCancelled' => $cancelled];
+    }
+
+    private function snapshot(Client $client): string
+    {
+        $warehouses = $this->warehouses($client)->orderBy('id')->get()->toArray();
+        $orders = $this->orders($client)->orderBy('id')->get()->toArray();
+        $warehouseIds = array_column($warehouses, 'id');
+        $orderIds = array_column($orders, 'id');
+        $jobs = DB::table('packing_jobs')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get();
+        $items = DB::table('items')->where('client_id', $client->id)->where('sku', $this->prefix)->orderBy('id')->get();
+        $stock = DB::table('stock_pallets')->whereIn('item_id', $items->pluck('id'))->orderBy('id')->get();
+
+        return hash('sha256', json_encode([
+            'client' => $client->only(['id', 'code', 'name', 'active']),
+            'warehouses' => $warehouses, 'orders' => $orders, 'jobs' => $jobs, 'items' => $items, 'stock' => $stock,
+            'lines' => DB::table('merchandise_request_lines')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
+            'profiles' => DB::table('packing_profiles')->whereIn('warehouse_id', $warehouseIds)->orderBy('warehouse_id')->orderBy('client_id')->get(),
+            'scopes' => DB::table('operational_task_scopes')->whereIn('warehouse_id', $warehouseIds)->orderBy('id')->get(),
+            'parcels' => DB::table('packing_parcels')->whereIn('packing_job_id', $jobs->pluck('id'))->orderBy('id')->get(),
+            'dispatches' => DB::table('goods_dispatches')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
+            'reservations' => DB::table('stock_reservations')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
+            'movements' => DB::table('inventory_movements')->whereIn('stock_pallet_id', $stock->pluck('id'))->orderBy('id')->get(),
+            'audit' => DB::table('audit_logs')->where('auditable_type', MerchandiseRequest::class)
+                ->whereIn('auditable_id', $orderIds)->orderBy('id')->get(),
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function client(): Client
+    {
+        return Client::query()->where('code', 'MOB-AURORA')->sole();
+    }
+
+    private function warehouses(Client $client): Builder
+    {
+        return Warehouse::query()->where('client_id', $client->id)
+            ->whereIn('code', [$this->prefix.'-A', $this->prefix.'-B']);
+    }
+
+    private function orders(Client $client): Builder
+    {
+        return MerchandiseRequest::query()->where('client_id', $client->id)
+            ->whereIn('notes', [$this->prefix.'-A', $this->prefix.'-B']);
+    }
+
+    private function actor(string $name): User
+    {
+        return User::query()->where('email', $name.'@mobile-lab.test')->where('active', true)->sole();
+    }
+}
