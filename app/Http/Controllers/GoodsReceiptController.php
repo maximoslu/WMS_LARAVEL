@@ -380,6 +380,7 @@ class GoodsReceiptController extends Controller
             'lines.unlocatedWarehouse',
             'stockPallets.item',
             'stockPallets.location',
+            'stockPallets.unlocatedWarehouse',
             'inboundNotice',
             'returnLine.returnCase',
             'quarantineCases.recorder',
@@ -397,27 +398,11 @@ class GoodsReceiptController extends Controller
                 ->filter(fn ($line) => $quarantine->canRecord($request->user(), $goodsReceipt, $line))
             : collect();
 
-        $locations = $this->locationOptions((int) $goodsReceipt->client_id);
-        $clients = Client::query()->where('active', true)->orderBy('name')->get();
-
         return view('goods-receipts.show', [
             'receipt' => $goodsReceipt,
             'quarantineCases' => $cases,
             'quarantineRecordableLines' => $recordable,
-            'locations' => $locations,
-            'locationClientOptions' => $this->locationIntegrityService->clientIdsForLocationOptions($locations, $clients),
-            'suppliers' => Supplier::query()
-                ->where('active', true)
-                ->where(function ($query) use ($goodsReceipt): void {
-                    $query
-                        ->whereNull('client_id')
-                        ->orWhere('client_id', $goodsReceipt->client_id);
-                })
-                ->orderBy('name')
-                ->get(),
             'aiEnabled' => (bool) config('services.openai.receipt_enabled', false),
-            'lineValues' => $this->lineValues($request, $goodsReceipt),
-            'searchEndpoint' => route('ajax.items'),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }

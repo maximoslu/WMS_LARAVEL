@@ -903,7 +903,7 @@ class GoodsReceiptManagementTest extends TestCase
         ]);
     }
 
-    public function test_detalle_borrador_con_ia_desactivada_permite_edicion_manual_desde_la_misma_pantalla(): void
+    public function test_detalle_borrador_con_ia_desactivada_abre_el_editor_manual_compartido(): void
     {
         Storage::fake('local');
         $this->seed(RoleSeeder::class);
@@ -916,11 +916,14 @@ class GoodsReceiptManagementTest extends TestCase
             ->get(route('goods-receipts.show', $receipt))
             ->assertOk()
             ->assertSee('IA desactivada')
-            ->assertSee('Datos básicos')
-            ->assertSee('Añadir línea manual')
-            ->assertSee('Guardar')
-            ->assertSee('data-goods-receipt-form', false)
-            ->assertSee('El stock no se aplica hasta confirmar entrada.');
+            ->assertSee('Continuar borrador')
+            ->assertSee(route('goods-receipts.edit', $receipt))
+            ->assertDontSee('data-goods-receipt-form', false);
+
+        $this->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
+            ->assertOk()
+            ->assertSee('Introducir mercancía manualmente')
+            ->assertSee('data-goods-receipt-form', false);
     }
 
     public function test_superadmin_ve_boton_borrar_entrada_en_listado_con_confirmacion_fuerte(): void
@@ -1384,9 +1387,9 @@ class GoodsReceiptManagementTest extends TestCase
         $this->assertSame(0, $receipt->lines()->count());
 
         $this->actingAs($user)
-            ->get(route('goods-receipts.show', $receipt))
+            ->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
             ->assertOk()
-            ->assertSee('Añadir línea manual');
+            ->assertSee('Añadir línea');
 
         // Simulates pressing "Anadir linea manual" (JS adds a blank row) and
         // then "Guardar", which submits the full line set via update().
