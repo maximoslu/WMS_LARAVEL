@@ -50,6 +50,10 @@ final class ReadController
             $capabilities[] = ['key' => 'portal.returns.read', 'clientIds' => [(string) $user->client_id]];
         }
 
+        if ($this->access->hasPortalReturnDetailPermission($user) && EnsureClientPortalSelfService::allowsReturns($user->client)) {
+            $capabilities[] = ['key' => 'portal.returns.detail', 'clientIds' => [(string) $user->client_id]];
+        }
+
         return response()->json([
             'actorId' => (string) $user->id,
             'displayName' => Str::limit($user->name, 200, ''),

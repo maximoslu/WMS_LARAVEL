@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.25
+  version: 1.8.0-lab.26
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -432,6 +432,27 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePortalReturnPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/returns/{publicId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: publicId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: readMobilePortalReturn
+      description: Proyecta el detalle público Web, líneas y comunicaciones visibles para el cliente de la sesión cuando el autoservicio general anuncia portal.returns.detail. Requiere el permiso vigente del titular o la delegada. Casos ajenos y el modo piloto quedan cerrados.
+      responses:
+        '200':
+          description: Detalle público de la devolución solicitada.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalReturnDetail' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -2921,6 +2942,43 @@ components:
         stateLabel: { type: string, minLength: 1 }
         linesCount: { type: integer, minimum: 0 }
         createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobilePortalReturnDetail:
+      type: object
+      additionalProperties: false
+      required: [summary, orderReference, expeditionReference, arrivedAt, closedAt, lines, communications]
+      properties:
+        summary: { $ref: '#/components/schemas/MobilePortalReturn' }
+        orderReference: { type: [string, 'null'] }
+        expeditionReference: { type: [string, 'null'] }
+        arrivedAt:
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+        closedAt:
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+        lines:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [article, expectedUnits, receivedUnits, stateLabel]
+            properties:
+              article: { type: string }
+              expectedUnits: { type: integer, minimum: 0 }
+              receivedUnits: { type: [integer, 'null'], minimum: 0 }
+              stateLabel: { type: string, minLength: 1 }
+        communications:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [message, decision, createdAt]
+            properties:
+              message: { type: [string, 'null'] }
+              decision: { enum: [approved, declined, null] }
+              createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobilePortalIncidentCaseCommand:
       type: object
       additionalProperties: false

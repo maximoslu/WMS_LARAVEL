@@ -116,25 +116,75 @@ final class MobilePortalReturnTest extends TestCase
         $this->getJson(self::LIST, $headers)->assertForbidden();
     }
 
+    public function test_detail_exposes_only_the_public_web_lines_and_communications(): void
+    {
+        $owner = $this->customer();
+        $delegate = $this->customer($owner->client, ['returns']);
+        $control = $this->customer($owner->client, ['reports']);
+        $foreign = $this->customer();
+        $warehouse = Warehouse::factory()->create(['client_id' => null]);
+        $case = $this->returned($owner->client_id, $warehouse, 'DEV-COMPROBANTE');
+        $case->lines()->create([
+            'operation_key' => (string) Str::uuid(), 'creation_hash' => str_repeat('b', 64), 'state' => 'expected',
+            'description' => 'Ref. interna', 'expected_units' => 46, 'evidence_path' => 'private/evidencia.pdf',
+        ]);
+        foreach (['client' => 'Información comunicada', 'internal' => 'Nota interna'] as $visibility => $message) {
+            $case->events()->create([
+                'operation_key' => (string) Str::uuid(), 'fingerprint' => str_repeat('c', 64), 'action' => 'recorded',
+                'visibility' => $visibility, 'message' => $message, 'created_at' => '2026-12-30 10:30:00',
+            ]);
+        }
+        $path = self::LIST.'/'.$case->public_id;
+        $ownerAuth = $this->headers($owner);
+        $delegateAuth = $this->headers($delegate);
+        $this->getJson(self::API.'/me', $delegateAuth)->assertOk()
+            ->assertJsonFragment(['key' => 'portal.returns.detail', 'clientIds' => [(string) $owner->client_id]]);
+        foreach ([$ownerAuth, $delegateAuth] as $headers) {
+            $this->getJson($path.'?clientId='.$foreign->client_id, $headers)->assertOk()->assertExactJson([
+                'summary' => [
+                    'id' => $case->public_id, 'reference' => 'DEV-COMPROBANTE', 'state' => 'inspection',
+                    'stateLabel' => 'En inspección', 'linesCount' => 1, 'createdAt' => '2026-12-30T06:00:00Z',
+                ],
+                'orderReference' => null, 'expeditionReference' => null, 'arrivedAt' => null, 'closedAt' => null,
+                'lines' => [['article' => 'Mercancía por identificar', 'expectedUnits' => 46, 'receivedUnits' => null, 'stateLabel' => 'Esperada']],
+                'communications' => [['message' => 'Información comunicada', 'decision' => null, 'createdAt' => '2026-12-30T10:30:00Z']],
+            ]);
+        }
+        $this->getJson($path, $this->headers($control))->assertForbidden();
+        $this->getJson($path, $this->headers($foreign))->assertNotFound();
+        $this->getJson(self::LIST.'/identificador-inválido', $ownerAuth)->assertNotFound();
+
+        $delegate->update(['portal_permissions' => ['reports']]);
+        $this->getJson($path, $delegateAuth)->assertForbidden();
+        $this->postJson($path, [], $ownerAuth)->assertMethodNotAllowed();
+        $this->assertDatabaseCount('return_cases', 1);
+        $this->assertDatabaseCount('return_lines', 1);
+        $this->assertDatabaseCount('return_events', 2);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        Notification::assertNothingSent();
+    }
+
     public function test_pilot_and_disabled_autoservice_do_not_advertise_or_expose_returns(): void
     {
         $owner = $this->customer();
         $owner->client->forceFill(['portal_self_service_pilot_enabled' => true])->save();
         $delegate = $this->customer($owner->client, ['returns']);
         $warehouse = Warehouse::factory()->create(['client_id' => null]);
-        $this->returned($owner->client_id, $warehouse, 'DEV-HISTORICA');
+        $case = $this->returned($owner->client_id, $warehouse, 'DEV-HISTORICA');
         $actors = [$this->headers($owner), $this->headers($delegate)];
 
         config(['wms.client_portal_self_service_pilot_only' => true]);
         foreach ($actors as $headers) {
             $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonMissing(['key' => self::CAPABILITY]);
             $this->getJson(self::LIST, $headers)->assertNotFound();
+            $this->getJson(self::LIST.'/'.$case->public_id, $headers)->assertNotFound();
         }
 
         config(['wms.client_portal_self_service_enabled' => false, 'wms.client_portal_self_service_pilot_only' => false]);
         foreach ($actors as $headers) {
             $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonMissing(['key' => self::CAPABILITY]);
             $this->getJson(self::LIST, $headers)->assertNotFound();
+            $this->getJson(self::LIST.'/'.$case->public_id, $headers)->assertNotFound();
         }
     }
 
