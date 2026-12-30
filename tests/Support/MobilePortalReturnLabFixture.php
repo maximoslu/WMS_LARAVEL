@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Enums\MerchandiseManagementMode;
+use App\Models\Client;
+use App\Models\GoodsDispatch;
+use App\Models\InventoryMovement;
+use App\Models\Item;
+use App\Models\Location;
+use App\Models\MobileSession;
+use App\Models\Role;
+use App\Models\StockPallet;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Inventory\InventoryMovementService;
+use App\Services\Returns\ClientReturns;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+final class MobilePortalReturnLabFixture
+{
+    private const GRANTS = ['owner' => null, 'delegate' => ['returns'], 'control' => ['reports'], 'other' => null];
+
+    private readonly string $prefix;
+
+    public function __construct(private readonly string $cohort, private readonly bool $pilot)
+    {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
+            throw new RuntimeException('Cohorte sintética inválida.');
+        }
+        $this->prefix = 'MOB-'.$cohort.'-RET';
+    }
+
+    public function seed(): array
+    {
+        return DB::transaction(function (): array {
+            $codes = $this->codes();
+            $logins = $this->logins();
+            if (Client::query()->whereIn('code', $codes)->exists() || User::query()->whereIn('email', $logins)->exists()) {
+                throw new RuntimeException('Conserva el resultado existente y usa una cohorte nueva de devoluciones.');
+            }
+            $prototype = User::query()->where('email', 'aurora@mobile-lab.test')->where('active', true)
+                ->whereNull('portal_permissions')->whereHas('role', fn ($query) => $query->where('slug', Role::CLIENTE))
+                ->whereHas('client', fn ($query) => $query->where('code', 'MOB-AURORA')->where('active', true))->sole();
+            $staff = User::query()->where('email', 'administracion@mobile-lab.test')->where('active', true)
+                ->whereHas('role', fn ($query) => $query->where('slug', Role::ADMINISTRACION))->sole();
+
+            $clients = [];
+            foreach ($codes as $side => $code) {
+                $client = Client::query()->create(['code' => $code, 'name' => 'Cliente sintético de devoluciones '.$code, 'active' => true]);
+                if ($this->pilot && $side === 'own') {
+                    $client->forceFill(['portal_self_service_pilot_enabled' => true])->save();
+                }
+                $clients[$side] = $client;
+            }
+            $actors = [];
+            foreach (self::GRANTS as $name => $grants) {
+                $actors[$name] = User::query()->create([
+                    'name' => 'Cuenta sintética devoluciones '.$name.' '.$this->cohort, 'email' => $logins[$name],
+                    'client_id' => $clients[$name === 'other' ? 'other' : 'own']->id, 'role_id' => $prototype->role_id,
+                    'active' => true, 'portal_permissions' => $grants, 'password' => $prototype->getAuthPassword(),
+                ]);
+            }
+
+            $references = $this->createReturns($clients['own'], $actors['owner'], $staff, 7);
+            [$otherReference] = $this->createReturns($clients['other'], $actors['other'], $staff, 1);
+            $snapshot = $this->snapshot($clients['own'], $clients['other']);
+            if ($snapshot['returns'] !== 8 || $snapshot['lines'] !== 8 || $snapshot['events'] !== 8
+                || $snapshot['stockMovements'] !== 2 || $snapshot['dispatches'] !== 2 || $snapshot['receipts'] !== 0
+                || $snapshot['reservations'] !== 0 || $snapshot['notices'] !== 0 || $snapshot['deliveries'] !== 0) {
+                throw new RuntimeException('La cohorte de devoluciones no corresponde a las dos expediciones sintéticas acreditadas.');
+            }
+
+            return [
+                'ownerLogin' => $logins['owner'], 'delegateLogin' => $logins['delegate'],
+                'controlLogin' => $logins['control'], 'otherLogin' => $logins['other'],
+                'clientId' => (string) $clients['own']->id, 'otherClientId' => (string) $clients['other']->id,
+                'references' => array_reverse($references), 'otherReference' => $otherReference, 'sha256' => $snapshot['sha256'],
+            ];
+        }, 3);
+    }
+
+    public function audit(string $expected): array
+    {
+        $clients = Client::query()->whereIn('code', $this->codes())->where('active', true)->get()->keyBy('code');
+        $snapshot = $this->snapshot($clients->get($this->codes()['own']), $clients->get($this->codes()['other']));
+        if (preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1 || ! hash_equals($expected, $snapshot['sha256'])) {
+            throw new RuntimeException('La consulta modificó las devoluciones, la trazabilidad, las expediciones o los avisos de la cohorte.');
+        }
+
+        return ['returns' => $snapshot['returns'], 'lines' => $snapshot['lines'], 'newStockWrites' => 0, 'newCaseWrites' => 0, 'newNotices' => 0, 'sha256' => $expected];
+    }
+
+    public function close(): array
+    {
+        return DB::transaction(function (): array {
+            $clients = Client::query()->whereIn('code', $this->codes())->orderBy('id')->lockForUpdate()->get();
+            if ($clients->count() !== 2) {
+                throw new RuntimeException('Falta la pareja de clientes sintéticos de devoluciones.');
+            }
+            $accounts = User::query()->whereIn('client_id', $clients->modelKeys())->whereIn('email', $this->logins());
+            $actors = $accounts->orderBy('id')->lockForUpdate()->get(['id'])->modelKeys();
+            $revoked = MobileSession::query()->whereIn('user_id', $actors)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            User::query()->whereIn('id', $actors)->update(['active' => false]);
+            Client::query()->whereIn('id', $clients->modelKeys())->update(['active' => false, 'portal_self_service_pilot_enabled' => false]);
+
+            return ['retiredClients' => 2, 'retiredAccounts' => count($actors), 'revokedSessions' => $revoked];
+        }, 3);
+    }
+
+    private function createReturns(Client $client, User $owner, User $staff, int $count): array
+    {
+        $warehouse = Warehouse::factory()->for($client)->create(['code' => $client->code, 'name' => 'Nave sintética '.$client->code]);
+        $location = Location::factory()->for($warehouse)->create(['code' => 'DEV-01', 'active' => true]);
+        $item = Item::factory()->for($client)->create([
+            'sku' => $client->code, 'description' => 'Artículo sintético de devolución', 'active' => true,
+            'stock_category' => Item::CATEGORY_IN_USE, 'merchandise_management_mode' => MerchandiseManagementMode::Units,
+        ]);
+        $stock = StockPallet::query()->create([
+            'client_id' => $client->id, 'item_id' => $item->id, 'location_id' => $location->id,
+            'quantity_units' => 0, 'lot' => $client->code, 'units_per_pallet' => 0, 'active' => true,
+        ]);
+        $dispatch = GoodsDispatch::factory()->for($client)->create([
+            'created_by' => $staff->id, 'dispatch_number' => 'SAL-'.$client->code, 'status' => GoodsDispatch::STATUS_SENT,
+            'stock_applied_at' => now(), 'sent_at' => now(),
+        ]);
+        $ledger = app(InventoryMovementService::class);
+        $after = $ledger->snapshot($stock);
+        $movement = $ledger->record(
+            before: array_replace($after, ['units' => 8]), after: $after, movementType: InventoryMovement::DISPATCH,
+            idempotencyKey: (string) Str::uuid(), correlationId: (string) Str::uuid(), source: $dispatch, user: $staff,
+            sourceLabel: 'mobile_lab',
+        );
+        $returns = app(ClientReturns::class);
+        $references = [];
+        for ($position = 1; $position <= $count; $position++) {
+            $reference = $client->code.'-0'.$position;
+            $case = $returns->request(
+                $owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 1]],
+                'Devolución sintética de una unidad', (string) Str::uuid(), $reference,
+            );
+            $references[] = $case['reference'];
+        }
+
+        return $references;
+    }
+
+    private function snapshot(Client $own, Client $other): array
+    {
+        $clients = [$own->id, $other->id];
+        $logins = $this->logins();
+        $accounts = User::query()->whereIn('client_id', $clients)->whereIn('email', $logins)->with('role')->get()->keyBy('email');
+        foreach (self::GRANTS as $name => $grants) {
+            $actor = $accounts->get($logins[$name]);
+            if (! $actor?->active || ! $actor->hasRole(Role::CLIENTE) || $actor->portal_permissions !== $grants
+                || $actor->client_id !== ($name === 'other' ? $other->id : $own->id)) {
+                throw new RuntimeException('Cambió el ámbito de las cuentas sintéticas de devolución.');
+            }
+        }
+        if ((bool) $own->portal_self_service_pilot_enabled !== $this->pilot || $other->portal_self_service_pilot_enabled) {
+            throw new RuntimeException('Cambió la acreditación piloto de la cohorte.');
+        }
+        $actorIds = $accounts->modelKeys();
+        $scoped = fn (string $table) => DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
+        $returns = $scoped('return_cases');
+        $caseIds = $returns->pluck('id');
+        $recipients = [...$logins, ...array_map(fn (int $id): string => 'user:'.$id, $actorIds)];
+        $rows = [
+            'returns' => $returns,
+            'lines' => DB::table('return_lines')->whereIn('return_case_id', $caseIds)->orderBy('id')->get(),
+            'events' => DB::table('return_events')->whereIn('return_case_id', $caseIds)->orderBy('id')->get(),
+            'stock' => $scoped('stock_pallets'),
+            'stockMovements' => $scoped('inventory_movements'),
+            'dispatches' => $scoped('goods_dispatches'),
+            'receipts' => $scoped('goods_receipts'),
+            'reservations' => $scoped('stock_reservations'),
+            'supportCases' => $scoped('portal_cases'),
+            'auditEvents' => DB::table('audit_logs')->whereIn('client_id', $clients)->whereNotIn('event', [
+                'mobile_session_started', 'mobile_session_refreshed', 'mobile_session_revoked',
+            ])->orderBy('id')->get(),
+            'notices' => DB::table('notifications')->where(fn ($query) => $query->where('notifiable_type', (new User)->getMorphClass())
+                ->whereIn('notifiable_id', $actorIds))->orWhere('data', 'like', '%'.$this->prefix.'%')->orderBy('id')->get(),
+            'deliveries' => DB::table('notification_deliveries')
+                ->whereIn('recipient_hash', array_map(fn (string $recipient): string => hash('sha256', $recipient), $recipients))
+                ->orderBy('id')->get(),
+            'jobs' => DB::table('jobs')->orderBy('id')->get(),
+        ];
+
+        return array_map(fn ($items): int => $items->count(), $rows) + ['sha256' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR))];
+    }
+
+    private function logins(): array
+    {
+        $prefix = 'returns-'.strtolower($this->cohort);
+        $names = array_keys(self::GRANTS);
+
+        return array_combine($names, array_map(fn (string $name): string => $prefix.'-'.$name.'@mobile-lab.test', $names));
+    }
+
+    private function codes(): array
+    {
+        return ['own' => $this->prefix.'-A', 'other' => $this->prefix.'-B'];
+    }
+}

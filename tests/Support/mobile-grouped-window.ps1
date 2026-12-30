@@ -58,7 +58,11 @@ param(
 
     [switch]$ExperienceRecognition,
 
-    [switch]$InboundAlertPreferences
+    [switch]$InboundAlertPreferences,
+
+    [switch]$PortalReturns,
+
+    [switch]$PortalReturnsPilot
 )
 
 Set-StrictMode -Version Latest
@@ -67,7 +71,12 @@ $groupTree = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Provi
 $groupBaseline = '21264e7da0dcd149e3afb2d9623d67fba8480d25'
 $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Substring(0, 8)
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
-$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer
+$runPortalReturns = $PortalReturns -or $PortalReturnsPilot
+if ($PortalReturns -and $PortalReturnsPilot) { throw 'Elige el modo general o piloto de devoluciones.' }
+if ($runPortalReturns -and ($AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences)) {
+    throw 'La auditoría de devoluciones requiere su propia ventana sin otros ejercicios.'
+}
+$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -154,9 +163,12 @@ if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titul
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
 if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
 if ($InboundAlertPreferences) { Write-Output 'Opt-in adicional: consentimiento de avisos de recepción LAB por sesión.' }
+if ($PortalReturns) { Write-Output 'Devoluciones: consulta en autoservicio general sintético.' }
+if ($PortalReturnsPilot) { Write-Output 'Devoluciones: verificación del cierre en piloto sintético.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 if ($ExperienceRecognition -and !$GroupCohort) { throw 'Experience requiere una cohorte sintética nueva.' }
+if ($runPortalReturns -and !$GroupCohort) { throw 'Devoluciones requiere una cohorte sintética nueva.' }
 
 $worktreesDirectory = Split-Path -Parent $groupTree
 $centralDirectory = Split-Path -Parent $worktreesDirectory
@@ -216,6 +228,7 @@ try {
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
     $script:mobileGroupedDraftSubmit = $DraftSubmit.IsPresent
     $script:mobileGroupedPortalIncidentCases = $PortalIncidentCases.IsPresent
+    $script:mobileGroupedPortalReturnsMode = if ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
@@ -231,6 +244,10 @@ try {
             if ($script:mobileGroupedPortalIncidentCases) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
+            }
+            if ($script:mobileGroupedPortalReturnsMode) {
+                $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
+                $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = if ($script:mobileGroupedPortalReturnsMode -eq 'pilot') { 'true' } else { 'false' }
             }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel) { 'true' } else { 'false' }
@@ -270,6 +287,7 @@ try {
     $groupShipmentSeeded = $false
     $portalIncidentCasesSeeded = $false
     $groupExperienceSeeded = $false
+    $portalReturnsSeeded = $false
     $groupDraftFixtures = [ordered]@{}
     $groupDraftOperations = [ordered]@{
         edit = @{ Enabled = $DraftEdit.IsPresent; AuditProperty = 'draftEditAuditSha256' }
@@ -377,6 +395,17 @@ try {
             $experienceFixture = $experienceResult.Stdout | ConvertFrom-Json
             if ($experienceFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de Experience.' }
             $experienceEnvironment.WMS_MOBILE_GROUP_EXPERIENCE_SNAPSHOT = $experienceFixture.sha256
+        }
+        if ($runPortalReturns) {
+            $returnsFixtureScript = Join-Path $repo 'tests/Support/mobile-portal-returns-fixture.php'
+            $returnsEnvironment = $groupFixtureEnvironment.Clone()
+            $returnsEnvironment.WMS_MOBILE_GROUP_PORTAL_RETURNS_MODE = $script:mobileGroupedPortalReturnsMode
+            $returnsResult = Invoke-CapturedLabProcess $php @($returnsFixtureScript, 'seed') $returnsEnvironment
+            $portalReturnsSeeded = $returnsResult.ExitCode -eq 0
+            Write-LabTestResult $returnsResult
+            $returnsFixture = $returnsResult.Stdout | ConvertFrom-Json
+            if ($returnsFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de devoluciones.' }
+            $returnsEnvironment.WMS_MOBILE_GROUP_PORTAL_RETURNS_SNAPSHOT = $returnsFixture.sha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -599,6 +628,24 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-experience-recognition-smoke.mjs')
             ) $scenarioEnvironment)
         }
+        if ($runPortalReturns) {
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_MODE = $script:mobileGroupedPortalReturnsMode
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OWNER_LOGIN = $returnsFixture.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_DELEGATE_LOGIN = $returnsFixture.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_CONTROL_LOGIN = $returnsFixture.controlLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OTHER_LOGIN = $returnsFixture.otherLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_CLIENT_ID = $returnsFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OTHER_CLIENT_ID = $returnsFixture.otherClientId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_REFERENCES = ConvertTo-Json -Compress -InputObject @($returnsFixture.references)
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_OTHER_REFERENCE = $returnsFixture.otherReference
+            if ($ConsumerScript) {
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_E2E = if ($PortalReturns) { '1' } else { '0' }
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURNS_PILOT_E2E = if ($PortalReturnsPilot) { '1' } else { '0' }
+            }
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-portal-returns-smoke.mjs')
+            ) $scenarioEnvironment)
+        }
         if ($ConsumerScript) {
             if ($InboundAlertPreferences) { $scenarioEnvironment.MAXIMO_LAB_INBOUND_ALERT_PREFERENCES_E2E = '1' }
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
@@ -635,7 +682,7 @@ try {
             }
         }
     } finally {
-        $experienceFailure = $null
+        $readFixtureFailure = $null
         if ($groupExperienceSeeded) {
             try {
                 try {
@@ -644,8 +691,20 @@ try {
                     Write-LabTestResult (Invoke-CapturedLabProcess $php @($experienceFixtureScript, 'close') $experienceEnvironment)
                 }
             } catch {
-                $experienceFailure = $_
+                $readFixtureFailure = $_
                 Write-Warning ('Falló la auditoría o el cierre de Experience. ' + $_.Exception.Message)
+            }
+        }
+        if ($portalReturnsSeeded) {
+            try {
+                try {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($returnsFixtureScript, 'audit') $returnsEnvironment)
+                } finally {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($returnsFixtureScript, 'close') $returnsEnvironment)
+                }
+            } catch {
+                $readFixtureFailure = $_
+                Write-Warning ('Falló la auditoría o el cierre de devoluciones. ' + $_.Exception.Message)
             }
         }
         try {
@@ -716,7 +775,7 @@ try {
                 ) @{})
                 Write-Output "Corte base $groupBaseline restaurado. MySQL mantuvo PID $workerBefore e índice web $indexBefore."
             }
-            if ($experienceFailure) { throw $experienceFailure }
+            if ($readFixtureFailure) { throw $readFixtureFailure }
         }
     }
 } finally {
