@@ -3,6 +3,7 @@
 $grouped = env('WMS_MOBILE_LAB_VARIANT') === 'grouped';
 
 return [
+    'location_capacity' => $grouped && env('WMS_MOBILE_LAB_LOCATION_CAPACITY', false) === true,
     'inventory_movement_history' => $grouped && env('WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY', false) === true,
     'packing_read' => env('WMS_MOBILE_LAB_PACKING_READ', false),
     'dispatch_loading_read' => $grouped && env('WMS_MOBILE_LAB_DISPATCH_LOADING_READ', false) === true,

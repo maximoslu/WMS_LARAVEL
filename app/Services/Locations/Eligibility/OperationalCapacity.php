@@ -39,43 +39,7 @@ final class OperationalCapacity
     public function snapshot(Warehouse $warehouse): array
     {
         return DB::transaction(function () use ($warehouse): array {
-            [$locations, $settings, $occupied, $holds, $pallets] = $this->facts($warehouse, includeInactive: true);
-            $rows = $locations->mapWithKeys(function (Location $location) use ($warehouse, $settings, $occupied, $holds, $pallets): array {
-                $setting = $settings->get($location->id);
-                $facts = $setting?->facts ?? [];
-                $amounts = $occupied->get($location->id, $this->occupation->empty());
-                $blocked = $this->block($warehouse, $location, $facts, $holds->has($location->id));
-                $metrics = $this->metrics($facts, $amounts, $blocked !== null, pallets: $pallets->get($location->id));
-                $percent = $this->percent($metrics);
-                [$status, $label, $reason] = match (true) {
-                    $blocked !== null => ['blocked', match ($blocked['reason']) {
-                        'held' => 'Reservada',
-                        'quarantine' => 'Cuarentena',
-                        'inactive' => 'Inactiva',
-                        default => 'Bloqueada',
-                    }, $blocked['message']],
-                    $percent >= 100 => ['full', 'Saturada', 'Al menos un límite acreditado está agotado.'],
-                    $percent === null || $this->fact($facts, 'use') === null || $this->pending($facts, $metrics) => ['pending', 'Pendiente', 'Faltan límites, medidas u otro dato de la ficha.'],
-                    $percent >= 90 => ['high', 'Ocupación elevada', 'Un límite acreditado está al 90 % o más.'],
-                    $percent >= 75 => ['attention', 'Atención', 'Un límite acreditado está al 75 % o más.'],
-                    default => ['available', 'Disponible', 'Hay capacidad física residual acreditada.'],
-                };
-
-                return [$location->id => [
-                    'id' => $location->id,
-                    'code' => $location->code,
-                    'zone' => filled($location->zone) ? $location->zone : 'Sin zona',
-                    'aisle' => filled($location->aisle) ? $location->aisle : ($this->fact($facts, 'type') === 'calle' ? $location->code : 'Sin calle'),
-                    'status' => $status,
-                    'label' => $label,
-                    'percent' => $percent,
-                    'metrics' => $metrics,
-                    'dimensions' => $this->fact($facts, 'dimensions'),
-                    'source' => $this->source($facts),
-                    'revision' => $setting?->version,
-                    'reason' => $reason,
-                ]];
-            });
+            $rows = $this->snapshotRows($warehouse);
 
             return [
                 'as_of' => now()->toIso8601String(),
@@ -85,6 +49,54 @@ final class OperationalCapacity
                 'aisles' => $rows->groupBy(['zone', 'aisle'])->flatMap(fn ($aisles, $zone) => $aisles
                     ->map(fn ($group, $aisle) => $this->summary($zone.' / '.$aisle, $group))->values())->values()->all(),
             ];
+        });
+    }
+
+    /** Caller authorizes full physical occupancy of the identified locations. */
+    public function snapshotLocations(Warehouse $warehouse, array $locationIds): array
+    {
+        return DB::transaction(fn (): array => $this->snapshotRows($warehouse, $locationIds)->all());
+    }
+
+    private function snapshotRows(Warehouse $warehouse, ?array $locationIds = null): Collection
+    {
+        [$locations, $settings, $occupied, $holds, $pallets] = $this->facts($warehouse, $locationIds, includeInactive: true);
+
+        return $locations->mapWithKeys(function (Location $location) use ($warehouse, $settings, $occupied, $holds, $pallets): array {
+            $setting = $settings->get($location->id);
+            $facts = $setting?->facts ?? [];
+            $amounts = $occupied->get($location->id, $this->occupation->empty());
+            $blocked = $this->block($warehouse, $location, $facts, $holds->has($location->id));
+            $metrics = $this->metrics($facts, $amounts, $blocked !== null, pallets: $pallets->get($location->id));
+            $percent = $this->percent($metrics);
+            [$status, $label, $reason] = match (true) {
+                $blocked !== null => ['blocked', match ($blocked['reason']) {
+                    'held' => 'Reservada',
+                    'quarantine' => 'Cuarentena',
+                    'inactive' => 'Inactiva',
+                    default => 'Bloqueada',
+                }, $blocked['message']],
+                $percent >= 100 => ['full', 'Saturada', 'Al menos un límite acreditado está agotado.'],
+                $percent === null || $this->fact($facts, 'use') === null || $this->pending($facts, $metrics) => ['pending', 'Pendiente', 'Faltan límites, medidas u otro dato de la ficha.'],
+                $percent >= 90 => ['high', 'Ocupación elevada', 'Un límite acreditado está al 90 % o más.'],
+                $percent >= 75 => ['attention', 'Atención', 'Un límite acreditado está al 75 % o más.'],
+                default => ['available', 'Disponible', 'Hay capacidad física residual acreditada.'],
+            };
+
+            return [$location->id => [
+                'id' => $location->id,
+                'code' => $location->code,
+                'zone' => filled($location->zone) ? $location->zone : 'Sin zona',
+                'aisle' => filled($location->aisle) ? $location->aisle : ($this->fact($facts, 'type') === 'calle' ? $location->code : 'Sin calle'),
+                'status' => $status,
+                'label' => $label,
+                'percent' => $percent,
+                'metrics' => $metrics,
+                'dimensions' => $this->fact($facts, 'dimensions'),
+                'source' => $this->source($facts),
+                'revision' => $setting?->version,
+                'reason' => $reason,
+            ]];
         });
     }
 

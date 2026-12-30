@@ -7,6 +7,7 @@ use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\InboundAlertPreferenceController;
 use App\Http\Controllers\Mobile\InventoryMovementHistoryController;
+use App\Http\Controllers\Mobile\LocationCapacityController;
 use App\Http\Controllers\Mobile\OperationsReadController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
@@ -49,6 +50,7 @@ Route::get('/notifications/{notification}', [InboundAlertInboxController::class,
 Route::post('/notifications/{notification}/read', [InboundAlertInboxController::class, 'markRead'])
     ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.read');
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
+Route::get('/executive/location-capacity', LocationCapacityController::class)->name('executive.location-capacity');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
 Route::get('/tasks/picking', PickingPlanningController::class)->name('tasks.picking');
 Route::get('/tasks/picking/shortages/{reference}', PickingShortageReaderController::class)

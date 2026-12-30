@@ -26,6 +26,7 @@ final class MobileAccess
         private readonly MobileInventoryMovementHistory $inventoryMovements,
         private readonly MobilePickingShortageReader $pickingShortages,
         private readonly MobileReceiptQuarantineReader $receiptQuarantines,
+        private readonly MobileLocationCapacity $locationCapacity,
     ) {}
 
     public function capabilities(User $user): array
@@ -85,6 +86,10 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if (config('mobile.variant') === 'grouped' && config('mobile.location_capacity') === true && $user->client_id === null
+            && $this->canReadExecutive($user) && ($locationScopes = $this->locationCapacity->scopes($user)) !== []) {
+            $capabilities[] = ['key' => 'location-capacity.read', 'scopes' => $locationScopes] + $scope;
+        }
         if (config('mobile.variant') === 'grouped' && config('mobile.inventory_movement_history') === true && $this->canReadExecutive($user)
             && ($movementScopes = $this->inventoryMovements->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'inventory-movements.read', 'scopes' => $movementScopes] + $scope;
