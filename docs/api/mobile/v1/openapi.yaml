@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.3.0-lab.1
+  version: 1.4.0-lab.1
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -200,6 +200,39 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileStockPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /stock/{stockId}/placement:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: checkStockPlacement
+      description: Comprobación orientativa de capacidad para la partida física completa y el código escaneado, con ámbito vigente por cliente y nave. Requiere placements.read. No reserva capacidad ni autoriza un movimiento.
+      parameters:
+        - name: stockId
+          in: path
+          required: true
+          description: Identificador numérico de partida física devuelto por la lectura interna de stock.
+          schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        - name: code
+          in: query
+          required: true
+          description: Código de la etiqueta de ubicación del diseñador WMS en la nave de destino.
+          schema: { type: string, pattern: '^[A-Za-z0-9-]{1,48}$' }
+        - name: warehouseId
+          in: query
+          description: Nave de destino autorizada. Si se omite, usa la nave de origen. SIN UBICAR conserva su nave.
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Evaluación de capacidad observada, con estado pendiente si faltan mediciones.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileStockPlacement' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /orders:
     parameters:
@@ -767,6 +800,38 @@ components:
       oneOf:
         - { $ref: '#/components/schemas/UtcTimestamp' }
         - { type: 'null' }
+    MobileStockPlacement:
+      type: object
+      required: [stockId, clientId, origin, destination, capacity, observedAt]
+      properties:
+        stockId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        origin:
+          type: object
+          required: [warehouseId, locationId, code, pendingPlacement]
+          properties:
+            warehouseId: { $ref: '#/components/schemas/Identifier' }
+            locationId:
+              oneOf:
+                - { $ref: '#/components/schemas/Identifier' }
+                - { type: 'null' }
+            code: { type: [string, 'null'] }
+            pendingPlacement: { type: boolean }
+        destination:
+          type: object
+          required: [warehouseId, locationId, code]
+          properties:
+            warehouseId: { $ref: '#/components/schemas/Identifier' }
+            locationId: { $ref: '#/components/schemas/Identifier' }
+            code: { type: string }
+        capacity:
+          type: object
+          required: [status, reason, message]
+          properties:
+            status: { type: string, enum: [eligible, review, rejected] }
+            reason: { type: string }
+            message: { type: string }
+        observedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobileStockPage:
       type: object
       required: [items, page, nextPage, scope]

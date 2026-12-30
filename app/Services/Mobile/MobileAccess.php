@@ -35,9 +35,9 @@ final class MobileAccess
             ],
             $this->globalExecutive($user) => [
                 'executive.read', 'stock.read', 'orders.read', 'receipts.read',
-                'shipments.read', 'incidents.read', 'alerts.read', 'receipts.confirm', 'tasks.read',
+                'shipments.read', 'incidents.read', 'alerts.read', 'receipts.confirm', 'tasks.read', 'placements.read',
             ],
-            default => ['stock.read', 'receipts.read', 'incidents.read', 'alerts.read', 'receipts.confirm', 'tasks.read'],
+            default => ['stock.read', 'receipts.read', 'incidents.read', 'alerts.read', 'receipts.confirm', 'tasks.read', 'placements.read'],
         };
         if (! $this->globalExecutive($user) && $this->canReadExecutive($user)) {
             $keys[] = 'executive.read';
