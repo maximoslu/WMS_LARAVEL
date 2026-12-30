@@ -38,7 +38,7 @@ final class MobileRelocationLabSeeder extends Seeder
             }
 
             $locations = [];
-            foreach (['ORIGIN', 'A', 'B'] as $suffix) {
+            foreach (['ORIGIN', 'A', 'B', 'C'] as $suffix) {
                 $location = Location::query()->create([
                     'warehouse_id' => $warehouse->id, 'code' => $prefix.'-'.$suffix,
                     'name' => 'Ubicación sintética de reubicación', 'active' => true,
@@ -55,7 +55,7 @@ final class MobileRelocationLabSeeder extends Seeder
                 'receipt_number' => $prefix.'-ENT', 'client_id' => $warehouse->client_id, 'created_by' => $operator->id,
                 'status' => GoodsReceipt::STATUS_DRAFT, 'received_at' => now()->toDateString(), 'notify_on_confirmation' => false,
             ]);
-            foreach (['REPLAY', 'RACE'] as $case) {
+            foreach (['REPLAY', 'RACE', 'LOSS'] as $case) {
                 $item = Item::query()->create([
                     'client_id' => $warehouse->client_id, 'sku' => $prefix.'-'.$case,
                     'description' => 'Referencia sintética de reubicación', 'units_per_pallet' => 0,
