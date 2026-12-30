@@ -12,7 +12,9 @@ param(
     [ValidatePattern('\A(?-i:RL[0-9A-F]{8,12})\z')]
     [string]$GroupCohort,
 
-    [string]$ConsumerScript
+    [string]$ConsumerScript,
+
+    [switch]$AgendaBlind
 )
 
 Set-StrictMode -Version Latest
@@ -40,7 +42,9 @@ if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateM
 }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
+if ($AgendaBlind) { Write-Output 'Recorrido de solo lectura: Agenda y recuentos ciegos.' }
 if ($Mode -eq 'Plan') { return }
+if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
 $worktreesDirectory = Split-Path -Parent $groupTree
 $centralDirectory = Split-Path -Parent $worktreesDirectory
@@ -93,6 +97,7 @@ try {
             $environment.WMS_MOBILE_LAB_VARIANT = 'grouped'
             $environment.WMS_PUTAWAY_LABORATORY = 'true'
             $environment.OPENAI_API_KEY = ''
+            $environment.GOOGLE_CALENDAR_ENABLED = 'false'
         }
         return $environment
     }
@@ -114,13 +119,18 @@ try {
         foreach ($migration in $groupMigrations) { $arguments += "--path=$migration" }
         Invoke-LabArtisan $arguments
         if ($GroupCohort) {
-            Invoke-LabArtisan @('db:seed','--class=Database\Seeders\MobileRelocationLabSeeder','--no-interaction') -FixtureVariables @{
-                WMS_MOBILE_RELOCATION_COHORT = $GroupCohort
-                WMS_MOBILE_RELOCATION_ISOLATED_UUID = $uuidBefore
-            }
             $groupFixtureEnvironment = Get-WmsEnvironment
             $groupFixtureEnvironment.WMS_MOBILE_GROUP_COHORT = $GroupCohort
-            $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-grouped-fixture.php'
+            $groupFixtureEnvironment.WMS_MOBILE_GROUP_ISOLATED_UUID = $uuidBefore
+            if ($AgendaBlind) {
+                $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-agenda-blind-fixture.php'
+            } else {
+                Invoke-LabArtisan @('db:seed','--class=Database\Seeders\MobileRelocationLabSeeder','--no-interaction') -FixtureVariables @{
+                    WMS_MOBILE_RELOCATION_COHORT = $GroupCohort
+                    WMS_MOBILE_RELOCATION_ISOLATED_UUID = $uuidBefore
+                }
+                $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-grouped-fixture.php'
+            }
             $fixtureResult = Invoke-CapturedLabProcess $php @($groupFixtureScript,'seed') $groupFixtureEnvironment
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
@@ -128,20 +138,43 @@ try {
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
-        Write-LabTestResult (Invoke-CapturedLabProcess $node @(
-            (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
-        ) @{})
+        $scenarioEnvironment = @{}
+        if ($AgendaBlind) {
+            $scenarioEnvironment = @{
+                MAXIMO_LAB_BOOKING_ID = $fixture.bookingId
+                MAXIMO_LAB_BOOKING_REFERENCE = $fixture.bookingReference
+                MAXIMO_LAB_BOOKING_OTHER_ID = $fixture.bookingOtherId
+                MAXIMO_LAB_BOOKING_OTHER_REFERENCE = $fixture.bookingOtherReference
+                MAXIMO_LAB_BOOKING_DATE = $fixture.bookingDate
+                MAXIMO_LAB_BLIND_COUNT_ID = $fixture.blindCountId
+                MAXIMO_LAB_BLIND_COUNT_OTHER_ID = $fixture.blindCountOtherId
+                MAXIMO_LAB_BLIND_COUNT_LINE_ID = $fixture.blindCountLineId
+                MAXIMO_LAB_BLIND_COUNT_SKU = $fixture.blindCountSku
+                MAXIMO_LAB_BLIND_COUNT_LOCATION = $fixture.blindCountLocation
+                MAXIMO_LAB_BLIND_COUNT_WAREHOUSE = $fixture.blindCountWarehouse
+                MAXIMO_LAB_BLIND_COUNT_LOT = $fixture.blindCountLot
+            }
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-agenda-blind-smoke.mjs')
+            ) $scenarioEnvironment)
+        } else {
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
+            ) @{})
+        }
         if ($ConsumerScript) {
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
             $consumerEnvironment = @{
                 MAXIMO_LAB_ACCEL_COHORT = $GroupCohort
-                MAXIMO_LAB_PUTAWAY_REFERENCE = $fixture.putawayReference
-                MAXIMO_LAB_INBOX_REFERENCE = $fixture.inboxReference
-                MAXIMO_LAB_DRAFT_SKU = $fixture.draftSku
                 MAXIMO_LAB_FIREFOX = $firefox
                 MAXIMO_LAB_FIXTURE_FILE = $fixtureFile
                 NODE_EXTRA_CA_CERTS = $proxyCa
+            } + $scenarioEnvironment
+            if (!$AgendaBlind) {
+                $consumerEnvironment.MAXIMO_LAB_PUTAWAY_REFERENCE = $fixture.putawayReference
+                $consumerEnvironment.MAXIMO_LAB_INBOX_REFERENCE = $fixture.inboxReference
+                $consumerEnvironment.MAXIMO_LAB_DRAFT_SKU = $fixture.draftSku
             }
             $previous = @{}
             foreach ($entry in $consumerEnvironment.GetEnumerator()) {
@@ -162,7 +195,7 @@ try {
         try {
             if ($groupFixtureSeeded) {
                 try {
-                    if ($groupConsumerStarted) {
+                    if ($AgendaBlind -or $groupConsumerStarted) {
                         Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'audit') $groupFixtureEnvironment)
                     }
                 } finally {

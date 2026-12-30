@@ -97,3 +97,13 @@ SQLite aditivo, 16 casos y 334 aserciones. Los ensayos incluyen piloto apagado y
 DEC-001. Rama aislada codex/mobile-fase3/backend-agrupado desde 18f2bf54. El recinto activo conserva su corte de retorno. El WMS remoto main d70dd14b incluye INC-005 sobre la base INC-004.2 ya incorporada. La variante agrupada prepara reubicación con historial, ubicación guiada, borradores de titular y bandeja. La capacidad de ubicación devolverá únicamente parejas cliente/nave exactas y autorizadas.
 
 DEC-002. Registrar resultados antes de activar la ventana. Primera acción exacta. Integrar d70dd14b en este árbol, contrastar las migraciones aditivas, aplicar guardas del perfil y validar el arnés contra SQLite efímero. Preparar después la lectura de recuentos en un commit separado.
+
+## Ventana conjunta de Agenda e inventario ciego
+
+2026-12-30 18:48 Madrid. DEC-001. Iteración aislada codex/mobile-fase3/agenda-blind-window desde d9127c1e. Preparar el fixture sintético, el callback y la conciliación de solo lectura bajo el lanzador agrupado. El recinto requiere coordinación antes de montar esta variante.
+
+DEC-002. Primera acción exacta. Reutilizar las reglas de Booking y BlindStockCount, fijar los identificadores de prueba y verificar en SQLite en memoria el alcance, el retorno y la preservación de lecturas. El ensayo HTTPS queda sujeto a la coordinación exclusiva del recinto.
+
+El modo `-AgendaBlind` conserva las guardas, migraciones y retorno del lanzador agrupado. Genera dos bookings sintéticos de clientes distintos y dos recuentos con asignaciones cruzadas en una nave temporal, sobre una recepción canónica de 17 unidades. El smoke HTTP valida ámbito y datos ciegos. El auditor comprueba que las únicas entradas de auditoría de inventario son las altas del fixture y que no hubo lecturas, decisiones, movimientos posteriores ni sincronización de calendario. El cierre cancela los bookings, retira dos ámbitos y desactiva al recounter sintético. Se conservan las evidencias del recuento.
+
+SQLite efímero: 7 pruebas, 93 aserciones. Incluye la denegación cruzada, el cierre y detección de una lectura añadida deliberadamente en el test. Siguiente acción exacta. Coordinar una cohorte nueva y ejecutar `mobile-grouped-window.ps1 -Mode Window -AgendaBlind -GroupCommit <sha> -GroupCohort <cohorte>`. Puede añadirse `-ConsumerScript` para Firefox. El smoke HTTP y la auditoría se ejecutan sin callback.

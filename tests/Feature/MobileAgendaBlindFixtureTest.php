@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\MobileAwareCors;
+use App\Http\Middleware\MobileLabRequest;
+use App\Models\Booking;
+use App\Models\Client;
+use App\Models\Role;
+use App\Models\StockInventorySession;
+use App\Models\User;
+use App\Models\Warehouse;
+use App\Services\Mobile\MobileSessionService;
+use App\Services\Stock\BlindStockCount;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Tests\Support\MobileAgendaBlindFixture;
+use Tests\TestCase;
+
+final class MobileAgendaBlindFixtureTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const API = '/api/mobile/v1';
+
+    private MobileAgendaBlindFixture $fixture;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RoleSeeder::class);
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        config(['mobile.blind_counts' => true]);
+        $aurora = Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]);
+        $brisa = Client::factory()->create(['code' => 'MOB-BRISA', 'active' => true]);
+        Warehouse::factory()->for($aurora)->create(['code' => 'N90101', 'active' => true]);
+        Warehouse::factory()->for($brisa)->create(['code' => 'N90102', 'active' => true]);
+        foreach ([
+            ['administracion', Role::ADMINISTRACION, null],
+            ['almacen', Role::ALMACEN, null],
+            ['almacen2', Role::ALMACEN, null],
+            ['aurora', Role::CLIENTE, $aurora->id],
+            ['brisa', Role::CLIENTE, $brisa->id],
+            ['delegada', Role::CLIENTE, $aurora->id],
+        ] as [$name, $slug, $clientId]) {
+            User::factory()->withRole(Role::query()->where('slug', $slug)->sole())->create([
+                'email' => $name.'@mobile-lab.test', 'client_id' => $clientId, 'active' => true,
+                'portal_permissions' => $name === 'delegada' ? ['reports'] : null,
+            ]);
+        }
+        $this->fixture = new MobileAgendaBlindFixture('RL30DEC32F1');
+    }
+
+    public function test_combined_fixture_exercises_real_authorization_and_retires_its_scopes(): void
+    {
+        $manifest = $this->fixture->seed();
+        $owner = $this->headers('aurora');
+        $this->getJson(self::API.'/bookings?query='.$manifest['bookingReference'], $owner)
+            ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $manifest['bookingId']);
+        $this->getJson(self::API.'/bookings/'.$manifest['bookingOtherId'], $owner)->assertNotFound();
+        $this->getJson(self::API.'/bookings', $this->headers('delegada'))->assertForbidden();
+
+        $actor = $this->headers('almacen');
+        $other = $this->headers('almacen2');
+        $counts = self::API.'/inventory/blind-counts';
+        $this->getJson($counts, $actor)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $manifest['blindCountId']);
+        $this->getJson($counts.'/'.$manifest['blindCountId'], $actor)->assertOk()
+            ->assertJsonPath('count.warehouseName', $manifest['blindCountWarehouse'])
+            ->assertJsonPath('items.0.id', $manifest['blindCountLineId'])
+            ->assertJsonPath('items.0.location', $manifest['blindCountLocation'])
+            ->assertJsonPath('items.0.sku', $manifest['blindCountSku'])
+            ->assertJsonPath('items.0.lot', $manifest['blindCountLot'])
+            ->assertJsonPath('items.0.requiresSerials', false)
+            ->assertJsonPath('items.0.round', 1)
+            ->assertJsonMissingPath('items.0.expectedUnits')
+            ->assertJsonMissingPath('items.0.expectedSerials');
+        $this->getJson($counts.'/'.$manifest['blindCountId'], $other)->assertNotFound();
+        $this->getJson($counts.'/'.$manifest['blindCountOtherId'], $actor)->assertNotFound();
+        $this->getJson($counts.'/'.$manifest['blindCountOtherId'], $other)->assertOk();
+
+        $this->assertSame([
+            'cohort' => 'RL30DEC32F1', 'bookings' => 2, 'calendarSyncs' => 0, 'blindCounts' => 2,
+            'countLines' => 2, 'countReadings' => 0, 'countDecisions' => 0, 'inventoryMovementsAfterSeed' => 0, 'units' => 17,
+        ], $this->fixture->audit());
+        $this->assertSame([
+            'cohort' => 'RL30DEC32F1', 'scopesRetired' => 2, 'bookingsCancelled' => 2, 'recounterDisabled' => true,
+        ], $this->fixture->close());
+        $this->getJson($counts.'/'.$manifest['blindCountId'], $actor)->assertForbidden();
+        $this->assertDatabaseHas('bookings', ['id' => $manifest['bookingId'], 'status' => Booking::STATUS_CANCELLED]);
+        $this->assertDatabaseCount('stock_inventory_readings', 0);
+    }
+
+    public function test_audit_rejects_a_recorded_reading_and_scope_cleanup_remains_available(): void
+    {
+        $manifest = $this->fixture->seed();
+        $count = StockInventorySession::query()->findOrFail($manifest['blindCountId']);
+        $line = $count->countLines()->sole();
+        app(BlindStockCount::class)->read($this->actor('almacen'), $count, $line, [
+            'version' => 1, 'round' => 1, 'location' => $manifest['blindCountLocation'], 'item' => $manifest['blindCountSku'],
+            'lot' => $manifest['blindCountLot'], 'physical' => 16,
+        ]);
+
+        try {
+            $this->fixture->audit();
+            $this->fail('Una lectura de recuento debe invalidar el ensayo de solo lectura.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('Hubo una escritura de recuento', $exception->getMessage());
+        } finally {
+            $this->assertSame(2, $this->fixture->close()['scopesRetired']);
+        }
+        $this->assertDatabaseCount('stock_inventory_readings', 1);
+    }
+
+    private function actor(string $name): User
+    {
+        return User::query()->where('email', $name.'@mobile-lab.test')->sole();
+    }
+
+    private function headers(string $name): array
+    {
+        $session = app(MobileSessionService::class)->signIn(
+            Request::create('https://localhost:18191'), $this->actor($name)->email, 'password',
+            ['id' => (string) Str::uuid(), 'platform' => 'web'],
+        );
+
+        return ['X-Mobile-Revision' => '1', 'Authorization' => 'Bearer '.$session['accessToken']];
+    }
+}

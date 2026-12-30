@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const names = [
+  'BOOKING_ID', 'BOOKING_REFERENCE', 'BOOKING_OTHER_ID', 'BOOKING_OTHER_REFERENCE', 'BOOKING_DATE',
+  'BLIND_COUNT_ID', 'BLIND_COUNT_OTHER_ID', 'BLIND_COUNT_LINE_ID', 'BLIND_COUNT_SKU',
+  'BLIND_COUNT_LOCATION', 'BLIND_COUNT_WAREHOUSE', 'BLIND_COUNT_LOT',
+]
+const fixture = Object.fromEntries(names.map(name => [name, process.env['MAXIMO_LAB_' + name]]))
+assert.ok(Object.values(fixture).every(Boolean), 'Falta el manifiesto sintético de Agenda e inventario.')
+for (const name of names.filter(name => name.endsWith('_ID'))) assert.match(fixture[name], /^[1-9][0-9]{0,17}$/)
+assert.match(fixture.BOOKING_DATE, /^\d{4}-\d{2}-\d{2}$/)
+
+const support = pathToFileURL(resolve('tests/Support/mobile-lab-http-client.mjs'))
+const { as, call, json, revoke, start } = await import(support.href)
+const sessions = []
+async function account(actor) {
+  const session = await start(actor)
+  sessions.push(session)
+  return as(session)
+}
+const query = reference => '/bookings?' + new URLSearchParams({ query: reference })
+
+try {
+  const owner = await account('aurora')
+  const delegate = await account('delegada')
+  const first = await account('almacen')
+  const other = await account('almacen2')
+  const identities = await Promise.all([0, 1].map(() => call('GET', '/me', first)))
+  assert.deepEqual([...new Set(identities.map(result => result.headers['x-wms-mobile-lab-worker']))].sort(), ['a', 'b'])
+  for (const result of identities) assert.ok(json(result, 200).capabilities.some(entry => entry.key === 'blind-counts.read'))
+  assert.ok(json(await call('GET', '/me', owner), 200).capabilities.some(entry => entry.key === 'bookings.read'))
+
+  const owned = json(await call('GET', query(fixture.BOOKING_REFERENCE), owner), 200).items
+  assert.equal(owned.length, 1)
+  assert.equal(owned[0].id, fixture.BOOKING_ID)
+  const booking = json(await call('GET', '/bookings/' + fixture.BOOKING_ID, owner), 200)
+  assert.equal(booking.reference, fixture.BOOKING_REFERENCE)
+  assert.equal(booking.scheduledDate, fixture.BOOKING_DATE)
+  assert.equal(booking.loadingDock, 'Muelle de ensayo A')
+  assert.deepEqual(json(await call('GET', query(fixture.BOOKING_OTHER_REFERENCE), owner), 200).items, [])
+  assert.equal(json(await call('GET', '/bookings/' + fixture.BOOKING_OTHER_ID, owner), 404).code, 'not_found')
+  assert.equal(json(await call('GET', '/bookings', delegate), 403).code, 'forbidden')
+
+  const counts = '/inventory/blind-counts'
+  const queue = json(await call('GET', counts, first), 200).items
+  assert.ok(queue.some(item => item.id === fixture.BLIND_COUNT_ID))
+  assert.ok(!queue.some(item => item.id === fixture.BLIND_COUNT_OTHER_ID))
+  const detail = json(await call('GET', counts + '/' + fixture.BLIND_COUNT_ID, first), 200)
+  assert.equal(detail.count.pendingLines, 1)
+  assert.equal(detail.count.warehouseName, fixture.BLIND_COUNT_WAREHOUSE)
+  assert.deepEqual(detail.items, [{
+    id: fixture.BLIND_COUNT_LINE_ID, location: fixture.BLIND_COUNT_LOCATION, sku: fixture.BLIND_COUNT_SKU,
+    lot: fixture.BLIND_COUNT_LOT, logisticUnit: null, round: 1, requiresSerials: false,
+  }])
+  assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_OTHER_ID, first), 404).code, 'not_found')
+  assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_ID, other), 404).code, 'not_found')
+  assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_OTHER_ID, other), 200).count.pendingLines, 1)
+  console.log('Agenda e inventario ciego HTTPS: ámbito titular, delegado y asignaciones cruzadas comprobados.')
+} finally {
+  await Promise.allSettled(sessions.map(revoke))
+}
