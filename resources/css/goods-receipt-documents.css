@@ -1,0 +1,121 @@
+.receipt-documents {
+    display: grid;
+    gap: .55rem;
+    min-inline-size: 0;
+}
+
+.receipt-documents h3,
+.receipt-documents p,
+.receipt-capture-dialog h3 {
+    margin: 0;
+}
+
+.receipt-documents__drop {
+    display: grid;
+    gap: .75rem;
+    align-items: center;
+    border: 1px dashed var(--color-border, #a5b8c5);
+    border-radius: .65rem;
+    padding: .8rem 1rem;
+    background: var(--color-surface-subtle, #f8fafc);
+}
+
+.receipt-documents__drop[data-dragging="true"] {
+    border-color: #087c91;
+    background: #e9f5f7;
+}
+
+.receipt-documents__filename {
+    overflow-wrap: anywhere;
+    font-weight: 650;
+}
+
+.receipt-documents__help,
+.receipt-documents__feedback {
+    color: #485e71;
+    font-size: .85rem;
+}
+
+.receipt-documents__feedback[data-error="true"] {
+    color: #a4262c;
+}
+
+.receipt-documents__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .45rem;
+}
+
+.receipt-documents__actions :is(button, a) {
+    white-space: nowrap;
+    min-block-size: 2rem;
+}
+
+.receipt-documents [hidden],
+.receipt-capture-dialog [hidden],
+.receipt-capture-mobile [hidden] {
+    display: none !important;
+}
+
+.receipt-capture-dialog {
+    width: min(28rem, calc(100vw - 1.5rem));
+    margin: auto;
+    padding: 1.35rem;
+    border: 1px solid #c7d4dd;
+    border-radius: .75rem;
+    color: #172436;
+    background: #fff;
+}
+
+.receipt-capture-dialog::backdrop {
+    background: #132d47a8;
+}
+
+.receipt-capture-dialog__qr {
+    display: block;
+    margin: .75rem auto;
+    background: #fff;
+}
+
+.receipt-capture-dialog footer {
+    margin-block-start: 1rem;
+}
+
+.receipt-capture-mobile {
+    display: grid;
+    gap: 1rem;
+    width: min(34rem, calc(100vw - 1.5rem));
+    margin: clamp(1rem, 8vh, 5rem) auto;
+    padding: clamp(1rem, 5vw, 2rem);
+}
+
+.receipt-capture-mobile h1 {
+    font-size: clamp(1.35rem, 6vw, 1.9rem);
+}
+
+.receipt-capture-mobile__controls {
+    display: grid;
+    gap: .75rem;
+}
+
+.receipt-capture-mobile__files {
+    padding-inline-start: 1.5rem;
+}
+
+.receipt-capture-mobile__files li {
+    padding-block: .3rem;
+    overflow-wrap: anywhere;
+}
+
+.receipt-capture-mobile__files button {
+    margin-inline-start: .5rem;
+}
+
+@media (pointer: fine) {
+    .receipt-documents__camera { display: none !important; }
+}
+
+@media (pointer: coarse) {
+    .receipt-documents__desktop { display: none; }
+}
