@@ -30,7 +30,7 @@ export function call(method, endpoint, { body, token, revision = '1', trust = ca
         ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
     }, (response) => {
-      if (dropResponse && response.statusCode === 200) {
+      if (dropResponse && (response.statusCode === 200 || response.statusCode === 201)) {
         response.destroy()
         const error = new Error('Respuesta descartada después de la confirmación.')
         error.code = 'LAB_RESPONSE_LOST'
