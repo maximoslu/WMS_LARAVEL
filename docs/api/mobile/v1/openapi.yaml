@@ -1004,6 +1004,42 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /executive/location-capacity:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileLocationCapacity
+      description: Ubicaciones vigentes y medidas de ocupación acreditadas de una nave dedicada a la pareja autorizada. Requiere `location-capacity.read`. Las medidas pendientes son null. Una ubicación puede mostrar un porcentaje calculable sobre un límite aunque su ficha siga pendiente en otros ejes.
+      parameters:
+        - name: clientId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/MobileLocationCapacityId' }
+        - name: warehouseId
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/MobileLocationCapacityId' }
+        - name: query
+          in: query
+          description: Prefijo del código canónico de ubicación.
+          schema: { type: string, minLength: 1, maxLength: 80 }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Ubicaciones de la página con evidencias de capacidad y ocupación.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileLocationCapacityPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /executive:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2040,6 +2076,73 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobileLocationCapacityId:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    MobileLocationCapacityQuantity:
+      type: [string, 'null']
+      pattern: '^(0|[1-9][0-9]{0,18})$'
+    MobileLocationCapacityMetric:
+      type: object
+      required: [applicable, total, occupied, available, committed]
+      additionalProperties: false
+      properties:
+        applicable: { type: boolean }
+        total: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        occupied: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        available: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        committed:
+          $ref: '#/components/schemas/MobileLocationCapacityQuantity'
+          description: Plazas comprometidas si el cálculo está acreditado para el eje logístico.
+    MobileLocationCapacityDimensions:
+      type: object
+      required: [lengthMm, widthMm, heightMm, orientation]
+      additionalProperties: false
+      properties:
+        lengthMm: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        widthMm: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        heightMm: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        orientation: { type: [string, 'null'], enum: [upright, flat, null] }
+    MobileLocationCapacity:
+      type: object
+      required: [id, code, zone, aisle, active, status, occupiedPercent, revision, dimensions, metrics]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/MobileLocationCapacityId' }
+        code: { type: string }
+        zone: { type: string }
+        aisle: { type: string }
+        active: { type: boolean }
+        status: { type: string, enum: [blocked, full, pending, high, attention, available] }
+        occupiedPercent: { $ref: '#/components/schemas/MobileLocationCapacityQuantity' }
+        revision: { type: [integer, 'null'], minimum: 0 }
+        dimensions:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileLocationCapacityDimensions' }
+            - { type: 'null' }
+        metrics:
+          type: object
+          required: [productUnits, logisticUnits, weightGrams, volumeCm3]
+          additionalProperties: false
+          properties:
+            productUnits: { $ref: '#/components/schemas/MobileLocationCapacityMetric' }
+            logisticUnits: { $ref: '#/components/schemas/MobileLocationCapacityMetric' }
+            weightGrams: { $ref: '#/components/schemas/MobileLocationCapacityMetric' }
+            volumeCm3: { $ref: '#/components/schemas/MobileLocationCapacityMetric' }
+    MobileLocationCapacityPage:
+      type: object
+      required: [clientId, warehouseId, observedAt, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobileLocationCapacityId' }
+        warehouseId: { $ref: '#/components/schemas/MobileLocationCapacityId' }
+        observedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileLocationCapacity' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
     MobileInventoryHistoryScopeId:
       type: string
       pattern: '^[1-9][0-9]{0,17}$'
