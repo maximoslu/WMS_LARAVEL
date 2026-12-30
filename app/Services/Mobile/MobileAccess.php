@@ -24,6 +24,7 @@ final class MobileAccess
         private readonly PutawayPilot $putaway,
         private readonly MobilePickingPlanning $picking,
         private readonly MobileInventoryMovementHistory $inventoryMovements,
+        private readonly MobilePickingShortageReader $pickingShortages,
     ) {}
 
     public function capabilities(User $user): array
@@ -121,6 +122,9 @@ final class MobileAccess
                         $capabilities[] = ['key' => 'picking.shortage', 'scopes' => $executionScopes] + $scope;
                     }
                 }
+            }
+            if (($shortagePairs = $this->pickingShortages->scopes($user)) !== []) {
+                $capabilities[] = ['key' => 'picking.shortages.read', 'scopes' => $shortagePairs] + $scope;
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
                 $capabilities[] = ['key' => 'putaway.read', 'scopes' => $pairs] + $scope;

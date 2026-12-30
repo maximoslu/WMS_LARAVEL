@@ -49,6 +49,16 @@ final class PickingExceptions
 
     private function shortages(int $client, int $warehouse): Builder
     {
+        return $this->shortageRows()
+            ->where('shortage.client_id', $client)->where('shortage.warehouse_id', $warehouse)
+            ->whereNull('shortage.reconciled_at')
+            ->selectRaw('? as kind, shortage.id as entry_id, demand.id as order_id, task.id as task_id,
+                shortage.created_at as reported_at, shortage.reason as reason, item.sku as sku,
+                shortage.missing_units as units, shortage.reference as evidence, null as task_status, null as physical', ['shortage']);
+    }
+
+    public function shortageRows(): Builder
+    {
         return DB::table('guided_picking_shortages as shortage')
             ->join('guided_picking_lines as pick', 'pick.id', '=', 'shortage.guided_picking_line_id')
             ->join('guided_pickings as run', 'run.id', '=', 'pick.guided_picking_id')
@@ -56,14 +66,11 @@ final class PickingExceptions
             ->join('merchandise_requests as demand', 'demand.id', '=', 'run.merchandise_request_id')
             ->join('merchandise_request_lines as line', 'line.id', '=', 'shortage.order_line_id')
             ->join('items as item', 'item.id', '=', 'line.item_id')
-            ->where('shortage.client_id', $client)->where('shortage.warehouse_id', $warehouse)
-            ->where('task.client_id', $client)->where('task.warehouse_id', $warehouse)->where('task.source_type', GuidedPicking::SOURCE)
-            ->where('demand.client_id', $client)->where('item.client_id', $client)->whereColumn('demand.id', 'shortage.order_id')
-            ->whereColumn('line.merchandise_request_id', 'demand.id')->whereColumn('line.id', 'pick.merchandise_request_line_id')
-            ->whereNull('shortage.reconciled_at')->where('shortage.missing_units', '>', 0)
-            ->selectRaw('? as kind, shortage.id as entry_id, demand.id as order_id, task.id as task_id,
-                shortage.created_at as reported_at, shortage.reason as reason, item.sku as sku,
-                shortage.missing_units as units, shortage.reference as evidence, null as task_status, null as physical', ['shortage']);
+            ->where('task.source_type', GuidedPicking::SOURCE)
+            ->whereColumn('task.client_id', 'shortage.client_id')->whereColumn('task.warehouse_id', 'shortage.warehouse_id')
+            ->whereColumn('demand.client_id', 'shortage.client_id')->whereColumn('item.client_id', 'shortage.client_id')
+            ->whereColumn('demand.id', 'shortage.order_id')->whereColumn('line.merchandise_request_id', 'demand.id')
+            ->whereColumn('line.id', 'pick.merchandise_request_line_id')->where('shortage.missing_units', '>', 0);
     }
 
     private function blockedRuns(int $client, int $warehouse): Builder

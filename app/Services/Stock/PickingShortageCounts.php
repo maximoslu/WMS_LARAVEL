@@ -109,6 +109,30 @@ final class PickingShortageCounts
         }, 5);
     }
 
+    public function reviewState(object $shortage): string
+    {
+        if ($shortage->reconciled_at !== null) {
+            return 'reconciled';
+        }
+
+        $sessionId = DB::table('inventory_shortage_cursors')->where('reference', $shortage->reference)
+            ->where('result', 'created')->value('stock_inventory_session_id');
+        $session = $sessionId === null ? null : StockInventorySession::query()
+            ->where('mode', StockInventorySession::MODE_BLIND)->find($sessionId);
+        $scope = $session?->scope_filters;
+        if ($session === null || ($scope['shortage_reference'] ?? null) !== $shortage->reference
+            || ! isset($scope['warehouse_id'], $scope['shortage_location_id'], $scope['shortage_item_id'])
+            || ! $this->source($session, $shortage->reference)->exists()) {
+            return 'reported';
+        }
+
+        return match ($session->status) {
+            StockInventorySession::STATUS_IN_PROGRESS => 'counting',
+            StockInventorySession::STATUS_COMPLETED => 'count_closed',
+            default => 'reported',
+        };
+    }
+
     private function source(StockInventorySession $session, string $reference): Builder
     {
         return DB::table('guided_picking_shortages')->where('reference', $reference)

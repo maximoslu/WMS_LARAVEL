@@ -12,6 +12,7 @@ use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingReaderController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
+use App\Http\Controllers\Mobile\PickingShortageReaderController;
 use App\Http\Controllers\Mobile\PortalExperienceRecognitionController;
 use App\Http\Controllers\Mobile\StockPlacementController;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +46,8 @@ Route::post('/notifications/{notification}/read', [InboundAlertInboxController::
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
 Route::get('/tasks/picking', PickingPlanningController::class)->name('tasks.picking');
+Route::get('/tasks/picking/shortages/{reference}', PickingShortageReaderController::class)
+    ->where('reference', 'PICK-SHORT-[1-9][0-9]{0,18}')->name('tasks.picking.shortages.show');
 Route::get('/tasks/picking/{run}', [PickingPlanningController::class, 'show'])
     ->where('run', '[1-9][0-9]{0,17}')->name('tasks.picking.show');
 Route::get('/inventory/blind-counts', [BlindInventoryReaderController::class, 'index'])->name('inventory.blind-counts.index');
