@@ -99,7 +99,7 @@ final class MobileBlindInventoryCaptureTest extends TestCase
         $this->assertSame(137, $batch->fresh()->quantity_units);
         $this->assertDatabaseCount('inventory_movements', 0);
 
-        $otherWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['code' => 'MOB-BLIND-SECONDARY', 'active' => true]);
         OperationalTaskScope::query()->create([
             'user_id' => $first->id, 'client_id' => $client->id, 'warehouse_id' => $otherWarehouse->id, 'enabled' => true,
         ]);
