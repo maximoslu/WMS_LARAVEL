@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.9
+  version: 1.8.0-lab.10
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -839,6 +839,31 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: run
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    get:
+      operationId: readMobilePickingRun
+      description: Preparación canónica abierta con picking.detail y pareja vigente. Almacén solo ve sus asignaciones. Conserva el orden de los pasos WMS y su progreso aunque se consulten varias páginas.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Detalle, siguiente paso, progreso y página de instrucciones.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePickingRunDetail' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/putaway/{task}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1348,6 +1373,72 @@ components:
           properties:
             remainingUnits: { type: integer, minimum: 0 }
             instructions: { type: [string, 'null'] }
+    MobilePickingRunDetail:
+      type: object
+      required: [id, taskId, orderReference, clientId, warehouseId, status, version, nextStepId, progress, steps, page, nextPage]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        status: { type: string, enum: [pending, in_progress, paused, incident] }
+        version: { type: integer, minimum: 1 }
+        nextStepId: { type: [string, 'null'], pattern: '^[1-9][0-9]{0,17}$' }
+        progress:
+          type: object
+          required: [totalSteps, confirmedSteps, plannedUnits, pickedUnits]
+          additionalProperties: false
+          properties:
+            totalSteps: { type: integer, minimum: 0 }
+            confirmedSteps: { type: integer, minimum: 0 }
+            plannedUnits: { type: integer, minimum: 0 }
+            pickedUnits: { type: integer, minimum: 0 }
+        steps:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePickingRunStep' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobilePickingRunStep:
+      type: object
+      required: [id, lineId, position, status, kind, required, sku, description, location, lot, mode, unitsPerPick, plannedUnits, pickedUnits, reservation, logisticUnit, requiresSerials, canConfirmByLabel]
+      additionalProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/Identifier' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        position: { type: integer, minimum: 1 }
+        status: { type: string, enum: [pending, in_progress, confirmed] }
+        kind: { type: string, enum: [check, physical] }
+        required: { type: boolean }
+        sku: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        location:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              required: [code, label]
+              additionalProperties: false
+              properties:
+                code: { type: string }
+                label: { type: string }
+        lot: { type: [string, 'null'] }
+        mode: { type: string, enum: [unit, pallet, peak] }
+        unitsPerPick: { type: integer, minimum: 0 }
+        plannedUnits: { type: integer, minimum: 0 }
+        pickedUnits: { type: [integer, 'null'], minimum: 0 }
+        reservation:
+          type: object
+          required: [status, id, remainingUnits]
+          additionalProperties: false
+          properties:
+            status: { type: string, enum: [not_planned, active, unavailable] }
+            id: { type: [string, 'null'], pattern: '^[1-9][0-9]{0,17}$' }
+            remainingUnits: { type: [integer, 'null'], minimum: 1 }
+        logisticUnit: { type: [string, 'null'] }
+        requiresSerials: { type: boolean }
+        canConfirmByLabel: { type: boolean }
     MobilePickingPlanningPage:
       type: object
       required: [items, page, nextPage, workload]
@@ -1751,7 +1842,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read, parejas con preparaciones visibles. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }

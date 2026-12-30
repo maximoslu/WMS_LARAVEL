@@ -78,6 +78,9 @@ final class MobileAccess
             }
             if ($this->picking->enabled() && ($pairs = $this->picking->scopes($user)) !== []) {
                 $capabilities[] = ['key' => 'picking.read', 'scopes' => $pairs] + $scope;
+                if ($this->picking->detailEnabled()) {
+                    $capabilities[] = ['key' => 'picking.detail', 'scopes' => $pairs] + $scope;
+                }
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
                 $capabilities[] = ['key' => 'putaway.read', 'scopes' => $pairs] + $scope;

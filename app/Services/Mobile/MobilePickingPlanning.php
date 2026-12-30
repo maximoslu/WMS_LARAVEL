@@ -3,14 +3,18 @@
 namespace App\Services\Mobile;
 
 use App\Models\Client;
+use App\Models\GuidedPickingLine;
 use App\Models\GuidedPickingRun;
 use App\Models\OperationalTask;
+use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\GuidedPicking;
 use App\Services\Stock\GuidedPickingQueue;
+use App\Support\Stock\LotNormalizer;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 final class MobilePickingPlanning
 {
@@ -19,6 +23,11 @@ final class MobilePickingPlanning
     public function enabled(): bool
     {
         return config('mobile.picking_planning') === true && GuidedPicking::enabled();
+    }
+
+    public function detailEnabled(): bool
+    {
+        return config('mobile.picking_detail') === true && $this->enabled();
     }
 
     public function scopes(User $actor): array
@@ -43,8 +52,7 @@ final class MobilePickingPlanning
     public function page(User $actor, int $clientId, int $warehouseId, int $page, int $limit): array
     {
         abort_unless($this->access->allows($actor, $clientId, $warehouseId), 404);
-        $client = Client::query()->whereKey($clientId)->whereNotNull('stock_reservations_enabled_at')->first();
-        abort_unless($client !== null && ! $client->allowsUnitStockDeficit(), 404);
+        $this->requireEligibleClient($clientId);
 
         $runs = $this->visible($actor)->where('task_sort.client_id', $clientId)->where('task_sort.warehouse_id', $warehouseId)
             ->join('merchandise_requests as order_sort', 'order_sort.id', '=', 'guided_pickings.merchandise_request_id')
@@ -74,6 +82,82 @@ final class MobilePickingPlanning
             'nextPage' => $rows->hasMorePages() && $page < 1000 ? $page + 1 : null,
             'workload' => ['tasks' => $load->sum('tasks'), 'remainingUnits' => $load->sum('units'), 'atRisk' => $load->sum('at_risk')],
         ];
+    }
+
+    public function detail(User $actor, string $runId, int $page, int $limit): array
+    {
+        $run = $this->visible($actor)->whereColumn('task_sort.source_id', 'guided_pickings.merchandise_request_id')
+            ->select('guided_pickings.*')->with(['task:id,client_id,warehouse_id,status,version', 'order:id,client_id,status'])
+            ->findOrFail($runId);
+        $task = $run->task;
+        abort_unless($run->order !== null && (int) $run->order->client_id === (int) $task->client_id, 404);
+        $this->requireEligibleClient($task->client_id);
+
+        $steps = $run->lines()->getQuery()->join('operational_task_steps as detail_step', 'detail_step.id', '=', 'guided_picking_lines.operational_task_step_id')
+            ->where('detail_step.operational_task_id', $task->id);
+        $totals = (clone $steps)->selectRaw('COUNT(*) AS total_steps, COALESCE(SUM(planned_units), 0) AS planned_units,
+            COALESCE(SUM(picked_units), 0) AS picked_units, COALESCE(SUM(CASE WHEN detail_step.status = ? THEN 1 ELSE 0 END), 0) AS confirmed_steps',
+            [OperationalTaskStep::CONFIRMED])->firstOrFail();
+        $next = (clone $steps)->where('detail_step.status', '<>', OperationalTaskStep::CONFIRMED)
+            ->where(fn (Builder $step) => $step->where('detail_step.required', true)->orWhere('detail_step.status', OperationalTask::IN_PROGRESS))
+            ->orderBy('detail_step.position')->value('detail_step.id');
+        $rows = $steps->select('guided_picking_lines.*')
+            ->addSelect(['detail_step.position as step_position', 'detail_step.status as step_status',
+                'detail_step.required as step_required', 'detail_step.kind as step_kind'])
+            ->with(['reservation' => fn (BelongsTo $reservations) => $reservations
+                ->where('client_id', $task->client_id)->where('merchandise_request_id', $run->merchandise_request_id)
+                ->whereHas('batch', fn (Builder $stock) => $stock->where('client_id', $task->client_id)
+                    ->whereHas('location', fn (Builder $location) => $location->where('warehouse_id', $task->warehouse_id)->where('active', true)))])
+            ->orderBy('detail_step.position')->orderBy('guided_picking_lines.id')->simplePaginate($limit, page: $page);
+
+        return [
+            'id' => (string) $run->id, 'taskId' => (string) $task->id, 'orderReference' => $run->order->referenceCode(),
+            'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
+            'status' => $task->status, 'version' => $task->version, 'nextStepId' => $next === null ? null : (string) $next,
+            'progress' => [
+                'totalSteps' => (int) $totals->total_steps, 'confirmedSteps' => (int) $totals->confirmed_steps,
+                'plannedUnits' => (int) $totals->planned_units, 'pickedUnits' => (int) $totals->picked_units,
+            ],
+            'steps' => $rows->getCollection()->map($this->step(...))->all(),
+            'page' => $page, 'nextPage' => $rows->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    private function step(GuidedPickingLine $line): array
+    {
+        $plan = $line->plan;
+        $reservation = $line->reservation;
+        $active = $reservation !== null && (int) $reservation->stock_pallet_id === (int) $line->stock_pallet_id
+            && (int) $reservation->merchandise_request_line_id === (int) $line->merchandise_request_line_id
+            && $reservation->remaining_units > 0;
+        $state = match (true) {
+            $line->stock_reservation_id === null => 'not_planned',
+            $active => 'active',
+            default => 'unavailable',
+        };
+
+        return [
+            'id' => (string) $line->operational_task_step_id, 'lineId' => (string) $line->id,
+            'position' => (int) $line->step_position, 'status' => $line->step_status, 'kind' => $line->step_kind,
+            'required' => (bool) $line->step_required,
+            'sku' => $plan['sku'] ?? null, 'description' => $plan['description'] ?? null,
+            'location' => isset($plan['location']) ? ['code' => $plan['location'], 'label' => $plan['location_label'] ?? $plan['location']] : null,
+            'lot' => isset($plan['lot']) && $plan['lot'] !== LotNormalizer::NO_LOT ? $plan['lot'] : null,
+            'mode' => $plan['mode'], 'unitsPerPick' => (int) $plan['size'],
+            'plannedUnits' => $line->planned_units, 'pickedUnits' => $line->picked_units,
+            'reservation' => [
+                'status' => $state, 'id' => $active ? (string) $reservation->id : null,
+                'remainingUnits' => $active ? $reservation->remaining_units : null,
+            ],
+            'logisticUnit' => $plan['logistic_unit'] ?? null,
+            'requiresSerials' => ! empty($plan['serials']), 'canConfirmByLabel' => $line->canConfirmByLabel(),
+        ];
+    }
+
+    private function requireEligibleClient(int $clientId): void
+    {
+        $client = Client::query()->whereKey($clientId)->where('active', true)->whereNotNull('stock_reservations_enabled_at')->first();
+        abort_unless($client !== null && ! $client->allowsUnitStockDeficit(), 404);
     }
 
     private function visible(User $actor): Builder

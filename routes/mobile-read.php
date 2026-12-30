@@ -31,6 +31,8 @@ Route::post('/notifications/{notification}/read', [InboundAlertInboxController::
     ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.read');
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
 Route::get('/tasks/picking', PickingPlanningController::class)->name('tasks.picking');
+Route::get('/tasks/picking/{run}', [PickingPlanningController::class, 'show'])
+    ->where('run', '[1-9][0-9]{0,17}')->name('tasks.picking.show');
 Route::get('/inventory/blind-counts', [BlindInventoryReaderController::class, 'index'])->name('inventory.blind-counts.index');
 Route::get('/inventory/blind-counts/reading-operations/{key}', [BlindInventoryCaptureController::class, 'operation'])
     ->where('key', '[0-9a-f-]{36}')->name('inventory.blind-counts.capture.operation');

@@ -14,6 +14,7 @@ return [
     'putaway_confirm' => $grouped && env('WMS_MOBILE_LAB_PUTAWAY_CONFIRM', false) === true,
     'blind_capture' => $grouped && env('WMS_MOBILE_LAB_BLIND_CAPTURE', false) === true,
     'picking_planning' => $grouped,
+    'picking_detail' => $grouped,
     'revision' => 1,
     'minimum_revision' => 1,
 ];
