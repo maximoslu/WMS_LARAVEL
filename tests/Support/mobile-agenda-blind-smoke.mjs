@@ -80,6 +80,25 @@ try {
     assert.equal(json(await call('GET', endpoint + '/' + otherId, other), 200).reference, otherReference)
     assert.equal(json(await call('GET', endpoint, owner), 403).code, 'forbidden')
     console.log('Packing HTTPS: bulto y unidades pendientes comprobados; ámbitos cruzados ocultos.')
+
+    const creation = json(identities[0], 200).capabilities.find(entry => entry.key === 'packing.parcel.create')
+    const contextPath = endpoint + '/' + id + '/parcel-context'
+    if (process.env.MAXIMO_LAB_PACKING_PARCEL_E2E === '1') {
+      const { MAXIMO_LAB_PACKING_CLIENT_ID: clientId, MAXIMO_LAB_PACKING_WAREHOUSE_ID: warehouseId,
+        MAXIMO_LAB_PACKING_PARCEL_SKU: sku } = process.env
+      assert.ok(creation?.scopes.some(scope => scope.clientId === clientId && scope.warehouseId === warehouseId))
+      const context = json(await call('GET', contextPath, first), 200)
+      assert.deepEqual([context.jobId, context.clientId, context.warehouseId, context.orderReference], [id, clientId, warehouseId, reference])
+      assert.equal(context.lines.length, 1)
+      assert.equal(context.lines[0].sku, sku)
+      assert.equal(context.lines[0].remainingUnits, Number(remaining))
+      assert.equal(json(await call('GET', contextPath, other), 404).code, 'not_found')
+      assert.equal(json(await call('GET', contextPath, owner), 403).code, 'forbidden')
+      console.log('Alta de bulto HTTPS: contexto y alcance comprobados antes del consumidor.')
+    } else {
+      assert.equal(creation, undefined)
+      assert.equal(json(await call('GET', contextPath, first), 404).code, 'not_found')
+    }
   }
 
   if (process.env.MAXIMO_LAB_PICKING_ID) {

@@ -14,6 +14,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\TestCase;
@@ -103,6 +104,49 @@ final class MobilePackingLabFixtureTest extends TestCase
         $this->assertSame(2, $closed['packingScopesRetired']);
         $this->assertSame(0, $closed['packingOrdersCancelled']);
         $this->assertDatabaseHas('packing_parcels', ['packing_job_id' => $manifest['packingId'], 'weight_g' => 51]);
+    }
+
+    public function test_fixture_audits_the_single_mobile_parcel_and_keeps_written_evidence_on_close(): void
+    {
+        $manifest = $this->fixture->seed();
+        $path = '/api/mobile/v1/tasks/packing/'.$manifest['packingId'];
+        $otherPath = '/api/mobile/v1/tasks/packing/'.$manifest['packingOtherId'];
+        $this->authenticate($this->operator);
+        $key = (string) Str::uuid();
+        config(['mobile.variant' => 'grouped', 'mobile.packing_read' => true, 'mobile.packing_parcel' => true]);
+        $context = $this->getJson($path.'/parcel-context')->assertOk()->assertJsonCount(1, 'lines')
+            ->assertJsonPath('lines.0.sku', $manifest['packingSku'])->assertJsonPath('lines.0.remainingUnits', 5);
+        $this->getJson($otherPath.'/parcel-context')->assertNotFound();
+        $parcel = $this->postJson($path.'/parcels', [
+            'lineId' => $context->json('lines.0.id'), 'quantityUnits' => $manifest['packingParcelUnits'],
+            'packaging' => 'box', 'weightGrams' => 1200, 'lengthMm' => 300, 'widthMm' => 200, 'heightMm' => 150,
+        ], ['Idempotency-Key' => $key])->assertOk()->json();
+
+        $this->authenticate($this->other);
+        $this->getJson($path.'/parcel-operations/'.$key)->assertNotFound();
+        $this->authenticate($this->operator);
+        $this->getJson($path.'/parcel-operations/'.$key)->assertOk()->assertExactJson($parcel);
+        $this->getJson($path)->assertOk()->assertJsonPath('parcels', 2)->assertJsonPath('remainingUnits', 3);
+
+        $this->assertSame([
+            'packingJobs' => 2, 'packingParcels' => 2, 'packingRemainingUnits' => 3, 'packingWrites' => 1,
+            'packingParcelReceipts' => 1, 'packingInventoryMovements' => 0, 'packingLabelCode' => $parcel['labelCode'],
+        ], $this->fixture->auditParcel($manifest['packingAuditSha256']));
+
+        DB::table('packing_parcels')->where('packing_job_id', $manifest['packingId'])->where('id', '!=', $parcel['parcelId'])
+            ->update(['weight_g' => 51]);
+        try {
+            $this->fixture->auditParcel($manifest['packingAuditSha256']);
+            $this->fail('La auditoría debía detectar la alteración del bulto original.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('fuera del único bulto Mobile esperado', $exception->getMessage());
+        }
+
+        $closed = $this->fixture->close($manifest['packingAuditSha256']);
+        $this->assertSame(2, $closed['packingScopesRetired']);
+        $this->assertSame(0, $closed['packingOrdersCancelled']);
+        $this->assertDatabaseHas('packing_parcels', ['id' => $parcel['parcelId'], 'code' => $parcel['labelCode']]);
+        $this->getJson($path.'/parcel-operations/'.$key)->assertForbidden();
     }
 
     private function actor(string $name, string $role, ?Client $client = null): User

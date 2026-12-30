@@ -35,6 +35,7 @@ try {
     $execution = config('mobile.picking_confirm') === true ? new MobilePickingLabFixture($cohort, execute: true) : null;
     $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
+    $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
     if (($picking !== null || $execution !== null) && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
@@ -68,7 +69,8 @@ try {
         }
     } elseif ($action === 'audit') {
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
-            + ($picking?->audit() ?? []) + ($packing?->audit($packingSnapshot) ?? [])
+            + ($picking?->audit() ?? [])
+            + (($browserPackingParcel ? $packing?->auditParcel($packingSnapshot) : $packing?->audit($packingSnapshot)) ?? [])
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])

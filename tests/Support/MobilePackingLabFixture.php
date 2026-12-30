@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Enums\MerchandiseManagementMode;
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\Item;
 use App\Models\MerchandiseRequest;
@@ -12,6 +13,7 @@ use App\Models\OperationalTaskScope;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
+use App\Services\Mobile\MobilePackingParcels;
 use App\Services\Stock\PackingStation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,8 @@ final class MobilePackingLabFixture
     private const UNITS = 8;
 
     private const BOXED = 3;
+
+    private const MOBILE_BOXED = 2;
 
     private const INSTRUCTIONS = 'Embalaje sintético de laboratorio.';
 
@@ -89,6 +93,7 @@ final class MobilePackingLabFixture
                 'packingWarehouseId' => (string) $rows['A']['warehouse']->id, 'packingOtherWarehouseId' => (string) $rows['B']['warehouse']->id,
                 'packingParcels' => 1, 'packingRemainingUnits' => self::UNITS - self::BOXED,
                 'packingOrderId' => 'pedido-'.$rows['A']['order']->id,
+                'packingSku' => $item->sku, 'packingParcelUnits' => self::MOBILE_BOXED,
                 'packingAuditSha256' => $this->snapshot($client),
             ];
         }, 3);
@@ -102,6 +107,44 @@ final class MobilePackingLabFixture
         }
 
         return ['packingJobs' => 2, 'packingParcels' => 1, 'packingRemainingUnits' => self::UNITS - self::BOXED, 'packingWrites' => 0];
+    }
+
+    public function auditParcel(string $expected): array
+    {
+        $client = $this->client();
+        $operator = $this->actor('almacen');
+        $warehouse = $this->warehouses($client)->where('code', $this->prefix.'-A')->sole();
+        $order = $this->orders($client)->where('notes', $this->prefix.'-A')->sole();
+        $line = $order->lines()->sole();
+        $job = DB::table('packing_jobs')->where('merchandise_request_id', $order->id)
+            ->where('client_id', $client->id)->where('warehouse_id', $warehouse->id)->sole();
+        $event = AuditLog::query()->where('auditable_type', $order->getMorphClass())->where('auditable_id', $order->id)
+            ->where('client_id', $client->id)->where('user_id', $operator->id)->where('source', 'mobile')
+            ->where('event', MobilePackingParcels::EVENT)->sole();
+        $parcel = DB::table('packing_parcels')->where('packing_job_id', $job->id)
+            ->where('user_id', $operator->id)->where('operation_key', $event->correlation_id)->sole();
+
+        $station = app(PackingStation::class);
+        $remaining = self::UNITS - self::BOXED - self::MOBILE_BOXED;
+        if ($job->state !== 'pending' || $parcel->voided_at !== null || $parcel->evidence !== null || $parcel->evidence_mime !== null
+            || $parcel->packaging !== 'box' || (int) $parcel->weight_g !== 1200 || (int) $parcel->length_mm !== 300
+            || (int) $parcel->width_mm !== 200 || (int) $parcel->height_mm !== 150
+            || ! preg_match('/\APKG-[0-9A-F]{32}\z/', $parcel->code)
+            || $station->decode($parcel->contents) !== [$line->id => self::MOBILE_BOXED]
+            || (int) ($event->metadata['packing_job_id'] ?? 0) !== (int) $job->id
+            || (int) ($event->metadata['packing_parcel_id'] ?? 0) !== (int) $parcel->id
+            || (int) ($event->new_values['line_id'] ?? 0) !== $line->id
+            || (int) ($event->new_values['units'] ?? 0) !== self::MOBILE_BOXED
+            || count($station->parcels($job->id)) !== 2 || $station->remaining($job) !== [$line->id => $remaining]
+            || preg_match('/\A[0-9a-f]{64}\z/', $expected) !== 1
+            || ! hash_equals($expected, $this->snapshot($client, (int) $parcel->id, $event->id))) {
+            throw new RuntimeException('Cambió la cohorte de packing fuera del único bulto Mobile esperado.');
+        }
+
+        return [
+            'packingJobs' => 2, 'packingParcels' => 2, 'packingRemainingUnits' => $remaining, 'packingWrites' => 1,
+            'packingParcelReceipts' => 1, 'packingInventoryMovements' => 0, 'packingLabelCode' => $parcel->code,
+        ];
     }
 
     public function close(string $expected): array
@@ -143,7 +186,7 @@ final class MobilePackingLabFixture
         return ['packingScopesRetired' => $scopes, 'packingProfilesDisabled' => 2, 'packingOrdersCancelled' => $cancelled];
     }
 
-    private function snapshot(Client $client): string
+    private function snapshot(Client $client, ?int $mobileParcelId = null, ?int $mobileAuditId = null): string
     {
         $warehouses = $this->warehouses($client)->orderBy('id')->get()->toArray();
         $orders = $this->orders($client)->orderBy('id')->get()->toArray();
@@ -159,12 +202,16 @@ final class MobilePackingLabFixture
             'lines' => DB::table('merchandise_request_lines')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
             'profiles' => DB::table('packing_profiles')->whereIn('warehouse_id', $warehouseIds)->orderBy('warehouse_id')->orderBy('client_id')->get(),
             'scopes' => DB::table('operational_task_scopes')->whereIn('warehouse_id', $warehouseIds)->orderBy('id')->get(),
-            'parcels' => DB::table('packing_parcels')->whereIn('packing_job_id', $jobs->pluck('id'))->orderBy('id')->get(),
+            'parcels' => DB::table('packing_parcels')->whereIn('packing_job_id', $jobs->pluck('id'))
+                ->when($mobileParcelId !== null, fn ($query) => $query->where('id', '!=', $mobileParcelId))->orderBy('id')->get(),
             'dispatches' => DB::table('goods_dispatches')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
             'reservations' => DB::table('stock_reservations')->whereIn('merchandise_request_id', $orderIds)->orderBy('id')->get(),
-            'movements' => DB::table('inventory_movements')->whereIn('stock_pallet_id', $stock->pluck('id'))->orderBy('id')->get(),
-            'audit' => DB::table('audit_logs')->where('auditable_type', MerchandiseRequest::class)
-                ->whereIn('auditable_id', $orderIds)->orderBy('id')->get(),
+            'movements' => DB::table('inventory_movements')->whereIn('stock_pallet_id', $stock->pluck('id'))
+                ->orWhereIn('item_id', $items->pluck('id'))->orWhereIn('warehouse_id', $warehouseIds)
+                ->orWhereIn('from_warehouse_id', $warehouseIds)->orWhereIn('to_warehouse_id', $warehouseIds)->orderBy('id')->get(),
+            'audit' => DB::table('audit_logs')->where('auditable_type', (new MerchandiseRequest)->getMorphClass())
+                ->whereIn('auditable_id', $orderIds)->when($mobileAuditId !== null, fn ($query) => $query->where('id', '!=', $mobileAuditId))
+                ->orderBy('id')->get(),
         ], JSON_THROW_ON_ERROR));
     }
 
