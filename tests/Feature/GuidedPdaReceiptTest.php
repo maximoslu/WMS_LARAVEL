@@ -212,6 +212,7 @@ class GuidedPdaReceiptTest extends TestCase
         $foreign = Location::factory()->for($foreignWarehouse)->create(['code' => 'DESTINO-AJENO']);
         LocationCodeAlias::remember($destination, 'N23-CALLE-1');
         LocationCodeAlias::remember($foreign, 'N38-CALLE-1');
+        Location::factory()->for($foreignWarehouse)->create(['code' => 'N23-CALLE-1']);
         $fact = static fn ($value) => ['status' => 'accredited', 'value' => $value];
         $facts = [
             'use' => $fact('available'),

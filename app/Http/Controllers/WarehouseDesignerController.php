@@ -76,7 +76,6 @@ final class WarehouseDesignerController extends Controller
         $data = $request->validate([
             'version' => 'required|integer|min:0', 'confirmed' => 'accepted',
             'catalog_confirmed' => 'sometimes|accepted',
-            'confirm_stock' => 'sometimes|accepted',
             'confirm_capacity' => 'sometimes|accepted',
             'confirm_prefix' => 'sometimes|accepted',
             'document' => 'sometimes|required|array',
@@ -90,10 +89,62 @@ final class WarehouseDesignerController extends Controller
             $data['token'],
             isset($data['catalog_confirmed']),
             $data['document'] ?? null,
-            isset($data['confirm_stock']),
             isset($data['confirm_capacity']),
             isset($data['confirm_prefix']),
         ));
+    }
+
+    public function retirePreview(Request $request, int $warehouse): JsonResponse
+    {
+        return $this->retirement($request, $warehouse, false);
+    }
+
+    public function retire(Request $request, int $warehouse): JsonResponse
+    {
+        return $this->retirement($request, $warehouse, true);
+    }
+
+    private function retirement(Request $request, int $warehouse, bool $apply): JsonResponse
+    {
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate([
+            'version' => 'required|integer|min:0',
+            'object_ids' => 'required|array|list|max:2500',
+            'object_ids.*' => ['required', 'string', 'distinct:strict', 'max:48', 'regex:/\A[A-Za-z0-9_-]+\z/D'],
+            'location_ids' => 'required|array|list|max:2500',
+            'location_ids.*' => 'required|integer|distinct|min:1',
+            'warehouse_id' => 'prohibited', 'document' => 'prohibited', 'location_id' => 'prohibited',
+            'confirmed' => $apply ? 'required|accepted' : 'prohibited',
+            'token' => $apply ? 'required|string|max:1024' : 'prohibited',
+        ]);
+
+        return response()->json($this->designer->retire($actor, $site, (int) $data['version'],
+            $data['object_ids'], $data['location_ids'], $data['token'] ?? null))->header('Cache-Control', 'no-store');
+    }
+
+    public function prefixPreview(Request $request, int $warehouse): JsonResponse
+    {
+        return $this->prefix($request, $warehouse, false);
+    }
+
+    public function prefixApply(Request $request, int $warehouse): JsonResponse
+    {
+        return $this->prefix($request, $warehouse, true);
+    }
+
+    private function prefix(Request $request, int $warehouse, bool $apply): JsonResponse
+    {
+        [$actor, $site] = $this->site($request, $warehouse);
+        $data = $request->validate([
+            'version' => 'required|integer|min:0',
+            'prefix' => 'required|string|max:48',
+            'warehouse_id' => 'prohibited', 'document' => 'prohibited', 'location_ids' => 'prohibited', 'location_id' => 'prohibited',
+            'confirmed' => $apply ? 'required|accepted' : 'prohibited',
+            'token' => $apply ? 'required|string|max:1024' : 'prohibited',
+        ]);
+
+        return response()->json($this->designer->changePrefix($actor, $site, (int) $data['version'],
+            $data['prefix'], $data['token'] ?? null))->header('Cache-Control', 'no-store');
     }
 
     public function resetPreview(Request $request, int $warehouse): JsonResponse

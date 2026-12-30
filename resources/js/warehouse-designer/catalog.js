@@ -31,6 +31,18 @@ export function matchLocationPairs(text, locations, slots, current) {
     return Array.from(links, ([key, location_id]) => ({ key, location_id }));
 }
 
+export function removePlanObjects(document, objects, retiredLocations = []) {
+    const removed = new Set(objects);
+    const retired = new Set(retiredLocations);
+    const retiredKeys = new Set(document.links.filter(({ location_id }) => retired.has(location_id)).map(({ key }) => key));
+    const keep = (key) => !removed.has(key.split(':')[0]) && !retiredKeys.has(key);
+    document.objects = document.objects.filter(({ id }) => !removed.has(id));
+    document.links = document.links.filter(({ key }) => keep(key));
+    if (document.overrides) document.overrides = document.overrides.filter(({ key }) => keep(key));
+    if (document.excluded_slots) document.excluded_slots = document.excluded_slots.filter(keep);
+    return document;
+}
+
 export function putOverride(document, key, values) {
     const items = (document.overrides || []).filter((entry) => entry.key !== key);
     if (values.code || values.name) items.push({ key, code: values.code || null, name: values.name || null });

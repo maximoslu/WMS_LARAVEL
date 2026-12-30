@@ -144,6 +144,11 @@ final class WarehouseLocationReset
         abort_unless($current['latest'] === $version, 409, 'Abre el borrador vigente y repite la revisión.');
         abort_if($mode === self::FROM_PLAN && $version === 0, 409, 'Guarda el plano como borrador antes de reiniciar desde él.');
         $document = $current['document'];
+        $published = WarehousePlanRevision::currentPublished($site->id);
+        $this->designer->assertLinkOwnership($site, [
+            ...array_column($document['links'], 'location_id'),
+            ...array_filter(array_column($published?->geometry['features'] ?? [], 'location_id')),
+        ]);
         $document['pattern'] = DesignerCodes::STANDARD;
         $document['links'] = [];
 

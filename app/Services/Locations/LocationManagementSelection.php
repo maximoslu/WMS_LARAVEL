@@ -81,19 +81,17 @@ final class LocationManagementSelection
         abort_unless($actor->canManageWarehouseStructures(), 403);
 
         return DB::transaction(function () use ($actor, $action, $filters, $selection, $token, $confirmStock): array {
-            $query = $this->query($filters)
-                ->when($selection['all'], fn (Builder $locations) => $locations->whereIntegerNotInRaw('id', $selection['excluded']))
-                ->when(! $selection['all'], fn (Builder $locations) => $locations->whereIntegerInRaw('id', $selection['ids']));
-            // Follow the designer's lock order. A filtered selection may expand in any active nave after preview.
-            $sites = Warehouse::query()->where('active', true)
-                ->when($filters['warehouse_id'], fn (Builder $warehouses, int $id) => $warehouses->whereKey($id))
-                ->when(! $selection['all'], fn (Builder $warehouses) => $warehouses->whereIn('id', Location::query()
-                    ->whereIntegerInRaw('id', $selection['ids'])->select('warehouse_id')))
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $locations = $query->whereIn('warehouse_id', $sites->keys())->orderBy('id')->lockForUpdate()->get();
+            $site = $this->lockSelectionWarehouse($filters['warehouse_id'], $selection);
+            $query = $this->query(array_replace($filters, ['warehouse_id' => $site->id]));
+            $selectionIds = $selection['all'] ? $selection['excluded'] : $selection['ids'];
+            $this->designer->assertLinkOwnership($site, $selectionIds);
+            $matching = (clone $query)->whereIntegerInRaw('id', $selectionIds)->orderBy('id')->lockForUpdate()->get();
+            abort_unless($matching->count() === count($selectionIds), $token === null ? 422 : 409,
+                'La selección cambió o contiene ubicaciones fuera del catálogo filtrado de esta nave.');
+            $locations = $selection['all']
+                ? $query->whereIntegerNotInRaw('id', $selectionIds)->orderBy('id')->lockForUpdate()->get()
+                : $matching;
             abort_if($locations->isEmpty(), $token === null ? 422 : 409, 'La selección ya no contiene ubicaciones físicas.');
-
-            $groups = $locations->groupBy('warehouse_id');
             $impact = $this->retirement->impact($locations);
             $active = $action === 'activate';
             $changing = $locations->filter(fn (Location $location): bool => $location->active !== $active);
@@ -102,15 +100,13 @@ final class LocationManagementSelection
                     ->orderBy('location_id')->lockForUpdate()->pluck('location_id');
                 $impact['blockers'] = $guarded->isEmpty() ? [] : ['Ubicaciones protegidas por un piloto' => $guarded->count()];
             }
-            $versions = $groups->keys()->mapWithKeys(fn (int $id) => [
-                $id => array_map(
-                    fn (string $scenario) => WarehousePlanRevision::query()->where('warehouse_id', $id)->where('scenario', $scenario)
-                        ->latest('version')->lockForUpdate()->first(['version'])?->version,
-                    ['', WarehouseDesigner::DRAFT],
-                ),
-            ])->all();
+            $versions = array_map(
+                fn (string $scenario) => WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', $scenario)
+                    ->latest('version')->lockForUpdate()->first(['version'])?->version,
+                ['', WarehouseDesigner::DRAFT],
+            );
             $digest = hash('sha256', json_encode([
-                $actor->id, $action, $locations->map->getAttributes()->all(), $impact['fingerprint'], $impact['blockers'], $versions,
+                $actor->id, $site->id, $action, $locations->map->getAttributes()->all(), $impact['fingerprint'], $impact['blockers'], $versions,
             ], JSON_THROW_ON_ERROR));
 
             if ($token === null) {
@@ -129,18 +125,35 @@ final class LocationManagementSelection
 
             if ($action === 'retire') {
                 $this->retirement->retire($actor, $locations, $confirmStock);
-                foreach ($groups as $siteId => $entries) {
-                    $this->designer->removeCatalogLocations($actor, $sites[$siteId], $entries->modelKeys());
-                }
+                $this->designer->removeCatalogLocations($actor, $site, $locations->modelKeys());
 
                 return ['message' => sprintf('Se retiraron %d ubicaciones y se trasladaron %d partidas a SIN UBICAR.', $impact['locations'], $impact['batches'])];
             }
 
             abort_if($impact['blockers'] !== [], 422, 'Desmarca las ubicaciones protegidas por el piloto y repite la revisión.');
-            $changed = Location::query()->whereIntegerInRaw('id', $changing->modelKeys())->where('active', ! $active)
+            $changed = $site->locations()->whereIntegerInRaw('id', $changing->modelKeys())->where('active', ! $active)
                 ->update(['active' => $active]);
 
             return ['message' => sprintf('Ubicaciones %s: %d.', $active ? 'activadas' : 'desactivadas', $changed)];
         }, 3);
+    }
+
+    private function lockSelectionWarehouse(int $warehouseId, array $selection): Warehouse
+    {
+        if ($selection['all']) {
+            abort_unless($warehouseId > 0 && $selection['ids'] === [], 422,
+                'Selecciona una nave antes de actuar sobre todas las ubicaciones del filtro.');
+        } else {
+            abort_if($selection['ids'] === [] || $selection['excluded'] !== [], 422,
+                'Selecciona ubicaciones físicas de una sola nave.');
+            if ($warehouseId === 0) {
+                $warehouses = Location::query()->whereIntegerInRaw('id', $selection['ids'])
+                    ->select('warehouse_id')->distinct()->limit(2)->pluck('warehouse_id');
+                abort_unless($warehouses->count() === 1, 422, 'Selecciona ubicaciones de una sola nave.');
+                $warehouseId = (int) $warehouses->first();
+            }
+        }
+
+        return Warehouse::query()->where('active', true)->lockForUpdate()->findOrFail($warehouseId);
     }
 }

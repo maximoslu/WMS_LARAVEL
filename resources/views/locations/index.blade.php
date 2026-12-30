@@ -144,9 +144,12 @@
                         <input type="checkbox" data-select-page id="location-select-page"
                             aria-label="Seleccionar todas las ubicaciones físicas de esta página" @disabled($locations->isEmpty())>
                         <label for="location-select-page">Esta página</label>
-                        <button type="button" class="button-secondary compact-button" data-select-filter @disabled($locations->isEmpty())>Seleccionar todo el filtro</button>
+                        <button type="button" class="button-secondary compact-button" data-select-filter @disabled(!$selectedWarehouse || $locations->isEmpty())>Seleccionar todo el filtro</button>
                         <button type="button" class="button-secondary compact-button" data-clear-selection hidden>Deseleccionar</button>
                         <span data-selection-count aria-live="polite">0 seleccionadas</span>
+                        @unless ($selectedWarehouse)
+                            <small>Selecciona una nave para actuar sobre todo el filtro.</small>
+                        @endunless
                     </div>
                     <div class="location-mass-actions" aria-label="Acciones masivas">
                         <button type="button" class="button-secondary compact-button" data-bulk-action="activate" disabled>Activar</button>

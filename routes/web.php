@@ -576,6 +576,10 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/{warehouse}/borrador', [WarehouseDesignerController::class, 'save'])->whereNumber('warehouse')->name('save');
             Route::post('/{warehouse}/vista-previa', [WarehouseDesignerController::class, 'preview'])->whereNumber('warehouse')->name('preview');
             Route::post('/{warehouse}/publicar', [WarehouseDesignerController::class, 'publish'])->whereNumber('warehouse')->name('publish');
+            Route::post('/{warehouse}/retirada/vista-previa', [WarehouseDesignerController::class, 'retirePreview'])->whereNumber('warehouse')->name('retire-preview');
+            Route::post('/{warehouse}/retirada', [WarehouseDesignerController::class, 'retire'])->whereNumber('warehouse')->name('retire');
+            Route::post('/{warehouse}/prefijo/vista-previa', [WarehouseDesignerController::class, 'prefixPreview'])->whereNumber('warehouse')->name('prefix-preview');
+            Route::post('/{warehouse}/prefijo', [WarehouseDesignerController::class, 'prefixApply'])->whereNumber('warehouse')->name('prefix-apply');
             Route::post('/{warehouse}/reiniciar/vista-previa', [WarehouseDesignerController::class, 'resetPreview'])
                 ->whereNumber('warehouse')->name('reset-preview');
             Route::post('/{warehouse}/reiniciar', [WarehouseDesignerController::class, 'reset'])

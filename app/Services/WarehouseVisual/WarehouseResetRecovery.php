@@ -44,7 +44,15 @@ final class WarehouseResetRecovery
                 $this->require(array_sum($this->locations->referenceCounts($id)) === 0, 'Hay referencias operativas a las ubicaciones nuevas.');
             }
 
+            $previous = WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', '')
+                ->where('version', $before['published_version'])->first();
             $originalIds = array_column($before['locations'], 'id');
+            $linkedIds = [
+                ...array_column($before['draft']['links'] ?? [], 'location_id'),
+                ...array_filter(array_column($previous?->geometry['features'] ?? [], 'location_id')),
+            ];
+            $this->require(! Location::query()->whereIntegerInRaw('id', $linkedIds)->where('warehouse_id', '!=', $site->id)->exists(),
+                'El plano del respaldo contiene vínculos a otra nave.');
             $oldLocations = Location::query()->where('warehouse_id', $site->id)->whereIn('id', $originalIds)
                 ->orderBy('id')->lockForUpdate()->get(['id', 'code', 'active', 'catalog_version'])->keyBy('id');
             foreach ($before['locations'] as $location) {
@@ -82,9 +90,6 @@ final class WarehouseResetRecovery
             if (! $apply) {
                 return $plan;
             }
-
-            $previous = WarehousePlanRevision::query()->where('warehouse_id', $site->id)->where('scenario', '')
-                ->where('version', $before['published_version'])->first();
 
             DB::table('locations')->where('warehouse_id', $site->id)->whereIn('id', $catalog)
                 ->update(['active' => false, 'catalog_version' => DB::raw('id')]);
