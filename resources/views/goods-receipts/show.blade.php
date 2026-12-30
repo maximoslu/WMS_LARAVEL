@@ -20,6 +20,7 @@
             && $receipt->status !== \App\Models\GoodsReceipt::STATUS_CANCELLED;
         $hasDocument = filled($receipt->document_path);
         $canTriggerAi = $hasDocument && $aiEnabled && $isEditable && ! $receipt->isConfirmed();
+        $canCreateSuppliers = auth()->user()?->canAccessRole(\App\Models\Role::ALMACEN) ?? false;
         $canGenerateLabels = auth()->user()?->canAccessRole(\App\Models\Role::ALMACEN) ?? false;
         $aiStatus = $receipt->ai_status ?: \App\Models\GoodsReceipt::AI_STATUS_PENDING;
         $aiStatusTone = match (true) {
@@ -291,7 +292,7 @@
         </div>
     </section>
 
-    @if ($hasAiProposal)
+    @if ($hasAiProposal || $aiStatus === \App\Models\GoodsReceipt::AI_STATUS_FAILED)
         @include('goods-receipts._ai-proposal-panel')
     @endif
 

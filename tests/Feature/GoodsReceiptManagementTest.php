@@ -748,23 +748,15 @@ class GoodsReceiptManagementTest extends TestCase
             'supplier_id' => $supplier->id,
         ]);
 
-        $content = $this->actingAs($user)
-            ->get(route('goods-receipts.show', $receipt))
+        $response = $this->actingAs($user)
+            ->get(route('goods-receipts.edit', [$receipt, 'step' => 2]))
             ->assertOk()
-            ->assertSee('value="'.$location10->id.'"', false)
-            ->getContent();
+            ->assertSee('value="'.$location10->id.'"', false);
 
-        $this->assertDoesNotMatchRegularExpression('/<option[^>]+value="'.$duplicateLocation->id.'"[^>]*>\s*NAVE 38 - Calle 10\s*<\/option>/s', $content);
-        $this->assertDoesNotMatchRegularExpression('/<option[^>]+value="'.$foreignLocation->id.'"[^>]*>\s*NAVE 38 - Calle 10\s*<\/option>/s', $content);
-
-        $position1 = strpos($content, 'NAVE 38 - Calle 1');
-        $position2 = strpos($content, 'NAVE 38 - Calle 2');
-        $position10 = strpos($content, 'NAVE 38 - Calle 10');
-
-        $this->assertNotFalse($position1);
-        $this->assertNotFalse($position2);
-        $this->assertNotFalse($position10);
-        $this->assertTrue($position1 < $position2 && $position2 < $position10);
+        $ids = $response->viewData('locations')->pluck('id')->all();
+        $this->assertSame([$location1->id, $location2->id, $location10->id], $ids);
+        $this->assertNotContains($duplicateLocation->id, $ids);
+        $this->assertNotContains($foreignLocation->id, $ids);
     }
 
     public function test_goods_receipt_rejects_location_from_another_client(): void

@@ -20,7 +20,7 @@
 @endphp
 
 @if ($receipt->ai_status === \App\Models\GoodsReceipt::AI_STATUS_FAILED)
-    <p class="form-error" role="status">{{ $receipt->ai_error ?: 'La interpretación no se pudo completar. Puedes reintentar o continuar manualmente.' }}</p>
+    <p class="form-error" role="status"><strong>Error IA.</strong> Revisa el albarán y vuelve a intentarlo.</p>
 @elseif ($ready && $proposal !== [])
     <section class="goods-receipt-ai-card" aria-labelledby="receipt-ai-summary-title">
         <h3 id="receipt-ai-summary-title">{{ $fromDetail ? 'Propuesta IA del albaran' : 'Propuesta del albarán' }}</h3>
@@ -112,7 +112,7 @@
             <div class="action-buttons">
                 <a class="button-primary compact-button" href="{{ route('goods-receipts.edit', [$receipt, 'step' => 2]) }}">Aplicar lineas en el editor</a>
                 @if ($supplierNames !== [] && empty($proposal['matched_supplier_id']) && ($canCreateSuppliers ?? false))
-                    <a class="button-secondary compact-button" href="{{ route('suppliers.create') }}">Crear proveedor</a>
+                    <a class="button-secondary compact-button" href="{{ route('goods-receipts.edit', [$receipt, 'step' => 1]) }}">Crear proveedor</a>
                 @endif
             </div>
         @elseif (! $fromDetail && ($headerSuggestion !== [] || $proposalLines !== []))
