@@ -25,6 +25,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
+use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\TestCase;
 
 final class MobileDispatchLoadingTest extends TestCase
@@ -156,6 +158,41 @@ final class MobileDispatchLoadingTest extends TestCase
         OperationalTaskScope::query()->where('user_id', $this->actor->id)->update(['enabled' => false]);
         $this->getJson($path)->assertForbidden();
         $this->postJson($path.'/lookup', ['code' => $code])->assertForbidden();
+    }
+
+    public function test_the_window_fixture_audits_pending_and_verified_codes_and_retires_access(): void
+    {
+        $this->client->update(['code' => 'MOB-AURORA']);
+        $this->actor->update(['email' => 'almacen@mobile-lab.test']);
+        $this->admin->update(['email' => 'administracion@mobile-lab.test']);
+        $this->operator(Role::ALMACEN, $this->site)->update(['email' => 'almacen2@mobile-lab.test']);
+        $fixture = new MobileDispatchLoadingLabFixture('RL30DEC32F8');
+        $manifest = $fixture->seed();
+        $this->authenticate($this->actor);
+        $path = self::PATH.'/'.$manifest['dispatchLoadingId'];
+        $this->getJson($path.'?limit=1')->assertOk()->assertJsonPath('manifest.units', 2)->assertJsonPath('manifest.verifiedUnits', 1)
+            ->assertJsonPath('manifest.status', 'loading')->assertJsonPath('nextPage', 2);
+        $this->getJson($path.'?limit=1&page=2')->assertOk()->assertJsonPath('shipments.0.reference', $manifest['dispatchLoadingReference']);
+        $this->postJson($path.'/lookup', ['code' => $manifest['dispatchLoadingPendingCode']])->assertOk()->assertJsonPath('kind', 'bulto')
+            ->assertJsonPath('quantityUnits', 5)->assertJsonPath('verified', false);
+        $this->postJson($path.'/lookup', ['code' => $manifest['dispatchLoadingVerifiedCode']])->assertOk()->assertJsonPath('kind', 'matricula')
+            ->assertJsonPath('quantityUnits', 10)->assertJsonPath('verified', true);
+        $this->postJson($path.'/lookup', ['code' => $manifest['dispatchLoadingOtherCode']])->assertNotFound();
+        $this->assertSame([
+            'dispatchLoadingManifests' => 2, 'dispatchLoadingUnits' => 3, 'dispatchLoadingPreviouslyVerified' => 1,
+            'dispatchLoadingPendingParcels' => 1, 'dispatchLoadingPdaWrites' => 0, 'dispatchLoadingStockWrites' => 0, 'dispatchLoadingDepartures' => 0,
+        ], $fixture->audit($manifest['dispatchLoadingAuditSha256']));
+
+        DB::table('dispatch_manifest_units')->where('code', $manifest['dispatchLoadingPendingCode'])->update(['verified_at' => now()]);
+        try {
+            $fixture->audit($manifest['dispatchLoadingAuditSha256']);
+            $this->fail('La auditoría debía detectar la alteración de una lectura.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('Cambió la cohorte sintética de carga', $exception->getMessage());
+        }
+        $this->assertSame(['dispatchLoadingScopesRetired' => 4, 'dispatchLoadingDevicesRevoked' => 1], $fixture->close());
+        $this->assertSame(['dispatchLoadingScopesRetired' => 0, 'dispatchLoadingDevicesRevoked' => 0], $fixture->close());
+        $this->getJson($path)->assertNotFound();
     }
 
     private function pair(array $more = []): string

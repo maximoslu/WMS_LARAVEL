@@ -59,6 +59,44 @@ try {
   assert.equal(json(await call('GET', counts + '/' + fixture.BLIND_COUNT_OTHER_ID, other), 200).count.pendingLines, 1)
   console.log('Agenda e inventario ciego HTTPS: ámbito titular, delegado y asignaciones cruzadas comprobados.')
 
+  if (process.env.MAXIMO_LAB_DISPATCH_LOADING_E2E === '1') {
+    const {
+      MAXIMO_LAB_DISPATCH_LOADING_ID: id, MAXIMO_LAB_DISPATCH_LOADING_OTHER_ID: otherId,
+      MAXIMO_LAB_DISPATCH_LOADING_CLIENT_ID: clientId, MAXIMO_LAB_DISPATCH_LOADING_WAREHOUSE_ID: warehouseId,
+      MAXIMO_LAB_DISPATCH_LOADING_OTHER_WAREHOUSE_ID: otherWarehouseId,
+      MAXIMO_LAB_DISPATCH_LOADING_VEHICLE: vehicle, MAXIMO_LAB_DISPATCH_LOADING_OTHER_VEHICLE: otherVehicle,
+      MAXIMO_LAB_DISPATCH_LOADING_REFERENCE: reference, MAXIMO_LAB_DISPATCH_LOADING_PENDING_CODE: pendingCode,
+      MAXIMO_LAB_DISPATCH_LOADING_VERIFIED_CODE: verifiedCode, MAXIMO_LAB_DISPATCH_LOADING_OTHER_CODE: otherCode,
+    } = process.env
+    for (const entry of [id, otherId, clientId, warehouseId, otherWarehouseId]) assert.match(entry, /^[1-9][0-9]{0,17}$/)
+    for (const code of [pendingCode, verifiedCode, otherCode]) assert.match(code, /^[A-Z0-9-]{1,120}$/)
+    assert.ok(reference && vehicle && otherVehicle && id !== otherId && warehouseId !== otherWarehouseId)
+    const capability = json(identities[0], 200).capabilities.find(entry => entry.key === 'dispatch-loading.read')
+    assert.ok(capability?.scopes.some(scope => scope.clientId === clientId && scope.warehouseId === warehouseId))
+    assert.ok(!capability.scopes.some(scope => scope.clientId === clientId && scope.warehouseId === otherWarehouseId))
+    const endpoint = '/tasks/dispatch-loading'
+    const list = (site) => endpoint + '?' + new URLSearchParams({ clientId, warehouseId: site })
+    const own = json(await call('GET', list(warehouseId), first), 200)
+    assert.equal(own.items.length, 1)
+    assert.deepEqual([own.items[0].id, own.items[0].vehiclePlate, own.items[0].status], [id, vehicle, 'loading'])
+    assert.deepEqual([own.items[0].units, own.items[0].verifiedUnits], [2, 1])
+    assert.equal(json(await call('GET', list(otherWarehouseId), first), 404).code, 'not_found')
+    assert.equal(json(await call('GET', list(warehouseId), owner), 403).code, 'forbidden')
+    assert.equal(json(await call('GET', list(otherWarehouseId), other), 200).items[0].vehiclePlate, otherVehicle)
+    const manifest = endpoint + '/' + id
+    const view = json(await call('GET', manifest + '?limit=1&page=2', first), 200)
+    assert.equal(view.shipments[0].reference, reference)
+    assert.equal(view.nextPage, null)
+    assert.equal(json(await call('GET', endpoint + '/' + otherId, first), 404).code, 'not_found')
+    const lookup = (code) => call('POST', manifest + '/lookup', { ...first, body: { code } })
+    const pending = json(await lookup(pendingCode), 200)
+    assert.deepEqual([pending.code, pending.kind, pending.quantityUnits, pending.verified], [pendingCode, 'bulto', 5, false])
+    const verified = json(await lookup(verifiedCode), 200)
+    assert.deepEqual([verified.code, verified.kind, verified.quantityUnits, verified.verified], [verifiedCode, 'matricula', 10, true])
+    assert.equal(json(await lookup(otherCode), 404).code, 'not_found')
+    console.log('Carga HTTPS: alcance, dos salidas y cotejo de lectura existente comprobados.')
+  }
+
   if (process.env.MAXIMO_LAB_PACKING_ID) {
     const { MAXIMO_LAB_PACKING_ID: id, MAXIMO_LAB_PACKING_OTHER_ID: otherId,
       MAXIMO_LAB_PACKING_REFERENCE: reference, MAXIMO_LAB_PACKING_OTHER_REFERENCE: otherReference,

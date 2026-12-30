@@ -34,6 +34,8 @@ param(
 
     [switch]$ShipmentDetail,
 
+    [switch]$DispatchLoadingRead,
+
     [switch]$DraftEdit,
 
     [switch]$DraftEditConsumer,
@@ -125,6 +127,8 @@ if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing 
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
+if ($DispatchLoadingRead -and !$AgendaBlind) { throw 'El ensayo de carga de vehículos requiere la ventana AgendaBlind.' }
+if ($DispatchLoadingRead) { Write-Output 'Opt-in adicional: lectura y cotejo de carga de vehículos.' }
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
 if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titular.' }
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
@@ -181,6 +185,7 @@ try {
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
+    $script:mobileGroupedDispatchLoading = $DispatchLoadingRead.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
@@ -203,6 +208,8 @@ try {
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_DISPATCH_LOADING_READ = if ($script:mobileGroupedDispatchLoading) { 'true' } else { 'false' }
+            if ($script:mobileGroupedDispatchLoading) { $environment.DECA_DISPATCH_ENABLED = 'false' }
             if ($script:mobileGroupedPutaway) {
                 $environment.WMS_MOBILE_LAB_PUTAWAY_CONFIRM = 'true'
             }
@@ -272,6 +279,10 @@ try {
                     if ($fixture.packingJobUpdatedAt -cnotmatch '\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z') { throw 'Falta la fecha inicial del trabajo de packing.' }
                     $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_UPDATED_AT = $fixture.packingJobUpdatedAt
                 }
+            }
+            if ($DispatchLoadingRead) {
+                if ($fixture.dispatchLoadingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de carga de vehículos.' }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT = $fixture.dispatchLoadingAuditSha256
             }
         }
         if ($ShipmentDetail) {
@@ -366,6 +377,20 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_E2E = '1'
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_JOB_ID = $fixture.packingId
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_REFERENCE = $fixture.packingReference
+            }
+            if ($DispatchLoadingRead) {
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_E2E = '1'
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_ID = $fixture.dispatchLoadingId
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_OTHER_ID = $fixture.dispatchLoadingOtherId
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_CLIENT_ID = $fixture.dispatchLoadingClientId
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_WAREHOUSE_ID = $fixture.dispatchLoadingWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_OTHER_WAREHOUSE_ID = $fixture.dispatchLoadingOtherWarehouseId
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_VEHICLE = $fixture.dispatchLoadingVehicle
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_OTHER_VEHICLE = $fixture.dispatchLoadingOtherVehicle
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_REFERENCE = $fixture.dispatchLoadingReference
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_PENDING_CODE = $fixture.dispatchLoadingPendingCode
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_VERIFIED_CODE = $fixture.dispatchLoadingVerifiedCode
+                $scenarioEnvironment.MAXIMO_LAB_DISPATCH_LOADING_OTHER_CODE = $fixture.dispatchLoadingOtherCode
             }
             if ($fixture.portalDraftReference) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_DRAFT_REFERENCE = $fixture.portalDraftReference

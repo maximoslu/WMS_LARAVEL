@@ -6,6 +6,7 @@ use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
+use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePutawayWindowFixture;
@@ -31,6 +32,7 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
     $picking = getenv('WMS_MOBILE_GROUP_PICKING') === 'true' ? new MobilePickingLabFixture($cohort) : null;
     $execution = config('mobile.picking_confirm') === true ? new MobilePickingLabFixture($cohort, execute: true) : null;
     $packingConfirm = config('mobile.packing_confirm') === true;
@@ -55,6 +57,7 @@ try {
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
+            fn (): array => $dispatchLoading?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
         ];
         $result = [];
@@ -78,10 +81,11 @@ try {
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
             + ($picking?->audit() ?? []) + $auditPacking()
+            + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? []));
     } else {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
-            + ($packing?->seed() ?? []) + ($putaway?->seed() ?? [])
+            + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
