@@ -13,18 +13,23 @@ abstract class TestCase extends BaseTestCase
 {
     protected function setUpTraits()
     {
-        if (getenv('WMS_QA_MOBILE_ADDITIVE') === '1') {
+        if ($this->usesMemoryDatabase() || getenv('WMS_QA_MOBILE_ADDITIVE') === '1') {
             $this->prepareAdditiveDatabase();
         }
 
         return parent::setUpTraits();
     }
 
+    private function usesMemoryDatabase(): bool
+    {
+        return $this->app->environment('testing')
+            && config('database.default') === 'sqlite'
+            && config('database.connections.sqlite.database') === ':memory:';
+    }
+
     private function prepareAdditiveDatabase(): void
     {
-        if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
-            || config('database.connections.sqlite.database') !== ':memory:'
-            || filled(config('database.connections.sqlite.url'))) {
+        if (! $this->usesMemoryDatabase() || filled(config('database.connections.sqlite.url'))) {
             throw new RuntimeException('La regresión aditiva solo admite SQLite en memoria con APP_ENV=testing.');
         }
 
@@ -39,7 +44,10 @@ abstract class TestCase extends BaseTestCase
         }
 
         $kernel = $this->app->make(Kernel::class);
-        $status = $kernel->call('migrate', ['--force' => true]);
+        $seedOptions = array_intersect_key($this->migrateFreshUsing(), array_flip(['--seed', '--seeder']));
+        $status = $kernel->call('migrate', ['--force' => true] + $seedOptions);
+        $kernel->setArtisan(null);
+
         if ($status !== 0) {
             throw new RuntimeException('No se pudo migrar la base de pruebas en memoria.');
         }

@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Mockery;
 use Symfony\Component\HttpFoundation\Request;
 use Tests\TestCase;
 
 final class MobileLabBoundaryTest extends TestCase
 {
-    private function enableMobileLab(): void
+    private function enableMobileLab(bool $hasMarker = true): void
     {
         $this->app->detectEnvironment(fn () => 'local');
         config([
@@ -22,6 +25,13 @@ final class MobileLabBoundaryTest extends TestCase
                 'username' => 'wms_mobile_lab',
             ],
         ]);
+
+        $marker = Mockery::mock(Builder::class);
+        $marker->shouldReceive('where')->with('id', 1)->andReturnSelf();
+        $marker->shouldReceive('where')->with('lab_id', 'wms-mobile-lab')->andReturnSelf();
+        $marker->shouldReceive('whereRaw')->with('server_uuid = @@server_uuid')->andReturnSelf();
+        $marker->shouldReceive('exists')->andReturn($hasMarker);
+        DB::shouldReceive('table')->with('mobile_lab_boundary')->andReturn($marker);
     }
 
     protected function tearDown(): void
@@ -73,6 +83,19 @@ final class MobileLabBoundaryTest extends TestCase
         ])->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('X-Correlation-Id');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control', ''));
+    }
+
+    public function test_discovery_and_other_routes_require_current_sql_marker(): void
+    {
+        $this->enableMobileLab(hasMarker: false);
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on'])
+            ->withHeader('X-Mobile-Revision', '1');
+
+        $this->getJson('/api/mobile/v1/environment')->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->postJson('/api/mobile/v1/auth/sessions', [])->assertNotFound();
+        $this->getJson('/api/mobile/v1/stock')->assertNotFound();
+        $this->getJson('/api/mobile/v1/receipts/pending')->assertNotFound();
+        $this->postJson('/api/mobile/v1/tasks/1/assignment', [])->assertNotFound();
     }
 
     public function test_revision_and_json_contract_are_checked_before_credentials(): void

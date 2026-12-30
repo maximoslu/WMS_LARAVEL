@@ -3,25 +3,18 @@
 use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        if (app()->environment('testing')
-            && getenv('WMS_QA_MOBILE_ADDITIVE') === '1'
+        $inMemoryTest = app()->environment('testing')
             && config('database.default') === 'sqlite'
             && config('database.connections.sqlite.database') === ':memory:'
-            && blank(config('database.connections.sqlite.url'))) {
-            // El paquete móvil no modifica el esquema efímero de regresión general.
-            return;
-        }
+            && blank(config('database.connections.sqlite.url'));
 
-        if (! MobileLabBoundary::allowsDatabase()
-            || ! DB::table('mobile_lab_boundary')->where('id', 1)->where('lab_id', 'wms-mobile-lab')
-                ->whereRaw('server_uuid = @@server_uuid')->exists()) {
+        if (! $inMemoryTest && ! MobileLabBoundary::hasMarkedSchema()) {
             throw new RuntimeException('Los recibos móviles solo se migran en el MySQL de laboratorio identificado.');
         }
 

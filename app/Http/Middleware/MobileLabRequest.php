@@ -13,7 +13,7 @@ final class MobileLabRequest
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! MobileLabBoundary::allowsRequest($request)) {
+        if (! MobileLabBoundary::allowsRequest($request) || ! MobileLabBoundary::hasMarkedSchema()) {
             throw new MobileProblem(404, 'not_found');
         }
 

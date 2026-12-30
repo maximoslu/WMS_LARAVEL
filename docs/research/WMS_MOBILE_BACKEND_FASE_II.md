@@ -33,3 +33,9 @@ OpenAPI 1.3.0-lab.1. Dos ensayos Laravel/MySQL/HTTPS completados con los dos pro
 La confirmación invoca GoodsReceiptConfirmationService y registra el recibo de operación en la misma transacción. En el laboratorio se verificaron repetición, carrera entre operadores y recuperación tras descartar la respuesta. Los ensayos conciliaron una aplicación de existencias por entrada.
 
 Se usa la columna de código de solicitud cuando el esquema la incorpora y la referencia calculada por el modelo cuando el código es virtual. La búsqueda por referencia externa de pedido usa el ámbito vigente de cada cliente.
+
+## 30/12/2026 11:32:57 +01:00 Madrid · Fase III · revisión P0
+
+Codex Backend revisa #3 desde el commit público 52d2112a, base 3b90ebea. Rama codex/mobile-fase3/backend-p0 en el worktree de revisión. Alcance: pruebas aditivas SQLite, verificación del marcador SQL en middleware, migración de recibos y control de regresión. El laboratorio persistente y la especificación OpenAPI requieren coordinación de integración. La suite base se ejecuta en el worktree de publicación separado con SQLite en memoria.
+
+DEC-001. Preservar el WMS operativo y los procesos de otros recintos. DEC-002. Registrar pruebas y diff antes de integrar. Primera acción exacta. Aplicar la verificación común del marcador SQL y normalizar las migraciones de SQLite en memoria durante las pruebas.

@@ -10,7 +10,6 @@ use App\Services\GoodsReceipts\InboundNotices;
 use App\Services\Mobile\MobileSessionService;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\Mobile\MobileApiResponse;
-use App\Support\Mobile\MobileLabBoundary;
 use App\Support\Mobile\MobileProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -80,7 +79,6 @@ final class ReceiptConfirmationController
         abort_unless($input instanceof stdClass && (array) $input === [], 422);
 
         $result = DB::transaction(function () use ($request, $subject, $key): array {
-            $this->assertMarkedSchema();
             $actor = $this->staff($request, lock: true);
             [$receipt, $warehouseId] = $this->target($actor, $subject, lock: true);
             $fingerprint = hash('sha256', json_encode([self::OPERATION, $subject], JSON_THROW_ON_ERROR));
@@ -214,12 +212,5 @@ final class ReceiptConfirmationController
             'recordedAt' => CarbonImmutable::parse($value->completed_at)->utc()->format('Y-m-d\TH:i:s\Z'),
             'correlationId' => $value->correlation_id,
         ];
-    }
-
-    private function assertMarkedSchema(): void
-    {
-        abort_unless(MobileLabBoundary::allowsDatabase()
-            && DB::table('mobile_lab_boundary')->where('id', 1)->where('lab_id', 'wms-mobile-lab')
-                ->whereRaw('server_uuid = @@server_uuid')->exists(), 404);
     }
 }
