@@ -92,9 +92,15 @@
                 <dd>{{ $receipt->supplier?->name ?: 'Sin proveedor' }}</dd>
             </div>
             <div class="order-meta-item">
-                <dt>Fecha</dt>
+                <dt>Recepción</dt>
                 <dd>{{ optional($receipt->received_at)->format('d/m/Y') ?: 'Pendiente' }}</dd>
             </div>
+            @if ($receipt->document_date)
+                <div class="order-meta-item">
+                    <dt>Fecha del albarán</dt>
+                    <dd>{{ $receipt->document_date->format('d/m/Y') }}</dd>
+                </div>
+            @endif
             <div class="order-meta-item">
                 <dt>Documento</dt>
                 <dd>{{ $receipt->document_original_name ?: 'Sin documento' }}</dd>
@@ -452,7 +458,7 @@
                                 <td>{{ $line->units_per_pallet ? number_format($line->units_per_pallet, 0, ',', '.') : '-' }}</td>
                                 <td>{{ number_format($line->pallet_count, 0, ',', '.') }}</td>
                                 <td>{{ collect($line->peakUnits())->map(fn (int $peak): string => number_format($peak, 0, ',', '.'))->implode(' + ') ?: '-' }}</td>
-                                <td>{{ $line->location?->code ?: 'Sin ubicacion' }}</td>
+                                <td>{{ $line->location?->code ?: ($line->unlocatedWarehouse ? 'SIN UBICAR · '.$line->unlocatedWarehouse->name : 'Sin ubicación') }}</td>
                                 @if ($canGenerateLabels)
                                     <td>
                                         <a href="{{ route('labels.goods-receipt-line', [$receipt, $line]) }}" target="_blank" rel="noopener noreferrer" class="button-secondary compact-button btn-table">Sacar etiqueta</a>

@@ -41,6 +41,7 @@ class GoodsReceipt extends Model
         'external_document_number',
         'status',
         'received_at',
+        'document_date',
         'notes',
         'has_incident',
         'incident_notes',
@@ -71,6 +72,7 @@ class GoodsReceipt extends Model
     {
         return [
             'received_at' => 'date',
+            'document_date' => 'date',
             'document_processed_at' => 'datetime',
             'confirmed_at' => 'datetime',
             'stock_applied_at' => 'datetime',

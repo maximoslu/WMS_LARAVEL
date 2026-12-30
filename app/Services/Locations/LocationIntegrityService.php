@@ -161,6 +161,32 @@ class LocationIntegrityService
         return $this->compatibleLocationOptionsForClient((int) $stockPallet->client_id);
     }
 
+    /** @return Collection<int, Warehouse> */
+    public function compatibleWarehouseOptionsForClient(int $clientId): Collection
+    {
+        $warehouses = Warehouse::query()->where('active', true)
+            ->where(fn (Builder $query) => $query->where('client_id', $clientId)->orWhereNull('client_id'))
+            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'code', 'client_id', 'active']);
+        $usage = $this->clientIdsUsingWarehouses($warehouses->whereNull('client_id')->pluck('id'));
+
+        return $warehouses->filter(fn (Warehouse $warehouse) => $this->warehouseMatchesClient($warehouse, $clientId, $usage))->values();
+    }
+
+    public function warehouseMatchesClient(Warehouse $warehouse, int $clientId, ?array $usage = null): bool
+    {
+        if ($clientId <= 0 || ! $warehouse->active) {
+            return false;
+        }
+
+        if ($warehouse->client_id !== null) {
+            return (int) $warehouse->client_id === $clientId;
+        }
+
+        $clientIds = $usage === null ? $this->clientIdsUsingWarehouse((int) $warehouse->id) : ($usage[(int) $warehouse->id] ?? []);
+
+        return $clientIds === [] || in_array($clientId, $clientIds, true);
+    }
+
     public function isLocationCompatibleWithClient(int|Location $location, int $clientId): bool
     {
         $location = $location instanceof Location
@@ -436,20 +462,11 @@ class LocationIntegrityService
     {
         $location->loadMissing('warehouse');
 
-        if ($clientId <= 0 || ! $location->active || ! $location->warehouse?->active) {
+        if (! $location->active || ! $location->warehouse?->active) {
             return false;
         }
 
-        $warehouseClientId = $location->warehouse?->client_id;
-
-        if ($warehouseClientId !== null) {
-            return (int) $warehouseClientId === $clientId;
-        }
-
-        $clientIds = $warehouseClientIds[(int) $location->warehouse_id]
-            ?? $this->clientIdsUsingWarehouse((int) $location->warehouse_id);
-
-        return $clientIds === [] || in_array($clientId, $clientIds, true);
+        return $this->warehouseMatchesClient($location->warehouse, $clientId, $warehouseClientIds);
     }
 
     /** @return Collection<int, Location> */
