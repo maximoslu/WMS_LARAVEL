@@ -38,7 +38,9 @@ param(
 
     [switch]$PickingExecuteConsumer,
 
-    [switch]$DraftSubmit
+    [switch]$DraftSubmit,
+
+    [switch]$DraftSubmitConsumer
 )
 
 Set-StrictMode -Version Latest
@@ -77,6 +79,9 @@ if ($PutawayConfirmConsumer -and (!$PutawayConfirm -or !$ConsumerScript)) {
 }
 if ($DraftEdit -and !$AgendaBlind) { throw 'La edición de borrador requiere la ventana AgendaBlind.' }
 if ($DraftSubmit -and !$AgendaBlind) { throw 'El envío de borrador requiere la ventana AgendaBlind.' }
+if ($DraftSubmitConsumer -and (!$DraftSubmit -or !$ConsumerScript)) {
+    throw 'La auditoría del consumidor de envío requiere DraftSubmit y ConsumerScript.'
+}
 if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de edición requiere DraftEdit y ConsumerScript.'
 }
@@ -387,6 +392,7 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_OTHER_ID = $draftSubmitFixture.draftSubmitOtherId
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_OTHER_REFERENCE = $draftSubmitFixture.draftSubmitOtherReference
             $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_SKU = $draftSubmitFixture.draftSubmitSku
+            if ($DraftSubmitConsumer) { $scenarioEnvironment.MAXIMO_LAB_DRAFT_SUBMIT_E2E = '1' }
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-draft-submit-smoke.mjs')
             ) $scenarioEnvironment)
