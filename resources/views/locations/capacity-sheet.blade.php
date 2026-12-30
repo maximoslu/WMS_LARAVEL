@@ -41,7 +41,7 @@
         @if ($location->warehouse->client_id !== null)
             <p>Cliente asociado a la nave en catálogo · ID {{ $location->warehouse->client_id }}</p>
         @endif
-        <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong> · Activación operativa inactiva</p>
+        <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong></p>
         <p>Registrar la medida en la unidad indicada y anotar fuente, fecha y responsable. Si se desconoce, dejar el valor en blanco. Si el criterio no aplica, justificarlo con evidencia.</p>
 
         <table>

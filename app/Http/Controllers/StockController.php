@@ -106,7 +106,7 @@ class StockController extends Controller
                         ->where(fn (Builder $stockScope) => $stockScope
                             ->whereHas('locations.stockPallets', fn (Builder $stock) => $stock->where('client_id', $clientId))
                             ->orWhereHas('unlocatedStockPallets', fn (Builder $stock) => $stock->where('client_id', $clientId))))))
-                ->orderBy('name')->get(['id', 'name', 'code']),
+                ->orderByDesc('active')->orderBy('name')->orderBy('id')->get(['id', 'name', 'code', 'active']),
             'isClient' => $isClient,
             'availabilityFilters' => StockOverviewBuilder::CLIENT_AVAILABILITY_FILTERS,
             'canFilterClients' => $canFilterClients,

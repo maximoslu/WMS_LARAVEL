@@ -57,18 +57,34 @@ final class LocationCode
     public static function applyNaturalOrder(Builder $query, string $column = 'code'): Builder
     {
         $wrapped = DB::getQueryGrammar()->wrap($column);
-        $driver = DB::connection()->getDriverName();
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
+        $digits = fn (string $sql): string => $sqlite
+            ? "({$sql} GLOB '[0-9]*' AND {$sql} NOT GLOB '*[^0-9]*')"
+            : "({$sql} REGEXP '^[0-9]+$')";
+        $concat = fn (string ...$parts): string => $sqlite ? '('.implode(' || ', $parts).')' : 'CONCAT('.implode(', ', $parts).')';
+        $pad = fn (string $sql): string => 'SUBSTR('.$concat("'000000'", $sql).', -6)';
+        $integer = $sqlite ? 'INTEGER' : 'UNSIGNED';
 
-        if ($driver === 'sqlite') {
-            return $query
-                ->orderByRaw("CASE WHEN {$wrapped} GLOB '[0-9]*' AND {$wrapped} NOT GLOB '*[^0-9]*' THEN 0 ELSE 1 END")
-                ->orderByRaw("CASE WHEN {$wrapped} GLOB '[0-9]*' AND {$wrapped} NOT GLOB '*[^0-9]*' THEN CAST({$wrapped} AS INTEGER) ELSE NULL END")
-                ->orderBy($column);
-        }
+        // Keep the historical numeric catalogues first and sort compact codes by their numeric element.
+        $dash = "INSTR({$wrapped}, '-')";
+        $warehouse = "SUBSTR({$wrapped}, 1, {$dash})";
+        $warehouseNumber = "SUBSTR({$wrapped}, 2, {$dash} - 2)";
+        $suffix = "SUBSTR({$wrapped}, {$dash} + 1)";
+        $street = "SUBSTR({$suffix}, 7)";
+        $zone = "SUBSTR({$suffix}, 6)";
+        $rackDash = "INSTR({$suffix}, '-')";
+        $rack = "SUBSTR({$suffix}, 2, {$rackDash} - 2)";
+        $rackPosition = "SUBSTR({$suffix}, {$rackDash})";
+        $compact = "CASE
+            WHEN {$suffix} LIKE 'CALLE-%' AND {$digits($street)} THEN {$concat($warehouse, "'CALLE-'", $pad($street))}
+            WHEN {$suffix} LIKE 'ZONA-%' AND {$digits($zone)} THEN {$concat($warehouse, "'ZONA-'", $pad($zone))}
+            WHEN {$suffix} LIKE 'E%' AND {$digits($rack)} THEN {$concat($warehouse, "'E'", $pad($rack), $rackPosition)}
+            ELSE {$wrapped} END";
 
         return $query
-            ->orderByRaw("CASE WHEN {$wrapped} REGEXP '^[0-9]+$' THEN 0 ELSE 1 END")
-            ->orderByRaw("CASE WHEN {$wrapped} REGEXP '^[0-9]+$' THEN CAST({$wrapped} AS UNSIGNED) ELSE NULL END")
+            ->orderByRaw("CASE WHEN {$digits($wrapped)} THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN {$digits($wrapped)} THEN CAST({$wrapped} AS {$integer}) ELSE NULL END")
+            ->orderByRaw("CASE WHEN {$wrapped} LIKE 'N%' AND {$digits($warehouseNumber)} THEN {$compact} ELSE {$wrapped} END")
             ->orderBy($column);
     }
 }

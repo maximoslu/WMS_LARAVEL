@@ -96,6 +96,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
             select.add(new Option([line.sku, line.description, line.lot, line.location].filter(Boolean).join(' · '), line.id));
             drafts.set(line.id, {
                 articleCode: '', quantity: String(line.quantity), lot: line.lot ?? '', locationCode: '',
+                physicalPalletCount: String(line.physical_pallet_count ?? ''),
                 expiry: line.shelf_life?.expiry === 'unknown' ? '' : line.shelf_life?.expiry ?? '',
                 bestBefore: line.shelf_life?.best_before === 'unknown' ? '' : line.shelf_life?.best_before ?? '',
                 serials: line.serials.join('\n'), condition: line.pending_retention != null ? 'damaged' : '',
@@ -123,7 +124,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
                 drafts.get(line.id).locationCode = fields.locationCode.value = '';
             }
         }
-        if (key === 'quantity' || key === 'condition') clearSuggestions(line);
+        if (key === 'quantity' || key === 'condition' || key === 'physicalPalletCount') clearSuggestions(line);
         resetReview();
     });
 
@@ -143,7 +144,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         suggestButton.disabled = true;
         suggestionStatus.textContent = 'Consultando destinos…';
         try {
-            const result = await recommendDestinations(line.id, quantity);
+            const result = await recommendDestinations(line.id, quantity, drafts.get(line.id).physicalPalletCount);
             if (requested !== recommendationRequest || !canEdit()) return;
             for (const candidate of result.recommendations) {
                 const eligible = candidate.status === 'eligible';
@@ -220,6 +221,10 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
         for (const line of receipt.lines) {
             const draft = drafts.get(line.id);
             const {data, errors} = validateReceiptDraft(draft, line);
+            const counted = draft.physicalPalletCount.trim();
+            if (counted && (!/^\d+$/.test(counted) || Number(counted) < 1 || Number(counted) > 2147483647)) {
+                errors.physicalPalletCount = 'Indica un número entero de palés mayor que cero.';
+            }
             if (draft.condition === 'damaged' && line.pending_retention == null) {
                 errors.condition = 'Registra la evidencia de la línea dañada antes de confirmar.';
             } else if (!draft.condition) {
@@ -238,6 +243,7 @@ export function attachGuidedReceipt(root, send, saveDamage, canEdit, resetReadin
                 id: line.id, article: data.articleCode, quantity: data.quantity, lot: data.lot || null,
                 expiry: data.expiry || null, best_before: data.bestBefore || null,
                 serials: data.serials, condition: draft.condition,
+                ...(draft.condition === 'intact' ? {physical_pallet_count: counted ? Number(counted) : null} : {}),
                 ...(draft.locationCode.trim() ? {location_code: draft.locationCode.trim()} : {}),
             });
         }

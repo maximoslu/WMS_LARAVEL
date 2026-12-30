@@ -8,9 +8,11 @@ use App\Http\Requests\PurgeLocationsRequest;
 use App\Http\Requests\StoreLocationRequest;
 use App\Http\Requests\UpdateLocationRequest;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
 use App\Services\Locations\Eligibility\LocationAccreditation;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Services\Locations\LocationCatalogService;
 use App\Services\Locations\LocationManagementSelection;
 use App\Support\Locations\LocationCode;
@@ -31,24 +33,43 @@ class LocationController extends Controller
         private readonly LocationManagementSelection $selection,
     ) {}
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, PalletCapacity $pallets): View|RedirectResponse
     {
         $filters = $this->selection->filters($request->query());
         $physical = $this->selection->query($filters)
             ->with(['warehouse'])
-            ->withExists(['stockPallets as occupied' => fn (Builder $stock) => $stock->withPhysicalStock()])
             ->orderBy('warehouse_id');
         $locations = LocationCode::applyNaturalOrder($physical)->paginate(20)->withQueryString();
         if ($locations->currentPage() > $locations->lastPage()) {
             return to_route('locations.index', [...$filters, 'page' => $locations->lastPage()]);
         }
 
-        $warehouses = $this->warehouseOptions();
-        $virtual = $this->virtualWarehouses($filters, $warehouses);
+        $pending = $this->warehousesWithPendingStock($filters['warehouse_id']);
+        $pendingIds = $pending->where('unlocated_count', '>', 0)->pluck('id')->flip();
+        $warehouses = $this->warehouseOptions()->filter(fn (Warehouse $warehouse) => $warehouse->active
+            || $warehouse->id === $filters['warehouse_id'] || $pendingIds->has($warehouse->id));
+        $virtual = $this->virtualWarehouses($filters, $pending);
+        $scope = $this->selection->query($this->selection->filters(['warehouse_id' => $filters['warehouse_id'], 'status' => 'all']))
+            ->get(['id', 'active'])->keyBy('id');
+        $visibleIds = $locations->getCollection()->modelKeys();
+        $capacity = $pallets->read($scope->keys()->merge($visibleIds)->unique()->values()->all());
+        $inScope = $capacity->only($scope->keys());
+        $restrictions = LocationCapacitySetting::query()->whereIntegerInRaw('location_id', $scope->keys()->all())
+            ->where('facts->use->status', 'accredited')->whereIn('facts->use->value', ['blocked', 'quarantine'])
+            ->pluck('location_id')->flip();
+        $summary = [
+            'physical' => $scope->count(),
+            'occupied' => $inScope->where('has_stock', true)->count(),
+            'available' => $inScope->filter(fn (array $row, int $id) => $scope[$id]->active
+                && ! $restrictions->has($id) && $row['available'] > 0)->count(),
+            'full' => $inScope->filter(fn (array $row) => $row['max'] !== null && $row['occupied'] !== null
+                && $row['occupied'] >= $row['max'])->count(),
+            'unlocated' => $pending->sum('unlocated_count'),
+        ];
         $linked = $locations->getCollection()->groupBy('warehouse_id')
-            ->map(fn (Collection $entries, int $id) => array_flip(array_map('intval', array_filter(
-                array_column(WarehousePlanRevision::currentPublished($id)?->geometry['features'] ?? [], 'location_id')
-            ))));
+            ->map(fn (Collection $entries, int $id) => collect(WarehousePlanRevision::currentPublished($id)?->geometry['features'] ?? [])
+                ->filter(fn (array $feature) => isset($feature['location_id']))
+                ->keyBy('location_id')->all());
 
         $dimensions = [];
         foreach (['aisle', 'rack', 'zone'] as $field) {
@@ -62,6 +83,8 @@ class LocationController extends Controller
             'locations' => $locations,
             'warehouses' => $warehouses,
             'virtualWarehouses' => $virtual,
+            'capacity' => $capacity,
+            'summary' => $summary,
             'dimensions' => $dimensions,
             'linked' => $linked,
             'filters' => $filters,
@@ -103,22 +126,27 @@ class LocationController extends Controller
         ))->header('Cache-Control', 'private, no-store');
     }
 
+    private function warehousesWithPendingStock(int $warehouseId): Collection
+    {
+        return Warehouse::query()
+            ->when($warehouseId, fn (Builder $sites, int $id) => $sites->whereKey($id))
+            ->withCount(['unlocatedStockPallets as unlocated_count' => fn (Builder $stock) => $stock->withPhysicalStock()])
+            ->orderBy('name')->orderBy('code')->orderBy('id')->get()
+            ->filter(fn (Warehouse $warehouse) => $warehouseId > 0 || $warehouse->active || $warehouse->unlocated_count > 0);
+    }
+
     private function virtualWarehouses(array $filters, Collection $warehouses): Collection
     {
         if ($filters['status'] === 'inactive' || array_filter([$filters['aisle'], $filters['rack'], $filters['zone']], fn (string $value) => $value !== '')
-            || ($filters['search'] !== '' && ! str_contains('SIN UBICAR', mb_strtoupper($filters['search'])))) {
+            || ($filters['search'] !== '' && ! str_contains('SIN UBICAR · MERCANCÍA PENDIENTE DE UBICAR', mb_strtoupper($filters['search'])))) {
             return collect();
         }
 
-        return Warehouse::query()->whereKey($warehouses->pluck('id'))
-            ->when($filters['warehouse_id'], fn (Builder $sites, int $id) => $sites->whereKey($id))
-            ->withCount(['unlocatedStockPallets as unlocated_count' => fn (Builder $stock) => $stock->withPhysicalStock()])
-            ->orderBy('name')->get()
-            ->filter(fn (Warehouse $warehouse) => match ($filters['occupancy']) {
-                'occupied' => $warehouse->unlocated_count > 0,
-                'empty' => $warehouse->unlocated_count === 0,
-                default => true,
-            });
+        return $warehouses->filter(fn (Warehouse $warehouse) => match ($filters['occupancy']) {
+            'occupied' => $warehouse->unlocated_count > 0,
+            'empty' => $warehouse->unlocated_count === 0,
+            default => true,
+        });
     }
 
     public function create(Request $request): View

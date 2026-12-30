@@ -32,19 +32,20 @@ final class OperationalCapacity
         private readonly OperationalOccupation $occupation,
         private readonly LocationAccreditation $accreditation,
         private readonly LocationIntegrityService $integrity,
+        private readonly PalletCapacity $palletCapacity,
     ) {}
 
     /** Caller authorizes access to full warehouse occupancy before invoking. */
     public function snapshot(Warehouse $warehouse): array
     {
         return DB::transaction(function () use ($warehouse): array {
-            [$locations, $settings, $occupied, $holds] = $this->facts($warehouse, includeInactive: true);
-            $rows = $locations->mapWithKeys(function (Location $location) use ($warehouse, $settings, $occupied, $holds): array {
+            [$locations, $settings, $occupied, $holds, $pallets] = $this->facts($warehouse, includeInactive: true);
+            $rows = $locations->mapWithKeys(function (Location $location) use ($warehouse, $settings, $occupied, $holds, $pallets): array {
                 $setting = $settings->get($location->id);
                 $facts = $setting?->facts ?? [];
                 $amounts = $occupied->get($location->id, $this->occupation->empty());
                 $blocked = $this->block($warehouse, $location, $facts, $holds->has($location->id));
-                $metrics = $this->metrics($facts, $amounts, $blocked !== null);
+                $metrics = $this->metrics($facts, $amounts, $blocked !== null, pallets: $pallets->get($location->id));
                 $percent = $this->percent($metrics);
                 [$status, $label, $reason] = match (true) {
                     $blocked !== null => ['blocked', match ($blocked['reason']) {
@@ -100,20 +101,33 @@ final class OperationalCapacity
         }
 
         return DB::transaction(function () use ($warehouse, $item, $load, $origin, $candidateIds): array {
-            [$locations, $settings, $occupied, $holds] = $this->facts($warehouse, $candidateIds, $origin?->id);
+            [$locations, $settings, $occupied, $holds, $pallets] = $this->facts($warehouse, $candidateIds, $origin?->id);
             $protected = DB::table('pilot_active_locations')->whereIntegerInRaw('location_id', $locations->modelKeys())->pluck('location_id')->flip();
 
-            return $locations->map(function (Location $location) use ($warehouse, $item, $load, $origin, $settings, $occupied, $holds, $protected): array {
+            return $locations->map(function (Location $location) use ($warehouse, $item, $load, $origin, $settings, $occupied, $holds, $protected, $pallets): array {
                 $setting = $settings->get($location->id);
                 $facts = $setting?->facts ?? [];
                 $amounts = $occupied->get($location->id, $this->occupation->empty());
+                $tally = $pallets->get($location->id);
                 $decision = $protected->has($location->id)
                     ? $this->decision('rejected', 'pilot', 'La ubicación pertenece a un circuito de almacén protegido.')
-                    : $this->assess($warehouse, $location, $facts, $amounts, $holds->has($location->id), $item, $load);
+                    : $this->assess($warehouse, $location, $facts, $amounts, $holds->has($location->id), $item, $load, pallets: $tally);
                 if (! $this->clientAllowed($warehouse, $facts, (int) $item->client_id)) {
                     $decision = $this->decision('rejected', 'out_of_scope', 'La ubicación queda fuera del ámbito solicitado.');
                 }
-                $postLoad = $this->percent($this->metrics($facts, $amounts, false, $load));
+                $postLoad = $this->percent($this->metrics($facts, $amounts, false, $load, $tally));
+                $afterPallets = $tally === null || $tally['available'] === null || $load->pallets === null
+                    ? null : $tally['available'] - $load->pallets;
+                $warning = null;
+                if ($decision['status'] !== 'rejected' && $afterPallets !== null && $afterPallets >= 0
+                    && $afterPallets <= floor($tally['max'] / 4)) {
+                    $warning = match ($afterPallets) {
+                        0 => 'La calle quedará sin plazas disponibles para palés.',
+                        1 => 'Quedará 1 plaza disponible para palés.',
+                        default => "Quedarán {$afterPallets} plazas disponibles para palés.",
+                    };
+                    $decision['message'] .= ' '.$warning;
+                }
                 $sameZone = $origin && $location->warehouse_id === $origin->warehouse_id && filled($origin->zone) && $location->zone === $origin->zone;
                 $sameAisle = $sameZone && filled($origin->aisle) && $location->aisle === $origin->aisle;
                 if ($decision['status'] === 'eligible' && $sameZone) {
@@ -124,6 +138,7 @@ final class OperationalCapacity
                     'id' => $location->id,
                     'code' => $location->code,
                     ...$decision,
+                    'warning' => $warning,
                     'revision' => $setting?->version,
                     'source' => $this->source($facts, $decision['metric']),
                     'rank' => [
@@ -169,21 +184,22 @@ final class OperationalCapacity
         if (array_filter(array_keys(LocationAccreditation::MEASURES), fn ($axis) => $this->fact($facts, $axis) !== null) !== []) {
             $amounts = $this->occupation->read([$location->id], current: true)->get($location->id, $amounts);
         }
-        $decision = $this->assess($warehouse, $location, $facts, $amounts, $held, $item, $load, $quarantine);
+        $pallets = PalletCapacity::limit($facts) === null ? null : $this->palletCapacity->read([$location->id], current: true)->get($location->id);
+        $decision = $this->assess($warehouse, $location, $facts, $amounts, $held, $item, $load, $quarantine, $pallets);
         if ($decision['status'] === 'rejected' || in_array($decision['reason'], ['measure_missing', 'family_missing', 'orientation_missing'], true)) {
             throw ValidationException::withMessages([$errorKey => $decision['message']]);
         }
     }
 
-    public function receiptLoad(Item $item, int $quantity, ?int $logisticUnits = null, ?bool $unitHandled = null): LocationMeasures
+    public function receiptLoad(Item $item, int $quantity, ?int $logisticUnits = null, ?bool $unitHandled = null, ?int $pallets = null): LocationMeasures
     {
         $unitHandled ??= (int) $item->units_per_pallet === 0 && $logisticUnits === null;
 
-        return $this->occupation->article($item->catalog ?? [], max(0, $quantity), $logisticUnits, $unitHandled);
+        return $this->occupation->article($item->catalog ?? [], max(0, $quantity), $logisticUnits, $unitHandled, $pallets);
     }
 
     /** @param  list<string>|null  $logisticUnitCodes */
-    public function stockLoad(StockPallet $batch, ?int $quantity = null, ?array $logisticUnitCodes = null): LocationMeasures
+    public function stockLoad(StockPallet $batch, ?int $quantity = null, ?array $logisticUnitCodes = null, ?int $pallets = null): LocationMeasures
     {
         $quantity ??= (int) $batch->quantity_units;
         if ($quantity <= 0) {
@@ -193,9 +209,11 @@ final class OperationalCapacity
         $labels = $batch->logisticUnits()->inStock()->when($logisticUnitCodes !== null, fn ($query) => $query->whereIn('code', $logisticUnitCodes))
             ->orderBy('id')->when($batch->getConnection()->transactionLevel() > 0, fn ($query) => $query->sharedLock())->get(['id', 'contents']);
         $identified = $quantity > 0 && $labels->sum(fn (LogisticUnit $unit) => $unit->quantity()) === $quantity;
+        $pallets ??= PalletCapacity::labelledPallets($quantity, $labels)['occupied']
+            ?? ($quantity === (int) $batch->quantity_units && $logisticUnitCodes === null ? $batch->evidencedPallets() : null);
 
         return $this->receiptLoad($batch->item, $quantity, $identified ? $labels->count() : null,
-            $this->occupation->unitHandled($batch) && $labels->isEmpty());
+            $this->occupation->unitHandled($batch) && $labels->isEmpty(), $pallets);
     }
 
     private function facts(Warehouse $warehouse, ?array $candidateIds = null, ?int $exclude = null, bool $includeInactive = false): array
@@ -212,7 +230,9 @@ final class OperationalCapacity
         $occupied = $this->occupation->read($ids);
         $holds = DB::table('stock_putaways')->whereIntegerInRaw('held_location_id', $ids)->pluck('held_location_id')->flip();
 
-        return [$locations, $settings, $occupied, $holds];
+        $managed = $settings->filter(fn (LocationCapacitySetting $setting): bool => PalletCapacity::managed($setting->facts))->keys();
+
+        return [$locations, $settings, $occupied, $holds, $this->palletCapacity->read($managed->all())];
     }
 
     private function clientAllowed(Warehouse $warehouse, array $facts, int $clientId): bool
@@ -236,7 +256,7 @@ final class OperationalCapacity
         };
     }
 
-    private function assess(Warehouse $warehouse, Location $location, array $facts, array $occupied, bool $held, Item $item, LocationMeasures $load, bool $quarantine = false): array
+    private function assess(Warehouse $warehouse, Location $location, array $facts, array $occupied, bool $held, Item $item, LocationMeasures $load, bool $quarantine = false, ?array $pallets = null): array
     {
         if (! $this->clientAllowed($warehouse, $facts, (int) $item->client_id)) {
             return $this->decision('rejected', 'out_of_scope', 'La ubicación queda fuera del ámbito solicitado.');
@@ -278,6 +298,15 @@ final class OperationalCapacity
                 continue;
             }
             $limits++;
+            if ($axis === 'logistic_units' && PalletCapacity::managed($facts)) {
+                $restriction = $this->palletCapacity->restriction($pallets, $load->pallets);
+                if (($restriction['status'] ?? null) === 'rejected') {
+                    return $restriction;
+                }
+                $unknown ??= $restriction;
+
+                continue;
+            }
             $current = $occupied[$axis];
             $incoming = $load->amounts[$axis] ?? null;
             if (($incoming !== null && $incoming > $limit)
@@ -298,7 +327,7 @@ final class OperationalCapacity
 
         if ($limits === 0 || $this->fact($facts, 'use') !== 'available' || $this->fact($facts, 'type') === null
             || $families === null || ($warehouse->client_id === null && $this->fact($facts, 'clients') === null)
-            || $this->pending($facts, $this->metrics($facts, $occupied, false))) {
+            || $this->pending($facts, $this->metrics($facts, $occupied, false, pallets: $pallets))) {
             return $this->decision('review', 'capacity_pending', 'Falta completar la ficha de capacidad o compatibilidad.');
         }
 
@@ -343,15 +372,18 @@ final class OperationalCapacity
             || collect($metrics)->contains(fn (array $metric) => $metric['applicable'] && $metric['available'] === null);
     }
 
-    private function metrics(array $facts, array $occupied, bool $blocked, ?LocationMeasures $incoming = null): array
+    private function metrics(array $facts, array $occupied, bool $blocked, ?LocationMeasures $incoming = null, ?array $pallets = null): array
     {
         $metrics = [];
         foreach (array_keys(LocationAccreditation::MEASURES) as $axis) {
             $applicable = ($facts[$axis]['status'] ?? null) !== 'not_applicable';
             $total = $this->fact($facts, $axis);
             $used = $applicable ? $occupied[$axis] : null;
+            if ($axis === 'logistic_units' && $pallets !== null) {
+                $used = $pallets['occupied'];
+            }
             if ($incoming !== null && $used !== null) {
-                $amount = $incoming->amounts[$axis] ?? null;
+                $amount = $axis === 'logistic_units' && $pallets !== null ? $incoming->pallets : ($incoming->amounts[$axis] ?? null);
                 $used = $amount === null || $amount > PHP_INT_MAX - $used ? null : $used + $amount;
             }
             $metrics[$axis] = [
@@ -362,6 +394,11 @@ final class OperationalCapacity
                 'source' => $facts[$axis]['source'] ?? null,
                 'date' => $facts[$axis]['date'] ?? null,
             ];
+            if ($axis === 'logistic_units' && $pallets !== null) {
+                $metrics[$axis]['committed'] = $pallets['committed'];
+                $metrics[$axis]['available'] = $pallets['available'] === null || ($incoming !== null && $incoming->pallets === null)
+                    ? null : ($blocked ? 0 : max(0, $pallets['available'] - ($incoming?->pallets ?? 0)));
+            }
         }
 
         return $metrics;

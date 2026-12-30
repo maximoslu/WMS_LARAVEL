@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
+use App\Models\LogisticUnit;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -100,7 +102,7 @@ final class WarehouseDesignerTest extends TestCase
         $document['objects'] = [$this->object('c10', 'floor-aisle', 'Calle 10', 1000, 1000, 1800, 12000, 0) + ['number' => 10]];
         $this->actingAs($manager);
         $preview = $this->postJson($this->route('preview', $site), ['version' => 0, 'document' => $document])
-            ->assertOk()->assertJsonCount(1, 'new')->assertJsonPath('new.0.code', 'N23C10')->json();
+            ->assertOk()->assertJsonCount(1, 'new')->assertJsonPath('new.0.code', 'N23-CALLE-10')->json();
         $payload = ['version' => 0, 'document' => $document, 'token' => $preview['token']];
         $this->postJson($this->route('publish', $site), $payload + ['confirmed' => false])->assertUnprocessable();
         $this->assertDatabaseCount('warehouse_plan_revisions', 0);
@@ -109,7 +111,7 @@ final class WarehouseDesignerTest extends TestCase
         $published = $this->postJson($this->route('publish', $site), $payload + ['confirmed' => true])
             ->assertOk()->assertJsonPath('created', 1)->assertJsonPath('version', 1)->json();
         $this->postJson($this->route('publish', $site), $payload + ['confirmed' => true])->assertOk()->assertExactJson($published);
-        $created = $site->locations()->where('code', 'N23C10')->sole();
+        $created = $site->locations()->where('code', 'N23-CALLE-10')->sole();
         $this->assertSame($created->id, $published['document']['links'][0]['location_id']);
         $this->assertDatabaseCount('warehouse_plan_revisions', 2);
         $this->assertDatabaseCount('locations', 2);
@@ -119,12 +121,70 @@ final class WarehouseDesignerTest extends TestCase
         $moved['objects'][0]['number'] = 11;
         $moved['links'] = [];
         $preview = $this->postJson($this->route('preview', $site), ['version' => 1, 'document' => $moved])
-            ->assertOk()->assertJsonCount(1, 'modified')->assertJsonPath('catalog_changes.0.after.code', 'N23C11')
+            ->assertOk()->assertJsonCount(1, 'modified')->assertJsonPath('catalog_changes.0.after.code', 'N23-CALLE-11')
             ->assertJsonCount(0, 'new')->assertJsonCount(0, 'detached')->json();
         $this->postJson($this->route('publish', $site), ['version' => 1, 'document' => $moved, 'token' => $preview['token'],
             'confirmed' => true, 'catalog_confirmed' => true])->assertOk()->assertJsonPath('updated', 1);
-        $this->assertSame($created->id, $site->locations()->where('code', 'N23C11')->sole()->id);
+        $this->assertSame($created->id, $site->locations()->where('code', 'N23-CALLE-11')->sole()->id);
         $this->assertSame('CALLE-HISTORICA', $legacy->fresh()->code);
+    }
+
+    public function test_floor_capacity_is_published_on_one_location_and_reduction_requires_explicit_confirmation(): void
+    {
+        [$manager, $site] = $this->fixture();
+        $this->actingAs($manager);
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $document['objects'] = [
+            $this->object('floor1', 'floor-aisle', 'Calle 1', 1000, 1000, 2000, 9000, 2400) + [
+                'number' => 1, 'pallet_capacity' => 24,
+            ],
+            $this->object('floor2', 'floor-aisle', 'Calle especial', 3800, 1000, 2000, 9000, 0) + [
+                'number' => 2, 'code' => 'N23-ESPECIAL',
+            ],
+            $this->object('traffic1', 'traffic', 'Paso', 6800, 1000, 1000, 9000, 0),
+        ];
+        $preview = $this->postJson($this->route('preview', $site), ['version' => 0, 'document' => $document])
+            ->assertOk()->assertJsonCount(2, 'new')->assertJsonPath('new.0.code', 'N23-CALLE-1')
+            ->assertJsonPath('new.1.code', 'N23-ESPECIAL')->assertJsonPath('capacity_changes.0.after', 24)->json();
+        $this->assertDatabaseCount('location_capacity_settings', 0);
+        $publication = $this->postJson($this->route('publish', $site), [
+            'version' => 0, 'document' => $document, 'token' => $preview['token'], 'confirmed' => true,
+        ])->assertOk()->assertJsonPath('created', 2)->json();
+        $siteLocation = $site->locations()->where('code', 'N23-CALLE-1')->sole();
+        $this->assertNull($siteLocation->level);
+        $this->assertNull($siteLocation->position);
+        $facts = LocationCapacitySetting::findOrFail($siteLocation->id)->facts;
+        $this->assertSame(24, $facts['logistic_units']['value']);
+        $this->assertSame('calle', $facts['type']['value']);
+        $this->assertSame(2400, $facts['designer_geometry']['value']['height_mm']);
+        $special = $site->locations()->where('code', 'N23-ESPECIAL')->sole();
+        $this->assertSame('pending', LocationCapacitySetting::findOrFail($special->id)->facts['logistic_units']['status']);
+
+        $item = Item::factory()->for($site->client)->create(['units_per_pallet' => 10]);
+        $batch = StockPallet::factory()->for($item)->for($siteLocation)->create(['quantity_units' => 20, 'units_per_pallet' => 10, 'peak_1' => 0]);
+        LogisticUnit::query()->create([
+            'client_id' => $site->client_id, 'stock_pallet_id' => $batch->id, 'code' => 'WMS-'.str_repeat('C', 20),
+            'status' => LogisticUnit::ACTIVE, 'kind' => 'bundle', 'operation_key' => 'test-capacity-label',
+            'operation_index' => 0, 'operation_fingerprint' => str_repeat('c', 64),
+            'contents' => ['pieces' => [['slot' => 0, 'quantity' => 10], ['slot' => 0, 'quantity' => 10]]],
+        ]);
+        $before = $this->stockState();
+        $this->getJson($this->route('state', $site))->assertOk()
+            ->assertJsonPath('pallet_capacity.'.$siteLocation->id.'.occupied', 2)
+            ->assertJsonPath('pallet_capacity.'.$siteLocation->id.'.available', 22);
+        $document = $publication['document'];
+        $document['objects'][0]['pallet_capacity'] = 1;
+        $review = $this->postJson($this->route('preview', $site), ['version' => 1, 'document' => $document])
+            ->assertOk()->assertJsonPath('capacity_changes.0.requires_confirmation', true)->json();
+        $payload = ['version' => 1, 'document' => $document, 'token' => $review['token'], 'confirmed' => true];
+        $this->postJson($this->route('publish', $site), $payload)->assertUnprocessable()->assertJsonValidationErrors('confirm_capacity');
+        $this->assertSame(24, LocationCapacitySetting::findOrFail($siteLocation->id)->facts['logistic_units']['value']);
+        $this->postJson($this->route('publish', $site), $payload + ['confirm_capacity' => true])
+            ->assertOk()->assertJsonPath('created', 0)->assertJsonPath('retired', 0);
+        $this->assertSame(1, LocationCapacitySetting::findOrFail($siteLocation->id)->facts['logistic_units']['value']);
+        $this->assertSame($before, $this->stockState());
+        $this->assertSame($siteLocation->id, $site->locations()->where('code', 'N23-CALLE-1')->sole()->id);
     }
 
     public function test_removing_an_aisle_retires_its_racks_and_preserves_a_rack_in_another_aisle(): void
@@ -161,7 +221,7 @@ final class WarehouseDesignerTest extends TestCase
         $preview = $this->postJson($this->route('preview', $site), ['version' => 0, 'document' => $document])->assertOk()->json();
         $this->postJson($this->route('publish', $site), ['version' => 0, 'document' => $document, 'token' => $preview['token'],
             'confirmed' => true])->assertOk()->assertJsonPath('created', 15);
-        $old = $site->locations()->where('code', 'N23E1R1H1')->sole();
+        $old = $site->locations()->where('code', 'N23-E01-01-01')->sole();
 
         DB::transaction(function () use ($manager, $site, $old): void {
             $locked = Warehouse::query()->lockForUpdate()->findOrFail($site->id);
@@ -268,7 +328,7 @@ final class WarehouseDesignerTest extends TestCase
         $document['overrides'] = [['key' => 'r1:1:1:1', 'code' => 'N23E1R1H1', 'name' => 'Estantería 1 · Nivel bajo']];
         $this->actingAs($admin)->postJson($this->route('save', $site), ['version' => 0, 'document' => $document])->assertCreated();
         $review = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
-            ->assertJsonPath('geometry.features.0.element_code', 'N23C1')
+            ->assertJsonPath('geometry.features.0.element_code', 'N23-CALLE-1')
             ->assertJsonPath('geometry.features.63.element_code', 'N23P1')
             ->assertJsonPath('catalog_changes.0.before.code', 'LEGADO-01')
             ->assertJsonPath('catalog_changes.0.after.code', 'N23E1R1H1')
@@ -318,7 +378,7 @@ final class WarehouseDesignerTest extends TestCase
         $repaired = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
             ->assertJsonPath('linked.0.location_id', $existing->id)->assertJsonPath('linked.0.code', 'LEGADO-01')
             ->assertJsonCount(0, 'conflicts')->json();
-        $this->assertContains('N19E2R3H5D2', array_column($repaired['new'], 'code'));
+        $this->assertContains('N19-E02-05-03-02', array_column($repaired['new'], 'code'));
         $this->assertSame('LEGADO-01', $existing->fresh()->code);
     }
 

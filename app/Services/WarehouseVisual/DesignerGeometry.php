@@ -10,7 +10,7 @@ final class DesignerGeometry
 {
     public const TYPES = [
         'floor-aisle' => 'Calle de suelo', 'rack-aisle' => 'Calle de estanterías', 'traffic' => 'Pasillo de circulación',
-        'rack' => 'Estantería', 'floor' => 'Almacenamiento en suelo',
+        'rack' => 'Estantería', 'floor' => 'Zona de almacenamiento en suelo',
         'receipt' => 'Recepción', 'dispatch' => 'Expedición', 'dock' => 'Muelle o puerta',
         'wall' => 'Pared', 'obstacle' => 'Pilar u obstáculo', 'quarantine' => 'Cuarentena',
         'free' => 'Espacio libre', 'slot' => 'Ubicación individual',
@@ -59,7 +59,7 @@ final class DesignerGeometry
             'models.*.capacities.*.depth' => 'required|integer|between:1,10',
             'models.*.capacities.*.capacity' => 'required|integer|between:0,10000000',
             'objects' => 'present|array|list|max:2500',
-            'objects.*' => 'required|array:id,type,label,x,y,z,width,depth,height,turn,model,aisle,side,direction,code,number',
+            'objects.*' => 'required|array:id,type,label,x,y,z,width,depth,height,turn,model,aisle,side,direction,code,number,code_style,pallet_capacity',
             'objects.*.id' => self::ID.'|distinct:strict',
             'objects.*.type' => 'required|in:aisle,'.implode(',', array_keys(self::TYPES)),
             'objects.*.label' => 'required|string|max:55',
@@ -73,6 +73,8 @@ final class DesignerGeometry
             'objects.*.direction' => 'nullable|in:forward,backward,both',
             'objects.*.code' => ['nullable', 'regex:/\A[A-Z0-9-]{1,48}\z/D'],
             'objects.*.number' => 'nullable|integer|between:1,999999',
+            'objects.*.code_style' => 'sometimes|in:'.DesignerCodes::COMPACT,
+            'objects.*.pallet_capacity' => 'sometimes|nullable|integer|between:1,10000000',
             'links' => 'present|array|list|max:2500',
             'links.*' => 'required|array:key,location_id',
             'links.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
@@ -101,9 +103,12 @@ final class DesignerGeometry
             }
         }
 
-        if ($data['pattern'] === DesignerCodes::STANDARD) {
-            $data['objects'] = DesignerCodes::assign($data['objects']);
+        foreach ($data['objects'] as $object) {
+            if ($object['type'] !== 'floor-aisle' && array_key_exists('pallet_capacity', $object)) {
+                $this->fail('objects', 'La capacidad máxima en palés corresponde a las calles de almacenamiento en suelo.');
+            }
         }
+        $data['objects'] = DesignerCodes::assign($data['objects'], $data['pattern'] === DesignerCodes::STANDARD);
 
         return $data;
     }
@@ -116,8 +121,9 @@ final class DesignerGeometry
     {
         $models = array_column($spec['models'], null, 'id');
         $standard = $spec['pattern'] === DesignerCodes::STANDARD;
-        $prefix = $standard ? ($spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) : null;
-        if ($standard && ! $prefix && $spec['objects'] !== []) {
+        $compact = collect($spec['objects'])->contains(fn (array $object): bool => DesignerCodes::compact($object));
+        $prefix = $standard || $compact ? ($spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) : null;
+        if (($standard || $compact) && ! $prefix && $spec['objects'] !== []) {
             $this->fail('prefix', 'Indica el código MAXIMO de la nave, por ejemplo N23.');
         }
         $overrides = array_column($spec['overrides'] ?? [], null, 'key');
@@ -136,10 +142,13 @@ final class DesignerGeometry
                 'rack', 'aisle', 'dock' => $type,
                 default => 'zone',
             }, 'label' => $object['label'], 'object' => $object['id'], 'element' => $type];
-            $elementCode = DesignerCodes::element($object, $prefix);
+            $elementCode = DesignerCodes::element($object, $standard || DesignerCodes::compact($object) ? $prefix : null);
             $rect['element_code'] = $elementCode;
             if ($rect['type'] === 'slot') {
                 $rect += $this->slot($spec, $warehouseCode, $object, $object['id'], '01', '01', $elementCode, $overrides);
+                if (array_key_exists('pallet_capacity', $object)) {
+                    $rect['pallet_capacity'] = $object['pallet_capacity'] === null ? null : (int) $object['pallet_capacity'];
+                }
             }
             $features[] = $rect;
             if ($isRack) {
@@ -204,7 +213,9 @@ final class DesignerGeometry
                         continue;
                     }
                     $number = sprintf('%02d', $bay + 1).($positions > 1 ? sprintf('-%02d', $depth + 1) : '');
-                    $standardCode = $elementCode ? $elementCode.'R'.($bay + 1).'H'.($level + 1).($positions > 1 ? 'D'.($depth + 1) : '') : null;
+                    $standardCode = $elementCode ? (DesignerCodes::compact($object)
+                        ? sprintf('%s-%02d-%02d', $elementCode, $level + 1, $bay + 1).($positions > 1 ? sprintf('-%02d', $depth + 1) : '')
+                        : $elementCode.'R'.($bay + 1).'H'.($level + 1).($positions > 1 ? 'D'.($depth + 1) : '')) : null;
                     $slot = $this->slot($spec, $warehouseCode, $object, $key, sprintf('%02d', $level + 1), $number, $standardCode, $edits);
                     $features[] = $this->rotate($box, [
                         'x' => $box['x'] + $startX, 'y' => $box['y'] + $startY, 'z' => $z,
@@ -228,16 +239,26 @@ final class DesignerGeometry
     private function slot(array $spec, string $warehouseCode, array $object, string $key, string $level, string $position, ?string $standardCode, array $edits): array
     {
         $token = fn (string $value): string => trim(preg_replace('/[^A-Z0-9]+/', '-', strtoupper($value)), '-');
-        $aisle = $token(($object['aisle'] ?? '') ?: ($object['type'] === 'floor-aisle' ? ($standardCode ?? '00') : '00'));
+        $compact = DesignerCodes::compact($object);
+        $flat = $compact && in_array($object['type'], self::FLOOR_STORAGE, true);
+        $floorAisle = $object['type'] === 'floor-aisle';
+        $aisle = $token(($object['aisle'] ?? '') ?: ($floorAisle ? ($standardCode ?? '00') : '00'));
+        if ($compact && $floorAisle && DesignerCodes::number($object) !== null) {
+            $aisle = $token(($object['aisle'] ?? '') ?: (string) DesignerCodes::number($object));
+            if (ctype_digit($aisle)) {
+                $aisle = (string) (int) $aisle;
+            }
+        }
         $rack = $token($object['label']);
         $customCode = $edits[$key]['code'] ?? ($object['id'] === $key ? ($object['code'] ?? null) : null);
-        $code = $spec['pattern'] === DesignerCodes::STANDARD ? ($standardCode ?? '') : strtr($spec['pattern'], [
+        $standard = $spec['pattern'] === DesignerCodes::STANDARD || $compact;
+        $code = $standard ? ($standardCode ?? '') : strtr($spec['pattern'], [
             '{nave}' => $token($warehouseCode), '{calle}' => $aisle, '{lado}' => $object['side'] ?? 'C',
             '{rack}' => $rack, '{nivel}' => $level, '{posicion}' => $position,
         ]);
 
         $name = $edits[$key]['name'] ?? null;
-        if ($spec['pattern'] === DesignerCodes::STANDARD && $object['type'] === 'rack') {
+        if ($standard && $object['type'] === 'rack') {
             $rack = DesignerCodes::element($object, $spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) ?? $rack;
         }
 
@@ -247,7 +268,7 @@ final class DesignerGeometry
             'generated_code' => $customCode ?: $code, 'generated_name' => $generatedName,
             'custom_name' => $name, 'name' => $generatedName,
             'zone' => $object['type'] === 'floor' ? ($customCode ?: $code) : null,
-            'aisle' => $aisle, 'rack' => $rack, 'level' => $level, 'position' => $position];
+            'aisle' => $aisle, 'rack' => $flat ? null : $rack, 'level' => $flat ? null : $level, 'position' => $flat ? null : $position];
     }
 
     private function rotate(array $base, array $feature, int $turn): array

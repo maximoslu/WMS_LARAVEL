@@ -13,6 +13,8 @@ use App\Services\Locations\Eligibility\LocationCapacityLock;
 use App\Services\Locations\Eligibility\LocationEligibility;
 use App\Services\Locations\Eligibility\LocationMeasures;
 use App\Services\Locations\LocationCatalogService;
+use App\Services\Locations\LocationManagementSelection;
+use App\Services\WarehouseVisual\DesignerLocationCapacity;
 use App\Support\WmsNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,6 +94,7 @@ final class LocationCapacityController extends Controller
         return view('locations.capacity', $data + [
             'preview' => $preview,
             'previewInput' => $input,
+            'catalogContext' => $this->catalogContext($request),
             'navigationSections' => WmsNavigation::sectionsForUser($request->user()),
         ]);
     }
@@ -126,6 +129,11 @@ final class LocationCapacityController extends Controller
 
             $old = $setting?->facts ?? [];
             $new = $this->accreditation->attribute($facts, $old, $actor);
+            foreach (['type', 'logistic_units', 'designer_geometry'] as $field) {
+                if (($old[$field]['source'] ?? null) === DesignerLocationCapacity::SOURCE) {
+                    $new[$field] = $old[$field];
+                }
+            }
             if (Arr::sortRecursive($new) === Arr::sortRecursive($old)) {
                 return;
             }
@@ -140,6 +148,18 @@ final class LocationCapacityController extends Controller
             );
         }, 3);
 
-        return to_route('locations.capacity.edit', $location)->with('status', 'Acreditaciones guardadas.');
+        $catalog = $this->catalogContext($request);
+
+        return to_route('locations.capacity.edit', [$location] + ($catalog === [] ? [] : ['catalog' => $catalog]))
+            ->with('status', 'Acreditaciones guardadas.');
+    }
+
+    private function catalogContext(Request $request): array
+    {
+        return collect((array) $request->input('catalog', []))
+            ->only([...LocationManagementSelection::FILTER_FIELDS, 'page'])
+            ->filter(fn ($value): bool => is_scalar($value))
+            ->map(fn ($value): string => mb_substr((string) $value, 0, 100))
+            ->all();
     }
 }

@@ -57,7 +57,11 @@ final class WarehouseResetRecovery
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             foreach ($before['stock'] as $batch) {
                 $expected = array_replace($batch, ['location_id' => null, 'location_text' => null, 'unlocated_warehouse_id' => $site->id]);
-                $this->require($expected == (array) $stock->get($batch['id']), 'Alguna partida cambió después del reinicio.');
+                $current = (array) $stock->get($batch['id']);
+                if (array_key_exists('pallet_count_evidenced', $current) && ! array_key_exists('pallet_count_evidenced', $expected)) {
+                    $expected['pallet_count_evidenced'] = false;
+                }
+                $this->require($expected == $current, 'Alguna partida cambió después del reinicio.');
             }
             $operation = $before['retirement_operation'] ?? null;
             $this->require(! DB::table('inventory_movements')->where('id', '>', $before['last_movement'])

@@ -111,6 +111,7 @@ class StockDispatchAllocationService
         $before = $this->movements->snapshot($stockPallet);
 
         $codes = $allocation->logistic_unit_codes ?? [];
+        $evidenced = $stockPallet->evidencedPallets() !== null;
         $selectedPeaks = $allocation->selectedPeakUnitsByIndex();
         $logisticUnits = app(LogisticUnits::class);
         $unitsPerPallet = (int) ($allocation->units_per_pallet ?: $stockPallet->units_per_pallet ?: $line->units_per_pallet);
@@ -166,6 +167,9 @@ class StockDispatchAllocationService
             'dispatch',
         );
 
+        if ($evidenced && $loadedPartialUnits === 0 && $selectedPeaks === []) {
+            $stockPallet->setPalletCountEvidence(true);
+        }
         $stockPallet->save();
         $this->recordDispatchMovement(
             $dispatch,
@@ -368,6 +372,9 @@ class StockDispatchAllocationService
             $availablePallets = min($remaining, max(0, (int) $stockPallet->full_pallets));
             $unitsPerPallet = (int) ($stockPallet->units_per_pallet ?: $line->units_per_pallet);
             $this->guardUnitsPerPallet($line, $unitsPerPallet);
+            if ($stockPallet->evidencedPallets() !== null) {
+                $stockPallet->setPalletCountEvidence(true);
+            }
             $stockPallet->quantity_units = max(0, (int) $stockPallet->quantity_units - ($availablePallets * $unitsPerPallet));
             $this->decrementWarehousePallets($stockPallet, $availablePallets);
             $this->reservations->consume($stockPallet, $dispatch, $line, (int) $before['units'] - (int) $stockPallet->quantity_units, [], [], $user, $correlationId, 'pallet');
@@ -419,6 +426,9 @@ class StockDispatchAllocationService
 
             $unitsPerPallet = (int) ($batch->units_per_pallet ?: $line->units_per_pallet);
             $before = $this->movements->snapshot($batch);
+            if ($batch->evidencedPallets() !== null) {
+                $batch->setPalletCountEvidence(true);
+            }
             $batch->quantity_units = max(0, (int) $batch->quantity_units - ($take * $unitsPerPallet));
             $this->decrementWarehousePallets($batch, $take);
             $this->reservations->consume($batch, $dispatch, $line, (int) $before['units'] - (int) $batch->quantity_units, [], [], $user, $correlationId, 'pallet-batch-'.$batch->id);

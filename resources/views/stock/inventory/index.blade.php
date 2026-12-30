@@ -107,7 +107,7 @@
                                 <option value="">Todos los almacenes compatibles</option>
                                 @foreach ($options['warehouses'] as $warehouse)
                                     <option value="{{ $warehouse->id }}" @selected((string) $filters['warehouse_id'] === (string) $warehouse->id)>
-                                        {{ $warehouse->name }}{{ $warehouse->code ? ' · '.$warehouse->code : '' }}
+                                        {{ $warehouse->filterLabel($options['warehouses']->where('active', true)->where('name', $warehouse->name)->count() > 1) }}
                                     </option>
                                 @endforeach
                             </select>

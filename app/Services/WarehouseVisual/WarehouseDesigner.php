@@ -24,6 +24,7 @@ final class WarehouseDesigner
     public function __construct(
         private readonly DesignerGeometry $geometry,
         private readonly LocationRetirement $retirement,
+        private readonly DesignerLocationCapacity $capacity,
     ) {}
 
     private function revisions(Warehouse $site, string $scenario = self::DRAFT): Builder
@@ -49,12 +50,26 @@ final class WarehouseDesigner
         $spec = $this->validate($site, $input);
 
         return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $spec, $version): array {
-            $latest = (int) $this->revisions($locked)->max('version');
+            $draft = $this->revisions($locked)->first();
+            $latest = $draft?->version ?? 0;
             abort_if($latest !== $version, 409, 'El borrador cambió en otra sesión.');
+            $published = $this->revisions($locked, '')->first();
+            $spec = $this->newCodeStyle($spec, $draft, $this->publishedDraft($locked, $published), $published);
             $this->record($locked, $actor, self::DRAFT, $latest + 1, ['document' => $spec]);
 
             return ['version' => $latest + 1, 'document' => $spec];
         });
+    }
+
+    public function palletCapacity(Warehouse $site, array $document): array
+    {
+        $floors = collect($document['objects'])->whereIn('type', ['floor-aisle', 'floor'])->pluck('id')->flip();
+        $ids = collect($document['links'])->filter(fn (array $link): bool => $floors->has($link['key']))
+            ->pluck('location_id')->map(fn ($id): int => (int) $id)->values()->all();
+
+        $catalog = $site->locations()->whereIntegerInRaw('id', $ids)->pluck('id')->all();
+
+        return $catalog === [] ? [] : $this->capacity->panel($catalog);
     }
 
     public function preview(User $actor, Warehouse $site, array $input, ?int $version = null): array
@@ -75,9 +90,10 @@ final class WarehouseDesigner
         bool $confirmCatalog = false,
         ?array $input = null,
         bool $confirmStock = false,
+        bool $confirmCapacity = false,
     ): array {
         try {
-            return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $version, $token, $confirmCatalog, $input, $confirmStock): array {
+            return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $version, $token, $confirmCatalog, $input, $confirmStock, $confirmCapacity): array {
                 $draft = $this->revisions($locked)->first();
                 $current = $draft?->version ?? 0;
                 if ($current === $version + 1 && $draft->created_by === $actor->id && ($draft->geometry['publication_token'] ?? null) === $token) {
@@ -92,6 +108,11 @@ final class WarehouseDesigner
                 }
                 if ($review['catalog_changes'] && ! $confirmCatalog) {
                     throw ValidationException::withMessages(['catalog_confirmed' => 'Confirma las equivalencias del catálogo antes de aplicar cambios a ubicaciones existentes.']);
+                }
+                if (! $confirmCapacity && collect($review['capacity_changes'])->contains('requires_confirmation', true)) {
+                    throw ValidationException::withMessages([
+                        'confirm_capacity' => 'Confirma el nuevo límite cuando la ocupación supera la capacidad o aún no está acreditada.',
+                    ]);
                 }
                 if ($review['already_published']) {
                     return ['version' => $current, 'published_version' => $review['published_version'],
@@ -111,6 +132,9 @@ final class WarehouseDesigner
                 foreach ($review['new'] as $entry) {
                     $location = $locked->locations()->create($entry['after'] + ['active' => true]);
                     $links[$entry['key']] = $location->id;
+                }
+                foreach ($review['capacity_changes'] as $change) {
+                    $this->capacity->apply($actor, $locked->locations()->findOrFail($links[$change['key']]), $change);
                 }
                 $plan = $review['geometry'];
                 $plan['features'] = self::catalogFeatures($plan['features'], $links);
@@ -206,6 +230,7 @@ final class WarehouseDesigner
         $publishedDraft = $this->publishedDraft($site, $published);
         $previousObjects = $publishedDraft?->geometry['document']['objects'] ?? $this->fromVisual($published?->geometry)['objects'];
         $spec = $this->removeRacksOfDeletedStreets($spec, $previousObjects);
+        $spec = $this->newCodeStyle($spec, $draft, $publishedDraft, $published);
         $plan = $this->geometry->project($spec, $site->code);
         $racksWithoutLocations = collect($spec['objects'])->where('type', 'rack')->keyBy('id')
             ->except(collect($plan['features'])->where('type', 'slot')->pluck('object')->all());
@@ -343,6 +368,7 @@ final class WarehouseDesigner
             }
         }
         $result['retirement'] = $retiring->isEmpty() ? null : $this->retirement->impact($locations->only($retiring->keys()->all())->values());
+        $result['capacity_changes'] = $this->capacity->review($plan['features'], array_intersect($links, $locations->keys()->all()), $spec['objects']);
         $paths = array_filter($plan['features'], fn ($f) => $f['type'] === 'aisle');
         $obstacles = array_filter($plan['features'], fn ($f) => in_array($f['element'], ['rack', 'wall', 'obstacle', 'floor'], true));
         foreach ($paths as $path) {
@@ -355,10 +381,31 @@ final class WarehouseDesigner
         }
 
         return $result + ['geometry' => $plan, 'document' => $spec, 'published_version' => $version,
-            'already_published' => ! $result['catalog_changes'] && ! $result['new'] && ! $result['detached']
+            'already_published' => ! $result['catalog_changes'] && ! $result['new'] && ! $result['detached'] && ! $result['capacity_changes']
                 && ($draft?->geometry['published_version'] ?? null) === $version && $draft?->geometry['document'] == $spec,
             'token' => hash('sha256', json_encode($this->canonical([$spec, $draft?->version, $version, $result]), JSON_THROW_ON_ERROR)),
         ];
+    }
+
+    private function newCodeStyle(array $spec, ?WarehousePlanRevision $draft, ?WarehousePlanRevision $publishedDraft, ?WarehousePlanRevision $published): array
+    {
+        if ($spec['pattern'] !== DesignerCodes::STANDARD) {
+            return $spec;
+        }
+
+        $known = collect($publishedDraft?->geometry['document']['objects'] ?? $this->fromVisual($published?->geometry)['objects'])
+            ->merge($draft?->geometry['document']['objects'] ?? [])->keyBy('id');
+        foreach ($spec['objects'] as &$object) {
+            if (in_array($object['type'], ['floor-aisle', 'floor', 'rack'], true)) {
+                $previous = $known->get($object['id']);
+                $style = $previous === null ? DesignerCodes::COMPACT : ($previous['code_style'] ?? null);
+                if ($style !== null) {
+                    $object['code_style'] ??= $style;
+                }
+            }
+        }
+
+        return $spec;
     }
 
     private function removeRacksOfDeletedStreets(array $spec, array $previousObjects): array

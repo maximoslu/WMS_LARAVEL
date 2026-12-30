@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -96,6 +97,20 @@ class WarehouseLocationManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('locations.index'))
             ->assertForbidden();
+    }
+
+    public function test_compact_location_codes_sort_by_element_number_before_pagination(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['code' => 'N23']);
+        $codes = ['N23-ZONA-11', 'N23-ZONA-2', 'N23-E100-01-01', 'N23-E99-01-01', 'N23-CALLE-15', 'N23-CALLE-2'];
+        foreach ($codes as $code) {
+            Location::factory()->for($warehouse)->create(['code' => $code]);
+        }
+
+        $response = $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->get(route('locations.index', ['warehouse_id' => $warehouse->id]))->assertOk();
+        $this->assertSame(array_reverse($codes), $response->viewData('locations')->pluck('code')->all());
     }
 
     public function test_activation_controls_explain_pilot_protection_and_keep_the_selection_intact(): void
@@ -317,10 +332,11 @@ class WarehouseLocationManagementTest extends TestCase
             ->assertOk()
             ->assertSee('NAVE 38')
             ->assertSee('value="'.$duplicateWarehouse->id.'"', false)
+            ->assertSee('ID '.$duplicateWarehouse->id)
             ->getContent();
 
         $positions = collect(['0', '1', '2', '10', '11', 'A', 'F'])
-            ->mapWithKeys(fn (string $code): array => [$code => strpos($content, '<td><strong>'.$code.'</strong></td>')]);
+            ->mapWithKeys(fn (string $code): array => [$code => strpos($content, 'title="'.$code.'">'.$code.'</strong>')]);
 
         $positions->each(fn ($position) => $this->assertNotFalse($position));
 
@@ -332,6 +348,73 @@ class WarehouseLocationManagementTest extends TestCase
             && $positions['11'] < $positions['A']
             && $positions['A'] < $positions['F']
         );
+    }
+
+    public function test_catalog_summary_reports_the_whole_nave_and_labels_unknown_pallet_counts(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['code' => '23', 'name' => 'Nave 23']);
+        $elsewhere = Warehouse::factory()->create(['code' => '38', 'name' => 'Nave 38']);
+        $client = Client::factory()->create();
+        $item = Item::factory()->for($client)->create(['units_per_pallet' => 10]);
+        $locations = collect(['full', 'space', 'empty', 'unknown', 'unmeasured', 'blocked'])->mapWithKeys(fn (string $key) => [
+            $key => Location::factory()->for($warehouse)->create(['code' => 'N23-CALLE-'.strtoupper($key), 'active' => true]),
+        ]);
+
+        foreach ($locations->except('unmeasured') as $key => $location) {
+            $facts = ['logistic_units' => ['status' => 'accredited', 'value' => 24, 'source' => 'designer']];
+            if ($key === 'blocked') {
+                $facts['use'] = ['status' => 'accredited', 'value' => 'blocked'];
+            }
+            LocationCapacitySetting::query()->create(['location_id' => $location->id, 'version' => 1, 'facts' => $facts]);
+        }
+
+        foreach (['full' => 24, 'space' => 18, 'unknown' => 3, 'unmeasured' => 12] as $key => $pallets) {
+            $batch = StockPallet::factory()->for($item)->for($locations[$key], 'location')->create([
+                'quantity_units' => $pallets * 10, 'units_per_pallet' => 10, 'full_pallets' => $pallets, 'peaks_count' => 0, 'peak_1' => 0,
+            ]);
+            $batch->setPalletCountEvidence($key !== 'unknown');
+            $batch->save();
+        }
+
+        Location::factory()->for($elsewhere)->create(['code' => 'N38-CALLE-EXT']);
+        StockPallet::factory()->for($item)->create(['location_id' => null, 'unlocated_warehouse_id' => $warehouse->id]);
+        StockPallet::factory()->count(2)->for($item)->create(['location_id' => null, 'unlocated_warehouse_id' => $elsewhere->id]);
+
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->get(route('locations.index', ['warehouse_id' => $warehouse->id]))
+            ->assertOk()
+            ->assertViewHas('summary', ['physical' => 6, 'occupied' => 4, 'available' => 2, 'full' => 1, 'unlocated' => 1])
+            ->assertSee('18/24 palés')->assertSee('75 %')->assertSee('6 plazas libres')
+            ->assertSee('24/24 palés')->assertSee('Completa')
+            ->assertSee('0/24 palés')->assertSee('Vacía')
+            ->assertSee('12 palés')->assertSee('Capacidad sin definir')
+            ->assertSee('Ocupación sin determinar')
+            ->assertSee('data-row-menu', false)->assertSee('popover="manual"', false)
+            ->assertSee(route('stock.index', ['warehouse_id' => $warehouse->id, 'location_state' => 'unlocated']))
+            ->assertDontSee('N38-CALLE-EXT');
+
+        $this->get(route('locations.index', ['warehouse_id' => $warehouse->id, 'search' => 'N23-CALLE-EMPTY']))
+            ->assertOk()->assertViewHas('summary', ['physical' => 6, 'occupied' => 4, 'available' => 2, 'full' => 1, 'unlocated' => 1])
+            ->assertSee('0/24 palés')->assertDontSee('N23-CALLE-FULL');
+    }
+
+    public function test_warehouse_filter_hides_inactive_homonyms_without_pending_stock(): void
+    {
+        $this->seedBaseData();
+        $active = Warehouse::factory()->create(['code' => '38', 'name' => 'Nave 38']);
+        $historic = Warehouse::factory()->inactive()->create(['code' => '38', 'name' => 'Nave 38']);
+        $location = Location::factory()->for($active)->create(['code' => 'PRINCIPAL-38']);
+        $old = Location::factory()->for($historic)->create(['code' => 'HISTORICA-38']);
+
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->get(route('locations.index'))
+            ->assertOk()
+            ->assertViewHas('warehouses', fn ($options) => $options->modelKeys() === [$active->id])
+            ->assertSee($location->code)->assertDontSee($old->code);
+        $this->get(route('locations.index', ['warehouse_id' => $historic->id, 'status' => 'virtual']))
+            ->assertOk()->assertSee('Histórica')->assertDontSee($old->code);
+        $this->assertSame($historic->id, $old->fresh()->warehouse_id);
     }
 
     public function test_locations_index_supports_all_warehouse_filter(): void

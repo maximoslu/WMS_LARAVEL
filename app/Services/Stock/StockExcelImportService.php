@@ -8,12 +8,15 @@ use App\Models\Client;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\StockImport;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\Inventory\InventoryMovementService;
+use App\Services\Locations\Eligibility\LocationCapacityLock;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use App\Support\Locations\LocationCode;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\StockBatchCalculator;
@@ -119,6 +122,7 @@ class StockExcelImportService
         private readonly AuditLogService $audit,
         private readonly StockBatchIdentityService $batchIdentities,
         private readonly StockImportSnapshotGuard $snapshotGuard,
+        private readonly LocationCapacityLock $locationLock,
     ) {}
 
     /**
@@ -330,6 +334,8 @@ class StockExcelImportService
                             ->all(),
                     )
                     : [];
+
+                $this->assertImportDestinations($preview['rows'], $edelvivesLocations);
 
                 foreach ($preview['catalog_items'] as $catalogItem) {
                     $skuKey = Str::upper($catalogItem['sku']);
@@ -636,6 +642,28 @@ class StockExcelImportService
 
         if ($rowCount > $maximumRows) {
             throw new InvalidArgumentException('El fichero supera el limite tecnico de '.number_format($maximumRows, 0, ',', '.').' filas procesables.');
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, Location>  $locations
+     */
+    private function assertImportDestinations(array $rows, array $locations): void
+    {
+        if ($locations === []) {
+            return;
+        }
+
+        $ids = collect($rows)
+            ->filter(fn (array $row): bool => (int) $row['quantity_units'] > 0 || (float) ($row['warehouse_pallets'] ?? 0) > 0)
+            ->map(fn (array $row): ?int => $locations[LocationCode::normalize($row['location_code'] ?? null)]->id ?? null)
+            ->filter()->unique()->values()->all();
+        $this->locationLock->acquire($ids);
+
+        $settings = LocationCapacitySetting::query()->whereIntegerInRaw('location_id', $ids)->orderBy('location_id')->sharedLock()->get();
+        if ($settings->contains(fn (LocationCapacitySetting $setting): bool => PalletCapacity::limit($setting->facts ?? []) !== null)) {
+            throw new InvalidArgumentException('El Excel asigna stock a una calle con límite de palés. Registra el recuento físico mediante una entrada o reubicación.');
         }
     }
 

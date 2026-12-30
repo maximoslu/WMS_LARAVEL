@@ -113,6 +113,25 @@ class LocationCapacitySettingsTest extends TestCase
         self::assertSame(2, AuditLog::query()->where('event', 'location_capacity_updated')->count());
     }
 
+    public function test_technical_accreditation_preserves_capacity_managed_by_the_designer(): void
+    {
+        $managed = ['status' => 'accredited', 'source' => 'designer', 'value' => 24];
+        $setting = LocationCapacitySetting::query()->create([
+            'location_id' => $this->location->id, 'version' => 1, 'facts' => ['logistic_units' => $managed],
+        ]);
+        $this->actingAs($this->root)->get(route('locations.capacity.edit', $this->location))
+            ->assertOk()->assertSee('24 palés')->assertSee('Editar en el Diseñador');
+
+        $facts = array_replace($this->facts(), ['logistic_units' => $this->fact(60)]);
+        $this->store($facts, 1)->assertSessionHasNoErrors();
+        $stored = $setting->fresh()->facts['logistic_units'];
+        $this->assertCount(count($managed), $stored);
+        foreach ($managed as $field => $value) {
+            $this->assertSame($value, $stored[$field]);
+        }
+        $this->assertSame($facts['weight_g']['value'], $setting->fresh()->facts['weight_g']['value']);
+    }
+
     public function test_printable_warehouse_sheet_reuses_scope_and_leaves_unknown_values_blank(): void
     {
         $url = route('locations.capacity.edit', [$this->location, 'ficha' => 'almacen']);
@@ -132,7 +151,7 @@ class LocationCapacitySettingsTest extends TestCase
         $facts = array_replace($this->facts(), ['weight_g' => $this->fact(0)]);
         $this->actingAs($this->root)->store($facts)->assertSessionHasNoErrors();
         $this->actingAs($admin)->get($url)->assertOk()->assertSee('Perfil acreditado')
-            ->assertSee('Activación operativa inactiva')
+            ->assertSee('Datos registrados y validación física')
             ->assertSee('<td data-field="weight_g">0</td>', false)
             ->assertSee('Ficha de ensayo');
         $this->assertDatabaseHas('location_capacity_settings', ['location_id' => $this->location->id, 'version' => 1]);

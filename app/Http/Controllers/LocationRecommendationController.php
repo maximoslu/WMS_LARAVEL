@@ -31,8 +31,11 @@ final class LocationRecommendationController extends Controller
             'client_id' => 'required|integer|min:1',
             'item_id' => 'required|integer|min:1',
             'warehouse_id' => 'nullable|integer|min:1',
+            'destination_id' => 'nullable|integer|min:1',
             'stock_pallet_id' => 'required_unless:operation,receipt|integer|min:1',
             'quantity' => 'required_unless:operation,whole|integer|min:1|max:2147483647',
+            'physical_pallet_count' => 'nullable|integer|min:1|max:2147483647',
+            'units_per_pallet' => 'nullable|integer|min:1|max:2147483647',
             'logistic_unit_codes' => 'nullable|string|max:6000',
         ]);
 
@@ -69,24 +72,31 @@ final class LocationRecommendationController extends Controller
             : ($warehouses->get($originWarehouse ?? 0) ?? $warehouses->first());
         abort_if(isset($input['warehouse_id']) && $warehouse === null, 404);
 
+        $destinationId = isset($input['destination_id']) ? (int) $input['destination_id'] : null;
+        if ($destinationId !== null) {
+            $destinationWarehouse = $candidates->search(fn ($locations) => $locations->contains('id', $destinationId));
+            $warehouse = $destinationWarehouse === false ? null : $warehouses->get($destinationWarehouse);
+            abort_if($warehouse === null, 404);
+        }
+
         $recommendations = [];
         if ($warehouse !== null) {
             $load = $batch === null
-                ? $capacity->receiptLoad($item, (int) $input['quantity'])
+                ? $capacity->receiptLoad($item, (int) $input['quantity'], pallets: $this->receiptPallets($input, $item))
                 : $this->relocationLoad($capacity, $batch, $input);
             $choices = $capacity->recommend(
                 $warehouse,
                 $item,
                 $load,
                 $batch?->location,
-                $candidates->get($warehouse->id)->pluck('id')->all(),
+                $destinationId === null ? $candidates->get($warehouse->id)->pluck('id')->all() : [$destinationId],
             );
             $recommendations = collect($choices)
                 ->reject(fn (array $candidate): bool => $candidate['reason'] === 'out_of_scope')
                 ->groupBy('status')
                 ->flatMap(fn ($group, string $status) => $group->take($status === 'eligible' ? 6 : 3))
                 ->map(function (array $candidate) use ($actor): array {
-                    $result = Arr::only($candidate, ['id', 'code', 'status', 'reason', 'message', 'metric', 'source', 'revision']);
+                    $result = Arr::only($candidate, ['id', 'code', 'status', 'reason', 'message', 'metric', 'source', 'revision', 'warning']);
                     if (! $actor->isSuperAdmin() || $actor->client_id !== null) {
                         $result['source'] = filled($result['source'] ?? null) ? 'Ficha de capacidad' : null;
                     }
@@ -120,6 +130,14 @@ final class LocationRecommendationController extends Controller
 
         $units = $loose ? $quantity : $quantity * (int) $batch->units_per_pallet;
 
-        return $capacity->stockLoad($batch, $units, LogisticUnits::codes($input['logistic_unit_codes'] ?? null));
+        return $capacity->stockLoad($batch, $units, LogisticUnits::codes($input['logistic_unit_codes'] ?? null), pallets: $loose ? null : $quantity);
+    }
+
+    private function receiptPallets(array $input, Item $item): ?int
+    {
+        $pallets = (int) ($input['physical_pallet_count'] ?? 0);
+        $unitsPerPallet = (int) ($input['units_per_pallet'] ?? $item->units_per_pallet);
+
+        return $pallets > 0 && $unitsPerPallet > 0 && $pallets * $unitsPerPallet === (int) $input['quantity'] ? $pallets : null;
     }
 }

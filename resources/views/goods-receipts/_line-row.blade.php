@@ -188,6 +188,14 @@
             @enderror
         </label>
 
+        <label class="auth-field goods-receipt-line-field">
+            <span>Palés completos contados</span>
+            <input type="number" min="1" step="1" name="lines[{{ $index }}][physical_pallet_count]"
+                value="{{ $row['physical_pallet_count'] ?? '' }}" class="auth-input" data-line-physical-pallet-count>
+            <small class="helper-text">Indica el recuento físico para colocar esta línea en una calle con límite de palés.</small>
+            @error("lines.$index.physical_pallet_count")<small class="form-error">{{ $message }}</small>@enderror
+        </label>
+
         <div class="auth-field goods-receipt-line-field goods-receipt-line-field--wide goods-receipt-line-field--peaks goods-receipt-peaks" data-line-peaks>
             <div class="goods-receipt-peaks-head">
                 <span>Picos</span>

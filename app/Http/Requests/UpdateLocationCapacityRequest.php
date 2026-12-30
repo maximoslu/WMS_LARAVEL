@@ -28,7 +28,7 @@ final class UpdateLocationCapacityRequest extends FormRequest
             $required = "required_if:{$base}.status,accredited";
             $rules[$base] = ['required', 'array:status,value,source,date'];
             $rules[$base.'.status'] = ['required', Rule::in($states)];
-            $rules[$base.'.source'] = ["required_unless:{$base}.status,pending", 'nullable', 'string', 'max:255'];
+            $rules[$base.'.source'] = ["required_unless:{$base}.status,pending", 'nullable', 'string', 'max:255', 'not_in:designer'];
             $rules[$base.'.date'] = ["required_unless:{$base}.status,pending", 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'];
 
             $value = $base.'.value';

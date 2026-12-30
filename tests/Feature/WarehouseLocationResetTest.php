@@ -358,7 +358,7 @@ final class WarehouseLocationResetTest extends TestCase
     {
         $plan = ['width' => 10000, 'depth' => 15000, 'height' => 6000, 'orientation' => 'N',
             'pattern' => 'MAXIMO', 'background' => null, 'models' => [],
-            'objects' => [['id' => 'u1', 'type' => 'floor', 'label' => 'Suelo', 'x' => 1000, 'y' => 1000,
+            'objects' => [['id' => 'u1', 'type' => 'floor', 'label' => 'Suelo', 'code' => 'N23U1', 'x' => 1000, 'y' => 1000,
                 'z' => 0, 'width' => 1000, 'depth' => 1000, 'height' => 100, 'turn' => 0]],
             'links' => [['key' => 'antiguo', 'location_id' => $site->locations()->sole()->id]],
         ];
