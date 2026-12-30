@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\OperationsReadController;
 use App\Http\Controllers\Mobile\StockPlacementController;
 use Illuminate\Support\Facades\Route;
@@ -14,4 +15,9 @@ Route::get('/receipts', [OperationsReadController::class, 'receipts'])->name('re
 Route::get('/shipments', [OperationsReadController::class, 'shipments'])->name('shipments.index');
 Route::get('/incidents', [OperationsReadController::class, 'incidents'])->name('incidents.index');
 Route::get('/alerts', [OperationsReadController::class, 'alerts'])->name('alerts.index');
+Route::get('/notifications', [InboundAlertInboxController::class, 'index'])->name('notifications.index');
+Route::get('/notifications/{notification}', [InboundAlertInboxController::class, 'show'])
+    ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.show');
+Route::post('/notifications/{notification}/read', [InboundAlertInboxController::class, 'markRead'])
+    ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.read');
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
