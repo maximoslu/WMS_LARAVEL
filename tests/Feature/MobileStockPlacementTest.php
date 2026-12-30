@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\LocationCapacitySetting;
+use App\Models\LocationCodeAlias;
 use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -145,6 +146,32 @@ final class MobileStockPlacementTest extends TestCase
             ->assertJsonPath('code', 'validation_failed')->assertJsonPath('invalidFields.0', 'code');
         $this->read($batch, str_repeat('A', 49), $token)->assertUnprocessable()
             ->assertJsonPath('invalidFields.0', 'code');
+    }
+
+    public function test_location_aliases_resolve_only_in_the_authorized_nave_and_current_catalog(): void
+    {
+        $client = Client::factory()->create();
+        $warehouse = $this->warehouse($client, 'ALIAS-A');
+        $otherWarehouse = $this->warehouse($client, 'ALIAS-B');
+        $origin = Location::factory()->for($warehouse)->create(['code' => 'A-00']);
+        $target = Location::factory()->for($warehouse)->create(['code' => 'SUR-C1']);
+        $other = Location::factory()->for($otherWarehouse)->create(['code' => 'NORTE-C1']);
+        LocationCodeAlias::remember($target, 'ANTERIOR-1');
+        LocationCodeAlias::remember($other, 'ANTERIOR-1');
+        $batch = $this->batch($warehouse, $origin);
+        $operator = $this->user(Role::ALMACEN, $client);
+        $this->grantScope($operator, $warehouse);
+        $token = $this->signIn($operator);
+
+        $this->read($batch, 'anterior-1', $token)->assertOk()
+            ->assertJsonPath('destination.locationId', (string) $target->id)
+            ->assertJsonPath('destination.code', 'ANTERIOR-1');
+        $this->read($batch, 'ANTERIOR-1', $token, $otherWarehouse)->assertNotFound();
+        $this->grantScope($operator, $otherWarehouse);
+        $this->read($batch, 'ANTERIOR-1', $token, $otherWarehouse)->assertOk()
+            ->assertJsonPath('destination.locationId', (string) $other->id);
+        $target->forceFill(['active' => false, 'catalog_version' => $target->id])->save();
+        $this->read($batch, 'ANTERIOR-1', $token)->assertNotFound();
     }
 
     public function test_only_authorized_staff_can_check_capacity_and_live_session_and_scope_are_required(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Mobile;
 
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\StockPallet;
 use App\Services\Locations\Eligibility\OperationalCapacity;
 use App\Services\Locations\LocationIntegrityService;
@@ -58,10 +59,13 @@ final class StockPlacementController
         abort_unless($warehouseId === $originWarehouse || $scopes->allows($actor, $clientId, $warehouseId), 404);
 
         $code = strtoupper($input['code']);
-        $destination = $catalog->compatibleLocationOptionsForClient($clientId)
-            ->first(fn (Location $location): bool => (int) $location->warehouse_id === $warehouseId
-                && ! $location->retired()
-                && ($location->code === $code || LocationCode::normalize($location->code) === $code));
+        $allowedLocations = $catalog->compatibleLocationOptionsForClient($clientId)
+            ->filter(fn (Location $location): bool => (int) $location->warehouse_id === $warehouseId && ! $location->retired());
+        $destination = $allowedLocations->first(fn (Location $location): bool => $location->code === $code || LocationCode::normalize($location->code) === $code);
+        if ($destination === null) {
+            $aliasOwner = LocationCodeAlias::owner($warehouseId, $code);
+            $destination = $aliasOwner === null ? null : $allowedLocations->firstWhere('id', $aliasOwner);
+        }
         abort_if($destination === null || $destination->is($origin), 404);
 
         $decisions = $capacity->recommend(
