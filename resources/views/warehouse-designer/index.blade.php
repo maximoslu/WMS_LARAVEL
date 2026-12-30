@@ -175,7 +175,7 @@
                         <button type="button" id="wd-edit-room" aria-pressed="true">Nave</button>
                     </div>
                     <form id="wd-room" class="wd-properties">
-                        <h2>Dimensiones de nave</h2>
+                        <h2>Propiedades de la nave</h2>
                         <div class="wd-fields">
                             <label>Anchura (m)<input name="width" inputmode="decimal" required></label>
                             <label>Longitud (m)<input name="depth" inputmode="decimal" required></label>
@@ -183,9 +183,16 @@
                             <label>Orientación<select name="orientation"><option>N</option><option>E</option><option>S</option><option>O</option></select></label>
                         </div>
                         <label>Acceso principal<input name="access" maxlength="80" placeholder="Indica el acceso"></label>
-                        <label>Nomenclatura<select name="pattern"><option value="MAXIMO">MAXIMO · N23-CALLE-1</option></select></label>
-                        <label>Código MAXIMO de nave<input name="prefix" maxlength="7" pattern="N[1-9][0-9]{0,5}" placeholder="N23"></label>
-                        <button type="submit" class="wd-button wd-wide">Aplicar dimensiones</button>
+                        <fieldset class="wd-property-block">
+                            <legend>Nomenclatura</legend>
+                            <label>Prefijo de ubicaciones
+                                <input name="prefix" id="wd-prefix" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="wd-prefix-help wd-prefix-examples">
+                            </label>
+                            <small id="wd-prefix-help">Identificador utilizado para generar los códigos de las ubicaciones de esta nave. Admite de 1 a 12 letras (A–Z) o números. Se eliminan los espacios en los extremos y se guarda en mayúsculas.</small>
+                            <label>Formato<select name="pattern"><option value="MAXIMO">MAXIMO</option></select></label>
+                            <small id="wd-prefix-examples" aria-live="polite"></small>
+                        </fieldset>
+                        <button type="submit" class="wd-button wd-wide">Aplicar propiedades al borrador</button>
                     </form>
                     <form id="wd-element" class="wd-properties" hidden>
                         <h2>Elemento seleccionado</h2>

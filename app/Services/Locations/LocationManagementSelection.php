@@ -54,6 +54,9 @@ final class LocationManagementSelection
             ->when($filters['search'] !== '', fn (Builder $locations) => $locations->where(
                 fn (Builder $fields) => $fields->whereRaw("UPPER(code) LIKE UPPER(?) ESCAPE '!'", [$search])
                     ->orWhereRaw("UPPER(name) LIKE UPPER(?) ESCAPE '!'", [$search])
+                    ->orWhereHas('codeAliases', fn (Builder $aliases) => $aliases
+                        ->whereColumn('location_code_aliases.warehouse_id', 'locations.warehouse_id')
+                        ->whereRaw("UPPER(location_code_aliases.code) LIKE UPPER(?) ESCAPE '!'", [$search]))
             ))
             ->when($filters['status'] === 'active', fn (Builder $locations) => $locations->where('active', true))
             ->when($filters['status'] === 'inactive', fn (Builder $locations) => $locations->where('active', false))

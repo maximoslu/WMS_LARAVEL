@@ -369,7 +369,8 @@ class StockOverviewBuilder
                 $query->where(function (Builder $query) use ($filters): void {
                     $query
                         ->where('location_text', 'like', '%'.$filters['location'].'%')
-                        ->orWhereHas('location', fn (Builder $query) => $query->where('code', 'like', '%'.$filters['location'].'%'));
+                        ->orWhereHas('location', fn (Builder $query) => $query->where('code', 'like', '%'.$filters['location'].'%')
+                            ->orWhere(fn (Builder $aliases) => $aliases->catalog()->whereCodeAlias(LocationCode::normalize($filters['location']))));
                 });
             })
             ->when($filters['batch_status'] !== 'all', fn (Builder $query) => $query->where('status', $filters['batch_status']))

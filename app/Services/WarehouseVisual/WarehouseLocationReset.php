@@ -3,6 +3,7 @@
 namespace App\Services\WarehouseVisual;
 
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
@@ -137,6 +138,9 @@ final class WarehouseLocationReset
     private function plan(Warehouse $site, string $mode, int $version): array
     {
         $current = $this->designer->open($site, null);
+        $pendingPrefix = $current['document']['prefix'] ?? null;
+        abort_if($mode === self::FROM_PLAN && $pendingPrefix !== null && $pendingPrefix !== $current['published_prefix'],
+            422, 'Aplica primero el prefijo mediante la revisión del diseñador para conservar las ubicaciones existentes.');
         abort_unless($current['latest'] === $version, 409, 'Abre el borrador vigente y repite la revisión.');
         abort_if($mode === self::FROM_PLAN && $version === 0, 409, 'Guarda el plano como borrador antes de reiniciar desde él.');
         $document = $current['document'];
@@ -157,6 +161,13 @@ final class WarehouseLocationReset
                 throw ValidationException::withMessages(['mode' => $codes === []
                     ? 'El borrador no contiene ubicaciones logísticas.'
                     : 'Corrige los códigos repetidos en el borrador: '.implode(', ', array_slice($duplicates, 0, 10)).'.']);
+            }
+            $protected = LocationCodeAlias::query()->where('warehouse_id', $site->id)
+                ->whereIn('code', $codes)->orderBy('code')->value('code');
+            if ($protected !== null) {
+                throw ValidationException::withMessages([
+                    'mode' => 'El código '.$protected.' está reservado para una etiqueta anterior. Cámbialo antes de reiniciar el catálogo.',
+                ]);
             }
         }
 

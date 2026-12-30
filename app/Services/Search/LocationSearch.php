@@ -22,11 +22,14 @@ final class LocationSearch
             ->select(['id', 'warehouse_id', 'code', 'name'])
             ->with('warehouse:id,code,name');
 
-        return SearchTerm::rank($query, $term, ['code', 'name'])
+        $aliases = (clone $query)->catalog()->whereCodeAlias($normalized)->orderBy('id')->limit(SearchTerm::LIMIT)->get();
+        $matches = SearchTerm::rank($query, $term, ['code', 'name'])
             ->orderBy('code')
             ->orderBy('id')
             ->limit(SearchTerm::LIMIT)
-            ->get()
+            ->get();
+
+        return $aliases->merge($matches)->take(SearchTerm::LIMIT)
             ->map(fn (Location $location): array => [
                 'label' => $location->displayLabel(),
                 'subtitle' => $location->code,

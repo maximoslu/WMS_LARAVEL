@@ -3,6 +3,7 @@
 namespace App\Services\WarehouseVisual;
 
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -38,18 +39,19 @@ final class WarehouseDesigner
         $draft = $revision === null ? (clone $versions)->first() : (clone $versions)->where('version', $revision)->firstOrFail();
         $published = $this->revisions($site, '')->first();
         $spec = $draft?->geometry['document'] ?? $this->fromVisual($published?->geometry);
+        $publishedPrefix = $this->publishedPrefix($site, $published);
+        $spec['prefix'] ??= $site->location_prefix;
 
         return ['document' => $spec, 'version' => $draft?->version ?? 0,
             'latest' => (int) (clone $versions)->max('version'), 'history' => $versions->get(['version', 'created_at']),
-            'published_version' => (int) ($published?->version ?? 0),
+            'published_version' => (int) ($published?->version ?? 0), 'published_prefix' => $publishedPrefix,
         ];
     }
 
     public function save(User $actor, Warehouse $site, array $input, int $version): array
     {
-        $spec = $this->validate($site, $input);
-
-        return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $spec, $version): array {
+        return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $input, $version): array {
+            $spec = $this->validate($locked, $input);
             $draft = $this->revisions($locked)->first();
             $latest = $draft?->version ?? 0;
             abort_if($latest !== $version, 409, 'El borrador cambió en otra sesión.');
@@ -91,9 +93,10 @@ final class WarehouseDesigner
         ?array $input = null,
         bool $confirmStock = false,
         bool $confirmCapacity = false,
+        bool $confirmPrefix = false,
     ): array {
         try {
-            return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $version, $token, $confirmCatalog, $input, $confirmStock, $confirmCapacity): array {
+            return $this->write($actor, $site, function (Warehouse $locked) use ($actor, $version, $token, $confirmCatalog, $input, $confirmStock, $confirmCapacity, $confirmPrefix): array {
                 $draft = $this->revisions($locked)->first();
                 $current = $draft?->version ?? 0;
                 if ($current === $version + 1 && $draft->created_by === $actor->id && ($draft->geometry['publication_token'] ?? null) === $token) {
@@ -105,6 +108,9 @@ final class WarehouseDesigner
                 abort_unless(hash_equals($review['token'], $token), 409, 'El catálogo, el plano o la ocupación afectada cambiaron. Revisa de nuevo.');
                 if ($review['conflicts'] !== []) {
                     throw ValidationException::withMessages(['publication' => 'Resuelve todos los conflictos antes de publicar.']);
+                }
+                if ($review['prefix_change'] && ! $confirmPrefix) {
+                    throw ValidationException::withMessages(['confirm_prefix' => 'Confirma el cambio de prefijo antes de actualizar la nave.']);
                 }
                 if ($review['catalog_changes'] && ! $confirmCatalog) {
                     throw ValidationException::withMessages(['catalog_confirmed' => 'Confirma las equivalencias del catálogo antes de aplicar cambios a ubicaciones existentes.']);
@@ -127,7 +133,15 @@ final class WarehouseDesigner
                     $this->retirement->retire($actor, $locations, $confirmStock);
                 }
                 foreach ($review['catalog_changes'] as $entry) {
-                    $locked->locations()->findOrFail($entry['location_id'])->update($entry['after']);
+                    $location = $locked->locations()->findOrFail($entry['location_id']);
+                    if ($entry['before']['code'] !== $entry['after']['code']) {
+                        LocationCodeAlias::remember($location, $entry['before']['code']);
+                    }
+                    $location->update($entry['after']);
+                }
+                if (isset($spec['prefix']) && $spec['prefix'] !== $locked->location_prefix) {
+                    $locked->location_prefix = $spec['prefix'];
+                    $locked->save();
                 }
                 foreach ($review['new'] as $entry) {
                     $location = $locked->locations()->create($entry['after'] + ['active' => true]);
@@ -139,7 +153,10 @@ final class WarehouseDesigner
                 $plan = $review['geometry'];
                 $plan['features'] = self::catalogFeatures($plan['features'], $links);
                 $published = $review['published_version'] + 1;
-                $this->record($locked, $actor, '', $published, $plan + ['catalog_changes' => $review['catalog_changes']]);
+                $this->record($locked, $actor, '', $published, $plan + [
+                    'catalog_changes' => $review['catalog_changes'], 'prefix_change' => $review['prefix_change'],
+                    'location_prefix' => $locked->location_prefix,
+                ]);
 
                 $spec['links'] = collect($links)->map(fn ($id, $key) => ['key' => $key, 'location_id' => $id])->values()->all();
                 $result = ['version' => $version + 1, 'published_version' => $published, 'created' => count($review['new']),
@@ -211,7 +228,7 @@ final class WarehouseDesigner
     public static function catalogFeatures(array $features, array $links): array
     {
         return array_map(function (array $feature) use ($links): array {
-            $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height', 'element', 'element_code', 'object', 'level', 'key', 'generated_code', 'generated_name']);
+            $data = Arr::only($feature, ['type', 'label', 'x', 'y', 'z', 'width', 'depth', 'height', 'element', 'element_code', 'object', 'level', 'key', 'generated_code', 'generated_name', 'automatic_code']);
             if (in_array($feature['element'] ?? null, ['floor-aisle', 'floor'], true)) {
                 $data['display_name'] = $feature['name'];
             }
@@ -228,7 +245,10 @@ final class WarehouseDesigner
     {
         $published = $this->revisions($site, '')->first();
         $publishedDraft = $this->publishedDraft($site, $published);
-        $previousObjects = $publishedDraft?->geometry['document']['objects'] ?? $this->fromVisual($published?->geometry)['objects'];
+        $previousDocument = $publishedDraft?->geometry['document'] ?? $this->fromVisual($published?->geometry);
+        $previousObjects = $previousDocument['objects'];
+        $previousObjectCodes = array_column($previousObjects, 'code', 'id');
+        $previousLocationCodes = array_column($previousDocument['overrides'] ?? [], 'code', 'key');
         $spec = $this->removeRacksOfDeletedStreets($spec, $previousObjects);
         $spec = $this->newCodeStyle($spec, $draft, $publishedDraft, $published);
         $plan = $this->geometry->project($spec, $site->code);
@@ -267,6 +287,14 @@ final class WarehouseDesigner
         $occupied = $occupied->union($stockTrace->flip());
 
         $result = ['new' => [], 'linked' => [], 'modified' => [], 'catalog_changes' => [], 'detached' => [], 'occupied' => [], 'conflicts' => [], 'warnings' => []];
+        $prefix = $spec['prefix'] ?? null;
+        $beforePrefix = $this->publishedPrefix($site, $published, $publishedDraft);
+        $result['prefix_change'] = $prefix !== null && $prefix !== $beforePrefix
+            ? ['before' => $beforePrefix, 'after' => $prefix] : null;
+        $claimingPrefix = $prefix !== null && $prefix !== $site->location_prefix;
+        if ($claimingPrefix && $this->prefixInUse($site, $prefix)) {
+            $result['conflicts'][] = ['code' => $prefix, 'kind' => 'prefix_taken', 'message' => 'El prefijo de ubicaciones ya está en uso en otra nave.'];
+        }
         $found = [];
         $elements = [];
         $seen = [];
@@ -297,8 +325,13 @@ final class WarehouseDesigner
                     unset($next['zone']);
                 }
                 $next = $spec['pattern'] === DesignerCodes::STANDARD ? $next + $before : $before;
-                $next['code'] = $feature['custom_code'] ?: (isset($old['generated_code']) && $old['generated_code'] === $location->code
+                $wasAutomatic = $old['automatic_code'] ?? (! ($previousLocationCodes[$old['key'] ?? ''] ?? null)
+                    && ! ($previousObjectCodes[$old['object'] ?? ''] ?? null));
+                $matchesGenerated = ($old['generated_code'] ?? null) === $location->code;
+                $next['code'] = $feature['custom_code'] ?: ($matchesGenerated && (! $result['prefix_change'] || $wasAutomatic)
                     ? $feature['code'] : $location->code);
+                $feature['automatic_code'] = $feature['automatic_code'] && $matchesGenerated
+                    && (! $result['prefix_change'] || $wasAutomatic);
                 $next['name'] = $feature['custom_name'] ?: (isset($old['generated_name']) && $old['generated_name'] === $location->name
                     ? $feature['name'] : $location->name);
                 $feature['code'] = $next['code'];
@@ -367,6 +400,16 @@ final class WarehouseDesigner
                     'message' => 'El nuevo código pertenece a otra ubicación de esta nave. Elige un código libre.'];
             }
         }
+        $aliases = LocationCodeAlias::query()->where('warehouse_id', $site->id)->pluck('location_id', 'code');
+        foreach (array_merge($result['new'], $result['catalog_changes']) as $entry) {
+            $code = LocationCode::normalize($entry['after']['code']);
+            $owner = $aliases->get($code);
+            if ($owner !== null && (int) $owner !== ($entry['location_id'] ?? null)
+                && $code !== ($entry['before']['code'] ?? null)) {
+                $result['conflicts'][] = ['key' => $entry['key'], 'object' => $entry['object'], 'code' => $code,
+                    'message' => 'El código pertenece a una etiqueta anterior de otra ubicación de esta nave. Elige un código libre.'];
+            }
+        }
         $result['retirement'] = $retiring->isEmpty() ? null : $this->retirement->impact($locations->only($retiring->keys()->all())->values());
         $result['capacity_changes'] = $this->capacity->review($plan['features'], array_intersect($links, $locations->keys()->all()), $spec['objects']);
         $paths = array_filter($plan['features'], fn ($f) => $f['type'] === 'aisle');
@@ -381,7 +424,7 @@ final class WarehouseDesigner
         }
 
         return $result + ['geometry' => $plan, 'document' => $spec, 'published_version' => $version,
-            'already_published' => ! $result['catalog_changes'] && ! $result['new'] && ! $result['detached'] && ! $result['capacity_changes']
+            'already_published' => ! $claimingPrefix && ! $result['catalog_changes'] && ! $result['new'] && ! $result['detached'] && ! $result['capacity_changes']
                 && ($draft?->geometry['published_version'] ?? null) === $version && $draft?->geometry['document'] == $spec,
             'token' => hash('sha256', json_encode($this->canonical([$spec, $draft?->version, $version, $result]), JSON_THROW_ON_ERROR)),
         ];
@@ -427,6 +470,23 @@ final class WarehouseDesigner
         $spec['excluded_slots'] = array_values(array_filter($spec['excluded_slots'] ?? [], $keep));
 
         return $spec;
+    }
+
+    private function publishedPrefix(Warehouse $site, ?WarehousePlanRevision $published, ?WarehousePlanRevision $publishedDraft = null): ?string
+    {
+        return $site->location_prefix ?? $published?->geometry['location_prefix']
+            ?? ($publishedDraft ?? $this->publishedDraft($site, $published))?->geometry['document']['prefix']
+            ?? DesignerCodes::prefix($site->code);
+    }
+
+    private function prefixInUse(Warehouse $site, string $prefix): bool
+    {
+        $otherSites = Warehouse::query()->whereKeyNot($site->id);
+
+        return (clone $otherSites)->where('location_prefix', $prefix)->exists()
+            || $otherSites->whereNull('location_prefix')->where('active', true)->get()->contains(
+                fn (Warehouse $other): bool => $this->publishedPrefix($other, $this->revisions($other, '')->first()) === $prefix
+            );
     }
 
     private function publishedDraft(Warehouse $site, ?WarehousePlanRevision $published): ?WarehousePlanRevision
@@ -493,6 +553,7 @@ final class WarehouseDesigner
     private function validate(Warehouse $site, array $input): array
     {
         $spec = $this->geometry->validate($input);
+        $spec['prefix'] ??= $site->location_prefix;
         if (isset($spec['background']['asset']) && ! Storage::disk('local')->exists(self::assetPath($site, $spec['background']['asset']))) {
             throw ValidationException::withMessages(['background' => 'El plano de fondo no pertenece a esta nave.']);
         }

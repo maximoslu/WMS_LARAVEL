@@ -45,7 +45,7 @@ final class DesignerLocationCapacity
             $managed = ($before['source'] ?? null) === self::SOURCE;
             $changed = $explicit && (! $managed || ($before['value'] ?? null) !== $floor['pallet_capacity']);
             $previousLimit = $managed ? ($before['value'] ?? null) : null;
-            if ($id === null || $changed || ($previous['designer_geometry']['value'] ?? null) !== $geometry) {
+            if ($id === null || $changed || ! $this->sameGeometry($previous['designer_geometry']['value'] ?? null, $geometry)) {
                 $changes[] = ['key' => $floor['key'], 'code' => $floor['code'], 'location_id' => $id,
                     'before' => $previousLimit,
                     'after' => $explicit ? $floor['pallet_capacity'] : $previousLimit,
@@ -75,7 +75,7 @@ final class DesignerLocationCapacity
         $settings = LocationCapacitySetting::query()->lockForUpdate()->find($location->id);
         $before = $settings?->facts ?? [];
         $after = $before;
-        if (($before['designer_geometry']['value'] ?? null) !== $change['geometry']) {
+        if (! $this->sameGeometry($before['designer_geometry']['value'] ?? null, $change['geometry'])) {
             $after['designer_geometry'] = $this->attribute($actor, $change['geometry']);
         }
         if (($after['type']['source'] ?? null) === self::SOURCE || ($after['type']['status'] ?? null) !== 'accredited') {
@@ -103,6 +103,19 @@ final class DesignerLocationCapacity
     private function floor(array $feature): bool
     {
         return $feature['type'] === 'slot' && in_array($feature['element'] ?? null, ['floor-aisle', 'floor'], true);
+    }
+
+    private function sameGeometry(mixed $stored, array $current): bool
+    {
+        if (! is_array($stored)) {
+            return false;
+        }
+
+        // MySQL can reorder keys in JSON objects.
+        ksort($stored);
+        ksort($current);
+
+        return $stored === $current;
     }
 
     private function geometry(array $floor): array

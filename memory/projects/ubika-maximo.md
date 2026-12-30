@@ -831,3 +831,7 @@ Administración / TRABAJO. Candidata aislada sobre `5e152489e9c6ad0275e2af7cfa0c
 ## 28/12/2026 · B1 · Operativa PDA
 
 Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 86894228. El terminal PDA incorpora Mi turno, toma y reanudación, recuperación del comprobante UUID, lectura asistida, destinos C1 en Recepción y progreso A1 en Carga. Agenda de guías y capturas actualizada. Laravel/MySQL 1.453 aprobadas, 15.539 aserciones y una omisión prevista. Dos carreras MySQL, 22 aserciones, Chromium 320/360/390/430, JavaScript 60/60, Vite 100 y Pint conformes. Queda el ensayo físico ALM-001. [Expediente](../../docs/research/WMS_B1_PDA.md).
+
+## 30/12/2026 · INC-004.2 · Prefijo de ubicaciones por nave
+
+El Diseñador confirma equivalencias y conserva los IDs, existencias y medidas de las ubicaciones. El prefijo se registra en la nave y los códigos anteriores se conservan para búsquedas y lecturas PDA. [Expediente](../../docs/research/WMS_INC_004_2_PREFIJOS.md).

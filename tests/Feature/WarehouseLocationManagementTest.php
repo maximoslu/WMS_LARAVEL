@@ -8,11 +8,13 @@ use App\Models\GoodsReceiptLine;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\LocationCapacitySetting;
+use App\Models\LocationCodeAlias;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehousePlanRevision;
+use App\Services\Locations\LocationCatalogService;
 use App\Services\WarehouseVisual\WarehouseDesigner;
 use App\Support\WmsNavigation;
 use Database\Seeders\ClientSeeder;
@@ -20,11 +22,48 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class WarehouseLocationManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_a_previous_label_is_searchable_and_reserved_for_its_existing_location(): void
+    {
+        $this->seedBaseData();
+        $site = Warehouse::factory()->create();
+        $elsewhere = Warehouse::factory()->create();
+        $location = Location::factory()->for($site)->create(['code' => 'PRU-CALLE-101']);
+        $oldCode = 'N23-CALLE-1';
+        LocationCodeAlias::remember($location, $oldCode);
+        Location::factory()->for($elsewhere)->create(['code' => $oldCode]);
+
+        $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->get(route('locations.index', ['warehouse_id' => $site->id, 'search' => 'n23-calle-1']))
+            ->assertOk()->assertViewHas('locations', fn ($results) => $results->getCollection()->modelKeys() === [$location->id]);
+        $this->getJson(route('ajax.locations', ['q' => 'n23-calle-1']))
+            ->assertOk()->assertJsonFragment(['id' => $location->id, 'value' => 'PRU-CALLE-101']);
+
+        $location->update(['code' => $oldCode]);
+        $location->update(['code' => 'PRU-CALLE-101']);
+        $location->forceFill(['active' => false, 'catalog_version' => 1])->save();
+        $this->get(route('locations.index', ['warehouse_id' => $site->id, 'search' => $oldCode]))
+            ->assertOk()->assertViewHas('locations', fn ($results) => $results->isEmpty());
+
+        $this->expectException(ValidationException::class);
+        Location::factory()->for($site)->create(['code' => $oldCode]);
+    }
+
+    public function test_matrix_cannot_claim_a_previous_label(): void
+    {
+        $site = Warehouse::factory()->create();
+        $location = Location::factory()->for($site)->create(['code' => 'PRU-CALLE-101']);
+        LocationCodeAlias::remember($location, 'ANTIGUO-1-A');
+
+        $this->expectException(ValidationException::class);
+        app(LocationCatalogService::class)->createMatrix($site->id, 'ANTIGUO', 1, 2, ['A']);
+    }
 
     public function test_only_superadmin_can_list_warehouses(): void
     {

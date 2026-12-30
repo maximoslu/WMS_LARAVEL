@@ -4,6 +4,7 @@ namespace App\Services\Stock;
 
 use App\Models\InventoryMovement;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\PickingReplenishment;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
@@ -94,7 +95,7 @@ final class PdaPickingReplenishment
         }
 
         abort_unless($job->started_at && $job->pda_device_id === $device, 409, 'Inicia la instrucción desde la PDA asignada.');
-        if (LocationCode::normalize($data['location']) !== $destination->code || (int) $data['quantity'] !== $job->quantity_units) {
+        if (! LocationCodeAlias::matches($destination, $data['location']) || (int) $data['quantity'] !== $job->quantity_units) {
             throw ValidationException::withMessages(['location' => 'Coteja el destino y la cantidad exacta de la instrucción.']);
         }
 
@@ -138,7 +139,7 @@ final class PdaPickingReplenishment
         abort_unless($loads->isEmpty() && $this->availability->eligibleUnits($source) - $holds->sum('remaining_units') >= $job->quantity_units
             && $atPicking->sum('quantity_units') + $job->quantity_units <= $job->assessment['maximum_units'], 409,
             'Cambió la disponibilidad, la preparación o el máximo de picking.');
-        if ($reading !== null && (LocationCode::normalize($reading['location']) !== $origin->code
+        if ($reading !== null && (! LocationCodeAlias::matches($origin, $reading['location'])
             || mb_strtoupper(trim($reading['sku'])) !== mb_strtoupper($source->item->sku)
             || LotNormalizer::normalize($reading['lot'] ?? null) !== $source->lot)) {
             throw ValidationException::withMessages(['location' => 'Lee la ubicación, la referencia y el lote del origen indicado.']);

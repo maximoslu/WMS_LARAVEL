@@ -16,6 +16,17 @@ const codePiece = (text) => String(text).toUpperCase().replace(/[^A-Z0-9]+/g, '-
 export const MAXIMO = 'MAXIMO';
 export const COMPACT = 'compact';
 export const floorStorage = new Set(['floor-aisle', 'floor']);
+
+export function normalizePrefix(value) {
+    const text = String(value ?? '').trim();
+    return /^[A-Za-z0-9]{1,12}$/.test(text) ? text.toUpperCase() : '';
+}
+
+export function prefixExamples(value) {
+    const prefix = normalizePrefix(value);
+    return prefix ? ['CALLE-1', 'CALLE-2', 'ZONA-1', 'E01-01-01'].map((suffix) => prefix + '-' + suffix) : [];
+}
+
 export const warehousePrefix = (code) => {
     const match = String(code).trim().match(/^(?:NAVE[ -]*|N)?0*([1-9][0-9]{0,5})(?:$|[- ])/i);
     return match ? 'N' + match[1] : '';
@@ -28,9 +39,14 @@ const compactFamilies = { 'floor-aisle': 'CALLE', floor: 'ZONA' };
 const compact = (object) => object.code_style === COMPACT;
 const sequence = (object) => compact(object) ? (compactFamilies[object.type] || families[object.type]) : families[object.type];
 
-function elementNumber(object) {
-    return compact(object) && object.type === 'floor-aisle' && /^0*[1-9][0-9]{0,5}$/.test(object.aisle || '')
-        ? Number(object.aisle) : Number(object.number) || null;
+export function elementNumber(object) {
+    if (compact(object) && object.type === 'floor-aisle') {
+        const labelNumber = String(object.label ?? '').trim().match(/^Calle[ \t]+(0*[1-9][0-9]{0,5})$/i)?.[1];
+        if (labelNumber) return Number(labelNumber);
+        const aisle = String(object.aisle ?? '').trim();
+        if (/^0*[1-9][0-9]{0,5}$/.test(aisle)) return Number(aisle);
+    }
+    return Number(object.number) || null;
 }
 
 function compactElement(object, prefix) {
@@ -83,7 +99,7 @@ export function rect(object, { x = 0, y = 0, width = object.width, depth = objec
 }
 
 function slotData(document, obj, key, level, position, warehouseCode, links, standardCode, compactCode, overrides) {
-    const tokens = { nave: codePiece(warehouseCode), calle: codePiece(obj.aisle || '00'), lado: obj.side || 'C',
+    const tokens = { nave: normalizePrefix(document.prefix) || codePiece(warehouseCode), calle: codePiece(obj.aisle || '00'), lado: obj.side || 'C',
         rack: codePiece(obj.label), nivel: level, posicion: position };
     const override = overrides.get(key);
     const proposal = document.pattern === MAXIMO || compact(obj) ? standardCode
@@ -104,7 +120,7 @@ export function previewGeometry(document, warehouseCode) {
     const links = new Map(document.links.map((link) => [link.key, link.location_id]));
     const overrides = new Map((document.overrides || []).map((entry) => [entry.key, entry]));
     const excluded = new Set(document.excluded_slots || []);
-    const prefix = document.prefix || warehousePrefix(warehouseCode);
+    const prefix = normalizePrefix(document.prefix) || warehousePrefix(warehouseCode);
     const suggestions = objects.map((object) => ({ ...object, code_style: COMPACT }));
     numberElements(suggestions, false);
     const suggestedCodes = new Map(suggestions.map((object) => [object.id, compactElement(object, prefix)]));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyScale, arrange, generateAisles, makeObject, mm, numberElements, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
+import { applyScale, arrange, generateAisles, makeObject, mm, normalizePrefix, numberElements, prefixExamples, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
 import { matchLocationPairs, putOverride } from '../../../resources/js/warehouse-designer/catalog.js';
 import { palletColor, palletFacts } from '../../../resources/js/warehouse-designer/capacity.js';
 
@@ -66,6 +66,31 @@ test('las nuevas calles, zonas y posiciones adoptan códigos cortos en planos hi
     assert.equal(get(previewGeometry(document, '23'), 'c1').code, 'N23-CALLE-ALFA');
     document.models[0] = { ...rackModel, positions: 2 };
     assert.equal(get(previewGeometry(document, '23'), 'e3:4:2:2').code, 'N23-E03-02-04-02');
+});
+
+test('la nomenclatura se previsualiza con el prefijo operativo normalizado de cada nave', () => {
+    for (const prefix of ['PRU', 'N38', 'N23']) {
+        assert.deepEqual(prefixExamples(' ' + prefix.toLowerCase() + ' '), [
+            prefix + '-CALLE-1', prefix + '-CALLE-2', prefix + '-ZONA-1', prefix + '-E01-01-01',
+        ]);
+    }
+    assert.equal(normalizePrefix(' abc123456789 '), 'ABC123456789');
+    assert.equal(normalizePrefix(' 38 '), '38');
+    assert.equal(prefixExamples('0')[0], '0-CALLE-1');
+    for (const value of ['', 'AB C', 'PRU-1', 'AÑ', 'ß', 'ABC1234567890']) assert.deepEqual(prefixExamples(value), []);
+});
+
+test('una calle de suelo numerada toma su código del nombre y conserva el código manual', () => {
+    const street = { ...makeObject('floor-aisle', 'Calle 101', 0, 0, null, 'c1'), number: 1, aisle: '01' };
+    const second = makeObject('floor-aisle', ' calle 00102 ', 2000, 0, null, 'c2');
+    const document = { prefix: 'PRU', pattern: 'MAXIMO', models: [], objects: [street, second],
+        links: [{ key: 'c1', location_id: 17 }] };
+    const codes = () => previewGeometry(document, '23').features.map(({ key, code, location_id }) => [key, code, location_id]);
+    assert.deepEqual(codes(), [['c1', 'PRU-CALLE-101', 17], ['c2', 'PRU-CALLE-102', null]]);
+    document.prefix = 'N38';
+    putOverride(document, 'c2', { code: 'CALLE-PERSONALIZADA' });
+    assert.deepEqual(codes(), [['c1', 'N38-CALLE-101', 17], ['c2', 'CALLE-PERSONALIZADA', null]]);
+    assert.equal(previewGeometry({ ...document, prefix: null }, 'Ensayo').features[0].code, '');
 });
 
 test('las medidas admiten decimales en español con precisión de un milímetro', () => {

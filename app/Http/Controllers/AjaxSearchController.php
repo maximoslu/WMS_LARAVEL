@@ -6,6 +6,7 @@ use App\Enums\MerchandiseManagementMode;
 use App\Models\Client;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\Supplier;
@@ -213,11 +214,13 @@ class AjaxSearchController extends Controller
         }
 
         $normalizedQuery = LocationCode::normalize($query);
+        $aliases = LocationCodeAlias::query()->where('code', $normalizedQuery)->pluck('warehouse_id', 'location_id');
         $locations = (isset($validated['client_id']) && (int) $validated['client_id'] > 0
             ? $integrity->compatibleLocationOptionsForClient((int) $validated['client_id'])
             : $integrity->activeCanonicalLocationOptions())
             ->filter(fn ($location): bool => str_contains(LocationCode::normalize($location->code), $normalizedQuery)
-                || str_contains(LocationCode::normalize($location->displayLabel()), $normalizedQuery))
+                || str_contains(LocationCode::normalize($location->displayLabel()), $normalizedQuery)
+                || (! $location->retired() && (int) $aliases->get($location->id) === $location->warehouse_id))
             ->take((int) ($validated['limit'] ?? 10))
             ->map(fn (Location $location): array => [
                 'id' => $location->id,

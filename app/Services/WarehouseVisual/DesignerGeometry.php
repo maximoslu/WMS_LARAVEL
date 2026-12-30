@@ -28,12 +28,16 @@ final class DesignerGeometry
 
     public function validate(array $spec): array
     {
+        if (is_string($spec['prefix'] ?? null)) {
+            $spec['prefix'] = DesignerCodes::normalizePrefix($spec['prefix']);
+        }
+
         $size = self::SIZE;
         $data = Validator::make($spec, [
             'width' => $size, 'depth' => $size, 'height' => 'required|integer|min:1|max:100000',
             'orientation' => 'required|in:N,E,S,O', 'access' => 'nullable|string|max:80',
             'pattern' => ['required', 'string', 'max:90', 'regex:/\A(?:[A-Z0-9-]|\{(?:nave|calle|lado|rack|nivel|posicion)\})+\z/D'],
-            'prefix' => ['nullable', 'regex:/\AN[1-9][0-9]{0,5}\z/D'],
+            'prefix' => ['nullable', 'string', 'regex:/\A[A-Z0-9]{1,12}\z/D'],
             'background' => 'nullable|array:asset,x,y,width,depth,opacity,visible,locked',
             'background.asset' => ['required_with:background', 'regex:/\A[0-9a-f]{32}\.(?:png|jpg|webp|pdf)\z/D'],
             'background.x' => 'required_with:background|integer|between:-1000000,1000000',
@@ -86,7 +90,7 @@ final class DesignerGeometry
             'overrides.*.key' => ['required', 'distinct:strict', 'regex:/\A[A-Za-z0-9_-]+(?::\d+:\d+:\d+)?\z/D', 'max:85'],
             'overrides.*.code' => ['nullable', 'regex:/\A[A-Z0-9-]{1,48}\z/D'],
             'overrides.*.name' => 'nullable|string|max:100',
-        ])->validate();
+        ], ['prefix.regex' => 'Usa de 1 a 12 letras de la A a la Z o números, sin espacios interiores.'])->validate();
 
         foreach ($data['models'] as $model) {
             if (array_sum($model['levels']) > $model['height']) {
@@ -123,8 +127,8 @@ final class DesignerGeometry
         $standard = $spec['pattern'] === DesignerCodes::STANDARD;
         $compact = collect($spec['objects'])->contains(fn (array $object): bool => DesignerCodes::compact($object));
         $prefix = $standard || $compact ? ($spec['prefix'] ?? DesignerCodes::prefix($warehouseCode)) : null;
-        if (($standard || $compact) && ! $prefix && $spec['objects'] !== []) {
-            $this->fail('prefix', 'Indica el código MAXIMO de la nave, por ejemplo N23.');
+        if (($standard || $compact) && $prefix === null && $spec['objects'] !== []) {
+            $this->fail('prefix', 'Indica el prefijo de ubicaciones de esta nave.');
         }
         $overrides = array_column($spec['overrides'] ?? [], null, 'key');
         $excluded = array_fill_keys($spec['excluded_slots'] ?? [], true);
@@ -244,7 +248,10 @@ final class DesignerGeometry
         $floorAisle = $object['type'] === 'floor-aisle';
         $aisle = $token(($object['aisle'] ?? '') ?: ($floorAisle ? ($standardCode ?? '00') : '00'));
         if ($compact && $floorAisle && DesignerCodes::number($object) !== null) {
-            $aisle = $token(($object['aisle'] ?? '') ?: (string) DesignerCodes::number($object));
+            $namedStreet = DesignerCodes::namedStreetNumber($object);
+            $aisle = $namedStreet === null
+                ? $token(($object['aisle'] ?? '') ?: (string) DesignerCodes::number($object))
+                : (string) $namedStreet;
             if (ctype_digit($aisle)) {
                 $aisle = (string) (int) $aisle;
             }
@@ -253,7 +260,7 @@ final class DesignerGeometry
         $customCode = $edits[$key]['code'] ?? ($object['id'] === $key ? ($object['code'] ?? null) : null);
         $standard = $spec['pattern'] === DesignerCodes::STANDARD || $compact;
         $code = $standard ? ($standardCode ?? '') : strtr($spec['pattern'], [
-            '{nave}' => $token($warehouseCode), '{calle}' => $aisle, '{lado}' => $object['side'] ?? 'C',
+            '{nave}' => $spec['prefix'] ?? $token($warehouseCode), '{calle}' => $aisle, '{lado}' => $object['side'] ?? 'C',
             '{rack}' => $rack, '{nivel}' => $level, '{posicion}' => $position,
         ]);
 
@@ -266,6 +273,7 @@ final class DesignerGeometry
 
         return ['key' => $key, 'code' => $customCode ?: $code, 'custom_code' => $customCode,
             'generated_code' => $customCode ?: $code, 'generated_name' => $generatedName,
+            'automatic_code' => ! $customCode,
             'custom_name' => $name, 'name' => $generatedName,
             'zone' => $object['type'] === 'floor' ? ($customCode ?: $code) : null,
             'aisle' => $aisle, 'rack' => $flat ? null : $rack, 'level' => $flat ? null : $level, 'position' => $flat ? null : $position];

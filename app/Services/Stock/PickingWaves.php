@@ -3,6 +3,7 @@
 namespace App\Services\Stock;
 
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
@@ -149,7 +150,8 @@ final class PickingWaves
         $required = $detail['required'];
         abort_unless(in_array($required, ['zone', 'consolidation'], true), 409, 'Actualiza la tarea para revisar la próxima lectura.');
         $this->check($tote === $member->tote, 'La cubeta leída pertenece a otro pedido.');
-        $this->check($detail['location_code'] === $locationCode, 'Lee el código de la ubicación indicada.');
+        $this->check($detail['location_code'] === $locationCode
+            || LocationCodeAlias::owner($task->warehouse_id, $locationCode) === $detail['location_id'], 'Lee el código de la ubicación indicada.');
         $this->check($required !== 'consolidation' || $detail['order'] === $reference, 'El pedido leído no corresponde a esta cubeta.');
 
         $event = PickingWaveEvent::query()->create([

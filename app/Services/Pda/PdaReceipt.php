@@ -5,6 +5,7 @@ namespace App\Services\Pda;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
 use App\Models\ReceiptQuarantineCase;
@@ -158,6 +159,7 @@ final class PdaReceipt
         }
 
         $destinations = null;
+        $destinationCodes = null;
         foreach ($lines as $line) {
             $data = $input->get($line->id);
             $retained = $pending->get($line->id);
@@ -190,8 +192,10 @@ final class PdaReceipt
                 $this->invalid('receipt_lines', 'Ajusta en Entradas la composición física de palés y picos antes de cambiar esta cantidad.');
             }
             if ($locationCode !== '') {
-                $destinations ??= $this->destinations($task)->keyBy(fn (Location $location): string => LocationCode::normalize($location->code));
-                $destination = $destinations->get($locationCode);
+                $destinations ??= $this->destinations($task)->keyBy('id');
+                $destinationCodes ??= $destinations->keyBy(fn (Location $location): string => LocationCode::normalize($location->code));
+                $aliasOwner = LocationCodeAlias::owner($task->warehouse_id, $locationCode);
+                $destination = $aliasOwner === null ? $destinationCodes->get($locationCode) : $destinations->get($aliasOwner);
                 if ($destination === null) {
                     $this->invalid('receipt_lines', 'El código de destino no corresponde a una ubicación activa de esta nave y cliente.');
                 }
