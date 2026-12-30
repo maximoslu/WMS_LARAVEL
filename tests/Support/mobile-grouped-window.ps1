@@ -59,11 +59,11 @@ if ($ConsumerScript) {
     }
 }
 
-$mutex = [Threading.Mutex]::new($false, 'MAXIMO_WMS_MOBILE_GROUPED_WINDOW')
-$locked = $false
+$groupMutex = [Threading.Mutex]::new($false, 'MAXIMO_WMS_MOBILE_GROUPED_WINDOW')
+$groupWindowLocked = $false
 try {
-    $locked = $mutex.WaitOne(0)
-    if (!$locked) { throw 'Ya hay una ventana agrupada en ejecución.' }
+    $groupWindowLocked = $groupMutex.WaitOne(0)
+    if (!$groupWindowLocked) { throw 'Ya hay una ventana agrupada en ejecución.' }
 
     $runner = Join-Path $centralDirectory 'LAB/WMS-MOBILE/lab.ps1'
     . $runner -Action Status
@@ -159,7 +159,13 @@ try {
     } finally {
         try {
             if ($groupFixtureSeeded) {
-                Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment)
+                try {
+                    if ($ConsumerScript) {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'audit') $groupFixtureEnvironment)
+                    }
+                } finally {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment)
+                }
             }
         } finally {
             $script:mobileGroupedEnabled = $false
@@ -184,6 +190,6 @@ try {
         }
     }
 } finally {
-    if ($locked) { $mutex.ReleaseMutex() }
-    $mutex.Dispose()
+    if ($groupWindowLocked) { $groupMutex.ReleaseMutex() }
+    $groupMutex.Dispose()
 }

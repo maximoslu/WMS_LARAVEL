@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\MerchandiseManagementMode;
 use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\Location;
@@ -37,14 +38,16 @@ final class MobileRelocationLabSeeder extends Seeder
                 throw new RuntimeException('Usa una cohorte nueva para conservar los resultados del ensayo anterior.');
             }
 
+            $grouped = config('mobile.variant') === 'grouped';
+            $cases = $grouped ? ['REPLAY', 'RACE', 'LOSS'] : ['REPLAY', 'RACE'];
             $locations = [];
-            foreach (['ORIGIN', 'A', 'B', 'C'] as $suffix) {
+            foreach ($grouped ? ['ORIGIN', 'A', 'B', 'C'] : ['ORIGIN', 'A', 'B'] as $suffix) {
                 $location = Location::query()->create([
                     'warehouse_id' => $warehouse->id, 'code' => $prefix.'-'.$suffix,
                     'name' => 'Ubicación sintética de reubicación', 'active' => true,
                 ]);
                 $locations[$suffix] = $location;
-                $facts = ['type' => 'estanteria', 'use' => 'available', 'product_units' => 14, 'families' => ['*']];
+                $facts = ['type' => 'estanteria', 'use' => 'available', 'product_units' => $suffix === 'ORIGIN' ? 7 * count($cases) : 14, 'families' => ['*']];
                 $facts = array_map(fn ($value): array => ['status' => 'accredited', 'value' => $value], $facts);
                 foreach (['dimensions', 'logistic_units', 'volume_cm3', 'weight_g'] as $axis) {
                     $facts[$axis] = ['status' => 'not_applicable'];
@@ -55,10 +58,11 @@ final class MobileRelocationLabSeeder extends Seeder
                 'receipt_number' => $prefix.'-ENT', 'client_id' => $warehouse->client_id, 'created_by' => $operator->id,
                 'status' => GoodsReceipt::STATUS_DRAFT, 'received_at' => now()->toDateString(), 'notify_on_confirmation' => false,
             ]);
-            foreach (['REPLAY', 'RACE', 'LOSS'] as $case) {
+            foreach ($cases as $case) {
                 $item = Item::query()->create([
                     'client_id' => $warehouse->client_id, 'sku' => $prefix.'-'.$case,
                     'description' => 'Referencia sintética de reubicación', 'units_per_pallet' => 0,
+                    'merchandise_management_mode' => MerchandiseManagementMode::Units,
                     'default_location_id' => $locations['ORIGIN']->id, 'status' => Item::STATUS_ACTIVE, 'active' => true,
                 ]);
                 $receipt->lines()->create([

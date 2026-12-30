@@ -19,7 +19,7 @@ $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
 $action = $argv[1] ?? '';
 if (! is_string($repository) || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
-    || ! in_array($action, ['seed', 'close'], true) || getenv('MAIL_MAILER') !== 'array'
+    || ! in_array($action, ['seed', 'audit', 'close'], true) || getenv('MAIL_MAILER') !== 'array'
     || getenv('BREVO_ENABLED') !== 'false' || ! in_array(getenv('OPENAI_API_KEY'), ['', false], true)) {
     exit(64);
 }
@@ -34,6 +34,12 @@ try {
 
     $domain = 'putaway-'.strtolower($cohort).'.mobile-lab.test';
     $label = 'MOB-F3 grupo '.$cohort;
+    if ($action === 'audit') {
+        require $repository.'/tests/Support/mobile-grouped-audit.php';
+        echo json_encode(auditGroupedMobileCohort($cohort, $label), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
+        exit(0);
+    }
+
     $result = DB::transaction(function () use ($action, $cohort, $domain, $label): array {
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole();
         if ($action === 'close') {
