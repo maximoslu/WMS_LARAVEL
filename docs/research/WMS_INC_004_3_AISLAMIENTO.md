@@ -15,3 +15,7 @@ Se separaron retirada, revisión de prefijo y publicación. La retirada confirma
 ## DEC-002 · Candidata en validación
 
 SQLite focal diseñador 15 casos y 398 aserciones. Catálogo, reinicio, compatibilidad de Entradas y PDA 60 casos y 760 aserciones. Chromium confirmó el binomio histórico, cancelación, retirada de Calle 101, conciliación de 20 unidades y delta cero en Nave 23 y Nave 38. Primera acción exacta: verificar MySQL focal, suite Laravel y diff, cotejar integración con INC-005, publicar solo si las pruebas pasan y comprobar Forge y 18102.
+
+## Cierre técnico
+
+GitHub main f65b0e41214d52c6e4418a8b68d85096e93fa42e y Forge 87131292 verificados. 18102 sincronizado, con salud, Diseñador, catálogo y alta de Entradas HTTP 200 y 729 unidades ficticias conciliadas. SQLite 1.597 aprobadas, MySQL 166 aprobadas, una omitida en cada motor, JavaScript 77, Vite 110, Pint y Chromium conformes. Producción contrastada en lectura. Pendiente la aceptación de Dirección al configurar PRU y confirmar Calle 101 en Almacén de pruebas.
