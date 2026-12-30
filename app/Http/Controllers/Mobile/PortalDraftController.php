@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mobile;
 
 use App\Http\Requests\StoreMobilePortalDraftRequest;
 use App\Models\MerchandiseRequest;
+use App\Models\MerchandiseRequestLine;
 use App\Models\User;
 use App\Services\MerchandiseRequests\MerchandiseRequestCreationService;
 use App\Services\Mobile\MobileAccess;
@@ -12,6 +13,7 @@ use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
 use App\Support\Stock\StockVariantCatalog;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -92,6 +94,43 @@ final class PortalDraftController
         return response()->json($this->encode($this->visibleReceipt($actor, $this->clientId($actor), $key)));
     }
 
+    public function index(Request $request): JsonResponse
+    {
+        $drafts = $this->visibleDrafts($request->user());
+        $page = $this->pageNumber($request);
+        $results = $drafts->withCount('lines')->orderByDesc('created_at')->orderByDesc('id')->simplePaginate(25, page: $page);
+
+        return response()->json([
+            'items' => $results->getCollection()->map($this->draftSummary(...))->values(),
+            'page' => $page,
+            'nextPage' => $results->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ]);
+    }
+
+    public function show(Request $request, string $draftId): JsonResponse
+    {
+        $drafts = $this->visibleDrafts($request->user());
+        $id = filter_var($draftId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_if($id === false, 404);
+        $page = $this->pageNumber($request);
+        $draft = $drafts->withCount('lines')->findOrFail($id);
+        $lines = $draft->lines()->with(['item' => fn ($query) => $query->where('client_id', $draft->client_id)])
+            ->orderBy('id')->simplePaginate(25, page: $page);
+
+        return response()->json($this->draftSummary($draft) + [
+            'notes' => $draft->notes,
+            'serviceLevelLabel' => $draft->serviceLevelLabel(),
+            'lines' => $lines->getCollection()->map(static fn (MerchandiseRequestLine $line): array => [
+                'id' => (string) $line->id,
+                'sku' => $line->item?->sku,
+                'lot' => $line->lot,
+                'quantityLabel' => $line->requestedQuantityLabel(),
+            ])->values(),
+            'page' => $page,
+            'nextPage' => $lines->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ]);
+    }
+
     public function options(Request $request, StockVariantCatalog $catalog): JsonResponse
     {
         $clientId = $this->clientId($this->sessions->user($request));
@@ -122,6 +161,27 @@ final class PortalDraftController
         abort_unless($this->access->portalOwner($actor), 403);
 
         return (int) $actor->client_id;
+    }
+
+    private function visibleDrafts(User $actor): Builder
+    {
+        return MerchandiseRequest::query()->where('client_id', $this->clientId($actor))
+            ->where('requested_by', $actor->id)->where('status', MerchandiseRequest::STATUS_DRAFT);
+    }
+
+    private function pageNumber(Request $request): int
+    {
+        return (int) ($request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:1000']])['page'] ?? 1);
+    }
+
+    private function draftSummary(MerchandiseRequest $draft): array
+    {
+        return [
+            'id' => (string) $draft->id,
+            'reference' => $draft->referenceCode(),
+            'createdAt' => $draft->created_at?->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
+            'lineCount' => (int) $draft->lines_count,
+        ];
     }
 
     private function visibleReceipt(User $actor, int $clientId, string $key, bool $lock = false): object

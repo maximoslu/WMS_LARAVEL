@@ -30,6 +30,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->name('portal.order-drafts.operation');
         Route::get('/portal/order-draft-options', [PortalDraftController::class, 'options'])
             ->name('portal.order-drafts.options');
+        Route::get('/portal/order-drafts', [PortalDraftController::class, 'index'])->name('portal.order-drafts.index');
+        Route::get('/portal/order-drafts/{draftId}', [PortalDraftController::class, 'show'])
+            ->whereNumber('draftId')->name('portal.order-drafts.show');
         Route::get('/documents', [ReadController::class, 'documents'])->name('documents.index');
         Route::get('/documents/{documentId}/content', [ReadController::class, 'content'])
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');

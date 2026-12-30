@@ -119,6 +119,30 @@ final class MobilePortalDraftTest extends TestCase
         $this->assertDatabaseCount('mobile_portal_draft_receipts', 0);
     }
 
+    public function test_saved_draft_is_recoverable_without_operation_key_on_the_owners_screen(): void
+    {
+        $client = Client::factory()->create(['active' => true]);
+        $owner = $this->owner($client);
+        $other = $this->owner($client);
+        $this->authenticate($owner);
+        $receipt = $this->postJson(self::PATH, ['notes' => 'Borrador móvil visible tras volver a entrar'], [
+            'Idempotency-Key' => (string) Str::uuid(),
+        ])->assertCreated()->json();
+        $draft = MerchandiseRequest::query()->findOrFail($receipt['subjectId']);
+        $this->authenticate($owner);
+        $this->getJson(self::PATH)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.reference', $draft->referenceCode())->assertJsonMissingPath('items.0.key');
+        $this->getJson(self::PATH.'/'.$draft->id)->assertOk()->assertJsonPath('id', (string) $draft->id)
+            ->assertJsonPath('lineCount', 0)->assertJsonPath('notes', $draft->notes)->assertJsonMissingPath('key');
+        $this->authenticate($other);
+        $this->getJson(self::PATH)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson(self::PATH.'/'.$draft->id)->assertNotFound();
+        $this->authenticate($owner);
+        $draft->update(['status' => MerchandiseRequest::STATUS_PENDING]);
+        $this->getJson(self::PATH.'/'.$draft->id)->assertNotFound();
+        $this->assertDatabaseCount('stock_reservations', 0);
+    }
+
     public function test_draft_uses_canonical_stock_lines_and_replays_after_catalog_change(): void
     {
         $client = Client::factory()->create(['active' => true]);
@@ -142,6 +166,8 @@ final class MobilePortalDraftTest extends TestCase
         $this->assertDatabaseHas('merchandise_request_lines', [
             'merchandise_request_id' => $receipt['subjectId'], 'item_id' => $item->id, 'requested_units' => 100,
         ]);
+        $this->getJson(self::PATH.'/'.$receipt['subjectId'])->assertOk()->assertJsonPath('lineCount', 1)
+            ->assertJsonPath('lines.0.sku', $item->sku)->assertJsonStructure(['lines' => [['quantityLabel']]]);
         $this->assertSame(200, $stock->fresh()->quantity_units);
         Item::query()->whereKey($item->id)->update(['active' => false]);
         $this->postJson(self::PATH, $body, $headers)->assertCreated()->assertExactJson($receipt);

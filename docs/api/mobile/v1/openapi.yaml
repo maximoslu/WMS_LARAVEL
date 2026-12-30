@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.2
+  version: 1.8.0-lab.3
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -213,6 +213,20 @@ paths:
   /portal/order-drafts:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMyPortalOrderDrafts
+      description: Borradores activos de la cuenta titular solicitante en su cliente vigente.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+      responses:
+        '200':
+          description: Página de borradores propios por fecha de alta.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalDraftPage' }
+        default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createPortalOrderDraft
       description: Prototipo de laboratorio opt-in. Guarda un borrador de titular usando la validación y el servicio canónicos del WMS.
@@ -226,6 +240,26 @@ paths:
       responses:
         '201': { $ref: '#/components/responses/MobilePortalDraftReceipt' }
         '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/order-drafts/{draftId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: draftId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+    get:
+      operationId: readMyPortalOrderDraft
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+      responses:
+        '200':
+          description: Borrador propio y página de líneas de solicitud sin datos de reserva.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalDraftDetail' }
         default: { $ref: '#/components/responses/Error' }
   /portal/order-draft-operations/{key}:
     parameters:
@@ -1126,6 +1160,45 @@ components:
         timeTo: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
         palletsExpected: { type: [integer, 'null'], minimum: 0 }
         loadingDock: { type: [string, 'null'] }
+    MobilePortalDraftSummary:
+      type: object
+      required: [id, reference, createdAt, lineCount]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: string, minLength: 1 }
+        createdAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        lineCount: { type: integer, minimum: 0 }
+    MobilePortalDraftPage:
+      type: object
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/MobilePortalDraftSummary' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalDraftDetail:
+      allOf:
+        - { $ref: '#/components/schemas/MobilePortalDraftSummary' }
+        - type: object
+          required: [notes, serviceLevelLabel, lines, page, nextPage]
+          properties:
+            notes: { type: [string, 'null'] }
+            serviceLevelLabel: { type: string, minLength: 1 }
+            lines:
+              type: array
+              maxItems: 25
+              items:
+                type: object
+                required: [id, sku, lot, quantityLabel]
+                properties:
+                  id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+                  sku: { type: [string, 'null'] }
+                  lot: { type: [string, 'null'] }
+                  quantityLabel: { type: string, minLength: 1 }
+            page: { type: integer, minimum: 1, maximum: 1000 }
+            nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobilePortalDraftOption:
       type: object
       required: [id, sku, description, lot, quantityMin, quantityMax, selection]
