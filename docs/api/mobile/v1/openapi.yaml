@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.20
+  version: 1.8.0-lab.21
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1358,9 +1358,44 @@ paths:
         schema: { $ref: '#/components/schemas/IdempotencyKey' }
     get:
       operationId: readMobilePickingReceipt
-      description: Recupera el evento WMS del mismo operario con pareja vigente. El recibo sobrevive a la caducidad de la familia y al cierre.
+      description: Recupera el evento WMS de ejecución completa del mismo operario con pareja vigente. El recibo sobrevive a la caducidad de la familia y al cierre.
       responses:
         '200': { $ref: '#/components/responses/MobilePickingExecutionReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/shortages:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    post:
+      operationId: recordMobilePickingShortage
+      description: Registra la cantidad parcial positiva de un paso unitario reservado emitido y su faltante WMS. Requiere picking.shortage con pareja exacta, versión e ID y familia de asignación vigentes. Admite hasta 4096 bytes. La preparación queda pendiente de revisión en WMS.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePickingShortageInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingShortageReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/shortage-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePickingShortageReceipt
+      description: Recupera el comprobante del faltante móvil del mismo operario con pareja vigente. El comprobante sigue disponible tras caducar la asignación.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingShortageReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /tasks/putaway/{task}:
     parameters:
@@ -1739,6 +1774,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingReceipt' }
+    MobilePickingShortageReceipt:
+      description: Comprobante del faltante y las unidades verificadas en la transacción WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePickingShortageReceipt' }
     MobilePutawayReceipt:
       description: Constancia inmutable del comando WMS. La confirmación enlaza con el movimiento de inventario verificable.
       headers:
@@ -2105,7 +2148,7 @@ components:
         phase:
           type: string
           enum: [claim, start, issue, instructed, confirmed, closed, busy, review_required]
-          description: Un paso físico emitido con asignación vencida requiere revisar la preparación antes de volver a actuar.
+          description: Un faltante registrado o un paso físico emitido con asignación vencida requiere revisar la preparación ante el WMS.
         plannedUnits: { type: integer, minimum: 1 }
         assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }
     MobilePickingAction:
@@ -2144,6 +2187,41 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/Identifier' }
             - { type: 'null' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobilePickingShortageInput:
+      type: object
+      required: [assignmentId, version, quantityUnits, article, location, reason]
+      additionalProperties: false
+      properties:
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        quantityUnits:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: Unidades realmente preparadas. Ha de ser inferior al plan acreditado del paso.
+        article: { type: string, minLength: 1, maxLength: 191 }
+        location: { type: string, minLength: 1, maxLength: 120 }
+        lot: { type: [string, 'null'], maxLength: 191 }
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Motivo del operario para el faltante. Se recortan los espacios exteriores.
+    MobilePickingShortageReceipt:
+      type: object
+      required: [operationKey, runId, taskId, stepId, version, pickedUnits, missingUnits, shortageReference, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        runId: { $ref: '#/components/schemas/Identifier' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        stepId: { $ref: '#/components/schemas/Identifier' }
+        version: { type: integer, minimum: 1 }
+        pickedUnits: { type: integer, minimum: 1 }
+        missingUnits: { type: integer, minimum: 1 }
+        shortageReference: { type: string, pattern: '^PICK-SHORT-[1-9][0-9]{0,18}$' }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePickingRunDetail:
@@ -2705,7 +2783,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.execute, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
