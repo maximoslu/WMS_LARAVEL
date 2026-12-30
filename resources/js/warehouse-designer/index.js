@@ -1,7 +1,8 @@
 import '../../css/warehouse-designer.css';
 import { WarehouseScene, stateColors } from '../warehouse-visual/scene.js';
-import { applyScale, arrange, floorStorage, generateAisles, m, makeObject, MAXIMO, metric, mm, numberElements, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
+import { applyScale, arrange, COMPACT, floorStorage, generateAisles, m, makeObject, MAXIMO, metric, mm, numberElements, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
 import { matchLocationPairs, putOverride } from './catalog.js';
+import { palletColor, palletFacts } from './capacity.js';
 import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
 import { PlanCanvas } from './plan.js';
 import { bindLocationReset } from './reset-locations.js';
@@ -21,11 +22,11 @@ function mount(root) {
     const state = {
         document: null, baseline: null, geometry: null, version: 0, latest: 0, history: [],
         published: 0, occupancy: {}, locations: [], catalog: new Map(), objects: new Map(), stockRequest: 0, detailRequest: 0,
-        past: [], future: [], mode: '2d', slot: null, inspector: 'room', calibrate: null,
+        past: [], future: [], mode: '2d', slot: null, inspector: 'room', calibrate: null, palletLayer: false, pallet_capacity: {},
     };
     const plan = new PlanCanvas(byId('plan'), byId('background'), {
         pick, move, commit, drop, hover,
-        state: slotState, visible: visibleSlot,
+        color: displayColor, visible: visibleSlot, label: (feature) => feature.key ? slotCode(feature) : feature.element_code,
     });
     const scene = new WarehouseScene(byId('scene'), (picked, point, event) => {
         if (!picked) return;
@@ -39,8 +40,8 @@ function mount(root) {
         showStock();
     });
     scene.pickStructure = true;
-    scene.paint = (f) => ({ color: stateColors[slotState(f)], label: slotCode(f), dim: !visibleSlot(f) });
-    scene.slotVisible = (f) => !byId('filter-level').value || f.level === byId('filter-level').value;
+    scene.paint = (f) => ({ color: displayColor(f), label: slotCode(f), dim: !visibleSlot(f) });
+    scene.slotVisible = (f) => !f.level || !byId('filter-level').value || f.level === byId('filter-level').value;
     scene.detailLabels = (f) => f.key === state.slot || Boolean(byId('filter-level').value) || scene.camera.zoom >= 2;
 
     function copy() { return structuredClone(state.document); }
@@ -48,6 +49,9 @@ function mount(root) {
     function selected() { return state.document?.objects.find((item) => selection.has(item.id)); }
     function currentSlot() { return state.geometry?.features.find((entry) => entry.key === state.slot); }
     function slotCode(entry) { return entry.customCode || state.catalog.get(entry.location_id)?.code || entry.code; }
+    function planPrefix() { return state.document.prefix || warehousePrefix(root.dataset.code); }
+    function elementSlot(object) { return state.geometry?.features.find((entry) => entry.key === object.id); }
+    function recordedPalletCapacity(object) { return state.pallet_capacity?.[elementSlot(object)?.location_id]; }
 
     async function api(url, data, method = 'POST') {
         const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': root.dataset.csrf };
@@ -89,7 +93,13 @@ function mount(root) {
     function change(action) {
         const before = copy();
         action(state.document);
-        if (state.document.pattern === MAXIMO) numberElements(state.document.objects);
+        if (!planPrefix() && state.document.pattern !== MAXIMO) {
+            const existing = new Set(before.objects.map((object) => object.id));
+            for (const object of state.document.objects) {
+                if (!existing.has(object.id)) delete object.code_style;
+            }
+        }
+        numberElements(state.document.objects, state.document.pattern === MAXIMO);
         remember(before);
         render();
     }
@@ -133,6 +143,9 @@ function mount(root) {
         byId('room').hidden = active && Boolean(chosen);
         byId('element').hidden = !active || !chosen || selection.size !== 1;
         byId('elements-actions').hidden = !chosen || !active;
+        byId('apply-element').hidden = selection.size !== 1;
+        root.querySelectorAll('[data-align]').forEach((button) => { button.disabled = selection.size < 2; });
+        root.querySelectorAll('[data-space]').forEach((button) => { button.disabled = selection.size < 3; });
         byId('edit-selection').setAttribute('aria-pressed', String(active && Boolean(chosen)));
         byId('edit-room').setAttribute('aria-pressed', String(!active || !chosen));
         byId('2d').setAttribute('aria-pressed', String(state.mode === '2d'));
@@ -141,20 +154,15 @@ function mount(root) {
         byId('turn-plan').hidden = state.mode !== '2d';
         byId('plan').hidden = state.mode !== '2d';
         byId('scene').hidden = state.mode !== '3d';
+        byId('pallet-layer').setAttribute('aria-pressed', String(state.palletLayer));
+        byId('stock-legend').hidden = state.palletLayer;
+        byId('pallet-legend').hidden = !state.palletLayer;
         const patterns = room.elements.namedItem('pattern');
         patterns.options[1]?.remove();
         if (doc.pattern !== MAXIMO) patterns.add(new Option('Nomenclatura del borrador anterior', doc.pattern));
         assignValues(room, { ...doc, prefix: doc.prefix || warehousePrefix(root.dataset.code),
             width: m(doc.width), depth: m(doc.depth), height: m(doc.height) });
-        if (chosen) {
-            const type = element.elements.namedItem('type');
-            type.disabled = !['aisle', 'floor-aisle', 'rack-aisle', 'traffic'].includes(chosen.type);
-            byId('element-type').hidden = type.disabled;
-            byId('element-height-label').textContent = floorStorage.has(chosen.type) ? 'Altura útil (m)' : 'Altura (m)';
-            byId('element-height-help').hidden = !floorStorage.has(chosen.type);
-            assignValues(element, { ...chosen, code: chosen.code ?? '', x: m(chosen.x), y: m(chosen.y), z: m(chosen.z),
-                width: m(chosen.width), depth: m(chosen.depth), height: m(chosen.height) });
-        }
+        if (chosen) renderProperties(chosen);
         modelList();
         front(chosen);
         renderSlot();
@@ -162,6 +170,44 @@ function mount(root) {
         renderBackground();
         if (state.mode === '3d') scene.draw();
         else plan.draw();
+    }
+
+    function writeText(target, text) {
+        if (target.textContent !== text) target.textContent = text;
+    }
+
+    function renderProperties(object) {
+        const type = element.elements.namedItem('type');
+        const slot = elementSlot(object);
+        const override = state.document.overrides?.find((entry) => entry.key === object.id);
+        const capacity = recordedPalletCapacity(object);
+        const configured = Object.hasOwn(object, 'pallet_capacity') ? object.pallet_capacity : capacity?.max ?? null;
+        type.disabled = !['aisle', 'floor-aisle', 'rack-aisle', 'traffic'].includes(object.type);
+        byId('element-type').hidden = type.disabled;
+        byId('element-type-caption').hidden = !type.disabled;
+        writeText(byId('element-type-caption'), groups.get(object.type) ?? '');
+        assignValues(element, { ...object, code: override?.code ?? object.code ?? '', x: m(object.x), y: m(object.y), z: m(object.z),
+            width: m(object.width), depth: m(object.depth), height: m(object.height), pallet_capacity: configured > 0 ? configured : null });
+        togglePropertyType(object.type);
+
+        const code = slot ? slotCode(slot) : state.geometry.features.find((entry) => entry.object === object.id)?.element_code;
+        const codeNote = byId('element-code');
+        codeNote.hidden = !code;
+        writeText(codeNote, code ? 'Código en el plano · ' + code : '');
+        const applyCompact = byId('apply-compact-code');
+        applyCompact.hidden = !slot?.compactCode || slot.compactCode === code;
+        applyCompact.dataset.code = slot?.compactCode ?? '';
+        const area = object.width * object.depth / 1000000;
+        const volume = area * m(object.height);
+        writeText(byId('element-area'), metric(area) + ' m²' + (volume > 0 ? ' · ' + metric(volume) + ' m³' : ''));
+        const facts = palletFacts(capacity, configured, Boolean(slot?.location_id));
+        for (const [field, value] of Object.entries(facts)) writeText(byId('capacity-' + field), value);
+    }
+
+    function togglePropertyType(type) {
+        byId('element-height-label').textContent = floorStorage.has(type) ? 'Altura útil (m)' : 'Altura (m)';
+        byId('element-height-help').hidden = !floorStorage.has(type);
+        byId('element-capacity').hidden = element.elements.namedItem('pallet_capacity').disabled = type !== 'floor-aisle';
     }
 
     function placeHistory() {
@@ -172,7 +218,7 @@ function mount(root) {
 
     async function load(version) {
         const data = await api(root.dataset.state + (version ? '?version=' + encodeURIComponent(version) : ''));
-        Object.assign(state, { ...data, published: data.published_version, baseline: structuredClone(data.document),
+        Object.assign(state, { ...data, published: data.published_version, baseline: structuredClone(data.document), pallet_capacity: data.pallet_capacity ?? {},
             past: [], future: [], slot: null, calibrate: null });
         selection.clear();
         placeHistory();
@@ -298,13 +344,21 @@ function mount(root) {
         return entry?.active ? state.occupancy[entry.id]?.state || 'unknown' : 'unknown';
     }
 
+    function displayColor(slot) {
+        return state.palletLayer && slot.element === 'floor-aisle'
+            ? palletColor(state.pallet_capacity?.[slot.location_id])
+            : stateColors[slotState(slot)];
+    }
+
     function visibleSlot(slot) {
         const filter = byId('filter-state').value;
-        const aisle = byId('filter-aisle').value.trim().toUpperCase();
+        const normalAisle = (value) => String(value ?? '').trim().toUpperCase().replace(/^0+(?=\d+$)/, '');
+        const aisle = normalAisle(byId('filter-aisle').value);
         if (filter && filter !== slotState(slot)) return false;
         const location = state.catalog.get(slot.location_id);
-        if (aisle && String(location?.aisle ?? '').toUpperCase() !== aisle
-            && String(state.objects.get(slot.object)?.aisle ?? '').toUpperCase() !== aisle) return false;
+        const object = state.objects.get(slot.object);
+        const floorAisle = object?.type === 'floor-aisle' && object.code_style === COMPACT ? object.number : '';
+        if (aisle && normalAisle(location?.aisle) !== aisle && normalAisle(object?.aisle || floorAisle) !== aisle) return false;
         return !byId('client').value && !byId('sku').value.trim() || Boolean(state.occupancy[slot.location_id]?.matches);
     }
 
@@ -368,7 +422,7 @@ function mount(root) {
                 const form = openDialog('Calibrar escala', 'Aplicar escala', (data) => {
                     change((doc) => { doc.background = applyScale(doc.background, first, point, mm(data.get('distance'))); });
                     status('Escala de fondo actualizada.');
-                }, '<label>Distancia real entre puntos (m)<input name="distance" type="number" step="0.001" min="0.001" required></label>');
+                }, '<label>Distancia real entre puntos (m)<input name="distance" inputmode="decimal" required></label>');
                 form.elements.namedItem('distance').focus();
             }
             return null;
@@ -439,28 +493,34 @@ function mount(root) {
         const model = type === 'rack' ? state.document.models.find((entry) => entry.id === value.slice(6)) || state.document.models[0] : null;
         if (type === 'rack' && !model) { editModel(null); return; }
         const index = state.document.objects.length + 1;
-        const label = (type === 'rack' ? 'R' : groups.get(type) + ' ') + String(index).padStart(2, '0');
-        const object = makeObject(type, label, Math.max(0, Math.round(point.x / 250) * 250),
+        const object = makeObject(type, groups.get(type) + ' ' + index, Math.max(0, Math.round(point.x / 250) * 250),
             Math.max(0, Math.round(point.y / 250) * 250), model);
+        numberElements([...state.document.objects.map((entry) => ({ ...entry })), object], state.document.pattern === MAXIMO);
+        if (type === 'floor-aisle') object.label = 'Calle ' + object.number;
+        if (type === 'floor') object.label = 'Zona ' + object.number;
+        if (type === 'rack') object.label = 'Estantería ' + object.number;
         selection.clear();
         selection.add(object.id);
-        state.slot = ['floor', 'slot'].includes(type) ? object.id : null;
+        state.slot = floorStorage.has(type) || type === 'slot' ? object.id : null;
         state.inspector = 'selection';
         change((doc) => { doc.objects.push(object); });
     }
 
     function editModel(existing) {
         const form = openDialog(existing ? 'Editar modelo de rack' : 'Nuevo modelo de rack', 'Guardar modelo', (data) => {
-            const levels = String(data.get('levels')).split(';').map((entry) => mm(entry.trim().replace(',', '.')));
+            const levels = String(data.get('levels')).split(';').map(mm);
             const height = mm(data.get('height'));
+            const width = mm(data.get('width')), depth = mm(data.get('depth'));
+            const maxKg = data.get('max_kg') === '' ? null : mm(data.get('max_kg')) / 1000;
+            if (width <= 0 || depth <= 0 || maxKg < 0) throw new Error('Revisa la anchura, la longitud y el peso máximo del rack.');
             if (!levels.length || levels.some((level) => !Number.isInteger(level) || level <= 0)
                 || levels.reduce((sum, level) => sum + level, 0) > height) {
                 throw new Error('Las alturas de los niveles deben ser positivas y caber en el rack.');
             }
-            const model = { id: existing?.id ?? uid(), name: data.get('name'), width: mm(data.get('width')), depth: mm(data.get('depth')),
+            const model = { id: existing?.id ?? uid(), name: data.get('name'), width, depth,
                 height, bays: Number(data.get('bays')), positions: Number(data.get('positions')), levels,
                 capacity: data.get('capacity') === '' ? null : Number(data.get('capacity')),
-                max_kg: data.get('max_kg') === '' ? null : Number(data.get('max_kg')), storage: data.get('storage'), face: data.get('face'),
+                max_kg: maxKg, storage: data.get('storage'), face: data.get('face'),
                 capacities: [] };
             const keys = new Set();
             for (const row of String(data.get('capacities')).split(/\r?\n/).filter((line) => line.trim())) {
@@ -483,7 +543,7 @@ function mount(root) {
             });
         }, modelFields);
         if (existing) assignValues(form, { ...existing, width: m(existing.width), depth: m(existing.depth),
-            height: m(existing.height), levels: existing.levels.map(m).join('; '),
+            height: m(existing.height), levels: existing.levels.map((level) => String(m(level)).replace('.', ',')).join('; '),
             capacities: (existing.capacities || []).map((entry) => [entry.bay, entry.level, entry.depth, entry.capacity].join('; ')).join('\n') });
         else assignValues(form, { bays: 1, positions: 1 });
     }
@@ -493,7 +553,7 @@ function mount(root) {
             const o = Object.fromEntries(inputs);
             const model = state.document.models.find(({ id }) => id === o.model);
             const aisles = generateAisles({ ...o, count: Number(o.count), first: Number(o.first), racks: Number(o.racks),
-                width: mm(o.width), length: mm(o.length), height: mm(o.height), gap: mm(o.gap), x: mm(o.x), y: mm(o.y) }, model);
+                width: mm(o.width), length: mm(o.length), height: o.height === undefined ? 0 : mm(o.height), gap: mm(o.gap), x: mm(o.x), y: mm(o.y) }, model);
             const doc = state.document;
             if (aisles.some((element) => {
                 const r = rect(element); return r.x < 0 || r.y < 0 || r.x + r.width > doc.width || r.y + r.depth > doc.depth
@@ -517,6 +577,7 @@ function mount(root) {
             const model = state.document.models.find((m) => m.id === o.model);
             if (!model) throw new Error('Selecciona un modelo de rack.');
             const x = mm(o.x), y = mm(o.y), gap = mm(o.gap);
+            if (x < 0 || y < 0 || gap < 0) throw new Error('Revisa las coordenadas iniciales y la separación de los racks.');
             const vertical = o.axis === 'y';
             const turn = vertical ? 1 : 0;
             const prefix = 'R' + (state.document.objects.length + 1) + '-';
@@ -531,9 +592,9 @@ function mount(root) {
             change((doc) => doc.objects.push(...rows));
         }, '<div class="wd-fields"><label>Modelo<select name="model" required></select></label>'
             + '<label>Número de racks<input name="count" type="number" min="1" max="80" required></label>'
-            + '<label>Inicio X (m)<input name="x" type="number" min="0" step="0.001" required></label>'
-            + '<label>Inicio Y (m)<input name="y" type="number" min="0" step="0.001" required></label>'
-            + '<label>Separación (m)<input name="gap" type="number" min="0" step="0.001" required></label>'
+            + '<label>Inicio X (m)<input name="x" inputmode="decimal" required></label>'
+            + '<label>Inicio Y (m)<input name="y" inputmode="decimal" required></label>'
+            + '<label>Separación (m)<input name="gap" inputmode="decimal" required></label>'
             + '<label>Alinear en<select name="axis"><option value="x">X</option><option value="y">Y</option></select></label>'
             + '<label>Calle<input name="aisle" maxlength="30"></label>'
             + '<label>Lateral<select name="side"><option value="C">Centro</option><option value="I">Izquierdo</option><option value="D">Derecho</option></select></label></div>');
@@ -615,8 +676,10 @@ function mount(root) {
             const name = String(input.get('name')).trim();
             change((doc) => {
                 putOverride(doc, slot.key, { code, name });
-                if (!code && slot.key === slot.object) {
-                    delete doc.objects.find((object) => object.id === slot.object).code;
+                if (slot.key === slot.object) {
+                    const object = state.objects.get(slot.object);
+                    if (!code) delete object.code;
+                    else if (code === slot.compactCode) object.code_style = COMPACT;
                 }
             });
         }, '<p>Deja un campo vacío para conservar el valor del catálogo en una ubicación vinculada.</p>'
@@ -628,6 +691,10 @@ function mount(root) {
         name.placeholder = current?.name || slot.name;
         code.value = override?.code ?? slot.customCode ?? '';
         code.placeholder = current?.code || slot.code;
+        if (slot.compactCode && slot.compactCode !== slotCode(slot)) {
+            const apply = button('Usar ' + slot.compactCode, () => { code.value = slot.compactCode; code.focus(); });
+            code.parentElement.after(apply);
+        }
     }
 
     function bulkLink() {
@@ -637,20 +704,20 @@ function mount(root) {
             const added = links.length - state.document.links.length;
             change((doc) => { doc.links = links; });
             status(added + ' vínculos añadidos al borrador.');
-        }, '<label>Una pareja por línea, código existente; código del plano<textarea name="pairs" rows="9" required placeholder="ANTIGUO-01;N23E1R1H1"></textarea></label>');
+        }, '<label>Una pareja por línea, código existente; código del plano<textarea name="pairs" rows="9" required placeholder="ANTIGUO-01;N23-E01-01-01"></textarea></label>');
     }
 
     function reorganize() {
-        if (state.document.pattern !== MAXIMO) throw new Error('Aplica primero la nomenclatura MAXIMO en la ficha Nave.');
-        const rows = state.geometry.features.filter((slot) => slot.key && state.catalog.has(slot.location_id) && slot.proposal)
-            .map((slot) => ({ slot, old: state.catalog.get(slot.location_id) }))
-            .filter(({ slot, old }) => slot.proposal !== old.code || slot.name !== old.name);
+        const rows = state.geometry.features.filter((slot) => slot.key && state.catalog.has(slot.location_id) && (slot.compactCode || slot.proposal))
+            .map((slot) => ({ slot, old: state.catalog.get(slot.location_id), proposal: slot.compactCode || slot.proposal }))
+            .filter(({ slot, old, proposal }) => proposal !== old.code || slot.name !== old.name);
         openDialog('Equivalencias del catálogo', 'Preparar equivalencias', rows.length ? (input) => {
             const keys = new Set(input.getAll('slot'));
             if (!keys.size) throw new Error('Marca las equivalencias que has revisado.');
             change((doc) => {
-                for (const { slot } of rows.filter(({ slot }) => keys.has(slot.key))) {
-                    putOverride(doc, slot.key, { code: slot.proposal, name: slot.name });
+                for (const { slot, proposal } of rows.filter(({ slot }) => keys.has(slot.key))) {
+                    putOverride(doc, slot.key, { code: proposal, name: slot.name });
+                    if (slot.key === slot.object && proposal === slot.compactCode) state.objects.get(slot.object).code_style = COMPACT;
                 }
             });
             status(keys.size + ' equivalencias anotadas. Revisa la publicación para confirmarlas.');
@@ -660,14 +727,14 @@ function mount(root) {
                 : 'No hay ubicaciones vinculadas con una propuesta MAXIMO distinta.';
             const list = document.createElement('div');
             list.className = 'wd-equivalence';
-            for (const { slot, old } of rows) {
+            for (const { slot, old, proposal } of rows) {
                 const label = document.createElement('label');
                 label.className = 'wd-check';
                 const check = document.createElement('input');
                 check.type = 'checkbox';
                 check.name = 'slot';
                 check.value = slot.key;
-                label.append(check, old.code + ' · ' + (old.name || '') + ' → ' + slot.proposal + ' · ' + slot.name);
+                label.append(check, old.code + ' · ' + (old.name || '') + ' → ' + proposal + ' · ' + slot.name);
                 list.append(label);
             }
             body.append(note, list);
@@ -680,6 +747,8 @@ function mount(root) {
         if (!candidate.width || !candidate.depth || !candidate.height) throw new Error('Aplica primero las dimensiones de la nave.');
         const data = await api(root.dataset.preview, { document: candidate, version });
         const impact = data.retirement;
+        const capacityChanges = data.capacity_changes ?? [];
+        const confirmCapacity = capacityChanges.some((entry) => entry.requires_confirmation);
         const blockers = Object.entries(impact?.blockers || {});
         const allowed = data.conflicts.length === 0 && blockers.length === 0 && !data.already_published;
         const retiring = data.detached.length > 0;
@@ -688,7 +757,8 @@ function mount(root) {
         openDialog(title, retiring ? 'Confirmar retirada' : 'Confirmar cambios', allowed ? async (input) => {
             const result = await api(root.dataset.publish, { confirmed: true, document: candidate, version, token: data.token,
                 ...(input.has('catalog_confirmed') ? { catalog_confirmed: true } : {}),
-                ...(input.has('confirm_stock') ? { confirm_stock: true } : {}) });
+                ...(input.has('confirm_stock') ? { confirm_stock: true } : {}),
+                ...(input.has('confirm_capacity') ? { confirm_capacity: true } : {}) });
             await load();
             await refreshStock();
             status('Plano v' + result.published_version + ' aplicado. ' + result.created + ' altas, ' + result.updated
@@ -734,6 +804,29 @@ function mount(root) {
             }
             const wrapper = document.createElement('div');
             wrapper.className = 'wd-review';
+            if (capacityChanges.length) {
+                const details = document.createElement('details');
+                details.open = true;
+                const heading = document.createElement('summary');
+                heading.textContent = 'Cambios de capacidad · ' + capacityChanges.length;
+                const rows = document.createElement('ul');
+                const pallets = (maximum) => maximum == null ? 'Sin definir' : metric(maximum) + ' palés';
+                for (const entry of capacityChanges) {
+                    const row = document.createElement('li');
+                    const stock = entry.occupied == null
+                        ? (entry.identified > 0 ? metric(entry.identified) + ' identificados · total sin acreditar' : 'Ocupación pendiente de acreditar')
+                        : metric(entry.occupied) + ' palés almacenados';
+                    const committed = entry.committed == null ? '' : ' · ' + metric(entry.committed) + ' plazas comprometidas';
+                    row.textContent = entry.code + ' · ' + pallets(entry.before) + ' → ' + pallets(entry.after) + ' · ' + stock + committed;
+                    if (entry.requires_confirmation) {
+                        row.className = 'wd-danger';
+                        row.append(' · Requiere confirmar la reducción');
+                    }
+                    rows.append(row);
+                }
+                details.append(heading, rows);
+                wrapper.append(details);
+            }
             for (const [key, title] of Object.entries({ new: 'Nuevas', linked: 'Identificadores conservados', modified: 'Geometría modificada',
                 catalog_changes: 'Equivalencias del catálogo',
                 detached: 'Ubicaciones que se retirarán', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
@@ -796,6 +889,16 @@ function mount(root) {
                     body.append(approval);
                 }
             }
+            if (allowed && confirmCapacity) {
+                const approval = document.createElement('label');
+                approval.className = 'wd-check';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.name = 'confirm_capacity';
+                check.required = true;
+                approval.append(check, ' Confirmo la reducción de capacidad. La mercancía permanece en la calle y las entradas quedan sujetas al nuevo límite.');
+                body.append(approval);
+            }
         });
         byId('dialog-close').textContent = 'Cancelar';
     }
@@ -811,7 +914,11 @@ function mount(root) {
     on('room', (event) => {
         event.preventDefault();
         const input = Object.fromEntries(new FormData(room));
-        change((doc) => Object.assign(doc, input, { width: mm(input.width), depth: mm(input.depth), height: mm(input.height) }));
+        const width = mm(input.width), depth = mm(input.depth), height = mm(input.height);
+        if (width < 1 || width > 1000000 || depth < 1 || depth > 1000000 || height < 1 || height > 100000) {
+            throw new Error('Revisa la anchura, la longitud y la altura útil de la nave.');
+        }
+        change((doc) => Object.assign(doc, input, { width, depth, height }));
         plan.fit();
     }, 'submit');
     on('element', (event) => {
@@ -819,16 +926,44 @@ function mount(root) {
         const obj = selected();
         const input = Object.fromEntries(new FormData(element));
         for (const axis of ['x', 'y', 'z', 'width', 'depth', 'height']) input[axis] = mm(input[axis]);
-        input.code = input.code.trim().toUpperCase() || null;
+        if (input.x < 0 || input.y < 0 || input.z < 0 || input.width < 1 || input.depth < 1 || input.height < 0 || input.height > 100000) {
+            throw new Error('Revisa la posición y las dimensiones del elemento.');
+        }
+        const type = input.type ?? obj.type;
+        const capacity = input.pallet_capacity ? Number(input.pallet_capacity) : null;
+        const previousCapacity = obj.pallet_capacity ?? (recordedPalletCapacity(obj)?.max || null);
+        delete input.pallet_capacity;
+        if (type === 'floor-aisle' && (Object.hasOwn(obj, 'pallet_capacity') || capacity !== previousCapacity)) {
+            input.pallet_capacity = capacity;
+        }
+        const override = state.document.overrides?.find((entry) => entry.key === obj.id);
+        const code = input.code.trim().toUpperCase() || null;
+        const codeChanged = code !== (override?.code ?? obj.code ?? null);
+        if (codeChanged) {
+            input.code = code;
+            if (code && code === elementSlot(obj)?.compactCode) input.code_style = COMPACT;
+        } else delete input.code;
+        if (type === 'floor-aisle' && obj.type !== type && planPrefix()) {
+            input.code_style = COMPACT;
+            input.number = null;
+        }
         const previousLabel = obj.label;
         change((doc) => {
             Object.assign(obj, input);
-            if (previousLabel !== obj.label && (obj.type === 'slot' || floorStorage.has(obj.type))) {
-                const override = (doc.overrides || []).find((entry) => entry.key === obj.id);
-                putOverride(doc, obj.id, { code: override?.code, name: obj.label });
+            if (obj.type !== 'floor-aisle') delete obj.pallet_capacity;
+            if (obj.type === 'slot' || floorStorage.has(obj.type)) {
+                if (previousLabel !== obj.label || (codeChanged && override?.code)) {
+                    putOverride(doc, obj.id, { code: codeChanged ? null : override?.code, name: previousLabel !== obj.label ? obj.label : override?.name });
+                }
             }
         });
     }, 'submit');
+    on('element-type', (event) => togglePropertyType(event.target.value), 'change');
+    on('apply-compact-code', (event) => {
+        const code = element.elements.namedItem('code');
+        code.value = event.target.dataset.code;
+        code.focus();
+    });
     on('edit-room', () => { state.inspector = 'room'; render(); });
     on('edit-selection', () => { state.inspector = 'selection'; render(); });
     if (byId('reset')) {
@@ -889,7 +1024,8 @@ function mount(root) {
     on('duplicate', () => {
         const duplicates = state.document.objects.filter((obj) => selection.has(obj.id))
             .map((obj) => ({ ...obj, id: uid(), label: (obj.label.slice(0, 40) + ' copia ' + String(state.document.objects.length + 1)),
-                code: null, number: null, x: obj.x + rect(obj).width + 250 }));
+                code_style: COMPACT, code: null, number: null, aisle: obj.type === 'floor-aisle' ? '' : obj.aisle,
+                x: obj.x + rect(obj).width + 250 }));
         selection.clear();
         duplicates.forEach((obj) => selection.add(obj.id));
         state.slot = null;
@@ -953,6 +1089,7 @@ function mount(root) {
         options(byId('filter-level'), levels.map((value) => [value, value]), 'Todos');
     });
     on('filter-level', () => scene.draw(), 'change');
+    on('pallet-layer', () => { state.palletLayer = !state.palletLayer; render(); });
     on('stock-filters', async (event) => { event.preventDefault(); await refreshStock(); }, 'submit');
     on('filter-state', () => render(), 'change');
     on('filter-aisle', () => render(), 'input');

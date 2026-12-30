@@ -132,6 +132,7 @@
                             <button type="button" id="wd-pan" aria-pressed="false">Desplazar</button>
                             <button type="button" id="wd-turn-plan" aria-label="Girar la planta en pantalla">Girar vista</button>
                             <button type="button" id="wd-fit">Ajustar</button>
+                            <button type="button" id="wd-pallet-layer" aria-pressed="false">Ocupación en palés</button>
                             <button type="button" id="wd-minus" aria-label="Alejar">−</button>
                             <button type="button" id="wd-plus" aria-label="Acercar">+</button>
                         </div>
@@ -149,9 +150,15 @@
                         <canvas id="wd-scene" tabindex="0" aria-label="Vista tridimensional de la nave" hidden></canvas>
                         <span class="wd-corner" id="wd-coordinates">Metros · 0,25 m por ajuste</span>
                     </div>
-                    <div class="wd-legend" aria-label="Leyenda de ocupación">
+                    <div class="wd-legend" id="wd-stock-legend" aria-label="Leyenda de ocupación">
                         <span><i data-state="free"></i>Libre</span><span><i data-state="occupied"></i>Ocupada</span><span><i data-state="reserved"></i>Reservada</span>
                         <span><i data-state="blocked"></i>Bloqueada</span><span><i data-state="quarantine"></i>Cuarentena</span><span><i data-state="unknown"></i>Inactiva o sin configurar</span>
+                    </div>
+                    <div class="wd-legend" id="wd-pallet-legend" hidden>
+                        <strong>Ocupación de calles de suelo</strong>
+                        <span><i data-pallet-state="pending"></i>Vacía o pendiente</span><span><i data-pallet-state="available"></i>Disponible</span>
+                        <span><i data-pallet-state="high"></i>Ocupación elevada</span><span><i data-pallet-state="near"></i>Próxima al límite</span>
+                        <span><i data-pallet-state="full"></i>Completa o sobreocupada</span>
                     </div>
                     <form id="wd-stock-filters" class="wd-filters">
                         <label>Cliente <select id="wd-client"><option value="">Todos autorizados</option></select></label>
@@ -167,45 +174,73 @@
                         <button type="button" id="wd-edit-selection" aria-pressed="false">Selección</button>
                         <button type="button" id="wd-edit-room" aria-pressed="true">Nave</button>
                     </div>
-                    <form id="wd-room">
+                    <form id="wd-room" class="wd-properties">
                         <h2>Dimensiones de nave</h2>
                         <div class="wd-fields">
-                            <label>Anchura (m)<input name="width" type="number" step="0.001" min="0.001" max="1000" required></label>
-                            <label>Longitud (m)<input name="depth" type="number" step="0.001" min="0.001" max="1000" required></label>
-                            <label>Altura útil (m)<input name="height" type="number" step="0.001" min="0.001" max="100" required></label>
+                            <label>Anchura (m)<input name="width" inputmode="decimal" required></label>
+                            <label>Longitud (m)<input name="depth" inputmode="decimal" required></label>
+                            <label>Altura útil (m)<input name="height" inputmode="decimal" required></label>
                             <label>Orientación<select name="orientation"><option>N</option><option>E</option><option>S</option><option>O</option></select></label>
                         </div>
                         <label>Acceso principal<input name="access" maxlength="80" placeholder="Indica el acceso"></label>
-                        <label>Nomenclatura<select name="pattern"><option value="MAXIMO">MAXIMO · N23E1R1H1</option></select></label>
+                        <label>Nomenclatura<select name="pattern"><option value="MAXIMO">MAXIMO · N23-CALLE-1</option></select></label>
                         <label>Código MAXIMO de nave<input name="prefix" maxlength="7" pattern="N[1-9][0-9]{0,5}" placeholder="N23"></label>
                         <button type="submit" class="wd-button wd-wide">Aplicar dimensiones</button>
                     </form>
-                    <form id="wd-element" hidden>
+                    <form id="wd-element" class="wd-properties" hidden>
                         <h2>Elemento seleccionado</h2>
-                        <label>Nombre<input name="label" maxlength="55" required></label>
-                        <label>Código personalizado<input name="code" maxlength="48" pattern="[A-Z0-9\-]+" placeholder="Usar el código del plano"></label>
-                        <label id="wd-element-type" hidden>Tipo de calle o pasillo<select name="type">
-                            <option value="aisle">Calle histórica</option><option value="floor-aisle">Calle de suelo</option>
-                            <option value="rack-aisle">Calle de estanterías</option><option value="traffic">Pasillo de circulación</option>
-                        </select></label>
-                        <div class="wd-fields">
-                            <label>X (m)<input name="x" type="number" min="0" step="0.001" required></label>
-                            <label>Y (m)<input name="y" type="number" min="0" step="0.001" required></label>
-                            <label>Anchura (m)<input name="width" type="number" min="0.001" step="0.001" required></label>
-                            <label>Longitud (m)<input name="depth" type="number" min="0.001" step="0.001" required></label>
-                            <label><span id="wd-element-height-label">Altura (m)</span><input name="height" type="number" min="0" max="100" step="0.001" required>
-                                <small id="wd-element-height-help" hidden>0 si aún no está medida.</small></label>
-                            <label>Elevación (m)<input name="z" type="number" min="0" step="0.001" required></label>
-                            <label>Calle<input name="aisle" maxlength="30"></label>
-                            <label>Lateral<select name="side"><option value="I">Izquierdo</option><option value="D">Derecho</option><option value="C">Centro</option></select></label>
-                        </div>
-                        <label>Recorrido<select name="direction"><option value="both">Ambos sentidos</option><option value="forward">Ascendente</option><option value="backward">Descendente</option></select></label>
-                        <button type="submit" class="wd-button wd-wide">Aplicar medidas</button>
+                        <fieldset class="wd-property-block">
+                            <legend>Identificación</legend>
+                            <label>Nombre<input name="label" maxlength="55" required></label>
+                            <label>Código operativo<input name="code" maxlength="48" pattern="[A-Za-z0-9\-]+" aria-describedby="wd-element-code" placeholder="Código del plano"></label>
+                            <small id="wd-element-code" hidden></small>
+                            <button type="button" id="wd-apply-compact-code" class="wd-button" hidden>Usar código sugerido</button>
+                            <label id="wd-element-type" hidden>Tipo de elemento<select name="type">
+                                <option value="aisle">Calle histórica</option><option value="floor-aisle">Calle de almacenamiento en suelo</option>
+                                <option value="rack-aisle">Calle de estanterías</option><option value="traffic">Pasillo de circulación</option>
+                            </select></label>
+                            <p id="wd-element-type-caption" class="wd-property-caption"></p>
+                        </fieldset>
+                        <fieldset class="wd-property-block">
+                            <legend>Posición y dimensiones</legend>
+                            <div class="wd-fields wd-coordinate-fields">
+                                <label>X (m)<input name="x" inputmode="decimal" required></label>
+                                <label>Y (m)<input name="y" inputmode="decimal" required></label>
+                                <label>Anchura (m)<input name="width" inputmode="decimal" required></label>
+                                <label>Longitud (m)<input name="depth" inputmode="decimal" required></label>
+                                <label><span id="wd-element-height-label">Altura (m)</span><input name="height" inputmode="decimal" required></label>
+                                <label>Elevación (m)<input name="z" inputmode="decimal" required></label>
+                            </div>
+                            <small id="wd-element-height-help" hidden>Usa 0 si la altura útil está pendiente de medir.</small>
+                            <div class="wd-fields">
+                                <label>Calle<input name="aisle" maxlength="30"></label>
+                                <label>Lateral<select name="side"><option value="I">Izquierdo</option><option value="D">Derecho</option><option value="C">Centro</option></select></label>
+                            </div>
+                            <label>Recorrido<select name="direction"><option value="both">Ambos sentidos</option><option value="forward">Ascendente</option><option value="backward">Descendente</option></select></label>
+                            <p class="wd-property-caption" id="wd-element-area"></p>
+                        </fieldset>
+                        <fieldset class="wd-property-block" id="wd-element-capacity" hidden>
+                            <legend>Capacidad operativa</legend>
+                            <label>Capacidad máxima en palés
+                                <input name="pallet_capacity" type="number" min="1" max="10000000" step="1" disabled aria-describedby="wd-pallet-capacity-help">
+                            </label>
+                            <small id="wd-pallet-capacity-help">Deja el campo en blanco si la capacidad está pendiente de determinar.</small>
+                            <dl class="wd-capacity-facts" aria-live="polite">
+                                <div><dt>Ocupación física</dt><dd id="wd-capacity-occupied"></dd></div>
+                                <div><dt>Plazas comprometidas</dt><dd id="wd-capacity-committed"></dd></div>
+                                <div><dt>Capacidad disponible</dt><dd id="wd-capacity-available"></dd></div>
+                            </dl>
+                            <p class="wd-property-caption" id="wd-capacity-state"></p>
+                        </fieldset>
                     </form>
-                    <div id="wd-elements-actions" class="wd-actions" hidden>
-                        <button type="button" id="wd-rotate">Girar 90°</button><button type="button" id="wd-duplicate">Duplicar</button>
-                        <button type="button" data-align="x">Alinear X</button><button type="button" data-align="y">Alinear Y</button>
-                        <button type="button" data-space="x">Separar en X</button><button type="button" data-space="y">Separar en Y</button>
+                    <div id="wd-elements-actions" class="wd-property-actions" hidden>
+                        <h3>Acciones geométricas</h3>
+                        <div class="wd-actions wd-action-grid">
+                            <button type="submit" form="wd-element" id="wd-apply-element" class="wd-button wd-action-apply">Aplicar medidas</button>
+                            <button type="button" id="wd-rotate">Girar 90°</button><button type="button" id="wd-duplicate">Duplicar</button>
+                            <button type="button" data-align="x">Alinear X</button><button type="button" data-align="y">Alinear Y</button>
+                            <button type="button" data-space="x">Separar en X</button><button type="button" data-space="y">Separar en Y</button>
+                        </div>
                     </div>
                     <div id="wd-front" hidden>
                         <h3>Frontal del rack</h3>
@@ -226,10 +261,10 @@
                         <label>Imagen o PDF<input type="file" id="wd-file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
                         <form id="wd-background-form" hidden>
                             <div class="wd-fields">
-                                <label>X (m)<input type="number" name="x" step="0.001" required></label>
-                                <label>Y (m)<input type="number" name="y" step="0.001" required></label>
-                                <label>Anchura (m)<input type="number" name="width" min="0.001" step="0.001" required></label>
-                                <label>Longitud (m)<input type="number" name="depth" min="0.001" step="0.001" required></label>
+                                <label>X (m)<input name="x" inputmode="decimal" required></label>
+                                <label>Y (m)<input name="y" inputmode="decimal" required></label>
+                                <label>Anchura (m)<input name="width" inputmode="decimal" required></label>
+                                <label>Longitud (m)<input name="depth" inputmode="decimal" required></label>
                             </div>
                             <label>Opacidad <input type="range" name="opacity" min="0" max="100"></label>
                             <label class="wd-check"><input type="checkbox" name="visible"> Mostrar fondo</label>
