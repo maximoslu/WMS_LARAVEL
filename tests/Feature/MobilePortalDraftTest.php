@@ -73,7 +73,8 @@ final class MobilePortalDraftTest extends TestCase
         $outside = Client::factory()->create(['active' => true]);
         $owner = $this->owner($client);
         $this->authenticate($owner);
-        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'portal.order-drafts'])
+        $this->getJson('/api/mobile/v1/me')->assertOk()
+            ->assertJsonFragment(['key' => 'portal.order-drafts', 'clientIds' => [(string) $client->id]])
             ->assertJsonFragment(['key' => 'portal.drafts.create']);
         $key = (string) Str::uuid();
         $this->postJson(self::PATH, ['notes' => 'Borrador sintético guardado'], ['Idempotency-Key' => $key])->assertCreated();
