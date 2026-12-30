@@ -10,6 +10,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\LocationCapacitySetting;
+use App\Models\LocationCodeAlias;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
 use App\Models\PdaSession;
@@ -206,9 +207,11 @@ class GuidedPdaReceiptTest extends TestCase
     {
         [$client, $warehouse, $item, $admin, , $notice, $login] = $this->fixture();
         [$receipt, $line, $task] = $this->receiptTask($notice, $item, $admin, 8);
-        $destination = Location::factory()->for($warehouse)->create(['code' => 'DESTINO-LAB']);
+        $destination = Location::factory()->for($warehouse)->create(['code' => 'PRU-CALLE-101']);
         $foreignWarehouse = Warehouse::factory()->for($client)->create(['code' => 'NAVE-LAB-AJENA']);
         $foreign = Location::factory()->for($foreignWarehouse)->create(['code' => 'DESTINO-AJENO']);
+        LocationCodeAlias::remember($destination, 'N23-CALLE-1');
+        LocationCodeAlias::remember($foreign, 'N38-CALLE-1');
         $fact = static fn ($value) => ['status' => 'accredited', 'value' => $value];
         $facts = [
             'use' => $fact('available'),
@@ -243,7 +246,10 @@ class GuidedPdaReceiptTest extends TestCase
         $command = route('pda.tasks.command', $task);
         $this->postJson($command, $input)->assertUnprocessable()->assertJsonValidationErrors('receipt_lines');
 
-        $input['receipt_lines'][0]['location_code'] = $destination->code;
+        $input['receipt_lines'][0]['location_code'] = 'N38-CALLE-1';
+        $this->postJson($command, $input)->assertUnprocessable()->assertJsonValidationErrors('receipt_lines');
+
+        $input['receipt_lines'][0]['location_code'] = 'N23-CALLE-1';
         $capacity->update(['version' => 2, 'facts' => array_replace($facts, ['product_units' => $fact(4)])]);
         $this->postJson($command, $input)->assertUnprocessable()->assertJsonValidationErrors('goods_receipt');
         $this->assertSame($line->location_id, $line->fresh()->location_id);

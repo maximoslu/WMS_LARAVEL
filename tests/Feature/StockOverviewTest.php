@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -1008,6 +1009,7 @@ class StockOverviewTest extends TestCase
             'warehouse_id' => $warehouse->id,
             'code' => 'A1-REAL', 'name' => null,
         ]);
+        LocationCodeAlias::remember($location, 'N23-CALLE-1');
 
         $item = Item::factory()->create([
             'client_id' => $client->id,
@@ -1035,6 +1037,8 @@ class StockOverviewTest extends TestCase
             ->assertOk()
             ->assertSee('A1-REAL')
             ->assertDontSee('ANTIGUA');
+        $this->get(route('stock.index', ['location' => 'n23-calle-1']))
+            ->assertOk()->assertSee('SKU-LOC-01')->assertSee('A1-REAL');
     }
 
     public function test_stock_view_can_filter_references_without_stock(): void

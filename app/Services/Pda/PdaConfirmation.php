@@ -7,6 +7,7 @@ use App\Models\GoodsDispatchLine;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\LogisticUnit;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskStep;
@@ -30,7 +31,7 @@ final class PdaConfirmation
         abort_if($physical && $step->status !== OperationalTask::IN_PROGRESS, 409, 'Inicia el paso físico antes de confirmar su resultado.');
 
         if ($step->source_ref === null) {
-            $this->match($code, $observations, [], collect());
+            $this->match($code, $observations, [], collect(), $task->warehouse_id);
 
             return [$evidenceId, ['mode' => 'instruction']];
         }
@@ -41,8 +42,8 @@ final class PdaConfirmation
             if ($step->kind === 'check' && $location->location_code && $code === null && ! isset($observations['location'])) {
                 $this->invalid('code', 'Escanea o escribe el código de ubicación.');
             }
-            $rows = collect([$this->row($location->location_code)]);
-            $this->match($code, $observations, [], $rows);
+            $rows = collect([$this->row($location->location?->code ?? $location->location_code, locationId: $location->location_id)]);
+            $this->match($code, $observations, [], $rows, $task->warehouse_id);
 
             return [$evidenceId ?? ($physical ? $location->id : null), ['mode' => 'inventory', 'observations' => $this->observed($code, $observations)]];
         }
@@ -97,7 +98,7 @@ final class PdaConfirmation
         $hasBatchReading = array_intersect(['location', 'lot', 'logistic_unit'], array_keys($observations)) !== []
             || ($code !== null && ! in_array($code, $article, true));
         $aggregate = $automatic && ! $hasBatchReading;
-        $matched = $this->match($code, $observations, $article, $rows, $aggregate ? $quantity : null);
+        $matched = $this->match($code, $observations, $article, $rows, $task->warehouse_id, $aggregate ? $quantity : null);
         if ($physical && $evidenceId === null) {
             if ($matched->count() !== 1) {
                 $this->invalid('evidence_id', 'Identifica el comprobante del paso o escanea su ubicación, lote o matrícula.');
@@ -124,21 +125,21 @@ final class PdaConfirmation
             $location = $line->location;
             abort_if($location && (int) $location->warehouse_id !== (int) $task->warehouse_id, 404);
 
-            return collect([$this->row($location?->code, $line->lot, $line->quantity_units)]);
+            return collect([$this->row($location?->code, $line->lot, $line->quantity_units, locationId: $location?->id)]);
         }
         $line->loadMissing(['stockPallet.location', 'allocations.stockPallet.location']);
         if ($line->allocations->isNotEmpty()) {
             return $line->allocations->filter(fn ($allocation) => $this->ownsBatch($task, $line, $allocation->stockPallet))
                 ->map(fn ($allocation) => $this->row($allocation->stockPallet->location?->code,
                     $allocation->lot ?? $allocation->stockPallet->lot, $allocation->loadedUnits(),
-                    $allocation->logistic_unit_codes ?? [], batch: $allocation->stock_pallet_id))->values();
+                    $allocation->logistic_unit_codes ?? [], batch: $allocation->stock_pallet_id, locationId: $allocation->stockPallet->location_id))->values();
         }
         if ($line->stock_pallet_id !== null && ! $this->ownsBatch($task, $line, $line->stockPallet)) {
             return collect();
         }
 
         return collect([$this->row($line->stockPallet?->location?->code, $line->lot ?? $line->stockPallet?->lot,
-            $line->requestedUnitsTotal(), batch: $line->stock_pallet_id)]);
+            $line->requestedUnitsTotal(), batch: $line->stock_pallet_id, locationId: $line->stockPallet?->location_id)]);
     }
 
     private function ownsBatch(OperationalTask $task, GoodsDispatchLine $line, ?StockPallet $batch): bool
@@ -158,22 +159,25 @@ final class PdaConfirmation
             abort_if($locationId !== null && ! $locations->has($locationId), 422, 'El comprobante corresponde a otra nave.');
 
             return $this->row($locations->get($locationId), $movement->lot, abs($movement->units_delta),
-                $movement->metadata['logistic_unit_codes'] ?? [], $movement->id);
+                $movement->metadata['logistic_unit_codes'] ?? [], $movement->id, locationId: $locationId);
         })->values();
     }
 
-    private function row(?string $location = null, ?string $lot = null, ?int $units = null, array $codes = [], ?int $evidenceId = null, ?int $batch = null): array
+    private function row(?string $location = null, ?string $lot = null, ?int $units = null, array $codes = [], ?int $evidenceId = null, ?int $batch = null, ?int $locationId = null): array
     {
-        return ['location' => $location, 'lot' => $lot, 'quantity_units' => $units, 'logistic_unit' => $codes, 'evidence_id' => $evidenceId, 'batch' => $batch];
+        return ['location' => $location, 'location_id' => $locationId, 'lot' => $lot, 'quantity_units' => $units,
+            'logistic_unit' => $codes, 'evidence_id' => $evidenceId, 'batch' => $batch];
     }
 
-    private function match(?string $code, array $observations, array $article, Collection $rows, ?int $aggregateUnits = null): Collection
+    private function match(?string $code, array $observations, array $article, Collection $rows, int $warehouseId, ?int $aggregateUnits = null): Collection
     {
         if (isset($observations['article']) && ! in_array($observations['article'], $article, true)) {
             $this->invalid('article', 'El código no corresponde al artículo del paso.');
         }
         if ($code !== null && ! in_array($code, $article, true)) {
-            $rows = $rows->filter(fn (array $row) => $code === $row['location'] || $code === $row['lot'] || in_array($code, $row['logistic_unit'], true));
+            $aliasOwner = LocationCodeAlias::owner($warehouseId, $code);
+            $rows = $rows->filter(fn (array $row) => $code === $row['location'] || $code === $row['lot']
+                || in_array($code, $row['logistic_unit'], true) || ($aliasOwner !== null && $aliasOwner === $row['location_id']));
             if ($rows->isEmpty()) {
                 $this->invalid('code', 'El código no coincide con el artículo, ubicación, lote o matrícula del paso.');
             }
@@ -189,9 +193,13 @@ final class PdaConfirmation
                 continue;
             }
             $value = $observations[$field];
-            $rows = $rows->filter(fn (array $row) => $field === 'logistic_unit'
-                ? in_array($value, $row[$field], true)
-                : $value === ($field === 'quantity_units' && $aggregateUnits !== null ? $aggregateUnits : $row[$field]));
+            $aliasOwner = $field === 'location' ? LocationCodeAlias::owner($warehouseId, $value) : null;
+            $rows = $rows->filter(fn (array $row) => match ($field) {
+                'logistic_unit' => in_array($value, $row[$field], true),
+                'location' => $value === $row[$field] || ($aliasOwner !== null && $aliasOwner === $row['location_id']),
+                'quantity_units' => $value === ($aggregateUnits ?? $row[$field]),
+                default => $value === $row[$field],
+            });
             if ($rows->isEmpty()) {
                 $this->invalid($field, $message);
             }

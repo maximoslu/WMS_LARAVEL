@@ -68,7 +68,6 @@ final class LocationCode
         // Keep the historical numeric catalogues first and sort compact codes by their numeric element.
         $dash = "INSTR({$wrapped}, '-')";
         $warehouse = "SUBSTR({$wrapped}, 1, {$dash})";
-        $warehouseNumber = "SUBSTR({$wrapped}, 2, {$dash} - 2)";
         $suffix = "SUBSTR({$wrapped}, {$dash} + 1)";
         $street = "SUBSTR({$suffix}, 7)";
         $zone = "SUBSTR({$suffix}, 6)";
@@ -84,7 +83,7 @@ final class LocationCode
         return $query
             ->orderByRaw("CASE WHEN {$digits($wrapped)} THEN 0 ELSE 1 END")
             ->orderByRaw("CASE WHEN {$digits($wrapped)} THEN CAST({$wrapped} AS {$integer}) ELSE NULL END")
-            ->orderByRaw("CASE WHEN {$wrapped} LIKE 'N%' AND {$digits($warehouseNumber)} THEN {$compact} ELSE {$wrapped} END")
+            ->orderByRaw("CASE WHEN {$dash} > 1 THEN {$compact} ELSE {$wrapped} END")
             ->orderBy($column);
     }
 }

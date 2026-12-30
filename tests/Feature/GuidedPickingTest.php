@@ -9,6 +9,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\Location;
+use App\Models\LocationCodeAlias;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
@@ -212,6 +213,9 @@ class GuidedPickingTest extends TestCase
                 $this->postJson($route, array_replace($request, ['observations' => ['lot' => 'LOTE-AJENO'] + $quick]))
                     ->assertUnprocessable();
                 $request['observations'] = $quick;
+                $location = Location::query()->findOrFail($plan->plan['location_id']);
+                LocationCodeAlias::remember($location, $location->code);
+                $location->update(['code' => 'PRU-CALLE-101']);
             }
             $receipt = $this->postJson($route, $request)->assertOk()
                 ->assertJsonPath('confirmation.quantity_units', $observations['quantity_units'])->json();

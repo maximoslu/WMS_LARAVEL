@@ -78,6 +78,7 @@ final class WarehouseDesignerController extends Controller
             'catalog_confirmed' => 'sometimes|accepted',
             'confirm_stock' => 'sometimes|accepted',
             'confirm_capacity' => 'sometimes|accepted',
+            'confirm_prefix' => 'sometimes|accepted',
             'document' => 'sometimes|required|array',
             'token' => ['required', 'regex:/\A[a-f0-9]{64}\z/D'],
         ]);
@@ -91,6 +92,7 @@ final class WarehouseDesignerController extends Controller
             $data['document'] ?? null,
             isset($data['confirm_stock']),
             isset($data['confirm_capacity']),
+            isset($data['confirm_prefix']),
         ));
     }
 

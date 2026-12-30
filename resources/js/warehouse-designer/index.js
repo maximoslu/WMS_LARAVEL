@@ -1,6 +1,6 @@
 import '../../css/warehouse-designer.css';
 import { WarehouseScene, stateColors } from '../warehouse-visual/scene.js';
-import { applyScale, arrange, COMPACT, floorStorage, generateAisles, m, makeObject, MAXIMO, metric, mm, numberElements, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
+import { applyScale, arrange, COMPACT, elementNumber, floorStorage, generateAisles, m, makeObject, MAXIMO, metric, mm, normalizePrefix, numberElements, prefixExamples, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
 import { matchLocationPairs, putOverride } from './catalog.js';
 import { palletColor, palletFacts } from './capacity.js';
 import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
@@ -13,6 +13,7 @@ if (root) mount(root);
 function mount(root) {
     const byId = (id) => root.querySelector('#wd-' + id);
     const room = byId('room');
+    const prefixInput = byId('prefix');
     const element = byId('element');
     const bgForm = byId('background-form');
     const dialog = byId('dialog');
@@ -49,7 +50,7 @@ function mount(root) {
     function selected() { return state.document?.objects.find((item) => selection.has(item.id)); }
     function currentSlot() { return state.geometry?.features.find((entry) => entry.key === state.slot); }
     function slotCode(entry) { return entry.customCode || state.catalog.get(entry.location_id)?.code || entry.code; }
-    function planPrefix() { return state.document.prefix || warehousePrefix(root.dataset.code); }
+    function planPrefix() { return normalizePrefix(state.document.prefix) || warehousePrefix(root.dataset.code); }
     function elementSlot(object) { return state.geometry?.features.find((entry) => entry.key === object.id); }
     function recordedPalletCapacity(object) { return state.pallet_capacity?.[elementSlot(object)?.location_id]; }
 
@@ -160,8 +161,9 @@ function mount(root) {
         const patterns = room.elements.namedItem('pattern');
         patterns.options[1]?.remove();
         if (doc.pattern !== MAXIMO) patterns.add(new Option('Nomenclatura del borrador anterior', doc.pattern));
-        assignValues(room, { ...doc, prefix: doc.prefix || warehousePrefix(root.dataset.code),
+        assignValues(room, { ...doc, prefix: doc.prefix ?? (doc.pattern === MAXIMO ? planPrefix() : ''),
             width: m(doc.width), depth: m(doc.depth), height: m(doc.height) });
+        renderPrefixExamples();
         if (chosen) renderProperties(chosen);
         modelList();
         front(chosen);
@@ -174,6 +176,14 @@ function mount(root) {
 
     function writeText(target, text) {
         if (target.textContent !== text) target.textContent = text;
+    }
+
+    function renderPrefixExamples() {
+        const examples = prefixExamples(prefixInput.value);
+        const invalid = prefixInput.value.trim() && !examples.length;
+        prefixInput.setCustomValidity(invalid ? 'El prefijo admite de 1 a 12 letras (A–Z) o números sin espacios internos.' : '');
+        writeText(room.elements.namedItem('pattern').options[0], examples.length ? 'MAXIMO · ' + examples[0] : 'MAXIMO');
+        writeText(byId('prefix-examples'), examples.length ? examples.join(' · ') : 'Introduce un prefijo válido para ver ejemplos.');
     }
 
     function renderProperties(object) {
@@ -357,8 +367,8 @@ function mount(root) {
         if (filter && filter !== slotState(slot)) return false;
         const location = state.catalog.get(slot.location_id);
         const object = state.objects.get(slot.object);
-        const floorAisle = object?.type === 'floor-aisle' && object.code_style === COMPACT ? object.number : '';
-        if (aisle && normalAisle(location?.aisle) !== aisle && normalAisle(object?.aisle || floorAisle) !== aisle) return false;
+        const floorAisle = object?.type === 'floor-aisle' && object.code_style === COMPACT ? elementNumber(object) : object?.aisle;
+        if (aisle && normalAisle(location?.aisle) !== aisle && normalAisle(floorAisle) !== aisle) return false;
         return !byId('client').value && !byId('sku').value.trim() || Boolean(state.occupancy[slot.location_id]?.matches);
     }
 
@@ -747,6 +757,7 @@ function mount(root) {
         if (!candidate.width || !candidate.depth || !candidate.height) throw new Error('Aplica primero las dimensiones de la nave.');
         const data = await api(root.dataset.preview, { document: candidate, version });
         const impact = data.retirement;
+        const prefixChange = data.prefix_change;
         const capacityChanges = data.capacity_changes ?? [];
         const confirmCapacity = capacityChanges.some((entry) => entry.requires_confirmation);
         const blockers = Object.entries(impact?.blockers || {});
@@ -757,6 +768,7 @@ function mount(root) {
         openDialog(title, retiring ? 'Confirmar retirada' : 'Confirmar cambios', allowed ? async (input) => {
             const result = await api(root.dataset.publish, { confirmed: true, document: candidate, version, token: data.token,
                 ...(input.has('catalog_confirmed') ? { catalog_confirmed: true } : {}),
+                ...(input.has('confirm_prefix') ? { confirm_prefix: true } : {}),
                 ...(input.has('confirm_stock') ? { confirm_stock: true } : {}),
                 ...(input.has('confirm_capacity') ? { confirm_capacity: true } : {}) });
             await load();
@@ -767,6 +779,16 @@ function mount(root) {
             const question = document.createElement('p');
             question.textContent = text;
             body.append(question);
+            if (prefixChange) {
+                const change = document.createElement('p');
+                change.textContent = 'Prefijo de ubicaciones · ' + (prefixChange.before || 'Sin definir') + ' → ' + prefixChange.after;
+                body.append(change);
+            }
+            if (data.catalog_changes.some(({ before, after }) => before.code !== after.code)) {
+                const compatibility = document.createElement('p');
+                compatibility.textContent = 'Los códigos anteriores se conservan para búsquedas en el catálogo y lecturas con la PDA.';
+                body.append(compatibility);
+            }
             if (impact) {
                 const details = document.createElement('p');
                 details.textContent = impact.warehouses.map(({ name, destination }) => name + ' · Destino: ' + destination).join(' · ');
@@ -870,6 +892,16 @@ function mount(root) {
                 wrapper.append(section);
             }
             body.append(wrapper);
+            if (allowed && prefixChange) {
+                const approval = document.createElement('label');
+                approval.className = 'wd-check';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.name = 'confirm_prefix';
+                check.required = true;
+                approval.append(check, ' Confirmo el nuevo prefijo de esta nave y los cambios de códigos automáticos indicados.');
+                body.append(approval);
+            }
             if (allowed && (impact?.occupied || data.catalog_changes.length)) {
                 const label = document.createElement('label');
                 label.className = 'wd-check';
@@ -907,10 +939,12 @@ function mount(root) {
         if (data.already_published) return 'El plano y el catálogo ya están sincronizados.';
         if (data.retirement?.occupied) return 'Estas ubicaciones contienen mercancía. ¿Deseas trasladarla a SIN UBICAR y eliminar las ubicaciones seleccionadas?';
         if (retiring) return '¿Deseas eliminar los elementos y las ubicaciones indicadas?';
+        if (data.prefix_change) return 'Revisa el nuevo prefijo y las equivalencias de las ubicaciones afectadas.';
         if (data.new.length) return '¿Deseas crear las ubicaciones correspondientes a este elemento?';
         return '¿Deseas aplicar los cambios del plano y el catálogo?';
     }
 
+    prefixInput.addEventListener('input', renderPrefixExamples);
     on('room', (event) => {
         event.preventDefault();
         const input = Object.fromEntries(new FormData(room));
@@ -918,7 +952,7 @@ function mount(root) {
         if (width < 1 || width > 1000000 || depth < 1 || depth > 1000000 || height < 1 || height > 100000) {
             throw new Error('Revisa la anchura, la longitud y la altura útil de la nave.');
         }
-        change((doc) => Object.assign(doc, input, { width, depth, height }));
+        change((doc) => Object.assign(doc, input, { width, depth, height, prefix: normalizePrefix(input.prefix) || null }));
         plan.fit();
     }, 'submit');
     on('element', (event) => {
