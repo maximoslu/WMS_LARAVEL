@@ -28,7 +28,11 @@ param(
 
     [switch]$PutawayConfirmConsumer,
 
-    [switch]$ShipmentDetail
+    [switch]$ShipmentDetail,
+
+    [switch]$DraftEdit,
+
+    [switch]$DraftEditConsumer
 )
 
 Set-StrictMode -Version Latest
@@ -51,7 +55,8 @@ if ((& git -C $groupTree rev-parse HEAD) -ne $GroupCommit -or (& git -C $groupTr
 }
 $candidateMigrations = & git -C $groupTree diff --name-status $groupBaseline $GroupCommit -- database/migrations
 $captureMigration = 'database/migrations/2026_12_30_161000_create_mobile_blind_reading_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$draftEditMigration = 'database/migrations/2026_12_30_230500_create_mobile_portal_draft_edit_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
@@ -63,7 +68,12 @@ if ($PutawayConfirm -and !$AgendaBlind) { throw 'La confirmación de ubicación 
 if ($PutawayConfirmConsumer -and (!$PutawayConfirm -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de ubicación requiere PutawayConfirm y ConsumerScript.'
 }
+if ($DraftEdit -and !$AgendaBlind) { throw 'La edición de borrador requiere la ventana AgendaBlind.' }
+if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
+    throw 'La auditoría del consumidor de edición requiere DraftEdit y ConsumerScript.'
+}
 if ($BlindCapture) { $groupMigrations += $captureMigration }
+if ($DraftEdit) { $groupMigrations += $draftEditMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if ($PickingPlanning -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
@@ -75,6 +85,7 @@ if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
+if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -127,6 +138,7 @@ try {
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
+    $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -134,6 +146,7 @@ try {
             $environment.WMS_PUTAWAY_LABORATORY = 'true'
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
+            $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             if ($script:mobileGroupedPutaway) {
                 $environment.WMS_MOBILE_LAB_PUTAWAY_CONFIRM = 'true'
@@ -154,6 +167,7 @@ try {
     $groupFixtureSeeded = $false
     $groupConsumerStarted = $false
     $groupShipmentSeeded = $false
+    $groupDraftEditSeeded = $false
     try {
         Stop-LabApplication
         & git -C $repo switch $groupBranch
@@ -198,6 +212,16 @@ try {
             $shipmentFixture = $shipmentResult.Stdout | ConvertFrom-Json
             if ($shipmentFixture.shipmentAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de expedición.' }
             $shipmentFixtureEnvironment.WMS_MOBILE_GROUP_SHIPMENT_SNAPSHOT = $shipmentFixture.shipmentAuditSha256
+        }
+        if ($DraftEdit) {
+            $draftEditFixtureScript = Join-Path $repo 'tests/Support/mobile-draft-edit-fixture.php'
+            $draftEditFixtureEnvironment = $groupFixtureEnvironment.Clone()
+            $draftEditResult = Invoke-CapturedLabProcess $php @($draftEditFixtureScript, 'seed') $draftEditFixtureEnvironment
+            Write-LabTestResult $draftEditResult
+            $groupDraftEditSeeded = $true
+            $draftEditFixture = $draftEditResult.Stdout | ConvertFrom-Json
+            if ($draftEditFixture.draftEditAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de edición.' }
+            $draftEditFixtureEnvironment.WMS_MOBILE_GROUP_DRAFT_EDIT_SNAPSHOT = $draftEditFixture.draftEditAuditSha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -290,6 +314,18 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_UNIT = $fixture.putawayConsumer.unit
             $scenarioEnvironment.MAXIMO_LAB_PUTAWAY_SERIALS = ConvertTo-Json -InputObject @($fixture.putawayConsumer.serials) -Compress
         }
+        $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_E2E = if ($DraftEditConsumer) { '1' } else { '0' }
+        if ($DraftEdit) {
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_ID = $draftEditFixture.draftEditId
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_REFERENCE = $draftEditFixture.draftEditReference
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_OTHER_ID = $draftEditFixture.draftEditOtherId
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_OTHER_REFERENCE = $draftEditFixture.draftEditOtherReference
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_SKU = $draftEditFixture.draftEditSku
+            $scenarioEnvironment.MAXIMO_LAB_DRAFT_EDIT_NOTE = $draftEditFixture.draftEditNote
+            Write-LabTestResult (Invoke-CapturedLabProcess $node @(
+                (Join-Path $repo 'tests/Support/mobile-draft-edit-smoke.mjs')
+            ) $scenarioEnvironment)
+        }
         if ($ConsumerScript) {
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
@@ -332,11 +368,17 @@ try {
                     try {
                         Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment)
                     } finally {
-                        if ($groupShipmentSeeded) {
-                            try {
-                                Write-LabTestResult (Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'audit') $shipmentFixtureEnvironment)
-                            } finally {
-                                Write-LabTestResult (Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'close') $shipmentFixtureEnvironment)
+                        try {
+                            if ($groupShipmentSeeded) {
+                                try {
+                                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'audit') $shipmentFixtureEnvironment)
+                                } finally {
+                                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($shipmentFixtureScript, 'close') $shipmentFixtureEnvironment)
+                                }
+                            }
+                        } finally {
+                            if ($groupDraftEditSeeded) {
+                                Write-LabTestResult (Invoke-CapturedLabProcess $php @($draftEditFixtureScript, 'audit') $draftEditFixtureEnvironment)
                             }
                         }
                     }
