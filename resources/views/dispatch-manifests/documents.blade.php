@@ -1,18 +1,5 @@
-<section class="manifest-card" aria-labelledby="transport-documents-title">
-    <h2 id="transport-documents-title" class="manifest-documents-title">Buscar albaranes de salida</h2>
-    <form class="manifest-filters" method="GET" action="{{ route('dispatch-manifests.index') }}#transport-documents-title">
-        <input type="hidden" name="scope" value="{{ $scope['key'] }}">
-        @if ($load !== null)
-            <input type="hidden" name="carga" value="{{ $load }}">
-        @endif
-        <label for="transport-document-reference">Código de pedido o de salida
-            <input id="transport-document-reference" name="referencia" value="{{ $reference }}" placeholder="SOL-000001 o SAL-000001" maxlength="60" required>
-        </label>
-        <button type="submit" class="manifest-button">Buscar</button>
-        @if ($reference !== '')
-            <a class="manifest-button manifest-button--secondary" href="{{ route('dispatch-manifests.index', ['scope' => $scope['key'], 'carga' => $load]) }}#transport-documents-title">Limpiar</a>
-        @endif
-    </form>
+<section class="manifest-card manifest-board-section" aria-labelledby="transport-documents-title">
+    <h2 id="transport-documents-title">Albaranes encontrados</h2>
     @if ($documents !== null)
         @if ($documents->isEmpty())
             <p class="manifest-muted">No se han encontrado albaranes para esta referencia en el cliente y la nave seleccionados.</p>

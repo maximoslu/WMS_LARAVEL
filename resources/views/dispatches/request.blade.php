@@ -3,6 +3,10 @@
 @section('title', 'Gestión de pedido | MAXIMO WMS')
 @section('topbar_title', 'Gestión de pedido')
 
+@push('head')
+    @vite('resources/css/order-presentation.css')
+@endpush
+
 @section('content')
     @php
         $breadcrumbs = [
@@ -696,9 +700,9 @@
                                     <strong>Cierre de esta carga</strong>
                                     <small data-completion-help>
                                         @if ($pendingUnitsAfterCurrent > 0)
-                                            Quedará mercancía pendiente. Indica si se preparará en otro viaje o si debe cerrarse el pedido.
+                                            Quedará mercancía pendiente. Elige otro viaje o el cierre del pedido.
                                         @else
-                                            Si reduces la cantidad cargada, elige qué hacer con el resto del pedido.
+                                            Si cargas menos, elige qué hacer con el resto.
                                         @endif
                                     </small>
                                 </div>

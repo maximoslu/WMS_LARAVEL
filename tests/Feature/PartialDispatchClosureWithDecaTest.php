@@ -61,7 +61,11 @@ class PartialDispatchClosureWithDecaTest extends TestCase
             ->assertSee('name="completion_mode"', false)
             ->assertSeeText('Cerrar esta carga parcial y dejar el resto para otro viaje')
             ->assertSeeText('Cerrar el pedido con lo cargado y cancelar el resto')
-            ->assertSeeText('DECA de esta salida');
+            ->assertSeeText('DECA de esta salida')
+            ->assertSeeTextInOrder(['Servicio de transporte', 'Modalidad de transporte', 'Matrícula', 'Transportista', 'NIF'])
+            ->assertSeeText('Cómputo y modalidades anteriores')
+            ->assertSeeTextInOrder(['Origen', 'Destino', 'Estado documental', 'Pendiente de emisión']);
+        $this->assertDatabaseCount('deca_documents', 0);
     }
 
     public function test_edelvives_can_send_eight_of_thirteen_pallets_with_deca_and_leave_five_for_the_next_trip(): void

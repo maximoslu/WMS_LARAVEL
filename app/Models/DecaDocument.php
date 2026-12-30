@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\ImmutableLedgerRecord;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class DecaDocument extends Model
 {
@@ -21,5 +22,10 @@ class DecaDocument extends Model
             'issued_at' => 'immutable_datetime',
             'retain_until' => 'immutable_datetime',
         ];
+    }
+
+    public function dispatch(): HasOne
+    {
+        return $this->hasOne(GoodsDispatch::class, 'deca_document_id');
     }
 }

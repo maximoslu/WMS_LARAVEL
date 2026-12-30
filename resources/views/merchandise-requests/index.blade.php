@@ -206,7 +206,7 @@
                                                 <span>{{ $merchandiseRequest->delivery_reference }}</span>
                                             @endif
                                             @if ($merchandiseRequest->service_level === \App\Enums\MerchandiseRequestServiceLevel::SAME_DAY)
-                                                <span class="wms-order-urgent">Para hoy · Premium</span>
+                                                <span class="wms-order-urgent">Para hoy</span>
                                             @endif
                                             <span>{{ $merchandiseRequest->lines->count() }} líneas</span>
                                             @if ($merchandiseRequest->isDraft())

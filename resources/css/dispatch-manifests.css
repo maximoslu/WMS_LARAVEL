@@ -143,3 +143,102 @@
     .manifest-hero { align-items: start; padding: 1rem; }
     .manifest-hero .manifest-button { font-size: .85rem; }
 }
+
+.manifest-board { display: grid; gap: .75rem; min-width: 0; }
+.manifest-board-header {
+    align-items: center;
+    background: #103540;
+    border-radius: .75rem;
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .7rem;
+    justify-content: space-between;
+    padding: .8rem 1rem;
+}
+.manifest-board-header h1 { font-size: clamp(1.24rem, 2.4vw, 1.8rem); font-weight: 750; margin: 0; }
+.manifest-board-actions { align-items: center; display: flex; flex-wrap: wrap; gap: .35rem; }
+.manifest-board .manifest-button { font-size: .86rem; min-height: 2.2rem; padding: .35rem .65rem; }
+.manifest-board-filters {
+    align-items: end;
+    display: grid;
+    gap: .55rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.15rem), 1fr));
+    padding: .7rem .85rem;
+}
+.manifest-board-filters label { align-self: stretch; display: flex; flex-direction: column; font-size: .82rem; min-width: 0; }
+.manifest-board-filters label :is(input, select) { box-sizing: border-box; min-height: 2.1rem; padding: .28rem .4rem; }
+.manifest-board-extra { grid-column: 1 / -1; }
+.manifest-board-extra > div {
+    display: grid;
+    gap: .55rem;
+    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    padding-top: .5rem;
+}
+.manifest-board :is(summary, .manifest-board-nav a) { color: #005b62; cursor: pointer; font-weight: 700; }
+.manifest-board-summary { display: grid; gap: .45rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.manifest-board-summary div {
+    align-items: baseline;
+    background: #fff;
+    border: 1px solid var(--manifest-border);
+    border-radius: .55rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .6rem;
+    justify-content: space-between;
+    padding: .45rem .65rem;
+}
+.manifest-board-summary span { font-size: .84rem; font-weight: 650; }
+.manifest-board-summary small { color: var(--manifest-muted); display: block; font-size: .72rem; }
+.manifest-board-summary strong { font-size: .96rem; }
+.manifest-board-nav { display: flex; flex-wrap: wrap; gap: .3rem; }
+.manifest-board-nav a {
+    background: #e7f3f2;
+    border-radius: .4rem;
+    font-size: .88rem;
+    padding: .36rem .62rem;
+    text-decoration: none;
+}
+.manifest-board-nav a:hover { text-decoration: underline; }
+.manifest-board-queues { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manifest-board-section, .manifest-board-risks, .manifest-board-management { min-width: 0; padding: .8rem .85rem; scroll-margin-block: 9rem; }
+.manifest-board-section h2 { font-size: 1.06rem; margin-bottom: .35rem; }
+.manifest-board-table { font-size: .875rem; margin: .35rem 0; }
+.manifest-board-table :is(th, td) { padding: .4rem .46rem; }
+.manifest-board-table td[data-label="Fecha y hora"], .manifest-board-table td[data-label="Cantidades"] { white-space: nowrap; }
+.manifest-board-table a.manifest-document-reference { white-space: normal; overflow-wrap: anywhere; }
+.manifest-board-destination {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    max-width: 23rem;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.manifest-board-assignment + .manifest-board-assignment { margin-top: .35rem; }
+.manifest-board-risks ul { margin: .5rem 0 0; }
+.manifest-board-management .manifest-grid { margin-top: .75rem; }
+@media (max-width: 74rem) { .manifest-board-queues { grid-template-columns: 1fr; } }
+@media (max-width: 50rem) {
+    .manifest-board :is(.manifest-history-table, .manifest-history-table tbody, .manifest-history-table tr) { display: block; }
+    .manifest-board .manifest-history-table thead {
+        clip-path: inset(50%);
+        height: 1px;
+        overflow: hidden;
+        position: absolute;
+        width: 1px;
+    }
+    .manifest-board .manifest-history-table tbody tr { border-bottom: 1px solid var(--manifest-border); padding: .45rem 0; }
+    .manifest-board .manifest-history-table td { border: 0; display: grid; gap: .35rem; grid-template-columns: minmax(6.7rem, .45fr) minmax(0, 1fr); padding: .18rem 0; white-space: normal; }
+    .manifest-board .manifest-history-table td::before { color: var(--manifest-muted); content: attr(data-label); font-size: .78rem; font-weight: 700; grid-column: 1; grid-row: 1; }
+    .manifest-board .manifest-history-table td > * { grid-column: 2; }
+    .manifest-board .manifest-history-table td.manifest-board-empty { display: block; }
+    .manifest-board .manifest-history-table td.manifest-board-empty::before { content: none; }
+    .manifest-board .manifest-history-table .manifest-pill { justify-self: start; }
+}
+@media (max-width: 32rem) {
+    .manifest-board-summary { grid-template-columns: 1fr; }
+    .manifest-board-table :is(th, td) { font-size: .78rem; padding: .3rem .26rem; }
+    .manifest-board-section, .manifest-board-filters { padding-inline: .62rem; }
+}

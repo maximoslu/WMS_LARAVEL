@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 30/12/2026 · INC-006 · Pedidos, Expediciones y DECA
+
+Dirección, Administración y Almacén · Servidor_MONGE. Candidata en codex/inc-006, base f65b0e41. Textos y formularios de Pedidos, alcance y consulta histórica de Expediciones, y catálogo DECA adaptable. [Expediente técnico](docs/research/WMS_INC_006_PEDIDOS_EXPEDICIONES_DECA.md).
+
 ## 30/12/2026 · MOB-05/06 · Agenda móvil
 
 18:16 Madrid · Codex en Servidor_MONGE · `codex/mobile-fase3/agenda-backend` desde `38bd5a67`. Lectura de bookings con la consulta WMS existente y los ámbitos Mobile vigentes. Contrato, filtros, detalle y pruebas en Laravel aislado.

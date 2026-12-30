@@ -35,11 +35,17 @@ class MerchandiseRequestServiceLevelTest extends TestCase
             ->assertSee('Para hoy')
             ->assertSee('Cauce normal')
             ->assertSee('Entrega dentro de las 24 horas siguientes')
-            ->assertSee('Servicio urgente con recargo.')
+            ->assertSee('Servicio urgente.')
+            ->assertDontSee('Premium')
+            ->assertDontSee('con recargo')
             ->assertSee('name="service_level" value="standard_24h" checked', false)
             ->assertSee('name="service_level"', false)
             ->assertSee('value="same_day"', false)
             ->assertSee('value="standard_24h"', false);
+
+        $this->actingAs($this->userWithRole(Role::ADMINISTRACION))
+            ->get(route('merchandise-requests.create', ['client_id' => $client->id]))
+            ->assertOk()->assertSeeText('Servicio urgente.')->assertDontSee('Premium')->assertDontSee('con recargo');
     }
 
     public function test_customer_can_submit_a_same_day_order_and_its_service_is_visible_in_the_detail(): void
@@ -64,6 +70,7 @@ class MerchandiseRequestServiceLevelTest extends TestCase
             ->assertOk()
             ->assertSee('Servicio')
             ->assertSee('Para hoy');
+        $this->get(route('merchandise-requests.index'))->assertOk()->assertSeeText('Para hoy')->assertDontSee('Premium');
     }
 
     public function test_service_level_is_required_when_sending_but_optional_for_a_draft_and_preserved_on_edit(): void
