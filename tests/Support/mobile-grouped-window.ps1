@@ -64,8 +64,8 @@ $ErrorActionPreference = 'Stop'
 $groupTree = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).ProviderPath
 $groupBaseline = '21264e7da0dcd149e3afb2d9623d67fba8480d25'
 $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Substring(0, 8)
-$standaloneExperience = $ExperienceRecognition -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
-$runGenericScenario = !$PortalIncidentCases -and !$standaloneExperience
+$standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
+$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
