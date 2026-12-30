@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
@@ -25,8 +26,13 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('mobileSession', '[1-9][0-9]{0,18}')->name('session.destroy-other');
 
         Route::get('/me', [ReadController::class, 'me'])->name('me');
+        Route::get('/portal/order-draft-operations/{key}', [PortalDraftController::class, 'operation'])
+            ->name('portal.order-drafts.operation');
         Route::get('/documents', [ReadController::class, 'documents'])->name('documents.index');
         Route::get('/documents/{documentId}/content', [ReadController::class, 'content'])
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');
     });
+
+    Route::post('/portal/order-drafts', [PortalDraftController::class, 'store'])
+        ->middleware(['throttle:30,1,mobile-portal-drafts', MobileBearer::class])->name('portal.order-drafts.store');
 });

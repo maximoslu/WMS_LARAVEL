@@ -183,6 +183,36 @@ paths:
             text/plain: {}
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/order-drafts:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: createPortalOrderDraft
+      description: Prototipo de laboratorio opt-in. Guarda un borrador de titular usando la validación y el servicio canónicos del WMS.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalDraftInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobilePortalDraftReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/order-draft-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readPortalOrderDraftReceipt
+      description: Devuelve el comprobante al creador siempre que la cuenta y el pedido sigan en el ámbito vigente.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalDraftReceipt' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/overview:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -618,6 +648,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePortalDraftReceipt:
+      description: Comprobante de creación de borrador.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Receipt' }
     MobileOperationReceipt:
       description: Comprobante de la confirmación de entrada.
       headers:
@@ -785,6 +823,31 @@ components:
           items: { $ref: '#/components/schemas/MobileOwnSession' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalDraftInput:
+      type: object
+      additionalProperties: false
+      properties:
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        service_level: { type: [string, 'null'], enum: [same_day, standard_24h, null] }
+        camion_propio: { type: boolean }
+        delivery_address_override: { type: boolean }
+        delivery_address_text: { type: [string, 'null'], maxLength: 2000 }
+        lines:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              item_id: { type: [integer, 'null'] }
+              line_type: { type: string }
+              box_name: { type: [string, 'null'], maxLength: 80 }
+              box_factor: { type: [integer, 'null'], minimum: 1 }
+              stock_pallet_id: { type: [integer, 'null'] }
+              stock_peak_index: { type: [integer, 'null'], minimum: 1 }
+              quantity: { type: [integer, 'null'], minimum: 0 }
+              destination_location: { type: [string, 'null'], maxLength: 255 }
+              fill_truck: { type: boolean }
+              required_units: { type: [integer, 'null'], minimum: 1 }
     Capability:
       type: object
       required: [key]
