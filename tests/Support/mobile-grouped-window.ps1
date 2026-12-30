@@ -221,6 +221,8 @@ try {
             if ($BlindCapture) { $scenarioEnvironment.MAXIMO_LAB_BLIND_CAPTURE = '1' }
             if ($BlindCaptureConsumer) { $scenarioEnvironment.MAXIMO_LAB_BLIND_CAPTURE_E2E = '1' }
             if ($PickingPlanning) {
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_DETAIL_E2E = '1'
+                $scenarioEnvironment.MAXIMO_LAB_PICKING_SKU = $fixture.pickingSku
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_ID = $fixture.pickingId
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_ORDER_REFERENCE = $fixture.pickingOrderReference
                 $scenarioEnvironment.MAXIMO_LAB_PICKING_CLIENT_ID = $fixture.pickingClientId

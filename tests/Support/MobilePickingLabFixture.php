@@ -95,6 +95,7 @@ final class MobilePickingLabFixture
                 'pickingId' => (string) $run->id, 'pickingOrderReference' => $order->referenceCode(),
                 'pickingClientId' => (string) $client->id, 'pickingWarehouseId' => (string) $warehouse->id,
                 'pickingWarehouse' => $warehouse->name, 'pickingLocation' => $location->code, 'pickingUnits' => self::UNITS,
+                'pickingSku' => $item->sku,
             ];
         }, 3);
     }

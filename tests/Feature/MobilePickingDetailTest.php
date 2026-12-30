@@ -75,7 +75,7 @@ final class MobilePickingDetailTest extends TestCase
         $family = 'pda-fixture';
         $commands->acquire($operator, $task->id, ['version' => $task->version, 'operation_key' => $assignment], $family);
         foreach (['start', 'start_step', 'confirm_step'] as $action) {
-            $commands->execute($operator, $task->id, [
+            $command = [
                 'action' => $action, 'operation_key' => (string) Str::uuid(), 'version' => $task->fresh()->version,
                 'assignment_id' => $assignment, 'step_id' => $first->step->id,
                 'observations' => $action === 'confirm_step' ? [
@@ -83,8 +83,12 @@ final class MobilePickingDetailTest extends TestCase
                     'article' => $first->plan['sku'], 'lot' => $first->plan['lot'], 'logistic_unit' => $first->plan['logistic_unit'],
                     'serials' => $first->plan['serials'],
                 ] : [],
-            ], $family, $action === 'confirm_step' ? fn () => [] : null);
+            ];
+            $receipt = $commands->execute($operator, $task->id, $command, $family, $action === 'confirm_step' ? fn () => [] : null);
         }
+        $this->assertSame($receipt, $commands->execute($operator, $task->id, $command, $family, fn () => []));
+        $this->assertSame(1, $task->events()->where('action', 'confirm_step')->count());
+        $this->assertSame($command['operation_key'], $receipt['confirmation']['operation_key']);
 
         $this->getJson($path.'?limit=1', $headers)->assertOk()->assertJsonPath('steps.0.status', 'confirmed')
             ->assertJsonPath('progress.confirmedSteps', 1)->assertJsonPath('progress.pickedUnits', $first->planned_units)

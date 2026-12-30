@@ -96,6 +96,19 @@ try {
       items: [], page: 1, nextPage: null, workload: { tasks: 0, remainingUnits: 0, atRisk: 0 },
     })
     assert.equal(json(await call('GET', endpoint, owner), 403).code, 'forbidden')
+    if (process.env.MAXIMO_LAB_PICKING_DETAIL_E2E === '1') {
+      const detailPath = '/tasks/picking/' + id
+      const detail = json(await call('GET', detailPath, first), 200)
+      assert.equal(detail.orderReference, reference)
+      assert.equal(detail.clientId, clientId)
+      assert.equal(detail.warehouseId, warehouseId)
+      assert.deepEqual(detail.progress, { totalSteps: 1, confirmedSteps: 0, plannedUnits: Number(units), pickedUnits: 0 })
+      assert.equal(detail.steps[0].id, detail.nextStepId)
+      assert.equal(detail.steps[0].sku, process.env.MAXIMO_LAB_PICKING_SKU)
+      assert.equal(detail.steps[0].location.code, location)
+      assert.equal(detail.steps[0].reservation.status, 'active')
+      assert.equal(json(await call('GET', detailPath, other), 404).code, 'not_found')
+    }
     console.log('Picking HTTPS: preparación, ubicación, carga y asignación del operario comprobadas.')
   }
 } finally {
