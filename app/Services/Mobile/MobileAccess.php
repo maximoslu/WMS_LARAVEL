@@ -16,6 +16,7 @@ final class MobileAccess
     public function __construct(
         private readonly InboundNotices $notices,
         private readonly PutawayPilot $putaway,
+        private readonly MobilePickingPlanning $picking,
     ) {}
 
     public function capabilities(User $user): array
@@ -68,6 +69,9 @@ final class MobileAccess
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
+            }
+            if ($this->picking->enabled() && ($pairs = $this->picking->scopes($user)) !== []) {
+                $capabilities[] = ['key' => 'picking.read', 'scopes' => $pairs] + $scope;
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
                 $capabilities[] = ['key' => 'putaway.read', 'scopes' => $pairs] + $scope;
