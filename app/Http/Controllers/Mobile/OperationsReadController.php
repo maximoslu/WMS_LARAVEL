@@ -7,6 +7,7 @@ use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
 use App\Models\InboundNoticeAlert;
 use App\Models\MerchandiseRequest;
+use App\Models\MerchandiseRequestLine;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\ClientExperience\PortalExperience;
@@ -25,6 +26,7 @@ use App\Support\TodayDashboard;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -143,13 +145,8 @@ final class OperationsReadController
 
     public function orders(Request $request, MerchandiseRequestProgress $progress): JsonResponse
     {
-        $actor = $request->user();
-        $portal = $this->access->portalOwner($actor);
-        $this->requireAllowed($portal || $this->access->globalExecutive($actor));
-
+        $query = $this->visibleOrders($request->user());
         $input = $this->filters($request, array_keys(MerchandiseRequest::statusOptions()));
-        $query = TodayDashboard::ordersFor($actor)->whereHas('client', fn (Builder $client) => $client->where('active', true))
-            ->when($portal, fn (Builder $orders) => $orders->where('status', '<>', MerchandiseRequest::STATUS_DRAFT));
         $columns = ['portal_reference', 'delivery_reference'];
         if (isset($input['query'])) {
             if (Schema::hasColumn('merchandise_requests', 'request_code')) {
@@ -174,6 +171,60 @@ final class OperationsReadController
         ])->all();
 
         return response()->json($this->page($paginator, $items));
+    }
+
+    public function orderDetail(Request $request, string $orderId, MerchandiseRequestProgress $progress): JsonResponse
+    {
+        $order = $this->visibleOrders($request->user(), submittedOnly: true)
+            ->findOrFail(substr($orderId, strlen('pedido-')));
+        $input = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+        $page = (int) ($input['page'] ?? 1);
+        $lines = $order->lines()->with(['item' => fn (BelongsTo $items) => $items
+            ->where('client_id', $order->client_id)->select('id', 'sku', 'description')])
+            ->orderBy('id')->simplePaginate((int) ($input['limit'] ?? 25), page: $page);
+
+        // The progress service uses all dispatches and reservations, but only needs the selected order lines here.
+        $order->setRelation('lines', $lines->getCollection());
+        $balances = $lines->isEmpty() ? collect() : $progress->forOrders([$order])->get($order->id)['lines'];
+        $items = $lines->getCollection()->map(function (MerchandiseRequestLine $line) use ($balances): array {
+            $units = $balances->get($line->id);
+
+            return [
+                'id' => (string) $line->id,
+                'sku' => $line->item?->sku,
+                'description' => $line->item?->description,
+                'lineTypeLabel' => $line->lineTypeLabel(),
+                'requestedLot' => $line->lot,
+                'requestedUnits' => $units['requested_units'],
+                'targetUnits' => $units['target_units'],
+                'reservedUnits' => $units['reserved_units'],
+                'preparedUnits' => $units['prepared_units'],
+                'servedUnits' => $units['served_units'],
+                'pendingUnits' => $units['pending_units'],
+                'unservedUnits' => $units['unserved_units'],
+            ];
+        })->all();
+
+        return response()->json([
+            'order' => $this->entry(
+                $orderId, $order->referenceCode(), $order->status, $order->statusLabel(), $order->created_at,
+            ),
+            'items' => $items,
+            'page' => $page,
+            'nextPage' => $page < 1000 && $lines->hasMorePages() ? $page + 1 : null,
+        ]);
+    }
+
+    private function visibleOrders(User $actor, bool $submittedOnly = false): Builder
+    {
+        $portal = $this->access->portalOwner($actor);
+        $this->requireAllowed($portal || $this->access->globalExecutive($actor));
+
+        return TodayDashboard::ordersFor($actor)->whereHas('client', fn (Builder $client) => $client->where('active', true))
+            ->when($portal || $submittedOnly, fn (Builder $orders) => $orders->where('status', '<>', MerchandiseRequest::STATUS_DRAFT));
     }
 
     public function receipts(Request $request): JsonResponse

@@ -469,6 +469,28 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OperationalList' }
         default: { $ref: '#/components/responses/Error' }
+  /orders/{orderId}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: orderId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileOrderId' }
+    get:
+      operationId: readMobileOrderDetail
+      description: Pedido operativo visible para su titular o Dirección y página de líneas con progreso WMS. Excluye borradores.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { $ref: '#/components/parameters/MobileLimit' }
+      responses:
+        '200':
+          description: Cabecera del pedido y líneas autorizadas de la página.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileOrderDetail' }
+        default: { $ref: '#/components/responses/Error' }
   /receipts:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -1443,6 +1465,47 @@ components:
           items: { $ref: '#/components/schemas/OperationalRecord' }
         page: { type: integer, minimum: 1 }
         nextPage: { type: [integer, 'null'] }
+    MobileOrderId:
+      type: string
+      pattern: '^pedido-[1-9][0-9]{0,18}$'
+    MobileOrderDetail:
+      type: object
+      additionalProperties: false
+      required: [order, items, page, nextPage]
+      properties:
+        order:
+          type: object
+          additionalProperties: false
+          required: [id, reference, status, statusLabel, createdAt]
+          properties:
+            id: { $ref: '#/components/schemas/MobileOrderId' }
+            reference: { type: string }
+            status: { type: string }
+            statusLabel: { type: string }
+            createdAt: { $ref: '#/components/schemas/MobileOptionalDate' }
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/MobileOrderLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileOrderLine:
+      type: object
+      additionalProperties: false
+      required: [id, sku, description, lineTypeLabel, requestedLot, requestedUnits, targetUnits, reservedUnits, preparedUnits, servedUnits, pendingUnits, unservedUnits]
+      properties:
+        id: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+        sku: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        lineTypeLabel: { type: string }
+        requestedLot: { type: [string, 'null'] }
+        requestedUnits: { type: integer, minimum: 0 }
+        targetUnits: { type: integer, minimum: 0 }
+        reservedUnits: { type: integer, minimum: 0 }
+        preparedUnits: { type: [integer, 'null'], minimum: 0 }
+        servedUnits: { type: integer, minimum: 0 }
+        pendingUnits: { type: integer, minimum: 0 }
+        unservedUnits: { type: integer, minimum: 0 }
     MobileInboundAlertInbox:
       type: object
       additionalProperties: false

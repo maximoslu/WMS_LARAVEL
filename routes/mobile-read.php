@@ -14,6 +14,8 @@ Route::get('/stock', [OperationsReadController::class, 'stock'])->name('stock.in
 Route::get('/stock/{stockId}/placement', StockPlacementController::class)
     ->whereNumber('stockId')->name('stock.placement');
 Route::get('/orders', [OperationsReadController::class, 'orders'])->name('orders.index');
+Route::get('/orders/{orderId}', [OperationsReadController::class, 'orderDetail'])
+    ->where('orderId', 'pedido-[1-9][0-9]{0,18}')->name('orders.show');
 Route::get('/receipts', [OperationsReadController::class, 'receipts'])->name('receipts.index');
 Route::get('/shipments', [OperationsReadController::class, 'shipments'])->name('shipments.index');
 Route::get('/incidents', [OperationsReadController::class, 'incidents'])->name('incidents.index');
