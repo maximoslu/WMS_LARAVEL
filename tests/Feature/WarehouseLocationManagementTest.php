@@ -99,6 +99,20 @@ class WarehouseLocationManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_compact_location_codes_sort_by_element_number_before_pagination(): void
+    {
+        $this->seedBaseData();
+        $warehouse = Warehouse::factory()->create(['code' => 'N23']);
+        $codes = ['N23-ZONA-11', 'N23-ZONA-2', 'N23-E100-01-01', 'N23-E99-01-01', 'N23-CALLE-15', 'N23-CALLE-2'];
+        foreach ($codes as $code) {
+            Location::factory()->for($warehouse)->create(['code' => $code]);
+        }
+
+        $response = $this->actingAs($this->makeUserWithRole(Role::SUPERADMIN))
+            ->get(route('locations.index', ['warehouse_id' => $warehouse->id]))->assertOk();
+        $this->assertSame(array_reverse($codes), $response->viewData('locations')->pluck('code')->all());
+    }
+
     public function test_activation_controls_explain_pilot_protection_and_keep_the_selection_intact(): void
     {
         $this->seedBaseData();
