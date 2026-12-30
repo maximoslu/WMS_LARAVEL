@@ -97,6 +97,47 @@ try {
     console.log('Carga HTTPS: alcance, dos salidas y cotejo de lectura existente comprobados.')
   }
 
+  if (process.env.MAXIMO_LAB_INVENTORY_MOVEMENTS_E2E === '1') {
+    const {
+      MAXIMO_LAB_INVENTORY_MOVEMENTS_CLIENT_ID: clientId, MAXIMO_LAB_INVENTORY_MOVEMENTS_WAREHOUSE_ID: warehouseId,
+      MAXIMO_LAB_INVENTORY_MOVEMENTS_OTHER_WAREHOUSE_ID: otherWarehouseId, MAXIMO_LAB_INVENTORY_MOVEMENTS_DATE: date,
+      MAXIMO_LAB_INVENTORY_MOVEMENTS_MOVEMENT_ID: id, MAXIMO_LAB_INVENTORY_MOVEMENTS_OTHER_MOVEMENT_ID: otherId,
+      MAXIMO_LAB_INVENTORY_MOVEMENTS_TYPE: type, MAXIMO_LAB_INVENTORY_MOVEMENTS_CONFIDENCE: confidence,
+      MAXIMO_LAB_INVENTORY_MOVEMENTS_DELTA: delta, MAXIMO_LAB_INVENTORY_MOVEMENTS_OTHER_DELTA: otherDelta,
+    } = process.env
+    for (const value of [clientId, warehouseId, otherWarehouseId, delta, otherDelta]) assert.match(value, /^[1-9][0-9]{0,17}$/)
+    for (const value of [id, otherId]) assert.match(value, /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/)
+    assert.match(date, /^\d{4}-\d{2}-\d{2}$/)
+    assert.equal(type, 'receipt')
+    assert.equal(confidence, 'exact')
+    assert.notEqual(warehouseId, otherWarehouseId)
+    assert.notEqual(id, otherId)
+    const administrator = await account('administracion')
+    const director = await account('direccion')
+    const scopes = json(await call('GET', '/me', administrator), 200).capabilities
+      .find(entry => entry.key === 'inventory-movements.read')?.scopes ?? []
+    assert.ok(scopes.some(scope => scope.clientId === clientId && scope.warehouseId === warehouseId))
+    assert.ok(!scopes.some(scope => scope.clientId === clientId && scope.warehouseId === otherWarehouseId))
+    assert.ok(!json(identities[0], 200).capabilities.some(entry => entry.key === 'inventory-movements.read'))
+    const list = (site, filters = {}) => '/inventory/movements?' + new URLSearchParams({ clientId, warehouseId: site, from: date, to: date, type, limit: 1, ...filters })
+    const primary = json(await call('GET', list(warehouseId), administrator), 200)
+    assert.equal(primary.nextPage, null)
+    assert.equal(primary.items.length, 1)
+    const item = primary.items[0]
+    assert.deepEqual(Object.keys(item).sort(), ['confidence', 'effectiveAt', 'fromWarehouseId', 'id', 'itemId', 'toWarehouseId', 'type', 'unitsDelta'])
+    assert.deepEqual([item.id, item.type, item.confidence, item.unitsDelta], [id, type, confidence, delta])
+    assert.deepEqual([item.effectiveAt.slice(0, 10), item.fromWarehouseId, item.toWarehouseId], [date, null, warehouseId])
+    assert.deepEqual(json(await call('GET', list(warehouseId, { type: 'dispatch' }), administrator), 200).items, [])
+    const nextDay = new Date(Date.parse(date + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10)
+    assert.deepEqual(json(await call('GET', list(warehouseId, { from: nextDay, to: nextDay }), administrator), 200).items, [])
+    assert.equal(json(await call('GET', list(otherWarehouseId), administrator), 404).code, 'not_found')
+    assert.equal(json(await call('GET', list(warehouseId), first), 403).code, 'forbidden')
+    const otherResult = json(await call('GET', list(otherWarehouseId), director), 200).items
+    assert.equal(otherResult.length, 1)
+    assert.deepEqual([otherResult[0].id, otherResult[0].unitsDelta, otherResult[0].confidence], [otherId, otherDelta, confidence])
+    console.log('Histórico HTTPS: dos asientos exactos, filtros y aislamiento de Administración y Almacén comprobados.')
+  }
+
   if (process.env.MAXIMO_LAB_PACKING_ID) {
     const { MAXIMO_LAB_PACKING_ID: id, MAXIMO_LAB_PACKING_OTHER_ID: otherId,
       MAXIMO_LAB_PACKING_REFERENCE: reference, MAXIMO_LAB_PACKING_OTHER_REFERENCE: otherReference,

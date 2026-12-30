@@ -161,3 +161,9 @@ El auditor coteja pedido, líneas, stock, reserva y eventos. Exige un comprobant
 `GET /inventory/movements` consulta el libro de Trazabilidad para Administración y Dirección cuando se activa `WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY`. Administración usa sus ámbitos explícitos. Dirección global descubre naves del cliente y pares de naves compartidas acreditados por ámbitos activos.
 
 El listado comprueba los extremos históricos conocidos, pagina por fecha y asiento y filtra por rango UTC y tipo. Proyecta el delta decimal exacto, referencia interna del artículo, naves y confianza de reconstrucción para conciliación.
+
+El lanzador `-AgendaBlind -InventoryMovementHistory` exige una cohorte nueva. El fixture registra dos entradas por `GoodsReceiptConfirmationService` en dos naves nuevas del cliente sintético Aurora. Administración confirma y consulta la entrada A de 17 unidades. Dirección confirma y puede consultar la entrada B de 13 unidades. Las cuentas de Almacén reciben sus ámbitos aislados y sirven como control de denegación del histórico Mobile.
+
+El smoke HTTPS comprueba ambos asientos exactos, el intervalo UTC, el filtro por tipo, el delta y la denegación de B para Administración. El callback recibe `MAXIMO_LAB_INVENTORY_MOVEMENTS_E2E=1` y los sufijos `CLIENT_ID`, `WAREHOUSE_ID`, `DATE`, `MOVEMENT_ID`, `TYPE` y `CONFIDENCE`, junto a `MAXIMO_LAB_FIXTURE_FILE`. Incluye los datos de B y ambos deltas para otros cotejos del ensayo.
+
+La auditoría compara la huella de las entradas, sus asientos, las ubicaciones, el stock, los ámbitos, las reservas y la auditoría WMS. Exige dos asientos exactos, 30 unidades en conjunto y cero movimientos nuevos durante las consultas. El cierre conserva las entradas y retira los tres ámbitos sintéticos.
