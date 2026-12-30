@@ -26,6 +26,7 @@ return [
     'picking_confirm' => $grouped && env('WMS_MOBILE_LAB_PICKING_CONFIRM', false) === true,
     'picking_shortage' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE', false) === true,
     'picking_shortage_read' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE_READ', false) === true,
+    'receipt_quarantine_read' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ', false) === true,
     'revision' => 1,
     'minimum_revision' => 1,
 ];

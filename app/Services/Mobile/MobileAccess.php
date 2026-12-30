@@ -25,6 +25,7 @@ final class MobileAccess
         private readonly MobilePickingPlanning $picking,
         private readonly MobileInventoryMovementHistory $inventoryMovements,
         private readonly MobilePickingShortageReader $pickingShortages,
+        private readonly MobileReceiptQuarantineReader $receiptQuarantines,
     ) {}
 
     public function capabilities(User $user): array
@@ -91,6 +92,10 @@ final class MobileAccess
         if (config('mobile.variant') === 'grouped' && config('mobile.dispatch_loading_read') === true && $user->hasRole(Role::ALMACEN)
             && ($loadingScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => 'dispatch-loading.read', 'scopes' => $loadingScopes] + $scope;
+        }
+        if ($this->receiptQuarantines->enabled() && $this->hasOperationalScope($user)
+            && ($quarantineScopes = $this->receiptQuarantines->scopes($user, $this->visibleReceipts($user))) !== []) {
+            $capabilities[] = ['key' => 'receipts.quarantine.read', 'scopes' => $quarantineScopes] + $scope;
         }
         if ($user->hasRole(Role::ALMACEN) && in_array('packing.read', $keys, true)) {
             foreach (['packing.parcel.create' => 'mobile.packing_parcel', 'packing.confirm' => 'mobile.packing_confirm'] as $name => $flag) {

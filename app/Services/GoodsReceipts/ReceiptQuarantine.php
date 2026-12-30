@@ -32,6 +32,8 @@ use Throwable;
 
 final class ReceiptQuarantine
 {
+    public const PENDING_RECEIPT_STATES = [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW];
+
     public function __construct(
         private readonly TaskAccess $access,
         private readonly AuditLogService $audit,
@@ -306,7 +308,7 @@ final class ReceiptQuarantine
 
     public function isPending(GoodsReceipt $receipt): bool
     {
-        return ! $receipt->hasStockApplied() && in_array($receipt->status, [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW], true);
+        return ! $receipt->hasStockApplied() && in_array($receipt->status, self::PENDING_RECEIPT_STATES, true);
     }
 
     private function lineWarehouse(GoodsReceipt $receipt, GoodsReceiptLine $line): ?int
