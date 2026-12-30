@@ -1,8 +1,9 @@
 @if ($dispatch->canEditDeliveryAddress())
-    <fieldset class="surface-card compact-card" data-dispatch-vehicle>
+    @php($orderTransport = $dispatch->merchandise_request_id !== null)
+    <fieldset @class(['surface-card compact-card', 'order-transport-panel' => $orderTransport]) data-dispatch-vehicle>
         <legend>Servicio de transporte</legend>
         @if ($dispatch->client->requiresVehicleType())
-        <label class="auth-field"><span>Tipo de vehículo</span>
+        <label @class(['auth-field', 'order-vehicle-type' => $orderTransport])><span>Tipo de vehículo</span>
             <select name="vehicle_type" class="auth-input" data-dispatch-vehicle-type>
                 <option value="">Selecciona rígido o tráiler</option>
                 @foreach (\App\Support\VehicleType::OPTIONS as $value => $label)
@@ -11,7 +12,7 @@
             </select>
         </label>
         @endif
-        @include('components.transport-mode-fields', ['movement' => $dispatch])
+        @include('components.transport-mode-fields', ['movement' => $dispatch, 'orderTransport' => $orderTransport])
         @error('vehicle_type')<small class="form-error">{{ $message }}</small>@enderror
     </fieldset>
 @endif

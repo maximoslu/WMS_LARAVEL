@@ -1,0 +1,179 @@
+/* Presentación de alta, preparación y confirmación de pedidos. */
+body.brand-body.app-shell-body .wms-request-create .order-client-form {
+    grid-template-columns: minmax(0, 24rem);
+}
+
+body.brand-body.app-shell-body .wms-request-create :is(.merchandise-request-notes-field, .delivery-address-text-field) {
+    max-inline-size: 46rem;
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    max-inline-size: 44rem;
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options > .order-service-level-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: .625rem;
+    padding: .65rem .75rem;
+    border: 1px solid var(--ops-border, #dce5ef);
+    border-radius: 8px;
+    background: #fff;
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options > .order-service-level-option > input {
+    margin: .14rem 0 0;
+    accent-color: var(--ops-accent);
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options > .order-service-level-option > input + .order-service-level-option-copy {
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options > .order-service-level-option--urgent strong {
+    color: var(--ops-text);
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options > label:has(> input:checked) {
+    border-color: var(--ops-accent);
+    background: color-mix(in srgb, var(--ops-accent) 8%, white);
+}
+
+body.brand-body.app-shell-body .wms-request-create .order-service-level-options > label:has(> input:focus-visible) {
+    outline: 2px solid var(--ops-accent);
+    outline-offset: 2px;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing .order-transport-panel,
+body.brand-body.app-shell-body .wms-order-spacing .order-deca-panel {
+    display: grid;
+    min-inline-size: 0;
+    padding: var(--detail-inset);
+    margin: 0;
+    gap: .65rem;
+}
+
+body.brand-body.app-shell-body .wms-order-spacing :is(.order-transport-panel, .order-deca-panel) legend {
+    padding-inline: .35rem;
+    color: var(--ops-text);
+    font-weight: 800;
+}
+
+.wms-order-spacing .order-transport-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    max-inline-size: 68rem;
+    gap: .65rem .8rem;
+}
+
+.wms-order-spacing .order-transport-fields:has([data-transport-external][hidden]) {
+    max-inline-size: 41rem;
+}
+
+.wms-order-spacing .order-transport-fields .transport-mode-service {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.wms-order-spacing .order-transport-fields .transport-mode-external:not([hidden]) {
+    display: contents;
+}
+
+.wms-order-spacing .order-transport-fields .order-transport-note {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.wms-order-spacing .order-context-help {
+    font-size: .82rem;
+    color: var(--ops-muted);
+    overflow-wrap: anywhere;
+}
+
+.wms-order-spacing .order-context-help summary {
+    cursor: pointer;
+    width: fit-content;
+    font-weight: 700;
+    color: var(--ops-text);
+}
+
+.wms-order-spacing .order-context-help p {
+    margin: .35rem 0 0;
+    max-inline-size: 72ch;
+}
+
+.wms-order-spacing .order-deca-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .5rem .85rem;
+    margin: 0;
+    padding: .55rem .65rem;
+    max-inline-size: 68rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ops-border, #dce5ef) 35%, white);
+}
+
+.wms-order-spacing .order-deca-summary > div {
+    min-inline-size: 0;
+}
+
+.wms-order-spacing .order-deca-summary dt {
+    font-size: .78rem;
+    font-weight: 750;
+    color: var(--ops-text);
+}
+
+.wms-order-spacing .order-deca-summary dd {
+    margin: .13rem 0 0;
+    font-size: .84rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.wms-order-spacing .order-deca-input-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    max-inline-size: 32rem;
+    gap: .5rem .8rem;
+    align-items: start;
+}
+
+.wms-order-spacing .order-deca-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem 1rem;
+    align-items: baseline;
+    font-size: .82rem;
+}
+
+.wms-order-spacing .order-deca-panel .helper-text {
+    margin: 0;
+}
+
+.wms-order-spacing :is(.order-vehicle-type, .order-compact-control, .order-compact-field) {
+    max-inline-size: min(100%, 17rem);
+}
+
+.wms-order-spacing :is(.order-transport-panel, .order-deca-panel) .auth-input:not(textarea) {
+    min-block-size: 2.5rem;
+    width: 100%;
+}
+
+.wms-order-spacing .order-deca-panel > .auth-field:has(textarea) {
+    max-inline-size: 46rem;
+}
+
+.wms-order-spacing :is(.wms-load-confirmation, [data-dispatch-status-form]) .compact-button {
+    white-space: normal;
+    word-break: normal;
+}
+
+.wms-order-spacing [data-completion-mode] {
+    max-inline-size: 34rem;
+}

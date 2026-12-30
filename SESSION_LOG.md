@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 30/12/2026 · INC-006 · Pedidos, Expediciones y DECA
+
+Dirección, Administración y Almacén · Servidor_MONGE. Candidata en codex/inc-006, base f65b0e41. Textos y formularios de Pedidos, alcance y consulta histórica de Expediciones, y catálogo DECA adaptable. [Expediente técnico](docs/research/WMS_INC_006_PEDIDOS_EXPEDICIONES_DECA.md).
+
 ## 28/12/2026 · C1 · Capacidad y ubicación inteligente
 
 Dirección, Administración y Almacén · Servidor_MONGE. Candidata C1 sobre F1 97cbfe11 en WORKTREES/c1-capacidad. Usa la ficha acreditada de capacidad, stock físico y matrículas vigentes. Mantiene el piloto guiado y revalida las admisiones ordinarias bajo bloqueo; los límites pendientes quedan señalados. Visor bajo demanda y recomendaciones de Entradas y Reubicaciones. [Informe y continuidad](docs/research/MAXIMO_C1_CAPACIDAD.md).

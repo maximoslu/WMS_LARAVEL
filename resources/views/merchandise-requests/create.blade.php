@@ -6,6 +6,10 @@
 @section('title', $pageTitle.' | MAXIMO WMS')
 @section('topbar_title', $pageTitle)
 
+@push('head')
+    @vite('resources/css/order-presentation.css')
+@endpush
+
 @section('content')
     @php
         $breadcrumbs = [
@@ -27,7 +31,7 @@
 
     @if ($canChooseClient)
         <section class="surface-card compact-card wms-flow-card wms-request-form-panel">
-            <form method="GET" action="{{ route('merchandise-requests.create') }}" class="item-filter-form">
+            <form method="GET" action="{{ route('merchandise-requests.create') }}" class="item-filter-form order-client-form">
                 <label class="auth-field">
                     <span>Cliente del pedido</span>
                     <select name="client_id" class="auth-input" onchange="this.form.submit()">
@@ -161,7 +165,6 @@
                 <section @class(['wms-action-card', 'order-service-level-card', 'has-error' => $errors->has('service_level')]) aria-labelledby="service-level-title">
                     <div class="order-service-level-card-header">
                         <strong id="service-level-title">¿Cuándo necesitas este pedido? <span aria-hidden="true">*</span></strong>
-                        <p>Indica el plazo de servicio antes de enviar el pedido.</p>
                     </div>
                     <fieldset class="order-service-level-options" aria-describedby="service-level-help">
                         <legend class="sr-only">Plazo de servicio del pedido</legend>
@@ -175,12 +178,12 @@
                         <label class="order-service-level-option order-service-level-option--urgent">
                             <input type="radio" name="service_level" value="same_day" @checked($selectedServiceLevel === \App\Enums\MerchandiseRequestServiceLevel::SAME_DAY->value)>
                             <span class="order-service-level-option-copy">
-                                <strong>Para hoy · Premium</strong>
-                                <small>Servicio urgente con recargo.</small>
+                                <strong>Para hoy</strong>
+                                <small>Servicio urgente.</small>
                             </span>
                         </label>
                     </fieldset>
-                    <p id="service-level-help" class="helper-text">El cauce normal está seleccionado inicialmente. Los plazos dependen de la ventana del servicio.</p>
+                    <p id="service-level-help" class="helper-text">Los plazos dependen de la ventana del servicio.</p>
                     @error('service_level')
                         <p class="order-service-level-error" role="alert">{{ $message }}</p>
                     @enderror

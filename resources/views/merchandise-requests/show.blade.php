@@ -3,6 +3,10 @@
 @section('title', 'Pedido '.$merchandiseRequest->referenceCode().' | MAXIMO WMS')
 @section('topbar_title', 'PEDIDO')
 
+@push('head')
+    @vite('resources/css/order-presentation.css')
+@endpush
+
 @section('content')
     @php
         $breadcrumbs = [

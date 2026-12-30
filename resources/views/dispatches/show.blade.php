@@ -3,6 +3,12 @@
 @section('title', 'Detalle de salida | MAXIMO WMS')
 @section('topbar_title', 'Detalle de salida')
 
+@if ($dispatch->merchandise_request_id !== null)
+    @push('head')
+        @vite('resources/css/order-presentation.css')
+    @endpush
+@endif
+
 @php
     $submittedLines = collect(old('lines', []));
     $existingLineInputs = $submittedLines
@@ -269,11 +275,15 @@
                         @csrf
                         @method('PATCH')
                         <strong>Cambiar estado</strong>
-                        <p>Solo podrás enviar o completar cuando la carga real quede confirmada. Al enviar se guardarán también los datos de transporte que aparecen en «Carga real».</p>
+                        @if ($dispatch->merchandise_request_id !== null)
+                            <p>Confirma la carga real antes de enviar o completar. El envío guarda los datos de transporte de la carga.</p>
+                        @else
+                            <p>Solo podrás enviar o completar cuando la carga real quede confirmada. Al enviar se guardarán también los datos de transporte que aparecen en «Carga real».</p>
+                        @endif
 
                         <label class="auth-field">
                             <span>Nuevo estado</span>
-                            <select name="status" class="auth-input">
+                            <select name="status" @class(['auth-input', 'order-compact-control' => $dispatch->merchandise_request_id !== null])>
                                 @foreach (\App\Models\GoodsDispatch::statusOptions() as $status => $label)
                                     @if (! ($dispatch->merchandise_request_id && $status === \App\Models\GoodsDispatch::STATUS_DRAFT))
                                         <option value="{{ $status }}" @selected($dispatch->status === $status)>{{ $label }}</option>
@@ -307,7 +317,10 @@
                     @if ($dispatch->decaDocument)
                         <a href="{{ route('deca.download', $dispatch->decaDocument) }}" class="button-secondary compact-button" target="_blank" rel="noopener noreferrer">Descargar DECA</a>
                     @endif
-                    <p>Todo lo necesario para revisar el origen y emitir documentación.</p>
+
+                    @if ($dispatch->merchandise_request_id === null)
+                        <p>Todo lo necesario para revisar el origen y emitir documentación.</p>
+                    @endif
 
                     @if ($dispatch->merchandiseRequest)
                         <a href="{{ route('dispatches.requests.show', $dispatch->merchandiseRequest) }}" class="button-secondary compact-button btn-compact">{{ $dispatch->merchandiseRequest->status === \App\Models\MerchandiseRequest::STATUS_PARTIALLY_FULFILLED ? 'Preparar siguiente viaje' : 'Ver pedido origen' }}</a>
@@ -355,7 +368,15 @@
                     <button type="submit" class="button-secondary compact-button btn-compact">{{ $dispatch->canEditDeliveryAddress() ? 'Actualizar transporte y dirección' : 'Actualizar transporte' }}</button>
                 </form>
                 @else
-                    <div class="wms-action-card"><strong>Transporte documentado</strong><p>El transporte y la carga quedan fijados en el DECA emitido.</p><p>{{ $dispatch->decaDocument->snapshot['destination'] }}</p></div>
+                    <div class="wms-action-card">
+                        <strong>Transporte documentado</strong>
+                        @if ($dispatch->merchandise_request_id !== null)
+                            @include('dispatches._order-deca-summary')
+                        @else
+                            <p>El transporte y la carga quedan fijados en el DECA emitido.</p>
+                            <p>{{ $dispatch->decaDocument->snapshot['destination'] }}</p>
+                        @endif
+                    </div>
                 @endif
             </div>
         </article>
@@ -447,7 +468,7 @@
             @csrf
             @method('PATCH')
             @include('dispatches._vehicle-type')
-                    @include('dispatches._deca-transport')
+            @include('dispatches._deca-transport')
 
             <div class="wms-loading-editor-list" data-dispatch-loading-rows>
                 @foreach ($dispatch->lines as $line)
