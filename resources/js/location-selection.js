@@ -7,6 +7,8 @@ function setupLocationSelection(root) {
     const dialog = document.querySelector('[data-location-review]');
     const confirmButton = dialog.querySelector('[data-confirm-selection]');
     const notice = document.querySelector('[data-location-notice]');
+    const menu = document.querySelector('[data-location-row-menu]');
+    const menuItems = [...menu.querySelectorAll('[role="menuitem"]')];
     const key = 'maximo.ubicaciones.seleccion:' + root.dataset.filters;
     const titles = { activate: 'Activar ubicaciones', deactivate: 'Desactivar ubicaciones', retire: 'Eliminar ubicaciones' };
     let all = false;
@@ -15,6 +17,7 @@ function setupLocationSelection(root) {
     let review = null;
     let pending = false;
     let reviewTrigger = null;
+    let menuTrigger = null;
 
     try {
         const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
@@ -42,7 +45,7 @@ function setupLocationSelection(root) {
         const page = root.querySelector('[data-select-page]');
         if (page) {
             const checked = checkboxes.filter((box) => box.checked).length;
-            page.checked = checked === checkboxes.length;
+            page.checked = checked > 0 && checked === checkboxes.length;
             page.indeterminate = checked > 0 && checked < checkboxes.length;
         }
         const counter = root.querySelector('[data-selection-count]');
@@ -51,11 +54,11 @@ function setupLocationSelection(root) {
         if (clear) clear.hidden = count === 0;
         const selectAll = root.querySelector('[data-select-filter]');
         if (selectAll) {
-            selectAll.disabled = pending || (all && excluded.size === 0);
+            selectAll.disabled = pending || total === 0 || (all && excluded.size === 0);
             selectAll.textContent = all && excluded.size === 0 ? 'Todo el filtro seleccionado' : 'Seleccionar todo el filtro';
         }
         root.querySelectorAll('[data-bulk-action]').forEach((button) => { button.disabled = pending || count === 0; });
-        root.querySelectorAll('[data-row-action]').forEach((button) => { button.disabled = pending; });
+        root.querySelectorAll('[data-row-menu]').forEach((button) => { button.disabled = pending; });
         try {
             sessionStorage.setItem(key, JSON.stringify({ all, ids: [...ids], excluded: [...excluded] }));
         } catch { /* La selección se mantiene en esta página. */ }
@@ -131,12 +134,94 @@ function setupLocationSelection(root) {
             dialog.showModal();
         } catch (error) {
             showNotice(error.message, true);
-            trigger?.focus();
         } finally {
             pending = false;
             syncSelection();
+            if (!dialog.open) trigger?.focus({ preventScroll: true });
         }
     }
+
+    function closeMenu(restoreFocus = false) {
+        if (!menuTrigger) return;
+        const trigger = menuTrigger;
+        menuTrigger = null;
+        trigger.setAttribute('aria-expanded', 'false');
+        if (typeof menu.hidePopover === 'function') menu.hidePopover();
+        menu.hidden = true;
+        if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+    }
+
+    function positionMenu() {
+        if (!menuTrigger) return;
+
+        const gutter = 8;
+        const height = document.documentElement.clientHeight;
+        const width = document.documentElement.clientWidth;
+        const bounds = menuTrigger.getBoundingClientRect();
+        if (bounds.bottom <= 0 || bounds.top >= height) {
+            closeMenu();
+            return;
+        }
+        const positionAbove = bounds.bottom + gutter + menu.offsetHeight > height && bounds.top > height - bounds.bottom;
+        const candidateTop = positionAbove ? bounds.top - menu.offsetHeight - 4 : bounds.bottom + 4;
+        const top = Math.max(gutter, Math.min(candidateTop, height - menu.offsetHeight - gutter));
+        const left = Math.max(gutter, Math.min(bounds.right - menu.offsetWidth, width - menu.offsetWidth - gutter));
+        menu.style.top = top + 'px';
+        menu.style.left = left + 'px';
+    }
+
+    function showMenu(trigger, last = false) {
+        if (trigger === menuTrigger) {
+            closeMenu(true);
+            return;
+        }
+        closeMenu();
+        menuTrigger = trigger;
+        trigger.setAttribute('aria-expanded', 'true');
+        menuItems[0].href = trigger.dataset.capacityUrl;
+        menuItems[1].dataset.rowAction = trigger.dataset.stateAction;
+        menuItems[1].textContent = trigger.dataset.stateAction === 'activate' ? 'Activar' : 'Desactivar';
+
+        menu.hidden = false;
+        if (typeof menu.showPopover === 'function') menu.showPopover();
+        positionMenu();
+        menuItems[last ? menuItems.length - 1 : 0].focus({ preventScroll: true });
+    }
+
+    menu.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' || event.key === 'Tab') {
+            if (event.key === 'Escape') event.preventDefault();
+            closeMenu(true);
+            return;
+        }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+
+        event.preventDefault();
+        const focused = menuItems.indexOf(document.activeElement);
+        const next = {
+            ArrowDown: (focused + 1) % menuItems.length,
+            ArrowUp: (focused - 1 + menuItems.length) % menuItems.length,
+            Home: 0,
+            End: menuItems.length - 1,
+        }[event.key];
+        menuItems[next].focus({ preventScroll: true });
+    });
+
+    menu.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-row-action]');
+        if (!button || !menuTrigger) return;
+        const trigger = menuTrigger;
+        closeMenu();
+        preview(button.dataset.rowAction, Number(trigger.dataset.rowId), trigger);
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+        if (menuTrigger && !menu.contains(event.target) && !event.target.closest('[data-row-menu]')) closeMenu();
+    });
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', (event) => {
+        if (!(event.target instanceof Node) || !menu.contains(event.target)) positionMenu();
+    }, true);
 
     function bind() {
         root.addEventListener('change', (event) => {
@@ -156,9 +241,17 @@ function setupLocationSelection(root) {
                 ids.clear();
                 excluded.clear();
                 syncSelection();
-            } else if (button.dataset.bulkAction || button.dataset.rowAction) {
-                preview(button.dataset.bulkAction || button.dataset.rowAction, Number(button.dataset.rowId), button);
+            } else if (button.matches('[data-row-menu]')) {
+                showMenu(button);
+            } else if (button.dataset.bulkAction) {
+                preview(button.dataset.bulkAction, undefined, button);
             }
+        });
+
+        root.addEventListener('keydown', (event) => {
+            if (!event.target.matches('[data-row-menu]') || !['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+            event.preventDefault();
+            showMenu(event.target, event.key === 'ArrowUp');
         });
 
         syncSelection();
@@ -170,10 +263,12 @@ function setupLocationSelection(root) {
         const replacement = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector(selector);
         if (!replacement) throw new Error('No se pudo actualizar la tabla.');
         if (response.redirected) window.history.replaceState(null, '', response.url);
+        closeMenu();
         root.replaceWith(replacement);
         root = replacement;
         bind();
-        (root.querySelector('[data-select-page]') ?? document.querySelector('[data-location-notice]')).focus();
+        const pageSelection = root.querySelector('[data-select-page]:enabled');
+        (pageSelection ?? notice).focus();
     }
 
     dialog.addEventListener('cancel', (event) => {
