@@ -20,6 +20,7 @@ use App\Services\Executive\ExecutiveScope;
 use App\Services\GoodsReceipts\InboundNoticeAlerts;
 use App\Services\Mobile\MobileAccess;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Support\ClientPortalActivity;
 use App\Support\ClientPortalDashboard;
 use App\Support\MerchandiseRequestProgress;
 use App\Support\Mobile\MobileProblem;
@@ -248,10 +249,7 @@ final class OperationsReadController
             ->orderBy('id')->simplePaginate((int) ($input['limit'] ?? 25), page: $page);
 
         return response()->json([
-            'receipt' => $this->receiptSummary($receipt) + [
-                'receivedOn' => $receipt->received_at?->toDateString(),
-                'confirmedAt' => $this->whenUtc($receipt->confirmed_at),
-            ],
+            'receipt' => $this->receiptDetailSummary($receipt),
             'items' => $lines->getCollection()->map(static fn (GoodsReceiptLine $line): array => [
                 'id' => (string) $line->id,
                 'sku' => $line->item?->sku ?: $line->sku,
@@ -272,17 +270,31 @@ final class OperationsReadController
         return $this->receiptList($request, true);
     }
 
+    public function incidentDetail(Request $request, string $incidentId): JsonResponse
+    {
+        $incident = $this->incidentScope($request->user())->findOrFail(substr($incidentId, strlen('entrada-')));
+        $communication = ClientPortalActivity::incidents((int) $incident->client_id)
+            ->whereKey($incident->id)->value('incident_notes');
+
+        return response()->json($this->receiptDetailSummary($incident) + [
+            'communication' => is_string($communication) && filled($communication) ? mb_substr($communication, 0, 2000) : null,
+        ]);
+    }
+
     private function receiptList(Request $request, bool $incidents): JsonResponse
     {
-        $scope = $this->receiptScope($request->user());
-        if ($incidents) {
-            $scope = TodayDashboard::receiptIncidents($scope);
-        }
+        $actor = $request->user();
+        $scope = $incidents ? $this->incidentScope($actor) : $this->receiptScope($actor);
         $input = $this->filters($request, array_keys(ExecutiveReceipts::STATES));
         $paginator = $this->listing($scope, $input, ['receipt_number', 'external_document_number']);
         $items = $paginator->getCollection()->map($this->receiptSummary(...))->all();
 
         return response()->json($this->page($paginator, $items));
+    }
+
+    private function incidentScope(User $actor): Builder
+    {
+        return TodayDashboard::receiptIncidents($this->receiptScope($actor));
     }
 
     private function receiptScope(User $actor): Builder
@@ -297,6 +309,14 @@ final class OperationsReadController
         return $this->entry(
             'entrada-'.$receipt->id, $receipt->receipt_number, $receipt->status, $receipt->statusLabel(), $receipt->created_at,
         ) + ['hasIncident' => (bool) $receipt->has_incident];
+    }
+
+    private function receiptDetailSummary(GoodsReceipt $receipt): array
+    {
+        return $this->receiptSummary($receipt) + [
+            'receivedOn' => $receipt->received_at?->toDateString(),
+            'confirmedAt' => $this->whenUtc($receipt->confirmed_at),
+        ];
     }
 
     public function shipments(Request $request): JsonResponse

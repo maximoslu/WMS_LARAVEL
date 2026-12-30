@@ -51,6 +51,7 @@ final class MobileAccess
                 'receipts.history', 'tasks.read', 'placements.read',
             ],
         };
+        $keys[] = 'incidents.detail';
         if ($this->canReadReceiptDetail($user)) {
             $keys[] = 'receipts.detail';
         }

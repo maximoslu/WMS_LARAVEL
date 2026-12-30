@@ -25,6 +25,8 @@ Route::get('/shipments', [OperationsReadController::class, 'shipments'])->name('
 Route::get('/shipments/{shipmentId}', [OperationsReadController::class, 'shipmentDetail'])
     ->where('shipmentId', 'expedicion-[1-9][0-9]{0,18}')->name('shipments.show');
 Route::get('/incidents', [OperationsReadController::class, 'incidents'])->name('incidents.index');
+Route::get('/incidents/{incidentId}', [OperationsReadController::class, 'incidentDetail'])
+    ->where('incidentId', 'entrada-[1-9][0-9]{0,18}')->name('incidents.show');
 Route::get('/alerts', [OperationsReadController::class, 'alerts'])->name('alerts.index');
 Route::get('/notifications', [InboundAlertInboxController::class, 'index'])->name('notifications.index');
 Route::get('/notifications/{notification}', [InboundAlertInboxController::class, 'show'])
