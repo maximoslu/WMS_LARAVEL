@@ -65,6 +65,25 @@ test('confirmación real por dos workers, permiso vigente y recuperación de rec
     assert.equal(recovered.subjectId, third.id)
     assert.deepEqual(json(await attempt(a, third, lostKey), 200), recovered)
 
+    const [historyA, historyB] = await Promise.all([a, b].map(async (session) =>
+      json(await call('GET', '/receipts/confirmation-history?limit=20', as(session)), 200).items))
+    const bySubject = (history, subjectId) => history.find((entry) => entry.subjectId === subjectId)
+    assert.deepEqual(bySubject(historyA, first.id), {
+      subjectId: first.id,
+      reference: first.title,
+      recordedAt: receipt.recordedAt,
+      correlationId: receipt.correlationId,
+      state: 'completed',
+    })
+    assert.equal(bySubject(historyA, third.id)?.correlationId, recovered.correlationId)
+    assert.equal(bySubject(historyB, first.id), undefined)
+    assert.equal(bySubject(historyB, third.id), undefined)
+    assert.equal(Boolean(bySubject(historyA, second.id)), winner === 0)
+    assert.equal(Boolean(bySubject(historyB, second.id)), winner === 1)
+    assert.equal(bySubject(historyA, foreign.id), undefined)
+    assert.equal(bySubject(historyB, foreign.id), undefined)
+    status(await call('GET', '/receipts/confirmation-history'), 401)
+
     const after = await pending(a)
     assert.equal(after.some((entry) => [first.id, second.id, third.id].includes(entry.id)), false)
     const otherClient = await pending(admin)
