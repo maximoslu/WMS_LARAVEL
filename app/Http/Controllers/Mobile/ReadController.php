@@ -41,6 +41,10 @@ final class ReadController
             }
         }
 
+        if ($this->access->canOpenPortalIncidentCase($user)) {
+            $capabilities[] = ['key' => 'portal.incident-cases.create', 'clientIds' => [(string) $user->client_id]];
+        }
+
         return response()->json([
             'actorId' => (string) $user->id,
             'displayName' => Str::limit($user->name, 200, ''),

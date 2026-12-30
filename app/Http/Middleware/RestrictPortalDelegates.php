@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Support\ClientPortalExtensions;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,6 +22,22 @@ final class RestrictPortalDelegates
         return self::ACTIONS + ClientPortalExtensions::delegatedActions();
     }
 
+    public static function allowsRoute(User $actor, string $name): bool
+    {
+        if ($actor->portal_permissions === null) {
+            return true;
+        }
+
+        $actions = self::actions();
+        foreach ($actor->portal_permissions as $action) {
+            if (array_key_exists($action, $actions) && Str::startsWith($name, "client-portal.$action.")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $actor = $request->user();
@@ -38,14 +55,8 @@ final class RestrictPortalDelegates
             return $next($request);
         }
 
-        $name = $request->route()?->getName() ?? '';
-        $actions = self::actions();
-        foreach ($actor->portal_permissions as $action) {
-            if (array_key_exists($action, $actions) && Str::startsWith($name, "client-portal.$action.")) {
-                return $next($request);
-            }
-        }
+        abort_unless(self::allowsRoute($actor, $request->route()?->getName() ?? ''), 403);
 
-        abort(403);
+        return $next($request);
     }
 }

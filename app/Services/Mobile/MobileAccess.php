@@ -2,6 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Http\Middleware\EnsureClientPortalAccess;
+use App\Http\Middleware\EnsureClientPortalSelfService;
+use App\Http\Middleware\RestrictPortalDelegates;
 use App\Models\Client;
 use App\Models\GoodsReceipt;
 use App\Models\OperationalTaskScope;
@@ -178,6 +181,14 @@ final class MobileAccess
     {
         return $this->globalExecutive($user)
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
+    }
+
+    public function canOpenPortalIncidentCase(User $user): bool
+    {
+        return config('mobile.portal_incident_cases') === true
+            && EnsureClientPortalAccess::allows($user)
+            && EnsureClientPortalSelfService::allowsClient($user->client)
+            && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.store');
     }
 
     public function canReadReceiptDetail(User $user): bool

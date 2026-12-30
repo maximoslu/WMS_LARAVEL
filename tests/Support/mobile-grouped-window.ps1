@@ -42,7 +42,9 @@ param(
 
     [switch]$DraftSubmit,
 
-    [switch]$DraftSubmitConsumer
+    [switch]$DraftSubmitConsumer,
+
+    [switch]$PortalIncidentCases
 )
 
 Set-StrictMode -Version Latest
@@ -67,7 +69,8 @@ $candidateMigrations = & git -C $groupTree diff --name-status $groupBaseline $Gr
 $captureMigration = 'database/migrations/2026_12_30_161000_create_mobile_blind_reading_receipts.php'
 $draftEditMigration = 'database/migrations/2026_12_30_230500_create_mobile_portal_draft_edit_receipts.php'
 $draftSubmitMigration = 'database/migrations/2026_12_30_233000_create_mobile_portal_draft_submit_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$portalIncidentCaseMigration = 'database/migrations/2026_12_30_235000_create_mobile_portal_incident_case_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
@@ -90,6 +93,7 @@ if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
 if ($BlindCapture) { $groupMigrations += $captureMigration }
 if ($DraftEdit) { $groupMigrations += $draftEditMigration }
 if ($DraftSubmit) { $groupMigrations += $draftSubmitMigration }
+if ($PortalIncidentCases) { $groupMigrations += $portalIncidentCaseMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
@@ -111,6 +115,7 @@ if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requi
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
 if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titular.' }
+if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
 if ($Mode -eq 'Plan') { return }
 if ($AgendaBlind -and !$GroupCohort) { throw 'Agenda e inventario requieren una cohorte sintética nueva.' }
 
@@ -167,6 +172,7 @@ try {
     $script:mobileGroupedPutaway = $PutawayConfirm.IsPresent
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
     $script:mobileGroupedDraftSubmit = $DraftSubmit.IsPresent
+    $script:mobileGroupedPortalIncidentCases = $PortalIncidentCases.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -176,6 +182,11 @@ try {
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPortalIncidentCases) {
+                $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
+                $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
+            }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel) { 'true' } else { 'false' }
             if ($script:mobileGroupedPutaway) {

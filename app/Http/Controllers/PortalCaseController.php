@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\PortalCase;
 use App\Models\Role;
 use App\Notifications\PortalUpdate;
+use App\Services\ClientPortal\PortalCaseOpening;
 use App\Services\Returns\ClientReturns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -36,10 +37,10 @@ final class PortalCaseController extends Controller
         ]);
     }
 
-    public function store(Request $request, ClientReturns $returns): RedirectResponse
+    public function store(Request $request, ClientReturns $returns, PortalCaseOpening $opening): RedirectResponse
     {
         $data = $request->validate([
-            'subject' => ['required', 'string', 'max:160'],
+            'subject' => ['required', 'string', 'max:'.PortalCase::SUBJECT_LIMIT],
             'category' => ['required', Rule::in(array_keys(PortalCase::CATEGORIES))],
             'return_public_id' => ['nullable', 'uuid'],
             ...$this->messageRules(),
@@ -47,17 +48,10 @@ final class PortalCaseController extends Controller
         $returnId = $data['return_public_id'] ?? null;
         $returnCase = $returnId ? $this->returnDetail($request, $returns, $returnId) : null;
 
-        $case = $this->withAttachment($request, function (array $attachment) use ($request, $data, $returnCase): PortalCase {
-            $actor = $request->user();
-            $case = PortalCase::query()->create([
-                'public_id' => (string) Str::uuid(), 'client_id' => $actor->client_id, 'opened_by' => $actor->id,
-                'status' => 'open', 'subject' => $data['subject'], 'category' => $data['category'],
-                'return_public_id' => $returnCase['public_id'] ?? null,
-            ]);
-            $case->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => false, 'body' => $data['body']]);
-
-            return $case;
-        });
+        $case = $this->withAttachment($request, fn (array $attachment): PortalCase => $opening->open(
+            $request->user(), $data['subject'], $data['category'], $data['body'],
+            returnPublicId: $returnCase['public_id'] ?? null, attachment: $attachment,
+        ));
 
         return to_route('client-portal.cases.show', $case->public_id);
     }
@@ -145,7 +139,7 @@ final class PortalCaseController extends Controller
     private function messageRules(): array
     {
         return [
-            'body' => ['required', 'string', 'max:6000'],
+            'body' => ['required', 'string', 'max:'.PortalCase::MESSAGE_LIMIT],
             'attachment' => ['nullable', 'file', 'mimes:pdf,png,jpg,jpeg', 'max:5120'],
         ];
     }

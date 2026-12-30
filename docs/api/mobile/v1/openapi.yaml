@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.16
+  version: 1.8.0-lab.17
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -182,6 +182,38 @@ paths:
             application/pdf: {}
             text/plain: {}
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-cases:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: createMobilePortalIncidentCase
+      x-mobile-capability: portal.incident-cases.create
+      description: Abre un caso de soporte de categoría incidencia con su primer mensaje. Requiere el acceso vigente al autoservicio de casos y una clave idempotente. El cuerpo JSON admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalIncidentCaseCommand' }
+      responses:
+        '201': { $ref: '#/components/responses/MobilePortalIncidentCaseReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-case-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePortalIncidentCaseReceipt
+      x-mobile-capability: portal.incident-cases.create
+      description: Recupera el comprobante del caso para la cuenta creadora y su cliente en el ámbito vigente.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalIncidentCaseReceipt' }
         default: { $ref: '#/components/responses/Error' }
   /portal/order-draft-options:
     parameters:
@@ -1555,6 +1587,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalDraftSubmitReceipt' }
+    MobilePortalIncidentCaseReceipt:
+      description: Comprobante del alta de un caso de soporte por incidencia.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalIncidentCaseReceipt' }
     MobilePortalDraftEditReceipt:
       description: Comprobante de edición del borrador existente.
       headers:
@@ -2265,6 +2305,27 @@ components:
               destination_location: { type: [string, 'null'], maxLength: 255 }
               fill_truck: { type: boolean }
               required_units: { type: [integer, 'null'], minimum: 1 }
+    MobilePortalIncidentCaseCommand:
+      type: object
+      additionalProperties: false
+      required: [subject, body]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 160 }
+        body: { type: string, minLength: 1, maxLength: 6000 }
+    MobilePortalIncidentCaseReceipt:
+      type: object
+      additionalProperties: false
+      required: [key, operation, state, subjectId, correlationId, recordedAt]
+      properties:
+        key: { $ref: '#/components/schemas/IdempotencyKey' }
+        operation: { type: string, enum: [portal.incident-case.create] }
+        state: { type: string, enum: [completed] }
+        subjectId:
+          type: string
+          description: Identificador público del caso de soporte.
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobilePortalDraftVersion:
       type: string
       pattern: '^[0-9a-f]{64}$'
