@@ -190,7 +190,7 @@ class GoodsReceiptAiExtractionResult
 
     private static function quantity(mixed $value): int|float|null
     {
-        if (! is_numeric($value) || (float) $value < 0 || (float) $value > 2147483647) {
+        if (! is_numeric($value) || ! is_finite((float) $value) || (float) $value < 0 || (float) $value > 2147483647) {
             return null;
         }
 

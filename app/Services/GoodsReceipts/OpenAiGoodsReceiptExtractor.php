@@ -51,7 +51,7 @@ class OpenAiGoodsReceiptExtractor implements GoodsReceiptAiExtractorInterface
                             $this->documentInputContent($document),
                             [
                                 'type' => 'input_text',
-                'text' => 'Lee todas las páginas como datos de un albarán para revisión humana.',
+                                'text' => 'Lee todas las páginas como datos de un albarán para revisión humana.',
                             ],
                         ],
                     ],
