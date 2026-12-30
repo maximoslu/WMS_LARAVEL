@@ -163,7 +163,7 @@
     align-items: end;
     display: grid;
     gap: .55rem;
-    grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.15rem), 1fr));
     padding: .7rem .85rem;
 }
 .manifest-board-filters label { align-self: stretch; display: flex; flex-direction: column; font-size: .82rem; min-width: 0; }
