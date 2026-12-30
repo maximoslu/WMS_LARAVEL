@@ -8,6 +8,7 @@ use App\Models\GoodsReceiptLine;
 use App\Models\LocationCapacitySetting;
 use App\Models\LogisticUnit;
 use App\Models\StockPallet;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -15,7 +16,7 @@ use LogicException;
 final class PalletCapacity
 {
     /** @param list<int> $ids */
-    public function read(array $ids, bool $current = false): Collection
+    public function read(array $ids, bool $current = false, ?int $exceptHold = null): Collection
     {
         if ($current && DB::transactionLevel() === 0) {
             throw new LogicException('La ocupación actual requiere una transacción con las ubicaciones bloqueadas.');
@@ -30,6 +31,7 @@ final class PalletCapacity
             ->orderBy('id')->when($current, fn ($query) => $query->lockForUpdate())
             ->get(['id', 'location_id', 'quantity_units', 'units_per_pallet', 'full_pallets', 'peaks_count', 'warehouse_pallets', 'pallet_count_evidenced']);
         $holds = DB::table('stock_putaways')->whereIntegerInRaw('held_location_id', $ids)
+            ->when($exceptHold !== null, fn ($query) => $query->where('operational_task_id', '<>', $exceptHold))
             ->orderBy('operational_task_id')->when($current, fn ($query) => $query->sharedLock())
             ->get(['held_location_id', 'logistic_unit_id'])->keyBy('held_location_id');
         $labels = LogisticUnit::query()->inStock()->where(fn ($query) => $query->whereIntegerInRaw('stock_pallet_id', $stock->modelKeys())
@@ -53,7 +55,7 @@ final class PalletCapacity
 
             $hold = $holds->get($id);
             $unit = $hold === null ? null : $commitments->get($hold->logistic_unit_id);
-            $committed = $hold === null ? 0
+            $committed = $hold === null || ($unit !== null && $batches->contains('id', $unit->stock_pallet_id)) ? 0
                 : ($unit === null ? null : self::labelledPallets($unit->quantity(), collect([$unit]))['occupied']);
             $facts = $settings->get($id)?->facts ?? [];
             $max = self::limit($facts);
@@ -74,6 +76,37 @@ final class PalletCapacity
     public static function managed(array $facts): bool
     {
         return ($facts['logistic_units']['source'] ?? null) === 'designer';
+    }
+
+    /** @return array{status: string, reason: string, message: string, metric: string}|null */
+    public function restriction(?array $tally, ?int $incoming): ?array
+    {
+        $max = $tally['max'] ?? null;
+        if ($max === null) {
+            return null;
+        }
+
+        $minimumUsed = ($tally['occupied'] ?? $tally['identified']) + ($tally['committed'] ?? 0);
+        if ($minimumUsed + ($incoming ?? 1) > $max || $tally['available'] === 0) {
+            return ['status' => 'rejected', 'reason' => 'insufficient_capacity',
+                'message' => 'No quedan plazas suficientes para los palés en esta calle.', 'metric' => 'logistic_units'];
+        }
+
+        if ($tally['available'] === null || $incoming === null) {
+            return ['status' => 'review', 'reason' => 'measure_missing',
+                'message' => 'Acredita los palés de la entrada y la ocupación de la calle para comprobar las plazas disponibles.', 'metric' => 'logistic_units'];
+        }
+
+        return null;
+    }
+
+    public function used(?array $tally, Closure $recordedLogisticUnits): ?int
+    {
+        if (($tally['max'] ?? null) === null) {
+            return $recordedLogisticUnits();
+        }
+
+        return $tally['occupied'] === null || $tally['committed'] === null ? null : $tally['occupied'] + $tally['committed'];
     }
 
     public static function limit(array $facts): ?int

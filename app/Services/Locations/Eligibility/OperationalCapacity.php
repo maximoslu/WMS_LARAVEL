@@ -118,11 +118,15 @@ final class OperationalCapacity
                 $postLoad = $this->percent($this->metrics($facts, $amounts, false, $load, $tally));
                 $afterPallets = $tally === null || $tally['available'] === null || $load->pallets === null
                     ? null : $tally['available'] - $load->pallets;
+                $warning = null;
                 if ($decision['status'] !== 'rejected' && $afterPallets !== null && $afterPallets >= 0
                     && $afterPallets <= floor($tally['max'] / 4)) {
-                    $decision['message'] .= $afterPallets === 0
-                        ? ' La calle quedará sin plazas disponibles.'
-                        : " Quedarán {$afterPallets} plazas disponibles para palés.";
+                    $warning = match ($afterPallets) {
+                        0 => 'La calle quedará sin plazas disponibles para palés.',
+                        1 => 'Quedará 1 plaza disponible para palés.',
+                        default => "Quedarán {$afterPallets} plazas disponibles para palés.",
+                    };
+                    $decision['message'] .= ' '.$warning;
                 }
                 $sameZone = $origin && $location->warehouse_id === $origin->warehouse_id && filled($origin->zone) && $location->zone === $origin->zone;
                 $sameAisle = $sameZone && filled($origin->aisle) && $location->aisle === $origin->aisle;
@@ -134,6 +138,7 @@ final class OperationalCapacity
                     'id' => $location->id,
                     'code' => $location->code,
                     ...$decision,
+                    'warning' => $warning,
                     'revision' => $setting?->version,
                     'source' => $this->source($facts, $decision['metric']),
                     'rank' => [
@@ -294,15 +299,11 @@ final class OperationalCapacity
             }
             $limits++;
             if ($axis === 'logistic_units' && PalletCapacity::managed($facts)) {
-                $available = $pallets['available'] ?? null;
-                $minimumUsed = ($pallets['occupied'] ?? $pallets['identified'] ?? 0) + ($pallets['committed'] ?? 0);
-                if ($minimumUsed + ($load->pallets ?? 1) > $limit || $available === 0) {
-                    return $this->decision('rejected', 'insufficient_capacity', 'No quedan plazas suficientes para los palés en esta calle.', $axis);
+                $restriction = $this->palletCapacity->restriction($pallets, $load->pallets);
+                if (($restriction['status'] ?? null) === 'rejected') {
+                    return $restriction;
                 }
-                if ($available === null || $load->pallets === null) {
-                    $unknown ??= $this->decision('review', 'measure_missing',
-                        'Acredita los palés de la entrada y la ocupación de la calle para comprobar las plazas disponibles.', $axis);
-                }
+                $unknown ??= $restriction;
 
                 continue;
             }

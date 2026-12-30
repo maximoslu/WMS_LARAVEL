@@ -31,6 +31,7 @@ final class LocationRecommendationController extends Controller
             'client_id' => 'required|integer|min:1',
             'item_id' => 'required|integer|min:1',
             'warehouse_id' => 'nullable|integer|min:1',
+            'destination_id' => 'nullable|integer|min:1',
             'stock_pallet_id' => 'required_unless:operation,receipt|integer|min:1',
             'quantity' => 'required_unless:operation,whole|integer|min:1|max:2147483647',
             'physical_pallet_count' => 'nullable|integer|min:1|max:2147483647',
@@ -71,6 +72,13 @@ final class LocationRecommendationController extends Controller
             : ($warehouses->get($originWarehouse ?? 0) ?? $warehouses->first());
         abort_if(isset($input['warehouse_id']) && $warehouse === null, 404);
 
+        $destinationId = isset($input['destination_id']) ? (int) $input['destination_id'] : null;
+        if ($destinationId !== null) {
+            $destinationWarehouse = $candidates->search(fn ($locations) => $locations->contains('id', $destinationId));
+            $warehouse = $destinationWarehouse === false ? null : $warehouses->get($destinationWarehouse);
+            abort_if($warehouse === null, 404);
+        }
+
         $recommendations = [];
         if ($warehouse !== null) {
             $load = $batch === null
@@ -81,14 +89,14 @@ final class LocationRecommendationController extends Controller
                 $item,
                 $load,
                 $batch?->location,
-                $candidates->get($warehouse->id)->pluck('id')->all(),
+                $destinationId === null ? $candidates->get($warehouse->id)->pluck('id')->all() : [$destinationId],
             );
             $recommendations = collect($choices)
                 ->reject(fn (array $candidate): bool => $candidate['reason'] === 'out_of_scope')
                 ->groupBy('status')
                 ->flatMap(fn ($group, string $status) => $group->take($status === 'eligible' ? 6 : 3))
                 ->map(function (array $candidate) use ($actor): array {
-                    $result = Arr::only($candidate, ['id', 'code', 'status', 'reason', 'message', 'metric', 'source', 'revision']);
+                    $result = Arr::only($candidate, ['id', 'code', 'status', 'reason', 'message', 'metric', 'source', 'revision', 'warning']);
                     if (! $actor->isSuperAdmin() || $actor->client_id !== null) {
                         $result['source'] = filled($result['source'] ?? null) ? 'Ficha de capacidad' : null;
                     }
