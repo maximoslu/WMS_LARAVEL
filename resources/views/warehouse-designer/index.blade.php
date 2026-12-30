@@ -34,6 +34,10 @@
              data-save="{{ route('warehouse-designer.save', $warehouse->id) }}"
              data-preview="{{ route('warehouse-designer.preview', $warehouse->id) }}"
              data-publish="{{ route('warehouse-designer.publish', $warehouse->id) }}"
+             data-retire-preview="{{ route('warehouse-designer.retire-preview', $warehouse->id) }}"
+             data-retire="{{ route('warehouse-designer.retire', $warehouse->id) }}"
+             data-prefix-preview="{{ route('warehouse-designer.prefix-preview', $warehouse->id) }}"
+             data-prefix-apply="{{ route('warehouse-designer.prefix-apply', $warehouse->id) }}"
              data-upload="{{ route('warehouse-designer.upload', $warehouse->id) }}"
              data-assets="{{ route('warehouse-designer.asset', [$warehouse->id, '__ASSET__']) }}"
              data-map="{{ route('warehouse-visual.map', $warehouse->id) }}"
@@ -191,6 +195,7 @@
                             <small id="wd-prefix-help">Identificador utilizado para generar los códigos de las ubicaciones de esta nave. Admite de 1 a 12 letras (A–Z) o números. Se eliminan los espacios en los extremos y se guarda en mayúsculas.</small>
                             <label>Formato<select name="pattern"><option value="MAXIMO">MAXIMO</option></select></label>
                             <small id="wd-prefix-examples" aria-live="polite"></small>
+                            <button type="button" class="wd-button" id="wd-review-prefix" disabled>Revisar cambio de prefijo</button>
                         </fieldset>
                         <button type="submit" class="wd-button wd-wide">Aplicar propiedades al borrador</button>
                     </form>
@@ -283,9 +288,9 @@
                 </aside>
             </section>
 
-            <dialog id="wd-dialog" class="wd-dialog">
+            <dialog id="wd-dialog" class="wd-dialog" aria-labelledby="wd-dialog-title">
                 <form id="wd-dialog-form">
-                    <header><h2 id="wd-dialog-title"></h2><button type="button" id="wd-dialog-close" class="wd-button" aria-label="Cerrar diálogo">Cerrar</button></header>
+                    <header><h2 id="wd-dialog-title"></h2><button type="button" id="wd-dialog-close" class="wd-button">Cerrar</button></header>
                     <div id="wd-dialog-body"></div>
                     <button type="submit" id="wd-dialog-submit" class="wd-primary">Aplicar</button>
                 </form>

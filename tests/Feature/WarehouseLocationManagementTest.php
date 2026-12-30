@@ -1042,6 +1042,43 @@ class WarehouseLocationManagementTest extends TestCase
         $this->assertSame(23, Location::query()->whereKey($matching->pluck('id'))->where('active', true)->count());
     }
 
+    public function test_catalog_rejects_mixed_naves_foreign_exclusions_and_unscoped_filtered_writes(): void
+    {
+        $this->seedBaseData();
+        [$site, $other, $third] = Warehouse::factory()->count(3)->create(['active' => true])->all();
+        $locations = collect([$site, $other, $third])->map(fn (Warehouse $warehouse) => Location::factory()->for($warehouse)
+            ->create(['code' => 'N23-CALLE-1', 'active' => true]));
+        [$local, $foreign, $thirdLocation] = $locations->all();
+        $before = $locations->map(fn (Location $location): array => $location->fresh()->getRawOriginal())->all();
+
+        $this->withoutVite()->actingAs($this->makeUserWithRole(Role::SUPERADMIN));
+        $preview = route('locations.selection.preview');
+        $apply = route('locations.selection.apply');
+        $filters = ['warehouse_id' => $site->id, 'search' => 'N23-CALLE-1'];
+        $this->postJson($preview, ['action' => 'deactivate', 'all' => true, 'filters' => ['search' => 'N23-CALLE-1']])
+            ->assertUnprocessable();
+        $this->postJson($preview, ['action' => 'retire', 'all' => false, 'ids' => [$local->id, $foreign->id]])
+            ->assertUnprocessable();
+        $this->postJson($preview, ['action' => 'deactivate', 'all' => false, 'ids' => [$local->id, $foreign->id], 'filters' => $filters])
+            ->assertUnprocessable()->assertJsonValidationErrors('links');
+        $this->postJson($preview, ['action' => 'deactivate', 'all' => true, 'excluded' => [$thirdLocation->id], 'filters' => $filters])
+            ->assertUnprocessable()->assertJsonValidationErrors('links');
+
+        $selection = ['action' => 'deactivate', 'all' => false, 'ids' => [$local->id], 'filters' => $filters];
+        $token = $this->postJson($preview, $selection)->assertOk()->assertJsonPath('warehouses.0.id', $site->id)->json('token');
+        $this->postJson($apply, array_replace($selection, ['ids' => [$foreign->id], 'token' => $token]))
+            ->assertUnprocessable()->assertJsonValidationErrors('links');
+        $this->postJson($apply, array_replace($selection, [
+            'ids' => [$foreign->id], 'filters' => ['warehouse_id' => $other->id], 'token' => $token,
+        ]))->assertConflict();
+        $this->assertSame($before, $locations->map(fn (Location $location): array => $location->fresh()->getRawOriginal())->all());
+
+        $this->postJson($apply, $selection + ['token' => $token])->assertOk();
+        $this->assertFalse($local->fresh()->active);
+        $this->assertSame($before[1], $foreign->fresh()->getRawOriginal());
+        $this->assertSame($before[2], $thirdLocation->fresh()->getRawOriginal());
+    }
+
     public function test_bulk_retirement_requires_fresh_stock_confirmation_and_preserves_rows_and_nave(): void
     {
         $this->seedBaseData();

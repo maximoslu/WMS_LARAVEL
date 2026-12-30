@@ -97,6 +97,11 @@
 .wd-dialog h2 {margin:0;font-size:1.25rem}
 .wd-dialog label {margin-bottom:7px}
 .wd-dialog > form > button {margin-top:10px}
+.wd-operation-details {display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 14px;margin:12px 0}
+.wd-operation-details dt {font-weight:700}
+.wd-operation-details dd {margin:0;overflow-wrap:anywhere}
+.wd-operation-warning {margin:12px 0;padding:10px;border-left:3px solid #963344;background:#fff0eb;color:#7a2c20}
+@media (max-width:480px) {.wd-operation-details {grid-template-columns:1fr;gap:3px}.wd-operation-details dd {margin-bottom:6px}}
 .wd-remove:not(:disabled) {color:#963344}
 .wd-issues {background:#fff0eb;border:1px solid #e6a18e;border-radius:10px;padding:10px 12px;margin:8px 0;color:#7a2c20}
 .wd-issues ul {margin:5px 0;padding-left:22px}

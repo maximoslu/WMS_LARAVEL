@@ -18,10 +18,11 @@ final class RetirementTasks
 
     public function __construct(private readonly StockAvailability $availability) {}
 
-    public function inspect(array $locations, array $batches): array
+    public function inspect(?int $warehouseId, array $locations, array $batches): array
     {
         $guidedLines = DB::table('guided_picking_lines')->whereIn('stock_pallet_id', $batches)->orderBy('id')->lockForUpdate()->get();
         $guided = GuidedPickingRun::query()->whereKey($guidedLines->pluck('guided_picking_id')->unique())
+            ->whereIn('operational_task_id', OperationalTask::query()->where('warehouse_id', $warehouseId)->select('id'))
             ->whereNull('cancelled_at')->orderBy('id')->lockForUpdate()->get();
         $dispatchIds = DB::table('goods_dispatches')->whereIn('status', [GoodsDispatch::STATUS_DRAFT, GoodsDispatch::STATUS_PREPARING])
             ->whereIn('id', DB::table('goods_dispatch_lines')->where(fn (Builder $lines) => $lines
@@ -32,7 +33,7 @@ final class RetirementTasks
             ->whereIn('origin_location_id', $locations)->orWhereIn('held_location_id', $locations)
             ->orWhereIn('preferred_location_id', $locations)->orWhereIn('replenishment_destination_id', $locations))
             ->orderBy('operational_task_id')->lockForUpdate()->pluck('operational_task_id');
-        $tasks = OperationalTask::query()->where('status', '<>', OperationalTask::CLOSED)
+        $tasks = OperationalTask::query()->where('warehouse_id', $warehouseId)->where('status', '<>', OperationalTask::CLOSED)
             ->where(fn ($query) => $query->whereIn('id', $guided->pluck('operational_task_id'))->orWhereIn('id', $putawayIds)
                 ->orWhere(fn ($dispatch) => $dispatch->where('source_type', 'dispatch')->whereIn('source_id', $dispatchIds)))
             ->orderBy('id')->lockForUpdate()->get();
@@ -40,6 +41,7 @@ final class RetirementTasks
             ->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)
             ->orderBy('id')->lockForUpdate()->get();
         $openReplenishments = DB::table('picking_replenishments')->whereNull('closed_at')
+            ->whereIn('rule_id', DB::table('picking_replenishment_rules')->where('warehouse_id', $warehouseId)->select('id'))
             ->where(fn (Builder $query) => $query->whereIn('stock_pallet_id', $batches)->orWhereIn('rule_id',
                 DB::table('picking_replenishment_rules')->whereIn('reserve_location_id', $locations)
                     ->orWhereIn('picking_location_id', $locations)->select('id')))

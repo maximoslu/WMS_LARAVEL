@@ -112,6 +112,7 @@ class LocationController extends Controller
             'excluded' => 'sometimes|array|list|max:5000',
             'excluded.*' => 'integer|min:1|distinct',
             'filters' => 'sometimes|array:'.implode(',', LocationManagementSelection::FILTER_FIELDS),
+            'filters.warehouse_id' => 'nullable|integer|min:0',
             'token' => $apply ? 'required|string|max:1024' : 'prohibited',
             'confirm_stock' => 'sometimes|boolean',
         ]);
@@ -120,7 +121,7 @@ class LocationController extends Controller
             $request->user(),
             $data['action'],
             $this->selection->filters($data['filters'] ?? []),
-            ['all' => $data['all'], 'ids' => $data['ids'] ?? [], 'excluded' => $data['excluded'] ?? []],
+            ['all' => $request->boolean('all'), 'ids' => $data['ids'] ?? [], 'excluded' => $data['excluded'] ?? []],
             $data['token'] ?? null,
             $request->boolean('confirm_stock'),
         ))->header('Cache-Control', 'private, no-store');

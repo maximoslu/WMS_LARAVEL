@@ -86,12 +86,15 @@ final class WarehouseDesignerTest extends TestCase
         $document['links'] = array_values(array_filter($document['links'], fn ($link) => ! str_starts_with($link['key'], 'r1:')));
         $this->postJson($this->route('save', $site), ['version' => 3, 'document' => $document])->assertCreated();
         $remove = $this->postJson($this->route('preview', $site), ['document' => $document])->assertOk()
-            ->assertJsonCount(15, 'detached')->assertJsonCount(0, 'conflicts')->assertJsonPath('retirement.occupied', 1)->json();
+            ->assertJsonCount(15, 'detached')->assertJsonPath('conflicts.0.kind', 'separate_retirement')->assertJsonPath('retirement.occupied', 1)->json();
         $this->postJson($this->route('publish', $site), ['version' => 4, 'token' => $remove['token'], 'confirmed' => true])->assertUnprocessable();
         $this->assertDatabaseCount('locations', 45);
         $this->assertSame($before, $this->stockState());
-        $this->postJson($this->route('publish', $site), ['version' => 4, 'token' => $remove['token'], 'confirmed' => true, 'confirm_stock' => true])
-            ->assertOk()->assertJsonPath('retired', 15)->assertJsonPath('created', 0);
+        $target = ['version' => 4, 'object_ids' => ['r1'], 'location_ids' => array_column($remove['detached'], 'location_id')];
+        $review = $this->postJson($this->route('retire-preview', $site), $target)->assertOk()
+            ->assertJsonPath('impact.occupied', 1)->assertJsonPath('pending_draft', true)->json();
+        $this->postJson($this->route('retire', $site), $target + ['token' => $review['token'], 'confirmed' => true])
+            ->assertOk()->assertJsonPath('retired', 15);
         $this->assertSame(30, $site->locations()->count());
         $this->assertTrue($existing->fresh()->retired());
         $batch = StockPallet::query()->sole();
@@ -195,7 +198,7 @@ final class WarehouseDesignerTest extends TestCase
         $this->assertSame($siteLocation->id, $site->locations()->where('code', 'N23-CALLE-1')->sole()->id);
     }
 
-    public function test_removing_an_aisle_retires_its_racks_and_preserves_a_rack_in_another_aisle(): void
+    public function test_removing_a_non_logistic_aisle_preserves_the_racks_and_their_locations(): void
     {
         [$manager, $site] = $this->fixture();
         $document = $this->sample();
@@ -208,14 +211,14 @@ final class WarehouseDesignerTest extends TestCase
         $preview = $this->postJson($this->route('preview', $site), $request)->assertOk()->assertJsonCount(30, 'new')->json();
         $result = $this->postJson($this->route('publish', $site), $request + ['token' => $preview['token'], 'confirmed' => true])
             ->assertOk()->assertJsonPath('created', 30)->json();
-        $keep = $site->locations()->where('aisle', '02')->pluck('id')->sort()->values()->all();
+        $keep = $site->locations()->pluck('id')->sort()->values()->all();
 
         $request = ['version' => 1, 'document' => $result['document']];
         array_shift($request['document']['objects']);
         $preview = $this->postJson($this->route('preview', $site), $request)->assertOk()
-            ->assertJsonCount(15, 'detached')->assertJsonCount(0, 'new')->assertJsonCount(1, 'document.objects')->json();
+            ->assertJsonCount(0, 'detached')->assertJsonCount(0, 'new')->assertJsonCount(2, 'document.objects')->json();
         $this->postJson($this->route('publish', $site), $request + ['token' => $preview['token'], 'confirmed' => true])
-            ->assertOk()->assertJsonPath('retired', 15);
+            ->assertOk()->assertJsonPath('retired', 0);
         $this->assertSame($keep, $site->locations()->pluck('id')->sort()->values()->all());
     }
 
@@ -432,8 +435,8 @@ final class WarehouseDesignerTest extends TestCase
 
         $invalid = ['version' => 2, 'document' => $document + ['prefix' => 'PR U']];
         $this->postJson($this->route('preview', $nave38), $invalid)->assertUnprocessable()->assertJsonValidationErrors('prefix');
-        $taken = ['version' => 2, 'document' => $document + ['prefix' => 'PRU']];
-        $this->postJson($this->route('preview', $nave38), $taken)->assertOk()->assertJsonPath('conflicts.0.kind', 'prefix_taken');
+        $taken = ['version' => 2, 'prefix' => 'PRU'];
+        $this->postJson($this->route('prefix-preview', $nave38), $taken)->assertOk()->assertJsonPath('conflicts.0.code', 'PRU');
     }
 
     public function test_prefix_changes_preserve_stock_and_protect_legacy_labels_and_custom_codes(): void
@@ -487,24 +490,31 @@ final class WarehouseDesignerTest extends TestCase
         $changed = $published['document'];
         $changed['prefix'] = 'PRU';
         $collision = Location::factory()->for($site)->create(['code' => 'PRU-CALLE-101']);
-        $input = ['version' => 1, 'document' => $changed];
-        $blocked = $this->postJson($this->route('preview', $site), $input)->assertOk()
+        $general = $this->postJson($this->route('preview', $site), ['version' => 1, 'document' => $changed])->assertOk()
+            ->assertJsonPath('conflicts.0.kind', 'separate_prefix')->json();
+        $this->postJson($this->route('publish', $site), [
+            'version' => 1, 'document' => $changed, 'token' => $general['token'],
+            'confirmed' => true, 'confirm_prefix' => true, 'catalog_confirmed' => true,
+        ])->assertUnprocessable();
+
+        $input = ['version' => 1, 'prefix' => 'PRU'];
+        $blocked = $this->postJson($this->route('prefix-preview', $site), $input)->assertOk()
             ->assertJsonPath('conflicts.0.code', 'PRU-CALLE-101')->json();
-        $this->postJson($this->route('publish', $site), $input + [
-            'token' => $blocked['token'], 'confirmed' => true, 'confirm_prefix' => true, 'catalog_confirmed' => true,
+        $this->postJson($this->route('prefix-apply', $site), $input + [
+            'token' => $blocked['token'], 'confirmed' => true,
         ])->assertUnprocessable();
         $collision->update(['code' => 'FUERA-DEL-PLANO']);
 
-        $review = $this->postJson($this->route('preview', $site), $input)->assertOk()
-            ->assertJsonCount(0, 'conflicts')->assertJsonCount(0, 'detached')->assertJsonCount(1, 'catalog_changes')
-            ->assertJsonPath('prefix_change.before', 'N23')->assertJsonPath('prefix_change.after', 'PRU')
+        $review = $this->postJson($this->route('prefix-preview', $site), $input)->assertOk()
+            ->assertJsonCount(0, 'conflicts')->assertJsonCount(1, 'catalog_changes')
+            ->assertJsonPath('before', 'N23')->assertJsonPath('after', 'PRU')
             ->assertJsonPath('catalog_changes.0.before.code', 'N23-CALLE-1')
             ->assertJsonPath('catalog_changes.0.after.code', 'PRU-CALLE-101')->json();
-        $payload = $input + ['token' => $review['token'], 'confirmed' => true, 'catalog_confirmed' => true];
-        $this->postJson($this->route('publish', $site), $payload)->assertUnprocessable()->assertJsonValidationErrors('confirm_prefix');
-        $this->postJson($this->route('publish', $site), $payload + ['confirm_prefix' => true])
-            ->assertOk()->assertJsonPath('created', 0)->assertJsonPath('updated', 1)->assertJsonPath('retired', 0)
-            ->assertJsonPath('document.links.0.location_id', $street->id);
+        $payload = $input + ['token' => $review['token']];
+        $this->postJson($this->route('prefix-apply', $site), $payload)->assertUnprocessable()->assertJsonValidationErrors('confirmed');
+        $this->postJson($this->route('prefix-apply', $site), $payload + ['confirmed' => true])
+            ->assertOk()->assertJsonPath('updated', 1);
+        $this->getJson($this->route('state', $site))->assertJsonPath('document.links.0.location_id', $street->id);
 
         $this->assertSame('PRU-CALLE-101', $street->fresh()->code);
         $this->assertSame('N23-ESPECIAL', $custom->fresh()->code);
@@ -515,7 +525,149 @@ final class WarehouseDesignerTest extends TestCase
         $this->get(route('warehouse-designer.label', [$site->id, $street->id]))->assertOk()->assertSee('Code 39: PRU-CALLE-101');
         $this->getJson(route('warehouse-visual.map', $site->id))->assertOk()
             ->assertJsonPath('geometry.features.0.label', 'PRU-CALLE-101')->assertJsonPath('geometry.features.0.location_id', $street->id);
-        $this->actingAs($this->user(Role::ADMINISTRACION))->postJson($this->route('publish', $site), $payload)->assertForbidden();
+        $this->actingAs($this->user(Role::ADMINISTRACION))->postJson($this->route('prefix-apply', $site), $payload + ['confirmed' => true])->assertForbidden();
+    }
+
+    public function test_legacy_prefix_repair_and_retirement_leave_both_other_warehouses_and_pending_edits_intact(): void
+    {
+        [$manager, $test] = $this->fixture();
+        $test->update(['code' => 'PRUEBA', 'name' => 'Almacén de pruebas']);
+        $this->actingAs($manager);
+        $document = $this->sample();
+        $document['pattern'] = DesignerCodes::STANDARD;
+        $document['prefix'] = 'N23';
+        $document['objects'] = [
+            $this->object('c101', 'floor-aisle', 'Calle 1', 1000, 1000, 2000, 9000, 2000) + ['number' => 1, 'pallet_capacity' => 24],
+            $this->object('c102', 'floor-aisle', 'Calle 2', 4000, 1000, 2000, 9000, 2000) + ['number' => 2],
+        ];
+        $initial = ['version' => 0, 'document' => $document];
+        $preview = $this->postJson($this->route('preview', $test), $initial)->assertOk()->json();
+        $started = $this->postJson($this->route('publish', $test), $initial + [
+            'confirmed' => true, 'confirm_prefix' => true, 'token' => $preview['token'],
+        ])->assertOk()->json();
+        [$street, $neighbor] = $test->locations()->orderBy('id')->get()->all();
+
+        // Restore the shape of the revisions and catalogue generated before independent prefixes.
+        $test->forceFill(['location_prefix' => null])->save();
+        $basis = $started['document'];
+        $basis['objects'][0]['label'] = 'Calle 101';
+        $basis['objects'][1]['label'] = 'Calle 102';
+        foreach ([$street, $neighbor] as $i => $location) {
+            $location->update(['name' => $basis['objects'][$i]['label']]);
+        }
+        foreach (WarehousePlanRevision::query()->where('warehouse_id', $test->id)->get() as $revision) {
+            $geometry = $revision->geometry;
+            if ($revision->scenario === '') {
+                unset($geometry['location_prefix'], $geometry['prefix_change']);
+                foreach ($geometry['features'] as $i => &$feature) {
+                    unset($feature['automatic_code']);
+                    $feature['display_name'] = $feature['generated_name'] = $basis['objects'][$i]['label'];
+                }
+                unset($feature);
+            } else {
+                $geometry['document'] = $basis;
+            }
+            $revision->update(['geometry' => $geometry]);
+        }
+
+        $nave23 = Warehouse::factory()->for($test->client)->create(['code' => '23', 'name' => 'Nave 23']);
+        $nave38 = Warehouse::factory()->for($test->client)->create(['code' => '38', 'name' => 'Nave 38']);
+        $other23 = Location::factory()->for($nave23)->create(['code' => 'N23-CALLE-1']);
+        $other38 = Location::factory()->for($nave38)->create(['code' => 'N38-CALLE-1']);
+        $item = Item::factory()->for($test->client)->create();
+        foreach ([$other23, $other38] as $location) {
+            StockPallet::factory()->for($item)->for($location)->create(['quantity_units' => 15]);
+        }
+        $batch = StockPallet::factory()->for($item)->for($street)->create(['quantity_units' => 80, 'lot' => 'LAB-INC0043', 'units_per_pallet' => 80]);
+        $unit = LogisticUnit::query()->create(['client_id' => $test->client_id, 'stock_pallet_id' => $batch->id,
+            'code' => 'LAB-0043', 'status' => LogisticUnit::ACTIVE, 'kind' => 'pallet', 'contents' => [],
+            'operation_key' => 'lab-inc0043-unit', 'operation_fingerprint' => str_repeat('b', 64)]);
+        $order = MerchandiseRequest::factory()->for($test->client)->create();
+        $line = MerchandiseRequestLine::factory()->for($item)->create(['merchandise_request_id' => $order->id]);
+        $reservation = StockReservation::query()->create(['client_id' => $test->client_id, 'merchandise_request_id' => $order->id,
+            'merchandise_request_line_id' => $line->id, 'stock_pallet_id' => $batch->id, 'logistic_unit_id' => $unit->id, 'remaining_units' => 10]);
+        $receipt = GoodsReceipt::factory()->for($test->client)->create(['status' => GoodsReceipt::STATUS_CONFIRMED]);
+        $receiptLine = GoodsReceiptLine::factory()->for($receipt)->for($street)->create();
+        $serial = DB::table('stock_serials')->insertGetId(['item_id' => $item->id, 'stock_pallet_id' => $batch->id,
+            'goods_receipt_line_id' => $receiptLine->id, 'number' => 'SERIE-LAB-0043', 'number_key' => hash('sha256', 'SERIE-LAB-0043')]);
+        $before = $this->stockState();
+        $otherBefore = [$this->warehouseState($nave23), $this->warehouseState($nave38)];
+        $original = $this->warehouseState($test);
+
+        $target = ['version' => 1, 'object_ids' => ['c101'], 'location_ids' => [$street->id]];
+        $this->postJson($this->route('retire-preview', $test), $target)->assertOk()
+            ->assertJsonPath('warehouse.id', $test->id)->assertJsonPath('locations.0.id', $street->id)
+            ->assertJsonPath('locations.0.code', 'N23-CALLE-1')->assertJsonPath('impact.units', 80);
+        $this->assertSame($original, $this->warehouseState($test));
+        $this->postJson($this->route('retire-preview', $test), array_replace($target, ['location_ids' => [$street->id, $other23->id]]))
+            ->assertUnprocessable()->assertJsonValidationErrors('links');
+        $this->postJson($this->route('retire-preview', $test), array_replace($target, ['location_ids' => [$neighbor->id]]))
+            ->assertUnprocessable();
+        $manipulated = $basis;
+        $manipulated['links'][0]['location_id'] = $other38->id;
+        $this->postJson($this->route('save', $test), ['version' => 1, 'document' => $manipulated])->assertUnprocessable()->assertJsonValidationErrors('links');
+
+        $pending = $basis;
+        $pending['access'] = 'Revisión de muelle pendiente';
+        $pending['objects'][1]['x'] += 500;
+        $pending['objects'][] = $this->object('dock', 'dock', 'Muelle pendiente', 6000, 15000, 2000, 1000, 0);
+        $this->postJson($this->route('save', $test), ['version' => 1, 'document' => $pending])->assertCreated();
+        $prefix = ['version' => 2, 'prefix' => 'PRU'];
+        $review = $this->postJson($this->route('prefix-preview', $test), $prefix)->assertOk()
+            ->assertJsonPath('pending_draft', true)->assertJsonCount(0, 'conflicts')->assertJsonCount(2, 'catalog_changes')
+            ->assertJsonPath('catalog_changes.0.before.code', 'N23-CALLE-1')->assertJsonPath('catalog_changes.0.after.code', 'PRU-CALLE-101')
+            ->assertJsonPath('catalog_changes.1.before.code', 'N23-CALLE-2')->assertJsonPath('catalog_changes.1.after.code', 'PRU-CALLE-102')->json();
+        $this->postJson($this->route('prefix-apply', $test), $prefix + ['token' => $review['token'], 'confirmed' => true])
+            ->assertOk()->assertJsonPath('updated', 2)->assertJsonPath('published_version', 2);
+        $this->assertSame($before, $this->stockState());
+        $this->assertSame($street->id, LocationCodeAlias::owner($test->id, 'N23-CALLE-1'));
+        $this->assertNull(LocationCodeAlias::owner($nave23->id, 'N23-CALLE-1'));
+        $neighborAfterPrefix = $neighbor->fresh()->getRawOriginal();
+
+        $state = $this->getJson($this->route('state', $test))->assertJsonPath('document.prefix', 'PRU')
+            ->assertJsonPath('document.access', 'Revisión de muelle pendiente')->assertJsonCount(3, 'document.objects')->json();
+        $target['version'] = $state['version'];
+        $remove = $this->postJson($this->route('retire-preview', $test), $target)->assertOk()
+            ->assertJsonPath('locations.0.code', 'PRU-CALLE-101')->assertJsonPath('pending_draft', true)
+            ->assertJsonCount(1, 'locations')->assertJsonPath('impact.reserved_units', 10)->json();
+        $payload = $target + ['token' => $remove['token']];
+        $this->postJson($this->route('retire', $test), $payload)->assertUnprocessable()->assertJsonValidationErrors('confirmed');
+        $this->postJson($this->route('retire', $test), $payload + ['confirmed' => true, 'document' => $manipulated])
+            ->assertUnprocessable()->assertJsonValidationErrors('document');
+        $this->assertSame($before, $this->stockState());
+
+        $this->postJson($this->route('retire', $test), $payload + ['confirmed' => true])->assertOk()->assertJsonPath('retired', 1);
+        $this->assertTrue($street->fresh()->retired());
+        $this->assertSame($neighborAfterPrefix, $neighbor->fresh()->getRawOriginal());
+        $this->assertSame(80, $batch->fresh()->quantity_units);
+        $this->assertNull($batch->fresh()->location_id);
+        $this->assertSame($test->id, $batch->fresh()->unlocated_warehouse_id);
+        $this->assertSame($batch->id, $unit->fresh()->stock_pallet_id);
+        $this->assertSame(10, $reservation->fresh()->remaining_units);
+        $this->assertSame($batch->id, DB::table('stock_serials')->find($serial)->stock_pallet_id);
+        $this->assertDatabaseHas('inventory_movements', ['from_location_id' => $street->id, 'to_location_id' => null,
+            'from_warehouse_id' => $test->id, 'to_warehouse_id' => $test->id, 'units_delta' => 0]);
+        $this->assertSame($otherBefore, [$this->warehouseState($nave23), $this->warehouseState($nave38)]);
+        $this->getJson($this->route('state', $test))->assertJsonCount(2, 'document.objects')
+            ->assertJsonPath('document.objects.0.x', 4500)->assertJsonPath('document.objects.1.id', 'dock')
+            ->assertJsonPath('document.links.0.location_id', $neighbor->id);
+        $this->getJson(route('warehouse-visual.map', $test->id))->assertJsonCount(1, 'geometry.features')
+            ->assertJsonPath('geometry.features.0.location_id', $neighbor->id)->assertJsonPath('geometry.features.0.x', 4000);
+    }
+
+    private function warehouseState(Warehouse $site): array
+    {
+        $locations = Location::query()->where('warehouse_id', $site->id)->orderBy('id')->get();
+
+        return [$site->fresh()->getRawOriginal(), $locations->map->getRawOriginal()->all(),
+            $this->stockStateForLocations($locations->modelKeys(), $site),
+            DB::table('warehouse_plan_revisions')->where('warehouse_id', $site->id)->orderBy('id')->get()->toJson(),
+            DB::table('location_code_aliases')->where('warehouse_id', $site->id)->orderBy('id')->get()->toJson()];
+    }
+
+    private function stockStateForLocations(array $ids, Warehouse $site): string
+    {
+        return DB::table('stock_pallets')->whereIn('location_id', $ids)->orWhere('unlocated_warehouse_id', $site->id)->orderBy('id')->get()->toJson();
     }
 
     private function fixture(): array

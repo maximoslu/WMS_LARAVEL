@@ -1,8 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyScale, arrange, generateAisles, makeObject, mm, normalizePrefix, numberElements, prefixExamples, previewGeometry, rect } from '../../../resources/js/warehouse-designer/layout.js';
-import { matchLocationPairs, putOverride } from '../../../resources/js/warehouse-designer/catalog.js';
+import { matchLocationPairs, putOverride, removePlanObjects } from '../../../resources/js/warehouse-designer/catalog.js';
 import { palletColor, palletFacts } from '../../../resources/js/warehouse-designer/capacity.js';
+
+test('la retirada del plano afecta solo a la selección y al vínculo de la ubicación retirada', () => {
+    const document = {
+        prefix: 'PRU',
+        objects: [{ id: 'calle-101', label: 'Calle 101' }, { id: 'calle-102', label: 'Calle 102' }, { id: 'borrador', label: 'Cambio pendiente' }],
+        links: [{ key: 'calle-101', location_id: 519 }, { key: 'calle-102', location_id: 520 }, { key: 'borrador:1:1:1', location_id: 519 }],
+        overrides: [{ key: 'calle-101', code: 'PRU-CALLE-101' }, { key: 'calle-102', code: 'PRU-CALLE-102' }],
+        excluded_slots: ['calle-101:2:1:1', 'calle-102:2:1:1'],
+    };
+    removePlanObjects(document, ['calle-101'], [519]);
+    assert.deepEqual(document, {
+        prefix: 'PRU',
+        objects: [{ id: 'calle-102', label: 'Calle 102' }, { id: 'borrador', label: 'Cambio pendiente' }],
+        links: [{ key: 'calle-102', location_id: 520 }],
+        overrides: [{ key: 'calle-102', code: 'PRU-CALLE-102' }],
+        excluded_slots: ['calle-102:2:1:1'],
+    });
+});
 
 const model = { id: 'm', width: 3000, depth: 1000, height: 4000, bays: 3, positions: 1, levels: [700, 700, 700, 700, 700] };
 

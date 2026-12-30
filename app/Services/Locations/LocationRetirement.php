@@ -38,6 +38,7 @@ final class LocationRetirement
         abort_unless($actor->canManageWarehouseStructures(), 403);
         $locations = $locations->reject(fn (Location $location): bool => $location->retired());
         $plan = $this->inspect($locations);
+        $warehouseId = $plan['warehouse_id'];
         $impact = $plan['impact'];
         abort_if($impact['blockers'] !== [], 422, 'Resuelve los conflictos operativos indicados y repite la revisión.');
         abort_if($impact['occupied'] > 0 && ! $confirmStock, 422, self::CONFIRMATION);
@@ -46,11 +47,14 @@ final class LocationRetirement
         $operation = (string) Str::uuid();
         foreach ($plan['stock'] as $batch) {
             $before = $this->movements->snapshot($batch);
-            DB::table('stock_pallets')->where('id', $batch->id)->update([
+            abort_unless($warehouseId !== null && (int) $before['warehouse_id'] === $warehouseId, 409,
+                'La mercancía ya no pertenece a la nave de la retirada. Revisa de nuevo la selección.');
+            $changed = DB::table('stock_pallets')->where('id', $batch->id)->where('location_id', $batch->location_id)->update([
                 'location_id' => null,
                 'location_text' => null,
-                'unlocated_warehouse_id' => $before['warehouse_id'],
+                'unlocated_warehouse_id' => $warehouseId,
             ]);
+            abort_unless($changed === 1, 409, 'La partida cambió antes de registrar su traslado.');
             $after = array_replace($before, ['location_id' => null]);
             $this->movements->record($before, $after, InventoryMovement::TRANSFER,
                 'location-retirement:'.$operation.':'.$batch->id, $operation,
@@ -59,7 +63,7 @@ final class LocationRetirement
 
         foreach (array_chunk($locations->modelKeys(), 500) as $ids) {
             DB::table('items')->whereIn('default_location_id', $ids)->update(['default_location_id' => null]);
-            DB::table('locations')->where('catalog_version', 0)->whereIn('id', $ids)
+            DB::table('locations')->where('warehouse_id', $warehouseId)->where('catalog_version', 0)->whereIn('id', $ids)
                 ->update(['active' => false, 'catalog_version' => DB::raw('id')]);
         }
 
@@ -70,6 +74,9 @@ final class LocationRetirement
     {
         abort_unless(DB::transactionLevel() > 0, 500);
         $locations = $locations->reject(fn (Location $location): bool => $location->retired())->sortBy('id')->values();
+        $warehouses = $locations->pluck('warehouse_id')->unique();
+        abort_if($warehouses->count() > 1, 422, 'La retirada debe limitarse a una sola nave.');
+        $warehouseId = $warehouses->isEmpty() ? null : (int) $warehouses->first();
         $ids = $locations->modelKeys();
         $stock = StockPallet::query()->whereIn('location_id', $ids)->with(['client', 'item', 'location.warehouse'])
             ->orderBy('id')->lockForUpdate()->get();
@@ -80,7 +87,7 @@ final class LocationRetirement
             ->orderBy('id')->lockForUpdate()->get();
         $occupied = $stock->filter(fn (StockPallet $batch): bool => $batch->quantity_units > 0 || $batch->full_pallets > 0 || $batch->peaks_count > 0 || (float) $batch->warehouse_pallets > 0
         );
-        $tasks = $this->tasks->inspect($ids, $stock->modelKeys());
+        $tasks = $this->tasks->inspect($warehouseId, $ids, $stock->modelKeys());
         $blockers = $this->blockers($ids) + $tasks['blockers'];
         $warehouses = Warehouse::query()->whereIn('id', $locations->pluck('warehouse_id'))->orderBy('id')->get()->map(
             function (Warehouse $warehouse) use ($locations, $occupied): array {
@@ -100,7 +107,7 @@ final class LocationRetirement
             [$batch->client_id, $batch->item_id, $batch->lot], JSON_THROW_ON_ERROR,
         ));
 
-        return ['stock' => $stock, 'tasks' => $tasks, 'impact' => [
+        return ['warehouse_id' => $warehouseId, 'stock' => $stock, 'tasks' => $tasks, 'impact' => [
             'warehouses' => $warehouses,
             'locations' => $locations->count(),
             'occupied' => $occupied->pluck('location_id')->unique()->count(),

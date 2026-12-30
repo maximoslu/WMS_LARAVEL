@@ -172,6 +172,12 @@ final class WarehouseLocationResetTest extends TestCase
         $this->actingAs($manager);
         $this->savePlan($site);
         $receipt = GoodsReceipt::factory()->create(['client_id' => $site->client_id, 'status' => GoodsReceipt::STATUS_DRAFT]);
+        $other = Warehouse::factory()->for($site->client)->create(['code' => 'N38']);
+        $foreign = Location::factory()->for($other)->create(['code' => $location->code]);
+        GoodsReceiptLine::factory()->create(['goods_receipt_id' => $receipt->id, 'location_id' => $foreign->id]);
+        GoodsReceiptLine::factory()->create(['goods_receipt_id' => $receipt->id, 'location_id' => null, 'unlocated_warehouse_id' => $site->id]);
+        $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
+            ->assertOk()->assertJsonCount(0, 'blockers');
         GoodsReceiptLine::factory()->create(['goods_receipt_id' => $receipt->id, 'location_id' => $location->id]);
         $preview = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
             ->assertOk()->assertJsonPath('blockers.Entradas pendientes con destino en la selección', 1)->json();
@@ -184,7 +190,7 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertTrue($location->fresh()->active);
     }
 
-    public function test_reset_invalidates_dispatch_instructions_and_preserves_pending_demand(): void
+    public function test_reset_invalidates_only_its_nave_dispatch_instructions_and_preserves_pending_demand(): void
     {
         [$manager, $site, $location, $batch, $item] = $this->nave();
         $this->actingAs($manager);
@@ -196,6 +202,16 @@ final class WarehouseLocationResetTest extends TestCase
             'occurrence' => 'LAB-INC004', 'creation_key' => (string) Str::uuid(), 'priority' => 3,
             'status' => OperationalTask::PENDING, 'version' => 1,
         ]);
+        $other = Warehouse::factory()->for($site->client)->create(['code' => 'N38']);
+        $foreign = Location::factory()->for($other)->create(['code' => $location->code]);
+        $foreignBatch = StockPallet::factory()->for($item)->for($foreign, 'location')->create();
+        GoodsDispatchLine::factory()->for($dispatch, 'dispatch')->for($item)->create(['stock_pallet_id' => $foreignBatch->id]);
+        $foreignTask = OperationalTask::query()->create(array_replace($task->getAttributes(), [
+            'id' => null, 'warehouse_id' => $other->id, 'creation_key' => (string) Str::uuid(),
+        ]));
+        $foreignBefore = $foreignTask->fresh()->getRawOriginal();
+        $foreignStockBefore = $foreignBatch->fresh()->getRawOriginal();
+
         $this->savePlan($site);
         $review = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
             ->assertOk()->assertJsonPath('impact.tasks', 1)->assertJsonCount(0, 'blockers')->json();
@@ -203,6 +219,9 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertSame(OperationalTask::INCIDENT, $task->fresh()->status);
         $this->assertSame(2, $task->fresh()->version);
         $this->assertSame('location_retirement', $task->events()->sole()->action);
+        $this->assertSame($foreignBefore, $foreignTask->fresh()->getRawOriginal());
+        $this->assertSame($foreignStockBefore, $foreignBatch->fresh()->getRawOriginal());
+        $this->assertFalse($foreignTask->events()->exists());
         $this->assertSame(GoodsDispatch::STATUS_DRAFT, $dispatch->fresh()->status);
         $this->assertSame(80, $line->fresh()->requested_units);
         $this->assertSame(80, $batch->fresh()->quantity_units);
@@ -337,6 +356,37 @@ final class WarehouseLocationResetTest extends TestCase
         $this->assertSame($old->id, $site->locations()->sole()->id);
         $this->assertSame($old->id, $batch->fresh()->location_id);
         $this->assertDatabaseCount('warehouse_plan_revisions', 2);
+    }
+
+    public function test_reset_rejects_foreign_location_links_carried_by_a_legacy_revision(): void
+    {
+        [$manager, $site, $local, $batch] = $this->nave();
+        $other = Warehouse::factory()->create(['code' => 'N38']);
+        $foreign = Location::factory()->for($other)->create(['code' => $local->code]);
+        $this->actingAs($manager);
+        $document = $this->savePlan($site);
+        $valid = $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])->assertOk()->json('token');
+        $draft = WarehousePlanRevision::query()->where('warehouse_id', $site->id)->sole();
+        $invalid = array_replace($document, ['links' => [['key' => 'u1', 'location_id' => $foreign->id]]]);
+        $draft->update(['geometry' => ['document' => $invalid]]);
+
+        foreach (['plan', 'later'] as $mode) {
+            $this->postJson($this->route('reset-preview', $site), ['mode' => $mode, 'version' => 1])
+                ->assertUnprocessable()->assertJsonValidationErrors('links');
+        }
+        $this->reset($site, $valid)->assertUnprocessable()->assertJsonValidationErrors('links');
+
+        $draft->update(['geometry' => ['document' => $document]]);
+        WarehousePlanRevision::query()->create([
+            'warehouse_id' => $site->id, 'scenario' => '', 'version' => 1, 'created_by' => $manager->id,
+            'geometry' => ['features' => [['type' => 'slot', 'location_id' => $foreign->id]]],
+        ]);
+        $this->postJson($this->route('reset-preview', $site), ['mode' => 'plan', 'version' => 1])
+            ->assertUnprocessable()->assertJsonValidationErrors('links');
+        $this->assertSame($local->id, $batch->fresh()->location_id);
+        $this->assertTrue($local->fresh()->active);
+        $this->assertTrue($foreign->fresh()->active);
+        $this->assertDatabaseCount('inventory_movements', 0);
     }
 
     private function nave(): array

@@ -1,7 +1,7 @@
 import '../../css/warehouse-designer.css';
 import { WarehouseScene, stateColors } from '../warehouse-visual/scene.js';
 import { applyScale, arrange, COMPACT, elementNumber, floorStorage, generateAisles, m, makeObject, MAXIMO, metric, mm, normalizePrefix, numberElements, prefixExamples, previewGeometry, rect, uid, warehousePrefix } from './layout.js';
-import { matchLocationPairs, putOverride } from './catalog.js';
+import { matchLocationPairs, putOverride, removePlanObjects } from './catalog.js';
 import { palletColor, palletFacts } from './capacity.js';
 import { aisleFields, assignValues, editorDialog, modelFields, options } from './dialogs.js';
 import { PlanCanvas } from './plan.js';
@@ -22,7 +22,7 @@ function mount(root) {
     const groups = new Map([...root.querySelectorAll('[data-object]')].map((e) => [e.dataset.object, e.textContent.trim()]));
     const state = {
         document: null, baseline: null, geometry: null, version: 0, latest: 0, history: [],
-        published: 0, occupancy: {}, locations: [], catalog: new Map(), objects: new Map(), stockRequest: 0, detailRequest: 0,
+        published: 0, published_targets: [], prefixDraft: null, occupancy: {}, locations: [], catalog: new Map(), objects: new Map(), stockRequest: 0, detailRequest: 0,
         past: [], future: [], mode: '2d', slot: null, inspector: 'room', calibrate: null, palletLayer: false, pallet_capacity: {},
     };
     const plan = new PlanCanvas(byId('plan'), byId('background'), {
@@ -139,7 +139,10 @@ function mount(root) {
         byId('review').disabled = state.version !== state.latest;
         byId('undo').disabled = !state.past.length;
         byId('redo').disabled = !state.future.length;
-        byId('remove').disabled = !chosen;
+        const publishedSelection = state.published_targets.filter(({ object }) => selection.has(object));
+        byId('remove').disabled = !chosen || (publishedSelection.length > 0 && state.version !== state.latest);
+        byId('remove').textContent = publishedSelection.length === 1 ? 'Eliminar ubicación'
+            : publishedSelection.length > 1 ? 'Eliminar ubicaciones' : 'Eliminar del plano';
         byId('recover').hidden = state.version === state.latest;
         byId('room').hidden = active && Boolean(chosen);
         byId('element').hidden = !active || !chosen || selection.size !== 1;
@@ -161,7 +164,7 @@ function mount(root) {
         const patterns = room.elements.namedItem('pattern');
         patterns.options[1]?.remove();
         if (doc.pattern !== MAXIMO) patterns.add(new Option('Nomenclatura del borrador anterior', doc.pattern));
-        assignValues(room, { ...doc, prefix: doc.prefix ?? (doc.pattern === MAXIMO ? planPrefix() : ''),
+        assignValues(room, { ...doc, prefix: state.prefixDraft ?? (doc.prefix ?? (doc.pattern === MAXIMO ? planPrefix() : '')),
             width: m(doc.width), depth: m(doc.depth), height: m(doc.height) });
         renderPrefixExamples();
         if (chosen) renderProperties(chosen);
@@ -180,8 +183,7 @@ function mount(root) {
 
     function renderPrefixExamples() {
         const examples = prefixExamples(prefixInput.value);
-        const invalid = prefixInput.value.trim() && !examples.length;
-        prefixInput.setCustomValidity(invalid ? 'El prefijo admite de 1 a 12 letras (A–Z) o números sin espacios internos.' : '');
+        byId('review-prefix').disabled = !examples.length || state.version !== state.latest;
         writeText(room.elements.namedItem('pattern').options[0], examples.length ? 'MAXIMO · ' + examples[0] : 'MAXIMO');
         writeText(byId('prefix-examples'), examples.length ? examples.join(' · ') : 'Introduce un prefijo válido para ver ejemplos.');
     }
@@ -226,10 +228,15 @@ function mount(root) {
         byId('history').value = state.version && state.version !== state.latest ? state.version : '';
     }
 
-    async function load(version) {
+    async function load(version, rebase = null, prefixDraft = null) {
+        const edits = rebase && dirty() ? {
+            document: rebase(copy()),
+            past: state.past.map((doc) => rebase(structuredClone(doc))),
+            future: state.future.map((doc) => rebase(structuredClone(doc))),
+        } : null;
         const data = await api(root.dataset.state + (version ? '?version=' + encodeURIComponent(version) : ''));
         Object.assign(state, { ...data, published: data.published_version, baseline: structuredClone(data.document), pallet_capacity: data.pallet_capacity ?? {},
-            past: [], future: [], slot: null, calibrate: null });
+            past: [], future: [], slot: null, calibrate: null, prefixDraft, ...edits });
         selection.clear();
         placeHistory();
         render();
@@ -751,30 +758,141 @@ function mount(root) {
         });
     }
 
+    function operationDetails(rows) {
+        const details = document.createElement('dl');
+        details.className = 'wd-operation-details';
+        for (const [label, value] of rows) {
+            const term = document.createElement('dt');
+            const description = document.createElement('dd');
+            term.textContent = label;
+            description.textContent = value;
+            details.append(term, description);
+        }
+        return details;
+    }
+
+    function operationNote(body, text, warning = false) {
+        const paragraph = document.createElement('p');
+        if (warning) paragraph.className = 'wd-operation-warning';
+        paragraph.textContent = text;
+        body.append(paragraph);
+    }
+
+    function explainPending(body, pending) {
+        if (pending || dirty()) {
+            operationNote(body, 'Los demás cambios del borrador se conservan para que puedas revisarlos por separado.');
+        }
+    }
+
+    async function reviewRetirement(objects, locations) {
+        if (state.version !== state.latest) throw new Error('Abre el borrador vigente antes de eliminar una ubicación.');
+        const request = { version: state.version, object_ids: objects, location_ids: locations };
+        const data = await api(root.dataset.retirePreview, request);
+        const blockers = Object.entries(data.impact.blockers);
+        const warehouse = data.warehouse.name;
+        const singular = data.locations.length === 1;
+        openDialog(singular ? 'Eliminar ubicación' : 'Eliminar ubicaciones', 'Confirmar eliminación', blockers.length ? null : async () => {
+            await api(root.dataset.retire, { ...request, token: data.token, confirmed: true });
+            await load(null, (doc) => removePlanObjects(doc, objects, locations), state.prefixDraft);
+            await refreshStock();
+            status(singular ? 'Ubicación eliminada del catálogo de ' + warehouse + '.' : 'Ubicaciones eliminadas del catálogo de ' + warehouse + '.');
+        }, (body) => {
+            const rows = [['Almacén', warehouse]];
+            for (const { name, code } of data.locations) {
+                rows.push(['Ubicación', name || code], ['Código', code]);
+            }
+            if (data.impact.occupied) {
+                rows.push(['Mercancía afectada', metric(data.impact.units) + (data.impact.units === 1 ? ' unidad' : ' unidades')]);
+                rows.push(['Destino de la mercancía', warehouse + ' — SIN UBICAR']);
+            }
+            body.append(operationDetails(rows));
+            if (!data.impact.occupied) operationNote(body, singular ? 'No contiene mercancía.' : 'Las ubicaciones no contienen mercancía.');
+            const destination = warehouse.startsWith('Almacén') ? 'al ' + warehouse : 'a ' + warehouse;
+            operationNote(body, 'Esta operación afecta únicamente ' + destination + '.', true);
+            explainPending(body, data.pending_draft);
+            if (blockers.length) {
+                operationNote(body, 'Resuelve los impedimentos indicados antes de repetir la revisión.', true);
+                const list = document.createElement('ul');
+                for (const [reason, count] of blockers) {
+                    const item = document.createElement('li');
+                    item.textContent = reason + ' (' + count + ')';
+                    list.append(item);
+                }
+                body.append(list);
+            }
+            if (data.impact.reservations || data.impact.tasks) {
+                const details = document.createElement('details');
+                const heading = document.createElement('summary');
+                heading.textContent = 'Detalles de la operación';
+                details.append(heading, operationDetails([
+                    ['Reservas asociadas', metric(data.impact.reservations)],
+                    ['Tareas afectadas', metric(data.impact.tasks)],
+                ]));
+                body.append(details);
+            }
+        });
+        byId('dialog-close').textContent = 'Cancelar';
+    }
+
+    async function reviewPrefix() {
+        if (state.version !== state.latest) throw new Error('Abre el borrador vigente antes de cambiar el prefijo.');
+        const prefix = normalizePrefix(prefixInput.value);
+        if (!prefix) throw new Error('Introduce un prefijo de 1 a 12 letras o números.');
+        const request = { version: state.version, prefix };
+        const data = await api(root.dataset.prefixPreview, request);
+        const allowed = data.conflicts.length === 0 && !data.already_current;
+        openDialog('Cambiar prefijo de ubicaciones', 'Confirmar cambio de prefijo', allowed ? async () => {
+            await api(root.dataset.prefixApply, { ...request, token: data.token, confirmed: true });
+            await load(null, (doc) => ({ ...doc, prefix: data.after }));
+            await refreshStock();
+            status('Prefijo ' + data.after + ' aplicado en ' + data.warehouse.name + '.');
+        } : null, (body) => {
+            body.append(operationDetails([
+                ['Almacén', data.warehouse.name],
+                ['Prefijo actual', data.before ?? 'Sin definir'],
+                ['Nuevo prefijo', data.after],
+            ]));
+            explainPending(body, data.pending_draft);
+            if (data.already_current) operationNote(body, 'Este es el prefijo vigente de la nave.');
+            if (data.catalog_changes.length) {
+                const list = document.createElement('ul');
+                list.className = 'wd-review';
+                for (const entry of data.catalog_changes) {
+                    const row = document.createElement('li');
+                    row.textContent = [entry.name, entry.before.code + ' → ' + entry.after.code].filter(Boolean).join(' · ');
+                    list.append(row);
+                }
+                body.append(list);
+                operationNote(body, 'Los códigos anteriores se conservan para búsquedas en el catálogo y lecturas con la PDA.');
+            }
+            for (const conflict of data.conflicts) {
+                operationNote(body, [conflict.code, conflict.message].filter(Boolean).join(' · '), true);
+            }
+        });
+        byId('dialog-close').textContent = 'Cancelar';
+    }
+
     async function review(candidate = copy()) {
         const version = state.version;
         if (version !== state.latest) throw new Error('Recupera primero esta revisión como nuevo borrador.');
         if (!candidate.width || !candidate.depth || !candidate.height) throw new Error('Aplica primero las dimensiones de la nave.');
         const data = await api(root.dataset.preview, { document: candidate, version });
-        const impact = data.retirement;
         const prefixChange = data.prefix_change;
         const capacityChanges = data.capacity_changes ?? [];
         const confirmCapacity = capacityChanges.some((entry) => entry.requires_confirmation);
-        const blockers = Object.entries(impact?.blockers || {});
-        const allowed = data.conflicts.length === 0 && blockers.length === 0 && !data.already_published;
+        const allowed = data.conflicts.length === 0 && !data.already_published && data.detached.length === 0;
         const retiring = data.detached.length > 0;
-        const title = retiring ? 'Retirar elementos y ubicaciones' : 'Aplicar cambios en nave y catálogo';
+        const title = 'Aplicar cambios en nave y catálogo';
         const text = documentText(data, retiring);
-        openDialog(title, retiring ? 'Confirmar retirada' : 'Confirmar cambios', allowed ? async (input) => {
+        openDialog(title, 'Confirmar cambios', allowed ? async (input) => {
             const result = await api(root.dataset.publish, { confirmed: true, document: candidate, version, token: data.token,
                 ...(input.has('catalog_confirmed') ? { catalog_confirmed: true } : {}),
                 ...(input.has('confirm_prefix') ? { confirm_prefix: true } : {}),
-                ...(input.has('confirm_stock') ? { confirm_stock: true } : {}),
                 ...(input.has('confirm_capacity') ? { confirm_capacity: true } : {}) });
-            await load();
+            await load(null, null, state.prefixDraft);
             await refreshStock();
             status('Plano v' + result.published_version + ' aplicado. ' + result.created + ' altas, ' + result.updated
-                + ' actualizadas y ' + result.retired + ' retiradas.');
+                + ' actualizadas.');
         } : null, (body) => {
             const question = document.createElement('p');
             question.textContent = text;
@@ -788,41 +906,6 @@ function mount(root) {
                 const compatibility = document.createElement('p');
                 compatibility.textContent = 'Los códigos anteriores se conservan para búsquedas en el catálogo y lecturas con la PDA.';
                 body.append(compatibility);
-            }
-            if (impact) {
-                const details = document.createElement('p');
-                details.textContent = impact.warehouses.map(({ name, destination }) => name + ' · Destino: ' + destination).join(' · ');
-                const totals = document.createElement('p');
-                totals.textContent = [
-                    impact.locations + ' ubicaciones a retirar', impact.occupied + ' ocupadas',
-                    impact.batches + ' partidas (' + impact.units + ' uds.)', impact.reservations + ' reservas (' + impact.reserved_units + ' uds.)',
-                    impact.tasks + ' tareas afectadas',
-                ].join(' · ');
-                body.append(details, totals);
-                if (impact.merchandise?.length) {
-                    const items = document.createElement('details');
-                    const label = document.createElement('summary');
-                    label.textContent = 'Mercancía afectada · ' + impact.merchandise_total;
-                    const rows = document.createElement('ul');
-                    for (const { sku, client, lot, units } of impact.merchandise) {
-                        const row = document.createElement('li');
-                        row.textContent = [client, sku, lot, units + ' uds.'].filter(Boolean).join(' · ');
-                        rows.append(row);
-                    }
-                    items.append(label, rows);
-                    if (impact.merchandise_total > impact.merchandise.length) {
-                        const remaining = document.createElement('p');
-                        remaining.textContent = 'Se muestran las primeras ' + impact.merchandise.length + ' referencias.';
-                        items.append(remaining);
-                    }
-                    body.append(items);
-                }
-                if (blockers.length) {
-                    const warning = document.createElement('p');
-                    warning.className = 'wd-danger';
-                    warning.textContent = blockers.map(([label, count]) => label + ' (' + count + ')').join(' · ');
-                    body.append(warning);
-                }
             }
             const wrapper = document.createElement('div');
             wrapper.className = 'wd-review';
@@ -851,7 +934,7 @@ function mount(root) {
             }
             for (const [key, title] of Object.entries({ new: 'Nuevas', linked: 'Identificadores conservados', modified: 'Geometría modificada',
                 catalog_changes: 'Equivalencias del catálogo',
-                detached: 'Ubicaciones que se retirarán', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
+                detached: 'Ubicaciones con retirada pendiente', occupied: 'Ocupadas o reservadas afectadas', conflicts: 'Conflictos y duplicidades',
                 warnings: 'Advertencias de circulación' })) {
                 const entries = data[key];
                 if (!entries.length) continue;
@@ -902,24 +985,15 @@ function mount(root) {
                 approval.append(check, ' Confirmo el nuevo prefijo de esta nave y los cambios de códigos automáticos indicados.');
                 body.append(approval);
             }
-            if (allowed && (impact?.occupied || data.catalog_changes.length)) {
-                const label = document.createElement('label');
-                label.className = 'wd-check';
-                const consent = document.createElement('input');
-                consent.type = 'checkbox';
-                consent.required = true;
-                if (impact?.occupied) {
-                    consent.name = 'confirm_stock';
-                    label.append(consent, ' Confirmo trasladar la mercancía a SIN UBICAR de esta nave.');
-                    body.append(label);
-                }
-                if (data.catalog_changes.length) {
-                    const approval = label.cloneNode(false);
-                    const check = consent.cloneNode(false);
-                    check.name = 'catalog_confirmed';
-                    approval.append(check, ' Confirmo las equivalencias y el cambio de etiquetas de las ubicaciones afectadas.');
-                    body.append(approval);
-                }
+            if (allowed && data.catalog_changes.length) {
+                const approval = document.createElement('label');
+                approval.className = 'wd-check';
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.required = true;
+                check.name = 'catalog_confirmed';
+                approval.append(check, ' Confirmo las equivalencias y el cambio de etiquetas de las ubicaciones afectadas.');
+                body.append(approval);
             }
             if (allowed && confirmCapacity) {
                 const approval = document.createElement('label');
@@ -937,14 +1011,17 @@ function mount(root) {
 
     function documentText(data, retiring) {
         if (data.already_published) return 'El plano y el catálogo ya están sincronizados.';
-        if (data.retirement?.occupied) return 'Estas ubicaciones contienen mercancía. ¿Deseas trasladarla a SIN UBICAR y eliminar las ubicaciones seleccionadas?';
-        if (retiring) return '¿Deseas eliminar los elementos y las ubicaciones indicadas?';
+        if (retiring) return 'Para retirar estas ubicaciones selecciona cada elemento y usa Eliminar ubicación. Después podrás volver a revisar el borrador.';
         if (data.prefix_change) return 'Revisa el nuevo prefijo y las equivalencias de las ubicaciones afectadas.';
         if (data.new.length) return '¿Deseas crear las ubicaciones correspondientes a este elemento?';
         return '¿Deseas aplicar los cambios del plano y el catálogo?';
     }
 
-    prefixInput.addEventListener('input', renderPrefixExamples);
+    prefixInput.addEventListener('input', () => {
+        state.prefixDraft = prefixInput.value;
+        renderPrefixExamples();
+    });
+    on('review-prefix', reviewPrefix);
     on('room', (event) => {
         event.preventDefault();
         const input = Object.fromEntries(new FormData(room));
@@ -952,7 +1029,8 @@ function mount(root) {
         if (width < 1 || width > 1000000 || depth < 1 || depth > 1000000 || height < 1 || height > 100000) {
             throw new Error('Revisa la anchura, la longitud y la altura útil de la nave.');
         }
-        change((doc) => Object.assign(doc, input, { width, depth, height, prefix: normalizePrefix(input.prefix) || null }));
+        delete input.prefix;
+        change((doc) => Object.assign(doc, input, { width, depth, height }));
         plan.fit();
     }, 'submit');
     on('element', (event) => {
@@ -1033,23 +1111,18 @@ function mount(root) {
     });
     on('rotate', () => change((doc) => doc.objects.filter((obj) => selection.has(obj.id)).forEach((obj) => { obj.turn = (obj.turn + 1) % 4; })));
     on('remove', async () => {
-        const candidate = copy();
-        const removed = new Set(selection);
-        const streets = new Set(candidate.objects.filter((object) => removed.has(object.id)
-            && ['rack-aisle', 'aisle'].includes(object.type) && object.aisle).map((object) => String(object.aisle).trim().toUpperCase()));
-        for (const object of candidate.objects) {
-            if (object.type === 'rack' && streets.has(String(object.aisle).trim().toUpperCase())) removed.add(object.id);
-        }
-        candidate.objects = candidate.objects.filter((object) => !removed.has(object.id));
-        const keep = (key) => !removed.has(key.split(':')[0]);
-        candidate.links = candidate.links.filter((entry) => keep(entry.key));
-        if (candidate.overrides) candidate.overrides = candidate.overrides.filter((entry) => keep(entry.key));
-        if (candidate.excluded_slots) candidate.excluded_slots = candidate.excluded_slots.filter(keep);
-        if (!state.baseline.objects.some((object) => removed.has(object.id))) {
-            change((doc) => Object.assign(doc, candidate));
+        const objects = [...selection];
+        const targets = state.published_targets.filter(({ object }) => selection.has(object));
+        if (!targets.length) {
+            selection.clear();
+            state.slot = null;
+            change((doc) => removePlanObjects(doc, objects));
             return;
         }
-        await review(candidate);
+        if (new Set(targets.map(({ object }) => object)).size !== objects.length) {
+            throw new Error('Selecciona por separado las ubicaciones publicadas y los elementos del plano.');
+        }
+        await reviewRetirement(objects, targets.map(({ location_id }) => location_id));
     });
     on('restore-slots', () => {
         const object = selected();

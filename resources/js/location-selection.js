@@ -10,6 +10,7 @@ function setupLocationSelection(root) {
     const menu = document.querySelector('[data-location-row-menu]');
     const menuItems = [...menu.querySelectorAll('[role="menuitem"]')];
     const key = 'maximo.ubicaciones.seleccion:' + root.dataset.filters;
+    const filters = JSON.parse(root.dataset.filters);
     const titles = { activate: 'Activar ubicaciones', deactivate: 'Desactivar ubicaciones', retire: 'Eliminar ubicaciones' };
     let all = false;
     let ids = new Set();
@@ -22,9 +23,9 @@ function setupLocationSelection(root) {
     try {
         const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
         if (saved && Array.isArray(saved.ids) && Array.isArray(saved.excluded)) {
-            all = saved.all === true;
+            all = saved.all === true && Number(filters.warehouse_id) > 0;
             ids = new Set(saved.ids);
-            excluded = new Set(saved.excluded);
+            excluded = new Set(all ? saved.excluded : []);
         }
     } catch { /* La selección sigue funcionando si el navegador bloquea el almacenamiento. */ }
 
@@ -54,7 +55,7 @@ function setupLocationSelection(root) {
         if (clear) clear.hidden = count === 0;
         const selectAll = root.querySelector('[data-select-filter]');
         if (selectAll) {
-            selectAll.disabled = pending || total === 0 || (all && excluded.size === 0);
+            selectAll.disabled = pending || !Number(filters.warehouse_id) || total === 0 || (all && excluded.size === 0);
             selectAll.textContent = all && excluded.size === 0 ? 'Todo el filtro seleccionado' : 'Seleccionar todo el filtro';
         }
         root.querySelectorAll('[data-bulk-action]').forEach((button) => { button.disabled = pending || count === 0; });
@@ -98,7 +99,7 @@ function setupLocationSelection(root) {
         const target = singleId
             ? { all: false, ids: [singleId], excluded: [] }
             : { all, ids: [...ids], excluded: [...excluded] };
-        const selection = { action, ...target, filters: JSON.parse(root.dataset.filters) };
+        const selection = { action, ...target, filters };
 
         try {
             const impact = await request(root.dataset.preview, selection);
