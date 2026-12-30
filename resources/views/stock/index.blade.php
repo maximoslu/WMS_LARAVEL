@@ -271,7 +271,7 @@
                     <select name="warehouse_id" class="auth-input">
                         <option value="">Todas</option>
                         @foreach ($warehouses as $warehouse)
-                            <option value="{{ $warehouse->id }}" @selected((int) $filters['warehouse_id'] === (int) $warehouse->id)>{{ $warehouse->name ?: $warehouse->code }}</option>
+                            <option value="{{ $warehouse->id }}" @selected((int) $filters['warehouse_id'] === (int) $warehouse->id)>{{ $warehouse->filterLabel($warehouses->where('active', true)->where('name', $warehouse->name)->count() > 1) }}</option>
                         @endforeach
                     </select>
                 </label>

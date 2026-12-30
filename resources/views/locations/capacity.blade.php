@@ -17,11 +17,11 @@
                 <h2 class="ops-page-title">{{ $locationLabel }}</h2>
                 <div>
                     <a class="button-secondary compact-button" href="{{ route('locations.capacity.edit', [$location, 'ficha' => 'almacen']) }}">Ficha imprimible para Almacén</a>
-                    <a class="button-secondary compact-button" href="{{ route('locations.index', ['warehouse_id' => $location->warehouse_id, 'search' => $location->code, 'status' => 'all']) }}">Volver a Ubicaciones</a>
+                    <a class="button-secondary compact-button" href="{{ route('locations.index', $catalogContext ?: ['warehouse_id' => $location->warehouse_id, 'search' => $location->code, 'status' => 'all']) }}">Volver a Ubicaciones</a>
                 </div>
             </div>
             <p>Código {{ $location->code }} · {{ $location->active && $location->warehouse->active ? 'Activa' : 'Inactiva' }}</p>
-            <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong> · Activación operativa inactiva</p>
+            <p><strong>{{ $profileAccredited ? 'Perfil acreditado' : 'Perfil pendiente' }}</strong></p>
             @if (session('status'))
                 <p class="alert alert-success" role="status">{{ session('status') }}</p>
             @endif
@@ -40,6 +40,9 @@
             @csrf
             @method('PUT')
             <input type="hidden" name="version" value="{{ old('version', $setting?->version ?? 0) }}">
+            @foreach ($catalogContext as $key => $value)
+                <input type="hidden" name="catalog[{{ $key }}]" value="{{ $value }}">
+            @endforeach
             <h3 class="ops-page-title">Acreditaciones</h3>
 
             @foreach (LocationAccreditation::FIELDS as $key => $label)
@@ -53,6 +56,15 @@
                         default => [],
                     };
                 @endphp
+                @if (in_array($key, ['type', 'logistic_units'], true) && ($fact['source'] ?? null) === 'designer')
+                    <fieldset class="surface-card compact-card">
+                        <legend>{{ $label }}</legend>
+                        <input type="hidden" name="facts[{{ $key }}][status]" value="pending">
+                        <p>{{ $key === 'logistic_units' ? (isset($value) ? $value.' palés' : 'Capacidad sin definir') : ($types[$value] ?? $value) }}</p>
+                        <a class="button-secondary compact-button" href="{{ route('warehouse-designer.show', $location->warehouse_id) }}">Editar en el Diseñador</a>
+                    </fieldset>
+                    @continue
+                @endif
                 <fieldset class="surface-card compact-card">
                     <legend>{{ $label }}</legend>
                     <div class="wms-filter-grid">
@@ -139,6 +151,9 @@
             @endif
             <form method="GET" action="{{ route('locations.capacity.edit', $location) }}">
                 <input type="hidden" name="preview" value="1">
+                @foreach ($catalogContext as $key => $value)
+                    <input type="hidden" name="catalog[{{ $key }}]" value="{{ $value }}">
+                @endforeach
                 <div class="wms-filter-grid">
                     <label class="auth-field"><span>ID de cliente</span><input class="auth-input" type="number" min="1" required name="client" value="{{ $previewInput['client'] ?? $location->warehouse->client_id }}"></label>
                     <label class="auth-field">

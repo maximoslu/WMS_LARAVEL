@@ -25,6 +25,7 @@ final class WarehouseLocationReset
         private readonly WarehouseDesigner $designer,
         private readonly DesignerGeometry $geometry,
         private readonly LocationRetirement $retirement,
+        private readonly DesignerLocationCapacity $capacity,
     ) {}
 
     public static function allows(?User $actor): bool
@@ -97,12 +98,16 @@ final class WarehouseLocationReset
 
             $spec = $plan['document'];
             $links = [];
+            $measurements = collect($this->capacity->review($plan['new'], [], $spec['objects']))->keyBy('key');
             foreach ($plan['new'] as $entry) {
                 $attributes = Arr::only($entry, ['code', 'name', 'zone', 'aisle', 'rack', 'level', 'position']);
                 if ($attributes['aisle'] === '00') {
                     unset($attributes['aisle']);
                 }
                 $location = $site->locations()->create($attributes + ['active' => true]);
+                if ($measurements->has($entry['key'])) {
+                    $this->capacity->apply($user, $location, $measurements[$entry['key']]);
+                }
                 $links[$entry['key']] = $location->id;
             }
             $expected = collect($plan['new'])->mapWithKeys(fn (array $entry) => [$entry['code'] => $links[$entry['key']]])->sortKeys()->all();

@@ -49,7 +49,9 @@ final class WarehouseDesignerController extends Controller
         [, $site] = $this->site($request, $warehouse);
         $data = $request->validate(['version' => 'nullable|integer|min:1']);
 
-        return response()->json($this->designer->open($site, $data['version'] ?? null));
+        $open = $this->designer->open($site, $data['version'] ?? null);
+
+        return response()->json($open + ['pallet_capacity' => $this->designer->palletCapacity($site, $open['document'])]);
     }
 
     public function save(Request $request, int $warehouse): JsonResponse
@@ -75,6 +77,7 @@ final class WarehouseDesignerController extends Controller
             'version' => 'required|integer|min:0', 'confirmed' => 'accepted',
             'catalog_confirmed' => 'sometimes|accepted',
             'confirm_stock' => 'sometimes|accepted',
+            'confirm_capacity' => 'sometimes|accepted',
             'document' => 'sometimes|required|array',
             'token' => ['required', 'regex:/\A[a-f0-9]{64}\z/D'],
         ]);
@@ -87,6 +90,7 @@ final class WarehouseDesignerController extends Controller
             isset($data['catalog_confirmed']),
             $data['document'] ?? null,
             isset($data['confirm_stock']),
+            isset($data['confirm_capacity']),
         ));
     }
 

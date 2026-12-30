@@ -40,6 +40,16 @@ class Warehouse extends Model
         return $this->belongsTo(Client::class);
     }
 
+    public function filterLabel(bool $homonymous = false): string
+    {
+        $name = $this->name ?: $this->code;
+        if (! $this->active) {
+            return $name.' · Histórica #'.$this->id;
+        }
+
+        return $homonymous ? $name.' · '.$this->code.' #'.$this->id : $name;
+    }
+
     public function unlocatedStockPallets(): HasMany
     {
         return $this->hasMany(StockPallet::class, 'unlocated_warehouse_id')->whereNull('location_id');

@@ -100,7 +100,7 @@
                     <select name="origin_warehouse_id" class="auth-input" @disabled($filters['client_id'] === null)>
                         <option value="">Todas</option>
                         @foreach ($originWarehouses as $warehouse)
-                            <option value="{{ $warehouse->id }}" @selected((int) $filters['origin_warehouse_id'] === (int) $warehouse->id)>{{ $warehouse->name ?: $warehouse->code }}</option>
+                            <option value="{{ $warehouse->id }}" @selected((int) $filters['origin_warehouse_id'] === (int) $warehouse->id)>{{ $warehouse->filterLabel() }}</option>
                         @endforeach
                     </select>
                 </label>
