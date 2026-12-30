@@ -253,6 +253,12 @@ final class MobileAccess
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.returns.show');
     }
 
+    public function portalReturnRequestsEnabled(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_return_requests') === true
+            && EnsureClientPortalSelfService::allowsReturns($user->client);
+    }
+
     public function canReadReceiptDetail(User $user): bool
     {
         return $this->portalOwner($user) || $this->canReadExecutive($user);

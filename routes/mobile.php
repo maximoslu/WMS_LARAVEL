@@ -6,6 +6,7 @@ use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
+use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
@@ -65,6 +66,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/inventory/blind-counts/{count}/lines/{line}/readings', [BlindInventoryCaptureController::class, 'store'])
         ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])
         ->middleware(['throttle:30,1,mobile-blind-capture', MobileBearer::class])->name('inventory.blind-counts.capture.store');
+    Route::post('/shipments/{shipmentId}/return-requests', [PortalReturnRequestController::class, 'store'])
+        ->where('shipmentId', 'expedicion-[1-9][0-9]{0,18}')
+        ->middleware(['throttle:12,1,mobile-portal-return-requests', MobileBearer::class])->name('portal.return-requests.store');
     Route::post('/portal/incident-cases', [PortalIncidentCaseController::class, 'store'])
         ->middleware(['throttle:12,1,mobile-portal-incident-cases', MobileBearer::class])
         ->name('portal.incident-cases.store');

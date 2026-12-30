@@ -22,11 +22,14 @@ final class ClientReturns
 {
     public function __construct(private readonly ReturnStock $stock) {}
 
-    public function requestOptions(User $actor, int $dispatchId): array
+    public function requestOptions(User $actor, int $dispatchId, ?int $page = null, int $limit = 25): array
     {
         $user = $this->actor($actor);
         $dispatch = $this->dispatch($user, $dispatchId)->load('merchandiseRequest');
-        $movements = $this->stock->eligibleMovements($dispatch)->get();
+        $eligible = $this->stock->eligibleMovements($dispatch)->whereIn(DB::raw('COALESCE(from_warehouse_id, warehouse_id)'),
+            $this->availableWarehouses($user->client_id)->select('id'));
+        $pagination = $page === null ? null : $eligible->simplePaginate($limit, page: $page);
+        $movements = $pagination?->getCollection() ?? $eligible->get();
         $warehouses = $this->warehouses($user->client_id, $movements);
         $available = $this->stock->requestableUnits($movements);
 
@@ -41,11 +44,37 @@ final class ClientReturns
                     'sku' => $movement->sku, 'lot' => $movement->lot, 'shipped_units' => abs($movement->units_delta),
                     'requestable_units' => $available->get($movement->id),
                 ])->values()->all(),
-        ];
+        ] + ($pagination === null ? [] : ['page' => $page, 'next_page' => $page < 1000 && $pagination->hasMorePages() ? $page + 1 : null]);
     }
 
     /** @param list<array{movement_id:int,quantity:int}> $lines */
     public function request(User $actor, int $dispatchId, array $lines, string $reason, string $operationKey, ?string $externalReference = null): array
+    {
+        $case = $this->submit($actor, $dispatchId, $lines, $reason, $operationKey, $externalReference);
+
+        return $this->detail($actor, $case->public_id);
+    }
+
+    /** @param list<array{movement_id:int,quantity:int}> $lines */
+    public function requestWithReceipt(User $actor, int $dispatchId, array $lines, string $reason, string $operationKey, ?string $externalReference): array
+    {
+        return $this->receipt($this->submit($actor, $dispatchId, $lines, $reason, $operationKey, $externalReference, onlyCreator: true));
+    }
+
+    public function requestReceipt(User $actor, string $operationKey): array
+    {
+        $user = $this->actor($actor);
+        $key = strtolower($operationKey);
+        $case = ReturnCase::query()->where('client_id', $user->client_id)->where('created_by', $user->id)
+            ->where('portal_request_key', $key)->whereNotNull('goods_dispatch_id')
+            ->whereHas('events', fn (Builder $events) => $events->where('user_id', $user->id)
+                ->where('operation_key', $key)->where('action', 'requested'))->firstOrFail();
+
+        return $this->receipt($case);
+    }
+
+    /** @param list<array{movement_id:int,quantity:int}> $lines */
+    private function submit(User $actor, int $dispatchId, array $lines, string $reason, string $operationKey, ?string $externalReference, bool $onlyCreator = false): ReturnCase
     {
         $user = $this->actor($actor);
         $reason = trim($reason);
@@ -65,23 +94,24 @@ final class ClientReturns
         $quantities = collect($lines)->mapWithKeys(fn (array $line) => [(int) $line['movement_id'] => (int) $line['quantity']])->sortKeys();
         $hash = hash('sha256', json_encode([$user->id, $dispatchId, $quantities->all(), $reason, $externalReference], JSON_THROW_ON_ERROR));
 
-        $publicId = DB::transaction(function () use ($user, $dispatchId, $quantities, $reason, $externalReference, $operationKey, $hash): string {
+        return DB::transaction(function () use ($user, $dispatchId, $quantities, $reason, $externalReference, $operationKey, $hash, $onlyCreator): ReturnCase {
             // Serialize request keys for the tenant, and serialize quantities against staff changes on the dispatch.
             abort_unless(Client::query()->where('active', true)->lockForUpdate()->find($user->client_id), 403);
             $previous = ReturnCase::query()->where('client_id', $user->client_id)->where('portal_request_key', $operationKey)
                 ->lockForUpdate()->first();
             if ($previous) {
+                abort_if($onlyCreator && (int) $previous->created_by !== $user->id, 404);
                 abort_unless(hash_equals($previous->creation_hash, $hash), 409, 'Esa solicitud ya se registró con otros datos.');
 
-                return $previous->public_id;
+                return $previous;
             }
 
             $dispatch = $this->dispatch($user, $dispatchId, lock: true);
-            $movements = $this->stock->eligibleMovements($dispatch)->whereKey($quantities->keys()->all())->lockForUpdate()->get();
+            $movements = $this->stock->eligibleMovements($dispatch, lock: true)->whereKey($quantities->keys()->all())->lockForUpdate()->get();
             if ($movements->count() !== $quantities->count()) {
                 throw ValidationException::withMessages(['lines' => 'Selecciona partidas trazadas de esa expedición.']);
             }
-            $warehouses = $this->warehouses($user->client_id, $movements);
+            $warehouses = $this->warehouses($user->client_id, $movements, lock: true);
             if ($warehouses->count() !== 1 || $movements->contains(fn (InventoryMovement $movement) => ! $warehouses->has($this->warehouseId($movement)))) {
                 throw ValidationException::withMessages(['lines' => 'Selecciona partidas de una sola nave de origen activa.']);
             }
@@ -110,10 +140,8 @@ final class ClientReturns
                 'details' => ['dispatch_id' => $dispatch->id, 'quantities' => $quantities->all()],
             ]);
 
-            return $case->public_id;
+            return $case;
         }, 5);
-
-        return $this->detail($actor, $publicId);
     }
 
     public function respond(User $actor, string $publicId, string $outcome, string $reason, string $operationKey): array
@@ -203,6 +231,8 @@ final class ClientReturns
     {
         return GoodsDispatch::query()->where('client_id', $actor->client_id)->whereNotNull('stock_applied_at')
             ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
+            ->where(fn (Builder $query) => $query->whereNull('merchandise_request_id')
+                ->orWhereHas('merchandiseRequest', fn (Builder $order) => $order->where('client_id', $actor->client_id)))
             ->when($lock, fn (Builder $query) => $query->lockForUpdate())->findOrFail($dispatchId);
     }
 
@@ -211,10 +241,32 @@ final class ClientReturns
         return $movement->from_warehouse_id ?? $movement->warehouse_id;
     }
 
-    private function warehouses(int $clientId, Collection $movements): Collection
+    private function availableWarehouses(int $clientId): Builder
     {
-        return Warehouse::query()->where('active', true)->whereKey($movements->map($this->warehouseId(...))->filter()->unique()->all())
-            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $clientId))->get()->keyBy('id');
+        return Warehouse::query()->where('active', true)
+            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $clientId));
+    }
+
+    private function warehouses(int $clientId, Collection $movements, bool $lock = false): Collection
+    {
+        return $this->availableWarehouses($clientId)->whereKey($movements->map($this->warehouseId(...))->filter()->unique()->all())
+            ->when($lock, fn (Builder $query) => $query->sharedLock())->get()->keyBy('id');
+    }
+
+    private function receipt(ReturnCase $case): array
+    {
+        return [
+            'key' => $case->portal_request_key,
+            'dispatch_id' => $case->goods_dispatch_id,
+            'public_id' => $case->public_id,
+            'reference' => $this->reference($case),
+            'requested_at' => $case->created_at->utc()->format('Y-m-d\TH:i:s\Z'),
+        ];
+    }
+
+    private function reference(ReturnCase $case): string
+    {
+        return $case->external_reference ?? 'DEV-'.str_pad((string) $case->id, 6, '0', STR_PAD_LEFT);
     }
 
     private function summary(ReturnCase $case): array
@@ -223,7 +275,7 @@ final class ClientReturns
 
         return [
             'public_id' => $case->public_id,
-            'reference' => $case->external_reference ?? 'DEV-'.str_pad((string) $case->id, 6, '0', STR_PAD_LEFT),
+            'reference' => $this->reference($case),
             'state' => $case->state, 'state_label' => ReturnCase::STATES[$case->state],
             'kind' => $case->kind,
             'expedition' => $dispatch?->dispatchNumber(),

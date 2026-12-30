@@ -13,6 +13,7 @@ use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\Process;
 use Tests\Support\ReturnFixture as Fixture;
 use Tests\TestCase;
@@ -105,6 +106,44 @@ class ReturnConcurrencyTest extends TestCase
             }
             $worker->stop();
         }
+    }
+
+    public function test_mobile_request_rechecks_an_allowance_committed_after_its_session_snapshot(): void
+    {
+        $this->laboratory();
+        $f = Fixture::make();
+        $actor = $f['customer'];
+        $other = User::factory()->withRole($actor->role)->create(['client_id' => $actor->client_id, 'active' => true]);
+        $dispatch = $f['dispatch']->id;
+        $first = ['lines' => [['movement_id' => $f['original']->id, 'quantity' => 6]], 'key' => Str::uuid()->toString()];
+        $worker = new Process([
+            PHP_BINARY, base_path('tests/Support/ReturnDecisionWorker.php'), $other->id, $dispatch,
+            base64_encode(json_encode($first, JSON_THROW_ON_ERROR)), 'portal',
+        ], base_path(), timeout: 20);
+        $service = app(ClientReturns::class);
+
+        DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        DB::beginTransaction();
+        try {
+            $this->assertSame(8, $service->requestOptions($actor, $dispatch)['lines'][0]['requestable_units']);
+            $this->assertSame(0, $worker->run(), $worker->getErrorOutput());
+            $this->assertTrue(Str::isUuid($worker->getOutput()));
+            $this->assertSame(8, $service->requestOptions($actor, $dispatch)['lines'][0]['requestable_units']);
+            try {
+                $service->requestWithReceipt($actor, $dispatch, [['movement_id' => $f['original']->id, 'quantity' => 3]],
+                    'Laboratorio', Str::uuid()->toString(), null);
+                $this->fail('Se aceptó un saldo superado después de la lectura de sesión.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('lines', $exception->errors());
+            }
+        } finally {
+            DB::rollBack();
+            $worker->stop();
+        }
+
+        $this->assertSame(2, $service->requestOptions($actor, $dispatch)['lines'][0]['requestable_units']);
+        $this->assertSame(1, ReturnCase::query()->where('client_id', $actor->client_id)->count());
+        $this->assertSame(0, GoodsReceipt::query()->where('client_id', $actor->client_id)->count());
     }
 
     private function laboratory(): void
