@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\MobileBookingOperationFixture;
 use Tests\TestCase;
 
 final class MobileBookingOperationsTest extends TestCase
@@ -207,6 +208,47 @@ final class MobileBookingOperationsTest extends TestCase
         $this->assertDatabaseCount('notifications', 0);
         $this->assertDatabaseCount('notification_deliveries', 0);
         $this->deliverCanonicalJob($booking, $admin, Booking::STATUS_IN_PROGRESS, Booking::STATUS_COMPLETED);
+    }
+
+    public function test_the_booking_cohort_consumes_only_its_canonical_jobs_and_archives_the_scope(): void
+    {
+        $templateClient = Client::factory()->create(['active' => true]);
+        $this->actor(Role::ALMACEN)->update(['email' => 'almacen@mobile-lab.test']);
+        $this->actor(Role::ADMINISTRACION)->update(['email' => 'administracion@mobile-lab.test']);
+        $this->actor(Role::CLIENTE, $templateClient)->update(['email' => 'aurora@mobile-lab.test']);
+        $fixture = new MobileBookingOperationFixture('RL31DEC79A001');
+        config(['queue.connections.database.queue' => $fixture->queueName()]);
+        $manifest = $fixture->seed();
+        $this->assertSame(Booking::STATUS_PLANNED, $fixture->audit($manifest['baseline'], false)['bookingOperationState']);
+        $this->assertDatabaseCount('jobs', 0);
+        $operator = User::query()->where('email', $manifest['operatorLogin'])->sole();
+        $headers = $this->headers($operator);
+        $path = self::API.'/bookings/'.$manifest['bookingId'];
+        $contextPath = $path.'/operational-context';
+        $transitionPath = $path.'/operational-transitions';
+
+        foreach (['start' => Booking::STATUS_IN_PROGRESS, 'complete' => Booking::STATUS_COMPLETED] as $action => $state) {
+            $context = $this->getJson($contextPath, $headers)->assertOk()->assertJsonPath('nextAction', $action)
+                ->assertJsonPath('scheduledDate', $manifest['scheduledDate'])->assertJsonPath('timeFrom', $manifest['timeFrom'])
+                ->assertJsonPath('loadingDock', $manifest['loadingDock'])->json();
+            $this->postJson($transitionPath, ['action' => $action, 'precondition' => $context['precondition']],
+                $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('state', $state);
+        }
+        $this->assertDatabaseCount('jobs', 2);
+        $this->assertSame(['bookingOperationJobsProcessed' => 2, 'bookingOperationObsoleteJobs' => 1], $fixture->deliver());
+        $this->assertSame([
+            'bookingOperationState' => Booking::STATUS_COMPLETED, 'bookingOperationEvents' => 2, 'bookingOperationReceipts' => 2,
+            'bookingOperationDatabaseNotifications' => 1, 'bookingOperationExternalDeliveries' => 0,
+            'bookingOperationCalendarSyncs' => 0, 'bookingOperationStockMovements' => 0,
+        ], $fixture->audit($manifest['baseline'], true));
+        $this->assertSame([
+            'bookingOperationScopesRetired' => 2, 'bookingOperationAccountsRetired' => 3,
+            'bookingOperationWarehousesRetired' => 2, 'bookingOperationClientsArchived' => 2,
+        ], $fixture->close());
+        $this->getJson($contextPath, $headers)->assertUnauthorized();
+        $this->assertDatabaseHas('bookings', ['id' => $manifest['bookingId'], 'status' => Booking::STATUS_COMPLETED]);
+        Http::assertNothingSent();
+        Mail::assertNothingOutgoing();
     }
 
     private function deliverCanonicalJob(Booking $booking, User $recipient, string $previous, string $state): void

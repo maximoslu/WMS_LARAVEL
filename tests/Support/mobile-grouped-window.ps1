@@ -139,6 +139,7 @@ param(
 
     [switch]$ExecutiveClientDirectory,
     [switch]$ExecutiveClientCapacity,
+    [switch]$BookingOperation,
     [switch]$LocationCapacity
 )
 
@@ -190,7 +191,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$BookingOperation
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -251,8 +252,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory) {
-    $standaloneSwitch = if ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $BookingOperation) {
+    $standaloneSwitch = if ($BookingOperation) { 'BookingOperation' }
+        elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
         elseif ($PortalOrderCancellation) { 'PortalOrderCancellation' }
@@ -478,6 +480,7 @@ if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos general
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
 if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
 if ($ExecutiveClientCapacity) { Write-Output 'Clientes a capacidad: dos parejas vigentes con ubicaciones acreditadas y una pareja activa fuera de ámbito.' }
+if ($BookingOperation) { Write-Output 'Citas de Almacén: inicio y cierre de una cita interna, dos acuses y aviso final solo en base de datos en cola privada.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
 if ($PortalCaseOpening) { Write-Output 'Atención: una delegada abre un caso general de servicio, recupera su acuse y su titular relee el caso.' }
@@ -614,6 +617,7 @@ try {
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
     $script:mobileGroupedExecutiveClientDirectory = $ExecutiveClientDirectory.IsPresent
     $script:mobileGroupedExecutiveClientCapacity = $ExecutiveClientCapacity.IsPresent
+    $script:mobileGroupedBookingOperation = $BookingOperation.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -631,11 +635,18 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_SUBMISSION = $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION
             $environment.WMS_MOBILE_GROUP_BOOKING_PLANNING = if ($script:mobileGroupedBookingPlanning) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_BOOKING_PLANNING = $environment.WMS_MOBILE_GROUP_BOOKING_PLANNING
+            $environment.WMS_MOBILE_LAB_BOOKING_OPERATION = if ($script:mobileGroupedBookingOperation) { 'true' } else { 'false' }
             if ($runBookingWindow) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
                 $environment.DB_QUEUE = 'mobile-booking-' + $bookingAction + '-' + $GroupCohort.ToLowerInvariant()
+            }
+            if ($script:mobileGroupedBookingOperation) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-booking-operation-' + $GroupCohort.ToLowerInvariant()
             }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
@@ -832,6 +843,7 @@ try {
     $portalOrderCancellationSeeded = $false
     $executiveClientDirectorySeeded = $false
     $receiptCheckHistorySeeded = $false
+    $bookingOperationSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
     $portalReturnRaceStarted = $false
@@ -1146,6 +1158,20 @@ try {
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_UPDATED_AT = $orderCancellation.updatedAt
         }
+        if ($BookingOperation) {
+            $bookingOperationScript = Join-Path $repo 'tests/Support/mobile-booking-operation-fixture.php'
+            $bookingOperationEnvironment = $groupFixtureEnvironment.Clone()
+            $bookingOperationSeed = Invoke-CapturedLabProcess $php @($bookingOperationScript, 'seed') $bookingOperationEnvironment
+            Write-LabTestResult $bookingOperationSeed
+            $bookingOperationSeeded = $true
+            $operationalBooking = $bookingOperationSeed.Stdout | ConvertFrom-Json
+            $baseline = $operationalBooking.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $operationalBooking.queue -cne $bookingOperationEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas o la cola aislada de citas operativas.'
+            }
+            $bookingOperationEnvironment.WMS_MOBILE_GROUP_BOOKING_OPERATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($ReceiptCheckHistory) {
             if (!(Test-Path -LiteralPath $fixtureFile -PathType Leaf)) { throw 'Falta la credencial sintética del recinto.' }
             $historyScript = Join-Path $repo 'tests/Support/mobile-receipt-check-history-fixture.php'
@@ -1271,6 +1297,29 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($BookingOperation) {
+            $prefix = 'MAXIMO_LAB_BOOKING_OPERATION_'
+            $variables = @{
+                E2E = '1'
+                BOOKING_ID = $operationalBooking.bookingId
+                REFERENCE = $operationalBooking.reference
+                CLIENT_ID = $operationalBooking.clientId
+                WAREHOUSE_ID = $operationalBooking.warehouseId
+                OTHER_BOOKING_ID = $operationalBooking.otherBookingId
+                OTHER_REFERENCE = $operationalBooking.otherReference
+                OTHER_CLIENT_ID = $operationalBooking.otherClientId
+                OTHER_WAREHOUSE_ID = $operationalBooking.otherWarehouseId
+                OPERATOR_LOGIN = $operationalBooking.operatorLogin
+                ADMIN_LOGIN = $operationalBooking.adminLogin
+                OWNER_LOGIN = $operationalBooking.ownerLogin
+                SCHEDULED_DATE = $operationalBooking.scheduledDate
+                TIME_FROM = $operationalBooking.timeFrom
+                TIME_TO = $operationalBooking.timeTo
+                LOADING_DOCK = $operationalBooking.loadingDock
+                PALLETS = $operationalBooking.pallets
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ReceiptCheckHistory) {
             $prefix = 'MAXIMO_LAB_RECEIPT_CHECK_HISTORY_'
             $variables = @{
@@ -2332,6 +2381,7 @@ try {
             }
             try {
                 $groupConsumerStarted = $true
+                if ($BookingOperation) { $bookingOperationEnvironment.WMS_MOBILE_GROUP_BOOKING_OPERATION_BROWSER = 'true' }
                 if ($PortalCaseReply -or $AdminCaseReply) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER = 'true' }
                 if ($PortalCaseNoticeRead) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_READ_BROWSER = 'true' }
                 if ($PortalCaseOpening) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_OPENING_BROWSER = 'true' }
@@ -2364,6 +2414,9 @@ try {
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
+                if ($BookingOperation) {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($bookingOperationScript, 'deliver') $bookingOperationEnvironment)
+                }
                 if ($runBookingDecision) {
                     $deliveryAction = "deliver-booking-$bookingAction"
                     Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,$deliveryAction) $groupFixtureEnvironment)
@@ -2624,6 +2677,19 @@ try {
                         if ($retirement.receiptTaskCreationScopesRetired -ne 4 -or $retirement.receiptTaskCreationClientsArchived -ne 2 -or
                             $retirement.receiptCheckIncidentResolutionSeedSessionsRevoked -ne 1 -or $retirement.receiptCheckIncidentResolutionPeerAccountsRetired -ne 1) {
                             throw 'No se acreditó la retirada de clientes, ámbitos, sesión y cuenta de control del historial documental.'
+                        }
+                    }
+                }
+                if ($bookingOperationSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($bookingOperationScript, 'audit') $bookingOperationEnvironment)
+                    } finally {
+                        $closedBookings = Invoke-CapturedLabProcess $php @($bookingOperationScript, 'close') $bookingOperationEnvironment
+                        Write-LabTestResult $closedBookings
+                        $retirement = $closedBookings.Stdout | ConvertFrom-Json
+                        if ($retirement.bookingOperationScopesRetired -ne 2 -or $retirement.bookingOperationAccountsRetired -ne 3 -or
+                            $retirement.bookingOperationWarehousesRetired -ne 2 -or $retirement.bookingOperationClientsArchived -ne 2) {
+                            throw 'No se acreditó la retirada de clientes, naves, cuentas y ámbitos sintéticos de citas operativas.'
                         }
                     }
                 }
