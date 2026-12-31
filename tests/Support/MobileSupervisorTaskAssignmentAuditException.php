@@ -9,8 +9,9 @@ use RuntimeException;
 final class MobileSupervisorTaskAssignmentAuditException extends RuntimeException
 {
     /** @param list<string> $failedChecks */
-    public function __construct(public readonly array $failedChecks)
+    public function __construct(public readonly array $failedChecks, bool $reassignment = false)
     {
-        parent::__construct('Comprobaciones de asignación supervisora fallidas ('.implode(', ', $failedChecks).').');
+        $action = $reassignment ? 'reasignación' : 'asignación';
+        parent::__construct('Comprobaciones de '.$action.' supervisora fallidas ('.implode(', ', $failedChecks).').');
     }
 }

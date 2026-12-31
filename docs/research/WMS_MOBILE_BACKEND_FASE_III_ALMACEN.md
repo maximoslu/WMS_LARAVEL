@@ -412,3 +412,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de autorización supervisora de devolución solicitada
 
 31/12/2026, 03:00 Madrid · MOB-07 · Rama codex/mobile-fase3/return-authorization-fixture desde 65adb63f. DEC-001. Reutiliza expediciones trazadas y peticiones reales del fixture del Portal, con titulares aislados por cohorte. DEC-002. Acreditar dos solicitudes de tres unidades, una pareja supervisada y otra fuera de ámbito. Primera acción exacta. Pasar una autorización y recuperación del acuse dejando llegada, recepción e inventario intactos. Preparar modo Plan para la ventana coordinada.
+
+### Cohorte de reasignación supervisora de recepción
+
+31/12/2026, 03:20 Madrid · MOB-07 · Rama codex/mobile-fase3/task-reassignment-fixture desde 248d6a83. DEC-001. Reutiliza una recepción sintética pendiente y el comando WMS de toma del responsable anterior. DEC-002. Comprobar el cambio de responsable y la retirada de la toma con un solo evento y una sola auditoría Mobile, sin iniciar la tarea ni aplicar stock. Validar SQLite y Plan antes del recorrido coordinado.

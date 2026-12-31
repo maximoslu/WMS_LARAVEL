@@ -76,11 +76,15 @@ try {
         ? new MobileGuidedReceiptFixture($cohort, pallets: true) : null;
     $browserGuidedPalletReceipt = $guidedPalletReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER') === 'true';
     $supervisorAssignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT') === 'true';
-    if ($supervisorAssignmentRequested && (config('mobile.task_supervisor_assignment') !== true || $guidedReceipt !== null || $guidedPalletReceipt !== null)) {
+    $supervisorReassignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT') === 'true';
+    if (($supervisorAssignmentRequested && config('mobile.task_supervisor_assignment') !== true)
+        || ($supervisorReassignmentRequested && (config('mobile.task_supervisor_reassignment') !== true || $supervisorAssignmentRequested))
+        || (($supervisorAssignmentRequested || $supervisorReassignmentRequested) && ($guidedReceipt !== null || $guidedPalletReceipt !== null))) {
         exit(65);
     }
-    $supervisorAssignment = $supervisorAssignmentRequested ? new MobileSupervisorTaskAssignmentFixture($cohort) : null;
-    $browserSupervisorAssignment = $supervisorAssignmentRequested && getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER') === 'true';
+    $supervisorAssignment = $supervisorAssignmentRequested || $supervisorReassignmentRequested
+        ? new MobileSupervisorTaskAssignmentFixture($cohort, reassignment: $supervisorReassignmentRequested) : null;
+    $browserSupervisorAssignment = $supervisorAssignment !== null && getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER') === 'true';
     $quarantineReleaseRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE') === 'true';
     if ($quarantineReleaseRequested && (config('mobile.receipt_quarantine_read') !== true || config('mobile.receipt_quarantine_release') !== true)) {
         exit(65);

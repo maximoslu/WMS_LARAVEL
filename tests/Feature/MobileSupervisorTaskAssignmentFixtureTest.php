@@ -101,6 +101,71 @@ final class MobileSupervisorTaskAssignmentFixtureTest extends TestCase
         $this->assertDatabaseCount('mobile_operation_receipts', 0);
     }
 
+    public function test_reassignment_withdraws_the_previous_lease_and_keeps_the_receipt_draft(): void
+    {
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        $this->seed(RoleSeeder::class);
+        config(['mobile.variant' => 'grouped', 'mobile.task_supervisor_reassignment' => true]);
+        $admin = $this->actor('administracion', Role::ADMINISTRACION);
+        $previousOperator = $this->actor('almacen', Role::ALMACEN);
+        $newOperator = $this->actor('almacen2', Role::ALMACEN);
+
+        $fixture = new MobileSupervisorTaskAssignmentFixture('RL31DEC43B1', reassignment: true);
+        $manifest = $fixture->seed();
+        $proof = $manifest['baseline'];
+        $this->assertTrue($manifest['leaseActive']);
+        $this->assertSame(1, $fixture->audit($proof, false)['supervisorTaskAssignmentLeases']);
+        $adminHeaders = $this->headers($admin);
+        $newSession = $this->headers($admin);
+        $previousHeaders = $this->headers($previousOperator);
+        $incomingHeaders = $this->headers($newOperator);
+        $root = '/api/mobile/v1/tasks/';
+        $taskPath = $root.$manifest['taskId'];
+        $path = $taskPath.'/supervisor-reassignment';
+        $foreignTask = $root.$manifest['otherTaskId'];
+        $capabilities = $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->json('capabilities');
+        $scopes = collect($capabilities)->firstWhere('key', 'tasks.supervisor.reassign')['scopes'];
+        $this->assertCount(1, $scopes);
+        $this->assertSame([$manifest['clientId'], $manifest['warehouseId']], [$scopes[0]['clientId'], $scopes[0]['warehouseId']]);
+        $this->getJson($foreignTask.'/supervisor-reassignment', $adminHeaders)->assertNotFound();
+        $this->getJson($path, $previousHeaders)->assertForbidden();
+        $this->getJson($path, $adminHeaders)->assertOk()->assertJsonPath('version', $manifest['version'])
+            ->assertJsonPath('leaseActive', true)->assertJsonPath('reassignable', true)
+            ->assertJsonPath('currentOperatorId', $manifest['otherOperatorId'])
+            ->assertJsonPath('currentOperatorName', $manifest['otherOperatorName'])
+            ->assertJsonPath('items', [['id' => $manifest['operatorId'], 'name' => $manifest['operatorName']]]);
+
+        $key = (string) Str::uuid();
+        $body = ['version' => $manifest['version'], 'operatorId' => $manifest['operatorId'], 'reason' => $manifest['reason']];
+        $this->postJson($path, array_replace($body, ['version' => $manifest['version'] - 1]),
+            $adminHeaders + ['Idempotency-Key' => $key])->assertConflict();
+        $this->assertSame(0, $fixture->audit($proof, false)['supervisorTaskAssignments']);
+        $receipt = $this->postJson($path, $body, $adminHeaders + ['Idempotency-Key' => $key])->assertOk()->json();
+        $operation = '/supervisor-reassignment-operations/'.$key;
+        $this->getJson($taskPath.$operation, $newSession)->assertOk()->assertExactJson($receipt)
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('previousOperatorId', $manifest['otherOperatorId'])->assertJsonPath('operatorId', $manifest['operatorId'])
+            ->assertJsonPath('version', $manifest['version'] + 1)->assertJsonPath('status', 'pending')->assertJsonMissingPath('reason');
+        $this->getJson($foreignTask.$operation, $newSession)->assertNotFound();
+        $this->getJson($taskPath.$operation, $incomingHeaders)->assertForbidden();
+        $this->postJson($path, $body, $newSession + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
+        $this->postJson($path, array_replace($body, ['reason' => 'Otro relevo']),
+            $newSession + ['Idempotency-Key' => $key])->assertConflict();
+        $this->getJson($taskPath, $previousHeaders)->assertNotFound();
+        $this->getJson($taskPath, $incomingHeaders)->assertOk()->assertJsonPath('status', 'pending')
+            ->assertJsonPath('assignment.status', 'unclaimed')->assertJsonPath('assignment.id', null);
+        $this->assertSame([
+            'supervisorTaskAssignments' => 1, 'supervisorTaskAssignmentAudits' => 1,
+            'supervisorTaskAssignedOperatorId' => $manifest['operatorId'], 'supervisorTaskAssignmentVersion' => $manifest['version'] + 1,
+            'supervisorTaskAssignmentStatus' => 'pending', 'supervisorTaskAssignmentLeases' => 0, 'supervisorTaskAssignmentMovements' => 0,
+            'supervisorTaskPreviousOperatorId' => $manifest['otherOperatorId'],
+        ], $fixture->audit($proof, true));
+        $this->assertSame(['supervisorTaskAssignmentScopesRetired' => 4, 'supervisorTaskAssignmentClientsArchived' => 2], $fixture->close());
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('stock_pallets', 0);
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+    }
+
     private function actor(string $name, string $role): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())
