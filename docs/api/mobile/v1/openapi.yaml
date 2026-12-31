@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.34
+  version: 1.8.0-lab.35
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1463,6 +1463,28 @@ paths:
       description: Recupera el comprobante del mismo operario con pareja vigente. Conserva el código de etiqueta si WMS anuló el bulto.
       responses:
         '200': { $ref: '#/components/responses/MobilePackingParcelReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcel-labels:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - { $ref: '#/components/parameters/MobilePage' }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    get:
+      operationId: listMobilePackingParcelLabels
+      x-mobile-capability: packing.labels.read
+      description: Datos de las etiquetas internas de bultos activos de un trabajo embalado o entregado, con ámbito vigente de Packing.
+      responses:
+        '200':
+          description: Página de códigos, unidades y medidas de las etiquetas internas del trabajo.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingParcelLabelPage' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /tasks/packing/{packingId}:
@@ -3044,6 +3066,35 @@ components:
           items: { $ref: '#/components/schemas/MobilePackingSummary' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePackingParcelLabel:
+      type: object
+      additionalProperties: false
+      required: [id, code, packaging, packagingLabel, units, weightGrams, lengthMm, widthMm, heightMm]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        code: { type: string, pattern: '^PKG-[0-9A-F]{32}$' }
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        packagingLabel: { type: string, minLength: 1 }
+        units: { type: integer, minimum: 1 }
+        weightGrams: { type: integer, minimum: 1 }
+        lengthMm: { type: integer, minimum: 1 }
+        widthMm: { type: integer, minimum: 1 }
+        heightMm: { type: integer, minimum: 1 }
+    MobilePackingParcelLabelPage:
+      type: object
+      additionalProperties: false
+      required: [jobId, clientId, warehouseId, orderReference, items, page, nextPage]
+      properties:
+        jobId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        orderReference: { type: string, minLength: 1 }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePackingParcelLabel' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
     MobilePackingDetail:
       allOf:
         - { $ref: '#/components/schemas/MobilePackingSummary' }
