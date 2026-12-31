@@ -87,7 +87,7 @@ final class MobilePortalIncidentCaseReadFixture
                 $firstMessageAt = now()->subMinutes(2);
                 $primary->forceFill(['created_at' => $firstMessageAt])->save();
                 $primary->messages()->sole()->forceFill(['created_at' => $firstMessageAt, 'updated_at' => $firstMessageAt])->save();
-                $primary->messages()->create([
+                $attachment = $primary->messages()->create([
                     'author_id' => $staff->id, 'from_staff' => true, 'body' => $reply,
                     'attachment_path' => $path, 'attachment_name' => $filename,
                 ]);
@@ -112,6 +112,8 @@ final class MobilePortalIncidentCaseReadFixture
                     'returnCaseId' => $hidden->public_id, 'returnReference' => $hidden->subject,
                     'ownerLogin' => $owner->email, 'delegateLogin' => $delegate->email, 'unscopedDelegateLogin' => $control->email, 'otherOwnerLogin' => $other->email,
                     'clientMessage' => $body, 'supervisorMessage' => $reply, 'attachmentName' => $filename,
+                    'attachmentId' => (string) $attachment->id, 'fileBytes' => MobileReturnEvidenceFixture::SIZE,
+                    'fileSha256' => MobileReturnEvidenceFixture::SHA256,
                     'queue' => $this->queueName(), 'baseline' => $baseline,
                 ] + ($this->reply ? [
                     'resolvedCaseId' => $secondary->public_id, 'resolvedReference' => $secondary->subject, 'replyBody' => $this->replyBody(),
@@ -165,11 +167,8 @@ final class MobilePortalIncidentCaseReadFixture
         ];
         $empty = hash('sha256', '[]');
         foreach (['stock_pallets', 'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches',
-            'notices', 'deliveries', 'jobs', 'case_receipts'] as $key) {
+            'notices', 'deliveries', 'jobs', 'case_receipts', 'reply_receipts'] as $key) {
             $checks[$key.'.vacio'] = $actual[$key] === $empty;
-        }
-        if ($this->reply) {
-            $checks['respuesta.sin_acuses_adicionales'] = $actual['reply_receipts'] === $empty;
         }
         foreach ($actual as $key => $hash) {
             $checks[$key] = is_string($expected[$key] ?? null) && hash_equals($expected[$key], $hash);
@@ -225,6 +224,10 @@ final class MobilePortalIncidentCaseReadFixture
             'jobs' => DB::table('jobs')->where('queue', $this->queueName())->orderBy('id')->get(),
             'case_receipts' => Schema::hasTable('mobile_portal_incident_case_receipts')
                 ? DB::table('mobile_portal_incident_case_receipts')->whereIn('client_id', $clients)->orderBy('operation_key')->get() : collect(),
+            'reply_receipts' => $this->reply || Schema::hasTable(self::REPLY_RECEIPTS)
+                ? DB::table(self::REPLY_RECEIPTS)->whereIn('client_id', $clients)
+                    ->when($change !== null, fn ($query) => $query->where('operation_key', '<>', $change['operationKey']))
+                    ->orderBy('operation_key')->get() : collect(),
             'return_lines' => DB::table('return_lines')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
             'return_events' => DB::table('return_events')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
             'audit_logs' => DB::table('audit_logs')->whereIn('client_id', $clients)->whereNot(fn ($query) => $query
@@ -234,10 +237,6 @@ final class MobilePortalIncidentCaseReadFixture
         foreach (['return_cases', 'warehouses', 'operational_task_scopes', 'stock_pallets',
             'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches'] as $table) {
             $state[$table] = DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
-        }
-        if ($this->reply) {
-            $state['reply_receipts'] = DB::table(self::REPLY_RECEIPTS)->whereIn('client_id', $clients)
-                ->when($change !== null, fn ($query) => $query->where('operation_key', '<>', $change['operationKey']))->orderBy('operation_key')->get();
         }
         if ($change !== null) {
             $cases->firstWhere('id', $change['caseId'])->updated_at = $change['previousUpdatedAt'];

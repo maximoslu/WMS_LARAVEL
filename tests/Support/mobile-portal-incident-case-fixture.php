@@ -15,6 +15,7 @@ $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
 $server = getenv('WMS_MOBILE_GROUP_ISOLATED_UUID');
 $action = $argv[1] ?? '';
 $reading = getenv('WMS_MOBILE_LAB_PORTAL_CASES_READ') === 'true';
+$readingAttachments = getenv('WMS_MOBILE_LAB_PORTAL_CASE_ATTACHMENTS_READ') === 'true';
 $creating = getenv('WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES') === 'true';
 $replying = getenv('WMS_MOBILE_LAB_PORTAL_CASE_REPLY') === 'true';
 if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../..')
@@ -22,6 +23,7 @@ if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../
     || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
     || ! in_array($action, ['seed', 'audit', 'close'], true)
     || $reading === $creating || ($replying && ! $reading)
+    || ($readingAttachments && (! $reading || $replying))
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED') !== 'true'
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY') !== 'true'
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
@@ -34,7 +36,7 @@ try {
     $app = require $repository.'/bootstrap/app.php';
     $app->make(Kernel::class)->bootstrap();
     if (config('mobile.variant') !== 'grouped' || config('mobile.portal_incident_cases') !== $creating || config('mobile.portal_cases_read') !== $reading
-        || config('mobile.portal_case_reply') !== $replying
+        || config('mobile.portal_case_reply') !== $replying || config('mobile.portal_case_attachments_read') !== $readingAttachments
         || ! EnsureClientPortalSelfService::enabled() || ! EnsureClientPortalSelfService::pilotMode()
         || config('google-calendar.enabled') !== false || ! MobileLabBoundary::hasMarkedSchema()
         || ! hash_equals(strtolower($server), strtolower((string) DB::scalar('SELECT @@server_uuid')))) {

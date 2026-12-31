@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobilePortalIncidentCaseReadAuditException;
 use Tests\Support\MobilePortalIncidentCaseReadFixture;
+use Tests\Support\MobileReturnEvidenceFixture;
 use Tests\TestCase;
 
 final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
@@ -144,6 +145,65 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
             DB::table('portal_cases')->where('id', $primary->id)->update(['status' => 'in_progress', 'updated_at' => $updatedAt]);
         }
         $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'retiredScopes' => 1, 'revokedSessions' => 5], $fixture->close());
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
+    public function test_downloads_only_the_authorized_attachment_and_preserves_its_bytes_and_cohort(): void
+    {
+        $fixture = $this->fixture();
+        config(['mobile.portal_case_attachments_read' => true]);
+        $manifest = $fixture->seed();
+        $owner = $this->headers($manifest['ownerLogin']);
+        $delegate = $this->headers($manifest['delegateLogin']);
+        $control = $this->headers($manifest['unscopedDelegateLogin']);
+        $outside = $this->headers($manifest['otherOwnerLogin']);
+        $list = self::CASES.'/'.$manifest['caseId'].'/attachments';
+        $path = '/'.$manifest['attachmentId'].'/content';
+        $secondary = self::CASES.'/'.$manifest['secondCaseId'].'/attachments';
+        $returnCase = self::CASES.'/'.$manifest['returnCaseId'].'/attachments';
+
+        foreach ([$owner, $delegate] as $headers) {
+            $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonFragment([
+                'key' => 'portal.incident-cases.attachments.read', 'clientIds' => [$manifest['clientId']],
+            ])->assertJsonMissing(['key' => 'portal.incident-cases.reply']);
+            $item = $this->getJson($list, $headers)->assertOk()->assertJsonCount(1, 'items')
+                ->assertJsonPath('caseId', $manifest['caseId'])->assertJsonPath('nextPage', null)
+                ->assertJsonPath('items.0.id', $manifest['attachmentId'])->assertJsonPath('items.0.origin', 'staff')
+                ->assertDontSee($manifest['attachmentName'], false)->assertDontSee('portal-private', false)->json('items.0');
+            $this->assertEqualsCanonicalizing(['id', 'createdAt', 'origin'], array_keys($item));
+
+            $response = $this->get($list.$path, $headers)->assertOk()
+                ->assertHeader('Content-Type', 'application/pdf')
+                ->assertHeader('Content-Length', (string) $manifest['fileBytes'])
+                ->assertHeader('Content-Disposition', 'attachment; filename="adjunto.pdf"')
+                ->assertHeader('X-Content-Type-Options', 'nosniff')
+                ->assertHeaderMissing('Location');
+            $cacheDirectives = array_map(trim(...), explode(',', (string) $response->headers->get('Cache-Control')));
+            $this->assertContains('private', $cacheDirectives);
+            $this->assertContains('no-store', $cacheDirectives);
+            $this->assertSame(MobileReturnEvidenceFixture::bytes(), $response->getContent());
+            $this->assertSame($manifest['fileSha256'], hash('sha256', $response->getContent()));
+        }
+
+        $this->getJson($secondary, $delegate)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($secondary.$path, $delegate)->assertNotFound();
+        $this->getJson($returnCase, $owner)->assertNotFound();
+        $this->getJson($returnCase.$path, $owner)->assertNotFound();
+        foreach ([$list, $list.$path] as $url) {
+            $this->getJson($url, $control)->assertForbidden();
+            $this->getJson($url, $outside)->assertNotFound();
+            $this->getJson($url)->assertUnauthorized();
+        }
+        $this->getJson(self::CASES.'/'.$manifest['otherCaseId'].'/attachments', $outside)->assertOk()->assertJsonCount(0, 'items');
+
+        $this->assertSame([
+            'cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => 0, 'notices' => 0, 'stockEffects' => 0,
+        ], $fixture->audit($manifest['baseline']));
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'retiredScopes' => 1, 'revokedSessions' => 4], $fixture->close());
+        $this->getJson($list.$path, $owner)->assertUnauthorized();
+        $attachment = PortalCase::query()->where('public_id', $manifest['caseId'])->sole()->messages()->findOrFail($manifest['attachmentId']);
+        $this->assertSame($manifest['fileSha256'], hash('sha256', Storage::disk('local')->get($attachment->attachment_path)));
         Mail::assertNothingOutgoing();
         Http::assertNothingSent();
     }

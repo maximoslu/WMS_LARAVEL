@@ -29,3 +29,11 @@ Foco SQLite en memoria con 2 pruebas y 94 aserciones. Tras integrar la cohorte .
 El opt-in autónomo `-PortalCaseReply` reutiliza la cohorte .52 con el caso secundario Resuelto de control. La delegada autorizada es la única escritora en Firefox. Desde otra sesión obtiene el mismo acuse, y el titular de la empresa puede consultar la respuesta y recibe 404 al pedir ese acuse. Los controles incluyen otra empresa, un caso ligado a devolución y una delegada sin permiso. El callback `test-portal-case-reply-consumer.ps1` recibe los datos sintéticos en `MAXIMO_LAB_PORTAL_CASE_REPLY_*`.
 
 La auditoría concilia exactamente un texto nuevo asociado a su autora y un acuse con la clave original. La fecha del caso avanza tras el nuevo mensaje. El estado, la asignación del caso, el resto del hilo, el PDF privado, el control Resuelto, el inventario y los avisos se conservan. La migración aditiva de acuses de respuesta se selecciona únicamente en `-PortalCaseReply` y exige el esquema identificado del laboratorio o SQLite en memoria para pruebas. La regresión de la cohorte, lectura, alta y respuesta pasó 14 pruebas y 417 aserciones en SQLite. El paso pendiente es la ventana HTTPS/MySQL.
+
+## Cohorte de descarga de adjuntos .54
+
+Servidor_MONGE · Portal de clientes · Rama `codex/mobile-fase3/portal-case-attachment-read-fixture`, producto .54 `cda61af4`, cohorte .53 `43ab2caa` y pin .65 `72085497`. DEC-001 y DEC-002.
+
+El opt-in autónomo `-PortalIncidentCaseAttachmentRead` habilita los lectores de casos y adjuntos en el piloto sintético. Reutiliza el PDF privado de 606 bytes de la cohorte .52. El titular y su delegada con `cases` descargan los mismos bytes bajo el nombre genérico `adjunto.pdf`. Una delegada sin `cases` recibe 403. El titular de la otra empresa, el caso ligado a devolución y el uso del ID del adjunto en otro caso reciben 404.
+
+El callback `test-portal-incident-case-attachment-read-consumer.ps1` recibe el ID, tamaño, SHA-256 y cuentas de contraste en `MAXIMO_LAB_PORTAL_INCIDENT_CASE_ATTACHMENT_READ_*`. El auditor del recinto compara en lectura sola la huella de los casos, mensajes, adjunto, acuses, inventario, avisos y cola dedicada. El cierre archiva dos empresas, desactiva cuatro cuentas y un ámbito y revoca las sesiones de la cohorte. El PDF se conserva en custodia privada.
