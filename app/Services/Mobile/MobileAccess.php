@@ -101,6 +101,9 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->canCancelPortalBookings($user)) {
+            $capabilities[] = ['key' => MobilePortalBookingCancellation::OPERATION, 'clientIds' => [(string) $user->client_id]];
+        }
         if ($this->canRecordPortalReturnDecision($user)) {
             $capabilities[] = ['key' => MobilePortalReturnDecision::OPERATION] + $scope;
         }
@@ -178,8 +181,15 @@ final class MobileAccess
         if ($this->canRecordPortalReturnReceiving($user) && ($receivingScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnReceiving::OPERATION, 'scopes' => $receivingScopes] + $scope;
         }
-        if ($this->canRecordPortalReturnInspection($user) && ($inspectionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT, 'scopes' => $inspectionScopes] + $scope;
+        $canInspect = $this->canRecordPortalReturnInspection($user);
+        $canInspectWithEvidence = $this->canRecordPortalReturnInspectionEvidence($user);
+        if (($canInspect || $canInspectWithEvidence) && ($inspectionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            if ($canInspect) {
+                $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT, 'scopes' => $inspectionScopes] + $scope;
+            }
+            if ($canInspectWithEvidence) {
+                $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT_EVIDENCE, 'scopes' => $inspectionScopes] + $scope;
+            }
         }
         $returnDispositions = array_filter(MobileReturnDisposition::cases(), fn (MobileReturnDisposition $mode): bool => $mode->enabled());
         if ($returnDispositions !== [] && $this->canManagePortalReturnDispositions($user)
@@ -388,6 +398,12 @@ final class MobileAccess
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
+    public function canCancelPortalBookings(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_booking_cancellation') === true
+            && $this->portalOwner($user);
+    }
+
     public function canApproveBookings(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.booking_approval') === true
@@ -440,6 +456,12 @@ final class MobileAccess
     public function canRecordPortalReturnInspection(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_inspection') === true
+            && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canRecordPortalReturnInspectionEvidence(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_inspection_evidence') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
     }
 

@@ -34,15 +34,9 @@ final class MobileBookingApproval
         $booking = $this->booking($actor, $id);
         abort_unless($this->hasClientRequester($booking), 404);
 
-        return [
-            'bookingId' => (string) $booking->id, 'reference' => $booking->referenceCode(),
-            'clientId' => (string) $booking->client_id, 'warehouseId' => (string) $booking->warehouse_id,
-            'scheduledDate' => $booking->scheduled_date->toDateString(),
-            'timeFrom' => $booking->scheduled_time_from === null ? null : substr($booking->scheduled_time_from, 0, 5),
-            'timeTo' => $booking->scheduled_time_to === null ? null : substr($booking->scheduled_time_to, 0, 5),
-            'loadingDock' => $booking->loading_dock, 'palletsExpected' => $booking->pallets_expected,
+        return MobileBookingSnapshot::context($booking) + [
             'precondition' => $this->awaitingDecision($actor, $booking, $rejection ? Booking::STATUS_REJECTED : Booking::STATUS_APPROVED)
-                ? $this->precondition($booking) : null,
+                ? MobileBookingSnapshot::precondition($booking) : null,
         ];
     }
 
@@ -75,7 +69,7 @@ final class MobileBookingApproval
         }
 
         abort_unless($this->hasClientRequester($booking, lock: true), 404);
-        abort_unless($this->awaitingDecision($actor, $booking, $state) && hash_equals($this->precondition($booking), $precondition), 409);
+        abort_unless($this->awaitingDecision($actor, $booking, $state) && hash_equals(MobileBookingSnapshot::precondition($booking), $precondition), 409);
         abort_unless($this->status->apply($actor, $booking, ['status' => $state]), 409);
         $event = $this->audit->record(
             $rejection ? 'booking_rejected' : 'booking_approved', 'bookings',
@@ -133,14 +127,6 @@ final class MobileBookingApproval
     {
         return $booking->status === Booking::STATUS_REQUESTED && $booking->approved_at === null
             && in_array($state, $this->status->allowedStatusesFor($actor, $booking), true);
-    }
-
-    private function precondition(Booking $booking): string
-    {
-        return hash('sha256', json_encode($booking->only([
-            'id', 'booking_code', 'client_id', 'warehouse_id', 'requested_by', 'status', 'type', 'scheduled_date',
-            'scheduled_time_from', 'scheduled_time_to', 'loading_dock', 'pallets_expected', 'updated_at',
-        ]), JSON_THROW_ON_ERROR));
     }
 
     private function receipt(Booking $booking, object $receipt): array

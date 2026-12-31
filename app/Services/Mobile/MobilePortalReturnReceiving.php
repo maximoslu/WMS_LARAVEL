@@ -7,14 +7,23 @@ use App\Models\ReturnLine;
 use App\Models\User;
 use App\Services\Returns\ReturnWorkflow;
 use App\Support\Mobile\MobileProblem;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 final class MobilePortalReturnReceiving
 {
     public const OPERATION = 'returns.receive';
 
     public const INSPECT = 'returns.inspect';
+
+    public const INSPECT_EVIDENCE = 'returns.inspect.evidence';
+
+    public const EVIDENCE_CLASSIFICATIONS = ['damaged', 'reprocess', 'discard', 'unidentified'];
 
     public function __construct(
         private readonly MobilePortalReturnIntake $intake,
@@ -51,26 +60,59 @@ final class MobilePortalReturnReceiving
     /** The caller locks the actor and session until the canonical line receipt commits. */
     public function receive(User $actor, string $case, int $lineId, string $key, string $precondition, int $units, string $reason): array
     {
-        return $this->apply($actor, $case, $lineId, $key, $precondition, $reason, ['received' => $units], inspection: false);
+        return $this->apply($actor, $case, $lineId, $key, $precondition, $reason, ['received' => $units], self::OPERATION);
     }
 
     /** The caller locks the actor and session until the canonical conforming inspection commits. */
     public function inspect(User $actor, string $case, int $lineId, string $key, string $precondition, string $reason, array $observations): array
     {
-        return $this->apply($actor, $case, $lineId, $key, $precondition, $reason, ['classification' => 'conforming'] + $observations, inspection: true);
+        return $this->apply($actor, $case, $lineId, $key, $precondition, $reason, ['classification' => 'conforming'] + $observations, self::INSPECT);
     }
 
-    private function apply(User $actor, string $case, int $lineId, string $key, string $precondition, string $reason, array $input, bool $inspection): array
-    {
-        $operation = $inspection ? self::INSPECT : self::OPERATION;
+    /** The caller owns the session transaction and tracks the private file written by each attempt. */
+    public function inspectWithEvidence(
+        User $actor,
+        string $case,
+        int $lineId,
+        string $key,
+        string $precondition,
+        string $reason,
+        array $observations,
+        UploadedFile $evidence,
+        string $evidenceHash,
+        Closure $evidenceStored,
+    ): array {
+        return $this->apply(
+            $actor, $case, $lineId, $key, $precondition, $reason, $observations, self::INSPECT_EVIDENCE,
+            $evidence, $evidenceHash, $evidenceStored,
+        );
+    }
+
+    private function apply(
+        User $actor,
+        string $case,
+        int $lineId,
+        string $key,
+        string $precondition,
+        string $reason,
+        array $input,
+        string $operation,
+        ?UploadedFile $evidence = null,
+        ?string $evidenceHash = null,
+        ?Closure $evidenceStored = null,
+    ): array {
+        $inspection = $operation !== self::OPERATION;
         $action = $inspection ? 'inspect' : 'receive';
         $record = $this->intake->lockedCase($actor, $case, arrival: true);
         $line = $record->lines()->lockForUpdate()->findOrFail($lineId);
         $receipts = DB::table('mobile_operation_receipts')->where('operation_key', $key);
         ksort($input);
-        $fingerprint = hash('sha256', json_encode($inspection
-            ? [$operation, $case, $lineId, $precondition, $input, $reason]
-            : [$operation, $case, $lineId, $precondition, $input['received'], $reason], JSON_THROW_ON_ERROR));
+        $intent = match ($operation) {
+            self::OPERATION => [$input['received'], $reason],
+            self::INSPECT => [$input, $reason],
+            self::INSPECT_EVIDENCE => [$input, $reason, $evidenceHash],
+        };
+        $fingerprint = hash('sha256', json_encode([$operation, $case, $lineId, $precondition, ...$intent], JSON_THROW_ON_ERROR));
         try {
             DB::table('mobile_operation_receipts')->insert([
                 'operation_key' => $key, 'actor_id' => $actor->id, 'client_id' => $record->client_id,
@@ -86,7 +128,7 @@ final class MobilePortalReturnReceiving
                 throw new MobileProblem(409, 'idempotency_conflict');
             }
 
-            return $this->receipt($record, $line, $receipt, $inspection);
+            return $this->receipt($record, $line, $receipt, $operation);
         }
 
         abort_unless($record->state === 'inspection' && $record->arrived_at !== null && $record->authorized_at !== null
@@ -96,23 +138,57 @@ final class MobilePortalReturnReceiving
         abort_if($record->events()->where('operation_key', $key)->sharedLock()->first(['id']) !== null, 409);
         $this->workflow->execute($actor, $record, $action, [
             'operation_key' => $key, 'line_id' => $lineId, 'reason' => $reason,
-        ] + $input);
+        ] + $input, $evidence, $evidenceStored);
         $event = $record->events()->where('operation_key', $key)->where('action', $action)
             ->where('return_line_id', $lineId)->where('user_id', $actor->id)->sharedLock()->firstOrFail();
         $receipts->update(['completed_at' => $event->created_at]);
 
-        return $this->receipt($record, $line, $receipts->sharedLock()->firstOrFail(), $inspection);
+        return $this->receipt($record, $line, $receipts->sharedLock()->firstOrFail(), $operation);
     }
 
-    public function operation(User $actor, string $case, int $lineId, string $key, bool $inspection = false): array
+    public function operation(User $actor, string $case, int $lineId, string $key, string $operation = self::OPERATION): array
     {
         $record = $this->intake->lockedCase($actor, $case, arrival: true);
         $line = $record->lines()->sharedLock()->findOrFail($lineId);
-        $receipt = DB::table('mobile_operation_receipts')->where('operation_key', $key)->where('operation', $inspection ? self::INSPECT : self::OPERATION)
+        $receipt = DB::table('mobile_operation_receipts')->where('operation_key', $key)->where('operation', $operation)
             ->where('subject_id', $lineId)->where('client_id', $record->client_id)->where('warehouse_id', $record->warehouse_id)
             ->where('actor_id', $actor->id)->sharedLock()->firstOrFail();
 
-        return $this->receipt($record, $line, $receipt, $inspection);
+        return $this->receipt($record, $line, $receipt, $operation);
+    }
+
+    /** @param list<string> $paths Private paths written by this request and not confirmed by its successful attempt. */
+    public function discardUncommittedEvidence(int $lineId, array $paths, bool $ownsTransaction): void
+    {
+        if ($paths === []) {
+            return;
+        }
+
+        try {
+            $connection = DB::connection();
+            $pdo = $connection->getPdo();
+            // The final failed commit can leave PDO open after Laravel decrements its transaction level.
+            if ($ownsTransaction && $connection->transactionLevel() === 0 && $pdo->inTransaction()) {
+                $pdo->rollBack();
+                app('db.transactions')->rollback($connection->getName(), 0);
+            }
+        } catch (Throwable) {
+            Log::warning('No se pudo determinar el estado de la transacción de evidencia de devolución.');
+
+            return;
+        }
+
+        foreach ($paths as $path) {
+            try {
+                $disk = Storage::disk('local');
+                if ($disk->exists($path) && ! ReturnLine::query()->useWritePdo()->whereKey($lineId)->where('evidence_path', $path)->exists()
+                    && ! $disk->delete($path)) {
+                    Log::warning('No se pudo retirar una evidencia de devolución sin confirmar.');
+                }
+            } catch (Throwable) {
+                Log::warning('No se pudo conciliar una evidencia de devolución tras cerrar la transacción.');
+            }
+        }
     }
 
     private function precondition(ReturnCase $case, ReturnLine $line): string
@@ -125,15 +201,21 @@ final class MobilePortalReturnReceiving
         ], JSON_THROW_ON_ERROR));
     }
 
-    private function receipt(ReturnCase $case, ReturnLine $line, object $receipt, bool $inspection): array
+    private function receipt(ReturnCase $case, ReturnLine $line, object $receipt, string $operation): array
     {
         abort_if($receipt->completed_at === null, 404);
+        $inspection = $operation !== self::OPERATION;
         $event = $case->events()->where('operation_key', $receipt->operation_key)->where('action', $inspection ? 'inspect' : 'receive')
             ->where('return_line_id', $line->id)->where('user_id', $receipt->actor_id)->sharedLock()->firstOrFail();
         $after = $event->details['after'] ?? [];
-        $valid = $inspection
-            ? ($after['state'] ?? null) === 'inspected' && ($after['classification'] ?? null) === 'conforming'
-            : in_array($after['state'] ?? null, ['pending', 'missing'], true);
+        $state = $after['state'] ?? null;
+        $classification = $after['classification'] ?? null;
+        $valid = match ($operation) {
+            self::OPERATION => in_array($state, ['pending', 'missing'], true),
+            self::INSPECT => $state === 'inspected' && $classification === 'conforming',
+            self::INSPECT_EVIDENCE => $state === 'inspected' && in_array($classification, self::EVIDENCE_CLASSIFICATIONS, true)
+                && ($event->details['evidence_recorded'] ?? null) === true,
+        };
         abort_unless($valid && isset($after['received_units']), 404);
 
         return [
@@ -141,6 +223,7 @@ final class MobilePortalReturnReceiving
             'clientId' => (string) $receipt->client_id, 'warehouseId' => (string) $receipt->warehouse_id,
             'expectedUnits' => (int) $after['expected_units'], 'receivedUnits' => (int) $after['received_units'], 'state' => $after['state'],
             'recordedAt' => $event->created_at->utc()->toIso8601ZuluString(), 'correlationId' => $receipt->correlation_id,
-        ] + ($inspection ? ['classification' => $after['classification']] : []);
+        ] + ($inspection ? ['classification' => $classification] : [])
+            + ($operation === self::INSPECT_EVIDENCE ? ['evidenceRecorded' => true] : []);
     }
 }
