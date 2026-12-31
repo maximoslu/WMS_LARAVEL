@@ -1,5 +1,29 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Descarga privada de evidencia de devolución en Mobile
+
+Servidor_MONGE · MOB-07 · Almacén y Administración · Rama `codex/mobile-fase3/return-evidence-read`. Producto `b2982b5b`, base .45 `2ed7a766` y .43 ratificada `21fb62d1`.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar las bases compartidas. El ensayo HTTPS pertenece a una ventana coordinada.
+
+DEC-002. Comprobar el alcance de la identidad, los bytes vigentes y el pin antes de integrar el consumidor.
+
+OpenAPI 1.8.0-lab.58, 183 operaciones, `f18be1d7`, SHA-256 `e912e59795e876f58fbf981ceb9be2e97047e62474d031535fc20f2b1a32dae0`. El opt-in `WMS_MOBILE_LAB_RETURN_EVIDENCE_READ` anuncia `returns.evidence.read` a los roles internos que autoriza `ReturnAccess` en sus parejas vigentes. La descarga devuelve el adjunto actual con nombre genérico. Se comprueban archivo privado, MIME real, tamaño máximo de 10 MiB y coincidencia de los bytes con la evidencia registrada. La respuesta PHP impide la caché y fija `nosniff`. El proxy de laboratorio configura `no-store` en la respuesta HTTPS.
+
+SQLite aditivo en memoria. Foco 1 prueba y 86 aserciones. Regresión de descarga, inspección, devoluciones Web y perímetro 18 pruebas y 406 aserciones. Foco de descarga, retención y perímetro sobre la integración `4ad2685c` con 13 pruebas y 343 aserciones. Se acreditan acceso de Almacén y Administración, denegación del Portal y fuera de pareja, sustitución de evidencia, archivo alterado o ausente, MIME incorrecto, límite de tamaño y retirada de sesión o ámbito. Las consultas conservan stock, eventos, acuses y cola. La siguiente acción es integrar el enlace desde el acuse de inspección o una fila de la cola de retención con evidencia registrada y cotejar contenido en una ventana HTTPS con datos sintéticos.
+
+## Retención de una línea de devolución en cuarentena acreditada
+
+31/12/2026, 05:16 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-hold`. Producto `207e417a`, integración `55fef34f` con las bases ratificadas .42 `b5a97842` y .41 `a76572ff`.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar las bases compartidas. La cohorte sintética se ejecuta en una ventana separada.
+
+DEC-002. Fijar primero el contrato y conciliar la entrada, la retención, el acuse y las existencias. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.55, 177 operaciones, `ab199f13`, SHA-256 `fe5820f92abe382280965737463585cf88a181fa0832507c21a50a8280f31b43`. El opt-in `WMS_MOBILE_LAB_RETURN_HOLD` anuncia `returns.hold` a Administración en sus parejas vigentes. La cola selecciona líneas inspeccionadas y trazadas con evidencia disponible. El comando canónico revalida el destino activo acreditado de cuarentena y vincula la evidencia de inspección existente. El acuse conserva la entrada, el movimiento bloqueado y la retención originales mientras la identidad mantiene la pareja.
+
+Se acreditó una entrada única de 2 de 3 unidades, un movimiento de +2 bloqueadas y cero incremento disponible. La prueba también cubre destino ajeno o sin acreditación, evidencia ausente o alterada, reintento con UUID, cambio de sesión, cierre posterior y reversión de entrada, cuarentena, stock, auditoría y acuse al fallar el evento. Foco SQLite aditivo con 2 pruebas y 93 aserciones. Tras integrar la base ratificada, la regresión de devoluciones Web/Mobile, Agenda y perímetro LAB pasó 78 pruebas y 2.514 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte sintética y conciliar evidencia, cuarentena y movimiento bajo MySQL y Firefox.
+
 ## Inspección no conforme de una devolución con evidencia privada
 
 31/12/2026, 04:48 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection-evidence`. Base .38 literal `223b1f0b`, producto `17f33842` y foco final `1c9b00a4`.
@@ -552,3 +576,33 @@ Primera acción del siguiente relevo. Ejecutar `-AgendaBlind -ReturnInspectionEv
 MOB-07. El opt-in `-AgendaBlind -BookingCancellation` prepara una solicitud de cita sin nave, solicitada por su titular, y otra de un cliente distinto. El único POST lo realiza el titular. Un segundo titular del mismo cliente consulta la cita y obtiene 404 al pedir el acuse de otra persona; una delegada del mismo cliente obtiene 403. La ventana exige un evento WMS, un acuse con nave nula, una entrega interna al solicitante y cero cambios de inventario o calendario. Al archivar se preserva quién canceló la cita principal.
 
 El lanzador aplica la migración aditiva de acuses de cancelación solo al elegir ese opt-in. Mantiene una cola SQL propia y concilia exactamente un trabajo de estado antes de entregar el aviso. El manifiesto usa `MAXIMO_LAB_BOOKING_CANCELLATION_*`, incluye `DELEGATE_LOGIN` y `PEER_OWNER_LOGIN` y transmite `WAREHOUSE_ID` vacío como nave no asignada.
+
+### Cohorte de rechazo administrativo de línea dañada
+
+MOB-07. El opt-in `-AgendaBlind -ReturnRejection` reutiliza las expediciones de Portal. WMS deja dos unidades recibidas de tres e inspeccionadas como dañadas con un PDF sintético privado. La línea ajena conserva esa inspección. Un tercer expediente de la pareja propia queda en cuarentena mediante una entrada de preparación canónica y permite comprobar la exclusión de la cola de rechazo. El ensayo compara huellas de las entradas, movimientos, partidas, retención, evidencias, expediciones y avisos antes y después de la única decisión administrativa.
+
+La prueba exige un evento `decide/reject`, un acuse `returns.reject` de la misma línea y una lectura recuperada en otra sesión. El titular ve la línea Rechazada y el Portal no devuelve metadatos de evidencia. El prefijo `MAXIMO_LAB_RETURN_REJECTION_` incluye `HELD_RETURN_ID` y `HELD_LINE_ID`. El archivado retira los ámbitos y las cuentas de prueba y conserva los PDF y la retención del control.
+
+### Cohorte de retención con evidencia en cuarentena
+
+MOB-07. El opt-in `-AgendaBlind -ReturnHold` prepara dos devoluciones sintéticas con dos de tres unidades inspeccionadas como dañadas y PDF privado vigente. Administración registra una retención en un destino activo acreditado como cuarentena. Una ubicación disponible de la misma nave y otro expediente de una pareja ajena sirven como controles. El callback recibe `MAXIMO_LAB_RETURN_HOLD_*`, incluidas `DESTINATION_ID`, `DESTINATION_CODE` y `NON_QUARANTINE_DESTINATION_CODE`.
+
+Se concilian un evento `decide/hold`, un acuse, una entrada confirmada, un movimiento de +2 y una partida bloqueada con cero unidades elegibles. La cuarentena referencia la misma ruta y los mismos bytes privados de la inspección. Se conserva el otro expediente y se exige un único trabajo interno de evaluación de stock, que queda en la cola SQL propia de la cohorte. La preparación usa caché local al proceso para que sus trabajos simulados no reserven la clave única del trabajo que origina la retención.
+
+### Cohorte de denegación de solicitud de devolución
+
+MOB-07. El opt-in `-AgendaBlind -ReturnDecline` prepara dos solicitudes del Portal de tres unidades y una línea, a partir de expediciones sintéticas. Administración deniega únicamente la solicitud propia antes de autorizar o registrar llegada. El auditor enlaza un evento interno `decline` con un acuse `returns.decline` y verifica el cierre del expediente, la línea sin unidades recibidas, la solicitud ajena intacta y las mismas expediciones e inventario.
+
+El callback recibe `MAXIMO_LAB_RETURN_DECLINE_*`, incluidos `UNITS` y `LINE_COUNT`, y comprueba «Denegada» desde el titular. Conserva el motivo en WMS, comprueba los controles de ámbito y rol y recupera el acuse en una nueva sesión.
+
+### Cohorte de alta de solicitud de Agenda por el titular
+
+MOB-07. El opt-in `-AgendaBlind -BookingSubmission` crea dos clientes sintéticos sin citas, un titular con un cotitular y una delegada del mismo cliente, y un titular de otra empresa. El único POST crea una solicitud de entrada con fecha, transportista y nota sintéticos. La Agenda la muestra Solicitada y conserva vacíos nave, franja, muelle y palés. El acuse pertenece al actor y se recupera desde una nueva sesión.
+
+La auditoría reconcilia una reserva, un acuse y su evento, y un `ProcessBookingSubmittedNotificationsJob` sin reservar con el mismo ID de reserva en la cola SQL exclusiva de la cohorte. El trabajo queda pendiente porque el ensayo no acredita el conjunto completo de destinatarios internos. La huella comprueba ausencia de emisiones, Calendar y cambios de inventario. El archivado revoca las sesiones y desactiva los clientes y cuentas de prueba.
+
+### Cohorte de lectura de evidencia privada
+
+MOB-07. El opt-in `-AgendaBlind -ReturnEvidenceRead` prepara dos expedientes de parejas distintas con una línea dañada de dos unidades recibidas sobre tres previstas. WMS registra un PDF privado sintético de 606 bytes en cada inspección. Administración y Almacén pueden recuperar los bytes de su pareja y reciben 404 en el otro ámbito. El titular conserva su consulta de devolución y recibe 403 en la descarga privada.
+
+El consumidor abre la ficha desde la cola de revisión de retenciones. Ninguna nave de la cohorte tiene un destino de cuarentena acreditado. El callback coteja los bytes y `no-store`, y el auditor compara las huellas de expedientes, líneas, eventos, archivos e inventario. No aparecen nuevas entradas, movimientos ni acuses de operación. El archivado conserva ambos PDF privados.

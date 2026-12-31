@@ -147,7 +147,6 @@ final class MobileLabBoundaryTest extends TestCase
         ])->assertNotFound()->assertJsonPath('code', 'not_found');
     }
 
-
     public function test_only_fixed_native_origins_get_cors_headers(): void
     {
         $this->enableMobileLab();
@@ -165,5 +164,24 @@ final class MobileLabBoundaryTest extends TestCase
 
         $this->getJson('https://localhost:18191/api/mobile/v1/me', ['Origin' => 'https://localhost', 'X-Mobile-Revision' => '1'])
             ->assertUnauthorized()->assertHeader('Access-Control-Allow-Origin', 'https://localhost');
+    }
+
+    public function test_only_private_evidence_exposes_nosniff_to_the_fixed_native_origins(): void
+    {
+        $this->enableMobileLab();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on']);
+        $evidence = 'https://localhost:18191/api/mobile/v1/returns/11111111-2222-4333-8444-555555555555/lines/1/evidence-content';
+        foreach (['https://localhost', 'capacitor://localhost'] as $origin) {
+            $this->getJson($evidence, ['Origin' => $origin, 'X-Mobile-Revision' => '1'])
+                ->assertUnauthorized()
+                ->assertHeader('Access-Control-Allow-Origin', $origin)
+                ->assertHeader('X-Content-Type-Options', 'nosniff')
+                ->assertHeader('Access-Control-Expose-Headers', 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control, X-Content-Type-Options');
+        }
+        $this->getJson($evidence, ['Origin' => 'https://other.invalid', 'X-Mobile-Revision' => '1'])
+            ->assertForbidden()->assertHeaderMissing('Access-Control-Expose-Headers');
+        $this->getJson('https://localhost:18191/api/mobile/v1/me', ['Origin' => 'https://localhost', 'X-Mobile-Revision' => '1'])
+            ->assertUnauthorized()
+            ->assertHeader('Access-Control-Expose-Headers', 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control');
     }
 }

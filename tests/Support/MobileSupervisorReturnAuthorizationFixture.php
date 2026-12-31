@@ -18,6 +18,8 @@ final class MobileSupervisorReturnAuthorizationFixture
 {
     private const REASON = 'Autorizacion de devolucion de tres unidades';
 
+    private const DECLINE_REASON = 'Denegacion sintetica antes de recibir las tres unidades solicitadas';
+
     private const ARRIVAL_REASON = 'Llegada sintetica de devolucion de tres unidades';
 
     private const RECEIVING_REASON = 'Recibidas dos de tres unidades en la devolucion sintetica';
@@ -46,6 +48,7 @@ final class MobileSupervisorReturnAuthorizationFixture
     {
         [$this->reason, $this->metricPrefix] = match ($action) {
             'authorize' => [self::REASON, 'supervisorReturnAuthorization'],
+            'decline' => [self::DECLINE_REASON, 'returnDecline'],
             'arrive' => [self::ARRIVAL_REASON, 'returnArrival'],
             'receive' => [self::RECEIVING_REASON, 'returnReceiving'],
             'inspect' => [self::INSPECTION_REASON, 'returnInspection'],
@@ -64,7 +67,7 @@ final class MobileSupervisorReturnAuthorizationFixture
             $actors = $this->portal->seed();
             $cases = $this->portal->intakeCases();
             $destinations = [];
-            if ($this->action !== 'authorize') {
+            if (! in_array($this->action, ['authorize', 'decline'], true)) {
                 $admin = User::query()->where('email', 'administracion@mobile-lab.test')->sole();
                 foreach ($cases as $side => $case) {
                     app(ReturnWorkflow::class)->execute($admin, $case, 'authorize', [
@@ -111,7 +114,7 @@ final class MobileSupervisorReturnAuthorizationFixture
                 'otherReturnId' => $control->public_id, 'otherReference' => $control->external_reference,
                 'otherClientId' => (string) $control->client_id, 'otherWarehouseId' => (string) $control->warehouse_id,
                 'ownerLogin' => $actors['ownerLogin'], 'otherOwnerLogin' => $actors['otherLogin'],
-                'units' => $line->expected_units, 'reason' => $this->reason, 'requiresClientDecision' => true,
+                'units' => $line->expected_units, 'reason' => $this->reason, 'requiresClientDecision' => $this->action !== 'decline',
                 'baseline' => $baseline,
             ] + (in_array($this->action, ['receive', 'inspect', 'inspect_evidence', 'decide'], true) ? [
                 'lineId' => (string) $line->id, 'otherLineId' => (string) $control->lines()->sole()->id, 'receivedUnits' => self::RECEIVED_UNITS,
@@ -121,7 +124,7 @@ final class MobileSupervisorReturnAuthorizationFixture
                 'lot' => $line->movement->lot, 'unitsPerPallet' => self::UNITS_PER_PALLET, 'palletCount' => 0, 'peakQuantities' => (string) self::RECEIVED_UNITS,
             ] : []) + ($this->action === 'inspect_evidence' ? [
                 'classification' => 'damaged',
-            ] : []) + $destinations;
+            ] : []) + ($this->action === 'decline' ? ['lineCount' => $primary->lines()->count()] : []) + $destinations;
         }, 3);
     }
 
@@ -138,7 +141,7 @@ final class MobileSupervisorReturnAuthorizationFixture
         $inspection = $this->action === 'inspect' || $evidence;
         $reintegration = $this->reintegration !== null;
         $actor = match ($this->action) {
-            'authorize', 'decide' => $admin,
+            'authorize', 'decline', 'decide' => $admin,
             'client_decision' => User::query()->findOrFail($primary->created_by),
             default => $this->warehouseActor('own'),
         };
@@ -160,11 +163,13 @@ final class MobileSupervisorReturnAuthorizationFixture
             $changed = $side === 'own' && $consumerStarted;
             $portalState = match ($this->action) {
                 'authorize' => $changed ? 'authorized' : 'requested',
+                'decline' => $changed ? 'declined' : 'requested',
                 'arrive' => $changed ? 'inspection' : 'authorized',
                 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide' => 'inspection',
             };
             $arrived = $portalState === 'inspection';
-            $authorized = $portalState !== 'requested';
+            $authorized = in_array($portalState, ['authorized', 'inspection'], true);
+            $declined = $portalState === 'declined';
             $received = $decision || $inspection || $reintegration || ($this->action === 'receive' && $changed) ? self::RECEIVED_UNITS : null;
             $inspected = $decision || $reintegration || ($inspection && $changed);
             $accepted = $reintegration && $changed;
@@ -184,7 +189,7 @@ final class MobileSupervisorReturnAuthorizationFixture
                 $side.'.origen_y_unidades' => $line->expected_units === 3 && $movement->movement_type === InventoryMovement::DISPATCH
                     && (int) $movement->client_id === (int) $case->client_id && (int) $movement->from_warehouse_id === (int) $case->warehouse_id
                     && (int) $movement->source_id === (int) $case->goods_dispatch_id && $movement->source_type === $case->dispatch->getMorphClass(),
-                $side.'.linea' => ($case->arrived_at !== null) === $arrived && $case->closed_at === null
+                $side.'.linea' => ($case->arrived_at !== null) === $arrived && ($case->closed_at !== null) === $declined
                     && $line->received_units === $received && $line->goods_receipt_id === ($accepted ? $footprint['receipt'] : null)
                     && $line->state === $lineState
                     && $line->classification === ($inspected ? ($evidence ? 'damaged' : 'conforming') : null),
@@ -196,7 +201,11 @@ final class MobileSupervisorReturnAuthorizationFixture
                     && $detail['lines'][0]['state'] === $lineState
                     && array_column($detail['communications'], 'kind') === $visibleEvents,
             ];
-            if ($this->action !== 'authorize') {
+            if ($this->action === 'decline') {
+                $checks[$side.'.sin_llegada_ni_autorizacion'] = ! $case->events()->whereIn('action', ['authorize', 'arrive', 'receive'])->exists()
+                    && ($detail['closed_at'] !== null) === $declined;
+            }
+            if (! in_array($this->action, ['authorize', 'decline'], true)) {
                 $checks[$side.'.autorizacion_wms'] = $case->events()->where('action', 'authorize')->where('visibility', 'internal')
                     ->where('user_id', $admin->id)->where('message', self::REASON)->count() === 1;
             }
@@ -300,7 +309,7 @@ final class MobileSupervisorReturnAuthorizationFixture
             $this->metricPrefix.'Units' => 3, $this->metricPrefix.'Events' => $events->count(),
             $this->metricPrefix.'Receipts' => $operations->count(), $this->metricPrefix.'NewStockMovements' => (int) isset($footprint['movement']),
             $this->metricPrefix.'GoodsReceipts' => (int) isset($footprint['receipt']), $this->metricPrefix.'RequiresClientDecision' => $primary->requires_client_decision,
-        ] + ($primaryLine === null ? [] : [$this->metricPrefix.'ReceivedUnits' => $primaryLine->received_units])
+        ] + ($this->action === 'decline' ? ['returnDeclineClosed' => $primary->closed_at !== null] : []) + ($primaryLine === null ? [] : [$this->metricPrefix.'ReceivedUnits' => $primaryLine->received_units])
             + ($inspection ? [$this->metricPrefix.'LineState' => $primaryLine->state, $this->metricPrefix.'Classification' => $primaryLine->classification] : [])
             + ($evidence ? ['returnInspectionEvidenceStored' => $consumerStarted] : [])
             + ($reintegration ? ['returnReintegrationLineState' => $primaryLine->state, 'returnReintegrationUnitsDelta' => isset($footprint['movement']) ? self::RECEIVED_UNITS : 0] : [])

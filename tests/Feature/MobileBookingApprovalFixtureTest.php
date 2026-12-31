@@ -23,6 +23,7 @@ use RuntimeException;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileBookingApprovalAuditException;
 use Tests\Support\MobileBookingApprovalFixture;
+use Tests\Support\MobileBookingSubmissionFixture;
 use Tests\TestCase;
 
 final class MobileBookingApprovalFixtureTest extends TestCase
@@ -196,6 +197,68 @@ final class MobileBookingApprovalFixtureTest extends TestCase
             'bookingCancellationAccountsRetired' => 4, 'bookingCancellationClientsArchived' => 2,
         ], $fixture->close());
         $this->assertDatabaseHas('bookings', ['id' => $manifest['bookingId'], 'cancelled_by' => $owner->id]);
+        $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
+        $this->assertSame(2, $agenda->close()['scopesRetired']);
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_submits_one_request_as_the_owner_and_leaves_one_canonical_job_pending(): void
+    {
+        $this->prepareAgenda();
+        $cohort = 'RL31DEC57B1';
+        $fixture = new MobileBookingSubmissionFixture($cohort);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.portal_booking_submission' => true, 'google-calendar.enabled' => false,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        $agenda = new MobileAgendaBlindFixture($cohort);
+        $manifest = $fixture->seedWithAgenda($agenda)['bookingSubmission'];
+        $baseline = $manifest['baseline'];
+        $date = $manifest['scheduledDate'];
+        $this->assertSame(0, $fixture->audit($baseline, $date, false)['bookingSubmissionJobsPending']);
+        $owner = User::query()->where('email', $manifest['ownerLogin'])->sole();
+        $original = $this->headers($owner);
+        $other = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $delegate = $this->headers(User::query()->where('email', $manifest['delegateLogin'])->sole());
+        $peer = $this->headers(User::query()->where('email', $manifest['peerOwnerLogin'])->sole());
+        $path = '/api/mobile/v1/portal/bookings';
+        $agendaPath = '/api/mobile/v1/bookings';
+        $this->getJson('/api/mobile/v1/me', $original)->assertOk()->assertJsonFragment(['key' => 'portal.bookings.submit']);
+        $this->getJson($agendaPath, $original)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($agendaPath, $other)->assertOk()->assertJsonCount(0, 'items');
+        $key = (string) Str::uuid();
+        $operation = $path.'/operations/'.$key;
+        $body = ['type' => $manifest['type'], 'scheduledDate' => $date, 'carrierName' => $manifest['carrierName'], 'notes' => $manifest['notes']];
+        $this->getJson($operation, $original)->assertNotFound();
+        $this->postJson($path, $body, $delegate + ['Idempotency-Key' => $key])->assertForbidden();
+        $this->assertDatabaseCount('jobs', 0);
+        $receipt = $this->postJson($path, $body, $original + ['Idempotency-Key' => $key])->assertCreated()
+            ->assertJsonPath('clientId', $manifest['clientId'])->assertJsonPath('type', Booking::TYPE_ENTRY)
+            ->assertJsonPath('state', Booking::STATUS_REQUESTED)->assertJsonPath('scheduledDate', $date)->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $original)->assertNoContent();
+        $recovered = $this->headers($owner);
+        $this->getJson($operation, $recovered)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('correlationId', $key);
+        $this->getJson($operation, $peer)->assertNotFound();
+        $this->getJson($operation, $other)->assertNotFound();
+        $this->getJson($operation, $delegate)->assertForbidden();
+        $booking = $agendaPath.'/'.$receipt['bookingId'];
+        $this->getJson($booking, $recovered)->assertOk()->assertJsonPath('reference', $receipt['reference'])
+            ->assertJsonPath('scheduledDate', $date)->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED])
+            ->assertJsonPath('warehouseName', null)->assertJsonPath('timeFrom', null)->assertJsonPath('timeTo', null)
+            ->assertJsonPath('palletsExpected', null)->assertJsonPath('loadingDock', null);
+        $this->getJson($booking, $peer)->assertOk();
+        $this->getJson($booking, $other)->assertNotFound();
+        $this->getJson($agendaPath, $other)->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame([
+            'bookingSubmissionState' => Booking::STATUS_REQUESTED, 'bookingSubmissionEvents' => 1, 'bookingSubmissionReceipts' => 1,
+            'bookingSubmissionJobsPending' => 1, 'bookingSubmissionDeliveries' => 0, 'bookingSubmissionCalendarSyncs' => 0,
+            'bookingSubmissionNewStockMovements' => 0,
+        ], $fixture->audit($baseline, $date, true));
+        $this->assertSame(4, $fixture->close()['bookingSubmissionAccountsRetired']);
+        $this->assertDatabaseHas('jobs', ['queue' => $fixture->queueName(), 'attempts' => 0, 'reserved_at' => null]);
+        $this->assertDatabaseHas('bookings', ['id' => $receipt['bookingId'], 'status' => Booking::STATUS_REQUESTED]);
         $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
         $this->assertSame(2, $agenda->close()['scopesRetired']);
         Mail::assertNothingOutgoing();

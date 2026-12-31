@@ -43,7 +43,11 @@ final class MobileAwareCors extends HandleCors
             $response->headers->set('Access-Control-Allow-Origin', $origin);
             $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
             $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Idempotency-Key, X-Mobile-Revision');
-            $response->headers->set('Access-Control-Expose-Headers', 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control');
+            $exposed = 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control';
+            if ($request->routeIs('mobile.returns.evidence.content')) {
+                $exposed .= ', X-Content-Type-Options';
+            }
+            $response->headers->set('Access-Control-Expose-Headers', $exposed);
             $response->setVary('Origin', false);
         }
 
