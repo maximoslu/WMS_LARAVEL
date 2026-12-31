@@ -126,6 +126,9 @@ final class MobileAccess
             foreach (['packing.parcel.create' => 'mobile.packing_parcel', 'packing.confirm' => 'mobile.packing_confirm'] as $name => $flag) {
                 if (config($flag) === true && ($pairs = $this->packingWriteScopes($user, $name === 'packing.confirm')) !== []) {
                     $capabilities[] = ['key' => $name, 'scopes' => $pairs] + $scope;
+                    if ($name === 'packing.parcel.create' && config('mobile.packing_parcel_mixed') === true) {
+                        $capabilities[] = ['key' => 'packing.parcel.mixed', 'scopes' => $pairs] + $scope;
+                    }
                 }
             }
         }

@@ -65,17 +65,19 @@ final class MobilePackingParcels
         $order = $this->order($job);
         $parcels = DB::table('packing_parcels')->where('operation_key', $key);
         $previous = (clone $parcels)->sharedLock()->first();
+        $contents = array_column($input['contents'], 'quantityUnits', 'lineId');
         if ($previous !== null) {
             $this->proof($actor, $job, $previous, $key);
         } else {
-            abort_unless($this->unitLines($order)->whereKey($input['lineId'])->sharedLock()->first(['id']) !== null, 422);
+            $lines = $this->unitLines($order)->whereKey(array_keys($contents))->orderBy('id')->sharedLock()->get(['id']);
+            abort_unless($lines->count() === count($contents), 422);
         }
 
         try {
             $code = $this->packing->add($actor, $jobId, [
                 'packaging' => $input['packaging'], 'weight_g' => $input['weightGrams'], 'length_mm' => $input['lengthMm'],
                 'width_mm' => $input['widthMm'], 'height_mm' => $input['heightMm'],
-            ], [(int) $input['lineId'] => $input['quantityUnits']], $key, evidence: null);
+            ], $contents, $key, evidence: null);
         } catch (HttpExceptionInterface $exception) {
             if ($previous !== null && $exception->getStatusCode() === 409) {
                 throw new MobileProblem(409, 'idempotency_conflict');
@@ -88,7 +90,9 @@ final class MobilePackingParcels
             $this->audit->record(
                 self::EVENT, 'packing', 'Bulto registrado en Mobile.',
                 auditable: $order, user: $actor, clientId: $job->client_id,
-                newValues: ['line_id' => (int) $input['lineId'], 'units' => $input['quantityUnits']],
+                newValues: count($contents) === 1
+                    ? ['line_id' => array_key_first($contents), 'units' => reset($contents)]
+                    : ['contents' => $contents],
                 metadata: ['packing_job_id' => $job->id, 'packing_parcel_id' => $parcel->id],
                 correlationId: $key, source: 'mobile',
             );
@@ -131,19 +135,21 @@ final class MobilePackingParcels
     private function receipt(object $parcel): array
     {
         $contents = $this->packing->decode($parcel->contents);
-        abort_unless(count($contents) === 1, 404);
-        $line = array_key_first($contents);
+        abort_if($contents === [], 404);
+        $lines = [];
+        foreach ($contents as $line => $quantity) {
+            $lines[] = ['lineId' => (string) $line, 'quantityUnits' => (int) $quantity];
+        }
 
         return [
             'operationKey' => $parcel->operation_key, 'jobId' => (string) $parcel->packing_job_id,
-            'parcelId' => (string) $parcel->id, 'labelCode' => $parcel->code,
-            'lineId' => (string) $line, 'quantityUnits' => (int) $contents[$line], 'packaging' => $parcel->packaging,
+            'parcelId' => (string) $parcel->id, 'labelCode' => $parcel->code, 'packaging' => $parcel->packaging,
             'weightGrams' => (int) $parcel->weight_g, 'lengthMm' => (int) $parcel->length_mm,
             'widthMm' => (int) $parcel->width_mm, 'heightMm' => (int) $parcel->height_mm,
             'state' => $parcel->voided_at === null ? 'registered' : 'voided',
             'recordedAt' => CarbonImmutable::parse($parcel->created_at, 'UTC')->toIso8601ZuluString(),
             'voidedAt' => $parcel->voided_at === null ? null : CarbonImmutable::parse($parcel->voided_at, 'UTC')->toIso8601ZuluString(),
             'correlationId' => $parcel->operation_key,
-        ];
+        ] + (count($lines) === 1 ? $lines[0] : ['contents' => $lines]);
     }
 }

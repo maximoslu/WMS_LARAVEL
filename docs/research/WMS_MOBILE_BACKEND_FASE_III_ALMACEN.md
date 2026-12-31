@@ -290,3 +290,9 @@ El UUID propio del recuento es la clave idempotente. El comprobante usa las asig
 La opción autónoma `-BlindCountStart` siembra una entrada canónica de 24 unidades en una zona sintética y añade tres ámbitos temporales para Administración y los dos operarios. El alta se hace solo desde Firefox. La auditoría exige un recuento y su evento WMS con los dos operadores acreditados, una línea en primera ronda, cero capturas y huella física intacta.
 
 El smoke posterior recupera la misma UUID con una sesión nueva de la titular. Consulta la primera ronda disponible y la segunda asignada en espera de la primera, sin teóricos. El cierre archiva el cliente, retira los tres ámbitos y conserva el recuento con su evidencia. Una segunda lectura HTTP comprueba la retirada de acceso antes de restaurar el corte estable.
+
+## Packing de un bulto con varias líneas
+
+31/12/2026, 01:39 Madrid · MOB-07 · Rama `codex/mobile-fase3/packing-mixed` sobre `dfcaa1bf`. El comando Mobile existente admite de dos a 25 líneas distintas por unidades con `packing.parcel.mixed` y `WMS_MOBILE_LAB_PACKING_PARCEL_MIXED=true`. La solicitud anterior, el comprobante de una línea y las rutas se conservan. PackingStation crea un bulto canónico con las cantidades por línea, usa el mismo UUID y bloquea saldo, orden y actor. El comprobante mixto conserva etiqueta, composición, medidas y estado del bulto. Su recuperación sigue ligada al creador con ámbito vigente si se retira la capacidad mixta.
+
+Regresión SQLite de API Mobile y del circuito Web de Packing, nueve pruebas y 216 aserciones. Se verificaron repetición de clave con líneas en orden distinto, recuperación desde otra sesión, cambios de intención, retiro de ámbito, líneas repetidas o de otro tipo, exceso de saldo y cero movimientos o expediciones. El navegador y MySQL quedan para la cohorte coordinada.

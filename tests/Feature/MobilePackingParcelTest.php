@@ -135,6 +135,81 @@ final class MobilePackingParcelTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_mixed_parcel_reuses_the_canonical_contents_and_recovers_for_the_same_operator(): void
+    {
+        [$client, $site, $actor, $other, $job, , $first, $second] = $this->fixture();
+        $path = self::API.'/'.$job;
+        $firstSession = $this->headers($actor);
+        $key = (string) Str::uuid();
+        $headers = $firstSession + ['Idempotency-Key' => $key];
+        $lines = [
+            ['lineId' => (string) $first->id, 'quantityUnits' => 3],
+            ['lineId' => (string) $second->id, 'quantityUnits' => 2],
+        ];
+        $input = ['contents' => $lines, 'packaging' => 'box', 'weightGrams' => 90,
+            'lengthMm' => 80, 'widthMm' => 70, 'heightMm' => 60];
+        $this->postJson($path.'/parcels', $input, $headers)->assertNotFound();
+        config(['mobile.packing_parcel_mixed' => true]);
+        $capabilities = $this->getJson('/api/mobile/v1/me', $firstSession)->assertOk()->json('capabilities');
+        $this->assertSame(
+            collect($capabilities)->firstWhere('key', 'packing.parcel.create')['scopes'],
+            collect($capabilities)->firstWhere('key', 'packing.parcel.mixed')['scopes'],
+        );
+        $receipt = $this->postJson($path.'/parcels', $input, $headers)->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('contents', $lines)->json();
+        $newSession = $this->headers($actor);
+        $this->postJson($path.'/parcels', array_replace($input, ['contents' => array_reverse($lines)]),
+            $newSession + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
+        $this->postJson($path.'/parcels', $this->input($first->id, 3), $headers)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($path.'/parcel-operations/'.$key, $this->headers($other))->assertNotFound();
+        $this->getJson($path.'/parcel-context', $newSession)->assertOk()
+            ->assertJsonPath('lines.0.id', (string) $first->id)->assertJsonPath('lines.0.remainingUnits', 5)
+            ->assertJsonCount(1, 'lines');
+
+        config(['mobile.packing_parcel_mixed' => false]);
+        $this->getJson($path.'/parcel-operations/'.$key, $newSession)->assertOk()->assertExactJson($receipt);
+        $this->actingAs($actor)->get(route('packing.label', [$job, $receipt['parcelId']]))->assertOk()
+            ->assertSee($receipt['labelCode']);
+        $this->assertDatabaseCount('packing_parcels', 1);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'packing.parcel_added')
+            ->where('correlation_id', $key)->count());
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('goods_dispatches', 0);
+
+        OperationalTaskScope::query()->where('client_id', $client->id)
+            ->where('warehouse_id', $site->id)->where('user_id', $actor->id)->update(['enabled' => false]);
+        $this->getJson($path.'/parcel-operations/'.$key, $newSession)->assertForbidden();
+    }
+
+    public function test_mixed_parcel_rejects_repeated_lines_invalid_units_and_insufficient_balance_atomically(): void
+    {
+        [, , $actor, , $job, , $first, $second, $pallet] = $this->fixture();
+        config(['mobile.packing_parcel_mixed' => true]);
+        $path = self::API.'/'.$job.'/parcels';
+        $headers = $this->headers($actor) + ['Idempotency-Key' => (string) Str::uuid()];
+        $input = ['packaging' => 'box', 'weightGrams' => 90, 'lengthMm' => 80, 'widthMm' => 70, 'heightMm' => 60];
+        $line = ['lineId' => (string) $first->id, 'quantityUnits' => 3];
+        $secondLine = ['lineId' => (string) $second->id, 'quantityUnits' => 1];
+
+        foreach ([
+            [$line],
+            [$line, array_replace($line, ['quantityUnits' => 1])],
+            [$line, array_replace($secondLine, ['quantityUnits' => '1'])],
+            [$line, array_replace($secondLine, ['quantityUnits' => 3])],
+            [$line, array_replace($secondLine, ['lineId' => (string) $pallet->id])],
+            [$line, array_replace($secondLine, ['lineId' => '99999'])],
+        ] as $invalid) {
+            $this->postJson($path, $input + ['contents' => $invalid], $headers)->assertUnprocessable();
+        }
+        $this->postJson($path, $input + ['contents' => [$line, $secondLine], 'lineId' => $line['lineId']], $headers)
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('packing_parcels', 0);
+
+        $this->postJson($path, $input + ['contents' => [$line, $secondLine]], $headers)->assertOk();
+        $this->assertDatabaseCount('packing_parcels', 1);
+    }
+
     private function fixture(): array
     {
         $client = Client::factory()->create(['active' => true]);

@@ -81,20 +81,43 @@ final class PackingParcelController
         abort_if(strlen($request->getContent()) > 4096, 413);
         abort_unless($request->isJson(), 422);
         $data = $request->json()->all();
-        foreach (['quantityUnits', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm'] as $field) {
+        foreach (['weightGrams', 'lengthMm', 'widthMm', 'heightMm'] as $field) {
             abort_unless(is_int($data[$field] ?? null), 422);
         }
 
-        return Validator::make(['body' => $data], [
-            'body' => ['required', 'array:lineId,quantityUnits,packaging,weightGrams,lengthMm,widthMm,heightMm'],
-            'body.lineId' => ['required', 'string', 'regex:/\A[1-9][0-9]{0,17}\z/'],
-            'body.quantityUnits' => ['required', 'integer', 'min:1', 'max:1000000'],
+        $mixed = array_key_exists('contents', $data);
+        $line = ['required', 'string', 'regex:/\A[1-9][0-9]{0,17}\z/'];
+        $quantity = ['required', 'integer:strict', 'min:1', 'max:1000000'];
+        $fields = $mixed ? 'contents' : 'lineId,quantityUnits';
+        if ($mixed) {
+            abort_unless(config('mobile.packing_parcel_mixed') === true, 404);
+            $rules = [
+                'body.contents' => ['required', 'array', 'list', 'min:2', 'max:25'],
+                'body.contents.*' => ['required', 'array:lineId,quantityUnits'],
+                'body.contents.*.lineId' => [...$line, 'distinct:strict'],
+                'body.contents.*.quantityUnits' => $quantity,
+            ];
+        } else {
+            $rules = ['body.lineId' => $line, 'body.quantityUnits' => $quantity];
+        }
+
+        $validated = Validator::make(['body' => $data], $rules + [
+            'body' => ['required', 'array:'.$fields.',packaging,weightGrams,lengthMm,widthMm,heightMm'],
             'body.packaging' => ['required', Rule::in(array_keys(PackingStation::PACKAGING))],
             'body.weightGrams' => ['required', 'integer', 'min:1', 'max:10000000'],
             'body.lengthMm' => ['required', 'integer', 'min:1', 'max:12000'],
             'body.widthMm' => ['required', 'integer', 'min:1', 'max:12000'],
             'body.heightMm' => ['required', 'integer', 'min:1', 'max:12000'],
         ])->validate()['body'];
+
+        if (! $mixed) {
+            $validated['contents'] = [[
+                'lineId' => $validated['lineId'],
+                'quantityUnits' => $validated['quantityUnits'],
+            ]];
+        }
+
+        return $validated;
     }
 
     private function key(?string $value, int $status): string
