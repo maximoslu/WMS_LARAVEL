@@ -23,13 +23,13 @@ final class PortalReturnReintegrationController
         private readonly MobilePortalReturnReintegration $reintegration,
     ) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, bool $rejection = false): JsonResponse
     {
-        $actor = $this->actor($request->user());
+        $actor = $this->actor($request->user(), $rejection);
         $input = $this->query($request, ['limit' => ['sometimes', 'integer', 'min:1', 'max:50']]);
 
         return response()->json($this->reintegration->page(
-            $actor, (int) $input['clientId'], (int) $input['warehouseId'], (int) ($input['page'] ?? 1), (int) ($input['limit'] ?? 25),
+            $actor, (int) $input['clientId'], (int) $input['warehouseId'], (int) ($input['page'] ?? 1), (int) ($input['limit'] ?? 25), $rejection,
         ));
     }
 
@@ -43,9 +43,9 @@ final class PortalReturnReintegrationController
         ));
     }
 
-    public function store(Request $request, string $case, int $line): JsonResponse
+    public function store(Request $request, string $case, int $line, bool $rejection = false): JsonResponse
     {
-        $this->actor($request->user());
+        $this->actor($request->user(), $rejection);
         abort_unless(strtolower($case) === $case, 404);
         $key = $request->header('Idempotency-Key');
         if ($key === null || preg_match(self::UUID_V4, $key) !== 1) {
@@ -58,24 +58,23 @@ final class PortalReturnReintegrationController
             $body['reason'] = trim($body['reason']);
         }
         $input = Validator::make(['body' => $body], [
-            'body' => ['required', 'array:precondition,locationId,reason'],
+            'body' => ['required', $rejection ? 'array:precondition,reason' : 'array:precondition,locationId,reason'],
             'body.precondition' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
-            'body.locationId' => self::ID,
             'body.reason' => ['required', 'string', 'max:1000', 'regex:/[^\p{Z}\s]/u'],
-        ])->validate()['body'];
+        ] + ($rejection ? [] : ['body.locationId' => self::ID]))->validate()['body'];
 
-        return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->reintegration->reintegrate(
-            $this->actor($actor), $case, $line, $key, $input['precondition'], (int) $input['locationId'], $input['reason'],
+        return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->reintegration->decide(
+            $this->actor($actor, $rejection), $case, $line, $key, $input['precondition'], $rejection ? null : (int) $input['locationId'], $input['reason'],
         )));
     }
 
-    public function operation(Request $request, string $case, int $line, string $key): JsonResponse
+    public function operation(Request $request, string $case, int $line, string $key, bool $rejection = false): JsonResponse
     {
-        $this->actor($request->user());
+        $this->actor($request->user(), $rejection);
         abort_unless(strtolower($case) === $case && preg_match(self::UUID_V4, $key) === 1, 404);
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->reintegration->operation(
-            $this->actor($actor), $case, $line, $key,
+            $this->actor($actor, $rejection), $case, $line, $key, $rejection,
         )));
     }
 
@@ -86,10 +85,11 @@ final class PortalReturnReintegrationController
         ] + $extra)->validate();
     }
 
-    private function actor(User $actor): User
+    private function actor(User $actor, bool $rejection = false): User
     {
-        abort_unless(config('mobile.variant') === 'grouped' && config('mobile.return_reintegration') === true, 404);
-        abort_unless($this->mobile->canReintegratePortalReturns($actor), 403);
+        $flag = $rejection ? 'mobile.return_rejection' : 'mobile.return_reintegration';
+        abort_unless(config('mobile.variant') === 'grouped' && config($flag) === true, 404);
+        abort_unless($rejection ? $this->mobile->canRejectPortalReturns($actor) : $this->mobile->canReintegratePortalReturns($actor), 403);
 
         return $actor;
     }

@@ -46,6 +46,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/returns/reintegration-locations', [PortalReturnReintegrationController::class, 'locations'])->name('returns.reintegration.locations');
         Route::get('/returns/{case}/lines/{line}/reintegration-operations/{key}', [PortalReturnReintegrationController::class, 'operation'])
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.reintegration.operation');
+        Route::get('/returns/rejection-queue', [PortalReturnReintegrationController::class, 'index'])
+            ->defaults('rejection', true)->name('returns.rejection.index');
+        Route::get('/returns/{case}/lines/{line}/rejection-operations/{key}', [PortalReturnReintegrationController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('rejection', true)->name('returns.rejection.operation');
 
         Route::get('/portal/returns/{case}/decision-context', [PortalReturnDecisionController::class, 'context'])
             ->whereUuid('case')->name('portal.returns.decision.context');
@@ -128,6 +132,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/returns/{case}/lines/{line}/reintegrate', [PortalReturnReintegrationController::class, 'store'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
         ->middleware(['throttle:30,1,mobile-return-reintegration', MobileBearer::class])->name('returns.reintegration.store');
+    Route::post('/returns/{case}/lines/{line}/reject', [PortalReturnReintegrationController::class, 'store'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')->defaults('rejection', true)
+        ->middleware(['throttle:30,1,mobile-return-rejection', MobileBearer::class])->name('returns.rejection.store');
     Route::post('/returns/{case}/close', [PortalReturnClosureController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-closure', MobileBearer::class])
         ->name('returns.closure.store');

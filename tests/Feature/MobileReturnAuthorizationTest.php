@@ -1075,6 +1075,79 @@ final class MobileReturnAuthorizationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_admin_rejects_an_inspected_line_with_one_recoverable_receipt_and_no_stock_effect(): void
+    {
+        config(['mobile.return_rejection' => true, 'mobile.return_reintegration' => true]);
+        Storage::fake('local');
+        $fixture = ReturnFixture::make();
+        $other = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $foreign = $this->requestReturn($other);
+        $line = ReturnFixture::inspectTwoReturnedUnits($fixture, $case, requiresClientDecision: true);
+        $foreignLine = ReturnFixture::inspectTwoReturnedUnits($other, $foreign);
+        $workflow = app(ReturnWorkflow::class);
+        $workflow->execute($fixture['operator'], $case, 'inspect', ReturnFixture::key() + [
+            'line_id' => $line->id, 'classification' => 'damaged', 'reason' => 'Embalaje sintético dañado',
+        ], UploadedFile::fake()->createWithContent('prueba.pdf', "%PDF-1.4\n%%EOF\n"));
+        $evidencePath = $line->refresh()->evidence_path;
+        $evidenceHash = $line->evidence_hash;
+        $movementsBefore = DB::table('inventory_movements')->count();
+        $stockBefore = DB::table('stock_pallets')->orderBy('id')->get()->toArray();
+        $session = $this->headers($fixture['admin']);
+        $foreignSession = $this->headers($other['admin']);
+        $workerSession = $this->headers($fixture['operator']);
+        $pair = http_build_query(['clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id]);
+        $queue = self::API.'/returns/rejection-queue?'.$pair;
+        $base = self::API.'/returns/'.$case->public_id.'/lines/'.$line->id;
+        $this->getJson(self::API.'/me', $session)->assertOk()->assertJsonFragment(['key' => 'returns.reject']);
+        $this->getJson($queue, $foreignSession)->assertNotFound();
+        $this->getJson($queue, $workerSession)->assertForbidden();
+        $row = $this->getJson($queue, $session)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.lineId', (string) $line->id)
+            ->assertJsonPath('items.0.classification', 'damaged')->assertJsonPath('items.0.expectedUnits', 3)
+            ->assertJsonPath('items.0.receivedUnits', 2)->assertJsonMissingPath('items.0.evidencePath')->json('items.0');
+        $this->getJson(self::API.'/returns/reintegration-queue?'.$pair, $session)->assertOk()->assertJsonCount(0, 'items');
+
+        $key = (string) Str::uuid();
+        $reason = 'Rechazo documentado tras inspección';
+        $body = ['precondition' => $row['precondition'], 'reason' => $reason];
+        $header = $session + ['Idempotency-Key' => $key];
+        $receiptPath = $base.'/rejection-operations/'.$key;
+        $this->postJson($base.'/reject', $body + ['locationId' => (string) $fixture['destination']->id], $header)->assertUnprocessable();
+        $this->postJson($base.'/reject', ['precondition' => str_repeat('0', 64)] + $body, $header)->assertConflict();
+        $this->postJson($base.'/reject', $body, $workerSession + ['Idempotency-Key' => $key])->assertForbidden();
+        $this->postJson($base.'/reject', $body, $foreignSession + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        $proof = $this->postJson($base.'/reject', $body, $header)->assertOk()
+            ->assertJsonPath('state', 'rejected')->assertJsonPath('receivedUnits', 2)->assertJsonPath('expectedUnits', 3)
+            ->assertJsonPath('classification', 'damaged')->assertJsonMissingPath('receiptId')->assertJsonMissingPath('reason')->json();
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
+
+        $resumed = $this->headers($fixture['admin']);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->getJson($base.'/reintegration-operations/'.$key, $resumed)->assertNotFound();
+        $this->postJson($base.'/reject', $body, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/reject', ['reason' => 'Otro motivo'] + $body, $resumed + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->actingAs($fixture['admin'])->post(route('returns.act', [$case, 'decide']), ReturnFixture::key() + [
+            'line_id' => $line->id, 'reason' => 'Segundo rechazo por Web', 'outcome' => 'reject',
+        ])->assertConflict();
+        $this->getJson(self::API.'/portal/returns/'.$case->public_id, $this->headers($fixture['customer']))
+            ->assertOk()->assertJsonPath('lines.0.stateLabel', 'Rechazada')->assertJsonMissing(['reason' => $reason]);
+        $this->assertSame('inspected', $foreignLine->refresh()->state);
+        $this->assertSame(1, $case->events()->where('action', 'decide')->where('message', $reason)->count());
+        $this->assertSame($evidencePath, $line->refresh()->evidence_path);
+        $this->assertSame($evidenceHash, $line->evidence_hash);
+        Storage::disk('local')->assertExists($evidencePath);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', $movementsBefore);
+        $this->assertEquals($stockBefore, DB::table('stock_pallets')->orderBy('id')->get()->toArray());
+    }
+
+
     private function requestReturn(array $fixture): ReturnCase
     {
         $path = self::API.'/shipments/expedicion-'.$fixture['dispatch']->id.'/return-requests';
