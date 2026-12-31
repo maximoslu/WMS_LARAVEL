@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.50
+  version: 1.8.0-lab.51
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -711,7 +711,7 @@ paths:
     get:
       operationId: listMobileReturnInspectionQueue
       x-mobile-capability: returns.inspect
-      description: Líneas recibidas y pendientes de inspección conforme de devoluciones del portal, acotadas a la pareja del operario.
+      description: Líneas recibidas y pendientes de inspección de devoluciones del portal, acotadas a la pareja del operario. Disponible con returns.inspect o returns.inspect.evidence.
       parameters:
         - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
         - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
@@ -763,6 +763,63 @@ paths:
       description: Recupera el comprobante original de la inspección para el mismo operario con pareja vigente.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnInspectionReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/inspect-with-evidence:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    post:
+      operationId: inspectMobileReturnLineWithEvidence
+      x-mobile-capability: returns.inspect.evidence
+      description: Registra la inspección no conforme de una línea con una evidencia privada. El WMS conserva el archivo e inspecciona el lote, las fechas, las series y la composición aportada.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [metadata, evidence]
+              properties:
+                metadata:
+                  type: string
+                  maxLength: 32768
+                  contentMediaType: application/json
+                  contentSchema: { $ref: '#/components/schemas/MobileReturnEvidenceInspectionMetadata' }
+                  description: Texto JSON de la inspección, con límite de 32768 bytes.
+                evidence:
+                  type: string
+                  format: binary
+                  description: Un archivo JPEG, PNG o PDF de hasta 10240 KiB. La recepción HTTP también aplica los límites del servidor.
+            encoding:
+              metadata: { contentType: text/plain }
+              evidence: { contentType: 'image/jpeg, image/png, application/pdf' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnEvidenceInspectionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/evidence-inspection-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReturnEvidenceInspectionReceipt
+      x-mobile-capability: returns.inspect.evidence
+      description: Recupera el comprobante original de la inspección no conforme para el mismo operario con pareja vigente. Acredita que se registró la evidencia.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnEvidenceInspectionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /returns/receiving-queue:
@@ -3379,6 +3436,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileReturnReintegrationReceipt' }
+    MobileReturnEvidenceInspectionReceipt:
+      description: Acuse de inspección no conforme con evidencia privada registrada en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnEvidenceInspectionReceipt' }
     MobileReturnInspectionReceipt:
       description: Acuse de inspección conforme registrada en una línea de devolución.
       headers:
@@ -5431,6 +5496,44 @@ components:
         expectedUnits: { type: integer, minimum: 0 }
         receivedUnits: { type: integer, minimum: 1, maximum: 2147483647 }
         precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileReturnEvidenceInspectionClassification:
+      type: string
+      enum: [damaged, reprocess, discard, unidentified]
+    MobileReturnEvidenceInspectionMetadata:
+      type: object
+      required: [precondition, reason, classification]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        classification: { $ref: '#/components/schemas/MobileReturnEvidenceInspectionClassification' }
+        lot: { type: [string, 'null'], maxLength: 120 }
+        expiryDate: { type: [string, 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        bestBeforeDate: { type: [string, 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        expiryUnknown: { type: [boolean, 'null'] }
+        bestBeforeUnknown: { type: [boolean, 'null'] }
+        serials: { type: [string, 'null'], maxLength: 20000 }
+        originalLabel: { type: [string, 'null'], maxLength: 191 }
+        unitsPerPallet: { type: [integer, 'null'], minimum: 0, maximum: 2147483647 }
+        palletCount: { type: [integer, 'null'], minimum: 0, maximum: 2147483647 }
+        peakQuantities: { type: [string, 'null'], maxLength: 240 }
+    MobileReturnEvidenceInspectionReceipt:
+      type: object
+      required: [operationKey, caseId, lineId, clientId, warehouseId, expectedUnits, receivedUnits, state, classification, evidenceRecorded, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        expectedUnits: { type: integer, minimum: 0 }
+        receivedUnits: { type: integer, minimum: 1, maximum: 2147483647 }
+        state: { type: string, const: inspected }
+        classification: { $ref: '#/components/schemas/MobileReturnEvidenceInspectionClassification' }
+        evidenceRecorded: { type: boolean, const: true }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReturnInspectionInput:
       type: object
       required: [precondition, reason]
