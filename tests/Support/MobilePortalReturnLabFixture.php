@@ -38,12 +38,13 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
             'close' => '-RET-C',
             'inspect_evidence' => '-RET-E',
+            'reject' => '-RET-X',
             'decide' => '-RET-R',
             'client_decision' => '-RET-DEC',
             'inspect' => '-RET-INSP',
@@ -138,9 +139,12 @@ final class MobilePortalReturnLabFixture
             [$dispatch, $movement] = $this->createExpedition($client, $staff);
             $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
                 'Devolución sintética de tres unidades', (string) Str::uuid(), $client->code.'-SOLICITUD');
-            if ($this->intake === 'close' && $side === 'own') {
+            if ($side === 'own' && in_array($this->intake, ['close', 'reject'], true)) {
+                [$message, $suffix] = $this->intake === 'close'
+                    ? ['Devolución sintética pendiente de resolver', '-PENDIENTE']
+                    : ['Devolución sintética para el control de retención', '-RETENIDA'];
                 $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
-                    'Devolución sintética pendiente de resolver', (string) Str::uuid(), $client->code.'-PENDIENTE');
+                    $message, (string) Str::uuid(), $client->code.$suffix);
             }
             foreach ($workers as $worker) {
                 OperationalTaskScope::query()->create([
@@ -157,11 +161,12 @@ final class MobilePortalReturnLabFixture
         $codes = $this->codes();
         $cases = array_map(fn (string $code): ReturnCase => ReturnCase::query()
             ->whereHas('client', fn ($query) => $query->where('code', $code))
-            ->when($this->intake === 'close', fn ($query) => $query->where('external_reference', $code.'-SOLICITUD'))
+            ->when(in_array($this->intake, ['close', 'reject'], true), fn ($query) => $query->where('external_reference', $code.'-SOLICITUD'))
             ->with(['client', 'warehouse', 'dispatch'])->sole(), $codes);
-        if ($this->intake === 'close') {
-            $cases['pending'] = ReturnCase::query()->where('client_id', $cases['own']->client_id)
-                ->where('external_reference', $codes['own'].'-PENDIENTE')->with(['client', 'warehouse', 'dispatch'])->sole();
+        if (in_array($this->intake, ['close', 'reject'], true)) {
+            [$key, $suffix] = $this->intake === 'close' ? ['pending', '-PENDIENTE'] : ['held', '-RETENIDA'];
+            $cases[$key] = ReturnCase::query()->where('client_id', $cases['own']->client_id)
+                ->where('external_reference', $codes['own'].$suffix)->with(['client', 'warehouse', 'dispatch'])->sole();
         }
 
         return $cases;
@@ -365,12 +370,13 @@ final class MobilePortalReturnLabFixture
 
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
         if ($this->intake !== null) {
-            if (in_array($this->intake, ['receive', 'inspect', 'inspect_evidence', 'decide'], true)) {
-                $primaryCase = $returns->firstWhere('client_id', $own->id);
+            if (in_array($this->intake, ['receive', 'inspect', 'inspect_evidence', 'decide', 'reject'], true)) {
+                $primaryCase = $returns->firstWhere('external_reference', $own->code.'-SOLICITUD');
                 $masked = match ($this->intake) {
                     'inspect' => ['state', 'classification', 'defect', 'observations', 'inspected_by', 'updated_at'],
                     'inspect_evidence' => ['state', 'classification', 'defect', 'observations', 'inspected_by', 'evidence_path', 'evidence_mime', 'evidence_hash', 'updated_at'],
                     'decide' => ['state', 'goods_receipt_id', 'decided_by', 'decision_reason', 'updated_at'],
+                    'reject' => ['state', 'decided_by', 'decision_reason', 'updated_at'],
                     'receive' => ['state', 'received_units', 'updated_at'],
                 };
                 $stable['lines'] = $rows['lines']->map(static fn (object $line): array => (int) $line->return_case_id === (int) $primaryCase->id
@@ -386,12 +392,24 @@ final class MobilePortalReturnLabFixture
                     && (! $closing || $case->external_reference === $own->code.'-SOLICITUD')
                     ? array_diff_key((array) $case, array_flip($masked)) : (array) $case);
             }
-            $event = $this->intake === 'inspect_evidence' ? 'inspect' : $this->intake;
-            $stable['events'] = $rows['events']->where('action', '<>', $event)->values();
+            if ($this->intake === 'reject') {
+                $primaryId = $returns->firstWhere('external_reference', $own->code.'-SOLICITUD')->id;
+                $stable['events'] = $rows['events']->reject(fn (object $row): bool => $row->action === 'decide'
+                    && (int) $row->return_case_id === (int) $primaryId)->values();
+            } else {
+                $event = $this->intake === 'inspect_evidence' ? 'inspect' : $this->intake;
+                $stable['events'] = $rows['events']->where('action', '<>', $event)->values();
+            }
             $stable['scopes'] = $scoped('operational_task_scopes');
             $stable['clients'] = DB::table('clients')->whereIn('id', $clients)->orderBy('clients.id')->get();
             $stable['warehouses'] = $scoped('warehouses');
-            if ($this->intake === 'decide') {
+            if ($this->intake === 'reject') {
+                $stable['receiptLines'] = DB::table('goods_receipt_lines')->whereIn('goods_receipt_id', $rows['receipts']->pluck('id'))->orderBy('id')->get();
+                $stable['quarantine'] = DB::table('receipt_quarantine_cases')->whereIn('warehouse_id', $stable['warehouses']->pluck('id'))->orderBy('id')->get();
+                $stable['logisticUnits'] = $scoped('logistic_units');
+                $stable['stockAlerts'] = $scoped('stock_alert_events');
+            }
+            if (in_array($this->intake, ['decide', 'reject'], true)) {
                 $stable['locations'] = DB::table('locations')->whereIn('warehouse_id', $stable['warehouses']->pluck('id'))->orderBy('id')->get();
                 $stable['locationCapacity'] = DB::table('location_capacity_settings')->whereIn('location_id', $stable['locations']->pluck('id'))
                     ->orderBy('location_id')->get();
@@ -424,6 +442,7 @@ final class MobilePortalReturnLabFixture
     {
         $prefix = match ($this->intake) {
             'close' => 'returns-close-',
+            'reject' => 'returns-reject-',
             'inspect_evidence' => 'returns-evidence-',
             'decide' => 'returns-stock-',
             'client_decision' => 'returns-dec-',

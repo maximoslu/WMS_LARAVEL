@@ -552,3 +552,9 @@ Primera acción del siguiente relevo. Ejecutar `-AgendaBlind -ReturnInspectionEv
 MOB-07. El opt-in `-AgendaBlind -BookingCancellation` prepara una solicitud de cita sin nave, solicitada por su titular, y otra de un cliente distinto. El único POST lo realiza el titular. Un segundo titular del mismo cliente consulta la cita y obtiene 404 al pedir el acuse de otra persona; una delegada del mismo cliente obtiene 403. La ventana exige un evento WMS, un acuse con nave nula, una entrega interna al solicitante y cero cambios de inventario o calendario. Al archivar se preserva quién canceló la cita principal.
 
 El lanzador aplica la migración aditiva de acuses de cancelación solo al elegir ese opt-in. Mantiene una cola SQL propia y concilia exactamente un trabajo de estado antes de entregar el aviso. El manifiesto usa `MAXIMO_LAB_BOOKING_CANCELLATION_*`, incluye `DELEGATE_LOGIN` y `PEER_OWNER_LOGIN` y transmite `WAREHOUSE_ID` vacío como nave no asignada.
+
+### Cohorte de rechazo administrativo de línea dañada
+
+MOB-07. El opt-in `-AgendaBlind -ReturnRejection` reutiliza las expediciones de Portal. WMS deja dos unidades recibidas de tres e inspeccionadas como dañadas con un PDF sintético privado. La línea ajena conserva esa inspección. Un tercer expediente de la pareja propia queda en cuarentena mediante una entrada de preparación canónica y permite comprobar la exclusión de la cola de rechazo. El ensayo compara huellas de las entradas, movimientos, partidas, retención, evidencias, expediciones y avisos antes y después de la única decisión administrativa.
+
+La prueba exige un evento `decide/reject`, un acuse `returns.reject` de la misma línea y una lectura recuperada en otra sesión. El titular ve la línea Rechazada y el Portal no devuelve metadatos de evidencia. El prefijo `MAXIMO_LAB_RETURN_REJECTION_` incluye `HELD_RETURN_ID` y `HELD_LINE_ID`. El archivado retira los ámbitos y las cuentas de prueba y conserva los PDF y la retención del control.
