@@ -101,6 +101,8 @@ param(
 
     [switch]$PortalIncidentCasesConsumer,
 
+    [switch]$PortalIncidentCaseRead,
+
     [switch]$ExperienceRecognition,
 
     [switch]$InboundAlertPreferences,
@@ -124,6 +126,7 @@ $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Subs
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
+$runPortalCaseWindow = $PortalIncidentCases -or $PortalIncidentCaseRead
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
 $runBookingWindow = $runBookingDecision -or $BookingSubmission -or $BookingPlanning
 $bookingAction = if ($BookingPlanning) { 'planning' } elseif ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
@@ -137,31 +140,31 @@ if ($PortalReturnRequest -and (!$GroupCohort -or !$ConsumerScript)) {
 if ($PortalReturnRequestRace -and (!$GroupCohort -or $ConsumerScript)) {
     throw 'El ensayo MySQL de devoluciones requiere cohorte propia y se ejecuta sin guion de consumidor.'
 }
-if ($runPortalReturns -and ($AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences)) {
+if ($runPortalReturns -and ($AgendaBlind -or $runPortalCaseWindow -or $ExperienceRecognition -or $InboundAlertPreferences)) {
     throw 'La auditoría de devoluciones requiere su propia ventana sin otros ejercicios.'
 }
 if ($LocationCapacity -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail -or
-    $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns)) {
+    $runPortalCaseWindow -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns)) {
     throw 'La auditoría de capacidad requiere una ventana autónoma.'
 }
 if ($LocationCapacity -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'Capacidad requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 if ($CountDiscrepancyApproval -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail -or
-    $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns -or $LocationCapacity)) {
+    $runPortalCaseWindow -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns -or $LocationCapacity)) {
     throw 'La aprobación de discrepancia requiere una ventana autónoma.'
 }
 if ($CountDiscrepancyApproval -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'La aprobación de discrepancia requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 if ($BlindCountStart -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail -or
-    $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns -or $LocationCapacity -or $CountDiscrepancyApproval)) {
+    $runPortalCaseWindow -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns -or $LocationCapacity -or $CountDiscrepancyApproval)) {
     throw 'El alta de recuento requiere una ventana autónoma.'
 }
 if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
-$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart
+$runGenericScenario = !$runPortalCaseWindow -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -214,6 +217,9 @@ if ($DraftEditConsumer -and (!$DraftEdit -or !$ConsumerScript)) {
 if ($PortalIncidentCases -and !$GroupCohort) { throw 'El ensayo de casos requiere una cohorte sintética nueva.' }
 if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de casos requiere PortalIncidentCases y ConsumerScript.'
+}
+if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
+    throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
 if ($BlindCapture) { $groupMigrations += $captureMigration }
 if ($DraftEdit) { $groupMigrations += $draftEditMigration }
@@ -389,6 +395,7 @@ if ($InventoryMovementHistory) { Write-Output 'Opt-in adicional: histórico de m
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
 if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titular.' }
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
+if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos generales e hilo paginado, delegación, ámbito y preservación de adjunto privado.' }
 if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
 if ($InboundAlertPreferences) { Write-Output 'Opt-in adicional: consentimiento de avisos de recepción LAB por sesión.' }
 if ($PortalReturnRequest) { Write-Output 'Devoluciones: solicitud recuperable de una unidad, comprobante, auditoría de existencias y retirada.' }
@@ -498,6 +505,7 @@ try {
     $script:mobileGroupedDraftEdit = $DraftEdit.IsPresent
     $script:mobileGroupedDraftSubmit = $DraftSubmit.IsPresent
     $script:mobileGroupedPortalIncidentCases = $PortalIncidentCases.IsPresent
+    $script:mobileGroupedPortalIncidentCaseRead = $PortalIncidentCaseRead.IsPresent
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequestRace) { 'request-race' } elseif ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
@@ -527,11 +535,18 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_INBOUND_ALERT_PREFERENCES = if ($script:mobileGroupedInboundAlertPreferences) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_LOCATION_CAPACITY = if ($script:mobileGroupedLocationCapacity) { 'true' } else { 'false' }
-            if ($script:mobileGroupedPortalIncidentCases) {
+            if ($script:mobileGroupedPortalIncidentCases -or $script:mobileGroupedPortalIncidentCaseRead) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
+            }
+            if ($script:mobileGroupedPortalIncidentCaseRead) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-portal-cases-read-' + $GroupCohort.ToLowerInvariant()
             }
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION = if ($script:mobileGroupedSupervisorReturnAuthorization) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_AUTHORIZATION = $environment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION
@@ -897,7 +912,7 @@ try {
             $draftFixtureEnvironment.WMS_MOBILE_GROUP_DRAFT_SNAPSHOT = $snapshot
             $groupDraftFixtures[$operation].Manifest = $draftManifest
         }
-        if ($PortalIncidentCases) {
+        if ($runPortalCaseWindow) {
             $portalIncidentCaseFixtureScript = Join-Path $repo 'tests/Support/mobile-portal-incident-case-fixture.php'
             $portalIncidentCaseFixtureEnvironment = $groupFixtureEnvironment.Clone()
             $portalIncidentCaseFixtureResult = Invoke-CapturedLabProcess $php @(
@@ -906,6 +921,15 @@ try {
             Write-LabTestResult $portalIncidentCaseFixtureResult
             $portalIncidentCasesSeeded = $true
             $portalIncidentCaseFixture = $portalIncidentCaseFixtureResult.Stdout | ConvertFrom-Json
+            if ($PortalIncidentCaseRead) {
+                $baseline = $portalIncidentCaseFixture.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
+                    $portalIncidentCaseFixture.queue -cne $portalIncidentCaseFixtureEnvironment.DB_QUEUE) {
+                    throw 'Faltan las huellas o la cola aislada de lectura de Atención.'
+                }
+                $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_INCIDENT_CASE_READ_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            }
         }
         if ($ExperienceRecognition) {
             $experienceFixtureScript = Join-Path $repo 'tests/Support/mobile-experience-recognition-fixture.php'
@@ -1591,6 +1615,27 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-portal-incident-case-smoke.mjs')
             ) $scenarioEnvironment)
         }
+        if ($PortalIncidentCaseRead) {
+            $readCase = $portalIncidentCaseFixture
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_CLIENT_ID = $readCase.clientId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_CASE_ID = $readCase.caseId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_REFERENCE = $readCase.reference
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_SECOND_CASE_ID = $readCase.secondCaseId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_SECOND_REFERENCE = $readCase.secondReference
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_OTHER_CLIENT_ID = $readCase.otherClientId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_OTHER_CASE_ID = $readCase.otherCaseId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_OTHER_REFERENCE = $readCase.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_RETURN_CASE_ID = $readCase.returnCaseId
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_RETURN_REFERENCE = $readCase.returnReference
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_OWNER_LOGIN = $readCase.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_DELEGATE_LOGIN = $readCase.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_UNSCOPED_DELEGATE_LOGIN = $readCase.unscopedDelegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_OTHER_OWNER_LOGIN = $readCase.otherOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_CLIENT_MESSAGE = $readCase.clientMessage
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_SUPERVISOR_MESSAGE = $readCase.supervisorMessage
+            $scenarioEnvironment.MAXIMO_LAB_PORTAL_INCIDENT_CASE_READ_ATTACHMENT_NAME = $readCase.attachmentName
+        }
         if ($ExperienceRecognition) {
             $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_OWNER_LOGIN = $experienceFixture.ownerLogin
             $scenarioEnvironment.MAXIMO_LAB_EXPERIENCE_DELEGATE_LOGIN = $experienceFixture.delegateLogin
@@ -1967,9 +2012,16 @@ try {
                             $portalIncidentCaseFixtureScript, 'audit'
                         ) $portalIncidentCaseFixtureEnvironment)
                     } finally {
-                        Write-LabTestResult (Invoke-CapturedLabProcess $php @(
+                        $retiredPortalCases = Invoke-CapturedLabProcess $php @(
                             $portalIncidentCaseFixtureScript, 'close'
-                        ) $portalIncidentCaseFixtureEnvironment)
+                        ) $portalIncidentCaseFixtureEnvironment
+                        Write-LabTestResult $retiredPortalCases
+                        if ($PortalIncidentCaseRead) {
+                            $retirement = $retiredPortalCases.Stdout | ConvertFrom-Json
+                            if ($retirement.retiredClients -ne 2 -or $retirement.retiredAccounts -ne 4 -or $retirement.retiredScopes -ne 1) {
+                                throw 'No se acreditó la retirada de clientes, cuentas y ámbito sintéticos de Atención.'
+                            }
+                        }
                     }
                 }
             } finally {
