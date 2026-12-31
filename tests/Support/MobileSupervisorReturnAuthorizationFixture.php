@@ -8,20 +8,30 @@ use App\Models\InventoryMovement;
 use App\Models\ReturnEvent;
 use App\Models\User;
 use App\Services\Returns\ClientReturns;
+use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class MobileSupervisorReturnAuthorizationFixture
 {
-    private const OPERATION = 'returns.authorize';
-
     private const REASON = 'Autorizacion de devolucion de tres unidades';
+
+    private const ARRIVAL_REASON = 'Llegada sintetica de devolucion de tres unidades';
+
+    private readonly string $action;
+
+    private readonly string $reason;
+
+    private readonly string $metricPrefix;
 
     private readonly MobilePortalReturnLabFixture $portal;
 
-    public function __construct(string $cohort)
+    public function __construct(string $cohort, private readonly bool $arrival = false)
     {
-        $this->portal = new MobilePortalReturnLabFixture($cohort, pilot: false, authorization: true);
+        $this->action = $arrival ? 'arrive' : 'authorize';
+        $this->reason = $arrival ? self::ARRIVAL_REASON : self::REASON;
+        $this->metricPrefix = $arrival ? 'returnArrival' : 'supervisorReturnAuthorization';
+        $this->portal = new MobilePortalReturnLabFixture($cohort, pilot: false, authorization: true, arrival: $arrival);
     }
 
     public function seed(): array
@@ -29,6 +39,14 @@ final class MobileSupervisorReturnAuthorizationFixture
         return DB::transaction(function (): array {
             $actors = $this->portal->seed();
             $cases = $this->portal->authorizationCases();
+            if ($this->arrival) {
+                $admin = User::query()->where('email', 'administracion@mobile-lab.test')->sole();
+                foreach ($cases as $case) {
+                    app(ReturnWorkflow::class)->execute($admin, $case, 'authorize', [
+                        'operation_key' => (string) Str::uuid(), 'reason' => self::REASON, 'requires_client_decision' => true,
+                    ]);
+                }
+            }
             $primary = $cases['own'];
             $control = $cases['other'];
             $baseline = $this->portal->authorizationBaseline();
@@ -41,7 +59,7 @@ final class MobileSupervisorReturnAuthorizationFixture
                 'otherReturnId' => $control->public_id, 'otherReference' => $control->external_reference,
                 'otherClientId' => (string) $control->client_id, 'otherWarehouseId' => (string) $control->warehouse_id,
                 'ownerLogin' => $actors['ownerLogin'], 'otherOwnerLogin' => $actors['otherLogin'],
-                'units' => $primary->lines()->sole()->expected_units, 'reason' => self::REASON, 'requiresClientDecision' => true,
+                'units' => $primary->lines()->sole()->expected_units, 'reason' => $this->reason, 'requiresClientDecision' => true,
                 'baseline' => $baseline,
             ];
         }, 3);
@@ -55,7 +73,8 @@ final class MobileSupervisorReturnAuthorizationFixture
         $control = $cases['other'];
         $clientIds = [$primary->client_id, $control->client_id];
         $admin = User::query()->where('email', 'administracion@mobile-lab.test')->sole();
-        $events = ReturnEvent::query()->whereIn('return_case_id', [$primary->id, $control->id])->where('action', 'authorize')->get();
+        $actor = $this->arrival ? User::query()->where('email', 'almacen@mobile-lab.test')->sole() : $admin;
+        $events = ReturnEvent::query()->whereIn('return_case_id', [$primary->id, $control->id])->where('action', $this->action)->get();
         $operations = DB::table('mobile_operation_receipts')->whereIn('client_id', $clientIds)->get();
         $actual = $this->portal->authorizationBaseline();
         $checks = ['base.campos' => count($expected) === count($actual)];
@@ -68,7 +87,9 @@ final class MobileSupervisorReturnAuthorizationFixture
             $owner = User::query()->findOrFail($case->created_by);
             $portal = app(ClientReturns::class);
             $detail = $portal->detail($owner, $case->public_id);
-            $portalState = $side === 'own' && $consumerStarted ? 'authorized' : 'requested';
+            $changed = $side === 'own' && $consumerStarted;
+            $didArrive = $changed && $this->arrival;
+            $portalState = $this->arrival ? ($didArrive ? 'inspection' : 'authorized') : ($changed ? 'authorized' : 'requested');
             $checks += [
                 $side.'.solicitud_portal' => $case->portal_request_key !== null && $case->kind === 'announced'
                     && $case->events()->where('action', 'requested')->where('visibility', 'client')
@@ -76,14 +97,19 @@ final class MobileSupervisorReturnAuthorizationFixture
                 $side.'.origen_y_unidades' => $line->expected_units === 3 && $movement->movement_type === InventoryMovement::DISPATCH
                     && (int) $movement->client_id === (int) $case->client_id && (int) $movement->from_warehouse_id === (int) $case->warehouse_id
                     && (int) $movement->source_id === (int) $case->goods_dispatch_id && $movement->source_type === $case->dispatch->getMorphClass(),
-                $side.'.sin_llegada_ni_recepcion' => $case->arrived_at === null && $case->closed_at === null
+                $side.'.sin_recepcion' => ($case->arrived_at !== null) === $didArrive && $case->closed_at === null
                     && $line->received_units === null && $line->goods_receipt_id === null && $line->state === 'expected',
-                $side.'.lectura_portal' => $detail['state'] === $portalState && $detail['arrived_at'] === null && $detail['can_decide'] === false
+                $side.'.estado' => $case->state === $portalState && ($case->authorized_at !== null) === ($this->arrival || $changed)
+                    && $case->requires_client_decision === ($this->arrival || $changed),
+                $side.'.lectura_portal' => $detail['state'] === $portalState && ($detail['arrived_at'] !== null) === $didArrive && $detail['can_decide'] === false
                     && array_column($detail['communications'], 'kind') === ['requested'],
             ];
+            if ($this->arrival) {
+                $checks[$side.'.autorizacion_wms'] = $case->events()->where('action', 'authorize')->where('visibility', 'internal')
+                    ->where('user_id', $admin->id)->where('message', self::REASON)->count() === 1;
+            }
         }
         $checks += [
-            'control.sigue_solicitada' => $control->state === 'requested' && $control->authorized_at === null && ! $control->requires_client_decision,
             'inventario.sin_recepcion' => ! DB::table('goods_receipts')->whereIn('client_id', $clientIds)->exists(),
             'inventario.solo_expediciones_iniciales' => InventoryMovement::query()->whereIn('client_id', $clientIds)->count() === 2
                 && InventoryMovement::query()->whereIn('client_id', $clientIds)->where('movement_type', InventoryMovement::DISPATCH)->count() === 2,
@@ -92,37 +118,33 @@ final class MobileSupervisorReturnAuthorizationFixture
             $event = $events->first();
             $receipt = $operations->first();
             $checks += [
-                'autorizacion.estado_y_decision' => $primary->state === 'authorized' && $primary->authorized_at !== null && $primary->requires_client_decision,
-                'autorizacion.evento_unico' => $events->count() === 1,
-                'autorizacion.recibo_unico' => $operations->count() === 1,
-                'autorizacion.evento_canonico' => $event !== null && (int) $event->return_case_id === $primary->id
-                    && $event->return_line_id === null && (int) $event->user_id === $admin->id
-                    && $event->visibility === 'internal' && $event->message === self::REASON,
-                'autorizacion.recibo_y_ambito' => $receipt !== null && $receipt->operation === self::OPERATION
-                    && (int) $receipt->subject_id === $primary->id && (int) $receipt->actor_id === $admin->id
+                'operacion.evento_unico' => $events->count() === 1,
+                'operacion.recibo_unico' => $operations->count() === 1,
+                'operacion.evento_canonico' => $event !== null && (int) $event->return_case_id === $primary->id
+                    && $event->return_line_id === null && (int) $event->user_id === $actor->id
+                    && $event->visibility === 'internal' && $event->message === $this->reason,
+                'operacion.recibo_y_ambito' => $receipt !== null && $receipt->operation === 'returns.'.$this->action
+                    && (int) $receipt->subject_id === $primary->id && (int) $receipt->actor_id === $actor->id
                     && (int) $receipt->client_id === (int) $primary->client_id && (int) $receipt->warehouse_id === (int) $primary->warehouse_id
                     && $event !== null && $receipt->completed_at !== null
                     && (string) $receipt->completed_at === (string) $event->getRawOriginal('created_at'),
-                'autorizacion.correlacion' => $receipt !== null && $event !== null && Str::isUuid($receipt->operation_key)
+                'operacion.correlacion' => $receipt !== null && $event !== null && Str::isUuid($receipt->operation_key)
                     && $receipt->operation_key === $event->operation_key && $receipt->correlation_id === $event->operation_key,
             ];
         } else {
-            $checks += [
-                'inicio.titular_solicitada' => $primary->state === 'requested' && $primary->authorized_at === null && ! $primary->requires_client_decision,
-                'inicio.sin_evento_ni_recibo' => $events->isEmpty() && $operations->isEmpty(),
-            ];
+            $checks['inicio.sin_evento_ni_recibo'] = $events->isEmpty() && $operations->isEmpty();
         }
 
         $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
         if ($failed !== []) {
-            throw new MobileSupervisorReturnAuthorizationAuditException($failed);
+            throw new MobileSupervisorReturnAuthorizationAuditException($failed, $this->arrival);
         }
 
         return [
-            'supervisorReturnAuthorizationState' => $primary->state,
-            'supervisorReturnAuthorizationUnits' => 3, 'supervisorReturnAuthorizationEvents' => $events->count(),
-            'supervisorReturnAuthorizationReceipts' => $operations->count(), 'supervisorReturnAuthorizationNewStockMovements' => 0,
-            'supervisorReturnAuthorizationGoodsReceipts' => 0, 'supervisorReturnAuthorizationRequiresClientDecision' => $primary->requires_client_decision,
+            $this->metricPrefix.'State' => $primary->state,
+            $this->metricPrefix.'Units' => 3, $this->metricPrefix.'Events' => $events->count(),
+            $this->metricPrefix.'Receipts' => $operations->count(), $this->metricPrefix.'NewStockMovements' => 0,
+            $this->metricPrefix.'GoodsReceipts' => 0, $this->metricPrefix.'RequiresClientDecision' => $primary->requires_client_decision,
         ];
     }
 
@@ -131,10 +153,10 @@ final class MobileSupervisorReturnAuthorizationFixture
         $closed = $this->portal->close();
 
         return [
-            'supervisorReturnAuthorizationClientsArchived' => $closed['retiredClients'],
-            'supervisorReturnAuthorizationAccountsRetired' => $closed['retiredAccounts'],
-            'supervisorReturnAuthorizationSessionsRevoked' => $closed['revokedSessions'],
-            'supervisorReturnAuthorizationScopesRetired' => $closed['retiredScopes'],
+            $this->metricPrefix.'ClientsArchived' => $closed['retiredClients'],
+            $this->metricPrefix.'AccountsRetired' => $closed['retiredAccounts'],
+            $this->metricPrefix.'SessionsRevoked' => $closed['revokedSessions'],
+            $this->metricPrefix.'ScopesRetired' => $closed['retiredScopes'],
         ];
     }
 }

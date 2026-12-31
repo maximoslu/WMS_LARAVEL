@@ -318,7 +318,7 @@ final class TaskCommands
         $incident = OperationalTask::INCIDENT;
         $allowed = match ($action) {
             'assign', 'start' => [$pending],
-            'reassign' => $task->assignment_id !== null && ! $task->hasActiveAssignment() ? [$pending, $paused, $running] : [$pending, $paused],
+            'reassign' => $this->reassignableStatuses($task),
             'resume' => [$paused],
             'pause', 'close' => [$running],
             'incident' => [$running, $paused],
@@ -371,6 +371,23 @@ final class TaskCommands
                 $this->finish($task, $actor);
                 break;
         }
+    }
+
+    public function canReassign(OperationalTask $task, bool $currentRead = false): bool
+    {
+        return $task->assignee_id !== null && in_array($task->status, $this->reassignableStatuses($task), true)
+            && $task->steps()->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)
+                ->when($currentRead, fn ($steps) => $steps->sharedLock())->first(['id']) === null;
+    }
+
+    private function reassignableStatuses(OperationalTask $task): array
+    {
+        $statuses = [OperationalTask::PENDING, OperationalTask::PAUSED];
+        if ($task->assignment_id !== null && ! $task->hasActiveAssignment()) {
+            $statuses[] = OperationalTask::IN_PROGRESS;
+        }
+
+        return $statuses;
     }
 
     private function finish(OperationalTask $task, User $actor): void

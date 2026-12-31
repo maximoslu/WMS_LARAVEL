@@ -104,7 +104,7 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
             $this->fail('El auditor debe rechazar cambios de la devolución de control.');
         } catch (MobileSupervisorReturnAuthorizationAuditException $exception) {
             $this->assertContains('returns', $exception->failedChecks);
-            $this->assertContains('control.sigue_solicitada', $exception->failedChecks);
+            $this->assertContains('other.estado', $exception->failedChecks);
         }
         $foreign->update(['requires_client_decision' => false]);
 
@@ -112,6 +112,86 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
         $this->assertSame(2, $archive['supervisorReturnAuthorizationClientsArchived']);
         $this->assertSame(4, $archive['supervisorReturnAuthorizationAccountsRetired']);
         $this->assertSame(3, $archive['supervisorReturnAuthorizationScopesRetired']);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('goods_receipts', 0);
+    }
+
+    public function test_records_only_the_arrival_of_an_authorized_return_and_recovers_its_receipt(): void
+    {
+        Queue::fake();
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        $this->seed(RoleSeeder::class);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.return_arrival' => true,
+            'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => false,
+        ]);
+        $admin = $this->actor('administracion', Role::ADMINISTRACION);
+        $worker = $this->actor('almacen', Role::ALMACEN);
+        $controlWorker = $this->actor('almacen2', Role::ALMACEN);
+        $this->actor('aurora', Role::CLIENTE, Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]));
+
+        $fixture = new MobileSupervisorReturnAuthorizationFixture('RL31DEC44B1', arrival: true);
+        $manifest = $fixture->seed();
+        $proof = $manifest['baseline'];
+        $this->assertSame('authorized', $fixture->audit($proof, false)['returnArrivalState']);
+        $workerHeaders = $this->headers($worker);
+        $recoveryHeaders = $this->headers($worker);
+        $controlHeaders = $this->headers($controlWorker);
+        $adminHeaders = $this->headers($admin);
+        $owner = $this->headers(User::query()->where('email', $manifest['ownerLogin'])->sole());
+        $otherOwner = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $root = '/api/mobile/v1/returns';
+        $path = $root.'/'.$manifest['returnId'];
+        $outside = $root.'/'.$manifest['otherReturnId'];
+        $queue = $root.'/arrival-queue';
+        $portal = '/api/mobile/v1/portal/returns/';
+        $scope = ['clientId' => $manifest['clientId'], 'warehouseId' => $manifest['warehouseId']];
+        $scopedQueue = $queue.'?'.http_build_query($scope);
+        $outsideQueue = $queue.'?'.http_build_query(['clientId' => $manifest['otherClientId'], 'warehouseId' => $manifest['otherWarehouseId']]);
+        $caps = $this->getJson('/api/mobile/v1/me', $workerHeaders)->assertOk()->json('capabilities');
+        $scopes = collect($caps)->firstWhere('key', 'returns.arrive')['scopes'];
+        $this->assertCount(1, $scopes);
+        $this->assertSame($scope, array_intersect_key($scopes[0], $scope));
+        $this->getJson($queue, $adminHeaders)->assertForbidden();
+        $this->getJson($outsideQueue, $workerHeaders)->assertNotFound();
+        $this->getJson($outsideQueue, $controlHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $manifest['otherReturnId']);
+        $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'authorized');
+        $this->getJson($portal.$manifest['returnId'], $otherOwner)->assertNotFound();
+        $item = $this->getJson($scopedQueue, $workerHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $manifest['returnId'])->assertJsonPath('items.0.reference', $manifest['reference'])
+            ->assertJsonPath('items.0.dispatchReference', $manifest['dispatchReference'])
+            ->assertJsonPath('items.0.expectedUnits', 3)->assertJsonPath('items.0.requiresClientDecision', true)->json('items.0');
+
+        $key = (string) Str::uuid();
+        $body = ['precondition' => $item['precondition'], 'reason' => $manifest['reason']];
+        $this->postJson($outside.'/arrive', $body, $workerHeaders + ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
+        $this->postJson($path.'/arrive', $body, $adminHeaders + ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        $this->assertSame(0, $fixture->audit($proof, false)['returnArrivalReceipts']);
+        $receipt = $this->postJson($path.'/arrive', $body, $workerHeaders + ['Idempotency-Key' => $key])->assertOk()->json();
+        $operation = '/arrival-operations/'.$key;
+        $this->getJson($path.$operation, $recoveryHeaders)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('correlationId', $key)->assertJsonPath('caseId', $manifest['returnId'])
+            ->assertJsonPath('state', 'inspection')->assertJsonPath('requiresClientDecision', true)->assertJsonMissingPath('reason');
+        $this->getJson($outside.$operation, $recoveryHeaders)->assertNotFound();
+        $this->getJson($path.$operation, $adminHeaders)->assertForbidden();
+        $this->getJson($scopedQueue, $recoveryHeaders)->assertOk()->assertJsonCount(0, 'items');
+        $portalReceipt = $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonPath('lines.0.expectedUnits', 3)->assertJsonPath('lines.0.receivedUnits', null)->assertDontSee($manifest['reason']);
+        $this->assertNotNull($portalReceipt->json('arrivedAt'));
+        $this->getJson($portal.$manifest['otherReturnId'], $otherOwner)->assertOk()->assertJsonPath('summary.state', 'authorized')
+            ->assertJsonPath('arrivedAt', null);
+
+        $this->assertSame([
+            'returnArrivalState' => 'inspection', 'returnArrivalUnits' => 3, 'returnArrivalEvents' => 1,
+            'returnArrivalReceipts' => 1, 'returnArrivalNewStockMovements' => 0, 'returnArrivalGoodsReceipts' => 0,
+            'returnArrivalRequiresClientDecision' => true,
+        ], $fixture->audit($proof, true));
+
+        $archive = $fixture->close();
+        $this->assertSame(2, $archive['returnArrivalClientsArchived']);
+        $this->assertSame(4, $archive['returnArrivalAccountsRetired']);
+        $this->assertSame(4, $archive['returnArrivalScopesRetired']);
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertDatabaseCount('goods_receipts', 0);
     }

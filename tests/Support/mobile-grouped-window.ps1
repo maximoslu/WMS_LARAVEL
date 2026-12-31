@@ -64,7 +64,9 @@ param(
 
     [switch]$GuidedReceipt,
     [switch]$SupervisorTaskAssignment,
+    [switch]$SupervisorTaskReassignment,
     [switch]$SupervisorReturnAuthorization,
+    [switch]$ReturnArrival,
 
     [switch]$GuidedPalletReceipt,
     [switch]$BlindCountStart,
@@ -210,8 +212,14 @@ if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerS
 if ($SupervisorReturnAuthorization -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns)) {
     throw 'SupervisorReturnAuthorization exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
+if ($ReturnArrival -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization)) {
+    throw 'ReturnArrival exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
 if ($SupervisorTaskAssignment -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $GuidedReceipt -or $GuidedPalletReceipt)) {
     throw 'SupervisorTaskAssignment exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las admisiones guiadas desactivadas.'
+}
+if ($SupervisorTaskReassignment -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $SupervisorTaskAssignment -or $GuidedReceipt -or $GuidedPalletReceipt -or $PickingExecute -or $PickingMulti)) {
+    throw 'SupervisorTaskReassignment exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con asignación inicial, admisiones guiadas y picking de TTL reducido desactivados.'
 }
 if ($GuidedReceipt -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La recepción guiada exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
@@ -259,7 +267,9 @@ if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenci
 if ($ReceiptQuarantineRelease) { Write-Output 'Opt-in adicional: liberación supervisora de retención ordinaria, UNBLOCK con delta cero y dos casos de control.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
 if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
+if ($SupervisorTaskReassignment) { Write-Output 'Opt-in adicional: reasignación supervisora de una tarea de recepción pendiente con toma vigente.' }
 if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
+if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
@@ -353,7 +363,9 @@ try {
     $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
     $script:mobileGroupedSupervisorTaskAssignment = $SupervisorTaskAssignment.IsPresent
+    $script:mobileGroupedSupervisorTaskReassignment = $SupervisorTaskReassignment.IsPresent
     $script:mobileGroupedSupervisorReturnAuthorization = $SupervisorReturnAuthorization.IsPresent
+    $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
@@ -395,7 +407,9 @@ try {
             }
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION = if ($script:mobileGroupedSupervisorReturnAuthorization) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_AUTHORIZATION = $environment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION
-            if ($script:mobileGroupedSupervisorReturnAuthorization) {
+            $environment.WMS_MOBILE_GROUP_RETURN_ARRIVAL = if ($script:mobileGroupedReturnArrival) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_ARRIVAL = $environment.WMS_MOBILE_GROUP_RETURN_ARRIVAL
+            if ($script:mobileGroupedSupervisorReturnAuthorization -or $script:mobileGroupedReturnArrival) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'false'
             }
@@ -447,6 +461,9 @@ try {
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT = if ($script:mobileGroupedSupervisorTaskAssignment) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT = $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT
+            $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT = if ($script:mobileGroupedSupervisorTaskReassignment) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT = $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT
+            if ($script:mobileGroupedSupervisorTaskReassignment) { $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '300' }
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt -or $script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS = if ($script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT = $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS
@@ -557,15 +574,15 @@ try {
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT = $fixture.countDiscrepancies.countDiscrepancyAuditSha256
             }
-            if ($SupervisorReturnAuthorization) {
+            if ($SupervisorReturnAuthorization -or $ReturnArrival) {
                 $baseline = $fixture.supervisorReturn.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
                 if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
-                    throw 'Faltan las huellas de partida de la autorización supervisora de devolución.'
+                    throw 'Faltan las huellas de partida de la devolución de Portal.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
-            if ($SupervisorTaskAssignment) {
+            if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) {
                 $baseline = $fixture.supervisorAssignment.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
                 if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
@@ -983,23 +1000,29 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_PEAK_UNITS = [string]$palletReceipt.guidedReceiptComposition.peakUnits
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TOTAL_UNITS = [string]$palletReceipt.guidedReceiptAcceptedUnits
         }
-        if ($SupervisorReturnAuthorization) {
-            $authorization = $fixture.supervisorReturn
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_E2E = '1'
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_RETURN_ID = $authorization.returnId
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_REFERENCE = $authorization.reference
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_DISPATCH_REFERENCE = $authorization.dispatchReference
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_CLIENT_ID = $authorization.clientId
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_WAREHOUSE_ID = $authorization.warehouseId
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_RETURN_ID = $authorization.otherReturnId
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_REFERENCE = $authorization.otherReference
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_CLIENT_ID = $authorization.otherClientId
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_WAREHOUSE_ID = $authorization.otherWarehouseId
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OWNER_LOGIN = $authorization.ownerLogin
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_OWNER_LOGIN = $authorization.otherOwnerLogin
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_UNITS = [string]$authorization.units
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_REASON = $authorization.reason
-            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_REQUIRES_CLIENT_DECISION = if ($authorization.requiresClientDecision) { '1' } else { '0' }
+        if ($SupervisorReturnAuthorization -or $ReturnArrival) {
+            $returnCase = $fixture.supervisorReturn
+            $returnPrefix = if ($ReturnArrival) { 'MAXIMO_LAB_RETURN_ARRIVAL_' } else { 'MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_' }
+            $returnFields = @{
+                E2E = '1'
+                RETURN_ID = $returnCase.returnId
+                REFERENCE = $returnCase.reference
+                DISPATCH_REFERENCE = $returnCase.dispatchReference
+                CLIENT_ID = $returnCase.clientId
+                WAREHOUSE_ID = $returnCase.warehouseId
+                OTHER_RETURN_ID = $returnCase.otherReturnId
+                OTHER_REFERENCE = $returnCase.otherReference
+                OTHER_CLIENT_ID = $returnCase.otherClientId
+                OTHER_WAREHOUSE_ID = $returnCase.otherWarehouseId
+                OWNER_LOGIN = $returnCase.ownerLogin
+                OTHER_OWNER_LOGIN = $returnCase.otherOwnerLogin
+                UNITS = [string]$returnCase.units
+                REASON = $returnCase.reason
+                REQUIRES_CLIENT_DECISION = if ($returnCase.requiresClientDecision) { '1' } else { '0' }
+            }
+            foreach ($field in $returnFields.GetEnumerator()) {
+                $scenarioEnvironment[$returnPrefix + $field.Key] = $field.Value
+            }
         }
         if ($SupervisorTaskAssignment) {
             $assignment = $fixture.supervisorAssignment
@@ -1015,6 +1038,29 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_OPERATOR_NAME = $assignment.otherOperatorName
             $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_TASK_ID = $assignment.otherTaskId
             $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_REFERENCE = $assignment.otherReference
+        }
+        if ($SupervisorTaskReassignment) {
+            $assignment = $fixture.supervisorAssignment
+            if ($assignment.leaseActive -ne $true -or $assignment.status -cne 'pending') {
+                throw 'La semilla de reasignación exige una tarea pendiente con toma vigente.'
+            }
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_TASK_ID = $assignment.taskId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_TASK_VERSION = [string]$assignment.version
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_REFERENCE = $assignment.reference
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_CLIENT_ID = $assignment.clientId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_WAREHOUSE_ID = $assignment.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_OPERATOR_ID = $assignment.operatorId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_OPERATOR_NAME = $assignment.operatorName
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_OPERATOR_LOGIN = $assignment.operatorLogin
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_CURRENT_OPERATOR_ID = $assignment.otherOperatorId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_CURRENT_OPERATOR_NAME = $assignment.otherOperatorName
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_CURRENT_OPERATOR_LOGIN = $assignment.currentOperatorLogin
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_OTHER_TASK_ID = $assignment.otherTaskId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_OTHER_REFERENCE = $assignment.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_REASON = $assignment.reason
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_STATUS = $assignment.status
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_REASSIGNMENT_LEASE_ACTIVE = '1'
         }
         if ($GuidedReceipt) {
             $guided = $fixture.guidedReceipt
@@ -1239,6 +1285,9 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_PACKING_HANDOFF_UNITS = [string]$handoffFixture.units
         }
         if ($ConsumerScript) {
+            if ($SupervisorTaskReassignment -and ([DateTimeOffset]$fixture.supervisorAssignment.leaseExpiresAt -le [DateTimeOffset]::UtcNow)) {
+                throw 'La toma sintética venció antes del recorrido de reasignación.'
+            }
             if ($InboundAlertPreferences) { $scenarioEnvironment.MAXIMO_LAB_INBOUND_ALERT_PREFERENCES_E2E = '1' }
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
             if (!(Test-Path -LiteralPath $firefox -PathType Leaf)) { throw 'Falta el Firefox dedicado.' }
@@ -1271,8 +1320,8 @@ try {
                 if ($PackingReopen) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_REOPEN_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
-                if ($SupervisorTaskAssignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
-                if ($SupervisorReturnAuthorization) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
+                if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
+                if ($SupervisorReturnAuthorization -or $ReturnArrival) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
@@ -1393,15 +1442,17 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
-                        if ($SupervisorReturnAuthorization) {
+                        if ($SupervisorReturnAuthorization -or $ReturnArrival) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
-                            if ($returnRetirement.supervisorReturnAuthorizationClientsArchived -ne 2 -or
-                                $returnRetirement.supervisorReturnAuthorizationAccountsRetired -ne 4 -or
-                                $returnRetirement.supervisorReturnAuthorizationScopesRetired -ne 3) {
-                                throw 'No se acreditó la retirada de los clientes, cuentas y ámbitos sintéticos de autorización de devolución.'
+                            $metricPrefix = if ($ReturnArrival) { 'returnArrival' } else { 'supervisorReturnAuthorization' }
+                            $expectedScopes = if ($ReturnArrival) { 4 } else { 3 }
+                            if ($returnRetirement.($metricPrefix + 'ClientsArchived') -ne 2 -or
+                                $returnRetirement.($metricPrefix + 'AccountsRetired') -ne 4 -or
+                                $returnRetirement.($metricPrefix + 'ScopesRetired') -ne $expectedScopes) {
+                                throw 'No se acreditó la retirada de los clientes, cuentas y ámbitos sintéticos de devolución.'
                             }
                         }
-                        if ($SupervisorTaskAssignment) {
+                        if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) {
                             $assignmentRetirement = $closed.Stdout | ConvertFrom-Json
                             if ($assignmentRetirement.supervisorTaskAssignmentScopesRetired -ne 4 -or $assignmentRetirement.supervisorTaskAssignmentClientsArchived -ne 2) {
                                 throw 'No se acreditó la retirada de los ámbitos sintéticos de asignación supervisora.'

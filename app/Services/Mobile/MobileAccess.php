@@ -154,11 +154,20 @@ final class MobileAccess
                 }
             }
         }
-        if ($this->canAssignReceiptTasks($user) && ($assignmentScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobileReceiptTaskAssignment::PERMISSION, 'scopes' => $assignmentScopes] + $scope;
+        if (($this->canAssignReceiptTasks($user) || $this->canReassignReceiptTasks($user))
+            && ($assignmentScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            if ($this->canAssignReceiptTasks($user)) {
+                $capabilities[] = ['key' => MobileReceiptTaskAssignment::PERMISSION, 'scopes' => $assignmentScopes] + $scope;
+            }
+            if ($this->canReassignReceiptTasks($user)) {
+                $capabilities[] = ['key' => MobileReceiptTaskAssignment::REASSIGN_PERMISSION, 'scopes' => $assignmentScopes] + $scope;
+            }
         }
-        if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->returnAuthorizationScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobileReturnAuthorization::OPERATION, 'scopes' => $returnScopes] + $scope;
+        if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnIntake::OPERATION, 'scopes' => $returnScopes] + $scope;
+        }
+        if ($this->canRecordPortalReturnArrival($user) && ($arrivalScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnIntake::ARRIVAL, 'scopes' => $arrivalScopes] + $scope;
         }
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
@@ -369,14 +378,26 @@ final class MobileAccess
         return $this->documentScopes($user);
     }
 
+    public function canReassignReceiptTasks(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_reassignment') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
     public function canAuthorizeReturns(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_authorization') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
+    public function canRecordPortalReturnArrival(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_arrival') === true
+            && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
     /** @return Builder<OperationalTaskScope> */
-    public function returnAuthorizationScopes(User $user): Builder
+    public function portalReturnIntakeScopes(User $user): Builder
     {
         return $this->documentScopes($user);
     }

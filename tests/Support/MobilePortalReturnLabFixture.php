@@ -36,12 +36,17 @@ final class MobilePortalReturnLabFixture
         private readonly bool $request = false,
         private readonly bool $race = false,
         private readonly bool $authorization = false,
+        private readonly bool $arrival = false,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($authorization && ($pilot || $request || $race))) {
+            || ($authorization && ($pilot || $request || $race)) || ($arrival && ! $authorization)) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.($authorization ? '-RET-AUTH' : '-RET');
+        $this->prefix = 'MOB-'.$cohort.match (true) {
+            $arrival => '-RET-ARR',
+            $authorization => '-RET-AUTH',
+            default => '-RET',
+        };
     }
 
     public function seed(): array
@@ -122,7 +127,8 @@ final class MobilePortalReturnLabFixture
         $returns = app(ClientReturns::class);
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole();
         $control = User::query()->where('email', 'almacen2@mobile-lab.test')->where('active', true)->sole();
-        foreach (['own' => [$actors['owner'], [$staff, $operator]], 'other' => [$actors['other'], [$control]]] as $side => [$owner, $workers]) {
+        $outsideWorkers = $this->arrival ? [$staff, $control] : [$control];
+        foreach (['own' => [$actors['owner'], [$staff, $operator]], 'other' => [$actors['other'], $outsideWorkers]] as $side => [$owner, $workers]) {
             $client = $clients[$side];
             [$dispatch, $movement] = $this->createExpedition($client, $staff);
             $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
@@ -341,15 +347,20 @@ final class MobilePortalReturnLabFixture
 
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
         if ($this->authorization) {
-            $stable['returns'] = $returns->map(static function (object $case) use ($own): array {
+            $stable['returns'] = $returns->map(function (object $case) use ($own): array {
                 $facts = (array) $case;
                 if ((int) $case->client_id === $own->id) {
-                    unset($facts['state'], $facts['authorized_at'], $facts['requires_client_decision'], $facts['updated_at']);
+                    unset($facts['state'], $facts['updated_at']);
+                    if ($this->arrival) {
+                        unset($facts['arrived_at']);
+                    } else {
+                        unset($facts['authorized_at'], $facts['requires_client_decision']);
+                    }
                 }
 
                 return $facts;
             });
-            $stable['events'] = $rows['events']->where('action', '<>', 'authorize')->values();
+            $stable['events'] = $rows['events']->where('action', '<>', $this->arrival ? 'arrive' : 'authorize')->values();
             $stable['scopes'] = $scoped('operational_task_scopes');
             $stable['clients'] = DB::table('clients')->whereIn('id', $clients)->orderBy('clients.id')->get();
             $stable['warehouses'] = $scoped('warehouses');
@@ -373,7 +384,12 @@ final class MobilePortalReturnLabFixture
 
     private function logins(): array
     {
-        $prefix = ($this->authorization ? 'returns-auth-' : 'returns-').strtolower($this->cohort);
+        $prefix = match (true) {
+            $this->arrival => 'returns-arr-',
+            $this->authorization => 'returns-auth-',
+            default => 'returns-',
+        };
+        $prefix .= strtolower($this->cohort);
         $names = array_keys(self::GRANTS);
 
         return array_combine($names, array_map(fn (string $name): string => $prefix.'-'.$name.'@mobile-lab.test', $names));

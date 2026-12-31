@@ -1,5 +1,29 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Registro de llegada de una devolución autorizada
+
+31/12/2026, 03:17 Madrid · MOB-07 · Rama `codex/mobile-fase3/return-arrival` en Servidor_MONGE. Se conservó `e145e14a` y se incorporó el Backend .31 `248d6a83`. Alcance en el contrato .44, cola de solicitudes autorizadas, registro canónico de llegada por Almacén y comprobante recuperable.
+
+DEC-001. Árbol cedido para el incremento, con la base y el producto inicial conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato y luego acreditar en SQLite el paso a inspección, los casos denegados, el recibo original y la compatibilidad con la autorización de Administración.
+
+OpenAPI .44 en `ade43e9a`, SHA-256 `b649a2c2b7e463ca139316589a70ebed05a27ac4661cc943e5148c164006f0c8`, con 143 operaciones. `returns.arrive` exige el rol Almacén, la pareja explícita vigente y `WMS_MOBILE_LAB_RETURN_ARRIVAL`. La llegada usa su propio UUID y el evento canónico `arrive`, conserva la decisión de cliente y devuelve el acuse del actor en estado `inspection`. La autorización supervisora conserva su flag, sus permisos y su comprobante.
+
+Foco SQLite 10 pruebas y 344 aserciones. Acredita exclusión de solicitudes sin autorización, de casos Web y de otra pareja, recibo propio tras otra sesión y después del cotejo posterior, revocación del ámbito, una llegada y reversión del cambio de estado si falla el evento. Al registrar la llegada se conservan las líneas, las recepciones y las existencias. Los dobles intentos y los cambios de intención conservan su tratamiento idempotente. Pint conforme.
+
+## Reasignación supervisora de una tarea de recepción
+
+31/12/2026, 03:09 Madrid · MOB-05 · Rama `codex/mobile-fase3/task-supervisor-reassignment` en Servidor_MONGE. Se conservó el producto `21c80498` y se incorporó el Backend .30 `f3e1c352`. Alcance en el contrato .43 y la verificación de una reasignación supervisora con motivo y comprobante recuperable.
+
+DEC-001. Árbol cedido para el incremento, con la base y el producto inicial conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato y luego acreditar en SQLite la regla canónica para las tomas vigentes y caducadas, los pasos físicos pendientes de conciliación y la custodia del acuse original.
+
+OpenAPI .43 en `f2eedd25`, SHA-256 `d66db72d0a61ffbd98e0d96008304402ee918e618d8755f686bb12d521f6f299`, con 140 operaciones. `tasks.supervisor.reassign` exige la pareja exacta y `WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT`. La API reúne la versión, el operario actual y los candidatos habilitados. El acuse conserva el responsable anterior, el nuevo y la versión resultante a partir del evento y la auditoría WMS. El motivo queda en WMS.
+
+Foco SQLite 7 pruebas y 148 aserciones. Una reasignación de tarea pendiente extingue la toma real del operario anterior y deniega su renovación. Una tarea en curso mantiene la asignación mientras la toma está vigente y pasa a pausada al reasignarse después de caducar. Un paso físico iniciado conserva el bloqueo aun después de la caducidad. La relectura actual toma el bloqueo correspondiente y el comando Web conserva su propia transacción. Se mantiene una sola auditoría por operación, sin cambios de entradas o stock. Pint conforme.
+
 ## Autorización supervisora de devoluciones del portal
 
 31/12/2026, 02:58 Madrid · MOB-05 · Rama `codex/mobile-fase3/return-authorization` en Servidor_MONGE. Se conservaron los cinco archivos cedidos y se incorporó la base .29 completa `65adb63f`. Alcance en el contrato .42, cola exacta de Administración, autorización canónica de la solicitud anunciada y acuse recuperable.
@@ -388,3 +412,11 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de autorización supervisora de devolución solicitada
 
 31/12/2026, 03:00 Madrid · MOB-07 · Rama codex/mobile-fase3/return-authorization-fixture desde 65adb63f. DEC-001. Reutiliza expediciones trazadas y peticiones reales del fixture del Portal, con titulares aislados por cohorte. DEC-002. Acreditar dos solicitudes de tres unidades, una pareja supervisada y otra fuera de ámbito. Primera acción exacta. Pasar una autorización y recuperación del acuse dejando llegada, recepción e inventario intactos. Preparar modo Plan para la ventana coordinada.
+
+### Cohorte de reasignación supervisora de recepción
+
+31/12/2026, 03:20 Madrid · MOB-07 · Rama codex/mobile-fase3/task-reassignment-fixture desde 248d6a83. DEC-001. Reutiliza una recepción sintética pendiente y el comando WMS de toma del responsable anterior. DEC-002. Comprobar el cambio de responsable y la retirada de la toma con un solo evento y una sola auditoría Mobile, sin iniciar la tarea ni aplicar stock. Validar SQLite y Plan antes del recorrido coordinado.
+
+### Cohorte de llegada de una devolución autorizada
+
+31/12/2026, 03:30 Madrid · MOB-07 · Rama codex/mobile-fase3/return-arrival-fixture desde a87349f0. DEC-001. Reutiliza dos solicitudes de tres unidades del Portal y las autoriza con ReturnWorkflow. DEC-002. Registrar solo la llegada de la pareja del operario, cotejar el acuse con el evento, conservar el otro expediente autorizado y verificar que no hay recepción ni inventario adicional. Validar SQLite y Plan antes del recorrido coordinado.
