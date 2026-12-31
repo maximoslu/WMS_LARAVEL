@@ -101,7 +101,8 @@ final class MobileSupervisorReturnAuthorizationFixture
                 'autorizacion.recibo_y_ambito' => $receipt !== null && $receipt->operation === self::OPERATION
                     && (int) $receipt->subject_id === $primary->id && (int) $receipt->actor_id === $admin->id
                     && (int) $receipt->client_id === (int) $primary->client_id && (int) $receipt->warehouse_id === (int) $primary->warehouse_id
-                    && $receipt->completed_at !== null && (string) $receipt->completed_at === (string) $primary->getRawOriginal('authorized_at'),
+                    && $event !== null && $receipt->completed_at !== null
+                    && (string) $receipt->completed_at === (string) $event->getRawOriginal('created_at'),
                 'autorizacion.correlacion' => $receipt !== null && $event !== null && Str::isUuid($receipt->operation_key)
                     && $receipt->operation_key === $event->operation_key && $receipt->correlation_id === $event->operation_key,
             ];
