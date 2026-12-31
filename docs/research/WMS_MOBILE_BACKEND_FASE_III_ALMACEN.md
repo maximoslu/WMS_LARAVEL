@@ -669,4 +669,10 @@ El auditor concilia `acquire` y los tres eventos WMS `start`, `confirm_step` y `
 
 ### Liberación voluntaria de una toma de comprobación documental .60
 
-Servidor_MONGE · Almacén · Rama `codex/mobile-fase3/receipt-check-release`, base .59 `39994a32`. DEC-001 y DEC-002. Fijar primero el contrato .71 y aplicar el comando WMS `release` a una toma Mobile vigente de una comprobación pendiente con un único paso intacto. Acreditar motivo, actor, familia, pareja y versión. El acuse se recuperará desde el evento canónico tras una nueva toma. Pruebas exclusivamente aisladas.
+Servidor_MONGE · Almacén · Rama `codex/mobile-fase3/receipt-check-release`, base .59 `39994a32` con cohorte `80343aff`. DEC-001 y DEC-002. Contrato .71 de 217 operaciones, pin `347b68db`.
+
+El opt-in `WMS_MOBILE_LAB_RECEIPT_CHECK_RELEASE` anuncia `tasks.receipt-check.release` por parejas vigentes. El mismo selector de cierre identifica la comprobación documental .51. La liberación exige una tarea pendiente, un paso pendiente intacto y una toma Mobile vigente de la misma familia. Revalida el albarán y bloquea la pareja, el ámbito, la tarea y su paso. El operario presenta el ID de toma, la versión y un motivo de hasta 1000 caracteres.
+
+El comando WMS `release` incrementa la versión, retira la toma y deja la comprobación pendiente y disponible. Conserva paso, albarán, aviso, existencias y reservas. El acuse procede del evento y la auditoría WMS, y conserva la versión registrada aunque otro operario tome la tarea. El motivo queda en el evento canónico. La recuperación exige la misma persona y pareja vigente, también tras autenticar otra sesión.
+
+La regresión aislada de alta y cierre documental, asignación, tareas Web y perímetro obtuvo 45 pruebas y 1054 aserciones. Pint y la generación canónica Swagger, Hey API y Ajv del pin .71 pasaron. Se reprodujeron el rechazo de una toma Web, una familia distinta y un paso ya iniciado en Web, y la reversión de la liberación si falla su auditoría. La cohorte coordinada probará el recorrido HTTPS/MySQL sin nueva migración.
