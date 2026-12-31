@@ -1,5 +1,17 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Inspección conforme de una línea de devolución recibida
+
+31/12/2026, 04:12 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection`. Base .35 con fixture literal `794ca66a`, integración `37b196a1` y verificación ampliada `d62c5186`.
+
+DEC-001. Mantener el trabajo en el árbol cedido e incorporar el fixture exacto de la base compartida. La ventana queda coordinada con la cohorte sintética de devoluciones.
+
+DEC-002. Comprobar la compatibilidad con los acuses anteriores y verificar las dos secuencias Web y Mobile. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.48, 155 operaciones, `51a468af`, SHA-256 `364bc76b16c5ef9b8e6e5ddee587d121b38ac36806c742367523dfe7c72744e1`. El opt-in `WMS_MOBILE_LAB_RETURN_INSPECTION` anuncia `returns.inspect` a Almacén en las parejas exactas vigentes. La cola selecciona líneas pendientes con recepción positiva. La inspección registra motivo y observaciones de WMS, clasifica como conforme y conserva el expediente en inspección, pendiente de destino. El acuse del operador conserva la clasificación original después de un cambio de expediente.
+
+La prueba enlaza recepción Mobile de 2 de 3 unidades con inspección de la misma línea, lote, capacidad 10, cero palés completos y pico de 2. Coteja acuses separados, reversión ante un fallo del evento, actualización previa en Web, aislamiento de la otra pareja y retirada de ámbito. Las existencias, recepciones y avisos permanecen intactos. Regresión aditiva SQLite en memoria con 42 pruebas y 1.293 aserciones. Foco ampliado Mobile y Web con 13 pruebas y 519 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte sintética y acreditar un único evento y acuse de inspección en MySQL y Firefox.
+
 ## Decisión del titular de una devolución
 
 31/12/2026, 04:02 Madrid · MOB-06 · Portal de clientes · Servidor_MONGE. Rama `codex/mobile-fase3/portal-return-decision`. Base .34 con fixture literal `26920851`. Producto `0ae6eb09`.
