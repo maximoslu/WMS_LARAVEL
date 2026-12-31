@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.62
+  version: 1.8.0-lab.63
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -186,6 +186,25 @@ paths:
   /portal/incident-cases:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePortalCases
+      x-mobile-capability: portal.incident-cases.read
+      description: Lista los casos generales de Atención visibles para la cuenta titular o delegada autorizada, por actualización descendente.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Página de casos del cliente vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalCasePage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createMobilePortalIncidentCase
       x-mobile-capability: portal.incident-cases.create
@@ -200,6 +219,32 @@ paths:
       responses:
         '201': { $ref: '#/components/responses/MobilePortalIncidentCaseReceipt' }
         '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-cases/{case}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: case
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePortalCaseId' }
+    get:
+      operationId: readMobilePortalCaseThread
+      x-mobile-capability: portal.incident-cases.read
+      description: Consulta un caso general en ámbito y una página de sus mensajes en orden cronológico. El indicador de adjunto solo informa de su registro.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 30 } }
+      responses:
+        '200':
+          description: Resumen del caso e hilo paginado.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalCaseThread' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/incident-case-operations/{key}:
     parameters:
@@ -6901,6 +6946,52 @@ components:
         reference: { type: string, maxLength: 120 }
         state: { type: string, enum: [requested] }
         requestedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobilePortalCaseId:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    MobilePortalCaseSummary:
+      type: object
+      additionalProperties: false
+      required: [id, subject, category, state, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePortalCaseId' }
+        subject: { type: string, minLength: 1, maxLength: 160 }
+        category: { type: string, enum: [incident, service, question] }
+        state: { type: string, enum: [open, in_progress, resolved] }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        updatedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobilePortalCasePage:
+      type: object
+      additionalProperties: false
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePortalCaseSummary' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobilePortalCaseMessage:
+      type: object
+      additionalProperties: false
+      required: [body, createdAt, origin, hasAttachment]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 6000 }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        origin: { type: string, enum: [client, staff] }
+        hasAttachment: { type: boolean, description: Hay un adjunto registrado en el mensaje. }
+    MobilePortalCaseThread:
+      type: object
+      additionalProperties: false
+      required: [case, items, page, nextPage]
+      properties:
+        case: { $ref: '#/components/schemas/MobilePortalCaseSummary' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePortalCaseMessage' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobilePortalIncidentCaseCommand:
       type: object
       additionalProperties: false
