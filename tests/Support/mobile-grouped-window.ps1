@@ -18,6 +18,7 @@ param(
     [switch]$BookingApproval,
     [switch]$BookingRejection,
     [switch]$BookingCancellation,
+    [switch]$BookingSubmission,
 
     [switch]$PickingPlanning,
 
@@ -119,7 +120,8 @@ $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
-$bookingAction = if ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
+$runBookingWindow = $runBookingDecision -or $BookingSubmission
+$bookingAction = if ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
 $runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
@@ -175,12 +177,13 @@ $draftSubmitMigration = 'database/migrations/2026_12_30_233000_create_mobile_por
 $portalIncidentCaseMigration = 'database/migrations/2026_12_30_235000_create_mobile_portal_incident_case_receipts.php'
 $inboundAlertPreferenceMigration = 'database/migrations/2026_12_31_010000_add_lab_inbound_alert_consent_to_mobile_sessions.php'
 $bookingCancellationMigration = 'database/migrations/2026_12_31_020000_create_mobile_portal_booking_cancellation_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$bookingSubmissionMigration = 'database/migrations/2026_12_31_030000_create_mobile_portal_booking_submission_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
 if ($BlindCapture -and !$AgendaBlind) { throw 'La captura ciega requiere la ventana AgendaBlind.' }
-if ($runBookingDecision) {
+if ($runBookingWindow) {
     $bookingSwitch = "Booking$($bookingAction.Substring(0, 1).ToUpperInvariant())$($bookingAction.Substring(1))"
     $bookingWindowParameters = @('Mode', 'GroupCommit', 'GroupCohort', 'ConsumerScript', 'AgendaBlind', $bookingSwitch)
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object { $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent -and $_ -notin $bookingWindowParameters })
@@ -213,6 +216,7 @@ if ($DraftSubmit) { $groupMigrations += $draftSubmitMigration }
 if ($PortalIncidentCases) { $groupMigrations += $portalIncidentCaseMigration }
 if ($InboundAlertPreferences) { $groupMigrations += $inboundAlertPreferenceMigration }
 if ($BookingCancellation) { $groupMigrations += $bookingCancellationMigration }
+if ($BookingSubmission) { $groupMigrations += $bookingSubmissionMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
@@ -327,6 +331,7 @@ if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorizaci
 if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, una entrega interna en cola SQL exclusiva y lectura por el titular.' }
 if ($BookingRejection) { Write-Output 'Opt-in adicional: rechazo de Agenda, motivo de auditoría y entrega interna en cola SQL exclusiva.' }
 if ($BookingCancellation) { Write-Output 'Opt-in adicional: cancelación de cita solicitada sin nave por el titular, acuse y entrega interna en cola SQL exclusiva.' }
+if ($BookingSubmission) { Write-Output 'Opt-in adicional: alta de solicitud de Agenda por el titular, acuse y un trabajo interno sin reservar en cola exclusiva.' }
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
 if ($ReturnInspection) { Write-Output 'Opt-in adicional: inspección conforme de dos unidades con lote y pico, acuse por línea y lectura del titular.' }
@@ -435,6 +440,7 @@ try {
     $script:mobileGroupedBookingApproval = $BookingApproval.IsPresent
     $script:mobileGroupedBookingRejection = $BookingRejection.IsPresent
     $script:mobileGroupedBookingCancellation = $BookingCancellation.IsPresent
+    $script:mobileGroupedBookingSubmission = $BookingSubmission.IsPresent
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
     $script:mobileGroupedReturnInspection = $ReturnInspection.IsPresent
@@ -481,7 +487,9 @@ try {
             $environment.WMS_MOBILE_LAB_BOOKING_REJECTION = $environment.WMS_MOBILE_GROUP_BOOKING_REJECTION
             $environment.WMS_MOBILE_GROUP_BOOKING_CANCELLATION = if ($script:mobileGroupedBookingCancellation) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_CANCELLATION = $environment.WMS_MOBILE_GROUP_BOOKING_CANCELLATION
-            if ($runBookingDecision) {
+            $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION = if ($script:mobileGroupedBookingSubmission) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_SUBMISSION = $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION
+            if ($runBookingWindow) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
@@ -661,6 +669,16 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($BookingSubmission) {
+                $submission = $fixture.bookingSubmission
+                $hashes = @($submission.baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$submission.baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
+                    $submission.queue -cne $groupFixtureEnvironment.DB_QUEUE -or $submission.scheduledDate -cnotmatch '\A\d{4}-\d{2}-\d{2}\z') {
+                    throw 'Faltan las huellas, la fecha o la cola aislada del alta de Agenda.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BASELINE = ConvertTo-Json -InputObject $submission.baseline -Compress
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_DATE = $submission.scheduledDate
+            }
             if ($runBookingDecision) {
                 $baseline = $fixture.bookingApproval.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
@@ -1042,6 +1060,19 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
+        }
+        if ($BookingSubmission) {
+            $submission = $fixture.bookingSubmission
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_CLIENT_ID = $submission.clientId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_OWNER_LOGIN = $submission.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_OTHER_OWNER_LOGIN = $submission.otherOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_DELEGATE_LOGIN = $submission.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_PEER_OWNER_LOGIN = $submission.peerOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_TYPE = $submission.type
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_SCHEDULED_DATE = $submission.scheduledDate
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_CARRIER_NAME = $submission.carrierName
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_NOTES = $submission.notes
         }
         if ($runBookingDecision) {
             $approval = $fixture.bookingApproval
@@ -1531,6 +1562,7 @@ try {
             try {
                 $groupConsumerStarted = $true
                 if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
+                if ($BookingSubmission) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER = 'true' }
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($ReceiptQuarantineRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER = 'true' }
@@ -1668,6 +1700,12 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($BookingSubmission) {
+                            $bookingRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($bookingRetirement.bookingSubmissionAccountsRetired -ne 4 -or $bookingRetirement.bookingSubmissionClientsArchived -ne 2) {
+                                throw 'No se acreditó la retirada de las cuentas y clientes sintéticos del alta de Agenda.'
+                            }
+                        }
                         if ($runBookingDecision) {
                             $bookingRetirement = $closed.Stdout | ConvertFrom-Json
                             $metricPrefix = "booking$($bookingAction.Substring(0, 1).ToUpperInvariant())$($bookingAction.Substring(1))"
