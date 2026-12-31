@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
+use Tests\Support\MobileReceiptCheckIncidentResolutionFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
 use Tests\Support\MobileReturnEvidenceFixture;
@@ -333,6 +334,58 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         $receiptPath = DB::table('goods_receipts')->where('receipt_number', $manifest['receiptReference'])->value('document_path');
         Storage::disk('local')->assertExists($receiptPath);
         $this->getJson($document, $headers)->assertNotFound();
+    }
+
+    public function test_documentary_resolution_cohort_audits_the_single_supervisor_command_and_exact_custody(): void
+    {
+        [$admin, $operator] = $this->actors();
+        config(['mobile.receipt_check_incident_resolution' => true]);
+        $fixture = new MobileReceiptCheckIncidentResolutionFixture('RL31DEC75A001');
+        $manifest = $fixture->seed('password');
+        $baseline = $manifest['baseline'];
+        $this->assertSame(0, $fixture->audit($baseline, false)['receiptCheckIncidentResolutions']);
+        $task = OperationalTask::query()->findOrFail($manifest['taskId']);
+        $path = self::API.'/'.$task->id;
+        $contextPath = $path.'/receipt-check-incident-resolution-context';
+        $headers = $this->headers($admin);
+        $peer = User::query()->where('email', $manifest['peerAdminLogin'])->sole();
+        $peerHeaders = $this->headers($peer);
+        $this->getJson($contextPath, $this->headers($operator))->assertForbidden();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].'/receipt-check-incident-resolution-context', $headers)->assertNotFound();
+        $context = $this->getJson($contextPath, $headers)->assertOk()->assertJsonPath('version', 4)
+            ->assertJsonPath('taskStatus', 'incident')->assertJsonPath('receiptStatus', 'pending_review')->assertJsonMissingPath('reason')->json();
+        $this->getJson($contextPath, $peerHeaders)->assertOk()->assertExactJson($context);
+        $key = (string) Str::uuid();
+        $proof = $path.'/receipt-check-incident-resolution-operations/'.$key;
+        $receipt = $this->postJson($path.'/resolve-receipt-check-incident', [
+            'version' => $context['version'], 'precondition' => $context['precondition'], 'reason' => $manifest['reason'],
+        ], $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('taskStatus', 'paused')->assertJsonPath('version', 5)->assertJsonMissingPath('reason')->json();
+        $this->getJson($proof, $this->headers($admin))->assertOk()->assertExactJson($receipt);
+        $this->getJson($proof, $peerHeaders)->assertNotFound();
+        $this->getJson($contextPath, $peerHeaders)->assertConflict();
+        $this->assertSame([
+            'receiptCheckIncidentResolutions' => 1, 'receiptCheckIncidentResolutionEvents' => 1,
+            'receiptCheckIncidentResolutionStatus' => 'paused', 'receiptCheckIncidentResolutionVersion' => 5,
+            'receiptCheckIncidentResolutionStep' => 'pending', 'receiptCheckIncidentResolutionMovements' => 0,
+        ], $fixture->audit($baseline, true));
+
+        $lease = $task->fresh()->assignment_expires_at;
+        $task->forceFill(['assignment_expires_at' => $lease->copy()->addSeconds(5)])->save();
+        try {
+            $fixture->audit($baseline, true);
+            $this->fail('El auditor debe rechazar la extensión de una toma durante la resolución.');
+        } catch (MobileReceiptTaskCreationAuditException $exception) {
+            $this->assertStringContainsString('tarea.identidad_y_toma', $exception->getMessage());
+        } finally {
+            $task->forceFill(['assignment_expires_at' => $lease])->save();
+        }
+        $this->assertSame([
+            'receiptTaskCreationScopesRetired' => 3, 'receiptTaskCreationClientsArchived' => 2,
+            'receiptCheckIncidentResolutionSeedSessionsRevoked' => 1, 'receiptCheckIncidentResolutionPeerAccountsRetired' => 1,
+        ], $fixture->close());
+        $this->assertFalse($peer->refresh()->active);
+        $this->getJson($proof, $headers)->assertNotFound();
     }
 
     private function actors(): array

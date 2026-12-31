@@ -73,6 +73,7 @@ param(
     [switch]$ReceiptCheckRelease,
     [switch]$ReceiptCheckDocument,
     [switch]$ReceiptCheckIncident,
+    [switch]$ReceiptCheckIncidentResolution,
     [switch]$SupervisorTaskAssignment,
     [switch]$SupervisorTaskReassignment,
     [switch]$SupervisorReturnAuthorization,
@@ -346,8 +347,9 @@ if ($ReceiptCheckCompletion -and (!$AgendaBlind -or !$GroupCohort -or !$Consumer
 if ($ReceiptCheckRelease -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $ReceiptTaskCreation -or $ReceiptCheckCompletion -or $SupervisorTaskAssignment -or $SupervisorTaskReassignment -or $GuidedReceipt -or $GuidedPalletReceipt -or $runBookingWindow -or $PickingExecute -or $PickingMulti)) {
     throw 'ReceiptCheckRelease exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, sin circuitos de recepción, tareas o citas en paralelo.'
 }
-if ($ReceiptCheckIncident -or $ReceiptCheckDocument) {
-    $documentarySwitch = if ($ReceiptCheckIncident) { 'ReceiptCheckIncident' } else { 'ReceiptCheckDocument' }
+if ($ReceiptCheckIncidentResolution -or $ReceiptCheckIncident -or $ReceiptCheckDocument) {
+    $documentarySwitch = if ($ReceiptCheckIncidentResolution) { 'ReceiptCheckIncidentResolution' }
+        elseif ($ReceiptCheckIncident) { 'ReceiptCheckIncident' } else { 'ReceiptCheckDocument' }
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object {
         $_ -notin @('AgendaBlind', $documentarySwitch) -and $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent
     })
@@ -411,6 +413,7 @@ if ($ReceiptCheckCompletion) { Write-Output 'Comprobación documental: una toma 
 if ($ReceiptCheckRelease) { Write-Output 'Comprobación documental: una liberación Mobile, una nueva toma de otro operario y conservación del albarán.' }
 if ($ReceiptCheckDocument) { Write-Output 'Comprobación documental: una toma Mobile y una descarga privada auditada del albarán, con tarea pendiente y stock intacto.' }
 if ($ReceiptCheckIncident) { Write-Output 'Comprobación documental: una toma Mobile y una incidencia con los eventos de inicio y registro, paso intacto y comprobante recuperado.' }
+if ($ReceiptCheckIncidentResolution) { Write-Output 'Comprobación documental: una resolución de Administración con toma y paso pendientes intactos, comprobante recuperado y cero stock.' }
 if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
 if ($SupervisorTaskReassignment) { Write-Output 'Opt-in adicional: reasignación supervisora de una tarea de recepción pendiente con toma vigente.' }
 if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
@@ -537,6 +540,7 @@ try {
     $script:mobileGroupedReceiptCheckRelease = $ReceiptCheckRelease.IsPresent
     $script:mobileGroupedReceiptCheckDocument = $ReceiptCheckDocument.IsPresent
     $script:mobileGroupedReceiptCheckIncident = $ReceiptCheckIncident.IsPresent
+    $script:mobileGroupedReceiptCheckIncidentResolution = $ReceiptCheckIncidentResolution.IsPresent
     $script:mobileGroupedSupervisorTaskAssignment = $SupervisorTaskAssignment.IsPresent
     $script:mobileGroupedSupervisorTaskReassignment = $SupervisorTaskReassignment.IsPresent
     $script:mobileGroupedSupervisorReturnAuthorization = $SupervisorReturnAuthorization.IsPresent
@@ -743,6 +747,9 @@ try {
             $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RELEASE
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT = if ($script:mobileGroupedReceiptCheckIncident) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT
+            $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION = if ($script:mobileGroupedReceiptCheckIncidentResolution) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION
+            if ($script:mobileGroupedReceiptCheckIncidentResolution) { $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '300' }
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT = if ($script:mobileGroupedSupervisorTaskAssignment) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT = $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT = if ($script:mobileGroupedSupervisorTaskReassignment) { 'true' } else { 'false' }
@@ -825,6 +832,10 @@ try {
                 $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-grouped-fixture.php'
             }
             $seedEnvironment = $groupFixtureEnvironment.Clone()
+            if ($ReceiptCheckIncidentResolution) {
+                if (!(Test-Path -LiteralPath $fixtureFile -PathType Leaf)) { throw 'Falta la credencial sintética del recinto.' }
+                $seedEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_FIXTURE_FILE = $fixtureFile
+            }
             if ($ReturnReintegration -or $ReturnHold -or $ReturnHeldRelease) { $seedEnvironment.CACHE_STORE = 'array' }
             $fixtureResult = Invoke-CapturedLabProcess $php @($groupFixtureScript,'seed') $seedEnvironment
             Write-LabTestResult $fixtureResult
@@ -937,6 +948,14 @@ try {
                     throw 'Faltan las huellas de partida de la incidencia documental.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            }
+            if ($ReceiptCheckIncidentResolution) {
+                $baseline = $fixture.receiptCheckIncidentResolution.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida de la resolución documental.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($ReceiptCheckDocument) {
                 $baseline = $fixture.receiptCheckDocument.baseline
@@ -1699,6 +1718,32 @@ try {
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
+        if ($ReceiptCheckIncidentResolution) {
+            $resolution = $fixture.receiptCheckIncidentResolution
+            if ([DateTimeOffset]$resolution.leaseExpiresAt -le [DateTimeOffset]::UtcNow) {
+                throw 'La toma sintética venció antes del recorrido de resolución.'
+            }
+            $prefix = 'MAXIMO_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION_'
+            $variables = @{
+                E2E = '1'
+                TASK_ID = $resolution.taskId
+                REFERENCE = $resolution.reference
+                CLIENT_ID = $resolution.clientId
+                WAREHOUSE_ID = $resolution.warehouseId
+                RECEIPT_ID = $resolution.receiptId
+                RECEIPT_REFERENCE = $resolution.receiptReference
+                STEP_ID = $resolution.stepId
+                OTHER_TASK_ID = $resolution.otherTaskId
+                OTHER_REFERENCE = $resolution.otherReference
+                OTHER_CLIENT_ID = $resolution.otherClientId
+                OTHER_WAREHOUSE_ID = $resolution.otherWarehouseId
+                OPERATOR_LOGIN = $resolution.operatorLogin
+                ADMIN_LOGIN = $resolution.adminLogin
+                PEER_ADMIN_LOGIN = $resolution.peerAdminLogin
+                REASON = $resolution.reason
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ReceiptCheckDocument) {
             $documentCheck = $fixture.receiptCheckDocument
             if ($documentCheck.fileBytes -ne 606 -or $documentCheck.fileSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
@@ -2109,6 +2154,7 @@ try {
                 if ($ReceiptCheckCompletion) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION_BROWSER = 'true' }
                 if ($ReceiptCheckRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RELEASE_BROWSER = 'true' }
                 if ($ReceiptCheckIncident) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_BROWSER = 'true' }
+                if ($ReceiptCheckIncidentResolution) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_BROWSER = 'true' }
                 if ($ReceiptCheckDocument) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT_BROWSER = 'true' }
                 if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
                 if ($runGroupedReturn) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
@@ -2288,6 +2334,13 @@ try {
                             $expectedDocumentScopes = if ($ReceiptCheckRelease) { 4 } else { 2 }
                             if ($documentRetirement.receiptTaskCreationScopesRetired -ne $expectedDocumentScopes -or $documentRetirement.receiptTaskCreationClientsArchived -ne 2) {
                                 throw 'No se acreditó la retirada de los ámbitos sintéticos de comprobación documental.'
+                            }
+                        }
+                        if ($ReceiptCheckIncidentResolution) {
+                            $resolutionRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($resolutionRetirement.receiptTaskCreationScopesRetired -ne 3 -or $resolutionRetirement.receiptTaskCreationClientsArchived -ne 2 -or
+                                $resolutionRetirement.receiptCheckIncidentResolutionSeedSessionsRevoked -ne 1 -or $resolutionRetirement.receiptCheckIncidentResolutionPeerAccountsRetired -ne 1) {
+                                throw 'No se acreditó la retirada de clientes, ámbitos, sesión y cuenta de control de resolución documental.'
                             }
                         }
                         if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) {
