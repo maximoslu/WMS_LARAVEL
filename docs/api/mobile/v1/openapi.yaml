@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.69
+  version: 1.8.0-lab.70
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -314,6 +314,30 @@ paths:
         '201': { $ref: '#/components/responses/MobilePortalIncidentCaseReceipt' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/incident-cases/open:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: openMobilePortalGeneralCase
+      x-mobile-capability: portal.incident-cases.open
+      description: Abre un caso general en la cuenta titular o delegada con permiso de Atención y en el cliente vigente indicado. Registra el primer mensaje con la categoría Web elegida. El cuerpo JSON admite hasta 8192 bytes y la misma intención con la misma clave recupera el acuse original.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalCaseOpeningInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobilePortalCaseOpeningReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/incident-cases/{case}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -488,6 +512,22 @@ paths:
       description: Recupera el comprobante del caso para la cuenta creadora y su cliente en el ámbito vigente.
       responses:
         '200': { $ref: '#/components/responses/MobilePortalIncidentCaseReceipt' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-case-opening-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+      - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    get:
+      operationId: readMobilePortalCaseOpeningReceipt
+      x-mobile-capability: portal.incident-cases.open
+      description: Recupera el comprobante original de apertura solo para su autor, con su cliente declarado y el permiso de Atención vigentes. Conserva la categoría y el estado iniciales aunque el caso avance.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalCaseOpeningReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/order-draft-options:
     parameters:
@@ -4749,6 +4789,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalCaseReplyReceipt' }
+    MobilePortalCaseOpeningReceipt:
+      description: Comprobante del alta de un caso general en Atención.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalCaseOpeningReceipt' }
     MobilePortalIncidentCaseReceipt:
       description: Comprobante del alta de un caso de soporte por incidencia.
       headers:
@@ -7433,6 +7481,28 @@ components:
         state: { type: string, const: completed }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobilePortalCaseOpeningInput:
+      type: object
+      additionalProperties: false
+      required: [clientId, category, subject, body]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        category: { type: string, enum: [incident, service, question] }
+        subject: { type: string, minLength: 1, maxLength: 160 }
+        body: { type: string, minLength: 1, maxLength: 6000 }
+    MobilePortalCaseOpeningReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, clientId, caseId, category, caseState, state, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        caseId: { $ref: '#/components/schemas/MobilePortalCaseId' }
+        category: { type: string, enum: [incident, service, question] }
+        caseState: { type: string, const: open }
+        state: { type: string, const: completed }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobilePortalIncidentCaseCommand:
       type: object
       additionalProperties: false
