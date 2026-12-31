@@ -43,6 +43,7 @@ return [
     'booking_approval' => $grouped && env('WMS_MOBILE_LAB_BOOKING_APPROVAL', false) === true,
     'booking_planning' => $grouped && env('WMS_MOBILE_LAB_BOOKING_PLANNING', false) === true,
     'booking_rejection' => $grouped && env('WMS_MOBILE_LAB_BOOKING_REJECTION', false) === true,
+    'booking_operation' => $grouped && env('WMS_MOBILE_LAB_BOOKING_OPERATION', false) === true,
     'portal_booking_cancellation' => $grouped && env('WMS_MOBILE_LAB_PORTAL_BOOKING_CANCELLATION', false) === true,
     'portal_order_cancellation' => $grouped && env('WMS_MOBILE_LAB_PORTAL_ORDER_CANCELLATION', false) === true,
     'portal_booking_submission' => $grouped && env('WMS_MOBILE_LAB_PORTAL_BOOKING_SUBMISSION', false) === true,
