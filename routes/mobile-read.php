@@ -4,6 +4,7 @@ use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryReaderController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\CountDiscrepanciesController;
+use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\InboundAlertPreferenceController;
@@ -59,6 +60,12 @@ Route::get('/executive', [OperationsReadController::class, 'executive'])->name('
 Route::get('/executive/location-capacity', LocationCapacityController::class)->name('executive.location-capacity');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
 Route::get('/inventory/count-discrepancies', [CountDiscrepanciesController::class, 'index'])->name('inventory.count-discrepancies.index');
+Route::get('/inventory/count-discrepancies/pending', [CountDiscrepancyApprovalController::class, 'pending'])
+    ->name('inventory.count-discrepancies.pending');
+Route::get('/inventory/count-discrepancies/{count}/lines/{line}/approval-context', [CountDiscrepancyApprovalController::class, 'context'])
+    ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])->name('inventory.count-discrepancies.approval-context');
+Route::get('/inventory/count-discrepancies/approval-operations/{key}', [CountDiscrepancyApprovalController::class, 'operation'])
+    ->where('key', '[0-9a-f-]{36}')->name('inventory.count-discrepancies.approval-operation');
 Route::get('/inventory/count-discrepancies/{count}', [CountDiscrepanciesController::class, 'show'])
     ->where('count', '[1-9][0-9]{0,17}')->name('inventory.count-discrepancies.show');
 Route::get('/tasks/picking', PickingPlanningController::class)->name('tasks.picking');

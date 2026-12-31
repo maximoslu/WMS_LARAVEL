@@ -251,9 +251,25 @@ class BlindStockCount
         }, 5);
     }
 
-    public function decide(User $actor, StockInventorySession $session, StockInventoryCountLine $line, array $input): string
+    /** Called with the review line locked. The stock locks remain held through the decision. */
+    public function looseApprovalStockState(StockInventoryCountLine $line): string
     {
-        return DB::transaction(function () use ($actor, $session, $line, $input): string {
+        $batch = $this->lockBatch($line);
+        $stock = $batch ? $this->lockedSnapshot($batch, $line->capturesSerials(), $line->identity['location_code']) : null;
+        if ($stock === null || $stock['signature'] !== $line->stock_signature) {
+            return 'changed';
+        }
+
+        return $batch->active && $batch->item !== null && ! $batch->serial_tracked && $batch->canSplitLooseUnits()
+            && count($stock['units']) === 1 && $stock['units'][0]['id'] === null
+            && $batch->status === StockPallet::STATUS_AVAILABLE && blank($batch->blocked_reason)
+            && ! in_array($batch->stock_category, [StockPallet::CATEGORY_BLOCKED, StockPallet::CATEGORY_OBSOLETE], true)
+            ? 'current' : 'ineligible';
+    }
+
+    public function decide(User $actor, StockInventorySession $session, StockInventoryCountLine $line, array $input, ?string $correlationId = null): string
+    {
+        return DB::transaction(function () use ($actor, $session, $line, $input, $correlationId): string {
             $session = $this->lockSession($session, requireOpen: false);
             $line = $session->countLines()->lockForUpdate()->findOrFail($line->id);
             $this->authorizeManager($actor, $session);
@@ -306,7 +322,7 @@ class BlindStockCount
             }
 
             if ($line->state === 'stale' || $stock === null || $stock['signature'] !== $line->stock_signature) {
-                return $this->markStale($actor, $session, $line);
+                return $this->markStale($actor, $session, $line, $correlationId);
             }
 
             $readings = $line->readings()->where('version', $line->version)->lockForUpdate()->get();
@@ -317,7 +333,7 @@ class BlindStockCount
             }
 
             $movement = $this->adjust($actor, $session, $line, $batch, $stock, $second->physical_units, $reason);
-            $this->finishDecision($actor, $session, $line, 'adjusted', $reason, $movement->id);
+            $this->finishDecision($actor, $session, $line, 'adjusted', $reason, $movement->id, $correlationId);
 
             return 'saved';
         }, 5);
@@ -467,17 +483,17 @@ class BlindStockCount
         return $session;
     }
 
-    private function markStale(User $actor, StockInventorySession $session, StockInventoryCountLine $line): string
+    private function markStale(User $actor, StockInventorySession $session, StockInventoryCountLine $line, ?string $correlationId = null): string
     {
         if ($line->state !== 'stale') {
             $line->update(['state' => 'stale']);
-            $this->event($actor, $session, 'stale', ['line_id' => $line->id, 'version' => $line->version]);
+            $this->event($actor, $session, 'stale', ['line_id' => $line->id, 'version' => $line->version], $correlationId);
         }
 
         return 'stale';
     }
 
-    private function finishDecision(User $actor, StockInventorySession $session, StockInventoryCountLine $line, string $state, string $reason, ?int $movement = null): void
+    private function finishDecision(User $actor, StockInventorySession $session, StockInventoryCountLine $line, string $state, string $reason, ?int $movement = null, ?string $correlationId = null): void
     {
         $line->update([
             'state' => $state, 'decided_by' => $actor->id, 'decided_at' => now(),
@@ -485,7 +501,7 @@ class BlindStockCount
         ]);
         $this->event($actor, $session, $state, [
             'line_id' => $line->id, 'version' => $line->version, 'reason' => $reason, 'movement_id' => $movement,
-        ]);
+        ], $correlationId);
         $this->closeIfFinished($actor, $session);
     }
 
@@ -502,11 +518,12 @@ class BlindStockCount
         }
     }
 
-    private function event(User $actor, StockInventorySession $session, string $action, array $values = []): void
+    private function event(User $actor, StockInventorySession $session, string $action, array $values = [], ?string $correlationId = null): void
     {
         $this->audit->record(
             event: 'stock_count_'.$action, module: 'stock_inventory', description: 'Recuento físico de inventario.',
             auditable: $session, user: $actor, clientId: $session->client_id, newValues: $values,
+            correlationId: $correlationId, source: $correlationId === null ? 'web' : 'mobile',
         );
     }
 
