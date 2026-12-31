@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\PortalCase;
 use App\Models\Role;
-use App\Notifications\PortalUpdate;
 use App\Services\ClientPortal\PortalCaseOpening;
 use App\Services\ClientPortal\PortalCaseReplies;
 use App\Services\ClientPortal\PortalCaseVisibility;
@@ -86,19 +85,7 @@ final class PortalCaseController extends Controller
                 return $ticket;
             }
 
-            $ticket->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => true, 'body' => $data['body']]);
-            $ticket->update([
-                'status' => $data['status'] ?? $ticket->status,
-                'assigned_to' => ! empty($data['assign']) ? $actor->id : $ticket->assigned_to,
-            ]);
-            $recipient = $ticket->client->users()->whereKey($ticket->opened_by)->where('active', true)
-                ->where('portal_notices_enabled', true)->first();
-            if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null
-                || ($ticket->return_public_id === null && in_array('cases', $recipient->portal_permissions, true)))) {
-                $recipient->notify(new PortalUpdate('Respuesta de Administración', $ticket->subject,
-                    route('client-portal.cases.show', $ticket->public_id, false)));
-            }
-            $ticket->touch();
+            $replies->fromStaff($ticket, $actor, $data['body'], $data['status'] ?? null, ! empty($data['assign']), $attachment);
 
             return $ticket;
         });
