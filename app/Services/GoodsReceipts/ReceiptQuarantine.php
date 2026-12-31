@@ -155,11 +155,12 @@ final class ReceiptQuarantine
     public function release(
         User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey,
         ?int $returnDestination = null, bool $returnWorkflow = false, ?Closure $verifyPrecondition = null,
+        bool $requireAvailableDestination = false,
     ): ReceiptQuarantineCase {
         $reason = $this->reason($reason, $operationKey);
         $operationKey = strtolower($operationKey);
 
-        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow, $verifyPrecondition): ReceiptQuarantineCase {
+        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow, $verifyPrecondition, $requireAvailableDestination): ReceiptQuarantineCase {
             $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
             $case = $receipt->quarantineCases()->lockForUpdate()->findOrFail($case->id);
             $actor = $this->authorizeCase($actor, $receipt, $case, true);
@@ -196,8 +197,11 @@ final class ReceiptQuarantine
                 409, 'La partida requiere conciliación antes de liberar la cuarentena.');
             abort_unless($batch->item?->isOperational() && (int) $batch->item->client_id === (int) $receipt->client_id
                 && $batch->item->stock_category === Item::CATEGORY_IN_USE, 409, 'El artículo sigue bloqueado o fuera de uso.');
-            if ($destination !== null && in_array($this->locationAccreditation->operationalUse($destination, currentRead: true),
-                [LocationUse::Quarantine, ...($returnDestination === null ? [] : [LocationUse::Blocked])], true)) {
+            $destinationUse = $destination === null ? null : $this->locationAccreditation->operationalUse($destination, currentRead: true);
+            if ($requireAvailableDestination && $destinationUse !== LocationUse::Available) {
+                $this->invalid('reason', 'La ubicación de destino debe estar acreditada para stock disponible.');
+            }
+            if (in_array($destinationUse, [LocationUse::Quarantine, ...($returnDestination === null ? [] : [LocationUse::Blocked])], true)) {
                 $this->invalid('reason', 'La partida sigue en una zona acreditada de cuarentena. Mantén la retención y coordina un traslado autorizado antes de liberarla.');
             }
 

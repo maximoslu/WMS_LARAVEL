@@ -191,6 +191,9 @@ final class MobileAccess
                 $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT_EVIDENCE, 'scopes' => $inspectionScopes] + $scope;
             }
         }
+        if ($this->canReleasePortalReturnHold($user) && ($releaseScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnHeldRelease::OPERATION, 'scopes' => $releaseScopes] + $scope;
+        }
         $returnDispositions = array_filter(MobileReturnDisposition::cases(), fn (MobileReturnDisposition $mode): bool => $mode->enabled());
         if ($returnDispositions !== [] && $this->canManagePortalReturnDispositions($user)
             && ($dispositionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
@@ -463,6 +466,12 @@ final class MobileAccess
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_inspection_evidence') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canReleasePortalReturnHold(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_held_release') === true
+            && $this->canManagePortalReturnDispositions($user);
     }
 
     public function canManagePortalReturnDispositions(User $user): bool

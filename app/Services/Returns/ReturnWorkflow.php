@@ -278,7 +278,8 @@ final class ReturnWorkflow
                 $this->fail('La mercancía ya está retenida.');
             }
             if ($decision === 'accept') {
-                $this->stock->release($actor, $line, $reason, $key, isset($data['location_id']) ? (int) $data['location_id'] : null);
+                $this->stock->release($actor, $line, $reason, $key, isset($data['location_id']) ? (int) $data['location_id'] : null,
+                    requireAvailableDestination: ! empty($data['require_available_destination']));
             } else {
                 $this->stock->discard($actor, $line, $reason, $key);
             }

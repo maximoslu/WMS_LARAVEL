@@ -176,12 +176,13 @@ final class ReturnStock
         return $this->confirmation->confirm($receipt, $actor);
     }
 
-    public function release(User $actor, ReturnLine $line, string $reason, string $key, ?int $destination = null): void
+    public function release(User $actor, ReturnLine $line, string $reason, string $key, ?int $destination = null, bool $requireAvailableDestination = false): void
     {
         $receipt = $line->receipt()->firstOrFail();
         $case = $receipt->quarantineCases()->with('receiptLine.item')->sole();
         $this->checkAvailableDates($case->receiptLine->item, $case->receiptLine->shelf_life);
-        $this->quarantine->release($actor, $receipt, $case, $reason, $key, returnDestination: $destination, returnWorkflow: true);
+        $this->quarantine->release($actor, $receipt, $case, $reason, $key, returnDestination: $destination,
+            returnWorkflow: true, requireAvailableDestination: $requireAvailableDestination);
     }
 
     public function discard(User $actor, ReturnLine $line, string $reason, string $key): void

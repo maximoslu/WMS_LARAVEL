@@ -16,6 +16,7 @@ use App\Http\Controllers\Mobile\PortalReturnClosureController;
 use App\Http\Controllers\Mobile\PortalReturnDecisionController;
 use App\Http\Controllers\Mobile\PortalReturnDispositionController;
 use App\Http\Controllers\Mobile\PortalReturnIntakeController;
+use App\Http\Controllers\Mobile\PortalReturnHeldReleaseController;
 use App\Http\Controllers\Mobile\PortalReturnReceivingController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
@@ -51,6 +52,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->defaults('disposition', 'reject')->name('returns.rejection.index');
         Route::get('/returns/{case}/lines/{line}/rejection-operations/{key}', [PortalReturnDispositionController::class, 'operation'])
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'reject')->name('returns.rejection.operation');
+        Route::get('/returns/release-hold-queue', [PortalReturnHeldReleaseController::class, 'index'])->name('returns.release-hold.index');
+        Route::get('/returns/release-hold-locations', [PortalReturnHeldReleaseController::class, 'locations'])->name('returns.release-hold.locations');
+        Route::get('/returns/{case}/lines/{line}/release-hold-operations/{key}', [PortalReturnHeldReleaseController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.release-hold.operation');
         Route::get('/returns/hold-queue', [PortalReturnDispositionController::class, 'index'])
             ->defaults('disposition', 'hold')->name('returns.hold.index');
         Route::get('/returns/hold-locations', [PortalReturnDispositionController::class, 'locations'])
@@ -154,6 +159,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/returns/{case}/lines/{line}/reject', [PortalReturnDispositionController::class, 'store'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'reject')
         ->middleware(['throttle:30,1,mobile-return-rejection', MobileBearer::class])->name('returns.rejection.store');
+    Route::post('/returns/{case}/lines/{line}/release-hold', [PortalReturnHeldReleaseController::class, 'store'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
+        ->middleware(['throttle:30,1,mobile-return-held-release', MobileBearer::class])->name('returns.release-hold.store');
     Route::post('/returns/{case}/lines/{line}/hold', [PortalReturnDispositionController::class, 'store'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'hold')
         ->middleware(['throttle:30,1,mobile-return-hold', MobileBearer::class])->name('returns.hold.store');

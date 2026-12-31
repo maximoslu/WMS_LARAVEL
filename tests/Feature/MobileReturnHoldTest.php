@@ -207,6 +207,85 @@ final class MobileReturnHoldTest extends TestCase
         $this->assertDatabaseCount('mobile_operation_receipts', 1);
     }
 
+    public function test_releases_reviewed_held_units_to_an_available_location_without_a_second_receipt(): void
+    {
+        config(['mobile.return_held_release' => true]);
+        $fixture = ReturnFixture::make();
+        $case = $this->inspect($fixture, evidence: true);
+        $line = $case->lines()->sole();
+        $location = $this->quarantineLocation($fixture, 'CUARENTENA-LIBERACION');
+        $destination = $fixture['destination'];
+        LocationCapacitySetting::query()->updateOrCreate(['location_id' => $destination->id], [
+            'version' => 1, 'facts' => ['use' => ['status' => 'accredited', 'value' => 'available']],
+        ]);
+        $session = $this->headers($fixture['admin']);
+        $pair = $this->pair($fixture);
+        $base = self::API.'/returns/'.$case->public_id.'/lines/'.$line->id;
+        $holdKey = (string) Str::uuid();
+        $queue = self::API.'/returns/release-hold-queue?'.$pair;
+        $before = $this->available($fixture);
+        $held = $this->postJson($base.'/hold', [
+            'precondition' => $this->getJson(self::API.'/returns/hold-queue?'.$pair, $session)->assertOk()->json('items.0.precondition'),
+            'locationId' => (string) $location->id, 'reason' => 'Retención ficticia de control',
+        ], $session + ['Idempotency-Key' => $holdKey])->assertOk()->json();
+        $this->getJson($queue, $session)->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame($before, $this->available($fixture));
+        $workflow = app(ReturnWorkflow::class);
+        $workflow->execute($fixture['admin'], $case, 'close', ReturnFixture::key() + ['reason' => 'Cierre con retención activa']);
+        $workflow->execute($fixture['operator'], $case, 'inspect', ReturnFixture::key() + [
+            'reason' => 'Revisión conforme de la línea retenida', 'line_id' => $line->id, 'classification' => 'conforming',
+            'lot' => $fixture['original']->lot, 'units_per_pallet' => 10, 'pallet_count' => 0, 'peak_quantities' => '2',
+        ]);
+        $given = $this->getJson($queue, $session)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.precondition', null);
+        $this->assertNull($given->json('items.0.precondition'));
+        app(ClientReturns::class)->respond($fixture['customer'], $case->public_id, 'approved', 'Conformidad sintética', (string) Str::uuid());
+        $review = $this->getJson($queue, $session)->assertOk()->assertJsonPath('items.0.receivedUnits', 2)
+            ->assertJsonPath('items.0.quarantineId', $held['quarantineId'])->json('items.0.precondition');
+        $locations = $this->getJson(self::API.'/returns/release-hold-locations?'.$pair, $session)->assertOk()->json('items');
+        $this->assertContains((string) $destination->id, array_column($locations, 'id'));
+        $this->assertNotContains((string) $location->id, array_column($locations, 'id'));
+        $key = (string) Str::uuid();
+        $receiptPath = $base.'/release-hold-operations/'.$key;
+        $reason = 'Libera tras inspección y conformidad';
+        $body = ['precondition' => $review, 'locationId' => (string) $destination->id, 'reason' => $reason];
+        $header = $session + ['Idempotency-Key' => $key];
+        $movementsBefore = InventoryMovement::query()->count();
+
+        $this->postJson($base.'/release-hold', ['locationId' => (string) $location->id] + $body, $header)->assertUnprocessable();
+        $this->postJson($base.'/release-hold', ['precondition' => str_repeat('0', 64)] + $body, $header)->assertConflict();
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $this->assertSame($movementsBefore, InventoryMovement::query()->count());
+        $proof = $this->postJson($base.'/release-hold', $body, $header)->assertOk()->assertJsonPath('state', 'accepted')
+            ->assertJsonPath('releasedUnits', 2)->assertJsonPath('unitsDelta', 0)->assertJsonPath('receiptId', $held['receiptId'])
+            ->assertJsonPath('locationId', (string) $destination->id)->json();
+
+        $this->assertSame($before + 2, $this->available($fixture));
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('inventory_movements', $movementsBefore + 2);
+        $this->assertDatabaseHas('inventory_movements', [
+            'id' => (int) $proof['unblockMovementId'], 'movement_type' => InventoryMovement::UNBLOCK, 'units_delta' => 0,
+        ]);
+        $this->assertDatabaseHas('inventory_movements', [
+            'id' => (int) $proof['transferMovementId'], 'movement_type' => InventoryMovement::TRANSFER, 'units_delta' => 0,
+        ]);
+        $quarantine = ReceiptQuarantineCase::query()->findOrFail((int) $held['quarantineId']);
+        $this->assertSame(ReceiptQuarantineCase::RELEASED, $quarantine->status);
+        $this->assertSame(self::PDF, Storage::disk('local')->get($quarantine->evidence_path));
+        $this->assertSame('closed', $case->refresh()->state);
+        $this->assertSame('accepted', $line->refresh()->state);
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
+
+        $resumed = $this->headers($fixture['admin']);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->getJson($base.'/hold-operations/'.$holdKey, $resumed)->assertOk()->assertExactJson($held);
+        $this->postJson($base.'/release-hold', $body, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/release-hold', ['reason' => 'Otro motivo'] + $body, $resumed + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->assertDatabaseCount('inventory_movements', $movementsBefore + 2);
+    }
+
     private function inspect(array $fixture, bool $evidence): ReturnCase
     {
         $requested = app(ClientReturns::class)->request($fixture['customer'], $fixture['dispatch']->id, [
