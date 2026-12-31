@@ -38,11 +38,12 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'client_decision'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'client_decision'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
             'client_decision' => '-RET-DEC',
+            'inspect' => '-RET-INSP',
             'receive' => '-RET-REC',
             'arrive' => '-RET-ARR',
             'authorize' => '-RET-AUTH',
@@ -348,10 +349,12 @@ final class MobilePortalReturnLabFixture
 
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
         if ($this->intake !== null) {
-            if ($this->intake === 'receive') {
+            if (in_array($this->intake, ['receive', 'inspect'], true)) {
                 $primaryCase = $returns->firstWhere('client_id', $own->id);
+                $masked = $this->intake === 'inspect'
+                    ? ['state', 'classification', 'defect', 'observations', 'inspected_by', 'updated_at'] : ['state', 'received_units', 'updated_at'];
                 $stable['lines'] = $rows['lines']->map(static fn (object $line): array => (int) $line->return_case_id === (int) $primaryCase->id
-                    ? array_diff_key((array) $line, array_flip(['state', 'received_units', 'updated_at'])) : (array) $line);
+                    ? array_diff_key((array) $line, array_flip($masked)) : (array) $line);
             } elseif ($this->intake !== 'client_decision') {
                 $masked = $this->intake === 'arrive' ? ['state', 'updated_at', 'arrived_at'] : ['state', 'updated_at', 'authorized_at', 'requires_client_decision'];
                 $stable['returns'] = $returns->map(static fn (object $case): array => (int) $case->client_id === $own->id
@@ -383,6 +386,7 @@ final class MobilePortalReturnLabFixture
     {
         $prefix = match ($this->intake) {
             'client_decision' => 'returns-dec-',
+            'inspect' => 'returns-insp-',
             'receive' => 'returns-rec-',
             'arrive' => 'returns-arr-',
             'authorize' => 'returns-auth-',
