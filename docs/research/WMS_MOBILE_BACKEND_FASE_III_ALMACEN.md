@@ -330,3 +330,11 @@ El foco SQLite pasó diez pruebas y 559 aserciones, incluido un albarán en prep
 31/12/2026, 02:09 Madrid · MOB-05 · Rama `codex/mobile-fase3/packing-audit` sobre `7ff574fe`. El permiso `packing.audit.read` sigue el rol de Administración de la auditoría WMS, el ámbito vigente de Packing y el opt-in `WMS_MOBILE_LAB_PACKING_AUDIT_READ`. El detalle filtra registros de negocio del mismo cliente, pedido y trabajo. El orden descendente usa fecha e identificador para paginar empates. La proyección presenta tipo de evento, origen, fecha y referencia canónica.
 
 Foco SQLite de auditoría, etiquetas y detalle de Packing 4/64. Acredita lectura histórica paginada, filtro de evento, retirada de ámbito, aislamiento de trabajo, pedido y cliente, y ausencia de cambios en la auditoría o en stock. El recinto requiere una cohorte específica de lectura.
+
+## Corrección de bultos activos de Packing
+
+31/12/2026, 02:10 Madrid · MOB-07 · Rama `codex/mobile-fase3/packing-void` sobre `713758e9` en Servidor_MONGE. Alcance en el contrato .38, el servicio y controlador móvil y pruebas de autorización y reversión. El comando existente `PackingStation::voidParcel` deja el bulto en el histórico y devuelve sus unidades al saldo pendiente de embalar. El operario confirma el código de la etiqueta y la precondición del bulto en la pareja vigente.
+
+DEC-001. Árbol auxiliar sobre base exacta. La ventana, publicación y despliegue quedan fuera de este encargo.
+
+DEC-002. Fijar primero el contrato provisional, luego integrar la operación canónica, el acuse propio y la auditoría. Verificar en SQLite el movimiento de saldo entre bultos y unidades pendientes, el rechazo de un segundo intento y la conservación de inventario, reservas y expediciones.

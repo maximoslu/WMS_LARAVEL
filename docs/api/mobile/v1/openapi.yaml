@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.37
+  version: 1.8.0-lab.38
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1517,6 +1517,67 @@ paths:
         '200': { $ref: '#/components/responses/MobilePackingParcelReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcel-corrections:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    get:
+      operationId: readMobilePackingParcelCorrections
+      description: Bultos activos de un trabajo pendiente. Requiere packing.parcel.void en la pareja vigente y un trabajo habilitado para corregir. La búsqueda de etiqueta es exacta y queda limitada al trabajo.
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - name: code
+          in: query
+          schema: { $ref: '#/components/schemas/MobilePackingParcelCorrectionCode' }
+      responses:
+        '200':
+          description: Hasta 20 bultos activos ordenados por identificador.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingParcelCorrectionPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcels/{parcel}/void:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - name: parcel
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    post:
+      operationId: voidMobilePackingParcel
+      description: Anula un bulto cotejado y devuelve sus unidades al saldo pendiente de Packing. Requiere operario Almacén y pareja vigente. Admite hasta 1024 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePackingParcelVoidInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingParcelVoidReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/parcel-void-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePackingParcelVoidReceipt
+      description: Comprobante del operario que anuló el bulto con pareja vigente. Puede recuperarse tras el avance del trabajo.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingParcelVoidReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/packing/{job}/audit:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2588,6 +2649,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePackingConfirmationReceipt' }
+    MobilePackingParcelVoidReceipt:
+      description: Comprobante de anulación de un bulto y unidades devueltas al saldo de Packing.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePackingParcelVoidReceipt' }
     MobilePackingParcelReceipt:
       description: Comprobante del bulto con su etiqueta canónica.
       headers:
@@ -2909,6 +2978,52 @@ components:
           oneOf:
             - { type: string, pattern: '^[0-9a-f]{64}$' }
             - { type: 'null' }
+    MobilePackingParcelCorrectionCode:
+      type: string
+      pattern: '^PKG-[0-9A-F]{32}$'
+    MobilePackingParcelCorrection:
+      type: object
+      required: [parcelId, code, units, precondition]
+      additionalProperties: false
+      properties:
+        parcelId: { $ref: '#/components/schemas/Identifier' }
+        code: { $ref: '#/components/schemas/MobilePackingParcelCorrectionCode' }
+        units: { type: integer, minimum: 1 }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobilePackingParcelCorrectionPage:
+      type: object
+      required: [jobId, clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MobilePackingParcelCorrection' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobilePackingParcelVoidInput:
+      type: object
+      required: [code, precondition]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/MobilePackingParcelCorrectionCode' }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobilePackingParcelVoidReceipt:
+      type: object
+      required: [operationKey, jobId, parcelId, code, state, returnedUnits, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        parcelId: { $ref: '#/components/schemas/Identifier' }
+        code: { $ref: '#/components/schemas/MobilePackingParcelCorrectionCode' }
+        state: { type: string, const: voided }
+        returnedUnits: { type: integer, minimum: 1 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePackingAuditEvent:
       type: string
       enum: [parcel_registered, packing_confirmed, handed_to_preparation, packing_reopened]
@@ -4453,7 +4568,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create, packing.parcel.mixed, packing.confirm y packing.handoff, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create, packing.parcel.mixed, packing.parcel.void, packing.confirm y packing.handoff, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
