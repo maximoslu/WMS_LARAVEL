@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileCountDiscrepancyLabFixture;
@@ -173,6 +174,17 @@ try {
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
 } catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
+    exit(1);
+} catch (QueryException $exception) {
+    $sqlState = (string) ($exception->errorInfo[0] ?? $exception->getCode());
+    $driverCode = $exception->errorInfo[1] ?? null;
+    $sqlState = preg_match('/\A[0-9A-Z]{5}\z/', $sqlState) === 1 ? $sqlState : 'desconocido';
+    $driverCode = is_int($driverCode) && $driverCode >= 0 ? (string) $driverCode : 'desconocido';
+    preg_match('/\A\s*(select|insert|update|delete)\b/i', $exception->getSql(), $verb);
+    fwrite(STDERR, sprintf(
+        'Falló la cohorte Agenda e inventario en fase %s (SQLSTATE=%s, motor=%s, operación=%s).%s',
+        $action, $sqlState, $driverCode, strtoupper($verb[1] ?? 'omitida'), PHP_EOL,
+    ));
     exit(1);
 } catch (Throwable $exception) {
     fwrite(STDERR, 'Falló la cohorte Agenda e inventario ['.get_class($exception).'] en fase '.$action.PHP_EOL);

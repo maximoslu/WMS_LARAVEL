@@ -133,9 +133,11 @@ final class MobilePackingLabelsFixture
                 'trabajo' => $job,
                 'bultos' => DB::table('packing_parcels')->where('packing_job_id', $job->id)->orderBy('id')->get(),
                 'ambitos' => DB::table('operational_task_scopes')->where('client_id', $job->client_id)->orderBy('id')->get(),
-                'perfil' => DB::table('packing_profiles')->where('client_id', $job->client_id)->orderBy('id')->get(),
+                'perfil' => DB::table('packing_profiles')->where('client_id', $job->client_id)
+                    ->orderBy('packing_profiles.client_id')->orderBy('packing_profiles.warehouse_id')->get(),
                 'auditoria' => DB::table('audit_logs')->where('client_id', $job->client_id)->orderBy('id')->get(),
-                'recibos_mobile' => DB::table('mobile_operation_receipts')->where('client_id', $job->client_id)->orderBy('id')->get(),
+                'recibos_mobile' => DB::table('mobile_operation_receipts')->where('client_id', $job->client_id)
+                    ->orderBy('mobile_operation_receipts.operation_key')->get(),
             ];
             $hashes = $fixture->packingBaseline() + array_map(
                 fn (mixed $value): string => hash('sha256', json_encode($value, JSON_THROW_ON_ERROR)),
