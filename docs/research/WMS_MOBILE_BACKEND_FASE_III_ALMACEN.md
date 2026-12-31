@@ -1,5 +1,19 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Inspección no conforme de una devolución con evidencia privada
+
+31/12/2026, 04:48 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection-evidence`. Base .38 literal `223b1f0b`, producto `17f33842` y foco final `1c9b00a4`.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar la base compartida. La cohorte sintética se ejecuta en una ventana separada.
+
+DEC-002. Fijar primero el contrato de carga y comprobar la transacción completa, incluido el archivo privado. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.51, 164 operaciones, `29e9d73f`, SHA-256 `4eb08940bb374305fb95716735a58b2febbc7206b2624ed33237a0b95c08e58f`. El opt-in `WMS_MOBILE_LAB_RETURN_INSPECTION_EVIDENCE` anuncia `returns.inspect.evidence` a Almacén en sus parejas vigentes. Comparte la cola de líneas pendientes con la inspección conforme. El POST recibe texto JSON de inspección y un archivo JPEG, PNG o PDF. El motivo, las observaciones y la clasificación pasan por el comando WMS. El acuse acredita que consta evidencia y devuelve la clasificación original para la misma identidad incluso tras otra revisión Web.
+
+La idempotencia liga la intención a los bytes del archivo, y el acuse omite la ruta y la huella privada. Se probaron un PDF sintético, MIME falso, límites, descarga WMS solo con ámbito, recuperación desde una sesión nueva, retirada de ámbito, reversión al fallar el evento y el registro de acuse, reintento de commit y agotamiento de los reintentos. La limpieza solo actúa en archivos escritos por la solicitud y coteja el vínculo persistido ante un fallo de commit. La inspección conserva stock y recepciones.
+
+El máximo del comando WMS es de 10.240 KiB. La configuración PHP CLI consultada declara 2 MiB por archivo y 8 MiB por petición, por lo que la cohorte usará un PDF pequeño. Foco SQLite aditivo con 4 pruebas y 119 aserciones. Regresión de devoluciones e integración de Agenda con 55 pruebas y 1.829 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte y cotejar el PDF por sus bytes, el acuse recuperado y el inventario íntegro en MySQL y Firefox.
+
 ## Cierre de una devolución con todas las líneas resueltas
 
 31/12/2026, 04:33 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-closure`. Base .37 y fixture literal `cb114b45`, integración `b11b75ab` y producto verificado `52464d88`.

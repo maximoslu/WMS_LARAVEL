@@ -84,6 +84,8 @@ final class MobileReturnEvidenceInspectionTest extends TestCase
         $this->postUpload($uri, $key, $meta + ['storagePath' => 'inventado'], self::pdf(), $session)->assertUnprocessable();
         $this->postUpload($uri, $key, array_replace($meta, ['classification' => 'conforming']), self::pdf(), $session)->assertUnprocessable();
         $this->postUpload($uri, $key, $meta, null, $session)->assertUnprocessable();
+        $this->postUpload($uri, $key, $meta, self::pdf()->size(10241), $session)->assertUnprocessable();
+        $this->postUpload($uri, $key, str_repeat('a', 32769), self::pdf(), $session)->assertStatus(413);
         $spoof = UploadedFile::fake()->createWithContent('falso.pdf', '<html>Archivo de texto</html>');
         $forgedMime = new UploadedFile($spoof->getPathname(), 'falso.pdf', 'application/pdf', test: true);
         $this->postUpload($uri, $key, $meta, $forgedMime, $session)->assertUnprocessable();
@@ -122,6 +124,16 @@ final class MobileReturnEvidenceInspectionTest extends TestCase
             ->assertOk()->assertExactJson($response->json());
         $this->getJson($receiptPath, $peer)->assertNotFound();
         $this->getJson($receiptPath, $outside)->assertNotFound();
+        $privateDownload = route('returns.evidence', [$case, $line]);
+        $this->actingAs($other['operator'])->get($privateDownload)->assertNotFound();
+        $this->actingAs($fixture['admin'])->get($privateDownload)->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertStreamedContent(self::PDF);
+        app(ReturnWorkflow::class)->execute($operator, $case, 'inspect', ReturnFixture::key() + [
+            'reason' => 'Revisión posterior en WMS', 'line_id' => $line->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV',
+        ]);
+        $this->assertSame('conforming', $line->refresh()->classification);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($response->json());
         $this->getJson(self::API.'/portal/returns/'.$case->public_id, $this->headers($fixture['customer']))
             ->assertOk()->assertJsonMissing(['message' => $meta['reason']]);
         OperationalTaskScope::query()->where('user_id', $operator->id)->update(['enabled' => false]);
@@ -129,7 +141,7 @@ final class MobileReturnEvidenceInspectionTest extends TestCase
 
         $this->assertSame([$line->evidence_path], Storage::disk('local')->files('return-inspections'));
         $this->assertDatabaseCount('mobile_operation_receipts', 1);
-        $this->assertSame(1, $case->events()->where('action', 'inspect')->count());
+        $this->assertSame(1, $case->events()->where('action', 'inspect')->where('operation_key', $key)->count());
         $this->assertDatabaseCount('goods_receipts', 0);
         $this->assertEquals($inventory, DB::table('inventory_movements')->orderBy('id')->get()->all());
         $this->assertEquals($stock, DB::table('stock_pallets')->orderBy('id')->get()->all());
