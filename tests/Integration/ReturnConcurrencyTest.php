@@ -2,6 +2,8 @@
 
 namespace Tests\Integration;
 
+use App\Http\Middleware\MobileAwareCors;
+use App\Http\Middleware\MobileLabRequest;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GoodsReceipt;
@@ -9,9 +11,12 @@ use App\Models\InventoryMovement;
 use App\Models\OperationalTaskScope;
 use App\Models\ReturnCase;
 use App\Models\User;
+use App\Services\Mobile\MobileSessionService;
 use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\Process;
@@ -69,6 +74,61 @@ class ReturnConcurrencyTest extends TestCase
             $this->assertSame('accepted', $worker->getOutput());
             $this->assertSame(1, $case->events()->where('action', 'decide')->count());
             $this->assertSame(1, GoodsReceipt::where('client_id', $fixture['client']->id)->count());
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $worker->stop();
+        }
+    }
+
+    public function test_mobile_and_web_contend_on_the_same_portal_reintegration(): void
+    {
+        $this->laboratory();
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        config(['mobile.variant' => 'grouped', 'mobile.return_reintegration' => true]);
+        Queue::fake();
+        $fixture = Fixture::make();
+        $requested = app(ClientReturns::class)->request($fixture['customer'], $fixture['dispatch']->id, [
+            ['movement_id' => $fixture['original']->id, 'quantity' => 3],
+        ], 'Devolución sintética de tres unidades', (string) Str::uuid(), null);
+        $case = ReturnCase::query()->where('public_id', $requested['public_id'])->sole();
+        $line = Fixture::inspectTwoReturnedUnits($fixture, $case);
+
+        $admin = $fixture['admin'];
+        $webAdmin = User::factory()->withRole($admin->role)->create(['active' => true]);
+        OperationalTaskScope::query()->create([
+            'user_id' => $webAdmin->id, 'client_id' => $fixture['client']->id, 'warehouse_id' => $fixture['warehouse']->id, 'enabled' => true,
+        ]);
+        $worker = $this->worker(array_replace($fixture, ['admin' => $webAdmin]), $case, $this->input($fixture, $line->id), 'web');
+        $session = app(MobileSessionService::class)->signIn(
+            Request::create('https://localhost:18191'), $admin->email, 'password', ['id' => (string) Str::uuid(), 'platform' => 'web'],
+        );
+        $headers = ['X-Mobile-Revision' => '1', 'Authorization' => 'Bearer '.$session['accessToken']];
+        $queue = '/api/mobile/v1/returns/reintegration-queue?'.http_build_query([
+            'clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id,
+        ]);
+        $mobile = ['precondition' => $this->getJson($queue, $headers)->assertOk()->json('items.0.precondition'),
+            'locationId' => (string) $fixture['destination']->id, 'reason' => 'Conformidad inspeccionada por Mobile'];
+        $base = '/api/mobile/v1/returns/'.$case->public_id.'/lines/'.$line->id;
+        $key = (string) Str::uuid();
+
+        DB::beginTransaction();
+        try {
+            ReturnCase::query()->lockForUpdate()->findOrFail($case->id);
+            $this->waitForLock($worker, 'return_cases');
+            $proof = $this->postJson($base.'/reintegrate', $mobile, $headers + ['Idempotency-Key' => $key])
+                ->assertOk()->assertJsonPath('receivedUnits', 2)->json();
+            DB::commit();
+
+            $this->assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            $this->assertSame('409', $worker->getOutput());
+            $this->getJson($base.'/reintegration-operations/'.$key, $headers)->assertOk()->assertExactJson($proof);
+            $this->assertSame('accepted', $line->fresh()->state);
+            $this->assertSame(1, $case->events()->where('action', 'decide')->count());
+            $this->assertSame(1, GoodsReceipt::where('client_id', $fixture['client']->id)->count());
+            $this->assertSame(2, (int) InventoryMovement::where('client_id', $fixture['client']->id)
+                ->where('movement_type', InventoryMovement::RECEIPT)->sum('units_delta'));
         } finally {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();
@@ -160,11 +220,11 @@ class ReturnConcurrencyTest extends TestCase
         return Fixture::key() + ['line_id' => $lineId, 'outcome' => 'accept', 'location_id' => $fixture['destination']->id, 'reason' => 'Conciliación concurrente'];
     }
 
-    private function worker(array $fixture, ReturnCase $case, array $input): Process
+    private function worker(array $fixture, ReturnCase $case, array $input, string $channel = 'workflow'): Process
     {
         return new Process([
             PHP_BINARY, base_path('tests/Support/ReturnDecisionWorker.php'), $fixture['admin']->id, $case->id,
-            base64_encode(json_encode($input, JSON_THROW_ON_ERROR)),
+            base64_encode(json_encode($input, JSON_THROW_ON_ERROR)), $channel,
         ], base_path(), timeout: 20);
     }
 
