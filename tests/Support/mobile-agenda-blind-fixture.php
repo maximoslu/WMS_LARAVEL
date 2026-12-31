@@ -78,11 +78,14 @@ try {
     $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
     $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
+    $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
-        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested, 'receive' => $returnReceivingRequested,
+        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
+        'receive' => $returnReceivingRequested, 'client_decision' => $portalDecisionRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
+        || ($portalDecisionRequested && config('mobile.portal_return_decision') !== true)
         || ($returnModes !== [] && (! EnsureClientPortalSelfService::enabled() || EnsureClientPortalSelfService::pilotMode()))) {
         exit(65);
     }
