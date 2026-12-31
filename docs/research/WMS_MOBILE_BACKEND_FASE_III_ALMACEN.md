@@ -1,5 +1,10 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Reinspección conforme de una devolución retenida
+
+Punto de control de Backend .48 en `codex/mobile-fase3/return-reinspection`, base .47 `3efbffe2` y pin .60 `a0e5047b`. DEC-001 y DEC-002. Continuar en este árbol con la .46 y la .43 ratificada integradas. El cambio hará accesible la reinspección conforme de una línea retenida al operario con pareja vigente. El comando canónico mantendrá observaciones, evidencia, existencias y retención, y acreditará la revisión mediante un acuse aparte. La primera prueba será cotejar la decisión y el acuse frente a la misma línea y cuarentena SQLite, incluida la recuperación y el expediente cerrado.
+
+
 ## Descarga privada de evidencia de devolución en Mobile
 
 Servidor_MONGE · MOB-07 · Almacén y Administración · Rama `codex/mobile-fase3/return-evidence-read`. Producto `b2982b5b`, base .45 `2ed7a766` y .43 ratificada `21fb62d1`.
