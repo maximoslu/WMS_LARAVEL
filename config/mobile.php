@@ -47,6 +47,7 @@ return [
     'portal_incident_cases' => $grouped && env('WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES', false) === true,
     'portal_case_reply' => $grouped && env('WMS_MOBILE_LAB_PORTAL_CASE_REPLY', false) === true,
     'portal_cases_read' => $grouped && env('WMS_MOBILE_LAB_PORTAL_CASES_READ', false) === true,
+    'admin_portal_cases_read' => $grouped && env('WMS_MOBILE_LAB_ADMIN_PORTAL_CASES_READ', false) === true,
     'portal_case_attachments_read' => $grouped && env('WMS_MOBILE_LAB_PORTAL_CASE_ATTACHMENTS_READ', false) === true,
     'portal_return_requests' => $grouped && env('WMS_MOBILE_LAB_PORTAL_RETURN_REQUESTS', false) === true,
     'inbound_inbox' => $grouped,
