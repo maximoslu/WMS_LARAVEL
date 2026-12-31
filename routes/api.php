@@ -54,3 +54,6 @@ Route::prefix('v1')->middleware([IntegrationLabEnabled::class, 'throttle:120,1']
         ->whereNumber('operation')->middleware(AuthenticateIntegration::class.':orders.write,transport.write,webhooks.read,receipts.write,returns.write');
     Route::get('/lab-events', [IntegrationApiController::class, 'events'])->middleware(AuthenticateIntegration::class.':webhooks.read');
 });
+
+require __DIR__.'/mobile.php';
+require __DIR__.'/mobile-logistics.php';

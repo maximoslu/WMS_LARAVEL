@@ -26,11 +26,15 @@ final class TaskAccess
         return $actor;
     }
 
-    public function compatibleWarehouse(int $clientId, int $warehouseId): bool
+    public function compatibleWarehouse(int $clientId, int $warehouseId, bool $lock = false): bool
     {
-        return Client::query()->whereKey($clientId)->where('active', true)->exists()
-            && Warehouse::query()->whereKey($warehouseId)->where('active', true)
-                ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $clientId))->exists();
+        $client = Client::query()->whereKey($clientId)->where('active', true);
+        $warehouse = Warehouse::query()->whereKey($warehouseId)->where('active', true)
+            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $clientId));
+
+        return $lock
+            ? $client->sharedLock()->first(['id']) !== null && $warehouse->sharedLock()->first(['id']) !== null
+            : $client->exists() && $warehouse->exists();
     }
 
     public function allows(User $actor, int $clientId, int $warehouseId, bool $lock = false): bool
@@ -66,15 +70,15 @@ final class TaskAccess
      * @param  T  $records
      * @return T
      */
-    public function withinScopes(Builder|Query $records, User $actor, string $table): Builder|Query
+    public function withinScopes(Builder|Query $records, User $actor, string $table, string $warehouseColumn = 'warehouse_id'): Builder|Query
     {
         return $records
             ->when($actor->client_id !== null, fn ($query) => $query->where("$table.client_id", $actor->client_id))
             ->when(! $actor->isSuperAdmin(), fn ($query) => $query->whereExists(fn (Query $scopes) => $scopes
                 ->selectRaw('1')->from('operational_task_scopes')->where('user_id', $actor->id)->where('enabled', true)
-                ->whereColumn('client_id', "$table.client_id")->whereColumn('warehouse_id', "$table.warehouse_id")))
+                ->whereColumn('client_id', "$table.client_id")->whereColumn('warehouse_id', "$table.$warehouseColumn")))
             ->whereExists(fn (Query $warehouses) => $warehouses->selectRaw('1')->from('warehouses')->where('active', true)
-                ->whereColumn('id', "$table.warehouse_id")->where(fn (Query $allowed) => $allowed
+                ->whereColumn('id', "$table.$warehouseColumn")->where(fn (Query $allowed) => $allowed
                 ->whereNull('client_id')->orWhereColumn('client_id', "$table.client_id")))
             ->whereExists(fn (Query $clients) => $clients->selectRaw('1')->from('clients')->where('active', true)
                 ->whereColumn('id', "$table.client_id"));

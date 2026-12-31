@@ -1,0 +1,61 @@
+name: Backend Mobile · pruebas focales
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-mobile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  mobile-backend:
+    if: >-
+      github.repository == 'maximoslu/WMS_LARAVEL' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'feature/mobile-api-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      DB_URL: ''
+      WMS_QA_MOBILE_ADDITIVE: '1'
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+    steps:
+      - name: Obtener la revisión del PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar PHP y Composer
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: curl, mbstring, pdo_sqlite, xml, zip
+          coverage: none
+          tools: composer:2.11.4@sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de
+
+      - name: Verificar el entorno e instalar el lock
+        shell: bash
+        run: |
+          test ! -e .env
+          test ! -e bootstrap/cache/config.php
+          test "$APP_ENV" = 'testing'
+          test "$DB_CONNECTION" = 'sqlite'
+          test "$DB_DATABASE" = ':memory:'
+          test -z "$DB_URL"
+          composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Comprobar perímetro y circuitos móviles
+        run: >-
+          php vendor/phpunit/phpunit/phpunit --colors=never
+          --filter 'Mobile.*Test'

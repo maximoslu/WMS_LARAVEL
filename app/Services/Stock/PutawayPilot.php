@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,20 @@ final class PutawayPilot
     public function enabled(): bool
     {
         return app()->environment('local', 'testing') && config('wms.putaway_laboratory');
+    }
+
+    public function canReadQueue(int $client, int $warehouse): bool
+    {
+        return $this->enabled()
+            && $this->openWarehouses()->whereKey($warehouse)->where('client_id', $client)->exists();
+    }
+
+    public function openWarehouses(): EloquentBuilder
+    {
+        return Warehouse::query()->where('warehouses.active', true)->whereNotNull('warehouses.client_id')
+            ->whereNotExists(fn (Builder $closed) => $closed->selectRaw('1')->from('putaway_pilot_closures')
+                ->whereColumn('putaway_pilot_closures.client_id', 'warehouses.client_id')
+                ->whereColumn('putaway_pilot_closures.warehouse_id', 'warehouses.id'));
     }
 
     public function assertOpen(int $client, int $warehouse): void

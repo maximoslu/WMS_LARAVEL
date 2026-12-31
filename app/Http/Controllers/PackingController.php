@@ -170,7 +170,7 @@ final class PackingController extends Controller
     public function label(Request $request, int $job, int $parcel, PackingRecipientChecks $checks)
     {
         $record = $this->packing->job($request->user(), $job);
-        $box = DB::table('packing_parcels')->where('packing_job_id', $job)->where('id', $parcel)->whereNull('voided_at')->firstOrFail();
+        $box = $this->packing->parcelForLabel($job, $parcel);
         $order = MerchandiseRequest::query()->findOrFail($record->merchandise_request_id);
 
         if ($request->boolean('preview')) {

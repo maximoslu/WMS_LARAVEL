@@ -163,7 +163,7 @@ final class StockPutaway
         return (int) $origin;
     }
 
-    public function view(OperationalTask $task): array
+    public function view(OperationalTask $task, bool $includeHeldChecks = false): array
     {
         $row = $this->row($task);
         if ($row->held_location_id !== null) {
@@ -174,6 +174,16 @@ final class StockPutaway
                 $view['held']['unit'] = LogisticUnit::query()->whereKey($row->logistic_unit_id)->value('code');
                 $view['held']['quantity_units'] = DB::table('pilot_guided_moves')
                     ->where('operational_task_step_id', $task->steps()->sole()->id)->value('expected_units');
+            }
+
+            if ($includeHeldChecks) {
+                try {
+                    [$batch] = $this->loadUnit($task, $row);
+                    $view['origin'] = $batch->fullLocationLabel();
+                    $view['serial_count'] = count($batch->serialNumbers());
+                } catch (ValidationException) {
+                    // Preserve the assigned destination when the physical result requires reconciliation.
+                }
             }
 
             return $view;

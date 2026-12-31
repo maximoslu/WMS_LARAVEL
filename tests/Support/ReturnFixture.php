@@ -11,6 +11,8 @@ use App\Models\Location;
 use App\Models\LogisticUnit;
 use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
+use App\Models\ReturnCase;
+use App\Models\ReturnLine;
 use App\Models\Role;
 use App\Models\StockPallet;
 use App\Models\User;
@@ -83,6 +85,26 @@ final class ReturnFixture
     public static function key(): array
     {
         return ['operation_key' => (string) Str::uuid()];
+    }
+
+    public static function inspectTwoReturnedUnits(array $fixture, ReturnCase $case, bool $requiresClientDecision = false): ReturnLine
+    {
+        $workflow = app(ReturnWorkflow::class);
+        $line = $case->lines()->sole();
+        $operator = $fixture['operator'];
+        $workflow->execute($fixture['admin'], $case, 'authorize', self::key() + [
+            'reason' => 'Autorización previa', 'requires_client_decision' => $requiresClientDecision,
+        ]);
+        $workflow->execute($operator, $case, 'arrive', self::key() + ['reason' => 'Llegada previa']);
+        $workflow->execute($operator, $case, 'receive', self::key() + [
+            'reason' => 'Captura previa', 'line_id' => $line->id, 'received' => 2,
+        ]);
+        $workflow->execute($operator, $case, 'inspect', self::key() + [
+            'reason' => 'Inspección previa conforme', 'line_id' => $line->id, 'classification' => 'conforming',
+            'lot' => $fixture['original']->lot, 'units_per_pallet' => 10, 'pallet_count' => 0, 'peak_quantities' => '2',
+        ]);
+
+        return $line->refresh();
     }
 
     public static function inspected(array $fixture, int $units, ?int $expected = null): array

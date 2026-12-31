@@ -2,14 +2,17 @@
 
 use App\Http\Middleware\EnsureMinimumRole;
 use App\Http\Middleware\EnsureTwoFactorSession;
+use App\Http\Middleware\MobileAwareCors;
 use App\Http\Middleware\RestrictPortalDelegates;
 use App\Http\Middleware\TrackUserActivity;
 use App\Services\Locations\Pilot\PilotWriteConflict;
+use App\Support\Mobile\MobileApiResponse;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -21,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->replace(HandleCors::class, MobileAwareCors::class);
         $middleware->web(append: [
             EnsureTwoFactorSession::class,
             RestrictPortalDelegates::class,
@@ -32,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(fn (Throwable $error, Request $request) => MobileApiResponse::exception($error, $request));
         $exceptions->dontFlash(['buyer_access_code', 'code', 'recovery_code']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/v1/*') || $request->routeIs('global-search.index') || $request->expectsJson()

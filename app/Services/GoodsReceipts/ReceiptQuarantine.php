@@ -6,6 +6,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -20,6 +21,7 @@ use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\StockBatchIdentity;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,8 @@ use Throwable;
 
 final class ReceiptQuarantine
 {
+    public const PENDING_RECEIPT_STATES = [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW];
+
     public function __construct(
         private readonly TaskAccess $access,
         private readonly AuditLogService $audit,
@@ -147,12 +151,16 @@ final class ReceiptQuarantine
             correlationId: $correlationId);
     }
 
-    public function release(User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey, ?int $returnDestination = null, bool $returnWorkflow = false): ReceiptQuarantineCase
-    {
+    /** @param (Closure(StockPallet, ?Location): void)|null $verifyPrecondition */
+    public function release(
+        User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey,
+        ?int $returnDestination = null, bool $returnWorkflow = false, ?Closure $verifyPrecondition = null,
+        bool $requireAvailableDestination = false,
+    ): ReceiptQuarantineCase {
         $reason = $this->reason($reason, $operationKey);
         $operationKey = strtolower($operationKey);
 
-        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow): ReceiptQuarantineCase {
+        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow, $verifyPrecondition, $requireAvailableDestination): ReceiptQuarantineCase {
             $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
             $case = $receipt->quarantineCases()->lockForUpdate()->findOrFail($case->id);
             $actor = $this->authorizeCase($actor, $receipt, $case, true);
@@ -189,13 +197,19 @@ final class ReceiptQuarantine
                 409, 'La partida requiere conciliación antes de liberar la cuarentena.');
             abort_unless($batch->item?->isOperational() && (int) $batch->item->client_id === (int) $receipt->client_id
                 && $batch->item->stock_category === Item::CATEGORY_IN_USE, 409, 'El artículo sigue bloqueado o fuera de uso.');
-            if ($destination !== null && in_array($this->locationAccreditation->operationalUse($destination, currentRead: true),
-                [LocationUse::Quarantine, ...($returnDestination === null ? [] : [LocationUse::Blocked])], true)) {
+            $destinationUse = $destination === null ? null : $this->locationAccreditation->operationalUse($destination, currentRead: true);
+            if ($requireAvailableDestination && $destinationUse !== LocationUse::Available) {
+                $this->invalid('reason', 'La ubicación de destino debe estar acreditada para stock disponible.');
+            }
+            if (in_array($destinationUse, [LocationUse::Quarantine, ...($returnDestination === null ? [] : [LocationUse::Blocked])], true)) {
                 $this->invalid('reason', 'La partida sigue en una zona acreditada de cuarentena. Mantén la retención y coordina un traslado autorizado antes de liberarla.');
             }
 
             if ($returnWorkflow && $this->identities->getAfterLock($availableIdentity)->isNotEmpty()) {
                 $this->invalid('reason', 'Ya existe una partida equivalente en ese destino. Selecciona una ubicación libre para conservar la trazabilidad.');
+            }
+            if ($verifyPrecondition !== null) {
+                $verifyPrecondition($batch, $location);
             }
             $before = $this->movements->snapshot($batch);
             $correlationId = $this->audit->correlationId();
@@ -306,7 +320,7 @@ final class ReceiptQuarantine
 
     public function isPending(GoodsReceipt $receipt): bool
     {
-        return ! $receipt->hasStockApplied() && in_array($receipt->status, [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW], true);
+        return ! $receipt->hasStockApplied() && in_array($receipt->status, self::PENDING_RECEIPT_STATES, true);
     }
 
     private function lineWarehouse(GoodsReceipt $receipt, GoodsReceiptLine $line): ?int

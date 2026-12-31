@@ -366,6 +366,13 @@ final class GuidedPicking
             'pending_units' => $line->planned_units - $quantity];
     }
 
+    public function reservedBatchForStep(OperationalTask $task, OperationalTaskStep $step): StockPallet
+    {
+        $line = $this->step($task, $step);
+
+        return $this->verifyReservation($task, $line, $line->planned_units);
+    }
+
     private function verifyReservation(OperationalTask $task, GuidedPickingLine $line, int $quantity): StockPallet
     {
         $plan = $line->plan;

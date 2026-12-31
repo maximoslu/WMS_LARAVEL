@@ -76,72 +76,16 @@ class StockRelocationController extends Controller
 
     private function storeWhole(StoreStockRelocationRequest $request): RedirectResponse
     {
-        $stockPallet = null;
-        $destination = null;
-
-        DB::transaction(function () use ($request, &$stockPallet, &$destination): void {
-            $destination = Location::query()
-                ->with('warehouse')
-                ->findOrFail($request->destinationLocationId());
-            $stockPallet = $this->relocations->lockForRelocation($request->stockPalletId(), $destination);
-            $correlationId = $this->audit->correlationId();
-            $before = $this->movements->snapshot($stockPallet);
-            $oldValues = [
-                'location_id' => $stockPallet->location_id,
-                'location_text' => $stockPallet->location_text,
-            ];
-
-            StockPallet::query()
-                ->whereKey($stockPallet->id)
-                ->update([
-                    'location_id' => $destination->id,
-                    'location_text' => $destination->code,
-                    'unlocated_warehouse_id' => null,
-                    'updated_at' => now(),
-                ]);
-
-            $fresh = $stockPallet->fresh(['client', 'item', 'location.warehouse']);
-            $after = $this->movements->snapshot($fresh);
-
-            $this->movements->record(
-                before: $before,
-                after: $after,
-                movementType: InventoryMovement::TRANSFER,
-                idempotencyKey: "stock-relocation:{$fresh->id}:{$correlationId}",
-                correlationId: $correlationId,
-                source: $fresh,
-                user: $request->user(),
-                metadata: ['reason' => 'Reubicacion operativa de stock sin cambio de cantidad.'],
-            );
-
-            $this->audit->record(
-                event: 'stock_batch_relocated',
-                module: 'stock',
-                description: 'Partida de stock reubicada sin modificar cantidades.',
-                auditable: $fresh,
-                user: $request->user(),
-                clientId: $fresh->client_id,
-                oldValues: $oldValues,
-                newValues: [
-                    'location_id' => $fresh->location_id,
-                    'location_text' => $fresh->location_text,
-                ],
-                metadata: [
-                    'item_id' => $fresh->item_id,
-                    'sku' => $fresh->item?->sku,
-                    'lot' => $fresh->lot,
-                ],
-                correlationId: $correlationId,
-                severity: 'important',
-            );
-        }, 3);
+        $movement = $this->relocations->relocateWhole(
+            $request->stockPalletId(), $request->destinationLocationId(), $request->user(),
+        );
 
         return redirect()
             ->route('stock.relocations.create', [
                 'client_id' => $request->clientId(),
                 'item_id' => $request->itemId(),
-                'stock_pallet_id' => $stockPallet?->id,
-                'destination_location_id' => $destination?->id,
+                'stock_pallet_id' => $movement->stock_pallet_id,
+                'destination_location_id' => $movement->to_location_id,
             ] + $request->safe()->only(['location_state', 'origin_warehouse_id']))
             ->with('status', 'Stock reubicado correctamente. Solo se ha cambiado la ubicacion fisica.');
     }

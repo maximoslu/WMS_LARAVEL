@@ -24,6 +24,11 @@ class GuidedPickingLine extends Model
         return filled($this->plan['logistic_unit'] ?? null) && empty($this->plan['serials']);
     }
 
+    public function reservation(): BelongsTo
+    {
+        return $this->belongsTo(StockReservation::class, 'stock_reservation_id');
+    }
+
     public function step(): BelongsTo
     {
         return $this->belongsTo(OperationalTaskStep::class, 'operational_task_step_id');

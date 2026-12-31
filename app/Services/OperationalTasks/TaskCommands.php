@@ -34,7 +34,7 @@ final class TaskCommands
         $this->putaway = $putaway ?? app(StockPutaway::class);
     }
 
-    public function create(User $user, array $data): array
+    public function create(User $user, array $data, ?Closure $validateOrigin = null, string $source = 'web'): array
     {
         $actor = $this->access->actor($user);
         abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
@@ -64,10 +64,13 @@ final class TaskCommands
         if ($putaway !== null) {
             $input[] = $putaway;
         }
+        if ($source === 'mobile') {
+            $input[] = ['source' => $source];
+        }
         $fingerprint = $this->fingerprint($input);
 
         try {
-            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint, $putaway): array {
+            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint, $putaway, $validateOrigin, $source): array {
                 abort_unless($this->access->allows($actor, $attributes['client_id'], $attributes['warehouse_id'], lock: true), 403);
                 $existing = OperationalTask::query()->where('creation_key', $key)->first();
                 if ($existing) {
@@ -78,6 +81,7 @@ final class TaskCommands
                     'creation_key' => $key, 'created_by' => $actor->id, 'status' => OperationalTask::PENDING, 'version' => 1,
                 ]);
                 $origin = $this->origins->resolve($task);
+                $validateOrigin?->__invoke($origin);
                 foreach ($steps as $step) {
                     $this->origins->validateStep($origin, $task, new OperationalTaskStep($step));
                 }
@@ -91,10 +95,11 @@ final class TaskCommands
                         $putaway['replenishment_destination_id'] ?? null, $putaway['replenishment_transfer_id'] ?? null);
                 }
 
-                return $this->record($task, $actor, $key, $fingerprint, 'create');
+                return $this->record($task, $actor, $key, $fingerprint, 'create',
+                    extra: $source === 'mobile' ? ['creation_source' => $source, 'creation_priority' => $task->priority] : [], source: $source);
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            $existing = OperationalTask::query()->where('creation_key', $key)->first();
+            $existing = OperationalTask::query()->where('creation_key', $key)->sharedLock()->first();
             if ($existing) {
                 return $this->creationReplay($this->access->actor($user), $existing, $key, $fingerprint);
             }
@@ -180,8 +185,11 @@ final class TaskCommands
         ];
     }
 
-    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null): array
-    {
+    public function execute(
+        User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null,
+        bool $guidedPickingConfirmation = false, string $source = 'web', array $documentaryIncident = [], array $documentaryResolution = [],
+        array $documentaryResume = [],
+    ): array {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
         abort_unless(in_array($action, self::ACTIONS, true) || $action === 'redirect_putaway' || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
@@ -191,6 +199,9 @@ final class TaskCommands
         $stepId = isset($data['step_id']) ? (int) $data['step_id'] : null;
         $evidenceId = isset($data['evidence_id']) ? (int) $data['evidence_id'] : null;
         $assignmentId = isset($data['assignment_id']) ? strtolower($data['assignment_id']) : null;
+        abort_if($documentaryIncident !== [] && ($action !== 'incident' || $source !== 'mobile' || $assignmentId === null || $sessionHash === null), 422);
+        abort_if($documentaryResolution !== [] && ($action !== 'resolve' || $source !== 'mobile' || $assignmentId !== null || $sessionHash !== null), 422);
+        abort_if($documentaryResume !== [] && ($action !== 'resume' || $source !== 'mobile' || $assignmentId === null || $sessionHash === null), 422);
         $resolution = $data['resolution'] ?? null;
         $observations = $data['observations'] ?? [];
         $receiptLines = $data['receipt_lines'] ?? [];
@@ -204,7 +215,7 @@ final class TaskCommands
         ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation, $source, $documentaryIncident, $documentaryResolution, $documentaryResume): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -217,7 +228,7 @@ final class TaskCommands
                 abort_if($isPutaway && $action === 'review_receipt', 422);
                 $managed = $actor->canAccessRole(Role::ADMINISTRACION)
                     && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true);
-                $input = [$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason];
+                $input = $this->commandIdentity($action, (int) $actor->id, $version, $reason, $assigneeId, $stepId, $evidenceId);
                 if ($action === 'reconcile_step') {
                     $input[] = $resolution;
                 }
@@ -230,11 +241,20 @@ final class TaskCommands
                 if ($putaway !== []) {
                     $input[] = ['putaway' => $putaway];
                 }
+                if ($documentaryIncident !== []) {
+                    $input[] = ['documentary_incident' => $documentaryIncident];
+                }
+                if ($documentaryResolution !== []) {
+                    $input[] = ['documentary_resolution' => $documentaryResolution];
+                }
+                if ($documentaryResume !== []) {
+                    $input[] = ['documentary_resume' => $documentaryResume];
+                }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
                 $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
                 if ($event) {
-                    if ($validateConfirmation !== null) {
+                    if ($validateConfirmation !== null || $guidedPickingConfirmation) {
                         $this->requireAssignment($task, $sessionHash, $assignmentId);
                     }
                     if (! $managed && ! ($action === 'close' && $task->status === OperationalTask::CLOSED)) {
@@ -275,9 +295,12 @@ final class TaskCommands
                     abort_unless(isset($putaway['destination_id']) && filled($reason), 422);
                     $this->putaway->redirect($task, $actor, $putaway['destination_id'], $reason);
                 } elseif (in_array($action, ['start_step', 'confirm_step', 'review_receipt'], true)) {
-                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations);
+                    [$step, $confirmation] = $this->applyStep($task, $steps, $actor, $action, $stepId, $evidenceId, $validateConfirmation, $putaway, $key, $sessionHash, $observations, $guidedPickingConfirmation);
                     if ($isPicking && $action === 'confirm_step' && $step->kind === 'physical') {
                         app(PickingWaves::class)->releaseCart($task);
+                        if ($guidedPickingConfirmation && ($confirmation['pending_units'] ?? 0) > 0) {
+                            $putawayResult['mobile_picking_shortage'] = true;
+                        }
                     }
                 } else {
                     $this->applyState($task, $steps, $actor, $action, $assigneeId, $reason);
@@ -292,7 +315,12 @@ final class TaskCommands
                     app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
                 }
 
-                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult);
+                $extra = $putawayResult
+                    + ($documentaryIncident === [] ? [] : ['documentary_incident' => $documentaryIncident])
+                    + ($documentaryResolution === [] ? [] : ['documentary_resolution' => $documentaryResolution])
+                    + ($documentaryResume === [] ? [] : ['documentary_resume' => $documentaryResume]);
+
+                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $extra, $source);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El comprobante ya está asociado a un paso confirmado.');
@@ -315,7 +343,7 @@ final class TaskCommands
         $incident = OperationalTask::INCIDENT;
         $allowed = match ($action) {
             'assign', 'start' => [$pending],
-            'reassign' => $task->assignment_id !== null && ! $task->hasActiveAssignment() ? [$pending, $paused, $running] : [$pending, $paused],
+            'reassign' => $this->reassignableStatuses($task),
             'resume' => [$paused],
             'pause', 'close' => [$running],
             'incident' => [$running, $paused],
@@ -370,6 +398,23 @@ final class TaskCommands
         }
     }
 
+    public function canReassign(OperationalTask $task, bool $currentRead = false): bool
+    {
+        return $task->assignee_id !== null && in_array($task->status, $this->reassignableStatuses($task), true)
+            && $task->steps()->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)
+                ->when($currentRead, fn ($steps) => $steps->sharedLock())->first(['id']) === null;
+    }
+
+    private function reassignableStatuses(OperationalTask $task): array
+    {
+        $statuses = [OperationalTask::PENDING, OperationalTask::PAUSED];
+        if ($task->assignment_id !== null && ! $task->hasActiveAssignment()) {
+            $statuses[] = OperationalTask::IN_PROGRESS;
+        }
+
+        return $statuses;
+    }
+
     private function finish(OperationalTask $task, User $actor): void
     {
         $task->status = OperationalTask::CLOSED;
@@ -378,7 +423,7 @@ final class TaskCommands
         $task->closed_at = now();
     }
 
-    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash, array $observations): array
+    private function applyStep(OperationalTask $task, Collection $steps, User $actor, string $action, ?int $stepId, ?int $evidenceId, ?Closure $validateConfirmation, array $putaway, string $key, ?string $sessionHash, array $observations, bool $guidedPickingConfirmation): array
     {
         $isPutaway = $task->source_type === StockPutaway::SOURCE;
         if ($isPutaway) {
@@ -402,7 +447,7 @@ final class TaskCommands
             }
             $step->status = OperationalTask::IN_PROGRESS;
         } elseif ($task->source_type === GuidedPicking::SOURCE) {
-            abort_unless($validateConfirmation !== null && $evidenceId === null
+            abort_unless(($validateConfirmation !== null || $guidedPickingConfirmation) && $evidenceId === null
                 && ($step->kind === 'check' || $step->status === OperationalTask::IN_PROGRESS), 409, 'Inicia y confirma el paso desde la PDA.');
             $this->origins->validateStep($origin, $task, $step);
             $confirmation = app(GuidedPicking::class)->confirm($task, $step, $observations, $actor);
@@ -516,7 +561,7 @@ final class TaskCommands
         }
     }
 
-    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null, array $extra = []): array
+    private function record(OperationalTask $task, User $actor, string $key, string $fingerprint, string $action, array $before = [], ?string $reason = null, ?OperationalTaskStep $step = null, ?array $confirmation = null, array $extra = [], string $source = 'web'): array
     {
         $next = isset($extra['closure']) ? null : $task->nextStep();
         $result = [
@@ -539,7 +584,8 @@ final class TaskCommands
         ]);
         $this->audit->record('operational_task_'.$action, 'operational_tasks', 'Comando de tarea operativa.',
             auditable: $task, subject: $step, user: $actor, clientId: $task->client_id, oldValues: $before,
-            newValues: $result, metadata: ['task_event_id' => $event->id], correlationId: $key);
+            newValues: $result, metadata: ['task_event_id' => $event->id, ...($source === 'mobile' ? ['warehouse_id' => $task->warehouse_id] : [])],
+            correlationId: $key, source: $source);
 
         return $result;
     }
@@ -548,7 +594,7 @@ final class TaskCommands
     {
         abort_unless($this->access->allows($actor, (int) $task->client_id, (int) $task->warehouse_id), 409, 'La clave ya se utilizó.');
 
-        return $this->replay($task->events()->where('operation_key', $key)->firstOrFail(), $fingerprint);
+        return $this->replay($task->events()->where('operation_key', $key)->sharedLock()->firstOrFail(), $fingerprint);
     }
 
     private function replay(OperationalTaskEvent $event, string $fingerprint): array
@@ -556,6 +602,21 @@ final class TaskCommands
         abort_unless(hash_equals($event->fingerprint, $fingerprint), 409, 'La clave se utilizó con otros datos.');
 
         return $event->result;
+    }
+
+    /** Compare a Mobile release replay after the command has cleared the original assignment. */
+    public function matchesReleaseReceipt(OperationalTaskEvent $event, int $version, string $reason, string $assignmentId, string $sessionHash): bool
+    {
+        $input = $this->commandIdentity('release', (int) $event->actor_id, $version, $reason);
+
+        return $event->action === 'release'
+            && hash_equals($event->fingerprint, $this->fingerprint([...$input, $assignmentId, $sessionHash]));
+    }
+
+    private function commandIdentity(
+        string $action, int $actorId, int $version, ?string $reason, ?int $assigneeId = null, ?int $stepId = null, ?int $evidenceId = null,
+    ): array {
+        return [$action, $actorId, $version, $assigneeId, $stepId, $evidenceId, $reason];
     }
 
     private function fingerprint(array $payload): string

@@ -47,9 +47,10 @@ final class InboundNotices
         return GoodsReceipt::query()->where(fn (Builder $query) => $query->whereNull('inbound_notice_id')->orWhereIn('inbound_notice_id', $ids));
     }
 
-    public function findFor(User $actor, int $clientId, int $warehouseId, int $noticeId): InboundNotice
+    public function findFor(User $actor, int $clientId, int $warehouseId, int $noticeId, bool $lock = false): InboundNotice
     {
-        return $this->visible($actor)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)->findOrFail($noticeId);
+        return $this->visible($actor)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())->findOrFail($noticeId);
     }
 
     public function create(User $actor, array $data): InboundNotice

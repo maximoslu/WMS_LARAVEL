@@ -2,6 +2,7 @@
 
 namespace App\Services\MerchandiseRequests;
 
+use App\Models\AuditLog;
 use App\Models\GoodsDispatch;
 use App\Models\InventoryMovement;
 use App\Models\MerchandiseRequest;
@@ -24,9 +25,10 @@ class MerchandiseRequestCancellationService
         return $this->blockingReason($request) === null;
     }
 
-    public function cancel(MerchandiseRequest $request, User $user): void
-    {
-        DB::transaction(function () use ($request, $user): void {
+    public function cancel(
+        MerchandiseRequest $request, User $user, ?string $correlationId = null, string $source = 'web',
+    ): AuditLog {
+        return DB::transaction(function () use ($request, $user, $correlationId, $source): AuditLog {
             $lockedRequest = MerchandiseRequest::query()
                 ->whereKey($request->id)
                 ->lockForUpdate()
@@ -57,6 +59,8 @@ class MerchandiseRequestCancellationService
                         clientId: $dispatch->client_id,
                         oldValues: ['status' => $dispatch->getOriginal('status')],
                         newValues: ['status' => GoodsDispatch::STATUS_CANCELLED],
+                        correlationId: $correlationId,
+                        source: $source,
                         severity: 'warning',
                     );
                 }
@@ -68,7 +72,7 @@ class MerchandiseRequestCancellationService
                 'cancelled_at' => $lockedRequest->cancelled_at ?? now(),
             ]);
 
-            $this->audit->record(
+            return $this->audit->record(
                 event: 'merchandise_request_cancelled',
                 module: 'merchandise_requests',
                 description: 'Pedido cancelado antes de afectar stock.',
@@ -81,6 +85,8 @@ class MerchandiseRequestCancellationService
                     'cancelled_at' => $lockedRequest->cancelled_at,
                     'cancelled_dispatch_ids' => $cancelledDispatches,
                 ],
+                correlationId: $correlationId,
+                source: $source,
                 severity: 'warning',
             );
         });

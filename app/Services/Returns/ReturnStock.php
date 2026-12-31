@@ -32,14 +32,16 @@ final class ReturnStock
         private readonly LocationAccreditation $accreditation,
     ) {}
 
-    public function eligibleMovements(GoodsDispatch $dispatch): Builder
+    public function eligibleMovements(GoodsDispatch $dispatch, bool $lock = false): Builder
     {
         return InventoryMovement::query()->where('client_id', $dispatch->client_id)
             ->where('source_type', $dispatch->getMorphClass())->where('source_id', $dispatch->id)
             ->where('movement_type', InventoryMovement::DISPATCH)->where('units_delta', '<', 0)
             ->where('units_after', '>=', 0)->whereNotNull('item_id')
-            ->whereNotIn('id', InventoryMovement::query()->select('reversal_of_id')->whereNotNull('reversal_of_id')
-                ->where('movement_type', InventoryMovement::REVERSAL))
+            // Under a Mobile session lock, an earlier read may already have established a snapshot.
+            ->whereNotExists(InventoryMovement::query()->from('inventory_movements as reversals')->selectRaw('1')
+                ->whereColumn('reversals.reversal_of_id', 'inventory_movements.id')->where('reversals.movement_type', InventoryMovement::REVERSAL)
+                ->when($lock, fn (Builder $reversals) => $reversals->sharedLock()))
             ->orderBy('id');
     }
 
@@ -49,7 +51,8 @@ final class ReturnStock
         $claims = ReturnLine::query()->whereIn('inventory_movement_id', $movements->pluck('id'))
             ->where(fn (Builder $query) => $query->whereNotNull('goods_receipt_id')->orWhere(fn (Builder $pending) => $pending
                 ->whereIn('state', ['expected', 'pending', 'inspected'])
-                ->whereHas('returnCase', fn (Builder $cases) => $cases->whereIn('state', ['requested', 'authorized', 'inspection']))))
+                ->whereHas('returnCase', fn (Builder $cases) => $cases->whereIn('state', ['requested', 'authorized', 'inspection'])
+                    ->when($lock, fn (Builder $current) => $current->sharedLock()))))
             ->orderBy('id')->when($lock, fn (Builder $query) => $query->lockForUpdate())
             ->get(['id', 'inventory_movement_id', 'goods_receipt_id', 'expected_units', 'received_units', 'state'])
             ->groupBy('inventory_movement_id');
@@ -85,8 +88,16 @@ final class ReturnStock
         return $movement;
     }
 
-    public function post(User $actor, ReturnCase $case, ReturnLine $line, int $locationId, string $reason, string $key, bool $hold): GoodsReceipt
-    {
+    public function post(
+        User $actor,
+        ReturnCase $case,
+        ReturnLine $line,
+        int $locationId,
+        string $reason,
+        string $key,
+        bool $hold,
+        bool $requireAccreditedQuarantine = false,
+    ): GoodsReceipt {
         if ($line->inventory_movement_id === null || $case->client_id === null) {
             $this->fail('Identifica el propietario y la partida expedida antes de contabilizar.');
         }
@@ -132,6 +143,9 @@ final class ReturnStock
         if ($use === LocationUse::Blocked || (! $hold && $use === LocationUse::Quarantine)) {
             $this->fail('El uso operativo de la ubicación no permite esa decisión.');
         }
+        if ($requireAccreditedQuarantine && $use !== LocationUse::Quarantine) {
+            $this->fail('Selecciona una ubicación acreditada de cuarentena.');
+        }
         if (! $hold) {
             $this->checkAvailableDates($item, $observed['dates']);
         }
@@ -162,12 +176,13 @@ final class ReturnStock
         return $this->confirmation->confirm($receipt, $actor);
     }
 
-    public function release(User $actor, ReturnLine $line, string $reason, string $key, ?int $destination = null): void
+    public function release(User $actor, ReturnLine $line, string $reason, string $key, ?int $destination = null, bool $requireAvailableDestination = false): void
     {
         $receipt = $line->receipt()->firstOrFail();
         $case = $receipt->quarantineCases()->with('receiptLine.item')->sole();
         $this->checkAvailableDates($case->receiptLine->item, $case->receiptLine->shelf_life);
-        $this->quarantine->release($actor, $receipt, $case, $reason, $key, returnDestination: $destination, returnWorkflow: true);
+        $this->quarantine->release($actor, $receipt, $case, $reason, $key, returnDestination: $destination,
+            returnWorkflow: true, requireAvailableDestination: $requireAvailableDestination);
     }
 
     public function discard(User $actor, ReturnLine $line, string $reason, string $key): void

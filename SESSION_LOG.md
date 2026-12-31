@@ -1,8 +1,16 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 31/12/2026 · MOB-05 · Aprobación de Agenda
+
+03:50 Madrid · Administración · Servidor_MONGE · `codex/mobile-fase3/booking-approval` desde la base .32 exacta `2c91dd6c`. Producto `1e44bd30`, contrato .45 `371c8ded` y regresión SQLite 67/488. Pendiente la cohorte sintética MySQL/Firefox. [Informe vivo y reanudación](docs/research/WMS_MOBILE_BACKEND_FASE_III_ALMACEN.md#aprobación-de-una-solicitud-de-agenda).
+
 ## 30/12/2026 · INC-006 · Pedidos, Expediciones y DECA
 
 Dirección, Administración y Almacén · Servidor_MONGE. Candidata en codex/inc-006, base f65b0e41. Textos y formularios de Pedidos, alcance y consulta histórica de Expediciones, y catálogo DECA adaptable. [Expediente técnico](docs/research/WMS_INC_006_PEDIDOS_EXPEDICIONES_DECA.md).
+
+## 30/12/2026 · MOB-05/06 · Agenda móvil
+
+18:16 Madrid · Codex en Servidor_MONGE · `codex/mobile-fase3/agenda-backend` desde `38bd5a67`. Lectura de bookings con la consulta WMS existente y los ámbitos Mobile vigentes. Contrato, filtros, detalle y pruebas en Laravel aislado.
 
 ## 28/12/2026 · C1 · Capacidad y ubicación inteligente
 
@@ -8078,3 +8086,6 @@ Dirección y Almacén · Servidor_MONGE. B1 desde GitHub main 842decd9 y Forge 8
 ## 30/12/2026 · INC-004.2 · Prefijo de ubicaciones por nave
 
 Dirección · Servidor_MONGE · codex/inc-004-2. El Diseñador revisa y guarda la nomenclatura propia de cada nave, con PRU, N23 y N38 acreditados en laboratorio. El catálogo y la PDA reconocen etiquetas anteriores vía ID de ubicación. [Expediente técnico](docs/research/WMS_INC_004_2_PREFIJOS.md).
+## MOB-07 · Recuperación de reubicación cuando falta el registro local
+
+30/12/2026 12:46 Madrid · Codex en Servidor_MONGE · `codex/mobile-fase3/siguiente-backend` desde `298cba33`. Trabajo local sobre el controlador de reubicación, ámbito WMS, OpenAPI y prueba focal. La consulta buscará comprobantes terminados del actor, exigirá ámbito vigente en ambas naves y devolverá referencias sin claves de reintento. Mobile dependerá del contrato propuesto del mismo corte.

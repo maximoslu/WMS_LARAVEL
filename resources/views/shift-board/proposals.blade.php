@@ -37,12 +37,7 @@
             @foreach ($proposals as $proposal)
                 @php
                     $isUnlocated = $proposal->type === 'ubicacion';
-                    $label = match ($proposal->type) {
-                        'ubicacion' => $proposal->reference.' · Partida #'.$proposal->source_id,
-                        'preparacion' => 'Pedido #'.$proposal->source_id,
-                        'reposicion' => $proposal->reference.' · Regla #'.$proposal->source_id,
-                        default => $proposal->reference ?? 'Recuento #'.$proposal->source_id,
-                    };
+                    $label = \App\Services\ShiftBoard\ShiftBoardProposals::label($proposal);
                     [$origin, $action] = match ($proposal->type) {
                         'recepcion' => ['goods-receipts.show', 'Revisar entrada'],
                         'preparacion' => ['merchandise-requests.show', 'Revisar pedido'],

@@ -17,7 +17,7 @@ class WarehouseFactory extends Factory
     {
         return [
             'client_id' => fake()->boolean(30) ? Client::factory() : null,
-            'code' => strtoupper(fake()->bothify('WH-##')),
+            'code' => fake()->unique()->numerify('WH-######'),
             'name' => 'Almacen '.fake()->city(),
             'active' => true,
         ];

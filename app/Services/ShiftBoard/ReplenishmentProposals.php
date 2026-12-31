@@ -19,7 +19,7 @@ final class ReplenishmentProposals
         private readonly LocationIntegrityService $integrity,
     ) {}
 
-    public function read(User $actor): Collection
+    public function read(User $actor, ?int $clientId = null, ?int $warehouseId = null): Collection
     {
         if (! PickingReplenishments::enabled()) {
             return collect();
@@ -27,6 +27,8 @@ final class ReplenishmentProposals
 
         $table = 'picking_replenishment_rules';
         $rules = $this->access->withinScopes(PickingReplenishmentRule::query(), $actor, $table)
+            ->when($clientId !== null, fn ($query) => $query->where("$table.client_id", $clientId))
+            ->when($warehouseId !== null, fn ($query) => $query->where("$table.warehouse_id", $warehouseId))
             ->whereHas('client', fn ($query) => $query->whereNotNull('stock_reservations_enabled_at'))
             ->whereHas('item', fn ($query) => $query->whereColumn('items.client_id', "$table.client_id")
                 ->where('active', true)->where('merchandise_management_mode', 'units'))

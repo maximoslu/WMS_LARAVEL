@@ -48,6 +48,7 @@ final class PutawayFixture
             $sources[] = $source;
             $serials = [$lot.'001', $lot.'002'];
             $item = Item::factory()->for($client)->create([
+                'sku' => 'PUTAWAY-'.$lot,
                 'units_per_pallet' => 2, 'catalog' => ['shelf_life' => ['serial' => 'required']],
             ]);
             $receipt = GoodsReceipt::factory()->for($client)->create(['supplier_id' => null]);

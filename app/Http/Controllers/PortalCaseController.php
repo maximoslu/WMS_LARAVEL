@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Models\PortalCase;
 use App\Models\Role;
-use App\Notifications\PortalUpdate;
+use App\Services\ClientPortal\PortalCaseOpening;
+use App\Services\ClientPortal\PortalCaseReplies;
+use App\Services\ClientPortal\PortalCaseVisibility;
 use App\Services\Returns\ClientReturns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +22,8 @@ use Throwable;
 
 final class PortalCaseController extends Controller
 {
+    public function __construct(private readonly PortalCaseVisibility $visibility) {}
+
     public function index(Request $request, ClientReturns $returns): View
     {
         $staff = $this->staff($request);
@@ -36,10 +40,10 @@ final class PortalCaseController extends Controller
         ]);
     }
 
-    public function store(Request $request, ClientReturns $returns): RedirectResponse
+    public function store(Request $request, ClientReturns $returns, PortalCaseOpening $opening): RedirectResponse
     {
         $data = $request->validate([
-            'subject' => ['required', 'string', 'max:160'],
+            'subject' => ['required', 'string', 'max:'.PortalCase::SUBJECT_LIMIT],
             'category' => ['required', Rule::in(array_keys(PortalCase::CATEGORIES))],
             'return_public_id' => ['nullable', 'uuid'],
             ...$this->messageRules(),
@@ -47,17 +51,10 @@ final class PortalCaseController extends Controller
         $returnId = $data['return_public_id'] ?? null;
         $returnCase = $returnId ? $this->returnDetail($request, $returns, $returnId) : null;
 
-        $case = $this->withAttachment($request, function (array $attachment) use ($request, $data, $returnCase): PortalCase {
-            $actor = $request->user();
-            $case = PortalCase::query()->create([
-                'public_id' => (string) Str::uuid(), 'client_id' => $actor->client_id, 'opened_by' => $actor->id,
-                'status' => 'open', 'subject' => $data['subject'], 'category' => $data['category'],
-                'return_public_id' => $returnCase['public_id'] ?? null,
-            ]);
-            $case->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => false, 'body' => $data['body']]);
-
-            return $case;
-        });
+        $case = $this->withAttachment($request, fn (array $attachment): PortalCase => $opening->open(
+            $request->user(), $data['subject'], $data['category'], $data['body'],
+            returnPublicId: $returnCase['public_id'] ?? null, attachment: $attachment,
+        ));
 
         return to_route('client-portal.cases.show', $case->public_id);
     }
@@ -72,32 +69,23 @@ final class PortalCaseController extends Controller
         ]);
     }
 
-    public function reply(Request $request, string $case): RedirectResponse
+    public function reply(Request $request, string $case, PortalCaseReplies $replies): RedirectResponse
     {
         $staff = $this->staff($request);
         $data = $request->validate([
             ...$this->messageRules(),
             ...($staff ? ['status' => ['nullable', Rule::in(array_keys(PortalCase::STATES))], 'assign' => ['nullable', 'boolean']] : []),
         ]);
-        $ticket = $this->withAttachment($request, function (array $attachment) use ($request, $case, $staff, $data): PortalCase {
+        $ticket = $this->withAttachment($request, function (array $attachment) use ($request, $case, $staff, $data, $replies): PortalCase {
             $actor = $request->user();
             $ticket = $this->scope($request)->where('public_id', $case)->lockForUpdate()->firstOrFail();
-            abort_if(! $staff && $ticket->status === 'resolved', 409, 'El caso ya está resuelto.');
-            $ticket->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => $staff, 'body' => $data['body']]);
-            if ($staff) {
-                $ticket->update([
-                    'status' => $data['status'] ?? $ticket->status,
-                    'assigned_to' => ! empty($data['assign']) ? $actor->id : $ticket->assigned_to,
-                ]);
-                $recipient = $ticket->client->users()->whereKey($ticket->opened_by)->where('active', true)
-                    ->where('portal_notices_enabled', true)->first();
-                if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null
-                    || ($ticket->return_public_id === null && in_array('cases', $recipient->portal_permissions, true)))) {
-                    $recipient->notify(new PortalUpdate('Respuesta de Administración', $ticket->subject,
-                        route('client-portal.cases.show', $ticket->public_id, false)));
-                }
+            if (! $staff) {
+                $replies->fromClient($ticket, $actor, $data['body'], $attachment);
+
+                return $ticket;
             }
-            $ticket->touch();
+
+            $replies->fromStaff($ticket, $actor, $data['body'], $data['status'] ?? null, ! empty($data['assign']), $attachment);
 
             return $ticket;
         });
@@ -117,16 +105,7 @@ final class PortalCaseController extends Controller
 
     private function scope(Request $request): Builder
     {
-        $actor = $request->user();
-        abort_unless($actor->active, 403);
-
-        return PortalCase::query()
-            ->when(EnsureClientPortalSelfService::pilotMode(), fn (Builder $query) => $query
-                ->whereHas('client', fn (Builder $client) => $client->where('active', true)
-                    ->where('portal_self_service_pilot_enabled', true)))
-            ->when(! $this->staff($request) || $actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
-            ->when(EnsureClientPortalSelfService::pilotMode() || $actor->portal_permissions !== null,
-                fn (Builder $query) => $query->whereNull('return_public_id'));
+        return $this->visibility->scope($request->user(), $this->staff($request));
     }
 
     private function returnDetail(Request $request, ClientReturns $returns, string $publicId): array
@@ -145,7 +124,7 @@ final class PortalCaseController extends Controller
     private function messageRules(): array
     {
         return [
-            'body' => ['required', 'string', 'max:6000'],
+            'body' => ['required', 'string', 'max:'.PortalCase::MESSAGE_LIMIT],
             'attachment' => ['nullable', 'file', 'mimes:pdf,png,jpg,jpeg', 'max:5120'],
         ];
     }

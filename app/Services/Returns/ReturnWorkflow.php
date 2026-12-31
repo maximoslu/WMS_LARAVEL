@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\ShelfLife;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +21,11 @@ use Throwable;
 
 final class ReturnWorkflow
 {
-    public function __construct(private readonly ReturnAccess $access, private readonly ReturnStock $stock) {}
+    public function __construct(
+        private readonly ReturnAccess $access,
+        private readonly ReturnStock $stock,
+        private readonly ReturnHeldInspection $heldInspection,
+    ) {}
 
     public function create(User $actor, array $data): ReturnCase
     {
@@ -46,17 +51,43 @@ final class ReturnWorkflow
         return $case;
     }
 
-    public function execute(User $actor, ReturnCase $case, string $action, array $data, ?UploadedFile $file = null): void
+    public function execute(
+        User $actor,
+        ReturnCase $case,
+        string $action,
+        array $data,
+        ?UploadedFile $file = null,
+        ?Closure $evidenceStored = null,
+    ): void {
+        $this->apply($actor, $case, $action, $data, $file, $evidenceStored);
+    }
+
+    public function reinspectHeld(User $actor, ReturnCase $case, string $lineId, string $reason, string $key, Closure $verify): void
     {
+        $this->apply($actor, $case, 'inspect', [
+            'operation_key' => $key, 'line_id' => $lineId, 'classification' => 'conforming', 'reason' => $reason,
+        ], verifyHeld: $verify);
+    }
+
+    private function apply(
+        User $actor,
+        ReturnCase $case,
+        string $action,
+        array $data,
+        ?UploadedFile $file = null,
+        ?Closure $evidenceStored = null,
+        ?Closure $verifyHeld = null,
+    ): void {
         $fileHash = $file ? hash_file('sha256', $file->getPathname()) : null;
         if ($file && $fileHash === false) {
             $this->fail('No se pudo leer la evidencia.');
         }
         $key = strtolower($data['operation_key']);
-        $hash = $this->fingerprint($actor, $action, $data + ['file_hash' => $fileHash]);
+        $hash = $this->fingerprint($actor, $action, $data + ['file_hash' => $fileHash]
+            + ($verifyHeld === null ? [] : ['held_reinspection' => true]));
         $storedPath = null;
         try {
-            DB::transaction(function () use ($actor, $case, $action, $data, $file, $fileHash, $hash, $key, &$storedPath): void {
+            DB::transaction(function () use ($actor, $case, $action, $data, $file, $fileHash, $hash, $key, &$storedPath, $evidenceStored, $verifyHeld): void {
                 $case = ReturnCase::query()->lockForUpdate()->findOrFail($case->id);
                 $manager = in_array($action, ['authorize', 'decline', 'identify', 'decide', 'close', 'client_decision', 'communicate'], true);
                 $actor = $this->access->authorize($actor, $case->client_id, $case->warehouse_id, $manager ? Role::ADMINISTRACION : Role::ALMACEN, lock: true);
@@ -136,6 +167,15 @@ final class ReturnWorkflow
                         break;
                     case 'inspect':
                         abort_unless($line && in_array($line->state, ['pending', 'inspected', 'held'], true), 409);
+                        if ($verifyHeld !== null) {
+                            $hold = $this->heldInspection->requiresCurrentEvidence($case, $line);
+                            $verifyHeld($case, $line, $hold);
+                            $line->update(['classification' => 'conforming', 'defect' => $message, 'inspected_by' => $actor->id]);
+                            $details = ['held_reinspection' => true, 'quarantine_id' => $hold->id, 'evidence_retained' => true];
+
+                            break;
+                        }
+
                         $observations = [
                             'lot' => LotNormalizer::normalize($data['lot'] ?? null),
                             'dates' => ShelfLife::fromInput($data),
@@ -153,7 +193,9 @@ final class ReturnWorkflow
                             if (! is_string($storedPath)) {
                                 throw new RuntimeException('No se pudo guardar la evidencia privada.');
                             }
+                            $evidenceStored?->__invoke($storedPath);
                             $evidence = ['evidence_path' => $storedPath, 'evidence_mime' => $file->getMimeType(), 'evidence_hash' => $fileHash];
+                            $details['evidence_recorded'] = true;
                         }
                         if ($data['classification'] !== 'conforming' && ! $line->evidence_path && $evidence === []) {
                             $this->fail('Añade evidencia privada del defecto o incidencia.');
@@ -269,12 +311,16 @@ final class ReturnWorkflow
                 $this->fail('La mercancía ya está retenida.');
             }
             if ($decision === 'accept') {
-                $this->stock->release($actor, $line, $reason, $key, isset($data['location_id']) ? (int) $data['location_id'] : null);
+                $this->stock->release($actor, $line, $reason, $key, isset($data['location_id']) ? (int) $data['location_id'] : null,
+                    requireAvailableDestination: ! empty($data['require_available_destination']));
             } else {
                 $this->stock->discard($actor, $line, $reason, $key);
             }
         } elseif ($decision !== 'reject') {
-            $this->stock->post($actor, $case, $line, (int) ($data['location_id'] ?? 0), $reason, $key, $decision === 'hold');
+            $this->stock->post(
+                $actor, $case, $line, (int) ($data['location_id'] ?? 0), $reason, $key, $decision === 'hold',
+                requireAccreditedQuarantine: ($data['require_accredited_quarantine'] ?? false) === true,
+            );
         }
 
         $line->update([

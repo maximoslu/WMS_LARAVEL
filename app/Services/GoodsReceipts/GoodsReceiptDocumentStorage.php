@@ -3,11 +3,14 @@
 namespace App\Services\GoodsReceipts;
 
 use App\Models\GoodsReceipt;
+use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 class GoodsReceiptDocumentStorage
 {
+    private const PRIVATE_PDF_MAX_BYTES = 5 * 1024 * 1024;
+
     /**
      * @return array<string, mixed>
      */
@@ -50,6 +53,32 @@ class GoodsReceiptDocumentStorage
         }
 
         return null;
+    }
+
+    public function readPrivatePdf(GoodsReceipt $receipt): ?string
+    {
+        $path = $receipt->document_path;
+        if ($receipt->document_mime !== 'application/pdf' || ! is_string($path)
+            || preg_match('#\Agoods-receipts/[a-zA-Z0-9][a-zA-Z0-9._-]{0,174}\.pdf\z#i', $path) !== 1
+            || $this->resolveDisk($path) !== 'local') {
+            return null;
+        }
+
+        $disk = Storage::disk('local');
+        $root = realpath($disk->path(''));
+        $directory = realpath($disk->path('goods-receipts'));
+        $logicalPath = $disk->path($path);
+        $file = realpath($logicalPath);
+        if ($root === false || $directory === false || dirname($directory) !== $root || basename($directory) !== 'goods-receipts'
+            || $file === false || dirname($file) !== $directory || basename($file) !== basename($path)
+            || is_link($logicalPath) || ! is_file($file)) {
+            return null;
+        }
+
+        $bytes = @file_get_contents($file, false, null, 0, self::PRIVATE_PDF_MAX_BYTES + 1);
+
+        return is_string($bytes) && strlen($bytes) <= self::PRIVATE_PDF_MAX_BYTES && str_starts_with($bytes, '%PDF-')
+            && (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes) === 'application/pdf' ? $bytes : null;
     }
 
     /**

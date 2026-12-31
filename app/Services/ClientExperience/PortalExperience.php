@@ -26,16 +26,37 @@ final class PortalExperience
         }
 
         $clientId = (int) $user->client_id;
-        $preferences = $this->optional(fn () => app(ExperienceProgress::class)->preferences($user, $clientId));
+        $preferences = $this->preferences($user, $clientId);
 
         return [
             'preferences' => $preferences,
             'progress' => ($preferences !== [] && ($preferences['show_progress'] || $includeHistory))
-                ? $this->optional(fn () => app(ExperienceProgress::class)->summary($user, $clientId, includeHistory: $includeHistory))
+                ? $this->progress($user, $clientId, $includeHistory)
                 : [],
             'academy' => $this->optional(fn () => app(ClientAcademyProgress::class)->summary($user, $clientId)),
             'content' => $this->corporate(),
         ];
+    }
+
+    public function recognition(User $user): array
+    {
+        if (! $this->availableFor($user)) {
+            return [];
+        }
+
+        $clientId = (int) $user->client_id;
+
+        return $this->preferences($user, $clientId) === [] ? [] : $this->progress($user, $clientId, includeHistory: false);
+    }
+
+    private function preferences(User $user, int $clientId): array
+    {
+        return $this->optional(fn () => app(ExperienceProgress::class)->preferences($user, $clientId));
+    }
+
+    private function progress(User $user, int $clientId, bool $includeHistory): array
+    {
+        return $this->optional(fn () => app(ExperienceProgress::class)->summary($user, $clientId, includeHistory: $includeHistory));
     }
 
     public function corporate(): array

@@ -355,7 +355,7 @@ class MerchandiseRequestController extends Controller
         MerchandiseRequest $merchandiseRequest,
         MerchandiseRequestScheduleService $scheduleService,
         MerchandiseRequestNotificationService $notificationService,
-        AuditLogService $audit,
+        MerchandiseRequestCreationService $creation,
     ): RedirectResponse {
         $this->authorizeDraftAccess($request, $merchandiseRequest);
 
@@ -363,7 +363,7 @@ class MerchandiseRequestController extends Controller
         $isDraft = $request->isDraftSubmission();
         $submittedNow = false;
 
-        $updatedRequest = DB::transaction(function () use ($request, $merchandiseRequest, $requestedLines, $audit, $isDraft, &$submittedNow): MerchandiseRequest {
+        $updatedRequest = DB::transaction(function () use ($request, $merchandiseRequest, $requestedLines, $creation, $isDraft, &$submittedNow): MerchandiseRequest {
             $lockedRequest = MerchandiseRequest::query()
                 ->whereKey($merchandiseRequest->id)
                 ->lockForUpdate()
@@ -373,55 +373,8 @@ class MerchandiseRequestController extends Controller
                 return $lockedRequest;
             }
 
-            $lockedRequest->update([
-                'status' => $isDraft ? MerchandiseRequest::STATUS_DRAFT : MerchandiseRequest::STATUS_PENDING,
-                'service_level' => $request->input('service_level'),
-                'requested_date' => $isDraft ? $lockedRequest->requested_date : now()->toDateString(),
-                'camion_propio' => $request->boolean('camion_propio'),
-                'delivery_address_override' => $request->boolean('delivery_address_override'),
-                'delivery_address_text' => $request->input('delivery_address_text'),
-                'notes' => $request->input('notes'),
-            ]);
+            $creation->replaceDraft($lockedRequest, $request->user(), $request->draftAttributes(), $requestedLines, submit: ! $isDraft);
             $submittedNow = ! $isDraft;
-            $lockedRequest->lines()->delete();
-
-            foreach ($requestedLines as $line) {
-                $lockedRequest->lines()->create([
-                    'item_id' => $line['item_id'],
-                    'stock_pallet_id' => $line['stock_pallet_id'],
-                    'line_type' => $line['line_type'],
-                    'box_package' => $line['box_package'] ?? null,
-                    'stock_peak_index' => $line['stock_peak_index'],
-                    'lot' => $line['lot'],
-                    'destination_location' => $line['destination_location'],
-                    'units_per_pallet' => $line['units_per_pallet'],
-                    'units_per_peak' => $line['units_per_peak'],
-                    'requested_pallets' => $line['requested_pallets'],
-                    'requested_peaks' => $line['requested_peaks'],
-                    'requested_units' => $line['requested_units'],
-                    'required_units' => $line['required_units'],
-                    'fill_truck' => $line['fill_truck'],
-                ]);
-            }
-
-            $audit->record(
-                event: $isDraft ? 'merchandise_request_draft_saved' : 'merchandise_request_draft_submitted',
-                module: 'merchandise_requests',
-                description: $isDraft ? 'Borrador de pedido actualizado.' : 'Borrador de pedido enviado como pedido definitivo.',
-                auditable: $lockedRequest,
-                user: $request->user(),
-                clientId: $lockedRequest->client_id,
-                newValues: [
-                    'status' => $lockedRequest->status,
-                    'service_level' => $lockedRequest->service_level?->value,
-                    'service_level_label' => $lockedRequest->serviceLevelLabel(),
-                    'line_count' => count($requestedLines),
-                    'requested_pallets' => collect($requestedLines)->sum('requested_pallets'),
-                    'requested_peaks' => collect($requestedLines)->sum('requested_peaks'),
-                    'requested_units' => collect($requestedLines)->sum('requested_units'),
-                    'has_notes' => filled($lockedRequest->notes),
-                ],
-            );
 
             return $lockedRequest;
         });
@@ -835,8 +788,11 @@ class MerchandiseRequestController extends Controller
                 ]);
         }
 
-        DB::transaction(function () use ($merchandiseRequest, $payload, $previousStatus, $validated, $request, $audit): void {
+        $changed = DB::transaction(function () use ($merchandiseRequest, $payload, $previousStatus, $validated, $request, $audit): bool {
             $merchandiseRequest = MerchandiseRequest::query()->lockForUpdate()->findOrFail($merchandiseRequest->id);
+            if ($merchandiseRequest->status !== $previousStatus || $merchandiseRequest->goodsDispatches()->sharedLock()->first(['id']) !== null) {
+                return false;
+            }
             GuidedPicking::assertOrderEditable($merchandiseRequest->id);
             $merchandiseRequest->update($payload);
             $audit->record(
@@ -850,8 +806,14 @@ class MerchandiseRequestController extends Controller
                 newValues: ['status' => $validated['status']],
                 severity: $validated['status'] === MerchandiseRequest::STATUS_CANCELLED ? 'warning' : 'info',
             );
+
+            return true;
         });
 
+        if (! $changed) {
+            return redirect()->route('merchandise-requests.show', $merchandiseRequest)
+                ->withErrors(['status' => 'El pedido ha cambiado. Revisa su estado antes de continuar.']);
+        }
         $notificationService->notifyStatusChanged($merchandiseRequest, $previousStatus);
 
         return redirect()
@@ -973,18 +935,7 @@ class MerchandiseRequestController extends Controller
     private function linePayloadForBuilder(MerchandiseRequest $merchandiseRequest): array
     {
         return $merchandiseRequest->lines
-            ->map(fn (MerchandiseRequestLine $line): array => [
-                'item_id' => $line->item_id,
-                'stock_pallet_id' => $line->stock_pallet_id,
-                'line_type' => $line->box_package === null ? $line->lineType() : 'box',
-                'box_name' => $line->box_package['name'] ?? null,
-                'box_factor' => $line->box_package['units_per_box'] ?? null,
-                'stock_peak_index' => $line->stock_peak_index,
-                'quantity' => $line->requestedQuantity(),
-                'destination_location' => $line->destination_location,
-                'required_units' => $line->required_units,
-                'fill_truck' => (bool) $line->fill_truck,
-            ])
+            ->map(fn (MerchandiseRequestLine $line): array => $line->draftSelection())
             ->values()
             ->all();
     }

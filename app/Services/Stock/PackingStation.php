@@ -10,6 +10,8 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 final class PackingStation
 {
     public const PACKAGING = ['box' => 'Caja', 'envelope' => 'Sobre', 'pallet' => 'Palé', 'other' => 'Otro embalaje'];
+
+    private const LABEL_FIELDS = ['id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents'];
 
     public function __construct(private readonly TaskAccess $access) {}
 
@@ -92,25 +96,48 @@ final class PackingStation
         return $job;
     }
 
-    public function guidedPreparation(object $job): ?GuidedPickingRun
+    public function guidedPreparation(object $job, bool $currentRead = false): ?GuidedPickingRun
     {
         return GuidedPickingRun::query()->where('preparation_uuid', $job->preparation_key)
             ->where('merchandise_request_id', $job->merchandise_request_id)
             ->whereHas('task', fn ($query) => $query->where('client_id', $job->client_id)->where('warehouse_id', $job->warehouse_id))
-            ->whereNotNull('handed_off_at')->whereNull('cancelled_at')->first();
+            ->whereNotNull('handed_off_at')->whereNull('cancelled_at')
+            ->when($currentRead, fn ($query) => $query->lockForUpdate())->first();
     }
 
-    public function parcels(int $job): array
+    public function parcels(int $job, bool $currentRead = false): array
     {
-        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at')->orderBy('id')->get([
-            'id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents', 'evidence_mime',
-        ])->all();
+        // A writer holding the job lock needs the latest committed parcels, even if its transaction already read the actor.
+        return $this->activeParcels($job)->when($currentRead, fn ($query) => $query->sharedLock())
+            ->orderBy('id')->get([...self::LABEL_FIELDS, 'evidence_mime'])->all();
     }
 
-    public function remaining(object $job): array
+    public function parcelForLabel(int $job, int $parcel, bool $currentRead = false): object
+    {
+        return $this->activeParcels($job)->where('id', $parcel)
+            ->when($currentRead, fn (Builder $query) => $query->sharedLock())->firstOrFail(self::LABEL_FIELDS);
+    }
+
+    public function parcelLabels(int $job, int $page, int $limit, ?string $code = null): Paginator
+    {
+        return $this->activeParcels($job)->when($code !== null, fn (Builder $query) => $query->where('code', $code))
+            ->orderBy('id')->simplePaginate($limit, self::LABEL_FIELDS, page: $page);
+    }
+
+    private function activeParcels(int $job): Builder
+    {
+        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at');
+    }
+
+    public function remaining(object $job, bool $currentRead = false): array
+    {
+        return $this->remainingFromParcels($job, $this->parcels($job->id, $currentRead));
+    }
+
+    public function remainingFromParcels(object $job, array $parcels): array
     {
         $remaining = array_column($this->decode($job->lines), 'quantity', 'line_id');
-        foreach ($this->parcels($job->id) as $parcel) {
+        foreach ($parcels as $parcel) {
             foreach ($this->decode($parcel->contents) as $id => $quantity) {
                 $remaining[$id] -= $quantity;
             }
@@ -128,7 +155,7 @@ final class PackingStation
 
         return DB::transaction(function () use ($actor, $id, $measurements, $contents, $key, $evidence, $hash): string {
             $job = $this->job($actor, $id, true);
-            $existing = DB::table('packing_parcels')->where('operation_key', $key)->first();
+            $existing = DB::table('packing_parcels')->where('operation_key', $key)->sharedLock()->first();
             if ($existing) {
                 abort_unless((int) $existing->packing_job_id === $id && (int) $existing->user_id === $actor->id
                     && $existing->voided_at === null && hash_equals($existing->fingerprint, $hash), 409);
@@ -137,7 +164,7 @@ final class PackingStation
             }
             $this->assertWritable($job);
             abort_unless($job->state === 'pending', 409, 'El packing ya está confirmado.');
-            $remaining = $this->remaining($job);
+            $remaining = $this->remaining($job, currentRead: true);
             if ($contents === [] || collect($contents)->contains(fn ($qty, $line) => $qty < 1 || $qty > ($remaining[$line] ?? 0))) {
                 throw ValidationException::withMessages(['contents' => 'Indica artículos del pedido y cantidades que aún queden por embalar.']);
             }
@@ -164,7 +191,8 @@ final class PackingStation
             }
             $this->assertWritable($job);
             if ($confirmation) {
-                if (array_filter($this->remaining($job)) !== [] || $this->parcels($id) === []) {
+                $parcels = $this->parcels($id, currentRead: true);
+                if ($parcels === [] || array_filter($this->remainingFromParcels($job, $parcels)) !== []) {
                     throw ValidationException::withMessages(['packing' => 'Embala todas las unidades verificadas antes de confirmar.']);
                 }
                 $changes = ['state' => 'packed', 'packed_by' => $actor->id, 'packed_at' => now()];
@@ -187,10 +215,10 @@ final class PackingStation
         }, 3);
     }
 
-    public function reopen(User $actor, int $id, string $reason, string $key): void
+    public function reopen(User $actor, int $id, string $reason, string $key, string $source = 'web'): void
     {
         abort_unless($this->access->actor($actor)->canAccessRole(Role::ADMINISTRACION), 403);
-        DB::transaction(function () use ($actor, $id, $reason, $key): void {
+        DB::transaction(function () use ($actor, $id, $reason, $key, $source): void {
             $job = $this->job($actor, $id, true);
             $order = MerchandiseRequest::query()->findOrFail($job->merchandise_request_id);
             $record = AuditLog::query()->where('event', 'packing.reopened')->where('auditable_type', $order->getMorphClass())
@@ -212,7 +240,7 @@ final class PackingStation
                 auditable: $order, user: $actor,
                 oldValues: ['state' => 'packed', 'packed_by' => $job->packed_by, 'packed_at' => $job->packed_at],
                 newValues: ['state' => 'pending'], metadata: ['packing_job_id' => $id, 'reason' => $reason],
-                correlationId: $key,
+                correlationId: $key, source: $source,
             );
         }, 3);
     }
@@ -270,11 +298,12 @@ final class PackingStation
         return json_decode($value, true, flags: JSON_THROW_ON_ERROR);
     }
 
-    private function assertWritable(object $job): void
+    public function assertWritable(object $job, bool $currentRead = true): void
     {
-        abort_unless($this->profile((int) $job->client_id, (int) $job->warehouse_id, true)?->enabled,
+        abort_unless($this->profile((int) $job->client_id, (int) $job->warehouse_id, $currentRead)?->enabled,
             409, 'El packing no está habilitado para este ámbito.');
-        $status = MerchandiseRequest::query()->whereKey($job->merchandise_request_id)->sharedLock()->value('status');
+        $status = MerchandiseRequest::query()->whereKey($job->merchandise_request_id)->where('client_id', $job->client_id)
+            ->when($currentRead, fn ($query) => $query->sharedLock())->value('status');
         abort_unless(in_array($status, [MerchandiseRequest::STATUS_PREPARING, MerchandiseRequest::STATUS_PENDING,
             MerchandiseRequest::STATUS_PARTIALLY_FULFILLED], true), 409, 'El pedido ya no admite operaciones de packing.');
     }
