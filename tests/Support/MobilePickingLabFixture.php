@@ -47,16 +47,17 @@ final class MobilePickingLabFixture
 
     public function __construct(
         string $cohort, private readonly bool $execute = false, private readonly bool $shortage = false,
-        string $shortageSuffix = 'PICK-SHORT', private readonly bool $multi = false,
+        string $shortageSuffix = 'PICK-SHORT', private readonly bool $multi = false, string $multiSuffix = 'PICK-MULTI',
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || (int) $execute + (int) $shortage + (int) $multi > 1
-            || ! in_array($shortageSuffix, ['PICK-SHORT', 'PICK-REVIEW', 'PICK-REVIEW-CONTROL'], true)) {
+            || ! in_array($shortageSuffix, ['PICK-SHORT', 'PICK-REVIEW', 'PICK-REVIEW-CONTROL'], true)
+            || ! in_array($multiSuffix, ['PICK-MULTI', 'PACK-MULTI'], true)) {
             throw new RuntimeException('Cohorte sintética de picking inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match (true) {
             $shortage => '-'.$shortageSuffix,
             $execute => '-PICK-EXEC',
-            $multi => '-PICK-MULTI',
+            $multi => '-'.$multiSuffix,
             default => '-PICK',
         };
     }
@@ -204,6 +205,26 @@ final class MobilePickingLabFixture
 
         return ['pickingExecutions' => 1, 'pickingConfirmationReceipts' => 1, 'pickingExecutionReservedUnits' => self::UNITS,
             'pickingJobsCreated' => 1, 'pickingExecutionStockMoves' => 0, 'pickingExecutionDispatches' => 0];
+    }
+
+    public function packingJob(): object
+    {
+        return DB::table('packing_jobs')->where('preparation_key', $this->run()->preparation_uuid)->sole();
+    }
+
+    public function packingBaseline(): array
+    {
+        $run = $this->run();
+        $job = $this->packingJob();
+        $records = $this->inventoryFacts($run) + [
+            'entrega' => $run->getRawOriginal(),
+            'tarea' => $run->task->getRawOriginal(),
+            'pasos' => $run->task->steps()->get()->map->getRawOriginal()->all(),
+            'recibos_picking' => $run->task->events()->orderBy('id')->get()->map->getRawOriginal()->all(),
+            'plan_packing' => [$job->id, $job->preparation_key, $job->client_id, $job->warehouse_id, $job->lines],
+        ];
+
+        return array_map(fn (array $facts): string => hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR)), $records);
     }
 
     public function auditMulti(string $expected, bool $consumerStarted): array
@@ -388,19 +409,24 @@ final class MobilePickingLabFixture
 
     private function inventorySnapshot(GuidedPickingRun $run): string
     {
+        return hash('sha256', json_encode($this->inventoryFacts($run), JSON_THROW_ON_ERROR));
+    }
+
+    private function inventoryFacts(GuidedPickingRun $run): array
+    {
         $order = $run->order;
         $holds = StockReservation::query()->where('merchandise_request_id', $order->id)->orderBy('id')->get();
         $stock = StockPallet::query()->where('client_id', $order->client_id);
         $movements = InventoryMovement::query()->where('client_id', $order->client_id);
 
-        return hash('sha256', json_encode([
+        return [
             'order' => $order->getRawOriginal(),
             'orderLines' => $order->lines()->orderBy('id')->get()->map->getRawOriginal()->all(),
             'holds' => $holds->map->getRawOriginal()->all(),
             'holdEvents' => $holds->map(fn (StockReservation $hold) => $hold->events()->orderBy('id')->get()->map->getRawOriginal()->all())->all(),
             'stock' => $stock->orderBy('id')->get()->map->getRawOriginal()->all(),
             'movements' => $movements->orderBy('id')->get()->map->getRawOriginal()->all(),
-        ], JSON_THROW_ON_ERROR));
+        ];
     }
 
     public function close(): array
