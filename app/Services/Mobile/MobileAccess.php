@@ -442,6 +442,18 @@ final class MobileAccess
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.store');
     }
 
+    public function portalCaseOpeningEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_case_opening') === true
+            && config('mobile.portal_cases_read') === true;
+    }
+
+    public function canOpenPortalGeneralCase(User $user): bool
+    {
+        return $this->portalCaseOpeningEnabled() && $this->canReadPortalCases($user)
+            && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.store');
+    }
+
     public function hasPortalReturnsPermission(User $user): bool
     {
         return EnsureClientPortalAccess::allows($user)

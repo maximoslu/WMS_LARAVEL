@@ -18,6 +18,7 @@ use App\Http\Controllers\Mobile\PortalCaseNoticeController;
 use App\Http\Controllers\Mobile\PortalCaseReadingController;
 use App\Http\Controllers\Mobile\PortalCaseReplyController;
 use App\Http\Controllers\Mobile\PortalDraftController;
+use App\Http\Controllers\Mobile\PortalGeneralCaseOpeningController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnClosureController;
 use App\Http\Controllers\Mobile\PortalReturnDecisionController;
@@ -143,6 +144,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->whereUuid('case')->where('attachment', '[1-9][0-9]{0,18}')->name('portal.incident-cases.attachment-content');
         Route::get('/portal/incident-case-operations/{key}', [PortalIncidentCaseController::class, 'operation'])
             ->name('portal.incident-cases.operation');
+        Route::get('/portal/incident-case-opening-operations/{key}', [PortalGeneralCaseOpeningController::class, 'operation'])
+            ->whereUuid('key')->name('portal.incident-cases.open.operation');
         Route::get('/portal/incident-cases/{case}/reply-operations/{key}', [PortalCaseReplyController::class, 'operation'])
             ->whereUuid(['case', 'key'])->name('portal.incident-cases.reply.operation');
         Route::get('/portal/order-draft-operations/{key}', [PortalDraftController::class, 'operation'])
@@ -257,6 +260,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/portal/incident-cases', [PortalIncidentCaseController::class, 'store'])
         ->middleware(['throttle:12,1,mobile-portal-incident-cases', MobileBearer::class])
         ->name('portal.incident-cases.store');
+    Route::post('/portal/incident-cases/open', [PortalGeneralCaseOpeningController::class, 'store'])
+        ->middleware(['throttle:12,1,mobile-portal-general-cases', MobileBearer::class])
+        ->name('portal.incident-cases.open.store');
     Route::post('/portal/incident-cases/{case}/reply', [PortalCaseReplyController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:20,1,mobile-portal-case-reply', MobileBearer::class])
         ->name('portal.incident-cases.reply.store');
