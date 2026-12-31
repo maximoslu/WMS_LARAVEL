@@ -43,7 +43,7 @@ final class MobilePortalReturnLabFixture
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
             'close' => '-RET-C',
-            'decide' => '-RET-STOCK',
+            'decide' => '-RET-R',
             'client_decision' => '-RET-DEC',
             'inspect' => '-RET-INSP',
             'receive' => '-RET-REC',
