@@ -30,6 +30,7 @@ param(
     [switch]$PackingConfirm,
     [switch]$PackingMixed,
     [switch]$PackingLabels,
+    [switch]$PackingBarcodePreview,
     [switch]$PackingAudit,
 
     [switch]$PackingHandoff,
@@ -144,6 +145,7 @@ param(
     [switch]$ExecutiveShiftBoardProposals,
     [switch]$ExecutiveDailyOperations,
     [switch]$BookingOperation,
+    [switch]$BookingLifecycle,
     [switch]$ExecutiveShiftBoard,
     [switch]$LocationCapacity
 )
@@ -196,7 +198,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PickingRelease
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$PickingRelease
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -257,13 +259,15 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PickingRelease) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $PickingRelease) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
+        elseif ($BookingLifecycle) { 'BookingLifecycle' }
         elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
         elseif ($ExecutiveDailyOperations) { 'ExecutiveDailyOperations' }
         elseif ($PickingRelease) { 'PickingRelease' }
+        elseif ($PackingBarcodePreview) { 'PackingBarcodePreview' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
@@ -292,7 +296,7 @@ if ($PortalCaseOpening) { $groupMigrations += $portalCaseOpeningMigration }
 if ($PortalOrderCancellation) { $groupMigrations += $portalOrderCancellationMigration }
 if ($InboundAlertPreferences) { $groupMigrations += $inboundAlertPreferenceMigration }
 if ($BookingCancellation) { $groupMigrations += $bookingCancellationMigration }
-if ($BookingSubmission) { $groupMigrations += $bookingSubmissionMigration }
+if ($BookingSubmission -or $BookingLifecycle) { $groupMigrations += $bookingSubmissionMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
@@ -472,6 +476,7 @@ if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuper
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
 if ($PackingMixed) { Write-Output 'Opt-in adicional: Picking entregado a Packing, bulto mixto de 3+4 y ordinario de 6, cierre y recuperación desde el consumidor.' }
 if ($PackingLabels) { Write-Output 'Opt-in adicional: lectura de etiquetas internas paginada, exclusión de anulados y control de otra pareja.' }
+if ($PackingBarcodePreview) { Write-Output 'Packing: geometría Code 39 de un bulto activo ya embalado, control anulado y pareja ajena; consulta de solo lectura.' }
 if ($PackingReopen) { Write-Output 'Opt-in adicional: reapertura supervisora, dos bultos conservados y comprobante en otra sesión.' }
 if ($PackingHandoff) {
     Write-Output 'Entrega de Packing: dos bultos ya embalados, 13 unidades, una salida en preparación y comprobante recuperado. Sin manifiesto ni envío.'
@@ -495,6 +500,7 @@ if ($ExecutiveShiftBoardProposals) { Write-Output 'Propuestas de turno: Direcci�
 if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
 if ($ExecutiveClientCapacity) { Write-Output 'Clientes a capacidad: dos parejas vigentes con ubicaciones acreditadas y una pareja activa fuera de ámbito.' }
 if ($BookingOperation) { Write-Output 'Citas de Almacén: inicio y cierre de una cita interna, dos acuses y aviso final solo en base de datos en cola privada.' }
+if ($BookingLifecycle) { Write-Output 'Ciclo de Agenda: solicitud, planificación y aprobación de una cita, entrega privada de aprobación y lectura por el titular. El trabajo general de alta queda aislado.' }
 if ($ExecutiveShiftBoard) { Write-Output 'Panel de turno: tres tareas de una pareja expresa, incidencia y toma vencida, filtros y conservación de datos.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
@@ -609,6 +615,7 @@ try {
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
     $script:mobileGroupedPackingMixed = $PackingMixed.IsPresent
     $script:mobileGroupedPackingLabels = $PackingLabels.IsPresent
+    $script:mobileGroupedPackingBarcodePreview = $PackingBarcodePreview.IsPresent
     $script:mobileGroupedPackingHandoff = $PackingHandoff.IsPresent
     $script:mobileGroupedPackingAudit = $PackingAudit.IsPresent
     $script:mobileGroupedPackingVoid = $PackingVoid.IsPresent
@@ -637,6 +644,7 @@ try {
     $script:mobileGroupedExecutiveDailyOperations = $ExecutiveDailyOperations.IsPresent
     $script:mobileGroupedExecutiveClientCapacity = $ExecutiveClientCapacity.IsPresent
     $script:mobileGroupedBookingOperation = $BookingOperation.IsPresent
+    $script:mobileGroupedBookingLifecycle = $BookingLifecycle.IsPresent
     $script:mobileGroupedExecutiveShiftBoard = $ExecutiveShiftBoard.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
@@ -668,13 +676,23 @@ try {
                 $environment.DB_QUEUE_TABLE = 'jobs'
                 $environment.DB_QUEUE = 'mobile-booking-operation-' + $GroupCohort.ToLowerInvariant()
             }
+            if ($script:mobileGroupedBookingLifecycle) {
+                $environment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE = 'true'
+                $environment.WMS_MOBILE_LAB_BOOKING_APPROVAL = 'true'
+                $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_SUBMISSION = 'true'
+                $environment.WMS_MOBILE_LAB_BOOKING_PLANNING = 'true'
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-booking-lifecycle-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply -or $script:mobileGroupedPortalCaseNoticeRead -or $script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_OPENING = if ($script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_ORDER_CANCELLATION = if ($script:mobileGroupedPortalOrderCancellation) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_NOTICES_READ = if ($script:mobileGroupedPortalBookingNotices) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_NOTICES_READ = if ($script:mobileGroupedPortalBookingNotices -or $script:mobileGroupedBookingLifecycle) { 'true' } else { 'false' }
             if ($script:mobileGroupedPortalBookingNotices) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
@@ -787,13 +805,22 @@ try {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = if ($script:mobileGroupedPortalReturnsMode -eq 'pilot') { 'true' } else { 'false' }
             }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking -or $script:mobileGroupedPackingMixed -or
-                $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingHandoff -or $script:mobileGroupedPackingAudit -or $script:mobileGroupedPackingVoid -or $script:mobileGroupedPackingReopen) { 'true' } else { 'false' }
+                $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingHandoff -or $script:mobileGroupedPackingBarcodePreview -or $script:mobileGroupedPackingAudit -or $script:mobileGroupedPackingVoid -or $script:mobileGroupedPackingReopen) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_PACKING_MIXED = if ($script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL_MIXED = $environment.WMS_MOBILE_GROUP_PACKING_MIXED
             $environment.WMS_MOBILE_GROUP_PACKING_LABELS = if ($script:mobileGroupedPackingLabels) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PACKING_LABELS_READ = $environment.WMS_MOBILE_GROUP_PACKING_LABELS
+            $environment.WMS_MOBILE_LAB_PACKING_LABELS_READ = if ($script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingBarcodePreview) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_BARCODE_PREVIEW = if ($script:mobileGroupedPackingBarcodePreview) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPackingBarcodePreview) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+                $environment.DECA_DISPATCH_ENABLED = 'false'
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-packing-barcode-preview-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_GROUP_PACKING_REOPEN = if ($script:mobileGroupedPackingReopen) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_REOPEN = $environment.WMS_MOBILE_GROUP_PACKING_REOPEN
             if ($script:mobileGroupedPackingMixed -or $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingReopen) { $environment.WMS_PICKING_LABORATORY = 'true' }
@@ -905,9 +932,12 @@ try {
     $receiptCheckHistorySeeded = $false
     $shiftBoardProposalsSeeded = $false
     $dailyOperationsSeeded = $false
+    $packingBarcodePreviewSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
     $pickingReleaseSeeded = $false
+    $bookingLifecycleSeeded = $false
+    $bookingLifecycleReadPassed = $false
     $executiveShiftBoardSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
@@ -1279,6 +1309,35 @@ try {
             }
             $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($BookingLifecycle) {
+            $bookingLifecycleScript = Join-Path $repo 'tests/Support/mobile-booking-lifecycle-fixture.php'
+            $bookingLifecycleEnvironment = $groupFixtureEnvironment.Clone()
+            $bookingLifecycleSeed = Invoke-CapturedLabProcess $php @($bookingLifecycleScript, 'seed') $bookingLifecycleEnvironment
+            Write-LabTestResult $bookingLifecycleSeed
+            $bookingLifecycleSeeded = $true
+            $bookingJourney = $bookingLifecycleSeed.Stdout | ConvertFrom-Json
+            $baseline = $bookingJourney.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $bookingJourney.queue -cne $bookingLifecycleEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas o la cola privada del ciclo de Agenda.'
+            }
+            $bookingLifecycleEnvironment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            $bookingLifecycleEnvironment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE_DATE = $bookingJourney.scheduledDate
+        }
+        if ($PackingBarcodePreview) {
+            $barcodeScript = Join-Path $repo 'tests/Support/mobile-packing-barcode-preview-fixture.php'
+            $barcodeEnvironment = $groupFixtureEnvironment.Clone()
+            $barcodeSeed = Invoke-CapturedLabProcess $php @($barcodeScript, 'seed') $barcodeEnvironment
+            Write-LabTestResult $barcodeSeed
+            $packingBarcodePreviewSeeded = $true
+            $barcode = $barcodeSeed.Stdout | ConvertFrom-Json
+            $hashes = @($barcode.baseline.PSObject.Properties | ForEach-Object Value) + @($barcode.previewBaseline.PSObject.Properties | ForEach-Object Value)
+            if (!$barcode.baseline -or !$barcode.previewBaseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $barcode.queue -cne $barcodeEnvironment.DB_QUEUE -or $barcode.width -ne 632 -or @($barcode.bars).Count -ne 190) {
+                throw 'No se acreditaron la cola, las huellas o la geometría del bulto de Packing.'
+            }
+            $barcodeEnvironment.WMS_MOBILE_GROUP_PACKING_BARCODE_LABEL_BASELINE = ConvertTo-Json -InputObject $barcode.baseline -Compress
+            $barcodeEnvironment.WMS_MOBILE_GROUP_PACKING_BARCODE_PREVIEW_BASELINE = ConvertTo-Json -InputObject $barcode.previewBaseline -Compress
+        }
         if ($ExecutiveDailyOperations) {
             $dailyScript = Join-Path $repo 'tests/Support/mobile-executive-daily-operations-fixture.php'
             $dailyEnvironment = $groupFixtureEnvironment.Clone()
@@ -1443,6 +1502,22 @@ try {
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
+        if ($BookingLifecycle) {
+            $prefix = 'MAXIMO_LAB_BOOKING_LIFECYCLE_'
+            $variables = @{
+                E2E = '1'; PHASE = 'write'; CLIENT_ID = $bookingJourney.clientId; OTHER_CLIENT_ID = $bookingJourney.otherClientId
+                WAREHOUSE_ID = $bookingJourney.warehouseId; WAREHOUSE_NAME = $bookingJourney.warehouseName
+                UNSCOPED_WAREHOUSE_ID = $bookingJourney.unscopedWarehouseId; OTHER_WAREHOUSE_ID = $bookingJourney.otherWarehouseId
+                OWNER_LOGIN = $bookingJourney.ownerLogin; PEER_LOGIN = $bookingJourney.peerLogin
+                FOREIGN_LOGIN = $bookingJourney.foreignLogin; ADMIN_LOGIN = $bookingJourney.adminLogin
+                SCHEDULED_DATE = $bookingJourney.scheduledDate; CARRIER_NAME = $bookingJourney.carrierName; NOTES = $bookingJourney.notes
+                TIME_FROM = $bookingJourney.timeFrom; TIME_TO = $bookingJourney.timeTo; LOADING_DOCK = $bookingJourney.loadingDock
+                PALLETS = $bookingJourney.palletsExpected; REASON = $bookingJourney.reason
+                OTHER_BOOKING_ID = $bookingJourney.otherBookingId; OTHER_REFERENCE = $bookingJourney.otherReference
+                BOOKING_ID = $null; REFERENCE = $null; NOTICE_ID = $null
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ExecutiveShiftBoard) {
             $prefix = 'MAXIMO_LAB_SHIFT_BOARD_'
             $variables = @{
@@ -1503,6 +1578,27 @@ try {
                 TIME_TO = $operationalBooking.timeTo
                 LOADING_DOCK = $operationalBooking.loadingDock
                 PALLETS = $operationalBooking.pallets
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
+        if ($PackingBarcodePreview) {
+            $prefix = 'MAXIMO_LAB_PACKING_BARCODE_PREVIEW_'
+            $variables = @{
+                E2E = '1'
+                JOB_ID = $barcode.jobId
+                PARCEL_ID = $barcode.parcelId
+                REFERENCE = $barcode.reference
+                CODE = $barcode.code
+                CLIENT_ID = $barcode.clientId
+                WAREHOUSE_ID = $barcode.warehouseId
+                OTHER_JOB_ID = $barcode.otherJobId
+                OTHER_PARCEL_ID = $barcode.otherParcelId
+                OTHER_REFERENCE = $barcode.otherReference
+                VOIDED_PARCEL_ID = $barcode.voidedParcelId
+                ACTOR_LOGIN = $barcode.actorLogin
+                CONTROL_LOGIN = $barcode.controlLogin
+                WIDTH = $barcode.width
+                BARS = ConvertTo-Json -InputObject $barcode.bars -Depth 4 -Compress
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
@@ -2641,6 +2737,26 @@ try {
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
+                if ($BookingLifecycle) {
+                    $bookingLifecycleEnvironment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE_PHASE = 'write-passed'
+                    $delivery = Invoke-CapturedLabProcess $php @($bookingLifecycleScript, 'deliver') $bookingLifecycleEnvironment
+                    Write-LabTestResult $delivery
+                    $appNotice = $delivery.Stdout | ConvertFrom-Json
+                    if ($appNotice.bookingId -cnotmatch '\A[1-9][0-9]{0,17}\z' -or
+                        $appNotice.noticeId -cnotmatch '\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z' -or
+                        !$appNotice.reference -or $appNotice.bookingLifecycleApprovalJobsProcessed -ne 1 -or
+                        $appNotice.bookingLifecycleSubmissionJobsIsolated -ne 1) {
+                        throw 'No se acreditó la entrega privada de aprobación.'
+                    }
+                    $env:MAXIMO_LAB_BOOKING_LIFECYCLE_PHASE = 'read'
+                    $env:MAXIMO_LAB_BOOKING_LIFECYCLE_BOOKING_ID = $appNotice.bookingId
+                    $env:MAXIMO_LAB_BOOKING_LIFECYCLE_REFERENCE = $appNotice.reference
+                    $env:MAXIMO_LAB_BOOKING_LIFECYCLE_NOTICE_ID = $appNotice.noticeId
+                    & $consumer
+                    if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló la lectura del aviso de Agenda por el consumidor.' }
+                    $bookingLifecycleReadPassed = $true
+                    $bookingLifecycleEnvironment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE_PHASE = 'read-passed'
+                }
                 if ($BookingOperation) {
                     Write-LabTestResult (Invoke-CapturedLabProcess $php @($bookingOperationScript, 'deliver') $bookingOperationEnvironment)
                 }
@@ -2906,6 +3022,18 @@ try {
                         }
                     }
                 }
+                if ($packingBarcodePreviewSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($barcodeScript, 'audit') $barcodeEnvironment)
+                    } finally {
+                        $closedBarcode = Invoke-CapturedLabProcess $php @($barcodeScript, 'close') $barcodeEnvironment
+                        Write-LabTestResult $closedBarcode
+                        $retirement = $closedBarcode.Stdout | ConvertFrom-Json
+                        if ($retirement.packingLabelsScopesRetired -ne 4 -or $retirement.packingLabelsClientsArchived -ne 2) {
+                            throw 'No se acreditó la retirada de los ámbitos sintéticos de previsualización de bultos.'
+                        }
+                    }
+                }
                 if ($dailyOperationsSeeded) {
                     try {
                         Write-LabTestResult (Invoke-CapturedLabProcess $php @($dailyScript, 'audit') $dailyEnvironment)
@@ -2965,6 +3093,21 @@ try {
                         if ($retirement.pickingReleaseScopesRetired -ne 5 -or $retirement.pickingReleaseClientsArchived -ne 2 -or
                             $retirement.pickingReleaseWarehousesRetired -ne 2) {
                             throw 'No se acreditó la retirada de clientes, naves y ámbitos sintéticos de liberación de picking.'
+                        }
+                    }
+                }
+                if ($bookingLifecycleSeeded) {
+                    try {
+                        if ($bookingLifecycleReadPassed) {
+                            Write-LabTestResult (Invoke-CapturedLabProcess $php @($bookingLifecycleScript, 'audit') $bookingLifecycleEnvironment)
+                        }
+                    } finally {
+                        $closedBookings = Invoke-CapturedLabProcess $php @($bookingLifecycleScript, 'close') $bookingLifecycleEnvironment
+                        Write-LabTestResult $closedBookings
+                        $retirement = $closedBookings.Stdout | ConvertFrom-Json
+                        if ($retirement.bookingLifecycleScopesRetired -ne 1 -or $retirement.bookingLifecycleAccountsRetired -ne 4 -or
+                            $retirement.bookingLifecycleWarehousesRetired -ne 3 -or $retirement.bookingLifecycleClientsArchived -ne 2) {
+                            throw 'No se acreditó el retiro de clientes, naves, cuentas y ámbitos sintéticos del ciclo de Agenda.'
                         }
                     }
                 }

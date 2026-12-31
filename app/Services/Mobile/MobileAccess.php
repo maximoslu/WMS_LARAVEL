@@ -83,6 +83,9 @@ final class MobileAccess
             $keys[] = 'packing.read';
             if (config('mobile.packing_labels_read') === true) {
                 $keys[] = 'packing.labels.read';
+                if ($this->packingBarcodePreviewEnabled()) {
+                    $keys[] = 'packing.barcode.preview';
+                }
             }
             if ($user->canAccessRole(Role::ADMINISTRACION)) {
                 if (config('mobile.packing_audit_read') === true) {
@@ -598,6 +601,12 @@ final class MobileAccess
     public function canReadBookings(User $user): bool
     {
         return $this->portalOwner($user) || $this->canReadExecutive($user);
+    }
+
+    public function packingBarcodePreviewEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.packing_read') === true
+            && config('mobile.packing_labels_read') === true && config('mobile.packing_barcode_preview') === true;
     }
 
     public function canReadPacking(User $user): bool
