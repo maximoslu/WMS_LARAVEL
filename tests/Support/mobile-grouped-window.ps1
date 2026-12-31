@@ -216,7 +216,7 @@ if ($PackingLabels -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -o
     throw 'PackingLabels exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás opciones de Packing desactivadas.'
 }
 if ($PackingAudit -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $PackingRead -or $PackingParcel -or
-    $PackingConfirm -or $PackingMixed -or $PackingLabels)) {
+    $PackingConfirm -or $PackingMixed -or $PackingLabels -or $PackingHandoff)) {
     throw 'PackingAudit exige AgendaBlind, una cohorte sintética nueva y ConsumerScript. Usa una ventana independiente de Packing.'
 }
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
