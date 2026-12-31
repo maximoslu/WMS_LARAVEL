@@ -70,4 +70,10 @@ La titular marca su aviso y repite el POST en la misma sesión. WMS exige un obj
 
 ## Apertura de casos generales .59
 
-Servidor_MONGE · Portal de clientes · Rama `codex/mobile-fase3/portal-general-case-opening`, base .58 `47226a4a`. DEC-001 y DEC-002. Fijar primero el contrato .70. Reutilizar la apertura Web de incidencias, solicitudes de servicio y consultas con un primer mensaje. Continuar con el ámbito del titular o delegada, protección ante cambio de cliente, acuse propio y pruebas SQLite de cero avisos e inventario.
+Servidor_MONGE · Portal de clientes · Rama `codex/mobile-fase3/portal-general-case-opening`, base .58 `47226a4a`. DEC-001 y DEC-002. Contrato .70 de 214 operaciones, pin `d51d3590`.
+
+El opt-in `WMS_MOBILE_LAB_PORTAL_CASE_OPENING` anuncia `portal.incident-cases.open` para el cliente vigente de la cuenta titular o delegada con `cases`. Web y Mobile comparten la apertura de incidencias, solicitudes de servicio y consultas en estado Abierto con un primer mensaje. La solicitud declara el cliente exacto y el Backend vuelve a cotejarlo con la cuenta y el expediente de autoservicio vigentes.
+
+El acuse acredita el estado inicial y la categoría y se recupera exclusivamente con la cuenta creadora y su permiso vigente. La apertura de casos generales y la apertura específica de incidencias mantienen sus contratos y acuses independientes. La operación guarda el caso, el mensaje, el evento de auditoría sin texto privado y el acuse en la misma transacción. La apertura canónica carece de aviso al crear el expediente.
+
+El foco SQLite aprobó 4 pruebas y 149 aserciones. Se acreditaron los límites Unicode, la recuperación en otra sesión, la pérdida de permiso, la reasignación de cliente, el rollback completo y cero avisos y efectos de inventario. Pint y la generación canónica Swagger, Hey API y Ajv del pin .70 pasaron. Siguiente paso preparar la cohorte sintética con `2026_12_31_043000_create_mobile_portal_case_opening_receipts.php`.
