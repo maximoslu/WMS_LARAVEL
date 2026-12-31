@@ -135,6 +135,9 @@ final class MobileAccess
         if ($this->canRejectBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingApproval::REJECTION, 'scopes' => $bookingScopes] + $scope;
         }
+        if ($this->canOperateBookings($user) && ($operationScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileBookingOperations::OPERATION, 'scopes' => $operationScopes] + $scope;
+        }
         if (config('mobile.variant') === 'grouped' && config('mobile.location_capacity') === true && $user->client_id === null
             && $this->canReadExecutive($user) && ($locationScopes = $this->locationCapacity->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'location-capacity.read', 'scopes' => $locationScopes] + $scope;
@@ -593,6 +596,11 @@ final class MobileAccess
     {
         return config('mobile.variant') === 'grouped' && config('mobile.booking_rejection') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user) && $this->canReadBookings($user);
+    }
+
+    public function canOperateBookings(User $user): bool
+    {
+        return MobileBookingOperations::enabled() && $user->active && $user->portal_permissions === null && $user->hasRole(Role::ALMACEN);
     }
 
     /** @return Builder<OperationalTaskScope> */
