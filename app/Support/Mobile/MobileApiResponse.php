@@ -28,6 +28,11 @@ final class MobileApiResponse
         return $response;
     }
 
+    public static function requireEmptyJsonObject(Request $request): void
+    {
+        abort_unless(preg_match('/\A[ \t\r\n]*\{[ \t\r\n]*\}[ \t\r\n]*\z/', $request->getContent()) === 1, 422);
+    }
+
     public static function exception(Throwable $error, Request $request): ?Response
     {
         if (! $request->is('api/mobile/v1', 'api/mobile/v1/*')) {

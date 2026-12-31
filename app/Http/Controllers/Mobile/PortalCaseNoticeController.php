@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Mobile\MobileAccess;
 use App\Services\Mobile\MobilePortalCaseNotices;
 use App\Services\Mobile\MobileSessionService;
+use App\Support\Mobile\MobileApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -41,7 +42,7 @@ final class PortalCaseNoticeController
         return $this->sessions->withLockedActor($request, function (User $actor) use ($request, $notice): JsonResponse {
             $this->authorize($actor);
             abort_unless(strtolower($notice) === $notice, 404);
-            abort_unless(preg_match('/\A[ \t\r\n]*\{[ \t\r\n]*\}[ \t\r\n]*\z/', $request->getContent()) === 1, 422);
+            MobileApiResponse::requireEmptyJsonObject($request);
 
             return response()->json($this->notices->markAsRead($actor, $notice));
         });

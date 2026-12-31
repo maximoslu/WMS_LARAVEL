@@ -7,6 +7,7 @@ use App\Models\GoodsReceipt;
 use App\Services\Audit\AuditLogService;
 use App\Services\GoodsReceipts\GoodsReceiptDocumentStorage;
 use App\Services\Mobile\MobileAccess;
+use App\Services\Mobile\MobilePortalBookingNotices;
 use App\Services\Mobile\MobilePortalCaseNotices;
 use App\Services\Mobile\MobilePortalCaseOpening;
 use App\Services\Mobile\MobilePortalCaseReading;
@@ -54,6 +55,10 @@ final class ReadController
         }
         if ($this->access->canReadPortalCaseAttachments($user)) {
             $capabilities[] = ['key' => MobilePortalCaseReading::ATTACHMENT_CAPABILITY, 'clientIds' => [(string) $user->client_id]];
+        }
+
+        if ($this->access->canReadPortalBookingNotices($user)) {
+            $capabilities[] = ['key' => MobilePortalBookingNotices::CAPABILITY, 'clientIds' => [(string) $user->client_id]];
         }
 
         if ($this->access->canReadPortalCaseNotices($user)) {
