@@ -18,6 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\MobileExecutiveShiftBoardFixture;
+use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\TestCase;
 
 final class MobileExecutiveShiftBoardTest extends TestCase
@@ -141,6 +143,45 @@ final class MobileExecutiveShiftBoardTest extends TestCase
         config(['mobile.executive_shift_board' => false]);
         $this->getJson($path, $headers)->assertNotFound();
         $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonMissing(['key' => 'executive.shift-board.read']);
+    }
+
+    public function test_the_synthetic_panel_audits_an_unchanged_board_and_retires_both_pairs(): void
+    {
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $admin->update(['email' => 'administracion@mobile-lab.test']);
+        $executive = $this->actor(Role::SUPERADMIN);
+        $executive->update(['email' => 'direccion@mobile-lab.test']);
+        $operator = $this->actor(Role::ALMACEN);
+        $operator->update(['email' => 'almacen@mobile-lab.test']);
+        config(['operational_tasks.assignment_ttl_seconds' => 300]);
+        $fixture = new MobileExecutiveShiftBoardFixture('RL31DEC81A001');
+        $manifest = $fixture->seed();
+        $path = self::API.'/executive/shift-board?'.http_build_query(['clientId' => $manifest['clientId'], 'warehouseId' => $manifest['warehouseId']]);
+        $other = self::API.'/executive/shift-board?'.http_build_query(['clientId' => $manifest['otherClientId'], 'warehouseId' => $manifest['otherWarehouseId']]);
+        $headers = $this->headers($admin);
+        $this->getJson($path, $headers)->assertOk()->assertJsonPath('total', 3)
+            ->assertJsonPath('stateCounts', ['pending' => 1, 'assigned' => 0, 'active' => 1, 'paused' => 0, 'blocked' => 1])
+            ->assertJsonPath('assignmentCounts', ['current' => 1, 'expired' => 1, 'none' => 1]);
+        $this->getJson($path.'&queue=exceptions', $headers)->assertOk()->assertJsonPath('total', 2)
+            ->assertJsonPath('items.0.id', $manifest['blockedId'])->assertJsonPath('items.1.id', $manifest['expiredId']);
+        $this->getJson($path.'&queue=exceptions&assignment=expired', $headers)->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('items.0.id', $manifest['expiredId']);
+        $this->getJson($path.'&state=pending', $this->headers($executive))->assertOk()->assertJsonPath('items.0.id', $manifest['pendingId']);
+        $this->getJson($other, $this->headers($executive))->assertNotFound();
+        $this->getJson($path, $this->headers($operator))->assertForbidden();
+        $this->assertSame([
+            'shiftBoardVisibleTasks' => 3, 'shiftBoardExceptions' => 2, 'shiftBoardChanges' => 0, 'shiftBoardMovements' => 0, 'shiftBoardJobs' => 0,
+        ], $fixture->audit($manifest['baseline']));
+
+        OperationalTask::query()->whereKey($manifest['pendingId'])->update(['priority' => 4]);
+        try {
+            $fixture->audit($manifest['baseline']);
+            $this->fail('El auditor debe rechazar cambios de prioridad.');
+        } catch (MobileReceiptTaskCreationAuditException $exception) {
+            $this->assertStringContainsString('tareas', $exception->getMessage());
+        }
+        $this->assertSame(['receiptTaskCreationScopesRetired' => 3, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
+        $this->getJson($path, $headers)->assertNotFound();
     }
 
     private function pair(): array
