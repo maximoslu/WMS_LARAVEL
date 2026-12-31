@@ -11,6 +11,7 @@ use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnIntakeController;
+use App\Http\Controllers\Mobile\PortalReturnReceivingController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
@@ -40,6 +41,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->defaults('arrival', true)->name('returns.arrival.index');
         Route::get('/returns/{case}/arrival-operations/{key}', [PortalReturnIntakeController::class, 'operation'])
             ->whereUuid(['case', 'key'])->defaults('arrival', true)->name('returns.arrival.operation');
+        Route::get('/returns/receiving-queue', [PortalReturnReceivingController::class, 'index'])->name('returns.receiving.index');
+        Route::get('/returns/{case}/lines/{line}/receiving-operations/{key}', [PortalReturnReceivingController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.receiving.operation');
 
         Route::get('/auth/sessions', [SessionController::class, 'index'])->name('session.index');
         Route::delete('/auth/sessions/{mobileSession}', [SessionController::class, 'destroyOther'])
@@ -74,6 +78,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/returns/{case}/arrive', [PortalReturnIntakeController::class, 'arrive'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-arrival', MobileBearer::class])
         ->name('returns.arrival.store');
+    Route::post('/returns/{case}/lines/{line}/receive', [PortalReturnReceivingController::class, 'store'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
+        ->middleware(['throttle:30,1,mobile-return-receiving', MobileBearer::class])->name('returns.receiving.store');
 
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])

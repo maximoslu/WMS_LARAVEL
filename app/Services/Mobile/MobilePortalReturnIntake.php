@@ -127,7 +127,7 @@ final class MobilePortalReturnIntake
     }
 
     /** @return Builder<ReturnCase> */
-    private function cases(User $actor): Builder
+    public function cases(User $actor): Builder
     {
         $scopes = $this->mobile->portalReturnIntakeScopes($actor)->selectRaw('1')
             ->whereColumn('operational_task_scopes.client_id', 'return_cases.client_id')
@@ -138,7 +138,7 @@ final class MobilePortalReturnIntake
             ->whereHas('dispatch', fn (Builder $dispatch) => $dispatch->whereColumn('goods_dispatches.client_id', 'return_cases.client_id'));
     }
 
-    private function lockedCase(User $actor, string $case, bool $arrival): ReturnCase
+    public function lockedCase(User $actor, string $case, bool $arrival): ReturnCase
     {
         $record = $this->cases($actor)->where('public_id', $case)->lockForUpdate()->firstOrFail();
         $this->pair($actor, (int) $record->client_id, (int) $record->warehouse_id, lock: true, arrival: $arrival);
@@ -151,7 +151,7 @@ final class MobilePortalReturnIntake
         return $record;
     }
 
-    private function pair(User $actor, int $client, int $warehouse, bool $lock = false, bool $arrival = false): void
+    public function pair(User $actor, int $client, int $warehouse, bool $lock = false, bool $arrival = false): void
     {
         $scope = $this->mobile->portalReturnIntakeScopes($actor)->where('client_id', $client)->where('warehouse_id', $warehouse)
             ->when($lock, fn (Builder $scope) => $scope->lockForUpdate())->first(['id']);

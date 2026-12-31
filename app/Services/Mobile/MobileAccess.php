@@ -166,6 +166,9 @@ final class MobileAccess
         if ($this->canRecordPortalReturnArrival($user) && ($arrivalScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::ARRIVAL, 'scopes' => $arrivalScopes] + $scope;
         }
+        if ($this->canRecordPortalReturnReceiving($user) && ($receivingScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnReceiving::OPERATION, 'scopes' => $receivingScopes] + $scope;
+        }
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
@@ -378,6 +381,12 @@ final class MobileAccess
     public function canRecordPortalReturnArrival(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_arrival') === true
+            && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canRecordPortalReturnReceiving(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_receiving') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
     }
 
