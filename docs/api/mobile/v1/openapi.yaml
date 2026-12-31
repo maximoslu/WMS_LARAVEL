@@ -450,6 +450,58 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /portal/booking-notices:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePortalBookingNotices
+      x-mobile-capability: portal.bookings.notices.read
+      description: Lista los avisos personales de cambios de estado de Agenda del titular, ordenados por fecha de creación descendente. Solo incluye citas del cliente vigente. Una página puede omitir avisos cuya cita haya dejado de ser visible.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: unread, in: query, schema: { type: integer, enum: [0, 1], default: 0 } }
+      responses:
+        '200':
+          description: Avisos personales paginados. La identidad de la cita sirve para abrir su ficha Mobile.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalBookingNoticePage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/booking-notices/{notice}/read:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: notice, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalBookingNoticeId' } }
+    post:
+      operationId: markMobilePortalBookingNoticeAsRead
+      x-mobile-capability: portal.bookings.notices.read
+      description: Marca un aviso propio de Agenda si la cita permanece visible. Las repeticiones devuelven la primera fecha de lectura. Solo modifica el aviso personal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200':
+          description: Aviso personal leído.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalBookingNotice' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /portal/incident-case-notices:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -8088,6 +8140,38 @@ components:
         assignedToMe: { type: boolean }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobilePortalBookingNoticeId:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    MobilePortalBookingNotice:
+      type: object
+      additionalProperties: false
+      required: [id, bookingId, reference, status, statusLabel, createdAt, readAt]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePortalBookingNoticeId' }
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        reference: { type: string, minLength: 1 }
+        status:
+          description: Estado de la transición notificada. La cita puede haber avanzado desde entonces.
+          type: string
+          enum: [solicitado, aprobado, planificado, en_curso, completado, cancelado, rechazado]
+        statusLabel: { type: string, minLength: 1 }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        readAt:
+          anyOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+    MobilePortalBookingNoticePage:
+      type: object
+      additionalProperties: false
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePortalBookingNotice' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
     MobilePortalCaseNoticeId:
       type: string
       pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
