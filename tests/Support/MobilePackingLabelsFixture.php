@@ -45,7 +45,7 @@ final class MobilePackingLabelsFixture
             $station->advance($owner, $job, 'confirm');
 
             $controlPlan = array_column($station->decode($this->control->packingJob()->lines), 'quantity', 'line_id');
-            $this->addParcel($station, $other, $controlJob, self::BOX, $controlPlan);
+            $outside = $this->addParcel($station, $other, $controlJob, self::BOX, $controlPlan);
             $station->advance($other, $controlJob, 'confirm');
             // Remove the initial symmetric picking grants so both negative requests have a live, different pair.
             $this->isolate($primary, $other);
@@ -56,7 +56,8 @@ final class MobilePackingLabelsFixture
             return [
                 'jobId' => $primary['jobId'], 'reference' => $primary['reference'], 'clientId' => $primary['clientId'],
                 'warehouseId' => $primary['warehouseId'], 'otherJobId' => $control['jobId'], 'otherReference' => $control['reference'],
-                'voidedCode' => $voided->code, 'labels' => [
+                'voidedCode' => $voided->code, 'voidedParcelId' => (string) $voided->id,
+                'otherParcelId' => (string) $outside->id, 'labels' => [
                     $this->label($box, self::BOX, 7),
                     $this->label($envelope, self::ENVELOPE, 6),
                 ],
@@ -149,6 +150,12 @@ final class MobilePackingLabelsFixture
         }
 
         return $snapshot;
+    }
+
+    /** @return array{object, object} */
+    public function jobs(): array
+    {
+        return [$this->primary->packingJob(), $this->control->packingJob()];
     }
 
     public function close(): array

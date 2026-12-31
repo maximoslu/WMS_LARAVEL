@@ -30,6 +30,7 @@ param(
     [switch]$PackingConfirm,
     [switch]$PackingMixed,
     [switch]$PackingLabels,
+    [switch]$PackingBarcodePreview,
     [switch]$PackingAudit,
 
     [switch]$PackingHandoff,
@@ -195,7 +196,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -256,12 +257,13 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
         elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
         elseif ($ExecutiveDailyOperations) { 'ExecutiveDailyOperations' }
+        elseif ($PackingBarcodePreview) { 'PackingBarcodePreview' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
@@ -469,6 +471,7 @@ if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuper
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
 if ($PackingMixed) { Write-Output 'Opt-in adicional: Picking entregado a Packing, bulto mixto de 3+4 y ordinario de 6, cierre y recuperación desde el consumidor.' }
 if ($PackingLabels) { Write-Output 'Opt-in adicional: lectura de etiquetas internas paginada, exclusión de anulados y control de otra pareja.' }
+if ($PackingBarcodePreview) { Write-Output 'Packing: geometría Code 39 de un bulto activo ya embalado, control anulado y pareja ajena; consulta de solo lectura.' }
 if ($PackingReopen) { Write-Output 'Opt-in adicional: reapertura supervisora, dos bultos conservados y comprobante en otra sesión.' }
 if ($PackingHandoff) {
     Write-Output 'Entrega de Packing: dos bultos ya embalados, 13 unidades, una salida en preparación y comprobante recuperado. Sin manifiesto ni envío.'
@@ -605,6 +608,7 @@ try {
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
     $script:mobileGroupedPackingMixed = $PackingMixed.IsPresent
     $script:mobileGroupedPackingLabels = $PackingLabels.IsPresent
+    $script:mobileGroupedPackingBarcodePreview = $PackingBarcodePreview.IsPresent
     $script:mobileGroupedPackingHandoff = $PackingHandoff.IsPresent
     $script:mobileGroupedPackingAudit = $PackingAudit.IsPresent
     $script:mobileGroupedPackingVoid = $PackingVoid.IsPresent
@@ -783,13 +787,22 @@ try {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = if ($script:mobileGroupedPortalReturnsMode -eq 'pilot') { 'true' } else { 'false' }
             }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking -or $script:mobileGroupedPackingMixed -or
-                $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingHandoff -or $script:mobileGroupedPackingAudit -or $script:mobileGroupedPackingVoid -or $script:mobileGroupedPackingReopen) { 'true' } else { 'false' }
+                $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingHandoff -or $script:mobileGroupedPackingBarcodePreview -or $script:mobileGroupedPackingAudit -or $script:mobileGroupedPackingVoid -or $script:mobileGroupedPackingReopen) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_PACKING_MIXED = if ($script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL_MIXED = $environment.WMS_MOBILE_GROUP_PACKING_MIXED
             $environment.WMS_MOBILE_GROUP_PACKING_LABELS = if ($script:mobileGroupedPackingLabels) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PACKING_LABELS_READ = $environment.WMS_MOBILE_GROUP_PACKING_LABELS
+            $environment.WMS_MOBILE_LAB_PACKING_LABELS_READ = if ($script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingBarcodePreview) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_BARCODE_PREVIEW = if ($script:mobileGroupedPackingBarcodePreview) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPackingBarcodePreview) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+                $environment.DECA_DISPATCH_ENABLED = 'false'
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-packing-barcode-preview-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_GROUP_PACKING_REOPEN = if ($script:mobileGroupedPackingReopen) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_REOPEN = $environment.WMS_MOBILE_GROUP_PACKING_REOPEN
             if ($script:mobileGroupedPackingMixed -or $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingReopen) { $environment.WMS_PICKING_LABORATORY = 'true' }
@@ -891,6 +904,7 @@ try {
     $receiptCheckHistorySeeded = $false
     $shiftBoardProposalsSeeded = $false
     $dailyOperationsSeeded = $false
+    $packingBarcodePreviewSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
     $executiveShiftBoardSeeded = $false
@@ -1250,6 +1264,20 @@ try {
             }
             $bookingOperationEnvironment.WMS_MOBILE_GROUP_BOOKING_OPERATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($PackingBarcodePreview) {
+            $barcodeScript = Join-Path $repo 'tests/Support/mobile-packing-barcode-preview-fixture.php'
+            $barcodeEnvironment = $groupFixtureEnvironment.Clone()
+            $barcodeSeed = Invoke-CapturedLabProcess $php @($barcodeScript, 'seed') $barcodeEnvironment
+            Write-LabTestResult $barcodeSeed
+            $packingBarcodePreviewSeeded = $true
+            $barcode = $barcodeSeed.Stdout | ConvertFrom-Json
+            $hashes = @($barcode.baseline.PSObject.Properties | ForEach-Object Value) + @($barcode.previewBaseline.PSObject.Properties | ForEach-Object Value)
+            if (!$barcode.baseline -or !$barcode.previewBaseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $barcode.queue -cne $barcodeEnvironment.DB_QUEUE -or $barcode.width -ne 632 -or @($barcode.bars).Count -ne 190) {
+                throw 'No se acreditaron la cola, las huellas o la geometría del bulto de Packing.'
+            }
+            $barcodeEnvironment.WMS_MOBILE_GROUP_PACKING_BARCODE_LABEL_BASELINE = ConvertTo-Json -InputObject $barcode.baseline -Compress
+            $barcodeEnvironment.WMS_MOBILE_GROUP_PACKING_BARCODE_PREVIEW_BASELINE = ConvertTo-Json -InputObject $barcode.previewBaseline -Compress
+        }
         if ($ExecutiveDailyOperations) {
             $dailyScript = Join-Path $repo 'tests/Support/mobile-executive-daily-operations-fixture.php'
             $dailyEnvironment = $groupFixtureEnvironment.Clone()
@@ -1463,6 +1491,27 @@ try {
                 TIME_TO = $operationalBooking.timeTo
                 LOADING_DOCK = $operationalBooking.loadingDock
                 PALLETS = $operationalBooking.pallets
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
+        if ($PackingBarcodePreview) {
+            $prefix = 'MAXIMO_LAB_PACKING_BARCODE_PREVIEW_'
+            $variables = @{
+                E2E = '1'
+                JOB_ID = $barcode.jobId
+                PARCEL_ID = $barcode.parcelId
+                REFERENCE = $barcode.reference
+                CODE = $barcode.code
+                CLIENT_ID = $barcode.clientId
+                WAREHOUSE_ID = $barcode.warehouseId
+                OTHER_JOB_ID = $barcode.otherJobId
+                OTHER_PARCEL_ID = $barcode.otherParcelId
+                OTHER_REFERENCE = $barcode.otherReference
+                VOIDED_PARCEL_ID = $barcode.voidedParcelId
+                ACTOR_LOGIN = $barcode.actorLogin
+                CONTROL_LOGIN = $barcode.controlLogin
+                WIDTH = $barcode.width
+                BARS = ConvertTo-Json -InputObject $barcode.bars -Depth 4 -Compress
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
@@ -2862,6 +2911,18 @@ try {
                         $retirement = $closedBookingNotices.Stdout | ConvertFrom-Json
                         if ($retirement.retiredAccounts -ne 4 -or $retirement.retiredClients -ne 2 -or $retirement.retiredWarehouses -ne 2) {
                             throw 'No se acreditó la retirada de cuentas, clientes y naves sintéticas de avisos de Agenda.'
+                        }
+                    }
+                }
+                if ($packingBarcodePreviewSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($barcodeScript, 'audit') $barcodeEnvironment)
+                    } finally {
+                        $closedBarcode = Invoke-CapturedLabProcess $php @($barcodeScript, 'close') $barcodeEnvironment
+                        Write-LabTestResult $closedBarcode
+                        $retirement = $closedBarcode.Stdout | ConvertFrom-Json
+                        if ($retirement.packingLabelsScopesRetired -ne 4 -or $retirement.packingLabelsClientsArchived -ne 2) {
+                            throw 'No se acreditó la retirada de los ámbitos sintéticos de previsualización de bultos.'
                         }
                     }
                 }
