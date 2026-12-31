@@ -114,34 +114,53 @@ final class MobileGuidedReceiptFixture
         $confirmations = $task->events()->where('action', 'confirm_step')->get();
 
         if (! $consumerStarted) {
-            if ($movements->isNotEmpty() || $stock->isNotEmpty() || $confirmations->isNotEmpty() || $receipt->hasStockApplied()
-                || $balance['expected_units'] !== $this->declaredUnits() || $line->quantity_units !== $this->declaredUnits()
-                || $task->status !== OperationalTask::PENDING || $task->assignee_id !== null) {
-                throw new RuntimeException('Cambió la cohorte de recepción antes de iniciar el consumidor.');
-            }
+            $this->requireChecks([
+                'inicio.sin_movimientos' => $movements->isEmpty(),
+                'inicio.sin_partidas' => $stock->isEmpty(),
+                'inicio.sin_confirmacion' => $confirmations->isEmpty(),
+                'inicio.sin_stock_aplicado' => ! $receipt->hasStockApplied(),
+                'aviso.unidades_esperadas' => $balance['expected_units'] === $this->declaredUnits(),
+                'linea.unidades_declaradas' => $line->quantity_units === $this->declaredUnits(),
+                'tarea.pendiente' => $task->status === OperationalTask::PENDING,
+                'tarea.sin_asignacion' => $task->assignee_id === null,
+            ]);
 
             return [$this->pallets ? 'guidedPalletReceiptFixtureUntouched' : 'guidedReceiptFixtureUntouched' => true];
         }
 
+        $closures = $task->events()->where('action', 'close')->get();
+        $this->requireChecks([
+            'confirmacion.unica' => $confirmations->count() === 1,
+            'movimiento.unico' => $movements->count() === 1,
+            'partida.unica' => $stock->count() === 1,
+            'cierre.unico' => $closures->count() === 1,
+        ]);
         $event = $confirmations->sole();
         $movement = $movements->sole();
         $batch = $stock->sole();
-        $proof = $event->result['confirmation'];
+        $proof = $event->result['confirmation'] ?? [];
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->sole();
-        $close = $task->events()->where('action', 'close')->sole();
+        $close = $closures->sole();
         $accepted = $this->acceptedUnits();
         $pending = $this->declaredUnits() - $accepted;
-        if (! $receipt->isConfirmed() || ! $receipt->hasStockApplied() || $task->status !== OperationalTask::CLOSED
-            || $event->actor_id !== $operator->id || $close->actor_id !== $operator->id
-            || ! $this->matchesAdmission($receipt, $line, $task, $step, $movement, $batch, $event)
-            || ($proof['mobile_guided_receipt'] ?? null) !== true || ($proof['quantity_units'] ?? null) !== $accepted
-            || $balance['expected_units'] !== $this->declaredUnits() || $balance['received_units'] !== $accepted
-            || $balance['admitted_units'] !== $accepted || $balance['pending_units'] !== $pending) {
-            throw new RuntimeException('La admisión no concilia con el aviso, el movimiento o el único comprobante esperado.');
-        }
+        $checks = [
+            'albaran.confirmado' => $receipt->isConfirmed(),
+            'albaran.stock_aplicado' => $receipt->hasStockApplied(),
+            'tarea.cerrada' => $task->status === OperationalTask::CLOSED,
+            'confirmacion.operario' => $event->actor_id === $operator->id,
+            'cierre.operario' => $close->actor_id === $operator->id,
+            'comprobante.tipo' => ($proof['mobile_guided_receipt'] ?? null) === true,
+            'comprobante.unidades' => ($proof['quantity_units'] ?? null) === $accepted,
+            'aviso.unidades_esperadas' => $balance['expected_units'] === $this->declaredUnits(),
+            'aviso.unidades_registradas' => $balance['received_units'] === $accepted,
+            'aviso.unidades_admitidas' => $balance['admitted_units'] === $accepted,
+            'aviso.unidades_pendientes' => $balance['pending_units'] === $pending,
+        ] + $this->admissionChecks($receipt, $line, $task, $step, $movement, $batch, $event);
         if ($this->pallets) {
-            $this->auditComposition($line, $batch, $movement, $proof['pallet_receipt'] ?? []);
-
+            $checks += $this->compositionChecks($line, $batch, $movement, $proof['pallet_receipt'] ?? []);
+        }
+        $this->requireChecks($checks);
+        if ($this->pallets) {
             return [
                 'guidedPalletReceiptAdmissions' => 1, 'guidedPalletReceiptMovementId' => (string) $movement->id,
                 'guidedPalletReceiptStockId' => (string) $batch->id, 'guidedPalletReceiptLot' => $batch->lot,
@@ -159,7 +178,17 @@ final class MobileGuidedReceiptFixture
         ];
     }
 
-    private function matchesAdmission(
+    /** @param array<string, bool> $checks */
+    private function requireChecks(array $checks): void
+    {
+        $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
+        if ($failed !== []) {
+            throw new MobileGuidedReceiptAuditException($failed);
+        }
+    }
+
+    /** @return array<string, bool> */
+    private function admissionChecks(
         GoodsReceipt $receipt,
         GoodsReceiptLine $line,
         OperationalTask $task,
@@ -167,29 +196,53 @@ final class MobileGuidedReceiptFixture
         InventoryMovement $movement,
         StockPallet $batch,
         OperationalTaskEvent $event,
-    ): bool {
-        return $line->quantity_units === $this->acceptedUnits() && $batch->quantity_units === $this->acceptedUnits()
-            && $batch->item_id === $line->item_id && $batch->location_id === $line->location_id && $batch->lot === $line->lot
-            && $batch->status === StockPallet::STATUS_AVAILABLE && $movement->movement_type === InventoryMovement::RECEIPT
-            && (int) $movement->warehouse_id === (int) $task->warehouse_id && (int) $movement->item_id === (int) $line->item_id
-            && (int) $movement->units_delta === $this->acceptedUnits() && (int) $movement->stock_pallet_id === $batch->id
-            && $movement->source_type === $receipt->getMorphClass() && (int) $movement->source_id === $receipt->id
-            && (int) $movement->source_line_id === $line->id && (int) $step->evidence_id === $movement->id
-            && ($event->result['evidence']['id'] ?? null) === $movement->id;
+    ): array {
+        return [
+            'linea.unidades' => $line->quantity_units === $this->acceptedUnits(),
+            'partida.unidades' => $batch->quantity_units === $this->acceptedUnits(),
+            'partida.articulo' => $batch->item_id === $line->item_id,
+            'partida.ubicacion' => $batch->location_id === $line->location_id,
+            'partida.lote' => $batch->lot === $line->lot,
+            'partida.disponible' => $batch->status === StockPallet::STATUS_AVAILABLE,
+            'movimiento.tipo' => $movement->movement_type === InventoryMovement::RECEIPT,
+            'movimiento.nave' => (int) $movement->warehouse_id === (int) $task->warehouse_id,
+            'movimiento.articulo' => (int) $movement->item_id === (int) $line->item_id,
+            'movimiento.unidades' => (int) $movement->units_delta === $this->acceptedUnits(),
+            'movimiento.partida' => (int) $movement->stock_pallet_id === $batch->id,
+            'movimiento.tipo_origen' => $movement->source_type === $receipt->getMorphClass(),
+            'movimiento.albaran' => (int) $movement->source_id === $receipt->id,
+            'movimiento.linea' => (int) $movement->source_line_id === $line->id,
+            'paso.movimiento' => (int) $step->evidence_id === $movement->id,
+            'comprobante.movimiento' => ($event->result['evidence']['id'] ?? null) === $movement->id,
+        ];
     }
 
-    private function auditComposition(GoodsReceiptLine $line, StockPallet $batch, InventoryMovement $movement, array $proof): void
+    /** @return array<string, bool> */
+    private function compositionChecks(GoodsReceiptLine $line, StockPallet $batch, InventoryMovement $movement, array $proof): array
     {
-        $composition = self::PALLET_COMPOSITION;
-        if (($proof['composition'] ?? null) !== $composition || ($proof['lot'] ?? null) !== $line->lot
-            || ($proof['stockId'] ?? null) !== (string) $batch->id || $movement->lot !== $line->lot
-            || $line->units_per_pallet !== $composition['unitsPerPallet'] || $batch->units_per_pallet !== $composition['unitsPerPallet']
-            || (int) $movement->full_pallets_delta !== $composition['fullPallets'] || $batch->full_pallets !== $composition['fullPallets']
-            || (int) $batch->peak_1 !== $composition['peakUnits'] || $batch->peaks_count !== 1
-            || array_values(array_filter($movement->peaks_delta)) !== [$composition['peakUnits']]
-            || $line->physical_pallet_count !== null || $batch->pallet_count_evidenced) {
-            throw new RuntimeException('No concilian el factor, lote, palés completos, pico o partida del movimiento.');
-        }
+        $expected = self::PALLET_COMPOSITION;
+        // A JSON object has no key order. Preserve the exact fields and numeric types.
+        $composition = $proof['composition'] ?? null;
+        $fields = is_array($composition) ? $composition : [];
+
+        return [
+            'comprobante.campos_composicion' => count($fields) === count($expected),
+            'comprobante.factor' => ($fields['unitsPerPallet'] ?? null) === $expected['unitsPerPallet'],
+            'comprobante.pales' => ($fields['fullPallets'] ?? null) === $expected['fullPallets'],
+            'comprobante.pico' => ($fields['peakUnits'] ?? null) === $expected['peakUnits'],
+            'comprobante.lote' => ($proof['lot'] ?? null) === $line->lot,
+            'comprobante.partida' => ($proof['stockId'] ?? null) === (string) $batch->id,
+            'movimiento.lote' => $movement->lot === $line->lot,
+            'linea.factor' => $line->units_per_pallet === $expected['unitsPerPallet'],
+            'partida.factor' => $batch->units_per_pallet === $expected['unitsPerPallet'],
+            'movimiento.pales' => (int) $movement->full_pallets_delta === $expected['fullPallets'],
+            'partida.pales' => $batch->full_pallets === $expected['fullPallets'],
+            'partida.pico' => (int) $batch->peak_1 === $expected['peakUnits'],
+            'partida.numero_picos' => $batch->peaks_count === 1,
+            'movimiento.pico' => array_values(array_filter($movement->peaks_delta ?? [])) === [$expected['peakUnits']],
+            'linea.sin_conteo_capacidad' => $line->physical_pallet_count === null,
+            'partida.sin_acreditacion_capacidad' => ! $batch->pallet_count_evidenced,
+        ];
     }
 
     private function declaredUnits(): int
