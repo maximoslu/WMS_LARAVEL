@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.85
+  version: 1.8.0-lab.86
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3662,6 +3662,93 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}/reconciliation-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    get:
+      operationId: readMobilePickingShortageReconciliationContext
+      x-mobile-capability: picking.shortages.reconcile
+      description: Identifica el recuento ciego asociado al faltante. La precondición se emite únicamente para un recuento cerrado, vigente y aún sin conciliar. Requiere Administración y la pareja vigente.
+      responses:
+        '200':
+          description: Estado del expediente y precondición de conciliación, si está disponible.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePickingShortageReconciliationContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}/reconcile:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    post:
+      operationId: reconcileMobilePickingShortage
+      x-mobile-capability: picking.shortages.reconcile
+      description: Concilia un faltante con el recuento ciego cerrado y vigente. Aplica la regla canónica de WMS y conserva el recuento, los saldos físicos y las reservas.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePickingShortageReconciliationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingShortageReconciliationReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}/reconciliation-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePickingShortageReconciliationReceipt
+      x-mobile-capability: picking.shortages.reconcile
+      description: Consulta el comprobante original de conciliación por la identidad creadora y la pareja vigente, también desde una sesión nueva.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingShortageReconciliationReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/picking/{run}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -5452,6 +5539,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingReleaseReceipt' }
+    MobilePickingShortageReconciliationReceipt:
+      description: Comprobante del faltante conciliado con un recuento ciego vigente.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePickingShortageReconciliationReceipt' }
     MobilePickingShortageReceipt:
       description: Comprobante del faltante y las unidades verificadas en la transacción WMS.
       headers:
@@ -6630,6 +6725,40 @@ components:
     MobilePickingShortageReference:
       type: string
       pattern: '^PICK-SHORT-[1-9][0-9]{0,18}$'
+    MobilePickingShortageReconciliationContext:
+      type: object
+      additionalProperties: false
+      required: [reference, clientId, warehouseId, state, countId, countClosedAt, precondition]
+      properties:
+        reference: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        state: { type: string, enum: [reported, counting, count_closed, reconciled] }
+        countId: { oneOf: [{ $ref: '#/components/schemas/IdempotencyKey' }, { type: 'null' }] }
+        countClosedAt: { oneOf: [{ $ref: '#/components/schemas/UtcTimestamp' }, { type: 'null' }] }
+        precondition: { oneOf: [{ type: string, pattern: '^[0-9a-f]{64}$' }, { type: 'null' }] }
+    MobilePickingShortageReconciliationInput:
+      type: object
+      additionalProperties: false
+      required: [countId, precondition, reason]
+      properties:
+        countId: { $ref: '#/components/schemas/IdempotencyKey' }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+    MobilePickingShortageReconciliationReceipt:
+      type: object
+      additionalProperties: false
+      required: [reference, clientId, warehouseId, countId, countClosedAt, state, reconciledAt, operationKey, correlationId]
+      properties:
+        reference: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        countId: { $ref: '#/components/schemas/IdempotencyKey' }
+        countClosedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        state: { type: string, const: reconciled }
+        reconciledAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobilePickingShortageDetail:
       type: object
       required: [reference, runId, clientId, warehouseId, orderReference, sku, location, pickedUnits, missingUnits, reportedAt, reconciliation]
