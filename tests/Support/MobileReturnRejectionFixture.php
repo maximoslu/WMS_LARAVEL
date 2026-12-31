@@ -145,7 +145,7 @@ final class MobileReturnRejectionFixture
                 && $detail['lines'][0]['state'] === $state && $detail['lines'][0]['received_units'] === 2
                 && array_column($detail['communications'], 'kind') === ['requested'] && is_string($part->evidence_path)
                 && ! str_contains($detailJson, $part->evidence_path) && ! str_contains($detailJson, MobileReturnEvidenceFixture::SHA256)
-                && ! str_contains($detailJson, self::REASON) && ! str_contains($detailJson, self::INSPECTION)
+                && ! str_contains($detailJson, self::REASON) && ! str_contains($detailJson, MobileReturnEvidenceFixture::INSPECTION_REASON)
                 && ! str_contains($detailJson, 'application/pdf');
             foreach (MobileReturnEvidenceFixture::audit($part, true) as $name => $valid) {
                 $checks[$side.'.'.$name] = $valid;
