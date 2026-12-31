@@ -101,6 +101,13 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->adminPortalCaseReadingEnabled() && $this->canReadAdminPortalCases($user)) {
+            $caseClients = $this->adminPortalCaseClients($user)->orderBy('id')->limit(1000)
+                ->pluck('id')->map(static fn ($id): string => (string) $id)->all();
+            if ($caseClients !== []) {
+                $capabilities[] = ['key' => MobilePortalCaseReading::ADMIN_CAPABILITY, 'clientIds' => $caseClients];
+            }
+        }
         if ($this->canSubmitPortalBookings($user)) {
             $capabilities[] = ['key' => MobilePortalBookingSubmission::OPERATION, 'clientIds' => [(string) $user->client_id]];
         }
@@ -371,6 +378,26 @@ final class MobileAccess
             && EnsureClientPortalSelfService::allowsClient($user->client)
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.index')
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.show');
+    }
+
+    public function adminPortalCaseReadingEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.admin_portal_cases_read') === true
+            && EnsureClientPortalSelfService::enabled();
+    }
+
+    public function canReadAdminPortalCases(User $user): bool
+    {
+        return $user->active && $user->hasRole(Role::ADMINISTRACION) && $user->portal_permissions === null;
+    }
+
+    /** @return Builder<Client> */
+    public function adminPortalCaseClients(User $user): Builder
+    {
+        return Client::query()
+            ->whereIn('id', $this->documentScopes($user)->select('client_id'))
+            ->when(EnsureClientPortalSelfService::pilotMode(), fn (Builder $clients) => $clients
+                ->where('portal_self_service_pilot_enabled', true));
     }
 
     public function canReplyToPortalCases(User $user): bool

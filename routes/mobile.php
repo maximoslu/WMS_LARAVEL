@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mobile\AdminPortalCaseReadingController;
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\BookingApprovalController;
@@ -124,6 +125,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('mobileSession', '[1-9][0-9]{0,18}')->name('session.destroy-other');
 
         Route::get('/me', [ReadController::class, 'me'])->name('me');
+        Route::get('/administration/incident-cases', [AdminPortalCaseReadingController::class, 'index'])
+            ->name('administration.incident-cases.index');
+        Route::get('/administration/incident-cases/{case}', [AdminPortalCaseReadingController::class, 'show'])
+            ->whereUuid('case')->name('administration.incident-cases.show');
         Route::get('/portal/incident-cases', [PortalCaseReadingController::class, 'index'])->name('portal.incident-cases.index');
         Route::get('/portal/incident-cases/{case}', [PortalCaseReadingController::class, 'show'])
             ->whereUuid('case')->name('portal.incident-cases.show');
