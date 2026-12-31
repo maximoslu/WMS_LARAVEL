@@ -23,6 +23,7 @@ use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
 use App\Http\Controllers\Mobile\ReturnEvidenceContentController;
+use App\Http\Controllers\Mobile\ReturnReinspectionController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
 use App\Http\Middleware\MobileLabRequest;
@@ -99,6 +100,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/returns/receiving-queue', [PortalReturnReceivingController::class, 'index'])->name('returns.receiving.index');
         Route::get('/returns/{case}/lines/{line}/receiving-operations/{key}', [PortalReturnReceivingController::class, 'operation'])
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.receiving.operation');
+        Route::get('/returns/held-inspection-queue', [ReturnReinspectionController::class, 'index'])->name('returns.reinspection.index');
+        Route::get('/returns/{case}/lines/{line}/reinspection-operations/{key}', [ReturnReinspectionController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,18}')->name('returns.reinspection.operation');
         Route::get('/returns/inspection-queue', [PortalReturnReceivingController::class, 'index'])
             ->defaults('inspection', true)->name('returns.inspection.index');
         Route::get('/returns/{case}/lines/{line}/inspection-operations/{key}', [PortalReturnReceivingController::class, 'operation'])
@@ -153,6 +157,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/returns/{case}/lines/{line}/inspect-with-evidence', [PortalReturnReceivingController::class, 'inspectWithEvidence'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
         ->middleware(['throttle:30,1,mobile-return-inspection-evidence', MobileBearer::class])->name('returns.inspection.evidence.store');
+    Route::post('/returns/{case}/lines/{line}/reinspect-held', [ReturnReinspectionController::class, 'store'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,18}')
+        ->middleware(['throttle:30,1,mobile-return-reinspection', MobileBearer::class])->name('returns.reinspection.store');
 
     Route::post('/bookings/{bookingId}/plan', [BookingPlanningController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-planning', MobileBearer::class])

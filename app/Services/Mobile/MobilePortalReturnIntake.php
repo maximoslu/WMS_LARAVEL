@@ -140,20 +140,26 @@ final class MobilePortalReturnIntake
     }
 
     /** @return Builder<ReturnCase> */
-    public function cases(User $actor): Builder
+    public function scopedCases(User $actor): Builder
     {
         $scopes = $this->mobile->portalReturnIntakeScopes($actor)->selectRaw('1')
             ->whereColumn('operational_task_scopes.client_id', 'return_cases.client_id')
             ->whereColumn('operational_task_scopes.warehouse_id', 'return_cases.warehouse_id');
 
-        return $this->access->visible($actor)->whereExists($scopes)
-            ->where('kind', 'announced')->whereNotNull('portal_request_key')
+        return $this->access->visible($actor)->whereExists($scopes);
+    }
+
+    /** @return Builder<ReturnCase> */
+    public function cases(User $actor): Builder
+    {
+        return $this->scopedCases($actor)->where('kind', 'announced')->whereNotNull('portal_request_key')
             ->whereHas('dispatch', fn (Builder $dispatch) => $dispatch->whereColumn('goods_dispatches.client_id', 'return_cases.client_id'));
     }
 
-    public function lockedCase(User $actor, string $case, bool $arrival): ReturnCase
+    public function lockedCase(User $actor, string $case, bool $arrival, bool $portalOnly = true): ReturnCase
     {
-        $record = $this->cases($actor)->where('public_id', $case)->lockForUpdate()->firstOrFail();
+        $cases = $portalOnly ? $this->cases($actor) : $this->scopedCases($actor);
+        $record = $cases->where('public_id', $case)->lockForUpdate()->firstOrFail();
         $this->pair($actor, (int) $record->client_id, (int) $record->warehouse_id, lock: true, arrival: $arrival);
         $client = Client::query()->whereKey($record->client_id)->where('active', true)->sharedLock()->first(['id']);
         $warehouse = Warehouse::query()->whereKey($record->warehouse_id)->where('active', true)
