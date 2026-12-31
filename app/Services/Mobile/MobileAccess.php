@@ -199,7 +199,7 @@ final class MobileAccess
             $capabilities[] = ['key' => MobileReceiptCheckIncidentResolution::CAPABILITY, 'scopes' => $resolutionScopes] + $scope;
         }
         if ((MobileReceiptCheckCompletion::enabled() || MobileReceiptCheckRelease::enabled()
-            || MobileReceiptCheckDocument::enabled() || MobileReceiptCheckIncident::enabled())
+            || MobileReceiptCheckDocument::enabled() || MobileReceiptCheckIncident::enabled() || MobileReceiptCheckResume::enabled())
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)
             && ($documentaryScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             if (MobileReceiptCheckCompletion::enabled()) {
@@ -213,6 +213,9 @@ final class MobileAccess
             }
             if (MobileReceiptCheckIncident::enabled() && $user->portal_permissions === null) {
                 $capabilities[] = ['key' => MobileReceiptCheckIncident::CAPABILITY, 'scopes' => $documentaryScopes] + $scope;
+            }
+            if (MobileReceiptCheckResume::enabled() && $user->portal_permissions === null) {
+                $capabilities[] = ['key' => MobileReceiptCheckResume::CAPABILITY, 'scopes' => $documentaryScopes] + $scope;
             }
         }
         if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {

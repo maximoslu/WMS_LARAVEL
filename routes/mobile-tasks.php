@@ -8,6 +8,7 @@ use App\Http\Controllers\Mobile\ReceiptCheckDocumentController;
 use App\Http\Controllers\Mobile\ReceiptCheckIncidentController;
 use App\Http\Controllers\Mobile\ReceiptCheckIncidentResolutionController;
 use App\Http\Controllers\Mobile\ReceiptCheckReleaseController;
+use App\Http\Controllers\Mobile\ReceiptCheckResumeController;
 use App\Http\Controllers\Mobile\ReceiptTaskAssignmentController;
 use App\Http\Controllers\Mobile\ReceiptTaskCreationController;
 use App\Http\Controllers\Mobile\TaskController;
@@ -76,6 +77,11 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
             ->middleware('throttle:30,1,mobile-receipt-check-incident-resolution')->name('receipt-check-incident-resolution.store');
         Route::get('/receipt-check-incident-resolution-operations/{key}', [ReceiptCheckIncidentResolutionController::class, 'operation'])
             ->whereUuid('key')->name('receipt-check-incident-resolution.operation');
+        Route::get('/receipt-check-resume-context', [ReceiptCheckResumeController::class, 'show'])->name('receipt-check-resume.context');
+        Route::post('/resume-receipt-check', [ReceiptCheckResumeController::class, 'store'])
+            ->middleware('throttle:30,1,mobile-receipt-check-resume')->name('receipt-check-resume.store');
+        Route::get('/receipt-check-resume-operations/{key}', [ReceiptCheckResumeController::class, 'operation'])
+            ->whereUuid('key')->name('receipt-check-resume.operation');
         Route::get('/receipt-execution', [GuidedReceiptExecutionController::class, 'show'])->name('receipt-execution');
         Route::post('/receipt-actions', [GuidedReceiptExecutionController::class, 'execute'])
             ->middleware('throttle:30,1,mobile-guided-receipt-command')->name('receipt-actions');
