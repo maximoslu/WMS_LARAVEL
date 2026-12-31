@@ -267,6 +267,73 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
         $this->assertDatabaseCount('goods_receipts', 0);
     }
 
+    public function test_portal_owner_records_only_a_visible_decision_for_the_inspected_return(): void
+    {
+        Queue::fake();
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        $this->seed(RoleSeeder::class);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.portal_return_decision' => true,
+            'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => false,
+        ]);
+        $this->actor('administracion', Role::ADMINISTRACION);
+        $this->actor('almacen', Role::ALMACEN);
+        $this->actor('almacen2', Role::ALMACEN);
+        $this->actor('aurora', Role::CLIENTE, Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]));
+
+        $fixture = new MobileSupervisorReturnAuthorizationFixture('RL31DEC47B1', action: 'client_decision');
+        $manifest = $fixture->seed();
+        $proof = $manifest['baseline'];
+        $this->assertSame('inspection', $fixture->audit($proof, false)['portalReturnDecisionState']);
+        $owner = User::query()->where('email', $manifest['ownerLogin'])->sole();
+        $headers = $this->headers($owner);
+        $delegate = $this->headers(User::query()->where('email', $manifest['delegateLogin'])->sole());
+        $otherOwner = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $root = '/api/mobile/v1/portal/returns/';
+        $path = $root.$manifest['returnId'];
+        $otherPath = $root.$manifest['otherReturnId'];
+        $this->getJson('/api/mobile/v1/me', $headers)->assertOk()->assertJsonFragment(['key' => 'portal.returns.decide']);
+        $this->getJson($path.'/decision-context', $delegate)->assertForbidden();
+        $this->getJson($path.'/decision-context', $otherOwner)->assertNotFound();
+        $this->getJson($otherPath.'/decision-context', $headers)->assertNotFound();
+        $this->getJson($otherPath.'/decision-context', $otherOwner)->assertOk()->assertJsonPath('caseId', $manifest['otherReturnId']);
+        $this->getJson($path, $headers)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonPath('lines.0.expectedUnits', 3)->assertJsonPath('lines.0.receivedUnits', 2)->assertJsonCount(1, 'communications');
+        $context = $this->getJson($path.'/decision-context', $headers)->assertOk()->assertJsonPath('caseId', $manifest['returnId'])
+            ->assertJsonPath('reference', $manifest['reference'])->assertJsonPath('expeditionReference', $manifest['dispatchReference'])->json();
+        $body = ['precondition' => $context['precondition'], 'outcome' => $manifest['outcome'], 'reason' => $manifest['reason']];
+        $key = (string) Str::uuid();
+        $this->postJson($path.'/decision', $body, $delegate + ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson($path.'/decision', $body, $otherOwner + ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
+        $receipt = $this->postJson($path.'/decision', $body, $headers + ['Idempotency-Key' => $key])->assertOk()->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $headers)->assertNoContent();
+        $resumed = $this->headers($owner);
+        $operation = '/decision-operations/'.$key;
+        $this->getJson($path.$operation, $resumed)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('correlationId', $key)->assertJsonPath('caseId', $manifest['returnId'])
+            ->assertJsonPath('outcome', 'approved')->assertJsonMissingPath('reason');
+        $this->getJson($path.$operation, $delegate)->assertForbidden();
+        $this->getJson($path.$operation, $otherOwner)->assertNotFound();
+        $this->getJson($path, $resumed)->assertOk()->assertJsonPath('summary.state', 'inspection')->assertJsonCount(2, 'communications')
+            ->assertJsonPath('lines.0.expectedUnits', 3)->assertJsonPath('lines.0.receivedUnits', 2)
+            ->assertJsonFragment(['decision' => 'approved', 'message' => $manifest['reason']]);
+        $this->getJson($otherPath, $otherOwner)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonPath('lines.0.receivedUnits', 2)->assertJsonCount(1, 'communications');
+
+        $this->assertSame([
+            'portalReturnDecisionState' => 'inspection', 'portalReturnDecisionUnits' => 3, 'portalReturnDecisionEvents' => 1,
+            'portalReturnDecisionReceipts' => 1, 'portalReturnDecisionNewStockMovements' => 0, 'portalReturnDecisionGoodsReceipts' => 0,
+            'portalReturnDecisionRequiresClientDecision' => true, 'portalReturnDecisionOutcome' => 'approved',
+        ], $fixture->audit($proof, true));
+
+        $archive = $fixture->close();
+        $this->assertSame(2, $archive['portalReturnDecisionClientsArchived']);
+        $this->assertSame(4, $archive['portalReturnDecisionAccountsRetired']);
+        $this->assertSame(4, $archive['portalReturnDecisionScopesRetired']);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('goods_receipts', 0);
+    }
+
     private function actor(string $name, string $role, ?Client $client = null): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())
