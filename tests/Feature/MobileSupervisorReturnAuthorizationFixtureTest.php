@@ -425,7 +425,7 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
     {
         $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
         $this->seed(RoleSeeder::class);
-        $cohort = 'RL31DEC49B1';
+        $cohort = 'RL31DEC0049B1A';
         $stock = new MobileReturnReintegrationStockFixture($cohort);
         config([
             'mobile.variant' => 'grouped', 'mobile.return_reintegration' => true,
@@ -443,6 +443,7 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
 
         $fixture = new MobileSupervisorReturnAuthorizationFixture($cohort, action: 'decide');
         $manifest = Queue::fakeFor($fixture->seed(...));
+        $this->assertSame(30, strlen($manifest['dispatchReference']));
         Cache::purge('array');
         $this->app->forgetInstance('cache.store');
         $proof = $manifest['baseline'];

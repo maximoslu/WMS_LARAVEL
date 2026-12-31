@@ -42,7 +42,7 @@ final class MobilePortalReturnLabFixture
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
-            'decide' => '-RET-STOCK',
+            'decide' => '-RET-R',
             'client_decision' => '-RET-DEC',
             'inspect' => '-RET-INSP',
             'receive' => '-RET-REC',
