@@ -137,6 +137,7 @@ param(
     [switch]$PortalReturnsPilot,
 
     [switch]$ExecutiveClientDirectory,
+    [switch]$ExecutiveClientCapacity,
     [switch]$LocationCapacity
 )
 
@@ -187,7 +188,8 @@ if ($BlindCountStart -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $Shi
 if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$ExecutiveClientDirectory
+$runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -248,8 +250,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $ExecutiveClientDirectory) {
-    $standaloneSwitch = if ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory) {
+    $standaloneSwitch = if ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
+        elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
         elseif ($PortalOrderCancellation) { 'PortalOrderCancellation' }
         elseif ($PortalCaseOpening) { 'PortalCaseOpening' }
         elseif ($PortalCaseNoticeRead) { 'PortalCaseNoticeRead' }
@@ -471,6 +474,7 @@ if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia 
 if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos generales e hilo paginado, delegación, ámbito y preservación de adjunto privado.' }
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
 if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
+if ($ExecutiveClientCapacity) { Write-Output 'Clientes a capacidad: dos parejas vigentes con ubicaciones acreditadas y una pareja activa fuera de ámbito.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
 if ($PortalCaseOpening) { Write-Output 'Atención: una delegada abre un caso general de servicio, recupera su acuse y su titular relee el caso.' }
@@ -605,6 +609,7 @@ try {
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
     $script:mobileGroupedExecutiveClientDirectory = $ExecutiveClientDirectory.IsPresent
+    $script:mobileGroupedExecutiveClientCapacity = $ExecutiveClientCapacity.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -646,9 +651,10 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_ATTACHMENTS_READ = if ($script:mobileGroupedPortalIncidentCaseAttachmentRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_REPLY = if ($script:mobileGroupedPortalCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_INBOUND_ALERT_PREFERENCES = if ($script:mobileGroupedInboundAlertPreferences) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_LOCATION_CAPACITY = if ($script:mobileGroupedLocationCapacity) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory) { 'true' } else { 'false' }
-            if ($script:mobileGroupedExecutiveClientDirectory) {
+            $environment.WMS_MOBILE_LAB_LOCATION_CAPACITY = if ($script:mobileGroupedLocationCapacity -or $script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_EXECUTIVE_CLIENT_CAPACITY = if ($script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
+            if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
@@ -1128,7 +1134,7 @@ try {
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_UPDATED_AT = $orderCancellation.updatedAt
         }
-        if ($ExecutiveClientDirectory) {
+        if ($runExecutiveDirectory) {
             $directoryScript = Join-Path $repo 'tests/Support/mobile-executive-client-directory-fixture.php'
             $directoryEnvironment = $groupFixtureEnvironment.Clone()
             $directorySeed = Invoke-CapturedLabProcess $php @($directoryScript, 'seed') $directoryEnvironment
@@ -1236,6 +1242,30 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($ExecutiveClientCapacity) {
+            $prefix = 'MAXIMO_LAB_EXECUTIVE_CLIENT_CAPACITY_'
+            $variables = @{
+                E2E = '1'
+                QUERY = $directory.query
+                ADMIN_LOGIN = $directory.adminLogin
+                CLIENT_A_ID = $directory.clientA.clientId
+                CLIENT_A_NAME = $directory.clientA.name
+                WAREHOUSE_A_ID = $directory.capacitySites.A.warehouseId
+                WAREHOUSE_A_NAME = $directory.capacitySites.A.warehouseName
+                LOCATION_A_CODE = $directory.capacitySites.A.locationCode
+                LOCATION_A_MAX_PALLETS = $directory.capacitySites.A.maxPallets
+                CLIENT_B_ID = $directory.clientB.clientId
+                CLIENT_B_NAME = $directory.clientB.name
+                WAREHOUSE_B_ID = $directory.capacitySites.B.warehouseId
+                WAREHOUSE_B_NAME = $directory.capacitySites.B.warehouseName
+                LOCATION_B_CODE = $directory.capacitySites.B.locationCode
+                LOCATION_B_MAX_PALLETS = $directory.capacitySites.B.maxPallets
+                OTHER_CLIENT_ID = $directory.otherClient.clientId
+                OTHER_CLIENT_NAME = $directory.otherClient.name
+                OTHER_WAREHOUSE_ID = $directory.capacitySites.C.warehouseId
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ExecutiveClientDirectory) {
             $prefix = 'MAXIMO_LAB_EXECUTIVE_CLIENT_DIRECTORY_'
             $variables = @{
@@ -2547,8 +2577,9 @@ try {
                         $closedDirectory = Invoke-CapturedLabProcess $php @($directoryScript, 'close') $directoryEnvironment
                         Write-LabTestResult $closedDirectory
                         $retirement = $closedDirectory.Stdout | ConvertFrom-Json
+                        $expectedRetiredWarehouses = if ($ExecutiveClientCapacity) { 4 } else { 3 }
                         if ($retirement.retiredScopes -ne 4 -or $retirement.retiredAccounts -ne 4 -or
-                            $retirement.retiredWarehouses -ne 3 -or $retirement.retiredClients -ne 3 -or $retirement.archivedClients -ne 4) {
+                            $retirement.retiredWarehouses -ne $expectedRetiredWarehouses -or $retirement.retiredClients -ne 3 -or $retirement.archivedClients -ne 4) {
                             throw 'No se acreditó la retirada de ámbitos, cuentas, naves y clientes sintéticos del directorio.'
                         }
                     }

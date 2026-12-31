@@ -10,12 +10,15 @@ use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Locations\Eligibility\PalletCapacity;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 final class MobileExecutiveClientDirectoryFixture
 {
     private const CLIENTS = ['A' => 'Central', 'B' => 'Levante', 'C' => 'Norte', 'D' => 'Histórico'];
+
+    private const CAPACITY_LIMITS = ['A' => 24, 'B' => 16, 'C' => 12];
 
     private const ACTORS = [
         'admin' => ['administracion', Role::ADMINISTRACION],
@@ -26,7 +29,7 @@ final class MobileExecutiveClientDirectoryFixture
 
     private const AUTH_EVENTS = ['mobile_session_started', 'mobile_session_refreshed', 'mobile_session_revoked'];
 
-    public function __construct(private readonly string $cohort)
+    public function __construct(private readonly string $cohort, private readonly bool $withCapacity = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética de directorio inválida.');
@@ -69,16 +72,25 @@ final class MobileExecutiveClientDirectoryFixture
                     'active' => true, 'portal_notices_enabled' => false, 'password' => $template->getAuthPassword(),
                 ]);
             }
-            foreach (['A', 'B', 'D'] as $suffix) {
+            $capacityFixture = $this->withCapacity ? new MobileLocationCapacityLabFixture($this->cohort) : null;
+            $capacitySites = [];
+            $sites = $this->withCapacity ? array_keys(self::CLIENTS) : ['A', 'B', 'D'];
+            foreach ($sites as $position => $suffix) {
                 $client = $clients[$suffix];
                 $warehouse = Warehouse::query()->create([
                     'name' => 'Nave sintética '.$suffix, 'code' => $this->cohort.'-'.$suffix,
                     'active' => true, 'client_id' => $client->id,
                 ]);
                 $scope = ['client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true];
-                OperationalTaskScope::query()->create($scope + ['user_id' => $actors['admin']->id]);
+                if ($suffix !== 'C') {
+                    OperationalTaskScope::query()->create($scope + ['user_id' => $actors['admin']->id]);
+                }
                 if ($suffix === 'A') {
                     OperationalTaskScope::query()->create($scope + ['user_id' => $actors['operator']->id]);
+                }
+                if ($capacityFixture !== null && isset(self::CAPACITY_LIMITS[$suffix])) {
+                    $capacitySites[$suffix] = $this->capacitySite($capacityFixture, $warehouse,
+                        $suffix === 'C' ? $actors['executive'] : $actors['admin'], $position + 1, self::CAPACITY_LIMITS[$suffix]);
                 }
             }
 
@@ -89,7 +101,7 @@ final class MobileExecutiveClientDirectoryFixture
                 'adminLogin' => $actors['admin']->email, 'executiveLogin' => $actors['executive']->email,
                 'operatorLogin' => $actors['operator']->email, 'portalLogin' => $actors['portal']->email,
                 'baseline' => $this->snapshot(),
-            ];
+            ] + ($this->withCapacity ? ['capacitySites' => $capacitySites] : []);
         }, 3);
     }
 
@@ -100,7 +112,11 @@ final class MobileExecutiveClientDirectoryFixture
         foreach ($current as $key => $hash) {
             $checks[$key] = is_string($expected[$key] ?? null) && hash_equals($expected[$key], $hash);
         }
-        foreach (['recepciones', 'expediciones', 'stock', 'movimientos', 'reservas', 'avisos', 'cola'] as $key) {
+        $empty = ['recepciones', 'expediciones', 'stock', 'movimientos', 'reservas', 'avisos', 'cola'];
+        if ($this->withCapacity) {
+            array_push($empty, 'unidades_logisticas', 'compromisos_de_ubicacion');
+        }
+        foreach ($empty as $key) {
             $checks['vacio.'.$key] = $current[$key] === hash('sha256', '[]');
         }
         $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
@@ -111,7 +127,7 @@ final class MobileExecutiveClientDirectoryFixture
         return [
             'directoryClients' => count($this->clientIds()), 'directoryAccounts' => count($this->accountIds()),
             'directoryChanges' => 0, 'directoryMovements' => 0, 'directoryNotices' => 0, 'directoryJobs' => 0,
-        ];
+        ] + ($this->withCapacity ? ['capacitySites' => count(self::CAPACITY_LIMITS), 'capacityChanges' => 0] : []);
     }
 
     public function close(): array
@@ -155,8 +171,33 @@ final class MobileExecutiveClientDirectoryFixture
         ] as $key => $table) {
             $data[$key] = DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
         }
+        if ($this->withCapacity) {
+            $warehouses = $data['naves']->pluck('id');
+            $data['ubicaciones'] = DB::table('locations')->whereIn('warehouse_id', $warehouses)->orderBy('id')->get();
+            $locations = $data['ubicaciones']->pluck('id');
+            $data['medidas'] = DB::table('location_capacity_settings')->whereIn('location_id', $locations)->orderBy('location_id')->get();
+            $data['unidades_logisticas'] = DB::table('logistic_units')->whereIn('client_id', $clients)->orderBy('id')->get();
+            $data['compromisos_de_ubicacion'] = DB::table('stock_putaways')->whereIn('origin_location_id', $locations)
+                ->orWhereIn('held_location_id', $locations)->orWhereIn('preferred_location_id', $locations)
+                ->orWhereIn('replenishment_destination_id', $locations)->orderBy('operational_task_id')->get();
+        }
 
         return array_map(static fn ($rows): string => hash('sha256', $rows->toJson(JSON_THROW_ON_ERROR)), $data);
+    }
+
+    private function capacitySite(MobileLocationCapacityLabFixture $fixture, Warehouse $warehouse, User $actor, int $position, int $limit): array
+    {
+        $location = $fixture->seedAccreditedLane($warehouse, $actor, $position, $limit);
+        $metrics = app(PalletCapacity::class)->read([$location->id])->get($location->id);
+        if (($metrics['max'] ?? null) !== $limit || ($metrics['occupied'] ?? null) !== 0 || ($metrics['available'] ?? null) !== $limit
+            || ($metrics['committed'] ?? null) !== 0) {
+            throw new RuntimeException('Cada nave del ensayo requiere una ubicación vacía con su capacidad acreditada.');
+        }
+
+        return [
+            'warehouseId' => (string) $warehouse->id, 'warehouseName' => $warehouse->name,
+            'locationCode' => $location->code, 'maxPallets' => $limit,
+        ];
     }
 
     private function client(Client $client): array
