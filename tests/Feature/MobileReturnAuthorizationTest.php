@@ -783,6 +783,75 @@ final class MobileReturnAuthorizationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_admin_closes_a_resolved_return_and_recovers_the_same_receipt(): void
+    {
+        config(['mobile.return_closure' => true]);
+        $fixture = ReturnFixture::make();
+        $other = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $foreign = $this->requestReturn($other);
+        foreach ([[$fixture, $case], [$other, $foreign]] as [$subject, $record]) {
+            $line = $record->lines()->sole();
+            app(ReturnWorkflow::class)->execute($subject['admin'], $record, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización previa']);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'arrive', ReturnFixture::key() + ['reason' => 'Llegada previa']);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'receive', ReturnFixture::key() + [
+                'reason' => 'Captura previa', 'line_id' => $line->id, 'received' => 2,
+            ]);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'inspect', ReturnFixture::key() + [
+                'reason' => 'Inspección previa conforme', 'line_id' => $line->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV',
+            ]);
+        }
+        Queue::fake();
+        $admin = $fixture['admin'];
+        $session = $this->headers($admin);
+        $outside = $this->headers($other['admin']);
+        $pair = http_build_query(['clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id]);
+        $queue = self::API.'/returns/closure-queue?'.$pair;
+        $line = $case->lines()->sole();
+        $base = self::API.'/returns/'.$case->public_id;
+        $key = (string) Str::uuid();
+        $invalid = ['reason' => 'Fin de revisión de la devolución', 'precondition' => str_repeat('0', 64)];
+        $this->getJson(self::API.'/me', $session)->assertOk()->assertJsonFragment(['key' => 'returns.close']);
+        $this->getJson($queue, $session)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($queue, $this->headers($fixture['operator']))->assertForbidden();
+        $this->getJson($queue, $outside)->assertNotFound();
+        $this->postJson($base.'/close', $invalid, $session + ['Idempotency-Key' => $key])->assertConflict();
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        app(ReturnWorkflow::class)->execute($admin, $case, 'decide', ReturnFixture::key() + [
+            'outcome' => 'reject', 'line_id' => $line->id, 'reason' => 'Resolución documentada en WMS',
+        ]);
+        $ctx = $this->getJson($queue, $session)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.rejectedLines', 1)
+            ->assertJsonPath('items.0.acceptedLines', 0)->assertJsonPath('items.0.heldLines', 0);
+        $input = array_replace($invalid, ['precondition' => $ctx->json('items.0.precondition')]);
+        $inventory = DB::table('inventory_movements')->orderBy('id')->get()->all();
+        $stock = DB::table('stock_pallets')->orderBy('id')->get()->all();
+        $receiptPath = $base.'/closure-operations/'.$key;
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $this->postJson($base.'/close', $input, $outside + ['Idempotency-Key' => $key])->assertNotFound();
+        $proof = $this->postJson($base.'/close', $input, $session + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('state', 'closed')->assertJsonPath('caseId', $case->public_id)->json();
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
+
+        $resumed = $this->headers($admin);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/close', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/close', $input, $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson(self::API.'/portal/returns/'.$case->public_id, $this->headers($fixture['customer']))
+            ->assertOk()->assertJsonPath('summary.state', 'closed');
+        $this->assertSame(1, $case->events()->where('action', 'close')->where('operation_key', $key)->count());
+        $this->assertSame('rejected', $line->refresh()->state);
+        $this->assertSame('inspection', $foreign->refresh()->state);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertEquals($inventory, DB::table('inventory_movements')->orderBy('id')->get()->all());
+        $this->assertEquals($stock, DB::table('stock_pallets')->orderBy('id')->get()->all());
+        Mail::assertNothingSent();
+        Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
     private function requestReturn(array $fixture): ReturnCase
     {
         $path = self::API.'/shipments/expedicion-'.$fixture['dispatch']->id.'/return-requests';

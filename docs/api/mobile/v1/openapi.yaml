@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.49
+  version: 1.8.0-lab.50
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -567,6 +567,62 @@ paths:
       description: Recupera el comprobante de la identidad que autorizó la devolución con la pareja vigente, aunque el expediente haya avanzado.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnAuthorizationReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/closure-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnClosureQueue
+      x-mobile-capability: returns.close
+      description: Devoluciones del portal con llegada y todas sus líneas resueltas, para Administración en su pareja vigente.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Identidad, expedición, distribución de líneas resueltas y precondición de cierre.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnClosurePage' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/close:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+    post:
+      operationId: closeMobilePortalReturn
+      x-mobile-capability: returns.close
+      description: Cierra el expediente con motivo y precondición vigentes. La decisión de cada línea y cualquier retención se conserva.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReturnClosureInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnClosureReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/closure-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReturnClosureReceipt
+      x-mobile-capability: returns.close
+      description: Recupera el comprobante original de cierre para Administración con identidad titular y pareja vigentes.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnClosureReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /returns/reintegration-queue:
@@ -3307,6 +3363,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalReturnDecisionReceipt' }
+    MobileReturnClosureReceipt:
+      description: Comprobante del cierre del expediente registrado por WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnClosureReceipt' }
     MobileReturnReintegrationReceipt:
       description: Comprobante de reincorporación con la recepción y el movimiento WMS originales.
       headers:
@@ -5221,6 +5285,52 @@ components:
         warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
         state: { type: string, const: authorized }
         requiresClientDecision: { type: boolean }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileReturnClosurePage:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReturnClosureCase' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReturnClosureCase:
+      type: object
+      required: [caseId, reference, dispatchReference, lineCount, acceptedLines, heldLines, rejectedLines, missingLines, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        reference: { type: [string, 'null'] }
+        dispatchReference: { type: string }
+        lineCount: { type: integer, minimum: 1 }
+        acceptedLines: { type: integer, minimum: 0 }
+        heldLines: { type: integer, minimum: 0 }
+        rejectedLines: { type: integer, minimum: 0 }
+        missingLines: { type: integer, minimum: 0 }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileReturnClosureInput:
+      type: object
+      required: [precondition, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReturnClosureReceipt:
+      type: object
+      required: [operationKey, caseId, clientId, warehouseId, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        state: { type: string, const: closed }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReturnReintegrationPage:

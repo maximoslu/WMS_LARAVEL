@@ -11,6 +11,7 @@ use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
+use App\Http\Controllers\Mobile\PortalReturnClosureController;
 use App\Http\Controllers\Mobile\PortalReturnDecisionController;
 use App\Http\Controllers\Mobile\PortalReturnIntakeController;
 use App\Http\Controllers\Mobile\PortalReturnReceivingController;
@@ -36,6 +37,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::middleware(['throttle:120,1,mobile-read', MobileBearer::class])->group(function (): void {
         require __DIR__.'/mobile-read.php';
         require __DIR__.'/mobile-tasks.php';
+
+        Route::get('/returns/closure-queue', [PortalReturnClosureController::class, 'index'])->name('returns.closure.index');
+        Route::get('/returns/{case}/closure-operations/{key}', [PortalReturnClosureController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->name('returns.closure.operation');
 
         Route::get('/returns/reintegration-queue', [PortalReturnReintegrationController::class, 'index'])->name('returns.reintegration.index');
         Route::get('/returns/reintegration-locations', [PortalReturnReintegrationController::class, 'locations'])->name('returns.reintegration.locations');
@@ -116,6 +121,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/returns/{case}/lines/{line}/reintegrate', [PortalReturnReintegrationController::class, 'store'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
         ->middleware(['throttle:30,1,mobile-return-reintegration', MobileBearer::class])->name('returns.reintegration.store');
+    Route::post('/returns/{case}/close', [PortalReturnClosureController::class, 'store'])
+        ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-closure', MobileBearer::class])
+        ->name('returns.closure.store');
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');
