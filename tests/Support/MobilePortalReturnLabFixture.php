@@ -29,9 +29,13 @@ final class MobilePortalReturnLabFixture
 
     private readonly string $prefix;
 
-    public function __construct(private readonly string $cohort, private readonly bool $pilot, private readonly bool $request = false)
-    {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request)) {
+    public function __construct(
+        private readonly string $cohort,
+        private readonly bool $pilot,
+        private readonly bool $request = false,
+        private readonly bool $race = false,
+    ) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.'-RET';
@@ -60,7 +64,7 @@ final class MobilePortalReturnLabFixture
                 $clients[$side] = $client;
             }
             $actors = [];
-            foreach (self::GRANTS as $name => $grants) {
+            foreach ($this->grants() as $name => $grants) {
                 $actors[$name] = User::query()->create([
                     'name' => 'Cuenta sintética devoluciones '.$name.' '.$this->cohort, 'email' => $logins[$name],
                     'client_id' => $clients[$name === 'other' ? 'other' : 'own']->id, 'role_id' => $prototype->role_id,
@@ -123,6 +127,22 @@ final class MobilePortalReturnLabFixture
             'newStockWrites' => 0, 'newCaseWrites' => $this->request ? $snapshot['returns'] : 0,
             'newNotices' => 0, 'sha256' => $expected,
         ];
+    }
+
+    public function auditRace(string $expected, string $serverUuid): array
+    {
+        if (! $this->race) {
+            throw new RuntimeException('El ensayo de dos conexiones exige una cohorte propia.');
+        }
+        $this->audit($expected);
+        $client = Client::query()->where('code', $this->codes()['own'])->where('active', true)->sole();
+        $logins = $this->logins();
+        $users = User::query()->where('client_id', $client->id)->whereIn('email', [$logins['owner'], $logins['control']])
+            ->get()->keyBy('email');
+        $dispatch = GoodsDispatch::query()->where('client_id', $client->id)->sole();
+        $result = app(MobilePortalReturnLabRace::class)->run($users[$logins['owner']], $users[$logins['control']], $dispatch, $serverUuid);
+
+        return $result + $this->audit($expected, submitted: true);
     }
 
     public function close(): array
@@ -204,9 +224,10 @@ final class MobilePortalReturnLabFixture
         $owner = User::query()->where('client_id', $own->id)->where('email', $this->logins()['owner'])->sole();
         $dispatch = GoodsDispatch::query()->where('client_id', $own->id)->sole();
         $returns = app(ClientReturns::class);
+        $quantity = $this->race ? 6 : 1;
         $lines = $returns->requestOptions($owner, $dispatch->id)['lines'];
-        if (count($lines) !== 1 || $lines[0]['shipped_units'] !== 8 || $lines[0]['requestable_units'] !== 8 - $expected) {
-            throw new RuntimeException('La partida sintética debe reservar exactamente una unidad tras el alta.');
+        if (count($lines) !== 1 || $lines[0]['shipped_units'] !== 8 || $lines[0]['requestable_units'] !== 8 - $expected * $quantity) {
+            throw new RuntimeException('La partida sintética debe conservar el cupo exacto del escenario.');
         }
         if (! $submitted) {
             return;
@@ -217,7 +238,7 @@ final class MobilePortalReturnLabFixture
         $line = $case->lines()->sole();
         $event = $case->events()->where('user_id', $owner->id)->where('action', 'requested')->where('visibility', 'client')->sole();
         $receipt = $returns->requestReceipt($owner, $case->portal_request_key);
-        if ((int) $line->inventory_movement_id !== $lines[0]['movement_id'] || (int) $line->expected_units !== 1
+        if ((int) $line->inventory_movement_id !== $lines[0]['movement_id'] || (int) $line->expected_units !== $quantity
             || (int) $case->warehouse_id !== $lines[0]['warehouse_id'] || $line->goods_receipt_id !== null || $line->received_units !== null
             || $event->operation_key !== $case->portal_request_key || ! hash_equals($case->creation_hash, $event->fingerprint)
             || $receipt['public_id'] !== $case->public_id) {
@@ -230,7 +251,7 @@ final class MobilePortalReturnLabFixture
         $clients = [$own->id, $other->id];
         $logins = $this->logins();
         $accounts = User::query()->whereIn('client_id', $clients)->whereIn('email', $logins)->with('role')->get()->keyBy('email');
-        foreach (self::GRANTS as $name => $grants) {
+        foreach ($this->grants() as $name => $grants) {
             $actor = $accounts->get($logins[$name]);
             if (! $actor?->active || ! $actor->hasRole(Role::CLIENTE) || $actor->portal_permissions !== $grants
                 || $actor->client_id !== ($name === 'other' ? $other->id : $own->id)) {
@@ -273,6 +294,11 @@ final class MobilePortalReturnLabFixture
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
 
         return array_map(fn ($items): int => $items->count(), $rows) + ['sha256' => hash('sha256', json_encode($stable, JSON_THROW_ON_ERROR))];
+    }
+
+    private function grants(): array
+    {
+        return $this->race ? array_replace(self::GRANTS, ['control' => null]) : self::GRANTS;
     }
 
     private function logins(): array

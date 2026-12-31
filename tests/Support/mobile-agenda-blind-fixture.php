@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
+use Tests\Support\MobileGuidedReceiptAuditException;
 use Tests\Support\MobileGuidedReceiptFixture;
 use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\Support\MobilePackingFromPickingFixture;
@@ -181,7 +182,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException $exception) {
+} catch (MobilePackingMixedAuditException | MobilePackingLabelsAuditException | MobileGuidedReceiptAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
