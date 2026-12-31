@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Jobs\EvaluateStockAlertsJob;
+use App\Jobs\ProcessGoodsDispatchStatusChangedJob;
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\DispatchManifest;
 use App\Models\DispatchTransportService;
 use App\Models\GoodsDispatch;
+use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\MerchandiseRequest;
 use App\Models\OperationalTaskScope;
 use App\Models\PdaDevice;
 use App\Models\Role;
@@ -17,6 +22,7 @@ use App\Models\StockPallet;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
+use App\Services\Mobile\MobileDispatchDeparture;
 use App\Services\Pda\PdaIdentity;
 use App\Services\Stock\LogisticUnits;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,18 +34,18 @@ final class MobileDispatchLoadingLabFixture
 {
     private readonly string $prefix;
 
-    public function __construct(private readonly string $cohort)
+    public function __construct(private readonly string $cohort, private readonly bool $departure = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.'-CAR';
+        $this->prefix = 'MOB-'.$cohort.($departure ? '-DEP' : '-CAR');
     }
 
     public function seed(): array
     {
         return DB::transaction(function (): array {
-            $client = $this->client();
+            $client = $this->client(create: $this->departure);
             if ($this->warehouses($client)->exists() || $this->dispatches($client)->exists() || config('deca.dispatch.enabled') !== false) {
                 throw new RuntimeException('La carga requiere una cohorte nueva con DECA deshabilitado.');
             }
@@ -66,6 +72,10 @@ final class MobileDispatchLoadingLabFixture
                     'vehicle_type' => 'rigid', 'vehicle_plate' => 'LAB-'.substr($this->cohort, 2).'-'.$side, 'created_by' => $admin->id,
                 ]);
                 $rows[$side] = ['manifest' => $manifest, 'operator' => $operator, 'scope' => $scope];
+            }
+
+            if ($this->departure) {
+                return $this->seedDeparture($client, $admin, $rows);
             }
 
             $manifest = $rows['A']['manifest'];
@@ -119,17 +129,199 @@ final class MobileDispatchLoadingLabFixture
                 throw new RuntimeException('No coincide la identificación de las naves sintéticas de carga.');
             }
             $admin = $this->actor('administracion', Role::ADMINISTRACION);
-            $device = PdaDevice::query()->where('client_id', $client->id)->whereIn('warehouse_id', $warehouses)
-                ->where('label', $this->prefix)->whereNull('revoked_at')->first();
-            if ($device !== null) {
-                app(PdaIdentity::class)->revokeDevice($admin, $device->id);
+            $deviceAdmin = $this->departure ? $this->actor('direccion', Role::SUPERADMIN) : $admin;
+            $devices = PdaDevice::query()->where('client_id', $client->id)->whereIn('warehouse_id', $warehouses)
+                ->where('label', $this->prefix)->whereNull('revoked_at')->orderBy('id')->get();
+            foreach ($devices as $device) {
+                app(PdaIdentity::class)->revokeDevice($deviceAdmin, $device->id);
             }
             $operators = [$admin->id, $this->actor('almacen', Role::ALMACEN)->id, $this->actor('almacen2', Role::ALMACEN)->id];
+            if ($this->departure) {
+                $peer = User::query()->where('email', $this->peerLogin())->sole();
+                $operators[] = $peer->id;
+                DB::table('mobile_sessions')->where('user_id', $peer->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                $peer->update(['active' => false]);
+            }
             $retired = OperationalTaskScope::query()->where('client_id', $client->id)->whereIn('warehouse_id', $warehouses)
                 ->whereIn('user_id', $operators)->where('enabled', true)->update(['enabled' => false]);
 
-            return ['dispatchLoadingScopesRetired' => $retired, 'dispatchLoadingDevicesRevoked' => (int) ($device !== null)];
+            $result = ['dispatchLoadingScopesRetired' => $retired, 'dispatchLoadingDevicesRevoked' => $devices->count()];
+            if ($this->departure) {
+                $result['dispatchDepartureWarehousesRetired'] = Warehouse::query()->whereIn('id', $warehouses)->where('active', true)
+                    ->update(['active' => false]);
+                $result['dispatchDepartureClientArchived'] = $client->update(['active' => false]) && ! $client->active;
+                $result['dispatchDeparturePeerRetired'] = ! $peer->active;
+            }
+
+            return $result;
         }, 3);
+    }
+
+    public function queueName(): string
+    {
+        return 'mobile-dispatch-departure-'.strtolower($this->cohort);
+    }
+
+    public function auditDeparture(array $baseline, bool $written): array
+    {
+        $client = $this->client();
+        $dispatch = $this->dispatches($client)->where('dispatch_number', $this->prefix.'-A1')->sole();
+        $snapshot = $this->departureSnapshot($client, $dispatch);
+        $this->checkDeparture($snapshot === $baseline, 'huella.pareja_control_firma_lecturas_y_entregas');
+        $expected = (int) $written;
+        $order = $dispatch->merchandiseRequest;
+        $batch = $dispatch->lines()->sole()->allocations()->sole()->stockPallet;
+        $this->checkDeparture($dispatch->status === ($written ? GoodsDispatch::STATUS_SENT : GoodsDispatch::STATUS_PREPARING)
+            && ($dispatch->sent_at !== null) === $written && $dispatch->hasStockApplied() === $written
+            && $dispatch->hasWarehouseStockApplied() === $written && $dispatch->deca_document_id === null
+            && $dispatch->delivery_note_sent_at === null && $batch->quantity_units === ($written ? 20 : 30)
+            && $order->status === ($written ? MerchandiseRequest::STATUS_PARTIALLY_FULFILLED : MerchandiseRequest::STATUS_PREPARING)
+            && $order->remainder_closed_at === null && ($order->shipped_at !== null) === $written, 'salida.inventario_y_resto_pendiente');
+        $moves = InventoryMovement::query()->where('client_id', $client->id)->get();
+        $events = AuditLog::query()->where('client_id', $client->id)->where('event', 'goods_dispatch_status_changed')->get();
+        $receipts = DB::table('mobile_operation_receipts')->where('client_id', $client->id)->get();
+        $this->checkDeparture($moves->count() === $expected && $events->count() === $expected
+            && $receipts->count() === $expected, 'escrituras.unicas');
+        if ($written) {
+            $move = $moves->sole();
+            $event = $events->sole();
+            $receipt = $receipts->sole();
+            $manifest = $dispatch->manifestShipment->manifest;
+            $adminId = $this->actor('administracion', Role::ADMINISTRACION)->id;
+            $this->checkDeparture($receipt->operation === MobileDispatchDeparture::OPERATION && (int) $receipt->actor_id === $adminId
+                && (int) $receipt->subject_id === $dispatch->id && (int) $receipt->warehouse_id === $manifest->warehouse_id
+                && $receipt->completed_at !== null && $receipt->operation_key === $receipt->correlation_id
+                && $receipt->correlation_id === $event->correlation_id && $event->correlation_id === $move->correlation_id
+                && $event->source === 'mobile' && (int) $event->auditable_id === $dispatch->id
+                && (int) $event->user_id === $adminId && $event->metadata['manifest_id'] === $manifest->id
+                && $event->metadata['loaded_units'] === 10 && $event->metadata['dispatch_reference'] === $dispatch->dispatchNumber(),
+                'acuse.vinculado_y_auditoria');
+            $this->checkDeparture($move->movement_type === InventoryMovement::DISPATCH && $move->source_type === $dispatch->getMorphClass()
+                && (int) $move->source_id === $dispatch->id && (int) $move->stock_pallet_id === $batch->id
+                && (int) $move->from_warehouse_id === $manifest->warehouse_id
+                && $move->units_delta === -10 && $move->units_before === 30 && $move->units_after === 20, 'movimiento.delta_exacto');
+        }
+
+        $jobs = $this->departureJobs($dispatch, lock: false);
+        $this->checkDeparture(count($jobs) === 2 * $expected, 'cola.un_aviso_y_una_evaluacion');
+
+        return [
+            'dispatchDepartures' => $expected, 'dispatchDepartureReceipts' => $expected, 'dispatchDepartureUnitDelta' => -10 * $expected,
+            'dispatchDepartureMovements' => $expected, 'dispatchDepartureJobsPending' => count($jobs),
+            'dispatchDepartureJobsExecuted' => 0, 'dispatchDepartureSiblingIntact' => true,
+        ];
+    }
+
+    public function retireDepartureJobs(): array
+    {
+        return DB::transaction(function (): array {
+            $dispatch = $this->dispatches($this->client())->where('dispatch_number', $this->prefix.'-A1')->sole();
+            $ids = $this->departureJobs($dispatch, lock: true);
+            $deleted = DB::table('jobs')->where('queue', $this->queueName())->whereIn('id', $ids)
+                ->where('attempts', 0)->whereNull('reserved_at')->delete();
+            $this->checkDeparture(count($ids) === $deleted, 'cola.retirada_exacta');
+
+            return ['dispatchDepartureJobsRetired' => $deleted];
+        }, 3);
+    }
+
+    private function departureSnapshot(Client $client, GoodsDispatch $primary): array
+    {
+        $snapshot = $this->snapshot($client);
+        $batchId = $primary->lines()->sole()->allocations()->sole()->stock_pallet_id;
+        $primaryOrder = $primary->merchandiseRequest;
+        $orders = $this->dispatches($client)->whereNotNull('merchandise_request_id')->pluck('merchandise_request_id');
+        $snapshot['dispatches'] = $snapshot['dispatches']->where('id', '!=', $primary->id)->values();
+        $snapshot['stock'] = $snapshot['stock']->where('id', '!=', $batchId)->values();
+        $logisticIds = $snapshot['logistics']->where('stock_pallet_id', $batchId)->pluck('id');
+        $snapshot['logistics'] = $snapshot['logistics']->whereNotIn('id', $logisticIds)->values();
+        $snapshot['logisticsEvents'] = $snapshot['logisticsEvents']->whereNotIn('logistic_unit_id', $logisticIds)->values();
+        $snapshot['audit'] = $snapshot['audit']->reject(fn ($row) => $row->event === 'goods_dispatch_status_changed'
+            && $row->auditable_type === $primary->getMorphClass() && (int) $row->auditable_id === $primary->id)->values();
+        unset($snapshot['movements']);
+        $snapshot['orderLines'] = DB::table('merchandise_request_lines')->whereIn('merchandise_request_id', $orders)->orderBy('id')->get();
+        $snapshot['controlOrder'] = DB::table('merchandise_requests')->whereIn('id', $orders)->where('id', '<>', $primaryOrder->id)->orderBy('id')->get();
+        $snapshot['otherJobs'] = DB::table('jobs')->where('queue', '<>', $this->queueName())->orderBy('id')->get();
+        $snapshot['deliveryAttempts'] = DB::table('notification_deliveries')->whereIn('source_id', $orders->merge($this->dispatches($client)->pluck('id')))
+            ->orderBy('id')->get();
+        $snapshot['integrationOperations'] = DB::table('integration_operations')->whereIn('connection_id',
+            DB::table('integration_connections')->select('id')->where('client_id', $client->id))->orderBy('id')->get();
+
+        return ['stable' => $this->digest($snapshot)];
+    }
+
+    private function departureJobs(GoodsDispatch $dispatch, bool $lock): array
+    {
+        $this->checkDeparture(MobileDispatchDeparture::enabled() && config('queue.connections.database.queue') === $this->queueName()
+            && DB::table('failed_jobs')->where('queue', $this->queueName())->doesntExist(), 'cola.estanca');
+        $jobs = DB::table('jobs')->where('queue', $this->queueName())->orderBy('id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())->get();
+        $classes = [EvaluateStockAlertsJob::class, ProcessGoodsDispatchStatusChangedJob::class];
+        $item = $dispatch->lines()->sole()->item_id;
+        $seen = [];
+        foreach ($jobs as $job) {
+            $payload = json_decode($job->payload, true, flags: JSON_THROW_ON_ERROR);
+            $class = $payload['displayName'] ?? null;
+            $this->checkDeparture(in_array($class, $classes, true) && ! isset($seen[$class]) && (int) $job->attempts === 0
+                && $job->reserved_at === null && ($payload['data']['commandName'] ?? null) === $class, 'cola.tipo_unico_y_sin_ejecucion');
+            $command = unserialize($payload['data']['command'], ['allowed_classes' => $classes]);
+            $this->checkDeparture(
+                ($command instanceof EvaluateStockAlertsJob && $command->clientId === $dispatch->client_id && $command->itemId === $item)
+                || ($command instanceof ProcessGoodsDispatchStatusChangedJob && $command->goodsDispatchId === $dispatch->id
+                    && $command->merchandiseRequestId === $dispatch->merchandise_request_id
+                    && $command->previousRequestStatus === MerchandiseRequest::STATUS_PREPARING
+                    && $command->currentStatus === MerchandiseRequest::STATUS_PARTIALLY_FULFILLED),
+                'cola.cohorte_actor_y_estado',
+            );
+            $seen[$class] = $job->id;
+        }
+
+        return array_values($seen);
+    }
+
+    private function checkDeparture(bool $valid, string $test): void
+    {
+        if (! $valid) {
+            throw new RuntimeException('Controles de expedición sintética: '.$test);
+        }
+    }
+
+    private function seedDeparture(Client $client, User $admin, array $rows): array
+    {
+        $manifestWorkflow = app(DispatchManifestWorkflow::class);
+        $dispatches = [];
+        foreach ($rows as $side => ['manifest' => $manifest, 'operator' => $operator, 'scope' => $scope]) {
+            [$reference, $code] = $this->assign($manifest, $admin, $operator, $side.'1');
+            app(PdaIdentity::class)->provision($admin, $scope + ['label' => $this->prefix]);
+            $device = PdaDevice::query()->where('label', $this->prefix)->where('warehouse_id', $manifest->warehouse_id)->sole();
+            $manifestWorkflow->scan($manifest, $code, $operator, $device);
+            $manifestWorkflow->sign($manifest, 'Firma sintética '.$side, $admin);
+            $dispatches[$side] = $this->dispatches($client)->where('dispatch_number', $reference)->sole();
+        }
+
+        OperationalTaskScope::query()->where('user_id', $admin->id)->where($rows['B']['scope'])->update(['enabled' => false]);
+        $peer = User::query()->create([
+            'name' => 'Administración sintética de control de expedición', 'email' => $this->peerLogin(),
+            'role_id' => $admin->role_id, 'active' => true, 'password' => $admin->getAuthPassword(), 'portal_permissions' => null,
+        ]);
+        OperationalTaskScope::query()->create($rows['A']['scope'] + ['user_id' => $peer->id, 'enabled' => true]);
+        $primary = $dispatches['A'];
+        $other = $dispatches['B'];
+        $manifest = $rows['A']['manifest'];
+        $baseline = $this->departureSnapshot($client, $primary);
+        $this->auditDeparture($baseline, false);
+
+        return [
+            'dispatchId' => (string) $primary->id, 'reference' => $primary->dispatchNumber(),
+            'clientId' => (string) $client->id, 'warehouseId' => (string) $manifest->warehouse_id,
+            'manifestId' => (string) $manifest->id, 'loadedUnits' => 10,
+            'departureDate' => $manifest->departure_date->toDateString(),
+            'signedAt' => $manifest->fresh()->signed_at->utc()->toIso8601ZuluString(),
+            'adminLogin' => $admin->email, 'controlLogin' => $rows['A']['operator']->email, 'otherAdminLogin' => $peer->email,
+            'otherDispatchId' => (string) $other->id, 'otherReference' => $other->dispatchNumber(),
+            'otherClientId' => (string) $client->id, 'otherWarehouseId' => (string) $rows['B']['manifest']->warehouse_id,
+            'queue' => $this->queueName(), 'baseline' => $baseline,
+        ];
     }
 
     private function assign(DispatchManifest $manifest, User $admin, User $actor, string $suffix, bool $peak = false): array
@@ -162,6 +354,19 @@ final class MobileDispatchLoadingLabFixture
             'loaded_partial_units' => $peak ? 5 : 0, 'selected_peaks' => $peak ? [['index' => 1, 'units' => 5]] : [],
             'logistic_unit_codes' => [$code],
         ]);
+        if ($this->departure) {
+            $order = MerchandiseRequest::query()->create([
+                'client_id' => $manifest->client_id, 'requested_by' => $admin->id, 'status' => MerchandiseRequest::STATUS_PREPARING,
+                'delivery_reference' => $reference, 'requested_date' => today(), 'prepared_by' => $admin->id, 'prepared_at' => now(),
+                'notes' => $this->prefix,
+            ]);
+            $orderLine = $order->lines()->create([
+                'item_id' => $item->id, 'line_type' => 'pallet', 'units_per_pallet' => 10, 'requested_pallets' => 2,
+                'requested_units' => 20, 'lot' => $batch->lot,
+            ]);
+            $line->update(['source_request_line_id' => $orderLine->id, 'requested_pallets' => 2, 'requested_units' => 20]);
+            $dispatch->update(['type' => GoodsDispatch::TYPE_REQUEST, 'merchandise_request_id' => $order->id, 'shipment_sequence' => 1]);
+        }
         app(DispatchManifestWorkflow::class)->assign($manifest, $dispatch->id, $admin, '80.250');
 
         return [$reference, $code];
@@ -207,9 +412,20 @@ final class MobileDispatchLoadingLabFixture
         return hash('sha256', json_encode($snapshot, JSON_THROW_ON_ERROR));
     }
 
-    private function client(): Client
+    private function client(bool $create = false): Client
     {
+        if ($this->departure) {
+            return $create
+                ? Client::query()->firstOrCreate(['code' => $this->prefix], ['name' => 'Cliente sintético '.$this->prefix, 'active' => true])
+                : Client::query()->where('code', $this->prefix)->sole();
+        }
+
         return Client::query()->where('code', 'MOB-AURORA')->where('active', true)->sole();
+    }
+
+    private function peerLogin(): string
+    {
+        return 'dispatch-departure-'.strtolower($this->cohort).'@mobile-lab.test';
     }
 
     private function warehouses(Client $client): Builder

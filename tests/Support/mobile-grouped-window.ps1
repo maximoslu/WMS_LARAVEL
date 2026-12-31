@@ -48,6 +48,7 @@ param(
     [switch]$ShipmentDetail,
 
     [switch]$DispatchLoadingRead,
+    [switch]$DispatchDeparture,
 
     [switch]$InventoryMovementHistory,
 
@@ -201,7 +202,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
 $runPickingShortageCount = $PickingShortageReconciliation -or $PickingShortageRecountRepeat
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$PickingRelease -and !$runPickingShortageCount
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$PickingRelease -and !$runPickingShortageCount -and !$DispatchDeparture
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -262,7 +263,7 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $PickingRelease -or $runPickingShortageCount) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $PickingRelease -or $runPickingShortageCount -or $DispatchDeparture) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
@@ -272,6 +273,7 @@ if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or
         elseif ($PickingRelease) { 'PickingRelease' }
         elseif ($PickingShortageReconciliation) { 'PickingShortageReconciliation' }
         elseif ($PickingShortageRecountRepeat) { 'PickingShortageRecountRepeat' }
+        elseif ($DispatchDeparture) { 'DispatchDeparture' }
         elseif ($PackingBarcodePreview) { 'PackingBarcodePreview' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
@@ -495,6 +497,7 @@ if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requi
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
 if ($DispatchLoadingRead -and !$AgendaBlind) { throw 'El ensayo de carga de vehículos requiere la ventana AgendaBlind.' }
 if ($DispatchLoadingRead) { Write-Output 'Opt-in adicional: lectura y cotejo de carga de vehículos.' }
+if ($DispatchDeparture) { Write-Output 'Expedición de un manifiesto ya firmado, 10 unidades descontadas y comprobante recuperado. La cola de esta cohorte se comprueba y retira sin ejecutar trabajos.' }
 if ($InventoryMovementHistory -and !$AgendaBlind) { throw 'El ensayo del histórico de inventario requiere la ventana AgendaBlind.' }
 if ($InventoryMovementHistory) { Write-Output 'Opt-in adicional: histórico de movimientos de inventario.' }
 if ($DraftEdit) { Write-Output 'Opt-in adicional: edición de borrador del titular.' }
@@ -582,6 +585,7 @@ try {
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedPickingShortageReconciliation = $PickingShortageReconciliation.IsPresent
     $script:mobileGroupedPickingShortageRepeat = $PickingShortageRecountRepeat.IsPresent
+    $script:mobileGroupedDispatchDeparture = $DispatchDeparture.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
@@ -847,6 +851,19 @@ try {
             $environment.WMS_MOBILE_GROUP_PACKING_VOID = if ($script:mobileGroupedPackingVoid) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL_VOID = $environment.WMS_MOBILE_GROUP_PACKING_VOID
             $environment.WMS_MOBILE_LAB_DISPATCH_LOADING_READ = if ($script:mobileGroupedDispatchLoading) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_DISPATCH_DEPARTURE = if ($script:mobileGroupedDispatchDeparture) { 'true' } else { 'false' }
+            if ($script:mobileGroupedDispatchDeparture) {
+                $environment.DECA_DISPATCH_ENABLED = 'false'
+                $environment.WMS_INTEGRATIONS_LAB_ENABLED = 'false'
+                $environment.MAIL_MAILER = 'array'
+                $environment.BREVO_ENABLED = 'false'
+                $environment.GOOGLE_CALENDAR_ENABLED = 'false'
+                $environment.OPENAI_API_KEY = ''
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-dispatch-departure-' + $GroupCohort.ToLowerInvariant()
+            }
             if ($script:mobileGroupedDispatchLoading) { $environment.DECA_DISPATCH_ENABLED = 'false' }
             $environment.WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY = if ($script:mobileGroupedInventoryHistory) { 'true' } else { 'false' }
             if ($script:mobileGroupedPutaway) {
@@ -956,6 +973,7 @@ try {
     $bookingOperationSeeded = $false
     $pickingReleaseSeeded = $false
     $pickingReconciliationSeeded = $false
+    $dispatchDepartureSeeded = $false
     $bookingLifecycleSeeded = $false
     $bookingLifecycleReadPassed = $false
     $executiveShiftBoardSeeded = $false
@@ -1329,6 +1347,23 @@ try {
             }
             $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($DispatchDeparture) {
+            $departureScript = Join-Path $repo 'tests/Support/mobile-dispatch-departure-fixture.php'
+            $departureEnvironment = $groupFixtureEnvironment.Clone()
+            $departureResult = Invoke-CapturedLabProcess $php @($departureScript, 'seed') $departureEnvironment
+            Write-LabTestResult $departureResult
+            $dispatchDepartureSeeded = $true
+            $departure = $departureResult.Stdout | ConvertFrom-Json
+            $signedAt = if ($departure.signedAt -is [datetime] -or $departure.signedAt -is [datetimeoffset]) {
+                $departure.signedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+            } else { [string]$departure.signedAt }
+            if ($departure.baseline.stable -cnotmatch '\A[0-9a-f]{64}\z' -or $departure.queue -cne $departureEnvironment.DB_QUEUE -or
+                $signedAt -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z' -or
+                $departure.departureDate -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z' -or $departure.loadedUnits -ne 10) {
+                throw 'No se acreditaron firma, huella y cola aislada de la expedición sintética.'
+            }
+            $departureEnvironment.WMS_MOBILE_GROUP_DISPATCH_DEPARTURE_BASELINE = ConvertTo-Json -InputObject $departure.baseline -Compress
+        }
         if ($runPickingShortageCount) {
             $pickingReconciliationScript = Join-Path $repo 'tests/Support/mobile-picking-shortage-reconciliation-fixture.php'
             $pickingReconciliationEnvironment = $groupFixtureEnvironment.Clone()
@@ -1535,6 +1570,18 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($DispatchDeparture) {
+            $prefix = 'MAXIMO_LAB_DISPATCH_CONFIRMATION_'
+            $variables = @{
+                E2E = '1'; DISPATCH_ID = $departure.dispatchId; REFERENCE = $departure.reference
+                CLIENT_ID = $departure.clientId; WAREHOUSE_ID = $departure.warehouseId; MANIFEST_ID = $departure.manifestId
+                LOADED_UNITS = [string]$departure.loadedUnits; DEPARTURE_DATE = $departure.departureDate; SIGNED_AT = $signedAt
+                ADMIN_LOGIN = $departure.adminLogin; CONTROL_LOGIN = $departure.controlLogin; OTHER_ADMIN_LOGIN = $departure.otherAdminLogin
+                OTHER_DISPATCH_ID = $departure.otherDispatchId; OTHER_REFERENCE = $departure.otherReference
+                OTHER_CLIENT_ID = $departure.otherClientId; OTHER_WAREHOUSE_ID = $departure.otherWarehouseId
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($runPickingShortageCount) {
             $prefix = if ($PickingShortageRecountRepeat) { 'MAXIMO_LAB_PICKING_SHORTAGE_RECOUNT_REPEAT_' } else { 'MAXIMO_LAB_PICKING_SHORTAGE_RECONCILIATION_' }
             $variables = @{
@@ -2785,6 +2832,7 @@ try {
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingRelease) { $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BROWSER = 'true' }
                 if ($runPickingShortageCount) { $pickingReconciliationEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_RECONCILIATION_BROWSER = 'true' }
+                if ($DispatchDeparture) { $departureEnvironment.WMS_MOBILE_GROUP_DISPATCH_DEPARTURE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($ReceiptTaskCreation) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION_BROWSER = 'true' }
                 if ($ReceiptCheckCompletion) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION_BROWSER = 'true' }
@@ -3143,6 +3191,24 @@ try {
                         $retirement = $closedShiftBoard.Stdout | ConvertFrom-Json
                         if ($retirement.receiptTaskCreationScopesRetired -ne 3 -or $retirement.receiptTaskCreationClientsArchived -ne 2) {
                             throw 'No se acreditó la retirada de clientes y ámbitos sintéticos del Panel de turno.'
+                        }
+                    }
+                }
+                if ($dispatchDepartureSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($departureScript, 'audit') $departureEnvironment)
+                    } finally {
+                        try {
+                            $closedDeparture = Invoke-CapturedLabProcess $php @($departureScript, 'close') $departureEnvironment
+                            Write-LabTestResult $closedDeparture
+                            $retirement = $closedDeparture.Stdout | ConvertFrom-Json
+                            if ($retirement.dispatchLoadingScopesRetired -ne 4 -or $retirement.dispatchLoadingDevicesRevoked -ne 2 -or
+                                $retirement.dispatchDepartureWarehousesRetired -ne 2 -or $retirement.dispatchDepartureClientArchived -ne $true -or
+                                $retirement.dispatchDeparturePeerRetired -ne $true) {
+                                throw 'No se acreditó la retirada de ámbitos y dispositivos de la expedición sintética.'
+                            }
+                        } finally {
+                            Write-LabTestResult (Invoke-CapturedLabProcess $php @($departureScript, 'retire-jobs') $departureEnvironment)
                         }
                     }
                 }
