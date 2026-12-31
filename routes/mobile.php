@@ -9,6 +9,7 @@ use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReopenController;
+use App\Http\Controllers\Mobile\PortalBookingCancellationController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnClosureController;
@@ -60,6 +61,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('bookingId', '[1-9][0-9]{0,17}')->defaults('rejection', true)->name('bookings.rejection.context');
         Route::get('/bookings/{bookingId}/rejection-operations/{key}', [BookingApprovalController::class, 'operation'])
             ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->defaults('rejection', true)->name('bookings.rejection.operation');
+        Route::get('/portal/bookings/{bookingId}/cancellation-context', [PortalBookingCancellationController::class, 'context'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->name('portal.bookings.cancellation.context');
+        Route::get('/portal/bookings/{bookingId}/cancellation-operations/{key}', [PortalBookingCancellationController::class, 'operation'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->name('portal.bookings.cancellation.operation');
 
         Route::get('/returns/authorization-queue', [PortalReturnIntakeController::class, 'index'])->name('returns.authorization.index');
         Route::get('/returns/{case}/authorization-operations/{key}', [PortalReturnIntakeController::class, 'operation'])
@@ -127,6 +132,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/bookings/{bookingId}/reject', [BookingApprovalController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->defaults('rejection', true)
         ->middleware(['throttle:30,1,mobile-booking-rejection', MobileBearer::class])->name('bookings.rejection.store');
+    Route::post('/portal/bookings/{bookingId}/cancel', [PortalBookingCancellationController::class, 'store'])
+        ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-portal-booking-cancellation', MobileBearer::class])
+        ->name('portal.bookings.cancellation.store');
     Route::post('/portal/returns/{case}/decision', [PortalReturnDecisionController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-portal-return-decision', MobileBearer::class])
         ->name('portal.returns.decision.store');
