@@ -172,8 +172,12 @@ final class MobileAccess
             $capabilities[] = ['key' => 'dispatch-loading.read', 'scopes' => $loadingScopes] + $scope;
         }
         if (MobileDispatchDeparture::enabled() && MobileDispatchDeparture::allowsRole($user)
+            && ($departureScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileDispatchDeparture::OPERATION, 'scopes' => $departureScopes] + $scope;
+        }
+        if (MobileDispatchDeliveryNote::enabled() && MobileDispatchDeliveryNote::allowsActor($user)
             && ($dispatchScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobileDispatchDeparture::OPERATION, 'scopes' => $dispatchScopes] + $scope;
+            $capabilities[] = ['key' => MobileDispatchDeliveryNote::CAPABILITY, 'scopes' => $dispatchScopes] + $scope;
         }
         if ($this->guidedReceipts->enabled() && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)
             && ($guidedReceiptScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {

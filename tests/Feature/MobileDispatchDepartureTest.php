@@ -82,6 +82,9 @@ final class MobileDispatchDepartureTest extends TestCase
         $this->getJson($receiptPath, $peer)->assertNotFound();
         $this->getJson($context, $peer)->assertOk()->assertJsonPath('state', 'sent')->assertJsonPath('precondition', null);
         $this->getJson($queue, $admin)->assertOk()->assertJsonCount(0, 'items');
+        $this->actingAs($actor)->post(route('dispatch-manifests.depart', [$manifest['manifestId'], $manifest['dispatchId']]))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->getJson($receiptPath, $newFamily)->assertOk()->assertExactJson($receipt);
         $this->assertSame([
             'dispatchDepartures' => 1, 'dispatchDepartureReceipts' => 1, 'dispatchDepartureUnitDelta' => -10,
             'dispatchDepartureMovements' => 1, 'dispatchDepartureJobsPending' => 2,

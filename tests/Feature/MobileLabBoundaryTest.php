@@ -183,6 +183,24 @@ final class MobileLabBoundaryTest extends TestCase
             ->assertForbidden()->assertHeaderMissing('Access-Control-Expose-Headers');
     }
 
+    public function test_dispatch_pdf_exposes_its_safe_filename_only_on_the_document_route(): void
+    {
+        $this->enableMobileLab();
+        config(['mobile.variant' => 'grouped', 'mobile.dispatch_delivery_note' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on']);
+        $base = 'https://localhost:18191/api/mobile/v1/shipments/';
+        foreach (['https://localhost', 'capacitor://localhost'] as $origin) {
+            $headers = ['Origin' => $origin, 'X-Mobile-Revision' => '1'];
+            $this->getJson($base.'expedicion-1/delivery-note?clientId=1&warehouseId=1', $headers)
+                ->assertUnauthorized()
+                ->assertHeader('Access-Control-Allow-Origin', $origin)
+                ->assertHeader('Access-Control-Expose-Headers', 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control, X-Content-Type-Options, Content-Disposition');
+            $this->getJson($base.'delivery-note-context?clientId=1&warehouseId=1&reference=SAL-1', $headers)
+                ->assertUnauthorized()
+                ->assertHeader('Access-Control-Expose-Headers', 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control');
+        }
+    }
+
     public function test_only_private_evidence_exposes_nosniff_to_the_fixed_native_origins(): void
     {
         $this->enableMobileLab();

@@ -14,6 +14,7 @@ return [
     'packing_barcode_preview' => $grouped && env('WMS_MOBILE_LAB_PACKING_BARCODE_PREVIEW', false) === true,
     'packing_audit_read' => $grouped && env('WMS_MOBILE_LAB_PACKING_AUDIT_READ', false) === true,
     'dispatch_loading_read' => $grouped && env('WMS_MOBILE_LAB_DISPATCH_LOADING_READ', false) === true,
+    'dispatch_delivery_note' => $grouped && env('WMS_MOBILE_LAB_DISPATCH_DELIVERY_NOTE', false) === true,
     'dispatch_departure' => $grouped && env('WMS_MOBILE_LAB_DISPATCH_DEPARTURE', false) === true,
     'packing_parcel' => $grouped && env('WMS_MOBILE_LAB_PACKING_PARCEL', false) === true,
     'packing_parcel_mixed' => $grouped && env('WMS_MOBILE_LAB_PACKING_PARCEL_MIXED', false) === true,

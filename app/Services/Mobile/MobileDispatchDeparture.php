@@ -84,27 +84,17 @@ final class MobileDispatchDeparture
         [$dispatch, $manifest] = $this->subject($actor, $id, $client, $warehouse, lockPair: false);
         $fingerprint = $this->digest([self::OPERATION, $id, $manifest->id, $client, $warehouse, $precondition]);
         $receipts = DB::table('mobile_operation_receipts')->where('operation_key', $key);
-        try {
-            DB::table('mobile_operation_receipts')->insert([
-                'operation_key' => $key, 'actor_id' => $actor->id, 'client_id' => $client, 'warehouse_id' => $warehouse,
-                'operation' => self::OPERATION, 'subject_id' => $id, 'fingerprint' => $fingerprint, 'correlation_id' => $key,
-            ]);
-        } catch (UniqueConstraintViolationException) {
-            $receipt = (clone $receipts)->sharedLock()->firstOrFail();
-            abort_unless((int) $receipt->actor_id === $actor->id && (int) $receipt->client_id === $client
-                && (int) $receipt->warehouse_id === $warehouse && $this->access->compatibleWarehouse($client, $warehouse, lock: true), 404);
-            if ($receipt->operation !== self::OPERATION || (int) $receipt->subject_id !== $id || ! hash_equals($receipt->fingerprint, $fingerprint)) {
-                throw new MobileProblem(409, 'idempotency_conflict');
-            }
-
-            return $this->receipt($dispatch, $manifest, $receipt);
+        $previous = (clone $receipts)->first();
+        if ($previous !== null) {
+            return $this->replay($actor, $dispatch, $manifest, $previous, $fingerprint);
         }
 
         try {
             $this->workflow->changeStatus($dispatch, GoodsDispatch::STATUS_SENT, $actor, 'leave_pending',
                 manifestId: $manifest->id, correlationId: $key,
-                mobileDepartureReview: function (GoodsDispatch $locked) use ($manifest, $client, $warehouse, $precondition): array {
-                    abort_unless($this->access->compatibleWarehouse($client, $warehouse, lock: true), 404);
+                mobileDepartureReview: function (GoodsDispatch $locked) use ($actor, $manifest, $client, $warehouse, $precondition, $key, $fingerprint): array {
+                    abort_unless((int) $locked->client_id === $client
+                        && $this->access->compatibleWarehouse($client, $warehouse, lock: true), 404);
                     $current = DispatchManifest::query()->where('client_id', $client)->where('warehouse_id', $warehouse)
                         ->lockForUpdate()->findOrFail($manifest->id);
                     $this->assertCurrentLoading($locked);
@@ -112,6 +102,11 @@ final class MobileDispatchDeparture
                     if ($review['precondition'] === null || ! hash_equals($review['precondition'], $precondition)) {
                         throw new MobileProblem(409, 'dispatch_departure_unavailable');
                     }
+                    // Insert only after WMS has acquired the order, stock and dispatch locks.
+                    DB::table('mobile_operation_receipts')->insert([
+                        'operation_key' => $key, 'actor_id' => $actor->id, 'client_id' => $client, 'warehouse_id' => $warehouse,
+                        'operation' => self::OPERATION, 'subject_id' => $locked->id, 'fingerprint' => $fingerprint, 'correlation_id' => $key,
+                    ]);
 
                     return [
                         'warehouse_id' => $warehouse, 'manifest_id' => $manifest->id, 'loaded_units' => $review['loadedUnits'],
@@ -120,10 +115,17 @@ final class MobileDispatchDeparture
                 });
         } catch (ValidationException) {
             throw new MobileProblem(409, 'dispatch_departure_unavailable');
+        } catch (UniqueConstraintViolationException $exception) {
+            $previous = (clone $receipts)->sharedLock()->first();
+            if ($previous === null) {
+                throw $exception;
+            }
+
+            return $this->replay($actor, $dispatch, $manifest, $previous, $fingerprint);
         }
 
-        $record = (clone $receipts)->sharedLock()->firstOrFail();
-        $event = $this->event($dispatch, $manifest, $record);
+        $record = (clone $receipts)->sharedLock()->first();
+        $event = $record === null ? null : $this->event($dispatch, $manifest, $record);
         if ($event === null) {
             throw new MobileProblem(409, 'dispatch_departure_unavailable');
         }
@@ -251,6 +253,18 @@ final class MobileDispatchDeparture
         abort_unless($event !== null, 404);
 
         return $this->project($dispatch, $manifest, $receipt, $event);
+    }
+
+    private function replay(User $actor, GoodsDispatch $dispatch, DispatchManifest $manifest, object $receipt, string $fingerprint): array
+    {
+        abort_unless((int) $receipt->actor_id === $actor->id && (int) $receipt->client_id === $manifest->client_id
+            && (int) $receipt->warehouse_id === $manifest->warehouse_id
+            && $this->access->compatibleWarehouse($manifest->client_id, $manifest->warehouse_id, lock: true), 404);
+        if ($receipt->operation !== self::OPERATION || (int) $receipt->subject_id !== $dispatch->id || ! hash_equals($receipt->fingerprint, $fingerprint)) {
+            throw new MobileProblem(409, 'idempotency_conflict');
+        }
+
+        return $this->receipt($dispatch, $manifest, $receipt);
     }
 
     private function event(GoodsDispatch $dispatch, DispatchManifest $manifest, object $receipt): ?AuditLog

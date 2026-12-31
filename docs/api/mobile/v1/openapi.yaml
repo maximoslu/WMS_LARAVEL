@@ -2545,6 +2545,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileShipmentDetail' }
         default: { $ref: '#/components/responses/Error' }
+  /shipments/delivery-note-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: reference, in: query, required: true, schema: { $ref: '#/components/schemas/MobileDispatchDeliveryNoteReference' } }
+    get:
+      operationId: readMobileDispatchDeliveryNoteContext
+      x-mobile-capability: shipments.delivery-note.read
+      description: Resuelve una salida emitida por su referencia exacta en la pareja vigente de Almacén o Administración. El WMS acredita el manifiesto o el origen histórico.
+      responses:
+        '200':
+          description: Salida emitida apta para consultar el albarán.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileDispatchDeliveryNoteContext' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /shipments/{shipmentId}/delivery-note:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: shipmentId, in: path, required: true, schema: { $ref: '#/components/schemas/MobileShipmentId' } }
+      - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    get:
+      operationId: readMobileDispatchDeliveryNote
+      x-mobile-capability: shipments.delivery-note.read
+      description: Devuelve el albarán Web de la salida emitida, previa revalidación de sesión y pareja. Máximo 5 MiB.
+      responses:
+        '200':
+          description: PDF protegido. El adjunto usa el nombre genérico albaran-salida.pdf.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control:
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string, const: nosniff }
+            Content-Disposition:
+              schema: { type: string, const: 'attachment; filename="albaran-salida.pdf"' }
+            Content-Length:
+              schema: { type: integer, minimum: 5, maximum: 5242880 }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /shipments/{shipmentId}/return-options:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -9357,6 +9409,19 @@ components:
           type: [string, 'null']
           maxLength: 2000
           description: Observación que el portal Web muestra al titular como incidencia del albarán.
+    MobileDispatchDeliveryNoteReference:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,29}$'
+    MobileDispatchDeliveryNoteContext:
+      type: object
+      additionalProperties: false
+      required: [shipmentId, clientId, warehouseId, reference, status]
+      properties:
+        shipmentId: { $ref: '#/components/schemas/MobileShipmentId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { $ref: '#/components/schemas/MobileDispatchDeliveryNoteReference' }
+        status: { type: string, enum: [sent, completed] }
     MobileShipmentId:
       type: string
       pattern: '^expedicion-[1-9][0-9]{0,18}$'

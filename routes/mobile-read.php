@@ -6,6 +6,7 @@ use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
+use App\Http\Controllers\Mobile\DispatchDeliveryNoteController;
 use App\Http\Controllers\Mobile\DispatchDepartureController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\ExecutiveClientDirectoryController;
@@ -54,6 +55,9 @@ Route::get('/receipts/quarantines/{case}/release-operations/{key}', [ReceiptQuar
 Route::get('/receipts/{receiptId}', [OperationsReadController::class, 'receiptDetail'])
     ->where('receiptId', 'entrada-[1-9][0-9]{0,18}')->name('receipts.show');
 Route::get('/shipments', [OperationsReadController::class, 'shipments'])->name('shipments.index');
+Route::get('/shipments/delivery-note-context', [DispatchDeliveryNoteController::class, 'context'])->name('shipments.delivery-note.context');
+Route::get('/shipments/{shipmentId}/delivery-note', [DispatchDeliveryNoteController::class, 'content'])
+    ->where('shipmentId', 'expedicion-[1-9][0-9]{0,18}')->name('shipments.delivery-note.content');
 Route::get('/shipments/{shipmentId}/return-options', [PortalReturnRequestController::class, 'options'])
     ->where('shipmentId', 'expedicion-[1-9][0-9]{0,18}')->name('portal.return-requests.options');
 Route::get('/shipments/{shipmentId}', [OperationsReadController::class, 'shipmentDetail'])

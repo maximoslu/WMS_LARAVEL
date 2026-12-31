@@ -31,6 +31,7 @@ param(
     [switch]$PackingMixed,
     [switch]$PackingLabels,
     [switch]$PackingBarcodePreview,
+    [switch]$DispatchDeliveryNote,
     [switch]$PackingAudit,
 
     [switch]$PackingHandoff,
@@ -202,7 +203,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
 $runPickingShortageCount = $PickingShortageReconciliation -or $PickingShortageRecountRepeat
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$PickingRelease -and !$runPickingShortageCount -and !$DispatchDeparture
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$DispatchDeliveryNote -and !$PickingRelease -and !$runPickingShortageCount -and !$DispatchDeparture
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -263,7 +264,7 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $PickingRelease -or $runPickingShortageCount -or $DispatchDeparture) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $DispatchDeliveryNote -or $PickingRelease -or $runPickingShortageCount -or $DispatchDeparture) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
@@ -275,6 +276,7 @@ if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or
         elseif ($PickingShortageRecountRepeat) { 'PickingShortageRecountRepeat' }
         elseif ($DispatchDeparture) { 'DispatchDeparture' }
         elseif ($PackingBarcodePreview) { 'PackingBarcodePreview' }
+        elseif ($DispatchDeliveryNote) { 'DispatchDeliveryNote' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
@@ -486,6 +488,7 @@ if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing 
 if ($PackingMixed) { Write-Output 'Opt-in adicional: Picking entregado a Packing, bulto mixto de 3+4 y ordinario de 6, cierre y recuperación desde el consumidor.' }
 if ($PackingLabels) { Write-Output 'Opt-in adicional: lectura de etiquetas internas paginada, exclusión de anulados y control de otra pareja.' }
 if ($PackingBarcodePreview) { Write-Output 'Packing: geometría Code 39 de un bulto activo ya embalado, control anulado y pareja ajena; consulta de solo lectura.' }
+if ($DispatchDeliveryNote) { Write-Output 'Expediciones: un albarán PDF del WMS, pareja ajena denegada, una auditoría de descarga y cero movimientos nuevos.' }
 if ($PackingReopen) { Write-Output 'Opt-in adicional: reapertura supervisora, dos bultos conservados y comprobante en otra sesión.' }
 if ($PackingHandoff) {
     Write-Output 'Entrega de Packing: dos bultos ya embalados, 13 unidades, una salida en preparación y comprobante recuperado. Sin manifiesto ni envío.'
@@ -629,6 +632,7 @@ try {
     $script:mobileGroupedPackingMixed = $PackingMixed.IsPresent
     $script:mobileGroupedPackingLabels = $PackingLabels.IsPresent
     $script:mobileGroupedPackingBarcodePreview = $PackingBarcodePreview.IsPresent
+    $script:mobileGroupedDispatchDeliveryNote = $DispatchDeliveryNote.IsPresent
     $script:mobileGroupedPackingHandoff = $PackingHandoff.IsPresent
     $script:mobileGroupedPackingAudit = $PackingAudit.IsPresent
     $script:mobileGroupedPackingVoid = $PackingVoid.IsPresent
@@ -825,6 +829,13 @@ try {
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL_MIXED = $environment.WMS_MOBILE_GROUP_PACKING_MIXED
             $environment.WMS_MOBILE_GROUP_PACKING_LABELS = if ($script:mobileGroupedPackingLabels) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_LABELS_READ = if ($script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingBarcodePreview) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_DISPATCH_DELIVERY_NOTE = if ($script:mobileGroupedDispatchDeliveryNote) { 'true' } else { 'false' }
+            if ($script:mobileGroupedDispatchDeliveryNote) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-dispatch-delivery-note-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_LAB_PACKING_BARCODE_PREVIEW = if ($script:mobileGroupedPackingBarcodePreview) { 'true' } else { 'false' }
             if ($script:mobileGroupedPackingBarcodePreview) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
@@ -969,6 +980,7 @@ try {
     $shiftBoardProposalsSeeded = $false
     $dailyOperationsSeeded = $false
     $packingBarcodePreviewSeeded = $false
+    $dispatchDeliveryNoteSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
     $pickingReleaseSeeded = $false
@@ -1403,6 +1415,20 @@ try {
             $bookingLifecycleEnvironment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             $bookingLifecycleEnvironment.WMS_MOBILE_GROUP_BOOKING_LIFECYCLE_DATE = $bookingJourney.scheduledDate
         }
+        if ($DispatchDeliveryNote) {
+            $deliveryNoteScript = Join-Path $repo 'tests/Support/mobile-dispatch-delivery-note-fixture.php'
+            $deliveryNoteEnvironment = $groupFixtureEnvironment.Clone()
+            $deliveryNoteSeed = Invoke-CapturedLabProcess $php @($deliveryNoteScript, 'seed') $deliveryNoteEnvironment
+            Write-LabTestResult $deliveryNoteSeed
+            $dispatchDeliveryNoteSeeded = $true
+            $deliveryNoteFixture = $deliveryNoteSeed.Stdout | ConvertFrom-Json
+            $baseline = $deliveryNoteFixture.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $deliveryNoteFixture.queue -cne $deliveryNoteEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas ni la cola aislada del albarán de salida.'
+            }
+            $deliveryNoteEnvironment.WMS_MOBILE_GROUP_DISPATCH_DELIVERY_NOTE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($PackingBarcodePreview) {
             $barcodeScript = Join-Path $repo 'tests/Support/mobile-packing-barcode-preview-fixture.php'
             $barcodeEnvironment = $groupFixtureEnvironment.Clone()
@@ -1687,6 +1713,18 @@ try {
                 TIME_TO = $operationalBooking.timeTo
                 LOADING_DOCK = $operationalBooking.loadingDock
                 PALLETS = $operationalBooking.pallets
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
+        if ($DispatchDeliveryNote) {
+            $prefix = 'MAXIMO_LAB_DISPATCH_DELIVERY_NOTE_'
+            $variables = @{
+                E2E = '1'; SHIPMENT_ID = $deliveryNoteFixture.shipmentId; REFERENCE = $deliveryNoteFixture.reference
+                CLIENT_ID = $deliveryNoteFixture.clientId; WAREHOUSE_ID = $deliveryNoteFixture.warehouseId
+                OTHER_SHIPMENT_ID = $deliveryNoteFixture.otherShipmentId; OTHER_REFERENCE = $deliveryNoteFixture.otherReference
+                OTHER_CLIENT_ID = $deliveryNoteFixture.otherClientId; OTHER_WAREHOUSE_ID = $deliveryNoteFixture.otherWarehouseId
+                OPERATOR_LOGIN = $deliveryNoteFixture.operatorLogin; ADMIN_LOGIN = $deliveryNoteFixture.adminLogin
+                CONTROL_LOGIN = $deliveryNoteFixture.controlLogin
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
@@ -3130,6 +3168,18 @@ try {
                         $retirement = $closedBookingNotices.Stdout | ConvertFrom-Json
                         if ($retirement.retiredAccounts -ne 4 -or $retirement.retiredClients -ne 2 -or $retirement.retiredWarehouses -ne 2) {
                             throw 'No se acreditó la retirada de cuentas, clientes y naves sintéticas de avisos de Agenda.'
+                        }
+                    }
+                }
+                if ($dispatchDeliveryNoteSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($deliveryNoteScript, 'audit') $deliveryNoteEnvironment)
+                    } finally {
+                        $closedDeliveryNote = Invoke-CapturedLabProcess $php @($deliveryNoteScript, 'close') $deliveryNoteEnvironment
+                        Write-LabTestResult $closedDeliveryNote
+                        $retirement = $closedDeliveryNote.Stdout | ConvertFrom-Json
+                        if ($retirement.retiredScopes -ne 3 -or $retirement.archivedClients -ne 2) {
+                            throw 'No se acreditó la retirada de la cohorte sintética del albarán de salida.'
                         }
                     }
                 }

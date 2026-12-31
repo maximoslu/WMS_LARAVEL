@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\StockPallet;
 use App\Services\Audit\AuditLogService;
 use App\Services\Deca\DispatchDecaService;
+use App\Services\GoodsDispatches\GoodsDispatchDeliveryNote;
 use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\MerchandiseRequests\MerchandiseRequestCancellationService;
 use App\Services\MerchandiseRequests\MerchandiseRequestFulfillmentService;
@@ -28,7 +29,6 @@ use App\Support\Stock\StockVariantCatalog;
 use App\Support\TransportMode;
 use App\Support\WmsLineType;
 use App\Support\WmsNavigation;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -688,22 +688,13 @@ class GoodsDispatchController extends Controller
     public function deliveryNotePdf(
         Request $request,
         GoodsDispatch $goodsDispatch,
-        GoodsDispatchWorkflowService $workflowService,
+        GoodsDispatchDeliveryNote $deliveryNote,
         AuditLogService $audit,
     ) {
-        $goodsDispatch->load(['client', 'merchandiseRequest', 'lines.item', 'lines.stockPallet', 'lines.allocations', 'lines.sourceRequestLine']);
-
-        abort_unless(
-            in_array($goodsDispatch->status, [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED], true),
-            403
-        );
-
-        $workflowService->ensureDeliveryNoteCanBeGenerated($goodsDispatch);
+        $deliveryNote->prepare($goodsDispatch);
         $audit->record(event: 'dispatch_delivery_note_generated', module: 'dispatches', description: 'Albaran de salida generado.', auditable: $goodsDispatch, user: $request->user(), clientId: $goodsDispatch->client_id);
 
-        return Pdf::loadView('dispatches.delivery-note-pdf', [
-            'dispatch' => $goodsDispatch,
-        ])->stream($goodsDispatch->dispatchNumber().'.pdf');
+        return $deliveryNote->render($goodsDispatch)->stream($goodsDispatch->dispatchNumber().'.pdf');
     }
 
     /**
