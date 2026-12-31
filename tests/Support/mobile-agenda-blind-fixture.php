@@ -11,6 +11,8 @@ use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\Support\MobileGuidedReceiptFixture;
 use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\Support\MobilePackingFromPickingFixture;
+use Tests\Support\MobilePackingLabelsAuditException;
+use Tests\Support\MobilePackingLabelsFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePackingMixedAuditException;
 use Tests\Support\MobilePickingLabFixture;
@@ -73,7 +75,14 @@ try {
     }
     $mixedPacking = $packingMixed ? new MobilePackingFromPickingFixture($cohort) : null;
     $browserMixedPacking = $packingMixed && getenv('WMS_MOBILE_GROUP_PACKING_MIXED_BROWSER') === 'true';
-    $packing = ! $packingMixed && config('mobile.packing_read') === true
+    $packingLabels = getenv('WMS_MOBILE_GROUP_PACKING_LABELS') === 'true';
+    if ($packingLabels && ($packingMixed || $packingConfirm || config('mobile.packing_parcel') === true
+        || config('mobile.packing_parcel_mixed') === true || config('mobile.packing_read') !== true
+        || config('mobile.packing_labels_read') !== true || config('wms.picking_laboratory') !== true)) {
+        exit(65);
+    }
+    $labelPacking = $packingLabels ? new MobilePackingLabelsFixture($cohort) : null;
+    $packing = ! $packingMixed && ! $packingLabels && config('mobile.packing_read') === true
         ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
@@ -103,6 +112,7 @@ try {
             fn (): array => $shortageReview?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
             fn (): array => $mixedPacking?->close() ?? [],
+            fn (): array => $labelPacking?->close() ?? [],
             fn (): array => $dispatchLoading?->close() ?? [],
             fn (): array => $inventoryHistory?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
@@ -121,6 +131,9 @@ try {
         }
     } elseif ($action === 'audit') {
         $auditPacking = fn (): array => match (true) {
+            $labelPacking !== null => $labelPacking->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_LABELS_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+            ),
             $mixedPacking !== null => $mixedPacking->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_MIXED_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserMixedPacking,
@@ -149,6 +162,7 @@ try {
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($mixedPacking === null ? [] : ['packingMixed' => $mixedPacking->seed()])
+            + ($labelPacking === null ? [] : ['packingLabels' => $labelPacking->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
@@ -157,7 +171,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException $exception) {
+} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (Throwable $exception) {
