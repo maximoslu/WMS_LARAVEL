@@ -186,6 +186,13 @@ try {
     }
     $receiptCheckRelease = $receiptCheckReleaseRequested ? new MobileReceiptCheckCompletionFixture($cohort, release: true) : null;
     $browserReceiptCheckRelease = $receiptCheckRelease !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RELEASE_BROWSER') === 'true';
+    $receiptCheckDocumentRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT') === 'true';
+    if ($receiptCheckDocumentRequested && (config('mobile.receipt_check_document') !== true || config('mobile.receipt_check_completion') !== true
+        || $receiptCheckCompletionRequested || $receiptCheckReleaseRequested || $receiptTaskCreationRequested || $guidedReceipt !== null || $guidedPalletReceipt !== null)) {
+        exit(65);
+    }
+    $receiptCheckDocument = $receiptCheckDocumentRequested ? new MobileReceiptCheckCompletionFixture($cohort, document: true) : null;
+    $browserReceiptCheckDocument = $receiptCheckDocument !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT_BROWSER') === 'true';
     $supervisorAssignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT') === 'true';
     $supervisorReassignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT') === 'true';
     if (($supervisorAssignmentRequested && config('mobile.task_supervisor_assignment') !== true)
@@ -293,6 +300,7 @@ try {
             fn (): array => $receiptTaskCreation?->close() ?? [],
             fn (): array => $receiptCheckCompletion?->close() ?? [],
             fn (): array => $receiptCheckRelease?->close() ?? [],
+            fn (): array => $receiptCheckDocument?->close() ?? [],
             fn (): array => $supervisorAssignment?->close() ?? [],
             fn (): array => $supervisorReturn?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
@@ -383,6 +391,10 @@ try {
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RELEASE_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserReceiptCheckRelease,
             ) ?? [])
+            + ($receiptCheckDocument?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserReceiptCheckDocument,
+            ) ?? [])
             + ($supervisorAssignment?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserSupervisorAssignment,
@@ -417,6 +429,7 @@ try {
             + ($receiptTaskCreation === null ? [] : ['receiptTaskCreation' => $receiptTaskCreation->seed()])
             + ($receiptCheckCompletion === null ? [] : ['receiptCheckCompletion' => $receiptCheckCompletion->seed()])
             + ($receiptCheckRelease === null ? [] : ['receiptCheckRelease' => $receiptCheckRelease->seed()])
+            + ($receiptCheckDocument === null ? [] : ['receiptCheckDocument' => $receiptCheckDocument->seed()])
             + ($supervisorAssignment === null ? [] : ['supervisorAssignment' => $supervisorAssignment->seed()])
             + ($supervisorReturn === null ? [] : ['supervisorReturn' => $supervisorReturn->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])

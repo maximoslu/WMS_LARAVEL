@@ -11,11 +11,14 @@ use App\Models\OperationalTaskScope;
 use App\Models\OperationalTaskStep;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\GoodsReceipts\GoodsReceiptDocumentStorage;
 use App\Services\OperationalTasks\TaskCommands;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final class MobileReceiptCheckCompletionFixture
 {
@@ -25,8 +28,15 @@ final class MobileReceiptCheckCompletionFixture
 
     private readonly MobileReceiptTaskCreationFixture $origins;
 
-    public function __construct(private readonly string $cohort, private readonly bool $release = false)
-    {
+    public function __construct(
+        private readonly string $cohort,
+        private readonly bool $release = false,
+        private readonly bool $document = false,
+    ) {
+        if ($release && $document) {
+            throw new RuntimeException('Cada cohorte admite un único recorrido documental.');
+        }
+
         $this->origins = new MobileReceiptTaskCreationFixture($cohort);
     }
 
@@ -60,6 +70,10 @@ final class MobileReceiptCheckCompletionFixture
                 $this->takeInPreparation($commands, $nextOperator, $outside);
                 $handoff = ['nextOperatorLogin' => $nextOperator->email, 'reason' => self::RELEASE_REASON];
             }
+            if ($this->document) {
+                $this->attachDocument($primary);
+                $handoff = ['fileBytes' => MobileReturnEvidenceFixture::SIZE, 'fileSha256' => MobileReturnEvidenceFixture::SHA256];
+            }
             $baseline = $this->origins->originSnapshot() + $this->taskSnapshot($primary, [$web->id, $outside->id]);
             $this->audit($baseline, false);
 
@@ -72,6 +86,25 @@ final class MobileReceiptCheckCompletionFixture
                 'operatorLogin' => $operator->email, 'adminLogin' => $admin->email, 'baseline' => $baseline,
             ] + $handoff;
         }, 3);
+    }
+
+    private function attachDocument(OperationalTask $task): void
+    {
+        $temporary = tmpfile();
+        if ($temporary === false) {
+            throw new RuntimeException('No se pudo preparar el PDF sintético.');
+        }
+        try {
+            if (fwrite($temporary, MobileReturnEvidenceFixture::bytes()) !== MobileReturnEvidenceFixture::SIZE) {
+                throw new RuntimeException('No se completó el PDF sintético.');
+            }
+            fflush($temporary);
+            $file = new UploadedFile(stream_get_meta_data($temporary)['uri'], 'albaran-sintetico-original.pdf', 'application/pdf', test: true);
+            $storage = app(GoodsReceiptDocumentStorage::class);
+            GoodsReceipt::query()->findOrFail($task->source_id)->forceFill($storage->store($file))->save();
+        } finally {
+            fclose($temporary);
+        }
     }
 
     private function create(TaskCommands $commands, User $admin, string $clientId, string $warehouseId, string $receiptId): OperationalTask
@@ -104,6 +137,7 @@ final class MobileReceiptCheckCompletionFixture
         $actions = match (true) {
             ! $consumerStarted => ['create'],
             $this->release => ['create', 'acquire', 'release', 'acquire'],
+            $this->document => ['create', 'acquire'],
             default => ['create', 'acquire', 'start', 'confirm_step', 'close'],
         };
         $checks = [
@@ -113,13 +147,15 @@ final class MobileReceiptCheckCompletionFixture
             'auditoria.orden' => $ledger->pluck('event')->all() === array_map(fn (string $action): string => 'operational_task_'.$action, $actions),
             'paso.sin_prueba_fisica' => $step->evidence === null && $step->evidence_type === null && $step->evidence_id === null,
         ];
-        if (! $this->release || ! $consumerStarted) {
+        if ((! $this->release && ! $this->document) || ! $consumerStarted) {
             $checks['tarea.sin_toma'] = $primary->assignment_id === null && $primary->assignment_session_hash === null && $primary->assignment_expires_at === null;
         }
         foreach ($actual as $key => $hash) {
             $checks[$key] = is_string($expected[$key] ?? null) && hash_equals($expected[$key], $hash);
         }
-        if ($this->release && $consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
+        if ($this->document) {
+            $checks += $this->documentChecks($primary, $outside, $operator, $events, $ledger, $consumerStarted);
+        } elseif ($this->release && $consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
             $checks += $this->releaseChecks($primary, $step, $operator, $events, $ledger);
         } elseif ($consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
             [, $take, $start, $confirmation, $closure] = $events;
@@ -166,11 +202,63 @@ final class MobileReceiptCheckCompletionFixture
             ];
         }
 
+        if ($this->document) {
+            return [
+                'receiptCheckDocumentDownloads' => $consumerStarted ? 1 : 0,
+                'receiptCheckDocumentMobileTakes' => $consumerStarted ? 1 : 0,
+                'receiptCheckDocumentStatus' => $primary->status, 'receiptCheckDocumentVersion' => $primary->version,
+                'receiptCheckDocumentFileBytes' => MobileReturnEvidenceFixture::SIZE, 'receiptCheckDocumentMovements' => 0,
+            ];
+        }
+
         return [
             'receiptCheckCompletions' => $consumerStarted ? 1 : 0, 'receiptCheckMobileTakes' => $consumerStarted ? 1 : 0,
             'receiptCheckCompletionEvents' => $events->count() - 1, 'receiptCheckCompletionStatus' => $primary->status,
             'receiptCheckCompletionStepStatus' => $step->status, 'receiptCheckCompletionMovements' => 0,
         ];
+    }
+
+    private function documentChecks(OperationalTask $task, OperationalTask $outside, User $operator, Collection $events, Collection $ledger, bool $consumerStarted): array
+    {
+        $downloads = AuditLog::query()->whereIn('client_id', [$task->client_id, $outside->client_id])
+            ->where('event', 'goods_receipt_document_downloaded')->orderBy('id')->get();
+        $checks = [
+            'documento.integridad' => $this->documentHash($task) === MobileReturnEvidenceFixture::SHA256,
+            'documento.descarga_unica' => $downloads->count() === (int) $consumerStarted,
+            'tarea.pendiente_sin_transicion' => $task->status === OperationalTask::PENDING
+                && $task->version === ($consumerStarted ? 2 : 1)
+                && $task->started_at === null && $task->closed_at === null && $task->closed_by === null,
+        ];
+        if (! $consumerStarted) {
+            return $checks;
+        }
+
+        $take = $events->get(1);
+        $takeAudit = $ledger->get(1);
+        $download = $downloads->first();
+        $checks['toma.mobile_intacta'] = $take !== null && $takeAudit !== null && $take->action === 'acquire'
+            && (int) $take->actor_id === $operator->id && $take->previous_assignee_id === null
+            && (int) $take->new_assignee_id === $operator->id && (int) $task->assignee_id === $operator->id
+            && $take->operation_key === $task->assignment_id && $takeAudit->correlation_id === $take->operation_key
+            && ($takeAudit->metadata['task_event_id'] ?? null) === $take->id && ($take->result['version'] ?? null) === 2
+            && $task->assignment_expires_at !== null && preg_match('/\A[0-9a-f]{64}\z/', (string) $task->assignment_session_hash) === 1;
+        $checks['documento.auditoria_canonica'] = $download !== null && $take !== null
+            && $download->module === 'goods_receipts' && $download->source === 'mobile_lab'
+            && (int) $download->user_id === $operator->id && (int) $download->client_id === $task->client_id
+            && $download->auditable_type === (new GoodsReceipt)->getMorphClass() && (int) $download->auditable_id === $task->source_id
+            && $download->subject_type === $task->getMorphClass() && (int) $download->subject_id === $task->id
+            && $download->metadata === ['warehouse_id' => $task->warehouse_id] && Str::isUuid($download->correlation_id)
+            && $download->occurred_at >= $take->created_at && $download->occurred_at < $task->assignment_expires_at;
+
+        return $checks;
+    }
+
+    private function documentHash(OperationalTask $task): ?string
+    {
+        $receipt = GoodsReceipt::query()->findOrFail($task->source_id);
+        $bytes = app(GoodsReceiptDocumentStorage::class)->readPrivatePdf($receipt);
+
+        return $bytes === null ? null : hash('sha256', $bytes);
     }
 
     private function releaseChecks(OperationalTask $task, OperationalTaskStep $step, User $operator, Collection $events, Collection $ledger): array
@@ -221,6 +309,11 @@ final class MobileReceiptCheckCompletionFixture
             'controles.eventos' => DB::table('operational_task_events')->whereIn('operational_task_id', $controlIds)->orderBy('id')->get(),
             'controles.auditoria' => $this->taskAudits($controlIds)->get(),
         ];
+
+        if ($this->document) {
+            $unchanged['documento.huella'] = $this->documentHash($primary);
+            $unchanged['documento.paso_inmutable'] = $primary->steps()->sole()->getAttributes();
+        }
 
         return array_map(static fn ($value): string => hash('sha256', json_encode($value, JSON_THROW_ON_ERROR)), $unchanged);
     }
