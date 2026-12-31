@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.38
+  version: 1.8.0-lab.39
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1346,6 +1346,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePackingPage' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/reopen-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    get:
+      operationId: readMobilePackingReopenContext
+      description: Contexto supervisor de corrección de un trabajo embalado sin salida vinculada. Requiere packing.reopen y ámbito vigente.
+      responses:
+        '200':
+          description: Estado vigente y precondición de reapertura.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingReopenContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/reopen:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    post:
+      operationId: reopenMobilePacking
+      description: Devuelve a pendiente un trabajo embalado, con motivo supervisor y bultos conservados. Admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePackingReopenInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingReopenReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/reopen-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePackingReopenReceipt
+      description: Recupera el comprobante de la misma identidad supervisora con pareja vigente.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingReopenReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/packing/{job}/handoff-context:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2633,6 +2685,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalReturnRequestReceipt' }
+    MobilePackingReopenReceipt:
+      description: Comprobante de reapertura supervisora de Packing.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePackingReopenReceipt' }
     MobilePackingHandoffReceipt:
       description: Comprobante de entrega de bultos a preparación de expedición.
       headers:
@@ -3051,6 +3111,36 @@ components:
               reference: { type: [string, 'null'], pattern: '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobilePackingReopenContext:
+      type: object
+      required: [jobId, clientId, warehouseId, orderReference, state, precondition]
+      additionalProperties: false
+      properties:
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        state: { type: string, enum: [pending, packed, handed] }
+        precondition:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{64}$'
+    MobilePackingReopenInput:
+      type: object
+      required: [precondition, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobilePackingReopenReceipt:
+      type: object
+      required: [operationKey, jobId, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        state: { type: string, const: reopened }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePackingHandoffContext:
       type: object
       required: [jobId, clientId, warehouseId, orderReference, parcels, units, precondition]
