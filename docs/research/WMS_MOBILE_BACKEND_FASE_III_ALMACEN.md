@@ -8,6 +8,10 @@ DEC-001. Árbol cedido para el incremento, con la base y el producto inicial con
 
 DEC-002. Fijar primero el contrato y luego acreditar en SQLite la regla canónica para las tomas vigentes y caducadas, los pasos físicos pendientes de conciliación y la custodia del acuse original.
 
+OpenAPI .43 en `f2eedd25`, SHA-256 `d66db72d0a61ffbd98e0d96008304402ee918e618d8755f686bb12d521f6f299`, con 140 operaciones. `tasks.supervisor.reassign` exige la pareja exacta y `WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT`. La API reúne la versión, el operario actual y los candidatos habilitados. El acuse conserva el responsable anterior, el nuevo y la versión resultante a partir del evento y la auditoría WMS. El motivo queda en WMS.
+
+Foco SQLite 7 pruebas y 148 aserciones. Una reasignación de tarea pendiente extingue la toma real del operario anterior y deniega su renovación. Una tarea en curso mantiene la asignación mientras la toma está vigente y pasa a pausada al reasignarse después de caducar. Un paso físico iniciado conserva el bloqueo aun después de la caducidad. La relectura actual toma el bloqueo correspondiente y el comando Web conserva su propia transacción. Se mantiene una sola auditoría por operación, sin cambios de entradas o stock. Pint conforme.
+
 ## Autorización supervisora de devoluciones del portal
 
 31/12/2026, 02:58 Madrid · MOB-05 · Rama `codex/mobile-fase3/return-authorization` en Servidor_MONGE. Se conservaron los cinco archivos cedidos y se incorporó la base .29 completa `65adb63f`. Alcance en el contrato .42, cola exacta de Administración, autorización canónica de la solicitud anunciada y acuse recuperable.

@@ -58,7 +58,8 @@ final class MobileReceiptTaskAssignment
                 'taskId' => (string) $task->id, 'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
                 'version' => $task->version, 'reassignable' => $eligible, 'leaseActive' => $task->hasActiveAssignment(),
                 'currentOperatorId' => $task->assignee_id === null ? null : (string) $task->assignee_id,
-                'currentOperatorName' => $task->assignedTo()->value('name'),
+                'currentOperatorName' => $task->assignedTo()
+                    ->where(fn (Builder $operator) => $operator->whereNull('client_id')->orWhere('client_id', $task->client_id))->value('name'),
             ] + $this->operators($task, $page, $eligible, $task->assignee_id);
         });
     }
@@ -128,7 +129,7 @@ final class MobileReceiptTaskAssignment
         }
 
         abort_unless($task->version === $version && $operatorId !== (int) $task->assignee_id
-            && $this->commands->canReassign($task), 409);
+            && $this->commands->canReassign($task, currentRead: true), 409);
         $this->origins->resolve($task);
         $this->lockOperator($task, $operatorId);
         $this->commands->execute($actor, $taskId, [

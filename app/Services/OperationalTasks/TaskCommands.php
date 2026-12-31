@@ -373,10 +373,11 @@ final class TaskCommands
         }
     }
 
-    public function canReassign(OperationalTask $task): bool
+    public function canReassign(OperationalTask $task, bool $currentRead = false): bool
     {
         return $task->assignee_id !== null && in_array($task->status, $this->reassignableStatuses($task), true)
-            && ! $task->steps()->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)->exists();
+            && $task->steps()->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)
+                ->when($currentRead, fn ($steps) => $steps->sharedLock())->first(['id']) === null;
     }
 
     private function reassignableStatuses(OperationalTask $task): array

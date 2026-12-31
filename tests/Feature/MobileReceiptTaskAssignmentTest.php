@@ -24,6 +24,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -48,13 +49,16 @@ final class MobileReceiptTaskAssignmentTest extends TestCase
         app(TaskCommands::class)->execute($admin, $task->id, [
             'operation_key' => (string) Str::uuid(), 'action' => 'assign', 'version' => $task->version, 'assignee_id' => $operator->id,
         ]);
+        $operatorHeaders = $this->headers($operator);
+        $lease = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => $task->refresh()->version], $operatorHeaders + ['Idempotency-Key' => $lease])->assertOk();
         $version = $task->refresh()->version;
         $before = $this->inventory();
         $context = $this->getJson($path.'/supervisor-reassignment', $adminHeaders)->assertOk()
             ->assertJsonPath('version', $version)->assertJsonPath('reassignable', true)
             ->assertJsonPath('currentOperatorId', (string) $operator->id)->assertJsonPath('currentOperatorName', $operator->name)
-            ->assertJsonPath('leaseActive', false)->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', (string) $alternate->id);
-        $this->getJson($path.'/supervisor-reassignment', $this->headers($operator))->assertForbidden();
+            ->assertJsonPath('leaseActive', true)->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', (string) $alternate->id);
+        $this->getJson($path.'/supervisor-reassignment', $operatorHeaders)->assertForbidden();
         $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => MobileReceiptTaskAssignment::REASSIGN_PERMISSION]);
 
         $key = (string) Str::uuid();
@@ -76,12 +80,13 @@ final class MobileReceiptTaskAssignmentTest extends TestCase
         $this->getJson($path.'/supervisor-assignment-operations/'.$key, $resumed)->assertNotFound();
         $this->postJson($write, $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
         $this->postJson($write, array_replace($input, ['reason' => 'Distinto']),
-            $resumed + ['Idempotency-Key' => $key])->assertConflict();
+            $resumed + ['Idempotency-Key' => $key])->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
         $this->assertDatabaseHas('operational_tasks', [
             'id' => $task->id, 'assignee_id' => $alternate->id, 'status' => OperationalTask::PENDING, 'version' => $version + 1,
             'assignment_id' => null, 'assignment_session_hash' => null, 'assignment_expires_at' => null,
         ]);
         $this->assertCount(1, $task->events()->where('action', 'reassign')->get());
+        $this->postJson($path.'/assignment/renew', ['assignmentId' => $lease], $operatorHeaders)->assertNotFound();
         $this->assertDatabaseHas('audit_logs', [
             'event' => 'operational_task_reassign', 'user_id' => $admin->id, 'correlation_id' => $key, 'source' => 'mobile',
         ]);
@@ -89,6 +94,66 @@ final class MobileReceiptTaskAssignmentTest extends TestCase
         OperationalTaskScope::query()->where('user_id', $admin->id)->where('client_id', $client->id)
             ->where('warehouse_id', $site->id)->update(['enabled' => false]);
         $this->getJson($read, $resumed)->assertForbidden();
+    }
+
+    #[DataProvider('runningReassignmentScenarios')]
+    public function test_running_reassignment_requires_an_expired_lease_and_no_physical_step_started(bool $physical): void
+    {
+        [$admin, , $operator, $alternate, $client, $site, $usual] = $this->fixture();
+        $task = $physical ? $this->task($admin, $client, $site, physical: true) : $usual;
+        $commands = app(TaskCommands::class);
+        $family = hash('sha256', 'familia-sintetica-cambio-operario');
+        $lease = (string) Str::uuid();
+        $commands->acquire($operator, $task->id, ['version' => $task->version, 'operation_key' => $lease], $family);
+        $commands->execute($operator, $task->id, [
+            'action' => 'start', 'version' => $task->refresh()->version, 'operation_key' => (string) Str::uuid(), 'assignment_id' => $lease,
+        ], $family);
+        if ($physical) {
+            $commands->execute($operator, $task->id, [
+                'action' => 'start_step', 'step_id' => $task->steps()->sole()->id, 'version' => $task->refresh()->version,
+                'operation_key' => (string) Str::uuid(), 'assignment_id' => $lease,
+            ], $family);
+        }
+        $task->refresh();
+        $this->assertSame(OperationalTask::IN_PROGRESS, $task->status);
+        $this->assertTrue($task->hasActiveAssignment());
+        $version = $task->version;
+        $before = $this->inventory();
+        $route = $this->path($task).'/supervisor-reassignment';
+        $key = (string) Str::uuid();
+        config(['mobile.task_supervisor_reassignment' => true]);
+        $session = $this->headers($admin);
+        $input = ['version' => $version, 'operatorId' => (string) $alternate->id, 'reason' => 'Cobertura de turno sintética'];
+        $this->getJson($route, $session)->assertOk()->assertJsonPath('leaseActive', true)
+            ->assertJsonPath('reassignable', false)->assertJsonPath('items', []);
+        $this->postJson($route, $input, $session + ['Idempotency-Key' => $key])->assertConflict();
+
+        $this->travelTo($task->assignment_expires_at->addSecond(), function () use ($admin, $task, $alternate, $physical, $route, $input, $key, $lease, $version): void {
+            $session = $this->headers($admin);
+            $this->getJson($route, $session)->assertOk()->assertJsonPath('leaseActive', false)->assertJsonPath('reassignable', ! $physical);
+            if ($physical) {
+                $this->postJson($route, $input, $session + ['Idempotency-Key' => $key])->assertConflict();
+                $this->assertSame($lease, $task->refresh()->assignment_id);
+                $this->assertSame($version, $task->version);
+                $this->assertSame(OperationalTask::IN_PROGRESS, $task->steps()->sole()->status);
+
+                return;
+            }
+            $proof = $this->postJson($route, $input, $session + ['Idempotency-Key' => $key])->assertOk()
+                ->assertJsonPath('status', OperationalTask::PAUSED)->assertJsonPath('version', $version + 1)->json();
+            $this->getJson($route.'-operations/'.$key, $session)->assertOk()->assertExactJson($proof);
+            $this->assertDatabaseHas('operational_tasks', [
+                'id' => $task->id, 'assignee_id' => $alternate->id, 'status' => OperationalTask::PAUSED, 'version' => $version + 1,
+                'assignment_id' => null, 'assignment_session_hash' => null, 'assignment_expires_at' => null,
+            ]);
+        });
+        $this->assertSame($physical ? 0 : 1, $task->events()->where('action', 'reassign')->count());
+        $this->assertEquals($before, $this->inventory());
+    }
+
+    public static function runningReassignmentScenarios(): array
+    {
+        return ['sin paso físico iniciado' => [false], 'con paso físico iniciado' => [true]];
     }
 
     public function test_assigns_once_without_taking_a_lease_and_recovers_the_original_operator_after_a_web_reassignment(): void
@@ -263,16 +328,19 @@ final class MobileReceiptTaskAssignmentTest extends TestCase
         return [$admin, $otherAdmin, $operator, $alternate, $client, $site, $this->task($admin, $client, $site)];
     }
 
-    private function task(User $admin, Client $client, Warehouse $warehouse): OperationalTask
+    private function task(User $admin, Client $client, Warehouse $warehouse, bool $physical = false): OperationalTask
     {
         $receipt = GoodsReceipt::factory()->for($client)->create(['notify_on_confirmation' => false]);
         $location = Location::factory()->for($warehouse)->create(['active' => true]);
         $item = Item::factory()->for($client)->create();
-        GoodsReceiptLine::factory()->for($receipt)->for($item)->create(['location_id' => $location->id]);
+        $line = GoodsReceiptLine::factory()->for($receipt)->for($item)->create(['location_id' => $location->id]);
         $created = app(TaskCommands::class)->create($admin, [
             'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'kind' => 'receipt-review',
             'source_type' => 'receipt', 'source_id' => $receipt->id, 'occurrence' => '0', 'priority' => 'normal',
-            'operation_key' => (string) Str::uuid(), 'steps' => [['instruction' => 'Cotejar recepción sintética', 'kind' => 'check', 'required' => true]],
+            'operation_key' => (string) Str::uuid(), 'steps' => [[
+                'instruction' => 'Cotejar recepción sintética', 'kind' => $physical ? 'physical' : 'check',
+                'source_ref' => $physical ? $line->id : null, 'required' => true,
+            ]],
         ]);
 
         return OperationalTask::query()->findOrFail($created['task_id']);
