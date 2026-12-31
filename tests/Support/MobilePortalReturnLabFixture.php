@@ -38,11 +38,12 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'client_decision', 'decide', 'close'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
             'close' => '-RET-C',
+            'inspect_evidence' => '-RET-E',
             'decide' => '-RET-R',
             'client_decision' => '-RET-DEC',
             'inspect' => '-RET-INSP',
@@ -364,10 +365,11 @@ final class MobilePortalReturnLabFixture
 
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
         if ($this->intake !== null) {
-            if (in_array($this->intake, ['receive', 'inspect', 'decide'], true)) {
+            if (in_array($this->intake, ['receive', 'inspect', 'inspect_evidence', 'decide'], true)) {
                 $primaryCase = $returns->firstWhere('client_id', $own->id);
                 $masked = match ($this->intake) {
                     'inspect' => ['state', 'classification', 'defect', 'observations', 'inspected_by', 'updated_at'],
+                    'inspect_evidence' => ['state', 'classification', 'defect', 'observations', 'inspected_by', 'evidence_path', 'evidence_mime', 'evidence_hash', 'updated_at'],
                     'decide' => ['state', 'goods_receipt_id', 'decided_by', 'decision_reason', 'updated_at'],
                     'receive' => ['state', 'received_units', 'updated_at'],
                 };
@@ -384,7 +386,8 @@ final class MobilePortalReturnLabFixture
                     && (! $closing || $case->external_reference === $own->code.'-SOLICITUD')
                     ? array_diff_key((array) $case, array_flip($masked)) : (array) $case);
             }
-            $stable['events'] = $rows['events']->where('action', '<>', $this->intake)->values();
+            $event = $this->intake === 'inspect_evidence' ? 'inspect' : $this->intake;
+            $stable['events'] = $rows['events']->where('action', '<>', $event)->values();
             $stable['scopes'] = $scoped('operational_task_scopes');
             $stable['clients'] = DB::table('clients')->whereIn('id', $clients)->orderBy('clients.id')->get();
             $stable['warehouses'] = $scoped('warehouses');
@@ -421,6 +424,7 @@ final class MobilePortalReturnLabFixture
     {
         $prefix = match ($this->intake) {
             'close' => 'returns-close-',
+            'inspect_evidence' => 'returns-evidence-',
             'decide' => 'returns-stock-',
             'client_decision' => 'returns-dec-',
             'inspect' => 'returns-insp-',

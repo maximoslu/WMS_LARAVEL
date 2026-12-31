@@ -21,6 +21,7 @@ return [
     'return_arrival' => $grouped && env('WMS_MOBILE_LAB_RETURN_ARRIVAL', false) === true,
     'return_receiving' => $grouped && env('WMS_MOBILE_LAB_RETURN_RECEIVING', false) === true,
     'return_inspection' => $grouped && env('WMS_MOBILE_LAB_RETURN_INSPECTION', false) === true,
+    'return_inspection_evidence' => $grouped && env('WMS_MOBILE_LAB_RETURN_INSPECTION_EVIDENCE', false) === true,
     'return_reintegration' => $grouped && env('WMS_MOBILE_LAB_RETURN_REINTEGRATION', false) === true,
     'return_closure' => $grouped && env('WMS_MOBILE_LAB_RETURN_CLOSURE', false) === true,
     'portal_return_decision' => $grouped && env('WMS_MOBILE_LAB_PORTAL_RETURN_DECISION', false) === true,
