@@ -38,10 +38,11 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'client_decision', 'decide'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'client_decision', 'decide', 'close'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
+            'close' => '-RET-C',
             'decide' => '-RET-STOCK',
             'client_decision' => '-RET-DEC',
             'inspect' => '-RET-INSP',
@@ -136,6 +137,10 @@ final class MobilePortalReturnLabFixture
             [$dispatch, $movement] = $this->createExpedition($client, $staff);
             $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
                 'Devolución sintética de tres unidades', (string) Str::uuid(), $client->code.'-SOLICITUD');
+            if ($this->intake === 'close' && $side === 'own') {
+                $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
+                    'Devolución sintética pendiente de resolver', (string) Str::uuid(), $client->code.'-PENDIENTE');
+            }
             foreach ($workers as $worker) {
                 OperationalTaskScope::query()->create([
                     'user_id' => $worker->id, 'client_id' => $client->id,
@@ -148,8 +153,17 @@ final class MobilePortalReturnLabFixture
     /** @return array<string, ReturnCase> */
     public function intakeCases(): array
     {
-        return array_map(fn (string $code): ReturnCase => ReturnCase::query()
-            ->whereHas('client', fn ($query) => $query->where('code', $code))->with(['client', 'warehouse', 'dispatch'])->sole(), $this->codes());
+        $codes = $this->codes();
+        $cases = array_map(fn (string $code): ReturnCase => ReturnCase::query()
+            ->whereHas('client', fn ($query) => $query->where('code', $code))
+            ->when($this->intake === 'close', fn ($query) => $query->where('external_reference', $code.'-SOLICITUD'))
+            ->with(['client', 'warehouse', 'dispatch'])->sole(), $codes);
+        if ($this->intake === 'close') {
+            $cases['pending'] = ReturnCase::query()->where('client_id', $cases['own']->client_id)
+                ->where('external_reference', $codes['own'].'-PENDIENTE')->with(['client', 'warehouse', 'dispatch'])->sole();
+        }
+
+        return $cases;
     }
 
     /** @return array<string, string> */
@@ -360,8 +374,14 @@ final class MobilePortalReturnLabFixture
                 $stable['lines'] = $rows['lines']->map(static fn (object $line): array => (int) $line->return_case_id === (int) $primaryCase->id
                     ? array_diff_key((array) $line, array_flip($masked)) : (array) $line);
             } elseif ($this->intake !== 'client_decision') {
-                $masked = $this->intake === 'arrive' ? ['state', 'updated_at', 'arrived_at'] : ['state', 'updated_at', 'authorized_at', 'requires_client_decision'];
+                $closing = $this->intake === 'close';
+                $masked = match ($this->intake) {
+                    'arrive' => ['state', 'updated_at', 'arrived_at'],
+                    'close' => ['state', 'updated_at', 'closed_at'],
+                    'authorize' => ['state', 'updated_at', 'authorized_at', 'requires_client_decision'],
+                };
                 $stable['returns'] = $returns->map(static fn (object $case): array => (int) $case->client_id === $own->id
+                    && (! $closing || $case->external_reference === $own->code.'-SOLICITUD')
                     ? array_diff_key((array) $case, array_flip($masked)) : (array) $case);
             }
             $stable['events'] = $rows['events']->where('action', '<>', $this->intake)->values();
@@ -400,6 +420,7 @@ final class MobilePortalReturnLabFixture
     private function logins(): array
     {
         $prefix = match ($this->intake) {
+            'close' => 'returns-close-',
             'decide' => 'returns-stock-',
             'client_decision' => 'returns-dec-',
             'inspect' => 'returns-insp-',

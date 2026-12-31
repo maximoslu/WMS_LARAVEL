@@ -18,6 +18,7 @@ final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeExc
             'inspect' => 'inspección',
             'client_decision' => 'decisión del titular',
             'decide' => 'reincorporación',
+            'close' => 'cierre',
         };
         parent::__construct('Comprobaciones de '.$name.' de devolución fallidas ('.implode(', ', $failedChecks).').');
     }
