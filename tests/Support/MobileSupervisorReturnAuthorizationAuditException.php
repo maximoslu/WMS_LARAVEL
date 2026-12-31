@@ -9,9 +9,13 @@ use RuntimeException;
 final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeException
 {
     /** @param list<string> $failedChecks */
-    public function __construct(public readonly array $failedChecks, bool $arrival = false)
+    public function __construct(public readonly array $failedChecks, string $action)
     {
-        $action = $arrival ? 'llegada' : 'autorización';
-        parent::__construct('Comprobaciones de '.$action.' de devolución fallidas ('.implode(', ', $failedChecks).').');
+        $name = match ($action) {
+            'authorize' => 'autorización',
+            'arrive' => 'llegada',
+            'receive' => 'registro de unidades',
+        };
+        parent::__construct('Comprobaciones de '.$name.' de devolución fallidas ('.implode(', ', $failedChecks).').');
     }
 }
