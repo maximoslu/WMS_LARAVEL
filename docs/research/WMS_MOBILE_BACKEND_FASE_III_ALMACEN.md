@@ -1,5 +1,13 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Reasignación supervisora de una tarea de recepción
+
+31/12/2026, 03:09 Madrid · MOB-05 · Rama `codex/mobile-fase3/task-supervisor-reassignment` en Servidor_MONGE. Se conservó el producto `21c80498` y se incorporó el Backend .30 `f3e1c352`. Alcance en el contrato .43 y la verificación de una reasignación supervisora con motivo y comprobante recuperable.
+
+DEC-001. Árbol cedido para el incremento, con la base y el producto inicial conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato y luego acreditar en SQLite la regla canónica para las tomas vigentes y caducadas, los pasos físicos pendientes de conciliación y la custodia del acuse original.
+
 ## Autorización supervisora de devoluciones del portal
 
 31/12/2026, 02:58 Madrid · MOB-05 · Rama `codex/mobile-fase3/return-authorization` en Servidor_MONGE. Se conservaron los cinco archivos cedidos y se incorporó la base .29 completa `65adb63f`. Alcance en el contrato .42, cola exacta de Administración, autorización canónica de la solicitud anunciada y acuse recuperable.

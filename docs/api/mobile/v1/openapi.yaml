@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.42
+  version: 1.8.0-lab.43
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2378,6 +2378,59 @@ paths:
         '200': { $ref: '#/components/responses/MobileReceiptTaskAssignmentReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/supervisor-reassignment:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskAssignmentPath' }
+    get:
+      operationId: readMobileReceiptTaskReassignment
+      x-mobile-capability: tasks.supervisor.reassign
+      description: Cotejo de la versión, el operario actual y la toma de una tarea de recepción. Presenta hasta 25 candidatos distintos con ámbito vigente en la pareja.
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+      responses:
+        '200':
+          description: Elegibilidad canónica y candidatos ordenados por nombre e identificador.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptTaskReassignmentContext' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: reassignMobileReceiptTask
+      x-mobile-capability: tasks.supervisor.reassign
+      description: Reasigna una tarea de recepción con motivo y versión vigente. Aplica la regla canónica para una tarea pendiente, pausada o en curso con toma caducada. Un paso físico iniciado exige conciliación. La reasignación finaliza la toma anterior. Admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReceiptTaskReassignmentInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptTaskReassignmentReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/supervisor-reassignment-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskAssignmentPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileReceiptTaskReassignmentReceipt
+      x-mobile-capability: tasks.supervisor.reassign
+      description: Comprobante de la reasignación realizada por la identidad autenticada en la pareja vigente, con el responsable anterior, el nuevo y la versión de ese momento.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptTaskReassignmentReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/assignment:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2860,6 +2913,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileReceiptTaskReassignmentReceipt:
+      description: Comprobante supervisado de reasignación del responsable de recepción.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReceiptTaskReassignmentReceipt' }
     MobileReturnAuthorizationReceipt:
       description: Comprobante de autorización con la decisión efectiva registrada en WMS.
       headers:
@@ -5559,6 +5620,48 @@ components:
         warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
         operatorId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
         version: { type: integer, minimum: 2, maximum: 4294967295 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileReceiptTaskReassignmentContext:
+      type: object
+      required: [taskId, clientId, warehouseId, version, reassignable, leaseActive, currentOperatorId, currentOperatorName, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        taskId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
+        reassignable: { type: boolean }
+        leaseActive: { type: boolean }
+        currentOperatorId: { type: [string, 'null'], pattern: '^[1-9][0-9]{0,17}$' }
+        currentOperatorName: { type: [string, 'null'] }
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentOperator' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileReceiptTaskReassignmentInput:
+      type: object
+      required: [version, operatorId, reason]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        operatorId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReceiptTaskReassignmentReceipt:
+      type: object
+      required: [operationKey, taskId, clientId, warehouseId, previousOperatorId, operatorId, version, status, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        previousOperatorId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        operatorId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        version: { type: integer, minimum: 2, maximum: 4294967295 }
+        status: { type: string, enum: [pending, paused] }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileTaskStatus:
