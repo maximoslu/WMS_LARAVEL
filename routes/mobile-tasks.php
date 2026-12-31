@@ -61,6 +61,12 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
             ->middleware('throttle:30,1,mobile-task-supervisor-assignment')->name('supervisor-assignment.store');
         Route::get('/supervisor-assignment-operations/{key}', [ReceiptTaskAssignmentController::class, 'operation'])
             ->whereUuid('key')->name('supervisor-assignment.operation');
+        Route::get('/supervisor-reassignment', [ReceiptTaskAssignmentController::class, 'reassignmentContext'])
+            ->name('supervisor-reassignment.context');
+        Route::post('/supervisor-reassignment', [ReceiptTaskAssignmentController::class, 'reassign'])
+            ->middleware('throttle:30,1,mobile-task-supervisor-reassignment')->name('supervisor-reassignment.store');
+        Route::get('/supervisor-reassignment-operations/{key}', [ReceiptTaskAssignmentController::class, 'reassignmentOperation'])
+            ->whereUuid('key')->name('supervisor-reassignment.operation');
     });
     Route::get('/{task}', [TaskController::class, 'show'])->whereNumber('task')->name('show');
     Route::post('/{task}/assignment', [TaskController::class, 'acquire'])->whereNumber('task')->name('assignment.acquire');

@@ -16,6 +16,7 @@ return [
     'packing_handoff' => $grouped && env('WMS_MOBILE_LAB_PACKING_HANDOFF', false) === true,
     'packing_reopen' => $grouped && env('WMS_MOBILE_LAB_PACKING_REOPEN', false) === true,
     'task_supervisor_assignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT', false) === true,
+    'task_supervisor_reassignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT', false) === true,
     'return_authorization' => $grouped && env('WMS_MOBILE_LAB_RETURN_AUTHORIZATION', false) === true,
     'return_arrival' => $grouped && env('WMS_MOBILE_LAB_RETURN_ARRIVAL', false) === true,
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),

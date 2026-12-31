@@ -64,6 +64,7 @@ param(
 
     [switch]$GuidedReceipt,
     [switch]$SupervisorTaskAssignment,
+    [switch]$SupervisorReturnAuthorization,
 
     [switch]$GuidedPalletReceipt,
     [switch]$BlindCountStart,
@@ -206,6 +207,9 @@ if ($ReceiptQuarantineRelease -and (!$AgendaBlind -or !$GroupCohort -or !$Consum
 if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La lectura de retenciones exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($SupervisorReturnAuthorization -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns)) {
+    throw 'SupervisorReturnAuthorization exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
 if ($SupervisorTaskAssignment -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $GuidedReceipt -or $GuidedPalletReceipt)) {
     throw 'SupervisorTaskAssignment exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las admisiones guiadas desactivadas.'
 }
@@ -255,6 +259,7 @@ if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenci
 if ($ReceiptQuarantineRelease) { Write-Output 'Opt-in adicional: liberación supervisora de retención ordinaria, UNBLOCK con delta cero y dos casos de control.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
 if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
+if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
@@ -348,6 +353,7 @@ try {
     $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
     $script:mobileGroupedSupervisorTaskAssignment = $SupervisorTaskAssignment.IsPresent
+    $script:mobileGroupedSupervisorReturnAuthorization = $SupervisorReturnAuthorization.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
@@ -386,6 +392,12 @@ try {
             if ($script:mobileGroupedPortalIncidentCases) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
+            }
+            $environment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION = if ($script:mobileGroupedSupervisorReturnAuthorization) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_AUTHORIZATION = $environment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION
+            if ($script:mobileGroupedSupervisorReturnAuthorization) {
+                $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
+                $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'false'
             }
             $environment.WMS_MOBILE_LAB_PORTAL_RETURN_REQUESTS = if ($script:mobileGroupedPortalReturnsMode -in @('request', 'request-race')) { 'true' } else { 'false' }
             if ($script:mobileGroupedPortalReturnsMode) {
@@ -544,6 +556,14 @@ try {
                     throw 'Falta la huella de partida de la cohorte de discrepancias.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT = $fixture.countDiscrepancies.countDiscrepancyAuditSha256
+            }
+            if ($SupervisorReturnAuthorization) {
+                $baseline = $fixture.supervisorReturn.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida de la autorización supervisora de devolución.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($SupervisorTaskAssignment) {
                 $baseline = $fixture.supervisorAssignment.baseline
@@ -963,6 +983,24 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_PEAK_UNITS = [string]$palletReceipt.guidedReceiptComposition.peakUnits
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TOTAL_UNITS = [string]$palletReceipt.guidedReceiptAcceptedUnits
         }
+        if ($SupervisorReturnAuthorization) {
+            $authorization = $fixture.supervisorReturn
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_RETURN_ID = $authorization.returnId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_REFERENCE = $authorization.reference
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_DISPATCH_REFERENCE = $authorization.dispatchReference
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_CLIENT_ID = $authorization.clientId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_WAREHOUSE_ID = $authorization.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_RETURN_ID = $authorization.otherReturnId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_REFERENCE = $authorization.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_CLIENT_ID = $authorization.otherClientId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_WAREHOUSE_ID = $authorization.otherWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OWNER_LOGIN = $authorization.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_OTHER_OWNER_LOGIN = $authorization.otherOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_UNITS = [string]$authorization.units
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_REASON = $authorization.reason
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_REQUIRES_CLIENT_DECISION = if ($authorization.requiresClientDecision) { '1' } else { '0' }
+        }
         if ($SupervisorTaskAssignment) {
             $assignment = $fixture.supervisorAssignment
             $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_E2E = '1'
@@ -1234,6 +1272,7 @@ try {
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($SupervisorTaskAssignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
+                if ($SupervisorReturnAuthorization) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
@@ -1354,6 +1393,14 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($SupervisorReturnAuthorization) {
+                            $returnRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($returnRetirement.supervisorReturnAuthorizationClientsArchived -ne 2 -or
+                                $returnRetirement.supervisorReturnAuthorizationAccountsRetired -ne 4 -or
+                                $returnRetirement.supervisorReturnAuthorizationScopesRetired -ne 3) {
+                                throw 'No se acreditó la retirada de los clientes, cuentas y ámbitos sintéticos de autorización de devolución.'
+                            }
+                        }
                         if ($SupervisorTaskAssignment) {
                             $assignmentRetirement = $closed.Stdout | ConvertFrom-Json
                             if ($assignmentRetirement.supervisorTaskAssignmentScopesRetired -ne 4 -or $assignmentRetirement.supervisorTaskAssignmentClientsArchived -ne 2) {

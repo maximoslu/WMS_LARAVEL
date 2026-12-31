@@ -151,8 +151,14 @@ final class MobileAccess
                 }
             }
         }
-        if ($this->canAssignReceiptTasks($user) && ($assignmentScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobileReceiptTaskAssignment::PERMISSION, 'scopes' => $assignmentScopes] + $scope;
+        if (($this->canAssignReceiptTasks($user) || $this->canReassignReceiptTasks($user))
+            && ($assignmentScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            if ($this->canAssignReceiptTasks($user)) {
+                $capabilities[] = ['key' => MobileReceiptTaskAssignment::PERMISSION, 'scopes' => $assignmentScopes] + $scope;
+            }
+            if ($this->canReassignReceiptTasks($user)) {
+                $capabilities[] = ['key' => MobileReceiptTaskAssignment::REASSIGN_PERMISSION, 'scopes' => $assignmentScopes] + $scope;
+            }
         }
         if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::OPERATION, 'scopes' => $returnScopes] + $scope;
@@ -354,6 +360,12 @@ final class MobileAccess
     public function canAssignReceiptTasks(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_assignment') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function canReassignReceiptTasks(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_reassignment') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
