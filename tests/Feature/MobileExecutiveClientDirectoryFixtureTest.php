@@ -36,7 +36,7 @@ final class MobileExecutiveClientDirectoryFixtureTest extends TestCase
         $this->seed(RoleSeeder::class);
         config(['mobile.variant' => 'grouped', 'mobile.executive_client_directory' => true]);
         $prototypeClient = Client::factory()->create(['active' => true, 'name' => 'Cliente fuera del prefijo de ensayo']);
-        $publicAccountFields = ['id', 'name', 'email', 'role_id', 'client_id', 'active', 'updated_at'];
+        $publicAccountFields = array_flip(['id', 'name', 'email', 'role_id', 'client_id', 'active', 'updated_at']);
         $templates = [];
         foreach ([
             'administracion' => Role::ADMINISTRACION, 'direccion' => Role::SUPERADMIN,
@@ -45,7 +45,7 @@ final class MobileExecutiveClientDirectoryFixtureTest extends TestCase
             $template = User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create([
                 'email' => $login.'@mobile-lab.test', 'client_id' => $role === Role::CLIENTE ? $prototypeClient->id : null,
             ]);
-            $templates[$template->id] = $template->fresh()->only($publicAccountFields);
+            $templates[$template->id] = array_intersect_key($template->fresh()->getRawOriginal(), $publicAccountFields);
         }
 
         $fixture = new MobileExecutiveClientDirectoryFixture('RL31DEC77A001');
@@ -95,7 +95,7 @@ final class MobileExecutiveClientDirectoryFixtureTest extends TestCase
         ], $fixture->close());
         $this->assertSame(4, MobileSession::query()->whereNotNull('revoked_at')->count());
         foreach ($templates as $id => $state) {
-            $this->assertSame($state, User::query()->findOrFail($id)->only($publicAccountFields));
+            $this->assertSame($state, array_intersect_key(User::query()->findOrFail($id)->getRawOriginal(), $publicAccountFields));
         }
         $this->assertTrue($prototypeClient->fresh()->active);
         $this->getJson($directory, $admin)->assertUnauthorized();
