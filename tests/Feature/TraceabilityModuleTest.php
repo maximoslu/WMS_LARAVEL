@@ -63,6 +63,7 @@ class TraceabilityModuleTest extends TestCase
 
     public function test_heartbeat_counts_only_visible_bounded_activity(): void
     {
+        $this->travelTo(now()->setDate(2026, 12, 31)->setTime(12, 0));
         $this->seed(RoleSeeder::class);
         $user = $this->user(Role::ALMACEN);
         $request = Request::create('/actividad/heartbeat', 'POST');
