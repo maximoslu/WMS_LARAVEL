@@ -106,6 +106,9 @@ final class MobileAccess
                 ->pluck('id')->map(static fn ($id): string => (string) $id)->all();
             if ($caseClients !== []) {
                 $capabilities[] = ['key' => MobilePortalCaseReading::ADMIN_CAPABILITY, 'clientIds' => $caseClients];
+                if (config('mobile.admin_portal_case_reply') === true) {
+                    $capabilities[] = ['key' => MobileAdminPortalCaseReply::CAPABILITY, 'clientIds' => $caseClients];
+                }
             }
         }
         if ($this->canSubmitPortalBookings($user)) {
@@ -398,6 +401,20 @@ final class MobileAccess
             ->whereIn('id', $this->documentScopes($user)->select('client_id'))
             ->when(EnsureClientPortalSelfService::pilotMode(), fn (Builder $clients) => $clients
                 ->where('portal_self_service_pilot_enabled', true));
+    }
+
+    /** The caller already locks the actor. Hold the matching client and one live scope until commit. */
+    public function lockAdminPortalCaseClient(User $user, string $clientId): Client
+    {
+        $client = $this->adminPortalCaseClients($user)->sharedLock()->findOrFail($clientId, ['id']);
+        abort_unless((string) $client->id === $clientId, 404);
+        $scope = $this->documentScopes($user)->where('client_id', $client->id)->orderBy('id')
+            ->sharedLock()->firstOrFail(['warehouse_id']);
+        Warehouse::query()->whereKey($scope->warehouse_id)->where('active', true)
+            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $client->id))
+            ->sharedLock()->firstOrFail(['id']);
+
+        return $client;
     }
 
     public function canReplyToPortalCases(User $user): bool
