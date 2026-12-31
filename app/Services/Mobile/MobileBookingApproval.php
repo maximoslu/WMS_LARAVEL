@@ -20,7 +20,7 @@ final class MobileBookingApproval
 {
     public const OPERATION = 'bookings.approve';
 
-    private const AUDIT_EVENT = 'booking_approved';
+    public const REJECTION = 'bookings.reject';
 
     public function __construct(
         private readonly MobileAccess $mobile,
@@ -29,7 +29,7 @@ final class MobileBookingApproval
         private readonly AuditLogService $audit,
     ) {}
 
-    public function context(User $actor, int $id): array
+    public function context(User $actor, int $id, bool $rejection = false): array
     {
         $booking = $this->booking($actor, $id);
         abort_unless($this->hasClientRequester($booking), 404);
@@ -41,27 +41,32 @@ final class MobileBookingApproval
             'timeFrom' => $booking->scheduled_time_from === null ? null : substr($booking->scheduled_time_from, 0, 5),
             'timeTo' => $booking->scheduled_time_to === null ? null : substr($booking->scheduled_time_to, 0, 5),
             'loadingDock' => $booking->loading_dock, 'palletsExpected' => $booking->pallets_expected,
-            'precondition' => $this->awaitingApproval($actor, $booking) ? $this->precondition($booking) : null,
+            'precondition' => $this->awaitingDecision($actor, $booking, $rejection ? Booking::STATUS_REJECTED : Booking::STATUS_APPROVED)
+                ? $this->precondition($booking) : null,
         ];
     }
 
-    /** The caller locks the actor and session until the canonical approval commits. */
-    public function approve(User $actor, int $id, string $key, string $precondition): array
+    /** The caller locks the actor and session until the canonical decision commits. */
+    public function decide(User $actor, int $id, string $key, string $precondition, ?string $rejectionReason = null): array
     {
         $booking = $this->booking($actor, $id, lock: true);
         $receipts = DB::table('mobile_operation_receipts')->where('operation_key', $key);
-        $fingerprint = hash('sha256', json_encode([self::OPERATION, $id, $precondition], JSON_THROW_ON_ERROR));
+        $rejection = $rejectionReason !== null;
+        $operation = $rejection ? self::REJECTION : self::OPERATION;
+        $state = $rejection ? Booking::STATUS_REJECTED : Booking::STATUS_APPROVED;
+        $intent = $rejection ? [$operation, $id, $precondition, $rejectionReason] : [$operation, $id, $precondition];
+        $fingerprint = hash('sha256', json_encode($intent, JSON_THROW_ON_ERROR));
         try {
             DB::table('mobile_operation_receipts')->insert([
                 'operation_key' => $key, 'actor_id' => $actor->id, 'client_id' => $booking->client_id,
-                'warehouse_id' => $booking->warehouse_id, 'operation' => self::OPERATION, 'subject_id' => $id,
+                'warehouse_id' => $booking->warehouse_id, 'operation' => $operation, 'subject_id' => $id,
                 'fingerprint' => $fingerprint, 'correlation_id' => $key,
             ]);
         } catch (UniqueConstraintViolationException) {
             $receipt = (clone $receipts)->sharedLock()->firstOrFail();
             abort_unless((int) $receipt->actor_id === $actor->id && (int) $receipt->client_id === (int) $booking->client_id
                 && (int) $receipt->warehouse_id === (int) $booking->warehouse_id, 404);
-            if ($receipt->operation !== self::OPERATION || (int) $receipt->subject_id !== $id
+            if ($receipt->operation !== $operation || (int) $receipt->subject_id !== $id
                 || ! hash_equals($receipt->fingerprint, $fingerprint)) {
                 throw new MobileProblem(409, 'idempotency_conflict');
             }
@@ -70,23 +75,25 @@ final class MobileBookingApproval
         }
 
         abort_unless($this->hasClientRequester($booking, lock: true), 404);
-        abort_unless($this->awaitingApproval($actor, $booking) && hash_equals($this->precondition($booking), $precondition), 409);
-        abort_unless($this->status->apply($actor, $booking, ['status' => Booking::STATUS_APPROVED]), 409);
+        abort_unless($this->awaitingDecision($actor, $booking, $state) && hash_equals($this->precondition($booking), $precondition), 409);
+        abort_unless($this->status->apply($actor, $booking, ['status' => $state]), 409);
         $event = $this->audit->record(
-            self::AUDIT_EVENT, 'bookings', 'Solicitud de agenda autorizada desde Mobile.',
+            $rejection ? 'booking_rejected' : 'booking_approved', 'bookings',
+            $rejection ? 'Solicitud de agenda rechazada desde Mobile.' : 'Solicitud de agenda autorizada desde Mobile.',
             auditable: $booking, user: $actor, clientId: $booking->client_id,
-            oldValues: ['status' => Booking::STATUS_REQUESTED], newValues: ['status' => Booking::STATUS_APPROVED],
-            metadata: ['warehouse_id' => $booking->warehouse_id], correlationId: $key, source: 'mobile',
+            oldValues: ['status' => Booking::STATUS_REQUESTED], newValues: ['status' => $state],
+            metadata: ['warehouse_id' => $booking->warehouse_id] + ($rejection ? ['reason' => $rejectionReason] : []),
+            correlationId: $key, source: 'mobile',
         );
         $receipts->update(['completed_at' => $event->occurred_at]);
 
         return $this->receipt($booking, $receipts->sharedLock()->firstOrFail());
     }
 
-    public function operation(User $actor, int $id, string $key): array
+    public function operation(User $actor, int $id, string $key, bool $rejection = false): array
     {
         $booking = $this->booking($actor, $id, lock: true);
-        $receipt = DB::table('mobile_operation_receipts')->where('operation_key', $key)->where('operation', self::OPERATION)
+        $receipt = DB::table('mobile_operation_receipts')->where('operation_key', $key)->where('operation', $rejection ? self::REJECTION : self::OPERATION)
             ->where('subject_id', $id)->where('client_id', $booking->client_id)->where('warehouse_id', $booking->warehouse_id)
             ->where('actor_id', $actor->id)->sharedLock()->firstOrFail();
 
@@ -122,10 +129,10 @@ final class MobileBookingApproval
             ->when($lock, fn (Builder $users) => $users->sharedLock())->first(['id']) !== null;
     }
 
-    private function awaitingApproval(User $actor, Booking $booking): bool
+    private function awaitingDecision(User $actor, Booking $booking, string $state): bool
     {
         return $booking->status === Booking::STATUS_REQUESTED && $booking->approved_at === null
-            && in_array(Booking::STATUS_APPROVED, $this->status->allowedStatusesFor($actor, $booking), true);
+            && in_array($state, $this->status->allowedStatusesFor($actor, $booking), true);
     }
 
     private function precondition(Booking $booking): string
@@ -139,14 +146,15 @@ final class MobileBookingApproval
     private function receipt(Booking $booking, object $receipt): array
     {
         abort_if($receipt->completed_at === null, 404);
-        $event = AuditLog::query()->where('event', self::AUDIT_EVENT)->where('source', 'mobile')
+        $rejection = $receipt->operation === self::REJECTION;
+        $event = AuditLog::query()->where('event', $rejection ? 'booking_rejected' : 'booking_approved')->where('source', 'mobile')
             ->where('auditable_type', $booking->getMorphClass())->where('auditable_id', $booking->id)
             ->where('user_id', $receipt->actor_id)->where('client_id', $receipt->client_id)->where('correlation_id', $receipt->operation_key)
             ->where('metadata->warehouse_id', (int) $receipt->warehouse_id)->sharedLock()->firstOrFail();
 
         return [
             'operationKey' => $receipt->operation_key, 'bookingId' => (string) $booking->id, 'clientId' => (string) $receipt->client_id,
-            'warehouseId' => (string) $receipt->warehouse_id, 'state' => Booking::STATUS_APPROVED,
+            'warehouseId' => (string) $receipt->warehouse_id, 'state' => $rejection ? Booking::STATUS_REJECTED : Booking::STATUS_APPROVED,
             'recordedAt' => $event->occurred_at->utc()->toIso8601ZuluString(), 'correlationId' => $receipt->correlation_id,
         ];
     }

@@ -25,6 +25,7 @@ return [
     'return_closure' => $grouped && env('WMS_MOBILE_LAB_RETURN_CLOSURE', false) === true,
     'portal_return_decision' => $grouped && env('WMS_MOBILE_LAB_PORTAL_RETURN_DECISION', false) === true,
     'booking_approval' => $grouped && env('WMS_MOBILE_LAB_BOOKING_APPROVAL', false) === true,
+    'booking_rejection' => $grouped && env('WMS_MOBILE_LAB_BOOKING_REJECTION', false) === true,
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),
     'variant' => $grouped ? 'grouped' : 'stable',
     'relocations_enabled' => $grouped || (env('WMS_MOBILE_RELOCATIONS_LAB_ENABLED', false) === true),

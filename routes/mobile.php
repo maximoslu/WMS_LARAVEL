@@ -56,6 +56,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('bookingId', '[1-9][0-9]{0,17}')->name('bookings.approval.context');
         Route::get('/bookings/{bookingId}/approval-operations/{key}', [BookingApprovalController::class, 'operation'])
             ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->name('bookings.approval.operation');
+        Route::get('/bookings/{bookingId}/rejection-context', [BookingApprovalController::class, 'context'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->defaults('rejection', true)->name('bookings.rejection.context');
+        Route::get('/bookings/{bookingId}/rejection-operations/{key}', [BookingApprovalController::class, 'operation'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->defaults('rejection', true)->name('bookings.rejection.operation');
 
         Route::get('/returns/authorization-queue', [PortalReturnIntakeController::class, 'index'])->name('returns.authorization.index');
         Route::get('/returns/{case}/authorization-operations/{key}', [PortalReturnIntakeController::class, 'operation'])
@@ -115,6 +119,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/bookings/{bookingId}/approve', [BookingApprovalController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-approval', MobileBearer::class])
         ->name('bookings.approval.store');
+    Route::post('/bookings/{bookingId}/reject', [BookingApprovalController::class, 'store'])
+        ->where('bookingId', '[1-9][0-9]{0,17}')->defaults('rejection', true)
+        ->middleware(['throttle:30,1,mobile-booking-rejection', MobileBearer::class])->name('bookings.rejection.store');
     Route::post('/portal/returns/{case}/decision', [PortalReturnDecisionController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-portal-return-decision', MobileBearer::class])
         ->name('portal.returns.decision.store');

@@ -222,6 +222,85 @@ final class MobileBookingAgendaTest extends TestCase
         $this->getJson($mobilePath.'/approval-operations/'.$mobileKey, $headers)->assertOk()->assertExactJson($proof);
     }
 
+    public function test_rejects_a_client_booking_once_and_preserves_its_slot_and_private_reason(): void
+    {
+        config(['mobile.variant' => 'grouped', 'mobile.booking_approval' => true]);
+        Bus::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $requester = $this->actor(Role::CLIENTE, $client);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $worker = $this->actor(Role::ALMACEN);
+        foreach ([$admin, $worker] as $actor) {
+            OperationalTaskScope::query()->create([
+                'user_id' => $actor->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
+            ]);
+        }
+        $booking = Booking::factory()->for($client)->for($warehouse)->create([
+            'requested_by' => $requester->id, 'status' => Booking::STATUS_REQUESTED, 'pallets_expected' => 6,
+            'scheduled_date' => '2026-12-30', 'scheduled_time_from' => '08:00:00', 'scheduled_time_to' => '09:00:00',
+            'loading_dock' => 'Muelle sintético', 'internal_notes' => 'Notas previas intactas',
+        ]);
+        $outside = Booking::factory()->for($client)->for($otherWarehouse, 'warehouse')->create([
+            'requested_by' => $requester->id, 'status' => Booking::STATUS_REQUESTED,
+        ]);
+        $path = '/api/mobile/v1/bookings/'.$booking->id;
+        $otherPath = '/api/mobile/v1/bookings/'.$outside->id;
+        $headers = $this->headers($admin);
+        $this->getJson($path.'/rejection-context', $headers)->assertNotFound();
+        config(['mobile.booking_rejection' => true]);
+
+        $this->getJson('/api/mobile/v1/me', $headers)->assertOk()->assertJsonFragment(['key' => 'bookings.reject']);
+        $this->getJson($path.'/rejection-context', $this->headers($worker))->assertForbidden();
+        $this->getJson($path.'/rejection-context', $this->headers($requester))->assertForbidden();
+        $this->getJson($otherPath.'/rejection-context', $headers)->assertNotFound();
+        $context = $this->getJson($path.'/rejection-context', $headers)->assertOk()
+            ->assertJsonPath('loadingDock', 'Muelle sintético')->assertJsonPath('palletsExpected', 6)->assertJsonMissingPath('internalNotes');
+        $precondition = $context->json('precondition');
+        $this->assertIsString($precondition);
+        $key = (string) Str::uuid();
+        $reason = 'No hay espacio en la franja solicitada';
+        $body = ['precondition' => $precondition, 'reason' => $reason];
+        $writeHeaders = $headers + ['Idempotency-Key' => $key];
+        $this->postJson($path.'/reject', ['precondition' => $precondition], $writeHeaders)->assertUnprocessable();
+        $this->postJson($path.'/reject', ['reason' => '   '] + $body, $writeHeaders)->assertUnprocessable();
+        $this->postJson($path.'/reject', ['precondition' => str_repeat('0', 64)] + $body, $writeHeaders)->assertConflict();
+        $this->postJson($otherPath.'/reject', $body, $writeHeaders)->assertNotFound();
+        $this->getJson($path.'/rejection-operations/'.$key, $headers)->assertNotFound();
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        $proof = $this->postJson($path.'/reject', $body, $writeHeaders)->assertOk()
+            ->assertJsonPath('state', Booking::STATUS_REJECTED)->assertJsonPath('operationKey', $key)->assertJsonMissingPath('reason')->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $headers)->assertNoContent();
+
+        $recovery = $this->headers($admin);
+        $this->getJson($path.'/rejection-operations/'.$key, $recovery)->assertOk()->assertExactJson($proof);
+        $this->getJson($path.'/approval-operations/'.$key, $recovery)->assertNotFound();
+        $this->postJson($path.'/reject', $body, $recovery + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($path.'/reject', ['reason' => 'Motivo diferente'] + $body, $recovery + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($path.'/approve', ['precondition' => $precondition], $recovery + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict();
+        $this->getJson($path.'/rejection-context', $recovery)->assertOk()->assertJsonPath('precondition', null);
+        $this->getJson($path, $this->headers($requester))->assertOk()
+            ->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REJECTED])->assertJsonMissing(['reason' => $reason]);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'booking_rejected', 'source' => 'mobile', 'auditable_id' => $booking->id,
+            'user_id' => $admin->id, 'correlation_id' => $key, 'metadata->reason' => $reason,
+        ]);
+        $booking->refresh();
+        $this->assertSame('08:00:00', $booking->scheduled_time_from);
+        $this->assertSame('09:00:00', $booking->scheduled_time_to);
+        $this->assertSame('Notas previas intactas', $booking->internal_notes);
+        $this->assertNull($booking->approved_at);
+        $this->assertNull($booking->cancelled_at);
+        $this->assertNull($booking->google_calendar_event_id);
+        $this->assertSame(Booking::STATUS_REQUESTED, $outside->refresh()->status);
+        Bus::assertDispatchedTimes(ProcessBookingStatusChangedJob::class, 1);
+    }
+
+
     private function actor(string $role, ?Client $client = null): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create(['client_id' => $client?->id]);
