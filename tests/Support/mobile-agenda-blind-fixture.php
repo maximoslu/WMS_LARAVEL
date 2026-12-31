@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\EnsureClientPortalSelfService;
 use App\Support\Mobile\MobileLabBoundary;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
@@ -31,6 +33,8 @@ use Tests\Support\MobilePutawayWindowFixture;
 use Tests\Support\MobileReceiptQuarantineFixture;
 use Tests\Support\MobileReceiptQuarantineReleaseAuditException;
 use Tests\Support\MobileReceiptQuarantineReleaseFixture;
+use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
+use Tests\Support\MobileSupervisorReturnAuthorizationFixture;
 use Tests\Support\MobileSupervisorTaskAssignmentAuditException;
 use Tests\Support\MobileSupervisorTaskAssignmentFixture;
 
@@ -55,6 +59,13 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
+    if ($supervisorReturnRequested && (config('mobile.return_authorization') !== true || ! EnsureClientPortalSelfService::enabled()
+        || EnsureClientPortalSelfService::pilotMode())) {
+        exit(65);
+    }
+    $supervisorReturn = $supervisorReturnRequested ? new MobileSupervisorReturnAuthorizationFixture($cohort) : null;
+    $browserSupervisorReturn = $supervisorReturnRequested && getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER') === 'true';
     $countDiscrepancies = config('mobile.inventory_count_discrepancies') === true ? new MobileCountDiscrepancyLabFixture($cohort) : null;
     $countDiscrepancySnapshot = (string) getenv('WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT');
     $guidedReceipt = config('mobile.guided_receipts') === true && config('wms.pda_guided_receipts') === true
@@ -162,6 +173,7 @@ try {
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
             fn (): array => $supervisorAssignment?->close() ?? [],
+            fn (): array => $supervisorReturn?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $quarantineRelease?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
@@ -219,6 +231,10 @@ try {
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
             + ($countDiscrepancies?->audit($countDiscrepancySnapshot) ?? [])
+            + ($supervisorReturn?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserSupervisorReturn,
+            ) ?? [])
             + ($guidedReceipt?->audit($browserGuidedReceipt) ?? [])
             + ($guidedPalletReceipt?->audit($browserGuidedPalletReceipt) ?? [])
             + ($supervisorAssignment?->audit(
@@ -239,11 +255,15 @@ try {
             + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? [])
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
     } else {
+        if ($supervisorReturn !== null) {
+            Queue::fake();
+        }
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
             + ($countDiscrepancies === null ? [] : ['countDiscrepancies' => $countDiscrepancies->seed()])
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
             + ($supervisorAssignment === null ? [] : ['supervisorAssignment' => $supervisorAssignment->seed()])
+            + ($supervisorReturn === null ? [] : ['supervisorReturn' => $supervisorReturn->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($quarantineRelease === null ? [] : ['quarantineRelease' => $quarantineRelease->seed()])
             + ($mixedPacking === null ? [] : ['packingMixed' => $mixedPacking->seed()])
@@ -260,7 +280,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException $exception) {
+} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
