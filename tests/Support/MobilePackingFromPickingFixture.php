@@ -18,9 +18,9 @@ final class MobilePackingFromPickingFixture
 {
     private readonly MobilePickingLabFixture $picking;
 
-    public function __construct(string $cohort)
+    public function __construct(string $cohort, ?MobilePickingLabFixture $picking = null)
     {
-        $this->picking = new MobilePickingLabFixture($cohort, multi: true, multiSuffix: 'PACK-MULTI');
+        $this->picking = $picking ?? new MobilePickingLabFixture($cohort, multi: true, multiSuffix: 'PACK-MULTI');
     }
 
     public function seed(): array
