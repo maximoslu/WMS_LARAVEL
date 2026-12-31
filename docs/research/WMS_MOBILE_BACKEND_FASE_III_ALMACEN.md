@@ -679,7 +679,13 @@ La regresión aislada de alta y cierre documental, asignación, tareas Web y per
 
 ### Incidencia en comprobación documental .64
 
-Servidor_MONGE · Almacén · Rama `codex/mobile-fase3/receipt-check-incident`, base .62 real `de376373`. DEC-001 y DEC-002. Fijar primero el contrato provisional .74 y aplicar la incidencia canónica en una comprobación .51 con el paso documental intacto. Si está pendiente, iniciar la tarea y registrar el motivo en la misma transacción; si ya está en curso o en pausa, registrar solo la incidencia. Verificar la toma, el origen, el acuse, la bitácora y la reversión fuera del recinto.
+Servidor_MONGE · Almacén · Rama `codex/mobile-fase3/receipt-check-incident`, base .62 real `de376373` y producto .63 `ac48ff63`. DEC-001 y DEC-002. Contrato agregado .74 de 224 operaciones, pin `b162c948`.
+
+El opt-in `WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT` anuncia `tasks.receipt-check.incident` por parejas vigentes de Almacén. La operación usa una toma Mobile activa de la misma familia en una comprobación .51 cuyo único paso documental sigue intacto. El contexto y el POST vuelven a acreditar el albarán de WMS, la pareja y el estado. El POST coteja toma, versión, paso y precondición y exige un motivo de hasta 1000 caracteres.
+
+WMS registra `start` seguido de `incident` en la misma transacción cuando la tarea llega pendiente. Si está en curso o en pausa, registra solo `incident`. El paso permanece pendiente, el responsable y la toma se conservan y la actividad de inventario no cambia. El acuse conserva el estado y la versión de la incidencia a partir de los eventos y su auditoría canónica, también tras autenticar otra sesión o resolver después en Web. El motivo permanece en la bitácora de WMS.
+
+El foco documental SQLite pasó 11 pruebas y 456 aserciones. La regresión agregada de tareas, adjunto de recepción, cancelación de pedidos y perímetro obtuvo 47 pruebas y 1186 aserciones. Pint y la generación Swagger, Hey API y Ajv del contrato agregado pasaron. Se verificaron la toma Web, una familia distinta, el paso ya iniciado en Web, la pareja ajena y el rollback completo al fallar la auditoría de la incidencia. La cohorte coordinada probará el recorrido HTTPS/MySQL sin nueva migración.
 
 El opt-in `-AgendaBlind -ReceiptCheckRelease` prepara la tarea principal pendiente y dos tareas de control. Una tiene una toma Web del mismo operario y la otra queda bajo toma del segundo operario en una pareja ajena al primero. El callback `test-receipt-check-release-consumer.ps1` recibe los datos `MAXIMO_LAB_RECEIPT_CHECK_RELEASE_*`. Almacén toma y libera la tarea principal, recupera el acuse original v3 en otra sesión y comprueba que la asignación vuelve a estar disponible. El segundo operario toma la tarea v4 y recibe 404 al consultar el acuse ajeno.
 
