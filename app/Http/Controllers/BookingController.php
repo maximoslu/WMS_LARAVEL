@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Bookings\BookingNotificationService;
+use App\Services\Bookings\BookingStatusChanges;
 use App\Services\GoogleCalendarService;
 use App\Services\Warehouses\WarehouseIntegrityService;
 use App\Support\Bookings\GoogleCalendarEventDeduplicator;
@@ -27,6 +28,8 @@ use Throwable;
 
 class BookingController extends Controller
 {
+    public function __construct(private readonly BookingStatusChanges $statusChanges) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -122,7 +125,7 @@ class BookingController extends Controller
             'booking' => $booking,
             'isClient' => $user->hasRole(Role::CLIENTE),
             'canEdit' => $this->canEditBooking($user, $booking),
-            'availableStatuses' => $this->allowedStatusesFor($user, $booking),
+            'availableStatuses' => $this->statusChanges->allowedStatusesFor($user, $booking),
             'navigationSections' => WmsNavigation::sectionsForUser($user),
         ]);
     }
@@ -177,50 +180,13 @@ class BookingController extends Controller
     public function updateStatus(
         UpdateBookingStatusRequest $request,
         Booking $booking,
-        BookingNotificationService $notificationService,
     ): RedirectResponse {
         $user = $request->user();
         abort_unless($this->canViewBooking($user, $booking), 403);
 
-        $validated = $request->validated();
-        $newStatus = $validated['status'];
-        $previousStatus = $booking->status;
-
-        abort_if(! in_array($newStatus, $this->allowedStatusesFor($user, $booking), true), 403);
-
-        if ($previousStatus === $newStatus) {
-            if ($this->canWriteInternalNotes($user) && array_key_exists('internal_notes', $validated)) {
-                $booking->update(['internal_notes' => $validated['internal_notes']]);
-            }
-
+        if (! $this->statusChanges->apply($user, $booking, $request->validated())) {
             return back()->with('status', 'El booking ya estaba en ese estado.');
         }
-
-        $payload = [
-            'status' => $newStatus,
-        ];
-
-        if ($this->canWriteInternalNotes($user) && array_key_exists('internal_notes', $validated)) {
-            $payload['internal_notes'] = $validated['internal_notes'];
-        }
-
-        if ($newStatus === Booking::STATUS_APPROVED) {
-            $payload['approved_by'] = $user->id;
-            $payload['approved_at'] = $booking->approved_at ?? now();
-        }
-
-        if ($newStatus === Booking::STATUS_CANCELLED) {
-            $payload['cancelled_by'] = $user->id;
-            $payload['cancelled_at'] = $booking->cancelled_at ?? now();
-        }
-
-        if ($newStatus !== Booking::STATUS_CANCELLED) {
-            $payload['cancelled_by'] = null;
-            $payload['cancelled_at'] = null;
-        }
-
-        $booking->update($payload);
-        $notificationService->notifyStatusChanged($booking->fresh(), $previousStatus);
 
         return redirect()
             ->route('bookings.show', $booking)
@@ -310,7 +276,7 @@ class BookingController extends Controller
         $user = $request->user();
         abort_unless($this->canViewBooking($user, $booking), 403);
 
-        abort_if(! in_array(Booking::STATUS_CANCELLED, $this->allowedStatusesFor($user, $booking), true), 403);
+        abort_if(! in_array(Booking::STATUS_CANCELLED, $this->statusChanges->allowedStatusesFor($user, $booking), true), 403);
 
         $previousStatus = $booking->status;
 
@@ -458,41 +424,6 @@ class BookingController extends Controller
     /**
      * @return list<string>
      */
-    private function allowedStatusesFor(User $user, Booking $booking): array
-    {
-        if ($user->hasRole(Role::CLIENTE) && $this->canViewBooking($user, $booking) && $booking->canClientCancel()) {
-            return [Booking::STATUS_CANCELLED];
-        }
-
-        $booking->loadMissing('requestedBy.role');
-
-        if ($this->isInternalUser($user) && $booking->wasRequestedByClient()) {
-            return $booking->status === Booking::STATUS_REQUESTED
-                ? [Booking::STATUS_APPROVED, Booking::STATUS_REJECTED]
-                : [];
-        }
-
-        if ($user->hasRole(Role::ALMACEN)) {
-            return [
-                Booking::STATUS_PLANNED,
-                Booking::STATUS_IN_PROGRESS,
-                Booking::STATUS_COMPLETED,
-            ];
-        }
-
-        if ($user->canAccessRole(Role::ADMINISTRACION)) {
-            return array_values(array_filter(
-                Booking::statuses(),
-                fn (string $status): bool => $status !== $booking->status
-            ));
-        }
-
-        return [];
-    }
-
-    /**
-     * @return list<string>
-     */
     private function operationalAgendaStatuses(): array
     {
         return [
@@ -505,11 +436,6 @@ class BookingController extends Controller
     private function isInternalUser(User $user): bool
     {
         return $user->canAccessRole(Role::ALMACEN);
-    }
-
-    private function canWriteInternalNotes(User $user): bool
-    {
-        return $this->isInternalUser($user);
     }
 
     private function redirectWithSyncFeedback(

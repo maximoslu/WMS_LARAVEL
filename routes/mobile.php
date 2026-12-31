@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryStartController;
+use App\Http\Controllers\Mobile\BookingApprovalController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
@@ -32,6 +33,11 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::middleware(['throttle:120,1,mobile-read', MobileBearer::class])->group(function (): void {
         require __DIR__.'/mobile-read.php';
         require __DIR__.'/mobile-tasks.php';
+
+        Route::get('/bookings/{bookingId}/approval-context', [BookingApprovalController::class, 'context'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->name('bookings.approval.context');
+        Route::get('/bookings/{bookingId}/approval-operations/{key}', [BookingApprovalController::class, 'operation'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->name('bookings.approval.operation');
 
         Route::get('/returns/authorization-queue', [ReturnAuthorizationController::class, 'index'])->name('returns.authorization.index');
         Route::get('/returns/{case}/authorization-operations/{key}', [ReturnAuthorizationController::class, 'operation'])
@@ -68,6 +74,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-authorization', MobileBearer::class])
         ->name('returns.authorization.store');
 
+    Route::post('/bookings/{bookingId}/approve', [BookingApprovalController::class, 'store'])
+        ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-approval', MobileBearer::class])
+        ->name('bookings.approval.store');
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');

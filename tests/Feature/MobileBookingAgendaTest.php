@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\MobileAwareCors;
 use App\Http\Middleware\MobileLabRequest;
+use App\Jobs\ProcessBookingStatusChangedJob;
 use App\Models\Booking;
 use App\Models\Client;
 use App\Models\OperationalTaskScope;
@@ -13,6 +14,7 @@ use App\Models\Warehouse;
 use App\Services\Mobile\MobileSessionService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -78,6 +80,68 @@ final class MobileBookingAgendaTest extends TestCase
         $this->getJson('/api/mobile/v1/bookings/'.$hidden->id, $headers)->assertNotFound();
         $scope->update(['enabled' => false]);
         $this->getJson('/api/mobile/v1/bookings/'.$visible->id, $headers)->assertForbidden();
+    }
+
+    public function test_admin_approves_a_scoped_booking_once_with_canonical_notification_and_readback(): void
+    {
+        config(['mobile.variant' => 'grouped', 'mobile.booking_approval' => true]);
+        Bus::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $outside = Warehouse::factory()->for($client)->create(['active' => true]);
+        $owner = $this->actor(Role::CLIENTE, $client);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $operator = $this->actor(Role::ALMACEN);
+        foreach ([$admin, $operator] as $actor) {
+            OperationalTaskScope::query()->create([
+                'user_id' => $actor->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
+            ]);
+        }
+        $booking = Booking::factory()->for($client)->for($warehouse)->create([
+            'requested_by' => $owner->id, 'status' => Booking::STATUS_REQUESTED, 'pallets_expected' => 6,
+        ]);
+        $foreign = Booking::factory()->for($client)->for($outside, 'warehouse')->create([
+            'requested_by' => $owner->id, 'status' => Booking::STATUS_REQUESTED,
+        ]);
+        $id = $booking->id;
+        $path = '/api/mobile/v1/bookings/'.$id;
+        $headers = $this->headers($admin);
+        $ownerHeaders = $this->headers($owner);
+        $this->getJson('/api/mobile/v1/me', $headers)->assertOk()->assertJsonFragment(['key' => 'bookings.approve']);
+        $context = $this->getJson($path.'/approval-context', $headers)->assertOk()
+            ->assertJsonPath('reference', $booking->referenceCode())->assertJsonPath('bookingId', (string) $id)
+            ->assertJsonPath('palletsExpected', 6)->assertJsonMissingPath('internalNotes');
+        $this->getJson($path.'/approval-context', $this->headers($operator))->assertForbidden();
+        $this->getJson($path.'/approval-context', $ownerHeaders)->assertForbidden();
+        $this->getJson('/api/mobile/v1/bookings/'.$foreign->id.'/approval-context', $headers)->assertNotFound();
+
+        $key = (string) Str::uuid();
+        $read = $path.'/approval-operations/'.$key;
+        $body = ['precondition' => $context->json('precondition')];
+        $this->getJson($read, $headers)->assertNotFound();
+        $this->postJson($path.'/approve', ['precondition' => str_repeat('0', 64)],
+            $headers + ['Idempotency-Key' => $key])->assertConflict();
+        $this->postJson($path.'/approve', $body, $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('state', Booking::STATUS_APPROVED)->assertJsonPath('operationKey', $key);
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $headers)->assertNoContent();
+
+        $resumed = $this->headers($admin);
+        $proof = $this->getJson($read, $resumed)->assertOk()->json();
+        $this->postJson($path.'/approve', $body, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->getJson($path.'/approval-context', $resumed)->assertOk()->assertJsonPath('precondition', null);
+        $this->getJson($path, $ownerHeaders)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_APPROVED]);
+        $this->assertSame($admin->id, $booking->refresh()->approved_by);
+        $this->assertNotNull($booking->approved_at);
+        $this->assertNull($booking->google_calendar_event_id);
+        $this->assertSame(Booking::STATUS_REQUESTED, $foreign->refresh()->status);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'booking_approved', 'source' => 'mobile', 'auditable_id' => $id,
+            'user_id' => $admin->id, 'correlation_id' => $key,
+        ]);
+        Bus::assertDispatchedTimes(ProcessBookingStatusChangedJob::class, 1);
+        OperationalTaskScope::query()->where('user_id', $admin->id)->update(['enabled' => false]);
+        $this->getJson($read, $resumed)->assertForbidden();
     }
 
     private function actor(string $role, ?Client $client = null): User

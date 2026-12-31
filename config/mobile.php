@@ -17,6 +17,7 @@ return [
     'packing_reopen' => $grouped && env('WMS_MOBILE_LAB_PACKING_REOPEN', false) === true,
     'task_supervisor_assignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT', false) === true,
     'return_authorization' => $grouped && env('WMS_MOBILE_LAB_RETURN_AUTHORIZATION', false) === true,
+    'booking_approval' => $grouped && env('WMS_MOBILE_LAB_BOOKING_APPROVAL', false) === true,
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),
     'variant' => $grouped ? 'grouped' : 'stable',
     'relocations_enabled' => $grouped || (env('WMS_MOBILE_RELOCATIONS_LAB_ENABLED', false) === true),
