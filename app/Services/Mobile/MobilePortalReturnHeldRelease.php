@@ -62,10 +62,11 @@ final class MobilePortalReturnHeldRelease
         ];
     }
 
-    public function locations(User $actor, int $client, int $warehouse, int $page): array
+    public function locations(User $actor, int $client, int $warehouse, int $page, ?string $search): array
     {
         $this->intake->pair($actor, $client, $warehouse);
         $locations = Location::query()->where('warehouse_id', $warehouse)->where('active', true)
+            ->when($search !== null, fn ($query) => $query->whereLike('code', '%'.addcslashes($search, '\\%_').'%'))
             ->orderBy('code')->orderBy('id')->simplePaginate(25, page: $page);
 
         return [
