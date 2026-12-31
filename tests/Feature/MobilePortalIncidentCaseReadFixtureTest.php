@@ -334,7 +334,65 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Http::assertNothingSent();
     }
 
-    private function fixture(bool $reply = false, bool $adminRead = false): MobilePortalIncidentCaseReadFixture
+    public function test_marks_only_one_personal_general_case_notice_and_preserves_its_first_read_time(): void
+    {
+        $fixture = $this->fixture(noticeRead: true);
+        $manifest = $fixture->seed();
+        $owner = $this->headers($manifest['ownerLogin']);
+        $delegate = $this->headers($manifest['delegateLogin']);
+        $other = $this->headers($manifest['otherOwnerLogin']);
+        $control = $this->headers($manifest['unscopedDelegateLogin']);
+        $root = self::API.'/portal/incident-case-notices';
+        $id = $manifest['noticeId'];
+        $mark = fn (string $noticeId, array $headers) => $this->call('POST', $root.'/'.$noticeId.'/read', [], [], [],
+            $this->transformHeadersToServerVars($headers + ['Content-Type' => 'application/json', 'Accept' => 'application/json']), '{}');
+
+        foreach ([$owner, $delegate] as $headers) {
+            $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonFragment([
+                'key' => 'portal.incident-cases.notices.read', 'clientIds' => [$manifest['clientId']],
+            ]);
+        }
+        $this->getJson(self::API.'/me', $control)->assertOk()->assertJsonMissing(['key' => 'portal.incident-cases.notices.read']);
+        $this->getJson($root.'?unread=1', $owner)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $id)->assertJsonPath('items.0.caseId', $manifest['caseId'])
+            ->assertJsonPath('items.0.subject', $manifest['reference'])->assertJsonPath('items.0.readAt', null);
+        $this->getJson($root.'?unread=1', $delegate)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $manifest['delegateNoticeId']);
+        $this->getJson($root.'?unread=1', $other)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $manifest['otherNoticeId']);
+        $this->getJson($root, $control)->assertForbidden();
+        foreach (['delegateNoticeId', 'otherNoticeId', 'returnNoticeId', 'invalidUrlNoticeId'] as $hidden) {
+            $mark($manifest[$hidden], $owner)->assertNotFound();
+        }
+        $mark($id, $delegate)->assertNotFound();
+        $mark($id, $control)->assertForbidden();
+        $this->assertSame(0, $fixture->audit($manifest['baseline'])['noticesMarkedRead']);
+
+        $marked = $mark($id, $owner)->assertOk()->assertJsonPath('id', $id)->assertJsonPath('caseId', $manifest['caseId'])
+            ->assertJsonPath('subject', $manifest['reference'])->assertJsonMissingPath('url')->json();
+        $this->assertNotNull($marked['readAt']);
+        $row = DB::table('notifications')->where('id', $id);
+        $afterFirst = $row->sole();
+        $this->travel(5)->seconds();
+        try {
+            $mark($id, $owner)->assertOk()->assertExactJson($marked);
+        } finally {
+            $this->travelBack();
+        }
+        $this->assertEquals($afterFirst, $row->sole());
+        $this->getJson($root.'?unread=1', $owner)->assertOk()->assertJsonCount(0, 'items');
+        $reading = $this->getJson($root.'?unread=0', $owner)->assertOk()->assertJsonCount(1, 'items')->json('items.0');
+        $this->assertSame($marked, $reading);
+        $this->getJson(self::CASES.'/'.$manifest['caseId'], $owner)->assertOk()->assertJsonPath('case.id', $manifest['caseId']);
+
+        $this->assertSame([
+            'cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => 1, 'notices' => 0, 'stockEffects' => 0, 'noticesMarkedRead' => 1,
+        ], $fixture->audit($manifest['baseline'], markedNotice: ['id' => $id, 'updatedAt' => $manifest['noticeUpdatedAt']]));
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'retiredScopes' => 1, 'revokedSessions' => 4], $fixture->close());
+        $this->assertEquals($afterFirst, $row->sole());
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
+    private function fixture(bool $reply = false, bool $adminRead = false, bool $noticeRead = false): MobilePortalIncidentCaseReadFixture
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
             || config('database.connections.sqlite.database') !== ':memory:' || filled(config('database.connections.sqlite.url'))
@@ -347,10 +405,17 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Storage::fake('local');
         Mail::fake();
         Http::preventStrayRequests();
-        $cohort = $adminRead && $reply ? 'RL31DEC67A001' : ($adminRead ? 'RL31DEC66A001' : ($reply ? 'RL31DEC64A001' : 'RL31DEC63A001'));
-        $fixture = new MobilePortalIncidentCaseReadFixture($cohort, reply: $reply, adminRead: $adminRead);
+        $cohort = match (true) {
+            $noticeRead => 'RL31DEC68A001',
+            $adminRead && $reply => 'RL31DEC67A001',
+            $adminRead => 'RL31DEC66A001',
+            $reply => 'RL31DEC64A001',
+            default => 'RL31DEC63A001',
+        };
+        $fixture = new MobilePortalIncidentCaseReadFixture($cohort, reply: $reply, adminRead: $adminRead, noticeRead: $noticeRead);
         config([
             'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => ! $adminRead || $reply, 'mobile.admin_portal_cases_read' => $adminRead,
+            'mobile.portal_case_notices_read' => $noticeRead,
             'mobile.portal_incident_cases' => false, 'mobile.portal_case_reply' => $reply && ! $adminRead, 'mobile.admin_portal_case_reply' => $reply && $adminRead,
             'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => true,
             'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',

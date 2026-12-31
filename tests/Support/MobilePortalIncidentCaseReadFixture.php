@@ -14,6 +14,7 @@ use App\Models\Warehouse;
 use App\Notifications\PortalUpdate;
 use App\Services\ClientPortal\PortalCaseOpening;
 use App\Services\Returns\ReturnWorkflow;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -31,9 +32,13 @@ final class MobilePortalIncidentCaseReadFixture
 
     private readonly bool $staffReply;
 
-    public function __construct(private readonly string $cohort, private readonly bool $reply = false, private readonly bool $adminRead = false)
-    {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
+    public function __construct(
+        private readonly string $cohort,
+        private readonly bool $reply = false,
+        private readonly bool $adminRead = false,
+        private readonly bool $noticeRead = false,
+    ) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($noticeRead && ($reply || $adminRead))) {
             throw new RuntimeException('Cohorte sintética de lectura de Atención inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.'-CAR';
@@ -42,7 +47,7 @@ final class MobilePortalIncidentCaseReadFixture
 
     public function queueName(): string
     {
-        $action = ($this->adminRead ? 'admin-' : '').($this->reply ? 'reply' : 'read');
+        $action = $this->noticeRead ? 'notices' : ($this->adminRead ? 'admin-' : '').($this->reply ? 'reply' : 'read');
 
         return 'mobile-portal-cases-'.$action.'-'.strtolower($this->cohort);
     }
@@ -119,6 +124,7 @@ final class MobilePortalIncidentCaseReadFixture
                     $primary->messages()->where('from_staff', true)->sole()->forceFill(['created_at' => $staffMessageAt, 'updated_at' => $staffMessageAt])->save();
                     $primary->forceFill(['updated_at' => $staffMessageAt])->save();
                 }
+                $notices = $this->noticeRead ? $this->prepareNotices($owner, $delegate, $other, $primary, $outside, $hidden) : [];
 
                 $baseline = $this->snapshot($this->clients());
                 $this->audit($baseline);
@@ -140,7 +146,7 @@ final class MobilePortalIncidentCaseReadFixture
                     'adminLogin' => $staff->email, 'unscopedAdminLogin' => $controlAdmin->email,
                     'warehouseLogin' => User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)
                         ->whereHas('role', fn ($query) => $query->where('slug', Role::ALMACEN))->sole()->email,
-                ] : []) + ($this->staffReply ? ['expectedCaseState' => 'in_progress', 'assignedToMe' => '1'] : []);
+                ] : []) + ($this->staffReply ? ['expectedCaseState' => 'in_progress', 'assignedToMe' => '1'] : []) + $notices;
             });
         } catch (Throwable $exception) {
             if ($savedFile) {
@@ -173,11 +179,43 @@ final class MobilePortalIncidentCaseReadFixture
         return $actor;
     }
 
-    public function audit(array $expected, ?string $previousUpdatedAt = null): array
+    private function prepareNotices(User $owner, User $delegate, User $other, PortalCase $primary, PortalCase $outside, PortalCase $hidden): array
+    {
+        foreach ([$owner, $delegate, $other] as $actor) {
+            $actor->forceFill(['portal_notices_enabled' => true])->save();
+        }
+        $ownNotice = $this->notice($owner, $primary);
+        $now = now()->subMinutes(2);
+        $ownNotice->forceFill(['created_at' => $now, 'updated_at' => $now])->save();
+
+        return [
+            'noticeId' => $ownNotice->id,
+            'noticeUpdatedAt' => $ownNotice->getRawOriginal('updated_at'),
+            'delegateNoticeId' => $this->notice($delegate, $primary)->id,
+            'otherNoticeId' => $this->notice($other, $outside)->id,
+            'returnNoticeId' => $this->notice($owner, $hidden)->id,
+            'invalidUrlNoticeId' => $this->notice($owner, $primary, '/control-sintetico/'.$primary->public_id)->id,
+        ];
+    }
+
+    private function notice(User $recipient, PortalCase $case, ?string $url = null): DatabaseNotification
+    {
+        $notification = new PortalUpdate('Respuesta de Administración', $case->subject,
+            $url ?? route('client-portal.cases.show', $case->public_id, false));
+        $notification->id = (string) Str::uuid();
+        $recipient->notify($notification);
+
+        return $recipient->notifications()->findOrFail($notification->id);
+    }
+
+    public function audit(array $expected, ?string $previousUpdatedAt = null, ?array $markedNotice = null): array
     {
         $clients = $this->clients();
         $change = $this->reply && $previousUpdatedAt !== null ? $this->replyChange($clients, $previousUpdatedAt) : null;
-        $actual = $this->snapshot($clients, $change);
+        if ($markedNotice !== null) {
+            $this->assertMarkedNotice($markedNotice, $clients);
+        }
+        $actual = $this->snapshot($clients, $change, $markedNotice);
         $checks = [
             'base.campos' => count($expected) === count($actual),
             'alcance.pilotos' => count($clients) === 2
@@ -189,8 +227,11 @@ final class MobilePortalIncidentCaseReadFixture
         ];
         $empty = hash('sha256', '[]');
         foreach (['stock_pallets', 'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches',
-            'notices', 'deliveries', 'jobs', 'case_receipts', 'reply_receipts', 'admin_reply_receipts'] as $key) {
+            'deliveries', 'jobs', 'case_receipts', 'reply_receipts', 'admin_reply_receipts'] as $key) {
             $checks[$key.'.vacio'] = $actual[$key] === $empty;
+        }
+        if (! $this->noticeRead) {
+            $checks['notices.vacio'] = $actual['notices'] === $empty;
         }
         foreach ($actual as $key => $hash) {
             $checks[$key] = is_string($expected[$key] ?? null) && hash_equals($expected[$key], $hash);
@@ -200,9 +241,23 @@ final class MobilePortalIncidentCaseReadFixture
             throw new MobilePortalIncidentCaseReadAuditException($failed);
         }
 
-        return ['cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => $change === null ? 0 : 1,
+        return ['cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => $change === null && $markedNotice === null ? 0 : 1,
             'notices' => $this->staffReply && $change !== null ? 1 : 0, 'stockEffects' => 0]
-            + ($this->reply ? ['replies' => $change === null ? 0 : 1, 'replyReceipts' => $change === null ? 0 : 1] : []);
+            + ($this->reply ? ['replies' => $change === null ? 0 : 1, 'replyReceipts' => $change === null ? 0 : 1] : [])
+            + ($this->noticeRead ? ['noticesMarkedRead' => $markedNotice === null ? 0 : 1] : []);
+    }
+
+    private function assertMarkedNotice(array $markedNotice, array $clients): void
+    {
+        $owner = User::query()->where('email', $this->email('owner'))->whereIn('client_id', $clients)->sole();
+        $notice = $owner->notifications()->find($markedNotice['id']);
+        $case = PortalCase::query()->where('client_id', $owner->client_id)->where('subject', $this->subject())->sole();
+        $readAt = $notice?->getRawOriginal('read_at');
+        if (! $this->noticeRead || $notice?->type !== PortalUpdate::class || ($notice->data['type'] ?? null) !== 'portal_update'
+            || ($notice->data['url'] ?? null) !== route('client-portal.cases.show', $case->public_id, false)
+            || $readAt === null || $readAt <= $markedNotice['updatedAt'] || $notice->getRawOriginal('updated_at') < $readAt) {
+            throw new MobilePortalIncidentCaseReadAuditException(['aviso.lectura_propia_canonica']);
+        }
     }
 
     private function replyChange(array $clients, string $previousUpdatedAt): array
@@ -247,7 +302,7 @@ final class MobilePortalIncidentCaseReadFixture
             'operationKey' => $receipt->operation_key, 'noticeId' => $notice?->id];
     }
 
-    private function snapshot(array $clients, ?array $change = null): array
+    private function snapshot(array $clients, ?array $change = null, ?array $markedNotice = null): array
     {
         $cases = DB::table('portal_cases')->whereIn('client_id', $clients)->orderBy('id')->get();
         $messages = DB::table('portal_case_messages')->whereIn('portal_case_id', $cases->pluck('id'))->orderBy('id')->get();
@@ -293,6 +348,11 @@ final class MobilePortalIncidentCaseReadFixture
                 $primary->assigned_to = null;
                 $state['notices'] = $state['notices']->where('id', '<>', $change['noticeId'])->values();
             }
+        }
+        if ($markedNotice !== null) {
+            $notice = $state['notices']->firstWhere('id', $markedNotice['id']);
+            $notice->read_at = null;
+            $notice->updated_at = $markedNotice['updatedAt'];
         }
         $attachments = $messages->whereNotNull('attachment_path');
         $path = $attachments->count() === 1 ? $attachments->first()->attachment_path : '';

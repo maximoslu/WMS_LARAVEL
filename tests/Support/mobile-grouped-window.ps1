@@ -111,6 +111,8 @@ param(
 
     [switch]$AdminCaseReply,
 
+    [switch]$PortalCaseNoticeRead,
+
     [switch]$ExperienceRecognition,
 
     [switch]$InboundAlertPreferences,
@@ -135,7 +137,7 @@ $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
 $runPortalCaseReading = $PortalIncidentCaseRead -or $PortalIncidentCaseAttachmentRead
-$runPortalCaseWindow = $PortalIncidentCases -or $runPortalCaseReading -or $PortalCaseReply -or $AdminCaseRead -or $AdminCaseReply
+$runPortalCaseWindow = $PortalIncidentCases -or $runPortalCaseReading -or $PortalCaseReply -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
 $runBookingWindow = $runBookingDecision -or $BookingSubmission -or $BookingPlanning
 $bookingAction = if ($BookingPlanning) { 'planning' } elseif ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
@@ -232,8 +234,10 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply) {
-    $standaloneSwitch = if ($AdminCaseReply) { 'AdminCaseReply' } elseif ($AdminCaseRead) { 'AdminCaseRead' } else { 'PortalIncidentCaseAttachmentRead' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead) {
+    $standaloneSwitch = if ($PortalCaseNoticeRead) { 'PortalCaseNoticeRead' }
+        elseif ($AdminCaseReply) { 'AdminCaseReply' } elseif ($AdminCaseRead) { 'AdminCaseRead' }
+        else { 'PortalIncidentCaseAttachmentRead' }
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object {
         $_ -ne $standaloneSwitch -and $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent
     })
@@ -423,6 +427,7 @@ if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia 
 if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos generales e hilo paginado, delegación, ámbito y preservación de adjunto privado.' }
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
+if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
 if ($PortalIncidentCaseAttachmentRead) { Write-Output 'Atención: descarga privada por titular y delegada, controles de autorización, bytes y cierre de la cohorte.' }
 if ($PortalCaseReply) { Write-Output 'Atención: una respuesta de la delegada, comprobante recuperado y caso Resuelto de control conservado.' }
 if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
@@ -537,6 +542,7 @@ try {
     $script:mobileGroupedPortalIncidentCaseRead = $runPortalCaseReading
     $script:mobileGroupedAdminCaseRead = $AdminCaseRead.IsPresent
     $script:mobileGroupedAdminCaseReply = $AdminCaseReply.IsPresent
+    $script:mobileGroupedPortalCaseNoticeRead = $PortalCaseNoticeRead.IsPresent
     $script:mobileGroupedPortalIncidentCaseAttachmentRead = $PortalIncidentCaseAttachmentRead.IsPresent
     $script:mobileGroupedPortalCaseReply = $PortalCaseReply.IsPresent
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequestRace) { 'request-race' } elseif ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
@@ -568,7 +574,8 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply -or $script:mobileGroupedPortalCaseNoticeRead) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_CASE_NOTICES_READ = if ($script:mobileGroupedPortalCaseNoticeRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_ADMIN_PORTAL_CASES_READ = if ($script:mobileGroupedAdminCaseRead -or $script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_ADMIN_PORTAL_CASE_REPLY = if ($script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_ATTACHMENTS_READ = if ($script:mobileGroupedPortalIncidentCaseAttachmentRead) { 'true' } else { 'false' }
@@ -583,7 +590,8 @@ try {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
-                $caseAction = if ($script:mobileGroupedAdminCaseReply) { 'admin-reply' }
+                $caseAction = if ($script:mobileGroupedPortalCaseNoticeRead) { 'notices' }
+                    elseif ($script:mobileGroupedAdminCaseReply) { 'admin-reply' }
                     elseif ($script:mobileGroupedAdminCaseRead) { 'admin-read' }
                     elseif ($script:mobileGroupedPortalCaseReply) { 'reply' } else { 'read' }
                 $environment.DB_QUEUE = 'mobile-portal-cases-' + $caseAction + '-' + $GroupCohort.ToLowerInvariant()
@@ -978,6 +986,14 @@ try {
                         throw 'Falta la fecha inicial del caso sintético de respuesta.'
                     }
                     $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_UPDATED_AT = $portalIncidentCaseFixture.updatedAtSql
+                }
+                if ($PortalCaseNoticeRead) {
+                    if ($portalIncidentCaseFixture.noticeUpdatedAt -cnotmatch '\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z' -or
+                        $portalIncidentCaseFixture.noticeId -cnotmatch '\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z') {
+                        throw 'Faltan los datos de partida del aviso sintético de Atención.'
+                    }
+                    $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_ID = $portalIncidentCaseFixture.noticeId
+                    $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_UPDATED_AT = $portalIncidentCaseFixture.noticeUpdatedAt
                 }
             }
         }
@@ -1667,7 +1683,9 @@ try {
         }
         if ($runPortalCaseWindow -and !$PortalIncidentCases) {
             $portalCase = $portalIncidentCaseFixture
-            $casePrefix = if ($AdminCaseReply) {
+            $casePrefix = if ($PortalCaseNoticeRead) {
+                'MAXIMO_LAB_PORTAL_CASE_NOTICES_'
+            } elseif ($AdminCaseReply) {
                 'MAXIMO_LAB_ADMIN_CASE_REPLY_'
             } elseif ($AdminCaseRead) {
                 'MAXIMO_LAB_ADMIN_CASE_READ_'
@@ -1717,6 +1735,13 @@ try {
             if ($AdminCaseReply) {
                 $caseVariables.EXPECTED_CASE_STATE = $portalCase.expectedCaseState
                 $caseVariables.ASSIGNED_TO_ME = $portalCase.assignedToMe
+            }
+            if ($PortalCaseNoticeRead) {
+                $caseVariables.NOTICE_ID = $portalCase.noticeId
+                $caseVariables.DELEGATE_NOTICE_ID = $portalCase.delegateNoticeId
+                $caseVariables.OTHER_NOTICE_ID = $portalCase.otherNoticeId
+                $caseVariables.RETURN_NOTICE_ID = $portalCase.returnNoticeId
+                $caseVariables.INVALID_URL_NOTICE_ID = $portalCase.invalidUrlNoticeId
             }
             foreach ($entry in $caseVariables.GetEnumerator()) {
                 $scenarioEnvironment[$casePrefix + $entry.Key] = $entry.Value
@@ -1842,6 +1867,7 @@ try {
             try {
                 $groupConsumerStarted = $true
                 if ($PortalCaseReply -or $AdminCaseReply) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER = 'true' }
+                if ($PortalCaseNoticeRead) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_READ_BROWSER = 'true' }
                 if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
                 if ($BookingSubmission) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER = 'true' }
                 if ($BookingPlanning) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_PLANNING_BROWSER = 'true' }
