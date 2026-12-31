@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\BookingApprovalController;
+use App\Http\Controllers\Mobile\BookingPlanningController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
@@ -58,6 +59,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/portal/returns/{case}/decision-operations/{key}', [PortalReturnDecisionController::class, 'operation'])
             ->whereUuid(['case', 'key'])->name('portal.returns.decision.operation');
 
+        Route::get('/bookings/planning-queue', [BookingPlanningController::class, 'index'])->name('bookings.planning.index');
+        Route::get('/bookings/planning-warehouses', [BookingPlanningController::class, 'warehouses'])->name('bookings.planning.warehouses');
+        Route::get('/bookings/{bookingId}/planning-operations/{key}', [BookingPlanningController::class, 'operation'])
+            ->where('bookingId', '[1-9][0-9]{0,17}')->whereUuid('key')->name('bookings.planning.operation');
         Route::get('/bookings/{bookingId}/approval-context', [BookingApprovalController::class, 'context'])
             ->where('bookingId', '[1-9][0-9]{0,17}')->name('bookings.approval.context');
         Route::get('/bookings/{bookingId}/approval-operations/{key}', [BookingApprovalController::class, 'operation'])
@@ -140,6 +145,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
         ->middleware(['throttle:30,1,mobile-return-inspection-evidence', MobileBearer::class])->name('returns.inspection.evidence.store');
 
+    Route::post('/bookings/{bookingId}/plan', [BookingPlanningController::class, 'store'])
+        ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-planning', MobileBearer::class])
+        ->name('bookings.planning.store');
     Route::post('/bookings/{bookingId}/approve', [BookingApprovalController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-approval', MobileBearer::class])
         ->name('bookings.approval.store');

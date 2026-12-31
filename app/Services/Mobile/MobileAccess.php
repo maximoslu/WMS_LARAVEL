@@ -113,6 +113,9 @@ final class MobileAccess
         if ($this->canApproveBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingApproval::OPERATION, 'scopes' => $bookingScopes] + $scope;
         }
+        if ($this->canPlanBookings($user) && ($planningScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileBookingPlanning::OPERATION, 'scopes' => $planningScopes] + $scope;
+        }
         if ($this->canRejectBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingApproval::REJECTION, 'scopes' => $bookingScopes] + $scope;
         }
@@ -418,6 +421,12 @@ final class MobileAccess
     public function canApproveBookings(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.booking_approval') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user) && $this->canReadBookings($user);
+    }
+
+    public function canPlanBookings(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.booking_planning') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user) && $this->canReadBookings($user);
     }
 

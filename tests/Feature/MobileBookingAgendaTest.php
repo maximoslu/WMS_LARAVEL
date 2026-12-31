@@ -556,6 +556,80 @@ final class MobileBookingAgendaTest extends TestCase
     }
 
 
+    public function test_admin_assigns_an_unplaced_client_booking_and_can_then_approve_it(): void
+    {
+        config(['mobile.variant' => 'grouped', 'mobile.booking_planning' => true, 'mobile.booking_approval' => true]);
+        Bus::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $otherWarehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $otherClient = Client::factory()->create(['active' => true]);
+        $requester = $this->actor(Role::CLIENTE, $client);
+        $otherRequester = $this->actor(Role::CLIENTE, $otherClient);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $worker = $this->actor(Role::ALMACEN);
+        foreach ([$admin, $worker] as $actor) {
+            OperationalTaskScope::query()->create([
+                'user_id' => $actor->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
+            ]);
+        }
+        $booking = Booking::factory()->for($client)->create([
+            'requested_by' => $requester->id, 'warehouse_id' => null, 'status' => Booking::STATUS_REQUESTED,
+            'scheduled_date' => '2027-01-05', 'scheduled_time_from' => null, 'scheduled_time_to' => null,
+            'notes' => 'Nota previa del titular',
+        ]);
+        $outOfScope = Booking::factory()->for($otherClient)->create([
+            'requested_by' => $otherRequester->id, 'warehouse_id' => null, 'status' => Booking::STATUS_REQUESTED,
+        ]);
+        $headers = $this->headers($admin);
+        $base = '/api/mobile/v1/bookings';
+        $path = $base.'/'.$booking->id;
+        $queue = $base.'/planning-queue?clientId='.$client->id;
+        $this->getJson('/api/mobile/v1/me', $headers)->assertOk()->assertJsonFragment(['key' => 'bookings.plan']);
+        $this->getJson($queue, $this->headers($worker))->assertForbidden();
+        $this->getJson($base.'/planning-queue?clientId='.$otherClient->id, $headers)->assertNotFound();
+        $this->getJson($base.'/planning-warehouses?clientId='.$client->id, $headers)->assertOk()
+            ->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', (string) $warehouse->id);
+        $precondition = $this->getJson($queue, $headers)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.bookingId', (string) $booking->id)->assertJsonPath('items.0.warehouseId', null)
+            ->json('items.0.precondition');
+        $this->getJson($path.'/approval-context', $headers)->assertNotFound();
+        $key = (string) Str::uuid();
+        $body = [
+            'warehouseId' => (string) $warehouse->id, 'precondition' => $precondition, 'reason' => 'Franja convenida',
+            'timeFrom' => '08:00', 'timeTo' => '09:00', 'loadingDock' => 'Muelle sintético', 'palletsExpected' => 6,
+        ];
+        $writeHeaders = $headers + ['Idempotency-Key' => $key];
+        $this->postJson($path.'/plan', ['timeTo' => '07:00'] + $body, $writeHeaders)->assertUnprocessable();
+        $this->postJson($path.'/plan', ['warehouseId' => (string) $otherWarehouse->id] + $body, $writeHeaders)->assertNotFound();
+        $this->postJson($base.'/'.$outOfScope->id.'/plan', $body, $writeHeaders)->assertNotFound();
+        $this->postJson($path.'/plan', ['precondition' => str_repeat('0', 64)] + $body, $writeHeaders)->assertConflict();
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        $proof = $this->postJson($path.'/plan', $body, $writeHeaders)->assertOk()
+            ->assertJsonPath('warehouseId', (string) $warehouse->id)->assertJsonPath('timeFrom', '08:00')
+            ->assertJsonPath('state', Booking::STATUS_REQUESTED)->assertJsonPath('palletsExpected', 6)->json();
+        $this->assertSame('Nota previa del titular', $booking->refresh()->notes);
+        $this->assertSame('2027-01-05', $booking->scheduled_date->toDateString());
+        $this->assertNull($booking->approved_at);
+        $this->assertNull($booking->google_calendar_event_id);
+        $this->assertNull($outOfScope->refresh()->warehouse_id);
+        Bus::assertNotDispatched(ProcessBookingStatusChangedJob::class);
+
+        $resumed = $this->headers($admin);
+        $this->getJson($path.'/planning-operations/'.$key, $resumed)->assertOk()->assertExactJson($proof);
+        $this->postJson($path.'/plan', $body, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($path.'/plan', ['reason' => 'Otro motivo'] + $body, $resumed + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $next = $this->getJson($path.'/approval-context', $resumed)->assertOk()->assertJsonPath('loadingDock', 'Muelle sintético')
+            ->json('precondition');
+        $this->postJson($path.'/approve', ['precondition' => $next], $resumed + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('state', Booking::STATUS_APPROVED);
+        $this->getJson($path.'/planning-operations/'.$key, $resumed)->assertOk()->assertExactJson($proof);
+        Bus::assertDispatchedTimes(ProcessBookingStatusChangedJob::class, 1);
+    }
+
+
     private function actor(string $role, ?Client $client = null): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create(['client_id' => $client?->id]);
