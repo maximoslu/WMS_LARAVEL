@@ -34,12 +34,14 @@ final class MobileGuidedReceiptFixture
 
     private readonly string $prefix;
 
-    public function __construct(string $cohort, private readonly bool $pallets = false)
+    public function __construct(string $cohort, private readonly bool $pallets = false, string $unitSuffix = 'GUIDED-REC')
     {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1
+            || ! in_array($unitSuffix, ['GUIDED-REC', 'TASK-ASSIGN', 'TASK-ASSIGN-B'], true)
+            || ($pallets && $unitSuffix !== 'GUIDED-REC')) {
             throw new RuntimeException('Cohorte sintética de recepción inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.($this->pallets ? '-PALLET-REC' : '-GUIDED-REC');
+        $this->prefix = 'MOB-'.$cohort.'-'.($this->pallets ? 'PALLET-REC' : $unitSuffix);
     }
 
     public function seed(): array
@@ -100,10 +102,16 @@ final class MobileGuidedReceiptFixture
         }, 3);
     }
 
+    public function receipt(): GoodsReceipt
+    {
+        return GoodsReceipt::query()->where('receipt_number', $this->prefix)
+            ->whereHas('client', fn ($query) => $query->where('code', $this->prefix))->sole();
+    }
+
     public function audit(bool $consumerStarted): array
     {
-        $client = Client::query()->where('code', $this->prefix)->sole();
-        $receipt = GoodsReceipt::query()->where('client_id', $client->id)->where('receipt_number', $this->prefix)->sole();
+        $receipt = $this->receipt();
+        $client = $receipt->client;
         $line = $receipt->lines()->sole();
         $notice = $receipt->inboundNotice()->sole();
         $task = OperationalTask::query()->where('client_id', $client->id)->where('source_type', 'receipt')->where('source_id', $receipt->id)->sole();
