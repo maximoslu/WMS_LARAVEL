@@ -14,4 +14,12 @@ El POST admite hasta 50 líneas y una clave de idempotencia. Crear borrador y gu
 
 ## Cancelación de un pedido existente .62
 
-Servidor_MONGE · Portal de clientes · Rama `codex/mobile-fase3/portal-order-cancellation`, base .60 `771a907c`. DEC-001 y DEC-002. Fijar primero el contrato .72 para el titular de un pedido pendiente en su cliente, sin expedición, preparación ni reservas activas. Aplicar la cancelación canónica, acreditar el acuse por autor y comprobar los cambios concurrentes mediante una segunda lectura bajo bloqueo.
+Servidor_MONGE · Portal de clientes · Rama `codex/mobile-fase3/portal-order-cancellation`, base .60 `771a907c`. DEC-001 y DEC-002. Contrato .72 de 220 operaciones, pin `87529a9f`.
+
+El opt-in `WMS_MOBILE_LAB_PORTAL_ORDER_CANCELLATION` anuncia `portal.orders.cancel` al titular del cliente vigente. Web acredita el rol Cliente de la misma empresa y deniega la ruta de cancelación a las cuentas delegadas. El corte móvil admite pedidos pendientes sin reservas activas, expediciones ni preparación operativa. El contexto sella el pedido y las líneas. El POST vuelve a examinarlos bajo bloqueo antes de aplicar la cancelación canónica.
+
+El pedido conserva sus líneas e inventario. Su comprobante registra la misma auditoría de cancelación de WMS, se guarda de forma atómica y se recupera exclusivamente por el titular ejecutor con su cliente vigente. La migración aditiva `2026_12_31_045000_create_mobile_portal_order_cancellation_receipts.php` exige el recinto MySQL identificado o SQLite en memoria para pruebas.
+
+La transición de estado Web sin expedición coteja el estado que leyó al obtener el bloqueo del pedido. Si otra operación ya modificó el estado o abrió una expedición, solicita volver al detalle antes de cambiarlo. Una prueba intercala la cancelación tras la lectura original y verifica que la transición anterior no la sobrescribe.
+
+SQLite aprobó 98 pruebas y 1042 aserciones de cancelación, gestión Web, reservas, picking y perímetro. También pasaron Pint y la generación Swagger, Hey API y Ajv del contrato. La cohorte coordinada verificará el recorrido HTTPS/MySQL.
