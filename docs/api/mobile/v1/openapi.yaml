@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.35
+  version: 1.8.0-lab.36
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1346,6 +1346,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePackingPage' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/handoff-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    get:
+      operationId: readMobilePackingHandoffContext
+      description: Cotejo de bultos activos de un trabajo embalado preparado por picking guiado de unidades. Requiere packing.handoff y pareja vigente.
+      responses:
+        '200':
+          description: Estado de entrega a preparación de expedición.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingHandoffContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/handoff:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    post:
+      operationId: handoffMobilePacking
+      description: Entrega el trabajo embalado y deriva desde picking una sola salida en preparación. El servidor aplica las reglas vigentes de destinatario, cantidades y reservas. Admite hasta 1024 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePackingConfirmationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingHandoffReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/handoff-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePackingHandoffReceipt
+      description: Comprobante histórico del operario creador con pareja vigente. Conserva la salida en preparación que generó la entrega.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePackingHandoffReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/packing/{job}/confirmation-context:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2497,6 +2549,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalReturnRequestReceipt' }
+    MobilePackingHandoffReceipt:
+      description: Comprobante de entrega de bultos a preparación de expedición.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePackingHandoffReceipt' }
     MobilePackingConfirmationReceipt:
       description: Comprobante de la confirmación de Packing registrada y auditada.
       headers:
@@ -2826,6 +2886,33 @@ components:
           oneOf:
             - { type: string, pattern: '^[0-9a-f]{64}$' }
             - { type: 'null' }
+    MobilePackingHandoffContext:
+      type: object
+      required: [jobId, clientId, warehouseId, orderReference, parcels, units, precondition]
+      additionalProperties: false
+      properties:
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        parcels: { type: integer, minimum: 0 }
+        units: { type: integer, minimum: 0 }
+        precondition:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{64}$'
+    MobilePackingHandoffReceipt:
+      type: object
+      required: [operationKey, jobId, dispatchId, state, parcels, units, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        dispatchId: { $ref: '#/components/schemas/Identifier' }
+        state: { type: string, const: handed }
+        parcels: { type: integer, minimum: 1 }
+        units: { type: integer, minimum: 1 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePackingConfirmationInput:
       type: object
       required: [precondition]
@@ -4316,7 +4403,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create, packing.parcel.mixed y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create, packing.parcel.mixed, packing.confirm y packing.handoff, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
