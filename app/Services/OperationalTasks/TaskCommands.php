@@ -542,7 +542,8 @@ final class TaskCommands
         ]);
         $this->audit->record('operational_task_'.$action, 'operational_tasks', 'Comando de tarea operativa.',
             auditable: $task, subject: $step, user: $actor, clientId: $task->client_id, oldValues: $before,
-            newValues: $result, metadata: ['task_event_id' => $event->id], correlationId: $key, source: $source);
+            newValues: $result, metadata: ['task_event_id' => $event->id, ...($source === 'mobile' ? ['warehouse_id' => $task->warehouse_id] : [])],
+            correlationId: $key, source: $source);
 
         return $result;
     }

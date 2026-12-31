@@ -8,6 +8,10 @@ DEC-001. Árbol cedido a esta tarea, con cambios de partida conservados. La vent
 
 DEC-002. Fijar primero el contrato, validar la versión y los ámbitos, y verificar en SQLite un solo evento de asignación, sin arrendamiento de tarea ni cambios de entrada o inventario.
 
+OpenAPI .41 en `936de789`, SHA-256 `224aa3e66821de15d2871c188ce0460a6eee991a5be28c11994ecd03dc9696f9`, con 134 operaciones. `tasks.supervisor.assign` muestra las parejas vigentes con ámbito explícito. La lista de hasta 25 candidatos por página contiene id y nombre. El servidor revalida el operario y su pareja al ejecutar el comando. La variante Mobile limita `assign` a la primera asignación de una tarea de recepción pendiente. La Web conserva el ciclo de liberar y volver a asignar.
+
+SQLite 23 pruebas y 493 aserciones de tareas y recepción. Coteja dos supervisores ante la misma versión, lista paginada, cambios de ámbito y operador, denegación de una entrada cancelada, un único evento de asignación, comprobante del autor en otra sesión, y reversión al fallar la auditoría. La reasignación Web posterior conserva el comprobante original. La tarea queda pendiente sin arrendamiento de dispositivo y las entradas y el inventario permanecen iguales. Pint conforme. Queda la ventana HTTPS/MySQL coordinada.
+
 ## Liberación supervisora de una cuarentena ordinaria
 
 31/12/2026, 02:32 Madrid · MOB-05 · Rama `codex/mobile-fase3/quarantine-release` sobre `8d2e4999` en Servidor_MONGE. Alcance en el contrato .40, el perímetro de Administración, el cotejo de una partida ordinaria y su comprobante recuperable. La operación existente `ReceiptQuarantine::release` cambia el estado de la partida bajo los bloqueos canónicos y registra un movimiento `UNBLOCK`.

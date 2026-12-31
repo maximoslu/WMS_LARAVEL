@@ -151,9 +151,8 @@ final class MobileAccess
                 }
             }
         }
-        if (config('mobile.task_supervisor_assignment') === true && $user->canAccessRole(Role::ADMINISTRACION)
-            && $this->hasOperationalScope($user)) {
-            $capabilities[] = ['key' => 'tasks.supervisor.assign'] + $scope;
+        if ($this->canAssignReceiptTasks($user) && ($assignmentScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileReceiptTaskAssignment::PERMISSION, 'scopes' => $assignmentScopes] + $scope;
         }
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
@@ -344,6 +343,18 @@ final class MobileAccess
     {
         return $this->receiptQuarantines->enabled() && config('mobile.receipt_quarantine_release') === true
             && $user->hasRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function canAssignReceiptTasks(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_assignment') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function allowsReceiptTaskAssignmentScope(User $user, int $clientId, int $warehouseId, bool $lock = false): bool
+    {
+        return $this->documentScopes($user)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
+            ->when($lock, fn (Builder $scope) => $scope->lockForUpdate())->first(['id']) !== null;
     }
 
     public function inboundAlertPreferencesEnabled(): bool
