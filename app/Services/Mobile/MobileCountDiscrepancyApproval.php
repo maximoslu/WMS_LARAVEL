@@ -25,7 +25,7 @@ final class MobileCountDiscrepancyApproval
 {
     private const TABLE = 'mobile_operation_receipts';
 
-    private const OPERATION = 'inventory-count-discrepancy.approve';
+    public const OPERATION = 'inventory-count-discrepancy.approve';
 
     public function __construct(
         private readonly BlindStockCount $counts,

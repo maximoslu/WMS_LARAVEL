@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BlindInventoryFixture as Fixture;
+use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\TestCase;
 
 final class MobileCountDiscrepancyApprovalTest extends TestCase
@@ -179,6 +180,37 @@ final class MobileCountDiscrepancyApprovalTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 1);
         $this->assertDatabaseCount('mobile_operation_receipts', 0);
         $this->assertSame('web', AuditLog::query()->where('event', 'stock_count_adjusted')->sole()->source);
+    }
+
+    public function test_standalone_fixture_audits_the_single_approval_and_removes_access(): void
+    {
+        $actors = Fixture::make();
+        foreach (['administracion' => 'admin', 'almacen' => 'counter', 'almacen2' => 'recounter'] as $login => $actor) {
+            $actors[$actor]->update(['email' => $login.'@mobile-lab.test']);
+        }
+        $fixture = new MobileCountDiscrepancyLabFixture('RL4700000066', approval: true);
+        $manifest = $fixture->seed();
+        $digest = $manifest['sha256'];
+        $this->assertSame(0, $fixture->audit($digest)['countDiscrepancyApprovals']);
+        $path = self::API.'/'.$manifest['countId'].'/lines/'.$manifest['lineId'];
+        $pair = $this->query(['client_id' => $manifest['clientId'], 'warehouse_id' => $manifest['warehouseId']]);
+        $auth = $this->headers($actors['admin']);
+        $context = $this->getJson($path.'/approval-context'.$pair, $auth)->assertOk()
+            ->assertJsonPath('sku', $manifest['sku'])->assertJsonPath('expectedUnits', $manifest['expectedUnits'])
+            ->assertJsonPath('countedUnits', $manifest['countedUnits'])->assertJsonPath('deltaUnits', $manifest['deltaUnits'])->json();
+        $key = (string) Str::uuid();
+        $receiptPath = self::API.'/approval-operations/'.$key.$pair;
+        $receipt = $this->postJson($path.'/approve'.$pair, [
+            'version' => 1, 'precondition' => $context['precondition'], 'reason' => 'Aprobación sintética de una discrepancia',
+        ], $auth + ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('state', 'adjusted')->json();
+        $this->getJson($receiptPath, $this->headers($actors['admin']))->assertOk()->assertExactJson($receipt);
+        $this->assertSame([
+            'countDiscrepancyApprovals' => 1, 'countDiscrepancyDelta' => -6,
+            'countDiscrepancyReceipts' => 1, 'otherStockWrites' => 0,
+        ], $fixture->audit($digest, submitted: true));
+        $this->assertSame(['countDiscrepancyScopesRetired' => 3, 'countDiscrepancyClientsArchived' => 1], $fixture->close());
+        $this->getJson($receiptPath, $auth)->assertNotFound();
+        $this->assertDatabaseCount('inventory_movements', 2);
     }
 
     private function scenario(array $variation = []): array

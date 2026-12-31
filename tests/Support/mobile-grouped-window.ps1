@@ -58,6 +58,8 @@ param(
 
     [switch]$CountDiscrepancies,
 
+    [switch]$CountDiscrepancyApproval,
+
     [switch]$DraftSubmit,
 
     [switch]$DraftSubmitConsumer,
@@ -102,7 +104,14 @@ if ($LocationCapacity -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $Sh
 if ($LocationCapacity -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'Capacidad requiere una cohorte sintética nueva y su guion de consumidor.'
 }
-$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity
+if ($CountDiscrepancyApproval -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail -or
+    $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns -or $LocationCapacity)) {
+    throw 'La aprobación de discrepancia requiere una ventana autónoma.'
+}
+if ($CountDiscrepancyApproval -and (!$GroupCohort -or !$ConsumerScript)) {
+    throw 'La aprobación de discrepancia requiere una cohorte sintética nueva y su guion de consumidor.'
+}
+$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -192,6 +201,7 @@ if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un fal
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
+if ($CountDiscrepancyApproval) { Write-Output 'Aprobación de discrepancia: 24 a 18 unidades, comprobante, ajuste único y retirada.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
@@ -271,6 +281,7 @@ try {
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
+    $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -325,6 +336,7 @@ try {
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCIES_READ = if ($script:mobileGroupedCountDiscrepancies) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCY_APPROVAL = if ($script:mobileGroupedCountApproval) { 'true' } else { 'false' }
             if ($script:mobileGroupedGuidedReceipt) {
                 $environment.WMS_PDA_GUIDED_RECEIPTS = 'true'
                 $environment.WMS_MOBILE_GROUP_GUIDED_RECEIPT = 'true'
@@ -357,6 +369,7 @@ try {
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
     $locationCapacitySeeded = $false
+    $countApprovalSeeded = $false
     $locationCapacitySmoked = $false
     $groupDraftFixtures = [ordered]@{}
     $groupDraftOperations = [ordered]@{
@@ -509,6 +522,16 @@ try {
             $capacityFixture = $capacityResult.Stdout | ConvertFrom-Json
             if ($capacityFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de capacidad.' }
             $capacityEnvironment.WMS_MOBILE_GROUP_LOCATION_CAPACITY_SNAPSHOT = $capacityFixture.sha256
+        }
+        if ($CountDiscrepancyApproval) {
+            $countApprovalFixtureScript = Join-Path $repo 'tests/Support/mobile-count-approval-fixture.php'
+            $countApprovalEnvironment = $groupFixtureEnvironment.Clone()
+            $countApprovalResult = Invoke-CapturedLabProcess $php @($countApprovalFixtureScript, 'seed') $countApprovalEnvironment
+            $countApprovalSeeded = $countApprovalResult.ExitCode -eq 0
+            Write-LabTestResult $countApprovalResult
+            $countApprovalFixture = $countApprovalResult.Stdout | ConvertFrom-Json
+            if ($countApprovalFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de aprobación de discrepancia.' }
+            $countApprovalEnvironment.WMS_MOBILE_GROUP_COUNT_APPROVAL_SHA256 = $countApprovalFixture.sha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -848,6 +871,17 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @($capacitySmokeScript) $scenarioEnvironment)
             $locationCapacitySmoked = $true
         }
+        if ($CountDiscrepancyApproval) {
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_CLIENT_ID = $countApprovalFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_WAREHOUSE_ID = $countApprovalFixture.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_COUNT_ID = $countApprovalFixture.countId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_LINE_ID = $countApprovalFixture.lineId
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_SKU = $countApprovalFixture.sku
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_EXPECTED_UNITS = [string]$countApprovalFixture.expectedUnits
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_COUNTED_UNITS = [string]$countApprovalFixture.countedUnits
+            $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_DELTA_UNITS = [string]$countApprovalFixture.deltaUnits
+        }
         if ($ConsumerScript) {
             if ($InboundAlertPreferences) { $scenarioEnvironment.MAXIMO_LAB_INBOUND_ALERT_PREFERENCES_E2E = '1' }
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
@@ -887,6 +921,24 @@ try {
         }
     } finally {
         $readFixtureFailure = $null
+        if ($countApprovalSeeded) {
+            try {
+                try {
+                    $countApprovalEnvironment.WMS_MOBILE_GROUP_COUNT_APPROVAL_APPLIED = if ($groupConsumerStarted) { 'true' } else { 'false' }
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($countApprovalFixtureScript, 'audit') $countApprovalEnvironment)
+                } finally {
+                    $countApprovalClosed = Invoke-CapturedLabProcess $php @($countApprovalFixtureScript, 'close') $countApprovalEnvironment
+                    Write-LabTestResult $countApprovalClosed
+                    $countApprovalRetirement = $countApprovalClosed.Stdout | ConvertFrom-Json
+                    if ($countApprovalRetirement.countDiscrepancyScopesRetired -ne 3 -or $countApprovalRetirement.countDiscrepancyClientsArchived -ne 1) {
+                        throw 'No se acreditó la retirada de los tres ámbitos y el cliente de aprobación.'
+                    }
+                }
+            } catch {
+                $readFixtureFailure = $_
+                Write-Warning ('Falló la auditoría o el cierre de aprobación de discrepancia. ' + $_.Exception.Message)
+            }
+        }
         if ($locationCapacitySeeded) {
             try {
                 try {
