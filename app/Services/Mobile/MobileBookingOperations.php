@@ -94,11 +94,13 @@ final class MobileBookingOperations
             && hash_equals($context['precondition'], $precondition), 409);
         [$previous, $state] = self::TRANSITIONS[$action];
         abort_unless($this->status->apply($actor, $booking, ['status' => $state]), 409);
+        $booking->refresh();
         $event = $this->audit->record(
             self::AUDIT_EVENT, 'bookings', 'Estado operativo de cita registrado desde Mobile.',
             auditable: $booking, user: $actor, clientId: $booking->client_id,
             oldValues: ['status' => $previous], newValues: ['status' => $state],
-            metadata: ['warehouse_id' => $booking->warehouse_id, 'action' => $action], correlationId: $key, source: 'mobile',
+            metadata: ['warehouse_id' => $booking->warehouse_id, 'action' => $action,
+                'booking_updated_at' => $booking->updated_at->format('Y-m-d H:i:s.u')], correlationId: $key, source: 'mobile',
         );
         $receipts->update(['completed_at' => $event->occurred_at]);
 
