@@ -200,11 +200,15 @@ final class MobileAccess
                 $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT_EVIDENCE, 'scopes' => $inspectionScopes] + $scope;
             }
         }
-        if ($this->canReintegratePortalReturns($user) && ($reintegrateScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobilePortalReturnReintegration::OPERATION, 'scopes' => $reintegrateScopes] + $scope;
+        if ($this->canReadReturnEvidence($user) && ($evidenceScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileReturnEvidence::CAPABILITY, 'scopes' => $evidenceScopes] + $scope;
         }
-        if ($this->canRejectPortalReturns($user) && ($rejectScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
-            $capabilities[] = ['key' => MobilePortalReturnReintegration::REJECTION, 'scopes' => $rejectScopes] + $scope;
+        $returnDispositions = array_filter(MobileReturnDisposition::cases(), fn (MobileReturnDisposition $mode): bool => $mode->enabled());
+        if ($returnDispositions !== [] && $this->canManagePortalReturnDispositions($user)
+            && ($dispositionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            foreach ($returnDispositions as $mode) {
+                $capabilities[] = ['key' => $mode->capability(), 'scopes' => $dispositionScopes] + $scope;
+            }
         }
         if ($this->canClosePortalReturns($user) && ($closureScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnClosure::OPERATION, 'scopes' => $closureScopes] + $scope;
@@ -491,16 +495,15 @@ final class MobileAccess
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
     }
 
-    public function canReintegratePortalReturns(User $user): bool
+    public function canReadReturnEvidence(User $user): bool
     {
-        return config('mobile.variant') === 'grouped' && config('mobile.return_reintegration') === true
-            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+        return config('mobile.variant') === 'grouped' && config('mobile.return_evidence_read') === true
+            && $this->hasOperationalScope($user);
     }
 
-    public function canRejectPortalReturns(User $user): bool
+    public function canManagePortalReturnDispositions(User $user): bool
     {
-        return config('mobile.variant') === 'grouped' && config('mobile.return_rejection') === true
-            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+        return $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
     public function canClosePortalReturns(User $user): bool
