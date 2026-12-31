@@ -7,6 +7,7 @@ use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
+use App\Http\Controllers\Mobile\ExecutiveClientDirectoryController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\InboundAlertPreferenceController;
 use App\Http\Controllers\Mobile\InventoryMovementHistoryController;
@@ -65,6 +66,7 @@ Route::get('/notifications/{notification}', [InboundAlertInboxController::class,
 Route::post('/notifications/{notification}/read', [InboundAlertInboxController::class, 'markRead'])
     ->where('notification', '[A-Za-z0-9_-]{1,768}')->name('notifications.read');
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
+Route::get('/executive/clients', ExecutiveClientDirectoryController::class)->name('executive.clients.index');
 Route::get('/executive/location-capacity', LocationCapacityController::class)->name('executive.location-capacity');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
 Route::get('/inventory/count-discrepancies', [CountDiscrepanciesController::class, 'index'])->name('inventory.count-discrepancies.index');

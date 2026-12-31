@@ -70,6 +70,9 @@ final class MobileAccess
         if (! $this->globalExecutive($user) && $this->canReadExecutive($user)) {
             $keys[] = 'executive.read';
         }
+        if ($this->canReadClientDirectory($user)) {
+            $keys[] = 'executive.clients.read';
+        }
         if ($this->canReadBookings($user)) {
             $keys[] = 'bookings.read';
         }
@@ -405,6 +408,22 @@ final class MobileAccess
     {
         return $this->globalExecutive($user)
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
+    }
+
+    public function canReadClientDirectory(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.executive_client_directory') === true
+            && $this->canReadExecutive($user);
+    }
+
+    /** @return Builder<Client> */
+    public function clientDirectory(User $user): Builder
+    {
+        abort_unless($this->canReadClientDirectory($user), 403);
+
+        return Client::query()->where('clients.active', true)
+            ->when(! $this->globalExecutive($user), fn (Builder $clients) => $clients
+                ->whereIn('clients.id', $this->documentScopes($user)->select('operational_task_scopes.client_id')));
     }
 
     public function canReadPortalCaseAttachments(User $user): bool

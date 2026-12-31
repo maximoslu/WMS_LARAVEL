@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.76
+  version: 1.8.0-lab.77
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2663,6 +2663,31 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /executive/clients:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readMobileExecutiveClientDirectory
+      x-mobile-capability: executive.clients.read
+      description: Lista clientes activos para Dirección global o Administración en sus ámbitos operativos vigentes. Permite buscar nombre, código, población y país. Omite direcciones, información de contacto y configuración interna.
+      parameters:
+        - { name: query, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 80 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Registros ordenados por nombre e identificador.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileExecutiveClientPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /executive/location-capacity:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -8453,6 +8478,27 @@ components:
       oneOf:
         - { $ref: '#/components/schemas/UtcTimestamp' }
         - { type: 'null' }
+    MobileExecutiveClient:
+      type: object
+      additionalProperties: false
+      required: [clientId, name, code, city, country]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        name: { type: string, minLength: 1 }
+        code: { type: [string, 'null'] }
+        city: { type: [string, 'null'] }
+        country: { type: [string, 'null'] }
+    MobileExecutiveClientPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileExecutiveClient' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobilePhysicalStockId:
       type: string
       pattern: '^[1-9][0-9]{0,18}$'
