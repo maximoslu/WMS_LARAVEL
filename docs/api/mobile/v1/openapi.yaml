@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.80
+  version: 1.8.0-lab.82
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2821,6 +2821,34 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /executive/shift-board/proposals:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readMobileExecutiveShiftBoardProposals
+      x-mobile-capability: executive.shift-board.proposals.read
+      description: Propuestas vigentes del Panel de turno WMS para Dirección o Administración con la pareja seleccionada expresamente autorizada. Mantiene el orden operativo WMS. La referencia y la fecha proceden de la vista WMS. Los datos de existencias y las acciones permanecen fuera de la lectura Mobile.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileShiftBoardProposalScopeId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileShiftBoardProposalScopeId' } }
+        - { name: type, in: query, required: false, schema: { $ref: '#/components/schemas/MobileShiftBoardProposalType' } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 30 } }
+      responses:
+        '200':
+          description: Página de propuestas candidatas del ámbito solicitado.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileShiftBoardProposalPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /executive/location-capacity:
     parameters:
@@ -8756,6 +8784,33 @@ components:
     MobilePhysicalStockId:
       type: string
       pattern: '^[1-9][0-9]{0,18}$'
+    MobileShiftBoardProposalScopeId:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    MobileShiftBoardProposalType:
+      type: string
+      enum: [recepcion, preparacion, carga, expedicion, recuento, ubicacion, reposicion]
+    MobileShiftBoardProposal:
+      type: object
+      additionalProperties: false
+      required: [type, reference, referenceDate]
+      properties:
+        type: { $ref: '#/components/schemas/MobileShiftBoardProposalType' }
+        reference: { type: [string, 'null'], minLength: 1 }
+        referenceDate: { type: [string, 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+    MobileShiftBoardProposalPage:
+      type: object
+      additionalProperties: false
+      required: [clientId, warehouseId, items, page, nextPage]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobileShiftBoardProposalScopeId' }
+        warehouseId: { $ref: '#/components/schemas/MobileShiftBoardProposalScopeId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileShiftBoardProposal' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobileRelocationPrecondition:
       type: string
       pattern: '^[a-f0-9]{64}$'
