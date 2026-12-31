@@ -111,6 +111,43 @@ final class MobileLabBoundaryTest extends TestCase
             ->assertStatus(415)->assertJsonPath('code', 'content_type_unsupported');
     }
 
+    public function test_only_return_evidence_admits_multipart_inside_the_mobile_perimeter(): void
+    {
+        $this->enableMobileLab();
+        $base = 'https://localhost:18191/api/mobile/v1';
+        $line = $base.'/returns/11111111-2222-4333-8444-555555555555/lines/1';
+        $server = [
+            'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1',
+            'CONTENT_TYPE' => 'multipart/form-data; boundary=mobile-lab-fixture',
+            'HTTP_X_MOBILE_REVISION' => '1',
+        ];
+
+        $this->call('POST', $line.'/inspect-with-evidence', [], [], [], $server)
+            ->assertUnauthorized()->assertJsonPath('code', 'session_revoked');
+        $this->call('POST', $line.'/inspect', [], [], [], $server)
+            ->assertStatus(415)->assertJsonPath('code', 'content_type_unsupported');
+        $this->call('POST', $line.'/inspect-with-evidence', [], [], [], array_replace($server, [
+            'CONTENT_TYPE' => 'application/json',
+        ]), '{}')->assertStatus(415)->assertJsonPath('code', 'content_type_unsupported');
+        $this->call('POST', $line.'/inspect-with-evidence', [], [], [], $server + [
+            'CONTENT_LENGTH' => (string) (2 * 1024 * 1024 + 1),
+        ])->assertStatus(413)->assertJsonPath('code', 'request_too_large');
+        $this->call('POST', $line.'/inspect-with-evidence', [], [], [], array_replace($server, [
+            'HTTP_X_MOBILE_REVISION' => '0',
+        ]))->assertStatus(426)->assertJsonPath('code', 'client_revision_unsupported');
+    }
+
+    public function test_multipart_evidence_without_the_current_sql_marker_remains_hidden(): void
+    {
+        $this->enableMobileLab(hasMarker: false);
+        $this->call('POST', 'https://localhost:18191/api/mobile/v1/returns/11111111-2222-4333-8444-555555555555/lines/1/inspect-with-evidence', [], [], [], [
+            'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1',
+            'CONTENT_TYPE' => 'multipart/form-data; boundary=mobile-lab-fixture',
+            'HTTP_X_MOBILE_REVISION' => '1',
+        ])->assertNotFound()->assertJsonPath('code', 'not_found');
+    }
+
+
     public function test_only_fixed_native_origins_get_cors_headers(): void
     {
         $this->enableMobileLab();

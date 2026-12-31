@@ -13,9 +13,12 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Mobile\MobileSessionService;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
@@ -300,6 +303,197 @@ final class MobileBookingAgendaTest extends TestCase
         Bus::assertDispatchedTimes(ProcessBookingStatusChangedJob::class, 1);
     }
 
+    public function test_portal_holder_cancels_an_approved_booking_without_a_warehouse_and_recovers_the_proof(): void
+    {
+        config([
+            'mobile.variant' => 'grouped', 'mobile.portal_booking_cancellation' => true,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => 'mobile-booking-cancellation-test',
+        ]);
+        Mail::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $other = Client::factory()->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $requester = $this->actor(Role::CLIENTE, $client);
+        $holder = $this->actor(Role::CLIENTE, $client);
+        $delegate = $this->actor(Role::CLIENTE, $client);
+        $delegate->update(['portal_permissions' => ['reports']]);
+        $admin = $this->actor(Role::ADMINISTRACION);
+        $outsider = $this->actor(Role::CLIENTE, $other);
+        $booking = Booking::factory()->for($client)->create([
+            'requested_by' => $requester->id, 'status' => Booking::STATUS_APPROVED, 'warehouse_id' => null,
+            'approved_by' => $admin->id, 'approved_at' => now(), 'scheduled_date' => '2026-12-30',
+            'scheduled_time_from' => '10:00:00', 'scheduled_time_to' => '10:30:00',
+            'notes' => 'Información de entrega del titular', 'internal_notes' => 'Nota interna',
+            'loading_dock' => 'Muelle reservado', 'pallets_expected' => 6,
+        ]);
+        $path = '/api/mobile/v1/portal/bookings/'.$booking->id;
+        $session = $this->headers($holder);
+        $peer = $this->headers($requester);
+        $delegated = $this->headers($delegate);
+        $foreign = $this->headers($outsider);
+        $capability = collect($this->getJson('/api/mobile/v1/me', $session)->assertOk()->json('capabilities'))
+            ->firstWhere('key', 'portal.bookings.cancel');
+        $this->assertSame(['key' => 'portal.bookings.cancel', 'clientIds' => [(string) $client->id]], $capability);
+        $context = $this->getJson($path.'/cancellation-context', $session)->assertOk()
+            ->assertJsonPath('warehouseId', null)->assertJsonPath('state', Booking::STATUS_APPROVED)
+            ->assertJsonPath('scheduledDate', '2026-12-30')->assertJsonPath('timeFrom', '10:00')->assertJsonPath('timeTo', '10:30')
+            ->assertJsonPath('loadingDock', 'Muelle reservado')->assertJsonPath('palletsExpected', 6)
+            ->assertJsonMissingPath('notes')->assertJsonMissingPath('internalNotes');
+        $this->getJson($path.'/cancellation-context', $delegated)->assertForbidden();
+        $this->getJson($path.'/cancellation-context', $foreign)->assertNotFound();
+        $this->getJson($path.'/cancellation-context', $this->headers($admin))->assertForbidden();
+
+        $fields = ['booking_code', 'scheduled_date', 'scheduled_time_from', 'scheduled_time_to', 'warehouse_id',
+            'loading_dock', 'pallets_expected', 'notes', 'internal_notes', 'approved_by', 'approved_at', 'google_calendar_event_id'];
+        $before = $booking->only($fields);
+        $key = (string) Str::uuid();
+        $input = ['precondition' => $context->json('precondition')];
+        $command = $session + ['Idempotency-Key' => $key];
+        $receiptPath = $path.'/cancellation-operations/'.$key;
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $this->postJson($path.'/cancel', $input, $foreign + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->postJson($path.'/cancel', $input, $delegated + ['Idempotency-Key' => $key])->assertForbidden();
+        $this->postJson($path.'/cancel', $input + ['reason' => 'Entrada extra'], $command)->assertUnprocessable();
+        $this->postJson($path.'/cancel', $input, $session + ['Idempotency-Key' => 'no-valida'])->assertUnprocessable()
+            ->assertJsonPath('code', 'invalid_idempotency_key');
+        $this->assertDatabaseCount('jobs', 0);
+        $proof = $this->postJson($path.'/cancel', $input, $command)->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('state', Booking::STATUS_CANCELLED)->assertJsonPath('warehouseId', null)->json();
+        $this->assertEquals($before, $booking->refresh()->only($fields));
+        $this->assertSame($holder->id, $booking->cancelled_by);
+        $this->assertNotNull($booking->cancelled_at);
+        $this->assertSame($requester->id, $booking->requested_by);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'booking_cancelled', 'source' => 'mobile', 'auditable_id' => $booking->id,
+            'client_id' => $client->id, 'user_id' => $holder->id, 'correlation_id' => $key,
+        ]);
+        $this->assertDatabaseHas('mobile_portal_booking_cancellation_receipts', [
+            'operation_key' => $key, 'client_id' => $client->id, 'actor_id' => $holder->id,
+            'booking_id' => $booking->id, 'warehouse_id' => null,
+        ]);
+
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $session)->assertNoContent();
+        $this->getJson($receiptPath, $session)->assertUnauthorized();
+        $resumed = $this->headers($holder);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $peer)->assertNotFound();
+        $this->getJson($receiptPath, $foreign)->assertNotFound();
+        $this->getJson($receiptPath, $delegated)->assertForbidden();
+        $this->postJson($path.'/cancel', $input, $peer + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->postJson($path.'/cancel', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($path.'/cancel', ['precondition' => str_repeat('0', 64)], $resumed + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($path.'/cancel', $input, $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->getJson($path.'/cancellation-context', $resumed)->assertOk()->assertJsonPath('precondition', null);
+        $this->assertDatabaseCount('mobile_portal_booking_cancellation_receipts', 1);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'booking_cancelled')->where('source', 'mobile')->count());
+
+        $job = DB::table('jobs')->where('queue', 'mobile-booking-cancellation-test')->sole();
+        $payload = json_decode($job->payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(ProcessBookingStatusChangedJob::class, $payload['data']['commandName']);
+        $this->assertSame(0, Artisan::call('queue:work', [
+            'connection' => 'database', '--queue' => 'mobile-booking-cancellation-test', '--once' => true, '--tries' => 1, '--sleep' => 0,
+        ]));
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertDatabaseCount('failed_jobs', 0);
+        $notice = DB::table('notifications')->sole();
+        $this->assertSame($requester->id, (int) $notice->notifiable_id);
+        $notification = json_decode($notice->data, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(Booking::STATUS_CANCELLED, $notification['status']);
+        $this->assertSame(Booking::STATUS_APPROVED, $notification['previous_status']);
+        $this->assertDatabaseHas('notification_deliveries', ['type' => 'booking.status_changed', 'channel' => 'database']);
+        Mail::assertNothingSent();
+
+        $booking->update(['warehouse_id' => $warehouse->id]);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $holder->update(['portal_permissions' => ['reports']]);
+        $this->getJson($receiptPath, $resumed)->assertForbidden();
+        $holder->update(['portal_permissions' => null, 'client_id' => $other->id]);
+        $this->getJson($receiptPath, $resumed)->assertNotFound();
+    }
+
+    public function test_portal_cancellation_rechecks_the_slot_and_honors_the_first_web_or_mobile_commit(): void
+    {
+        config(['mobile.variant' => 'grouped', 'mobile.portal_booking_cancellation' => true]);
+        Bus::fake();
+        $client = Client::factory()->create(['active' => true]);
+        $warehouse = Warehouse::factory()->for($client)->create(['active' => true]);
+        $holder = $this->actor(Role::CLIENTE, $client);
+        $fixtures = Booking::factory()->for($client)->for($warehouse)->count(2)->create([
+            'requested_by' => $holder->id, 'status' => Booking::STATUS_REQUESTED, 'loading_dock' => 'Muelle anterior',
+        ]);
+        [$web, $mobile] = $fixtures;
+        $session = $this->headers($holder);
+        $api = '/api/mobile/v1/portal/bookings/';
+        $webPath = $api.$web->id;
+        $webKey = (string) Str::uuid();
+        $webInput = ['precondition' => $this->getJson($webPath.'/cancellation-context', $session)->assertOk()->json('precondition')];
+        $this->actingAs($holder)->delete(route('bookings.destroy', $web))->assertRedirect(route('bookings.index'));
+        $this->postJson($webPath.'/cancel', $webInput, $session + ['Idempotency-Key' => $webKey])->assertConflict();
+        $this->getJson($webPath.'/cancellation-operations/'.$webKey, $session)->assertNotFound();
+
+        $mobilePath = $api.$mobile->id;
+        $key = (string) Str::uuid();
+        $command = $session + ['Idempotency-Key' => $key];
+        $input = ['precondition' => $this->getJson($mobilePath.'/cancellation-context', $session)->assertOk()->json('precondition')];
+        $mobile->update(['loading_dock' => 'Muelle actualizado']);
+        $this->postJson($mobilePath.'/cancel', $input, $command)->assertConflict();
+        $input['precondition'] = $this->getJson($mobilePath.'/cancellation-context', $session)->assertOk()->json('precondition');
+        $proof = $this->postJson($mobilePath.'/cancel', $input, $command)->assertOk()->assertJsonPath('warehouseId', (string) $warehouse->id)->json();
+        $this->actingAs($holder)->delete(route('bookings.destroy', $mobile))->assertForbidden();
+        $this->getJson($mobilePath.'/cancellation-operations/'.$key, $session)->assertOk()->assertExactJson($proof);
+        $this->assertSame('Muelle actualizado', $mobile->refresh()->loading_dock);
+        $this->assertSame(Booking::STATUS_CANCELLED, $web->refresh()->status);
+        $this->assertSame(Booking::STATUS_CANCELLED, $mobile->status);
+        $this->assertDatabaseCount('mobile_portal_booking_cancellation_receipts', 1);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'booking_cancelled')->where('source', 'mobile')->count());
+        Bus::assertDispatchedTimes(ProcessBookingStatusChangedJob::class, 2);
+
+        $planned = Booking::factory()->for($client)->create(['requested_by' => $holder->id, 'status' => Booking::STATUS_PLANNED]);
+        $this->getJson($api.$planned->id.'/cancellation-context', $session)->assertOk()->assertJsonPath('precondition', null);
+        config(['mobile.portal_booking_cancellation' => false]);
+        $this->getJson($mobilePath.'/cancellation-operations/'.$key, $session)->assertNotFound();
+    }
+
+    public function test_audit_failure_rolls_back_cancellation_job_and_receipt(): void
+    {
+        config([
+            'mobile.variant' => 'grouped', 'mobile.portal_booking_cancellation' => true,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => 'mobile-booking-cancellation-test',
+        ]);
+        $client = Client::factory()->create(['active' => true]);
+        $holder = $this->actor(Role::CLIENTE, $client);
+        $booking = Booking::factory()->for($client)->create([
+            'requested_by' => $holder->id, 'status' => Booking::STATUS_REQUESTED, 'warehouse_id' => null,
+        ]);
+        $session = $this->headers($holder);
+        $path = '/api/mobile/v1/portal/bookings/'.$booking->id;
+        $key = (string) Str::uuid();
+        $headers = $session + ['Idempotency-Key' => $key];
+        $input = ['precondition' => $this->getJson($path.'/cancellation-context', $session)->assertOk()->json('precondition')];
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "audit_logs"') && in_array('booking_cancelled', $query->bindings, true)) {
+                throw new RuntimeException('fixture: falló la auditoría de cancelación');
+            }
+        });
+
+        $this->postJson($path.'/cancel', $input, $headers)->assertInternalServerError();
+        $this->assertSame(Booking::STATUS_REQUESTED, $booking->refresh()->status);
+        $this->assertNull($booking->cancelled_at);
+        $this->assertDatabaseMissing('audit_logs', ['correlation_id' => $key]);
+        $this->assertDatabaseMissing('mobile_portal_booking_cancellation_receipts', ['operation_key' => $key]);
+        $this->assertDatabaseCount('jobs', 0);
+        $this->getJson($path.'/cancellation-operations/'.$key, $session)->assertNotFound();
+        $fail = false;
+
+        $this->postJson($path.'/cancel', $input, $headers)->assertOk()->assertJsonPath('state', Booking::STATUS_CANCELLED);
+        $this->assertDatabaseCount('mobile_portal_booking_cancellation_receipts', 1);
+        $this->assertDatabaseCount('jobs', 1);
+    }
 
     private function actor(string $role, ?Client $client = null): User
     {
