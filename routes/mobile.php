@@ -10,10 +10,10 @@ use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
+use App\Http\Controllers\Mobile\PortalReturnIntakeController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
-use App\Http\Controllers\Mobile\ReturnAuthorizationController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
 use App\Http\Middleware\MobileLabRequest;
@@ -33,9 +33,13 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         require __DIR__.'/mobile-read.php';
         require __DIR__.'/mobile-tasks.php';
 
-        Route::get('/returns/authorization-queue', [ReturnAuthorizationController::class, 'index'])->name('returns.authorization.index');
-        Route::get('/returns/{case}/authorization-operations/{key}', [ReturnAuthorizationController::class, 'operation'])
+        Route::get('/returns/authorization-queue', [PortalReturnIntakeController::class, 'index'])->name('returns.authorization.index');
+        Route::get('/returns/{case}/authorization-operations/{key}', [PortalReturnIntakeController::class, 'operation'])
             ->whereUuid(['case', 'key'])->name('returns.authorization.operation');
+        Route::get('/returns/arrival-queue', [PortalReturnIntakeController::class, 'index'])
+            ->defaults('arrival', true)->name('returns.arrival.index');
+        Route::get('/returns/{case}/arrival-operations/{key}', [PortalReturnIntakeController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->defaults('arrival', true)->name('returns.arrival.operation');
 
         Route::get('/auth/sessions', [SessionController::class, 'index'])->name('session.index');
         Route::delete('/auth/sessions/{mobileSession}', [SessionController::class, 'destroyOther'])
@@ -64,9 +68,12 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');
     });
 
-    Route::post('/returns/{case}/authorize', [ReturnAuthorizationController::class, 'store'])
+    Route::post('/returns/{case}/authorize', [PortalReturnIntakeController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-authorization', MobileBearer::class])
         ->name('returns.authorization.store');
+    Route::post('/returns/{case}/arrive', [PortalReturnIntakeController::class, 'arrive'])
+        ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-arrival', MobileBearer::class])
+        ->name('returns.arrival.store');
 
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
