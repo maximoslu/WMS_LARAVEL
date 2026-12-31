@@ -359,6 +359,15 @@ final class MobileAccess
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
     }
 
+    public function canReadPortalCases(User $user): bool
+    {
+        return config('mobile.portal_cases_read') === true
+            && EnsureClientPortalAccess::allows($user)
+            && EnsureClientPortalSelfService::allowsClient($user->client)
+            && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.index')
+            && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.show');
+    }
+
     public function canOpenPortalIncidentCase(User $user): bool
     {
         return config('mobile.portal_incident_cases') === true

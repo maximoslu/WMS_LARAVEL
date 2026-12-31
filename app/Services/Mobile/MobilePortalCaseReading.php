@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Models\PortalCase;
+use App\Models\PortalCaseMessage;
+use App\Models\User;
+use App\Services\ClientPortal\PortalCaseVisibility;
+use Illuminate\Database\Eloquent\Builder;
+
+final class MobilePortalCaseReading
+{
+    public const CAPABILITY = 'portal.incident-cases.read';
+
+    public function __construct(private readonly PortalCaseVisibility $visibility) {}
+
+    public function page(User $actor, int $page, int $limit): array
+    {
+        $cases = $this->cases($actor)->latest('updated_at')->latest('id')->simplePaginate($limit, page: $page);
+
+        return [
+            'items' => $cases->getCollection()->map($this->summary(...))->all(),
+            'page' => $page,
+            'nextPage' => $cases->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    public function thread(User $actor, string $publicId, int $page, int $limit): array
+    {
+        $case = $this->cases($actor)->where('public_id', $publicId)->firstOrFail();
+        $messages = $case->messages()->select(['id', 'body', 'created_at', 'from_staff'])
+            ->selectRaw("CASE WHEN attachment_path <> '' AND attachment_name <> '' THEN 1 ELSE 0 END AS has_attachment")
+            ->orderBy('id')->simplePaginate($limit, page: $page);
+
+        return [
+            'case' => $this->summary($case),
+            'items' => $messages->getCollection()->map(static fn (PortalCaseMessage $message): array => [
+                'body' => $message->body,
+                'createdAt' => $message->created_at->utc()->toIso8601ZuluString(),
+                'origin' => $message->from_staff ? 'staff' : 'client',
+                'hasAttachment' => (bool) $message->has_attachment,
+            ])->all(),
+            'page' => $page,
+            'nextPage' => $messages->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    /** @return Builder<PortalCase> */
+    private function cases(User $actor): Builder
+    {
+        return $this->visibility->scope($actor)->whereNull('return_public_id')
+            ->select(['id', 'public_id', 'subject', 'category', 'status', 'created_at', 'updated_at']);
+    }
+
+    private function summary(PortalCase $case): array
+    {
+        return [
+            'id' => $case->public_id,
+            'subject' => $case->subject,
+            'category' => $case->category,
+            'state' => $case->status,
+            'createdAt' => $case->created_at->utc()->toIso8601ZuluString(),
+            'updatedAt' => $case->updated_at->utc()->toIso8601ZuluString(),
+        ];
+    }
+}
