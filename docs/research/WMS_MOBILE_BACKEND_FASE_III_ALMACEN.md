@@ -1,5 +1,17 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Cierre de una devolución con todas las líneas resueltas
+
+31/12/2026, 04:33 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-closure`. Base .37 y fixture literal `cb114b45`, integración `b11b75ab` y producto verificado `52464d88`.
+
+DEC-001. Mantener el trabajo en el árbol cedido e incorporar el fixture exacto de la base compartida. La ventana queda coordinada con la cohorte sintética de devoluciones.
+
+DEC-002. Comprobar el alcance, el acuse y las dos secuencias Web y Mobile. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.50, 162 operaciones, `77b647f6`, SHA-256 `8d20f0888d44d5b5d4d00d9f0907f225b72d16d50906583551197ced1c952504`. El opt-in `WMS_MOBILE_LAB_RETURN_CLOSURE` anuncia `returns.close` a Administración en sus parejas vigentes. La cola reúne devoluciones llegadas a inspección, con al menos una línea y ninguna pendiente, esperada o inspeccionada sin resolución. En la precondición se cotejan la referencia, la expedición y las líneas. El acuse del actor de cierre enlaza el evento WMS y permanece recuperable en otra sesión con la misma pareja.
+
+El foco registra un cierre con rechazo y faltante, excluye una línea añadida sin resolver y acredita que una retención conforme a WMS sigue activa. Un fallo del evento revierte el cierre y el acuse. Si un canal completa el cierre, el otro recibe conflicto y conserva el único evento original. Se verifican la denegación de otro actor, la retirada de ámbito y los errores de validación. La prueba compara existencias, retención, entradas, líneas, unidades logísticas y movimientos antes y después de cerrar. Foco SQLite aditivo con 3 pruebas y 104 aserciones. Regresión final de devoluciones e integración de Agenda con 50 pruebas y 1.658 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte sintética y acreditar un único evento y acuse y el inventario íntegro en MySQL y Firefox.
+
 ## Reincorporación de una línea conforme de devolución
 
 31/12/2026, 04:25 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-reintegration`. Base .36 y fixture literal `64d3bd27`, integración `ffe9be98`, producto `6f909c7b` y verificación `b55919e5`.
