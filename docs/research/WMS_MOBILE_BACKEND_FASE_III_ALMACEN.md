@@ -1,5 +1,19 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Reincorporación de una línea conforme de devolución
+
+31/12/2026, 04:25 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-reintegration`. Base .36 y fixture literal `64d3bd27`, integración `ffe9be98`, producto `6f909c7b` y verificación `b55919e5`.
+
+DEC-001. Mantener el trabajo en el árbol cedido e incorporar el fixture exacto de la base compartida. La ventana queda coordinada con la cohorte sintética de devoluciones.
+
+DEC-002. Comprobar la secuencia Web y Mobile, el acuse por la misma identidad y la reversión de la transacción completa. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.49, 159 operaciones, `3392eaac`, SHA-256 `743b1fd45ca227cd2b19ec4faeadf73f054d7ee9b80b99fe65a424dffb61b1ad`. El opt-in `WMS_MOBILE_LAB_RETURN_REINTEGRATION` anuncia `returns.reintegrate` a Administración en sus parejas vigentes. La cola selecciona líneas conformes y anuncia precondición cuando consta la conformidad del titular si WMS la exige. La ubicación se coteja en el comando de devolución canónico, que confirma una entrada y contabiliza un movimiento por la línea. El acuse enlaza la entrada, el movimiento y el destino en su pareja.
+
+La prueba reincorpora 2 de 3 unidades, conserva una entrada, un evento y un movimiento de +2, y recupera el mismo acuse después del cierre. Acredita los conflictos Web/Mobile en ambos órdenes, el destino bloqueado o ajeno y la revocación del ámbito. Si falla el evento, se revierten la entrada, sus líneas, las unidades logísticas, el inventario, la auditoría y el acuse. Regresión aditiva SQLite en memoria con 46 pruebas y 1.493 aserciones. Foco final con 2 pruebas y 92 aserciones. Pint y revisión YAML conformes.
+
+El ensayo de dos procesos Web y Mobile espera un bloqueo real en la fila de devolución. Conserva la guarda del MySQL local aislado en 33685 y se omite en SQLite. Pendiente de ejecución junto con la cohorte MySQL/Firefox. La primera acción siguiente es integrar esa cohorte y acreditar el acuse y el movimiento único de +2 en la ventana coordinada.
+
 ## Inspección conforme de una línea de devolución recibida
 
 31/12/2026, 04:12 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection`. Base .35 con fixture literal `794ca66a`, integración `37b196a1` y verificación ampliada `d62c5186`.
@@ -486,3 +500,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de inspección conforme de devolución
 
 31/12/2026, 04:10 Madrid · MOB-07 · Rama codex/mobile-fase3/return-inspection-fixture desde 37b196a1. DEC-001. Reutiliza dos devoluciones sintéticas con llegada y registro canónico de dos unidades de tres. DEC-002. Comprobar la inspección conforme con lote, cero palés y pico de dos, un evento y comprobante recuperable, control ajeno pendiente y elegibilidad del titular sin entrada ni stock.
+
+### Cohorte de reincorporación de devolución conforme
+
+31/12/2026, 04:20 Madrid · MOB-07 · Rama codex/mobile-fase3/return-reintegration-fixture desde ffe9be98. DEC-001. Reutiliza dos devoluciones sintéticas con recepción 2/3, inspección conforme y conformidad previa del titular. DEC-002. Comprobar un acuse vinculado al evento, una entrada y un movimiento de +2 al destino acreditado, sin cambios de expedición, retenciones ni avisos externos.

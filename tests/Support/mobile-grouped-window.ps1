@@ -70,6 +70,7 @@ param(
     [switch]$ReturnArrival,
     [switch]$ReturnReceiving,
     [switch]$ReturnInspection,
+    [switch]$ReturnReintegration,
     [switch]$PortalReturnDecision,
 
     [switch]$GuidedPalletReceipt,
@@ -110,7 +111,7 @@ $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Subs
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
-$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $PortalReturnDecision
+$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $PortalReturnDecision -or $ReturnReintegration
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
 }
@@ -233,6 +234,12 @@ if ($ReturnReceiving -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript 
 if ($ReturnInspection -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $PortalReturnDecision)) {
     throw 'ReturnInspection exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
+if ($ReturnReintegration) {
+    $otherCircuits = @($PSBoundParameters.Keys | Where-Object { $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent -and $_ -notin @('AgendaBlind', 'ReturnReintegration') })
+    if (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $otherCircuits.Count) {
+        throw 'ReturnReintegration exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con su cola SQL exclusiva.'
+    }
+}
 if ($PortalReturnDecision -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving)) {
     throw 'PortalReturnDecision exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
@@ -294,6 +301,7 @@ if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, u
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
 if ($ReturnInspection) { Write-Output 'Opt-in adicional: inspección conforme de dos unidades con lote y pico, acuse por línea y lectura del titular.' }
+if ($ReturnReintegration) { Write-Output 'Opt-in adicional: reincorporación de dos unidades conformes al destino acreditado, con entrada, movimiento y acuse conciliados.' }
 if ($PortalReturnDecision) { Write-Output 'Opt-in adicional: conformidad del titular tras inspección de la devolución, comunicación visible y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
@@ -394,6 +402,7 @@ try {
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
     $script:mobileGroupedReturnInspection = $ReturnInspection.IsPresent
+    $script:mobileGroupedReturnReintegration = $ReturnReintegration.IsPresent
     $script:mobileGroupedPortalReturnDecision = $PortalReturnDecision.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
@@ -450,6 +459,14 @@ try {
             $environment.WMS_MOBILE_LAB_RETURN_RECEIVING = $environment.WMS_MOBILE_GROUP_RETURN_RECEIVING
             $environment.WMS_MOBILE_GROUP_RETURN_INSPECTION = if ($script:mobileGroupedReturnInspection) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_INSPECTION = $environment.WMS_MOBILE_GROUP_RETURN_INSPECTION
+            $environment.WMS_MOBILE_GROUP_RETURN_REINTEGRATION = if ($script:mobileGroupedReturnReintegration) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_REINTEGRATION = $environment.WMS_MOBILE_GROUP_RETURN_REINTEGRATION
+            if ($script:mobileGroupedReturnReintegration) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-return-reintegration-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION = if ($script:mobileGroupedPortalReturnDecision) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_RETURN_DECISION = $environment.WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION
             if ($runGroupedReturn) {
@@ -582,7 +599,9 @@ try {
                 }
                 $groupFixtureScript = Join-Path $repo 'tests/Support/mobile-grouped-fixture.php'
             }
-            $fixtureResult = Invoke-CapturedLabProcess $php @($groupFixtureScript,'seed') $groupFixtureEnvironment
+            $seedEnvironment = $groupFixtureEnvironment.Clone()
+            if ($ReturnReintegration) { $seedEnvironment.CACHE_STORE = 'array' }
+            $fixtureResult = Invoke-CapturedLabProcess $php @($groupFixtureScript,'seed') $seedEnvironment
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
@@ -629,6 +648,9 @@ try {
             if ($runGroupedReturn) {
                 $baseline = $fixture.supervisorReturn.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if ($ReturnReintegration -and $fixture.supervisorReturn.queue -cne $groupFixtureEnvironment.DB_QUEUE) {
+                    throw 'La cola de reincorporación no corresponde a la cohorte sintética.'
+                }
                 if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
                     throw 'Faltan las huellas de partida de la devolución de Portal.'
                 }
@@ -1071,7 +1093,8 @@ try {
         }
         if ($runGroupedReturn) {
             $returnCase = $fixture.supervisorReturn
-            $returnPrefix = if ($PortalReturnDecision) { 'MAXIMO_LAB_PORTAL_RETURN_DECISION_' }
+            $returnPrefix = if ($ReturnReintegration) { 'MAXIMO_LAB_RETURN_REINTEGRATION_' }
+                elseif ($PortalReturnDecision) { 'MAXIMO_LAB_PORTAL_RETURN_DECISION_' }
                 elseif ($ReturnInspection) { 'MAXIMO_LAB_RETURN_INSPECTION_' }
                 elseif ($ReturnReceiving) { 'MAXIMO_LAB_RETURN_RECEIVING_' }
                 elseif ($ReturnArrival) { 'MAXIMO_LAB_RETURN_ARRIVAL_' }
@@ -1096,7 +1119,7 @@ try {
             foreach ($field in $returnFields.GetEnumerator()) {
                 $scenarioEnvironment[$returnPrefix + $field.Key] = $field.Value
             }
-            if ($ReturnReceiving -or $ReturnInspection) {
+            if ($ReturnReceiving -or $ReturnInspection -or $ReturnReintegration) {
                 $scenarioEnvironment[$returnPrefix + 'LINE_ID'] = $returnCase.lineId
                 $scenarioEnvironment[$returnPrefix + 'OTHER_LINE_ID'] = $returnCase.otherLineId
                 $scenarioEnvironment[$returnPrefix + 'EXPECTED_UNITS'] = [string]$returnCase.units
@@ -1107,6 +1130,12 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_INSPECTION_UNITS_PER_PALLET = [string]$returnCase.unitsPerPallet
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_INSPECTION_PALLET_COUNT = [string]$returnCase.palletCount
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_INSPECTION_PEAK_QUANTITIES = $returnCase.peakQuantities
+            }
+            if ($ReturnReintegration) {
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_REINTEGRATION_LOT = $returnCase.lot
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_REINTEGRATION_DESTINATION_ID = $returnCase.destinationId
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_REINTEGRATION_DESTINATION_CODE = $returnCase.destinationCode
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_REINTEGRATION_BLOCKED_DESTINATION_CODE = $returnCase.blockedDestinationCode
             }
             if ($PortalReturnDecision) {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_DELEGATE_LOGIN = $returnCase.delegateLogin
@@ -1546,12 +1575,13 @@ try {
                         }
                         if ($runGroupedReturn) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
-                            $metricPrefix = if ($PortalReturnDecision) { 'portalReturnDecision' }
+                            $metricPrefix = if ($ReturnReintegration) { 'returnReintegration' }
+                                elseif ($PortalReturnDecision) { 'portalReturnDecision' }
                                 elseif ($ReturnInspection) { 'returnInspection' }
                                 elseif ($ReturnReceiving) { 'returnReceiving' }
                                 elseif ($ReturnArrival) { 'returnArrival' }
                                 else { 'supervisorReturnAuthorization' }
-                            $expectedScopes = if ($SupervisorReturnAuthorization) { 3 } else { 4 }
+                            $expectedScopes = if ($SupervisorReturnAuthorization -or $ReturnReintegration) { 3 } else { 4 }
                             if ($returnRetirement.($metricPrefix + 'ClientsArchived') -ne 2 -or
                                 $returnRetirement.($metricPrefix + 'AccountsRetired') -ne 4 -or
                                 $returnRetirement.($metricPrefix + 'ScopesRetired') -ne $expectedScopes) {

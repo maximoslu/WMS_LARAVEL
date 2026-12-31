@@ -5,6 +5,8 @@ use App\Models\User;
 use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
@@ -24,6 +26,18 @@ try {
         echo $case['public_id'];
     } else {
         $case = ReturnCase::query()->findOrFail($argv[2]);
+        if (($argv[4] ?? '') === 'web') {
+            config(['session.driver' => 'array']);
+            auth()->guard('web')->setUser($actor);
+            $http = app(HttpKernel::class);
+            $request = Request::create('/devoluciones/'.$case->id.'/acciones/decide', 'POST', $decision);
+            $response = $http->handle($request);
+            $http->terminate($request, $response);
+            echo $response->getStatusCode();
+
+            return;
+        }
+
         app(ReturnWorkflow::class)->execute($actor, $case, 'decide', $decision);
         echo 'accepted';
     }

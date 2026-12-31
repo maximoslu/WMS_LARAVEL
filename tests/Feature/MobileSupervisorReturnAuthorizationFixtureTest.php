@@ -13,9 +13,13 @@ use App\Services\Mobile\MobileSessionService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\Support\MobileReturnReintegrationStockFixture;
 use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
 use Tests\Support\MobileSupervisorReturnAuthorizationFixture;
 use Tests\TestCase;
@@ -415,6 +419,93 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
         $this->assertSame(4, $archive['returnInspectionScopesRetired']);
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertDatabaseCount('goods_receipts', 0);
+    }
+
+    public function test_reintegrates_only_the_agreed_return_to_its_accredited_destination(): void
+    {
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        $this->seed(RoleSeeder::class);
+        $cohort = 'RL31DEC49B1';
+        $stock = new MobileReturnReintegrationStockFixture($cohort);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.return_reintegration' => true,
+            'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => false,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $stock->queueName(),
+            'cache.default' => 'array',
+        ]);
+        Mail::fake();
+        Http::preventStrayRequests();
+        $admin = $this->actor('administracion', Role::ADMINISTRACION);
+        $worker = $this->actor('almacen', Role::ALMACEN);
+        $this->actor('almacen2', Role::ALMACEN);
+        $this->actor('aurora', Role::CLIENTE, Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]));
+
+        $fixture = new MobileSupervisorReturnAuthorizationFixture($cohort, action: 'decide');
+        $manifest = Queue::fakeFor($fixture->seed(...));
+        Cache::purge('array');
+        $this->app->forgetInstance('cache.store');
+        $proof = $manifest['baseline'];
+        $this->assertSame('inspected', $fixture->audit($proof, false)['returnReintegrationLineState']);
+        $adminHeaders = $this->headers($admin);
+        $workerHeaders = $this->headers($worker);
+        $owner = $this->headers(User::query()->where('email', $manifest['ownerLogin'])->sole());
+        $otherOwner = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $root = '/api/mobile/v1/returns';
+        $portal = '/api/mobile/v1/portal/returns/';
+        $path = $root.'/'.$manifest['returnId'].'/lines/'.$manifest['lineId'];
+        $outside = $root.'/'.$manifest['otherReturnId'].'/lines/'.$manifest['otherLineId'];
+        $scope = http_build_query(['clientId' => $manifest['clientId'], 'warehouseId' => $manifest['warehouseId']]);
+        $queue = $root.'/reintegration-queue?'.$scope;
+        $foreignQueue = $root.'/reintegration-queue?'.http_build_query([
+            'clientId' => $manifest['otherClientId'], 'warehouseId' => $manifest['otherWarehouseId'],
+        ]);
+        $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => 'returns.reintegrate']);
+        $this->getJson($queue, $workerHeaders)->assertForbidden();
+        $this->getJson($foreignQueue, $adminHeaders)->assertNotFound();
+        $destinationList = $root.'/reintegration-locations?'.$scope.'&query=';
+        $this->getJson($destinationList.$manifest['blockedDestinationCode'], $adminHeaders)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($destinationList.$manifest['destinationCode'], $adminHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $manifest['destinationId'])->assertJsonPath('items.0.code', $manifest['destinationCode']);
+        $item = $this->getJson($queue, $adminHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $manifest['returnId'])->assertJsonPath('items.0.lineId', $manifest['lineId'])
+            ->assertJsonPath('items.0.reference', $manifest['reference'])->assertJsonPath('items.0.dispatchReference', $manifest['dispatchReference'])
+            ->assertJsonPath('items.0.lot', $manifest['lot'])->assertJsonPath('items.0.receivedUnits', 2)->json('items.0');
+        $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonPath('lines.0.expectedUnits', 3)->assertJsonPath('lines.0.receivedUnits', 2)
+            ->assertJsonPath('lines.0.stateLabel', 'Inspeccionada')->assertJsonPath('communications.1.decision', 'approved');
+        $body = ['precondition' => $item['precondition'], 'reason' => $manifest['reason'], 'locationId' => $manifest['destinationId']];
+        $key = (string) Str::uuid();
+        $this->postJson($outside.'/reintegrate', $body, $adminHeaders + ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
+        $this->postJson($path.'/reintegrate', $body, $workerHeaders + ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        $receipt = $this->postJson($path.'/reintegrate', $body, $adminHeaders + ['Idempotency-Key' => $key])->assertOk()->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $adminHeaders)->assertNoContent();
+        $recovery = $this->headers($admin);
+        $operation = '/reintegration-operations/'.$key;
+        $this->getJson($path.$operation, $recovery)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('correlationId', $key)->assertJsonPath('caseId', $manifest['returnId'])->assertJsonPath('lineId', $manifest['lineId'])
+            ->assertJsonPath('locationId', $manifest['destinationId'])->assertJsonPath('receivedUnits', 2)->assertJsonPath('state', 'accepted');
+        $this->getJson($outside.$operation, $recovery)->assertNotFound();
+        $this->getJson($path.$operation, $workerHeaders)->assertForbidden();
+        $this->getJson($queue, $recovery)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonPath('lines.0.receivedUnits', 2)->assertJsonPath('lines.0.stateLabel', 'Reincorporada');
+        $this->getJson($portal.$manifest['otherReturnId'], $otherOwner)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonPath('lines.0.receivedUnits', 2)->assertJsonPath('lines.0.stateLabel', 'Inspeccionada');
+        $this->assertSame([
+            'returnReintegrationState' => 'inspection', 'returnReintegrationUnits' => 3, 'returnReintegrationEvents' => 1,
+            'returnReintegrationReceipts' => 1, 'returnReintegrationNewStockMovements' => 1, 'returnReintegrationGoodsReceipts' => 1,
+            'returnReintegrationRequiresClientDecision' => true, 'returnReintegrationReceivedUnits' => 2,
+            'returnReintegrationLineState' => 'accepted', 'returnReintegrationUnitsDelta' => 2,
+        ], $fixture->audit($proof, true));
+
+        $placed = DB::table('inventory_movements')->where('id', $receipt['movementId'])->sole();
+        $this->assertSame('entrada-'.$placed->source_id, $receipt['receiptId']);
+        $this->assertDatabaseCount('jobs', 1);
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertSame(3, $fixture->close()['returnReintegrationScopesRetired']);
+        Mail::assertNothingOutgoing();
     }
 
     private function actor(string $name, string $role, ?Client $client = null): User
