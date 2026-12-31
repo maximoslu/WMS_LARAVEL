@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.30
+  version: 1.8.0-lab.31
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2123,6 +2123,91 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileCountDiscrepancyPage' }
         default: { $ref: '#/components/responses/Error' }
+  /inventory/count-discrepancies/pending:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+      - { $ref: '#/components/parameters/MobilePage' }
+      - { $ref: '#/components/parameters/MobileCountReviewLimit' }
+    get:
+      operationId: listMobileCountDiscrepancyApprovalCandidates
+      x-mobile-capability: inventory-count-discrepancies.approve
+      description: Líneas de recuento manual inicial aptas para comprobar desde una pareja de supervisión vigente.
+      responses:
+        '200':
+          description: Página de discrepancias abiertas por unidades.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileCountDiscrepancyApprovalPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/count-discrepancies/{count}/lines/{line}/approval-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBlindCountPath' }
+      - { $ref: '#/components/parameters/MobileBlindCountLinePath' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+    get:
+      operationId: readMobileCountDiscrepancyApprovalContext
+      x-mobile-capability: inventory-count-discrepancies.approve
+      description: Compara las dos lecturas coincidentes con la fotografía teórica. Revalida el stock y el acceso de supervisión. Si la partida requiere revisión, la precondición queda nula.
+      responses:
+        '200':
+          description: Contexto de revisión de la discrepancia abierta.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileCountDiscrepancyApprovalContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/count-discrepancies/{count}/lines/{line}/approve:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBlindCountPath' }
+      - { $ref: '#/components/parameters/MobileBlindCountLinePath' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+    post:
+      operationId: approveMobileCountDiscrepancy
+      x-mobile-capability: inventory-count-discrepancies.approve
+      description: Solicita el ajuste canónico después de cotejar la lectura y exigir un motivo. La decisión registra un único movimiento o acredita que cambió el stock y la línea requiere revisión.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileCountDiscrepancyApprovalInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileCountDiscrepancyApprovalReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/count-discrepancies/approval-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileCountDiscrepancyApprovalReceipt
+      x-mobile-capability: inventory-count-discrepancies.approve
+      description: Recupera el comprobante solo para quien tomó la decisión y conserva la pareja vigente, incluso desde una nueva sesión y tras el cierre.
+      responses:
+        '200': { $ref: '#/components/responses/MobileCountDiscrepancyApprovalReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /inventory/count-discrepancies/{count}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2246,6 +2331,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileCountDiscrepancyApprovalReceipt:
+      description: Comprobante de ajuste canónico o revisión por obsolescencia del stock.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileCountDiscrepancyApprovalReceipt' }
     MobilePortalReturnRequestReceipt:
       description: Comprobante inmutable de la solicitud registrada.
       headers:
@@ -3233,6 +3326,73 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/Identifier' }
             - { type: 'null' }
+    MobileCountDiscrepancyApprovalCandidate:
+      type: object
+      additionalProperties: false
+      required: [countId, lineId, version, location, sku, lot]
+      properties:
+        countId: { $ref: '#/components/schemas/Identifier' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        version: { type: integer, const: 1 }
+        location: { type: string }
+        sku: { type: string }
+        lot: { type: [string, 'null'] }
+    MobileCountDiscrepancyApprovalPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileCountDiscrepancyApprovalCandidate' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileCountDiscrepancyApprovalContext:
+      type: object
+      additionalProperties: false
+      required: [clientId, warehouseId, countId, lineId, version, location, sku, lot, expectedUnits, countedUnits, deltaUnits, state, precondition]
+      properties:
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        countId: { $ref: '#/components/schemas/Identifier' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        version: { type: integer, const: 1 }
+        location: { type: string }
+        sku: { type: string }
+        lot: { type: [string, 'null'] }
+        expectedUnits: { type: integer, minimum: 0 }
+        countedUnits: { type: integer, minimum: 0 }
+        deltaUnits: { type: integer }
+        state: { type: string, enum: [ready, review_required] }
+        precondition: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+    MobileCountDiscrepancyApprovalInput:
+      type: object
+      additionalProperties: false
+      required: [version, precondition, reason]
+      properties:
+        version: { type: integer, const: 1 }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+    MobileCountDiscrepancyApprovalReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, clientId, warehouseId, countId, lineId, version, state, deltaUnits, movementId, correlationId, recordedAt]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        countId: { $ref: '#/components/schemas/Identifier' }
+        lineId: { $ref: '#/components/schemas/Identifier' }
+        version: { type: integer, const: 1 }
+        state: { type: string, enum: [adjusted, review_required] }
+        deltaUnits: { type: [integer, 'null'] }
+        movementId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobileBlindCountSummary:
       type: object
       required: [id, clientId, clientName, warehouseId, warehouseName, pendingLines]
