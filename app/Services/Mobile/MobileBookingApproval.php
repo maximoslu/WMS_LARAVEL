@@ -32,6 +32,7 @@ final class MobileBookingApproval
     public function context(User $actor, int $id): array
     {
         $booking = $this->booking($actor, $id);
+        abort_unless($this->hasClientRequester($booking), 404);
 
         return [
             'bookingId' => (string) $booking->id, 'reference' => $booking->referenceCode(),
@@ -68,6 +69,7 @@ final class MobileBookingApproval
             return $this->receipt($booking, $receipt);
         }
 
+        abort_unless($this->hasClientRequester($booking, lock: true), 404);
         abort_unless($this->awaitingApproval($actor, $booking) && hash_equals($this->precondition($booking), $precondition), 409);
         abort_unless($this->status->apply($actor, $booking, ['status' => Booking::STATUS_APPROVED]), 409);
         $event = $this->audit->record(
@@ -97,7 +99,6 @@ final class MobileBookingApproval
             ->whereColumn('operational_task_scopes.client_id', 'bookings.client_id')
             ->whereColumn('operational_task_scopes.warehouse_id', 'bookings.warehouse_id');
         $booking = Booking::query()->whereExists($scope)
-            ->whereHas('requestedBy.role', fn (Builder $role) => $role->where('slug', Role::CLIENTE))
             ->when($lock, fn (Builder $bookings) => $bookings->lockForUpdate())->findOrFail($id);
         abort_unless($this->tasks->allows($actor, $booking->client_id, $booking->warehouse_id, $lock), 404);
         if ($lock) {
@@ -112,6 +113,13 @@ final class MobileBookingApproval
         }
 
         return $booking;
+    }
+
+    private function hasClientRequester(Booking $booking, bool $lock = false): bool
+    {
+        return User::query()->whereKey($booking->requested_by)->where('client_id', $booking->client_id)
+            ->whereHas('role', fn (Builder $role) => $role->where('slug', Role::CLIENTE))
+            ->when($lock, fn (Builder $users) => $users->sharedLock())->first(['id']) !== null;
     }
 
     private function awaitingApproval(User $actor, Booking $booking): bool
