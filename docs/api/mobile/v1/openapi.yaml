@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.36
+  version: 1.8.0-lab.37
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1517,6 +1517,29 @@ paths:
         '200': { $ref: '#/components/responses/MobilePackingParcelReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/packing/{job}/audit:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePackingParcelJob' }
+    get:
+      operationId: readMobilePackingAudit
+      description: Historial seguro de eventos de Packing vinculados al trabajo, cliente y nave vigentes. Requiere packing.audit.read y rol de supervisión.
+      parameters:
+        - name: event
+          in: query
+          schema: { $ref: '#/components/schemas/MobilePackingAuditEvent' }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Eventos del trabajo, ordenados del más reciente al más antiguo.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePackingAuditPage' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/packing/{job}/parcel-labels:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2886,6 +2909,33 @@ components:
           oneOf:
             - { type: string, pattern: '^[0-9a-f]{64}$' }
             - { type: 'null' }
+    MobilePackingAuditEvent:
+      type: string
+      enum: [parcel_registered, packing_confirmed, handed_to_preparation, packing_reopened]
+    MobilePackingAuditPage:
+      type: object
+      required: [jobId, clientId, warehouseId, orderReference, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        orderReference: { type: string }
+        items:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            required: [id, event, source, occurredAt, reference]
+            additionalProperties: false
+            properties:
+              id: { $ref: '#/components/schemas/Identifier' }
+              event: { $ref: '#/components/schemas/MobilePackingAuditEvent' }
+              source: { type: string, enum: [web, mobile] }
+              occurredAt: { $ref: '#/components/schemas/UtcTimestamp' }
+              reference: { type: [string, 'null'], format: uuid }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
     MobilePackingHandoffContext:
       type: object
       required: [jobId, clientId, warehouseId, orderReference, parcels, units, precondition]
