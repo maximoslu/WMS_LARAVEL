@@ -21,6 +21,7 @@ use App\Http\Controllers\Mobile\PortalReturnReintegrationController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
+use App\Http\Controllers\Mobile\ReturnEvidenceContentController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
 use App\Http\Middleware\MobileLabRequest;
@@ -93,6 +94,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('inspection', true)->name('returns.inspection.operation');
         Route::get('/returns/{case}/lines/{line}/evidence-inspection-operations/{key}', [PortalReturnReceivingController::class, 'evidenceOperation'])
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.inspection.evidence.operation');
+        Route::get('/returns/{case}/lines/{line}/evidence-content', ReturnEvidenceContentController::class)
+            ->whereUuid('case')->where('line', '[1-9][0-9]{0,18}')->name('returns.evidence.content');
 
         Route::get('/auth/sessions', [SessionController::class, 'index'])->name('session.index');
         Route::delete('/auth/sessions/{mobileSession}', [SessionController::class, 'destroyOther'])
