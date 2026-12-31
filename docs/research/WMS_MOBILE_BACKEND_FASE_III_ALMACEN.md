@@ -524,3 +524,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de inspección no conforme con evidencia privada
 
 31/12/2026, 04:44 Madrid · MOB-07 · Rama codex/mobile-fase3/return-inspection-evidence-fixture desde 223b1f0b. DEC-001. Reutiliza dos devoluciones sintéticas con dos de tres unidades recibidas. DEC-002. Comprobar la inspección dañada con un PDF sintético, vincular el contenido privado a la línea y al acuse, conservarlo tras archivar la cohorte y acreditar la lectura del titular sin metadatos privados ni cambios de inventario.
+
+Árbol probado `04e5cf24` con pin .51 y ancestro .38 `223b1f0b`. SQLite pasó 31 pruebas y 1232 aserciones. La evidencia registrada es el mismo PDF sintético de 606 bytes usado por Firefox, con MIME comprobado y digest exacto. Se exige una única referencia de línea y se comprueba que el Portal omite ruta, digest, MIME y motivo. El acuse se recupera en sesión nueva, la línea ajena conserva sus datos y no se genera entrada ni movimiento. Archivar la cohorte conserva el PDF en el disco privado.
+
+Primera acción del siguiente relevo. Ejecutar `-AgendaBlind -ReturnInspectionEvidence` con el callback Mobile pactado en la ventana coordinada. Modo Plan y rechazo de mezcla con inspección conforme comprobados. Esta rama quedó exclusivamente local.
