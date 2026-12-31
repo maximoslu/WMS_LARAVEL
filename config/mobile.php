@@ -26,6 +26,7 @@ return [
     'return_evidence_read' => $grouped && env('WMS_MOBILE_LAB_RETURN_EVIDENCE_READ', false) === true,
     'return_reintegration' => $grouped && env('WMS_MOBILE_LAB_RETURN_REINTEGRATION', false) === true,
     'return_rejection' => $grouped && env('WMS_MOBILE_LAB_RETURN_REJECTION', false) === true,
+    'return_hold' => $grouped && env('WMS_MOBILE_LAB_RETURN_HOLD', false) === true,
     'return_closure' => $grouped && env('WMS_MOBILE_LAB_RETURN_CLOSURE', false) === true,
     'portal_return_decision' => $grouped && env('WMS_MOBILE_LAB_PORTAL_RETURN_DECISION', false) === true,
     'booking_approval' => $grouped && env('WMS_MOBILE_LAB_BOOKING_APPROVAL', false) === true,
