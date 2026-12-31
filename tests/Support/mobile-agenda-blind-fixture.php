@@ -48,6 +48,7 @@ use Tests\Support\MobileReturnReintegrationStockFixture;
 use Tests\Support\MobileReturnRejectionFixture;
 use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
 use Tests\Support\MobileSupervisorReturnAuthorizationFixture;
+use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
 use Tests\Support\MobileSupervisorTaskAssignmentAuditException;
@@ -172,6 +173,12 @@ try {
     }
     $receiptTaskCreation = $receiptTaskCreationRequested ? new MobileReceiptTaskCreationFixture($cohort) : null;
     $browserReceiptTaskCreation = $receiptTaskCreation !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION_BROWSER') === 'true';
+    $receiptCheckCompletionRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION') === 'true';
+    if ($receiptCheckCompletionRequested && (config('mobile.receipt_check_completion') !== true || $receiptTaskCreationRequested || $guidedReceipt !== null || $guidedPalletReceipt !== null)) {
+        exit(65);
+    }
+    $receiptCheckCompletion = $receiptCheckCompletionRequested ? new MobileReceiptCheckCompletionFixture($cohort) : null;
+    $browserReceiptCheckCompletion = $receiptCheckCompletion !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION_BROWSER') === 'true';
     $supervisorAssignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT') === 'true';
     $supervisorReassignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT') === 'true';
     if (($supervisorAssignmentRequested && config('mobile.task_supervisor_assignment') !== true)
@@ -277,6 +284,7 @@ try {
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
             fn (): array => $receiptTaskCreation?->close() ?? [],
+            fn (): array => $receiptCheckCompletion?->close() ?? [],
             fn (): array => $supervisorAssignment?->close() ?? [],
             fn (): array => $supervisorReturn?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
@@ -359,6 +367,10 @@ try {
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserReceiptTaskCreation,
             ) ?? [])
+            + ($receiptCheckCompletion?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserReceiptCheckCompletion,
+            ) ?? [])
             + ($supervisorAssignment?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserSupervisorAssignment,
@@ -391,6 +403,7 @@ try {
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
             + ($receiptTaskCreation === null ? [] : ['receiptTaskCreation' => $receiptTaskCreation->seed()])
+            + ($receiptCheckCompletion === null ? [] : ['receiptCheckCompletion' => $receiptCheckCompletion->seed()])
             + ($supervisorAssignment === null ? [] : ['supervisorAssignment' => $supervisorAssignment->seed()])
             + ($supervisorReturn === null ? [] : ['supervisorReturn' => $supervisorReturn->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
