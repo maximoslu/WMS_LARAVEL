@@ -18,6 +18,7 @@ param(
     [switch]$BookingApproval,
     [switch]$BookingRejection,
     [switch]$BookingCancellation,
+    [switch]$BookingSubmission,
 
     [switch]$PickingPlanning,
 
@@ -69,6 +70,7 @@ param(
     [switch]$SupervisorTaskAssignment,
     [switch]$SupervisorTaskReassignment,
     [switch]$SupervisorReturnAuthorization,
+    [switch]$ReturnDecline,
     [switch]$ReturnArrival,
     [switch]$ReturnReceiving,
     [switch]$ReturnInspection,
@@ -77,6 +79,7 @@ param(
     [switch]$ReturnClose,
     [switch]$ReturnRejection,
     [switch]$ReturnHold,
+    [switch]$ReturnEvidenceRead,
     [switch]$PortalReturnDecision,
 
     [switch]$GuidedPalletReceipt,
@@ -118,8 +121,9 @@ $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
-$bookingAction = if ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
-$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold
+$runBookingWindow = $runBookingDecision -or $BookingSubmission
+$bookingAction = if ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
+$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
 }
@@ -174,12 +178,13 @@ $draftSubmitMigration = 'database/migrations/2026_12_30_233000_create_mobile_por
 $portalIncidentCaseMigration = 'database/migrations/2026_12_30_235000_create_mobile_portal_incident_case_receipts.php'
 $inboundAlertPreferenceMigration = 'database/migrations/2026_12_31_010000_add_lab_inbound_alert_consent_to_mobile_sessions.php'
 $bookingCancellationMigration = 'database/migrations/2026_12_31_020000_create_mobile_portal_booking_cancellation_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$bookingSubmissionMigration = 'database/migrations/2026_12_31_030000_create_mobile_portal_booking_submission_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
 if ($BlindCapture -and !$AgendaBlind) { throw 'La captura ciega requiere la ventana AgendaBlind.' }
-if ($runBookingDecision) {
+if ($runBookingWindow) {
     $bookingSwitch = "Booking$($bookingAction.Substring(0, 1).ToUpperInvariant())$($bookingAction.Substring(1))"
     $bookingWindowParameters = @('Mode', 'GroupCommit', 'GroupCohort', 'ConsumerScript', 'AgendaBlind', $bookingSwitch)
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object { $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent -and $_ -notin $bookingWindowParameters })
@@ -212,6 +217,7 @@ if ($DraftSubmit) { $groupMigrations += $draftSubmitMigration }
 if ($PortalIncidentCases) { $groupMigrations += $portalIncidentCaseMigration }
 if ($InboundAlertPreferences) { $groupMigrations += $inboundAlertPreferenceMigration }
 if ($BookingCancellation) { $groupMigrations += $bookingCancellationMigration }
+if ($BookingSubmission) { $groupMigrations += $bookingSubmissionMigration }
 Write-Output "Candidata $GroupCommit. Retorno $groupBaseline."
 $groupMigrations | Write-Output
 if (($PickingPlanning -or $PickingExecute) -and !$AgendaBlind) { throw 'El ensayo de picking requiere la ventana AgendaBlind.' }
@@ -262,6 +268,12 @@ if ($ReturnRejection -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript 
 }
 if ($ReturnHold -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection)) {
     throw 'ReturnHold exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
+if ($ReturnDecline -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold)) {
+    throw 'ReturnDecline exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
+if ($ReturnEvidenceRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold)) {
+    throw 'ReturnEvidenceRead exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
 if ($PortalReturnDecision -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving)) {
     throw 'PortalReturnDecision exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
@@ -323,6 +335,7 @@ if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorizaci
 if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, una entrega interna en cola SQL exclusiva y lectura por el titular.' }
 if ($BookingRejection) { Write-Output 'Opt-in adicional: rechazo de Agenda, motivo de auditoría y entrega interna en cola SQL exclusiva.' }
 if ($BookingCancellation) { Write-Output 'Opt-in adicional: cancelación de cita solicitada sin nave por el titular, acuse y entrega interna en cola SQL exclusiva.' }
+if ($BookingSubmission) { Write-Output 'Opt-in adicional: alta de solicitud de Agenda por el titular, acuse y un trabajo interno sin reservar en cola exclusiva.' }
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
 if ($ReturnInspection) { Write-Output 'Opt-in adicional: inspección conforme de dos unidades con lote y pico, acuse por línea y lectura del titular.' }
@@ -331,6 +344,8 @@ if ($ReturnReintegration) { Write-Output 'Opt-in adicional: reincorporación de 
 if ($ReturnClose) { Write-Output 'Opt-in adicional: cierre de devolución resuelta con rechazo y faltante, acuse recuperable y lectura por el titular.' }
 if ($ReturnRejection) { Write-Output 'Opt-in adicional: rechazo administrativo de la línea dañada con evidencia previa, acuse y retención de control preservada.' }
 if ($ReturnHold) { Write-Output 'Opt-in adicional: retención de dos unidades con evidencia previa en cuarentena acreditada, entrada y movimiento bloqueados.' }
+if ($ReturnDecline) { Write-Output 'Opt-in adicional: denegación de una solicitud de tres unidades antes de autorizar o registrar llegada.' }
+if ($ReturnEvidenceRead) { Write-Output 'Opt-in adicional: descarga de evidencia PDF con integridad, pareja vigente y una cola de revisión sin destino de cuarentena.' }
 if ($PortalReturnDecision) { Write-Output 'Opt-in adicional: conformidad del titular tras inspección de la devolución, comunicación visible y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
@@ -430,6 +445,7 @@ try {
     $script:mobileGroupedBookingApproval = $BookingApproval.IsPresent
     $script:mobileGroupedBookingRejection = $BookingRejection.IsPresent
     $script:mobileGroupedBookingCancellation = $BookingCancellation.IsPresent
+    $script:mobileGroupedBookingSubmission = $BookingSubmission.IsPresent
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
     $script:mobileGroupedReturnInspection = $ReturnInspection.IsPresent
@@ -438,6 +454,8 @@ try {
     $script:mobileGroupedReturnClosure = $ReturnClose.IsPresent
     $script:mobileGroupedReturnRejection = $ReturnRejection.IsPresent
     $script:mobileGroupedReturnHold = $ReturnHold.IsPresent
+    $script:mobileGroupedReturnEvidenceRead = $ReturnEvidenceRead.IsPresent
+    $script:mobileGroupedReturnDecline = $ReturnDecline.IsPresent
     $script:mobileGroupedPortalReturnDecision = $PortalReturnDecision.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
@@ -475,7 +493,9 @@ try {
             $environment.WMS_MOBILE_LAB_BOOKING_REJECTION = $environment.WMS_MOBILE_GROUP_BOOKING_REJECTION
             $environment.WMS_MOBILE_GROUP_BOOKING_CANCELLATION = if ($script:mobileGroupedBookingCancellation) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_CANCELLATION = $environment.WMS_MOBILE_GROUP_BOOKING_CANCELLATION
-            if ($runBookingDecision) {
+            $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION = if ($script:mobileGroupedBookingSubmission) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_SUBMISSION = $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION
+            if ($runBookingWindow) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
@@ -507,7 +527,11 @@ try {
             $environment.WMS_MOBILE_GROUP_RETURN_REJECTION = if ($script:mobileGroupedReturnRejection) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_REJECTION = $environment.WMS_MOBILE_GROUP_RETURN_REJECTION
             $environment.WMS_MOBILE_GROUP_RETURN_HOLD = if ($script:mobileGroupedReturnHold) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RETURN_HOLD = $environment.WMS_MOBILE_GROUP_RETURN_HOLD
+            $environment.WMS_MOBILE_LAB_RETURN_HOLD = if ($script:mobileGroupedReturnHold -or $script:mobileGroupedReturnEvidenceRead) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_RETURN_EVIDENCE_READ = if ($script:mobileGroupedReturnEvidenceRead) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_EVIDENCE_READ = $environment.WMS_MOBILE_GROUP_RETURN_EVIDENCE_READ
+            $environment.WMS_MOBILE_GROUP_RETURN_DECLINE = if ($script:mobileGroupedReturnDecline) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_DECLINE = $environment.WMS_MOBILE_GROUP_RETURN_DECLINE
             if ($script:mobileGroupedReturnReintegration -or $script:mobileGroupedReturnHold) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
@@ -653,6 +677,16 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($BookingSubmission) {
+                $submission = $fixture.bookingSubmission
+                $hashes = @($submission.baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$submission.baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
+                    $submission.queue -cne $groupFixtureEnvironment.DB_QUEUE -or $submission.scheduledDate -cnotmatch '\A\d{4}-\d{2}-\d{2}\z') {
+                    throw 'Faltan las huellas, la fecha o la cola aislada del alta de Agenda.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BASELINE = ConvertTo-Json -InputObject $submission.baseline -Compress
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_DATE = $submission.scheduledDate
+            }
             if ($runBookingDecision) {
                 $baseline = $fixture.bookingApproval.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
@@ -1035,6 +1069,19 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
         }
+        if ($BookingSubmission) {
+            $submission = $fixture.bookingSubmission
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_CLIENT_ID = $submission.clientId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_OWNER_LOGIN = $submission.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_OTHER_OWNER_LOGIN = $submission.otherOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_DELEGATE_LOGIN = $submission.delegateLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_PEER_OWNER_LOGIN = $submission.peerOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_TYPE = $submission.type
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_SCHEDULED_DATE = $submission.scheduledDate
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_CARRIER_NAME = $submission.carrierName
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_SUBMISSION_NOTES = $submission.notes
+        }
         if ($runBookingDecision) {
             $approval = $fixture.bookingApproval
             $bookingPrefix = "MAXIMO_LAB_BOOKING_$($bookingAction.ToUpperInvariant())_"
@@ -1152,7 +1199,9 @@ try {
         }
         if ($runGroupedReturn) {
             $returnCase = $fixture.supervisorReturn
-            $returnPrefix = if ($ReturnHold) { 'MAXIMO_LAB_RETURN_HOLD_' }
+            $returnPrefix = if ($ReturnEvidenceRead) { 'MAXIMO_LAB_RETURN_EVIDENCE_READ_' }
+                elseif ($ReturnDecline) { 'MAXIMO_LAB_RETURN_DECLINE_' }
+                elseif ($ReturnHold) { 'MAXIMO_LAB_RETURN_HOLD_' }
                 elseif ($ReturnRejection) { 'MAXIMO_LAB_RETURN_REJECTION_' }
                 elseif ($ReturnClose) { 'MAXIMO_LAB_RETURN_CLOSE_' }
                 elseif ($ReturnReintegration) { 'MAXIMO_LAB_RETURN_REINTEGRATION_' }
@@ -1175,9 +1224,10 @@ try {
                 OTHER_WAREHOUSE_ID = $returnCase.otherWarehouseId
                 OWNER_LOGIN = $returnCase.ownerLogin
                 OTHER_OWNER_LOGIN = $returnCase.otherOwnerLogin
-                REASON = $returnCase.reason
             }
-            if (!$ReturnClose) {
+            if (!$ReturnEvidenceRead) { $returnFields.REASON = $returnCase.reason }
+            if ($ReturnDecline) { $returnFields.LINE_COUNT = [string]$returnCase.lineCount }
+            if (!$ReturnClose -and !$ReturnEvidenceRead) {
                 $returnFields.UNITS = [string]$returnCase.units
                 $returnFields.REQUIRES_CLIENT_DECISION = if ($returnCase.requiresClientDecision) { '1' } else { '0' }
             }
@@ -1211,6 +1261,15 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_OUTCOME = $returnCase.outcome
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_EXPECTED_UNITS = [string]$returnCase.units
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_RECEIVED_UNITS = [string]$returnCase.receivedUnits
+            }
+            if ($ReturnEvidenceRead) {
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_LINE_ID = $returnCase.lineId
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_OTHER_LINE_ID = $returnCase.otherLineId
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_CLASSIFICATION = $returnCase.classification
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_EXPECTED_UNITS = [string]$returnCase.expectedUnits
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_RECEIVED_UNITS = [string]$returnCase.receivedUnits
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_FILE_SHA256 = $returnCase.fileSha256
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_EVIDENCE_READ_FILE_BYTES = [string]$returnCase.fileBytes
             }
             if ($ReturnHold) {
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_HOLD_CLASSIFICATION = $returnCase.classification
@@ -1521,6 +1580,7 @@ try {
             try {
                 $groupConsumerStarted = $true
                 if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
+                if ($BookingSubmission) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER = 'true' }
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($ReceiptQuarantineRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER = 'true' }
@@ -1658,6 +1718,12 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($BookingSubmission) {
+                            $bookingRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($bookingRetirement.bookingSubmissionAccountsRetired -ne 4 -or $bookingRetirement.bookingSubmissionClientsArchived -ne 2) {
+                                throw 'No se acreditó la retirada de las cuentas y clientes sintéticos del alta de Agenda.'
+                            }
+                        }
                         if ($runBookingDecision) {
                             $bookingRetirement = $closed.Stdout | ConvertFrom-Json
                             $metricPrefix = "booking$($bookingAction.Substring(0, 1).ToUpperInvariant())$($bookingAction.Substring(1))"
@@ -1670,7 +1736,9 @@ try {
                         }
                         if ($runGroupedReturn) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
-                            $metricPrefix = if ($ReturnHold) { 'returnHold' }
+                            $metricPrefix = if ($ReturnEvidenceRead) { 'returnEvidenceRead' }
+                                elseif ($ReturnDecline) { 'returnDecline' }
+                                elseif ($ReturnHold) { 'returnHold' }
                                 elseif ($ReturnRejection) { 'returnRejection' }
                                 elseif ($ReturnClose) { 'returnClosure' }
                                 elseif ($ReturnReintegration) { 'returnReintegration' }
@@ -1680,7 +1748,7 @@ try {
                                 elseif ($ReturnReceiving) { 'returnReceiving' }
                                 elseif ($ReturnArrival) { 'returnArrival' }
                                 else { 'supervisorReturnAuthorization' }
-                            $expectedScopes = if ($SupervisorReturnAuthorization -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold) { 3 } else { 4 }
+                            $expectedScopes = if ($SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold) { 3 } else { 4 }
                             if ($returnRetirement.($metricPrefix + 'ClientsArchived') -ne 2 -or
                                 $returnRetirement.($metricPrefix + 'AccountsRetired') -ne 4 -or
                                 $returnRetirement.($metricPrefix + 'ScopesRetired') -ne $expectedScopes) {
