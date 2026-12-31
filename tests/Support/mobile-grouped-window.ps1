@@ -133,6 +133,7 @@ param(
 
     [switch]$PortalReturnsPilot,
 
+    [switch]$ExecutiveClientDirectory,
     [switch]$LocationCapacity
 )
 
@@ -183,7 +184,7 @@ if ($BlindCountStart -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $Shi
 if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$ExecutiveClientDirectory
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -244,8 +245,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation) {
-    $standaloneSwitch = if ($PortalOrderCancellation) { 'PortalOrderCancellation' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $ExecutiveClientDirectory) {
+    $standaloneSwitch = if ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
+        elseif ($PortalOrderCancellation) { 'PortalOrderCancellation' }
         elseif ($PortalCaseOpening) { 'PortalCaseOpening' }
         elseif ($PortalCaseNoticeRead) { 'PortalCaseNoticeRead' }
         elseif ($AdminCaseReply) { 'AdminCaseReply' } elseif ($AdminCaseRead) { 'AdminCaseRead' }
@@ -459,6 +461,7 @@ if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titul
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
 if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos generales e hilo paginado, delegación, ámbito y preservación de adjunto privado.' }
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
+if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
 if ($PortalCaseOpening) { Write-Output 'Atención: una delegada abre un caso general de servicio, recupera su acuse y su titular relee el caso.' }
@@ -589,6 +592,7 @@ try {
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequestRace) { 'request-race' } elseif ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
+    $script:mobileGroupedExecutiveClientDirectory = $ExecutiveClientDirectory.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -631,6 +635,13 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_REPLY = if ($script:mobileGroupedPortalCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_INBOUND_ALERT_PREFERENCES = if ($script:mobileGroupedInboundAlertPreferences) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_LOCATION_CAPACITY = if ($script:mobileGroupedLocationCapacity) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory) { 'true' } else { 'false' }
+            if ($script:mobileGroupedExecutiveClientDirectory) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-executive-clients-' + $GroupCohort.ToLowerInvariant()
+            }
             if ($runPortalCaseWindow) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'true'
@@ -784,6 +795,7 @@ try {
     $groupShipmentSeeded = $false
     $portalIncidentCasesSeeded = $false
     $portalOrderCancellationSeeded = $false
+    $executiveClientDirectorySeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
     $portalReturnRaceStarted = $false
@@ -1068,6 +1080,20 @@ try {
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_UPDATED_AT = $orderCancellation.updatedAt
         }
+        if ($ExecutiveClientDirectory) {
+            $directoryScript = Join-Path $repo 'tests/Support/mobile-executive-client-directory-fixture.php'
+            $directoryEnvironment = $groupFixtureEnvironment.Clone()
+            $directorySeed = Invoke-CapturedLabProcess $php @($directoryScript, 'seed') $directoryEnvironment
+            Write-LabTestResult $directorySeed
+            $executiveClientDirectorySeeded = $true
+            $directory = $directorySeed.Stdout | ConvertFrom-Json
+            $baseline = $directory.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $directory.queue -cne $directoryEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas o la cola aislada del directorio.'
+            }
+            $directoryEnvironment.WMS_MOBILE_GROUP_EXECUTIVE_CLIENT_DIRECTORY_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($runPortalCaseWindow) {
             $portalIncidentCaseFixtureScript = Join-Path $repo 'tests/Support/mobile-portal-incident-case-fixture.php'
             $portalIncidentCaseFixtureEnvironment = $groupFixtureEnvironment.Clone()
@@ -1162,6 +1188,32 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($ExecutiveClientDirectory) {
+            $prefix = 'MAXIMO_LAB_EXECUTIVE_CLIENT_DIRECTORY_'
+            $variables = @{
+                E2E = '1'
+                QUERY = $directory.query
+                CLIENT_A_ID = $directory.clientA.clientId
+                CLIENT_A_NAME = $directory.clientA.name
+                CLIENT_A_CODE = $directory.clientA.code
+                CLIENT_A_CITY = $directory.clientA.city
+                CLIENT_A_COUNTRY = $directory.clientA.country
+                CLIENT_B_ID = $directory.clientB.clientId
+                CLIENT_B_NAME = $directory.clientB.name
+                CLIENT_B_CODE = $directory.clientB.code
+                OTHER_CLIENT_ID = $directory.otherClient.clientId
+                OTHER_CLIENT_NAME = $directory.otherClient.name
+                OTHER_CLIENT_CODE = $directory.otherClient.code
+                INACTIVE_CLIENT_ID = $directory.inactiveClient.clientId
+                INACTIVE_CLIENT_NAME = $directory.inactiveClient.name
+                INACTIVE_CLIENT_CODE = $directory.inactiveClient.code
+                ADMIN_LOGIN = $directory.adminLogin
+                EXECUTIVE_LOGIN = $directory.executiveLogin
+                OPERATOR_LOGIN = $directory.operatorLogin
+                PORTAL_LOGIN = $directory.portalLogin
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($PortalOrderCancellation) {
             $scenarioEnvironment = @{
                 MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_E2E = '1'
@@ -2356,6 +2408,19 @@ try {
                         $retirement = $retiredOrders.Stdout | ConvertFrom-Json
                         if ($retirement.retiredClients -ne 2 -or $retirement.retiredAccounts -ne 3) {
                             throw 'No se acreditó la retirada de clientes y cuentas sintéticos de cancelación.'
+                        }
+                    }
+                }
+                if ($executiveClientDirectorySeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($directoryScript, 'audit') $directoryEnvironment)
+                    } finally {
+                        $closedDirectory = Invoke-CapturedLabProcess $php @($directoryScript, 'close') $directoryEnvironment
+                        Write-LabTestResult $closedDirectory
+                        $retirement = $closedDirectory.Stdout | ConvertFrom-Json
+                        if ($retirement.retiredScopes -ne 4 -or $retirement.retiredAccounts -ne 4 -or
+                            $retirement.retiredWarehouses -ne 3 -or $retirement.retiredClients -ne 3 -or $retirement.archivedClients -ne 4) {
+                            throw 'No se acreditó la retirada de ámbitos, cuentas, naves y clientes sintéticos del directorio.'
                         }
                     }
                 }
