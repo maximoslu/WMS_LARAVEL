@@ -12,13 +12,14 @@ use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalBookingCancellationController;
 use App\Http\Controllers\Mobile\PortalBookingSubmissionController;
+use App\Http\Controllers\Mobile\PortalCaseReadingController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnClosureController;
 use App\Http\Controllers\Mobile\PortalReturnDecisionController;
 use App\Http\Controllers\Mobile\PortalReturnDispositionController;
-use App\Http\Controllers\Mobile\PortalReturnIntakeController;
 use App\Http\Controllers\Mobile\PortalReturnHeldReleaseController;
+use App\Http\Controllers\Mobile\PortalReturnIntakeController;
 use App\Http\Controllers\Mobile\PortalReturnReceivingController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
@@ -122,6 +123,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('mobileSession', '[1-9][0-9]{0,18}')->name('session.destroy-other');
 
         Route::get('/me', [ReadController::class, 'me'])->name('me');
+        Route::get('/portal/incident-cases', [PortalCaseReadingController::class, 'index'])->name('portal.incident-cases.index');
+        Route::get('/portal/incident-cases/{case}', [PortalCaseReadingController::class, 'show'])
+            ->whereUuid('case')->name('portal.incident-cases.show');
         Route::get('/portal/incident-case-operations/{key}', [PortalIncidentCaseController::class, 'operation'])
             ->name('portal.incident-cases.operation');
         Route::get('/portal/order-draft-operations/{key}', [PortalDraftController::class, 'operation'])
