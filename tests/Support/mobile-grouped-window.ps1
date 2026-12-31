@@ -60,6 +60,7 @@ param(
     [switch]$PickingShortageReview,
 
     [switch]$ReceiptQuarantineRead,
+    [switch]$ReceiptQuarantineRelease,
 
     [switch]$GuidedReceipt,
 
@@ -198,6 +199,9 @@ if ($PickingShortage -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)
 if ($PickingShortageReview -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La lectura de conciliación de faltante requiere AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($ReceiptQuarantineRelease -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $ReceiptQuarantineRead)) {
+    throw 'ReceiptQuarantineRelease exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con la cohorte de lectura desactivada.'
+}
 if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La lectura de retenciones exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
@@ -244,6 +248,7 @@ if ($PickingMulti) { Write-Output 'Opt-in adicional: picking sucesivo de dos lí
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
+if ($ReceiptQuarantineRelease) { Write-Output 'Opt-in adicional: liberación supervisora de retención ordinaria, UNBLOCK con delta cero y dos casos de control.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
@@ -335,6 +340,7 @@ try {
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
+    $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
@@ -418,7 +424,9 @@ try {
             $environment.WMS_MOBILE_LAB_PICKING_MULTI = $environment.WMS_MOBILE_GROUP_PICKING_MULTI
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead -or $script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE = if ($script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt -or $script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS = if ($script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT = $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS
@@ -528,6 +536,14 @@ try {
                     throw 'Falta la huella de partida de la cohorte de discrepancias.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT = $fixture.countDiscrepancies.countDiscrepancyAuditSha256
+            }
+            if ($ReceiptQuarantineRelease) {
+                $baseline = $fixture.quarantineRelease.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida de la liberación de retención.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($ReceiptQuarantineRead) {
                 if ($fixture.receiptQuarantine.quarantineAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
@@ -964,6 +980,28 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-picking-shortage-review-http.mjs')
             ) $scenarioEnvironment)
         }
+        if ($ReceiptQuarantineRelease) {
+            $release = $fixture.quarantineRelease
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_CASE_ID = $release.caseId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_RECEIPT_ID = $release.receiptId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_STOCK_ID = $release.stockId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_REFERENCE = $release.reference
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_CLIENT_ID = $release.clientId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_WAREHOUSE_ID = $release.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_SKU = $release.sku
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_LOT = $release.lot
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_LOCATION = $release.location
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_UNITS = [string]$release.units
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_REASON = $release.reason
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_OTHER_CASE_ID = $release.otherCaseId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_OTHER_RECEIPT_ID = $release.otherReceiptId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_OTHER_STOCK_ID = $release.otherStockId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_OTHER_REFERENCE = $release.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_OTHER_CLIENT_ID = $release.otherClientId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_OTHER_WAREHOUSE_ID = $release.otherWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_RELEASE_PROTECTED_CASE_ID = $release.protectedCaseId
+        }
         if ($ReceiptQuarantineRead) {
             $quarantine = $fixture.receiptQuarantine
             $scenarioEnvironment.MAXIMO_LAB_RECEIPT_QUARANTINE_E2E = '1'
@@ -1155,6 +1193,7 @@ try {
                 $groupConsumerStarted = $true
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
+                if ($ReceiptQuarantineRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER = 'true' }
                 if ($PackingParcel) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER = 'true' }
                 if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
                 if ($PackingMixed) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_MIXED_BROWSER = 'true' }
@@ -1283,6 +1322,12 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($ReceiptQuarantineRelease) {
+                            $quarantineRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($quarantineRetirement.quarantineReleaseScopesRetired -ne 3 -or $quarantineRetirement.quarantineReleaseClientsArchived -ne 2) {
+                                throw 'No se acreditó la retirada de los ámbitos sintéticos de liberación de retención.'
+                            }
+                        }
                         if ($PackingMixed -or $PackingLabels -or $PackingAudit -or $PackingVoid -or $PackingReopen) {
                             $retirement = $closed.Stdout | ConvertFrom-Json
                             if ($PackingMixed -and ($retirement.packingMixedScopesRetired -ne 3 -or $retirement.packingMixedClientArchived -ne $true)) {

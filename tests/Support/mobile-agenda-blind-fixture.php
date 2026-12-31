@@ -21,14 +21,16 @@ use Tests\Support\MobilePackingLabelsAuditException;
 use Tests\Support\MobilePackingLabelsFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePackingMixedAuditException;
-use Tests\Support\MobilePackingVoidAuditException;
-use Tests\Support\MobilePackingVoidFixture;
 use Tests\Support\MobilePackingReopenAuditException;
 use Tests\Support\MobilePackingReopenFixture;
+use Tests\Support\MobilePackingVoidAuditException;
+use Tests\Support\MobilePackingVoidFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
 use Tests\Support\MobilePutawayWindowFixture;
 use Tests\Support\MobileReceiptQuarantineFixture;
+use Tests\Support\MobileReceiptQuarantineReleaseAuditException;
+use Tests\Support\MobileReceiptQuarantineReleaseFixture;
 
 $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
@@ -60,7 +62,14 @@ try {
         && config('mobile.guided_receipt_pallets') === true && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT') === 'true'
         ? new MobileGuidedReceiptFixture($cohort, pallets: true) : null;
     $browserGuidedPalletReceipt = $guidedPalletReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER') === 'true';
-    $receiptQuarantine = config('mobile.receipt_quarantine_read') === true ? new MobileReceiptQuarantineFixture($cohort) : null;
+    $quarantineReleaseRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE') === 'true';
+    if ($quarantineReleaseRequested && (config('mobile.receipt_quarantine_read') !== true || config('mobile.receipt_quarantine_release') !== true)) {
+        exit(65);
+    }
+    $quarantineRelease = $quarantineReleaseRequested ? new MobileReceiptQuarantineReleaseFixture($cohort) : null;
+    $browserQuarantineRelease = $quarantineReleaseRequested && getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER') === 'true';
+    $receiptQuarantine = ! $quarantineReleaseRequested && config('mobile.receipt_quarantine_read') === true
+        ? new MobileReceiptQuarantineFixture($cohort) : null;
     $receiptQuarantineSnapshot = (string) getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_SNAPSHOT');
     $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
     $inventoryHistory = config('mobile.inventory_movement_history') === true ? new MobileInventoryMovementHistoryLabFixture($cohort) : null;
@@ -145,6 +154,7 @@ try {
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
+            fn (): array => $quarantineRelease?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
             fn (): array => $multi?->close() ?? [],
@@ -203,6 +213,10 @@ try {
             + ($guidedReceipt?->audit($browserGuidedReceipt) ?? [])
             + ($guidedPalletReceipt?->audit($browserGuidedPalletReceipt) ?? [])
             + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
+            + ($quarantineRelease?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserQuarantineRelease,
+            ) ?? [])
             + ($picking?->audit() ?? []) + $auditPacking()
             + ($packingHandoff?->audit(is_array($packingHandoffBaseline) ? $packingHandoffBaseline : [], $browserPackingHandoff) ?? [])
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
@@ -217,6 +231,7 @@ try {
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
+            + ($quarantineRelease === null ? [] : ['quarantineRelease' => $quarantineRelease->seed()])
             + ($mixedPacking === null ? [] : ['packingMixed' => $mixedPacking->seed()])
             + ($labelPacking === null ? [] : ['packingLabels' => $labelPacking->seed()])
             + ($reopenPacking === null ? [] : ['packingReopen' => $reopenPacking->seed()])
@@ -231,7 +246,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException | MobilePackingLabelsAuditException | MobileGuidedReceiptAuditException | MobilePackingAuditFixtureException | MobilePackingVoidAuditException | MobilePackingReopenAuditException $exception) {
+} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
