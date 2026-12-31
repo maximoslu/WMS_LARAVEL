@@ -1,5 +1,9 @@
 # Registro de sesiones — WMS_LARAVEL
 
+## 31/12/2026 · MOB-05 · Aprobación de Agenda
+
+03:50 Madrid · Administración · Servidor_MONGE · `codex/mobile-fase3/booking-approval` desde la base .32 exacta `2c91dd6c`. Producto `1e44bd30`, contrato .45 `371c8ded` y regresión SQLite 67/488. Pendiente la cohorte sintética MySQL/Firefox. [Informe vivo y reanudación](docs/research/WMS_MOBILE_BACKEND_FASE_III_ALMACEN.md#aprobación-de-una-solicitud-de-agenda).
+
 ## 30/12/2026 · INC-006 · Pedidos, Expediciones y DECA
 
 Dirección, Administración y Almacén · Servidor_MONGE. Candidata en codex/inc-006, base f65b0e41. Textos y formularios de Pedidos, alcance y consulta histórica de Expediciones, y catálogo DECA adaptable. [Expediente técnico](docs/research/WMS_INC_006_PEDIDOS_EXPEDICIONES_DECA.md).
