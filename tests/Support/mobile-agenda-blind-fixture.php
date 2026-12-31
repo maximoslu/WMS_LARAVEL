@@ -91,6 +91,7 @@ try {
         exit;
     }
     $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
+    $returnDeclineRequested = getenv('WMS_MOBILE_GROUP_RETURN_DECLINE') === 'true';
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
     $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
     $returnInspectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION') === 'true';
@@ -101,13 +102,14 @@ try {
     $returnHoldRequested = getenv('WMS_MOBILE_GROUP_RETURN_HOLD') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
-        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
+        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested, 'decline' => $returnDeclineRequested,
         'receive' => $returnReceivingRequested, 'inspect' => $returnInspectionRequested,
         'inspect_evidence' => $returnInspectionEvidenceRequested,
         'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
         'reject' => $returnRejectionRequested, 'hold' => $returnHoldRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
+        || ($returnDeclineRequested && config('mobile.return_decline') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
         || ($returnInspectionRequested && config('mobile.return_inspection') !== true)
         || ($returnInspectionEvidenceRequested && config('mobile.return_inspection_evidence') !== true)
