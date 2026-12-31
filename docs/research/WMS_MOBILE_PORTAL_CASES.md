@@ -39,3 +39,11 @@ El opt-in autónomo `-PortalIncidentCaseAttachmentRead` habilita los lectores de
 El callback `test-portal-incident-case-attachment-read-consumer.ps1` recibe el ID, tamaño, SHA-256 y cuentas de contraste en `MAXIMO_LAB_PORTAL_INCIDENT_CASE_ATTACHMENT_READ_*`. El auditor del recinto compara en lectura sola la huella de los casos, mensajes, adjunto, acuses, inventario, avisos y cola dedicada. El cierre archiva dos empresas, desactiva cuatro cuentas y un ámbito y revoca las sesiones de la cohorte. El PDF se conserva en custodia privada.
 
 La regresión aislada de Atención, piloto y perímetro obtuvo 36 pruebas y 809 aserciones en SQLite en memoria. El plan del lanzador pasó con el callback Firefox, sin nuevas migraciones para la descarga, y rechazó mezclarla con la respuesta de Atención. La ejecución HTTPS/MySQL queda para la ventana coordinada.
+
+## Cohorte de lectura por Administración .55
+
+El opt-in autónomo `-AdminCaseRead` acredita a Administración para un solo cliente a través de una pareja cliente y nave activa. Un segundo supervisor sintético carece de ámbito. El control de empresa ajena tiene su propio caso general, y el de devolución pertenece al cliente acreditado. El titular y un operario de Almacén sirven como controles de rol. La consulta del cliente o caso fuera de ámbito devuelve 404, y el acceso de titular y Almacén devuelve 403.
+
+El hilo paginado devuelve texto, momento y origen de cada aporte. El PDF previo se conserva en disco privado y el contrato omite todos sus metadatos. `test-admin-case-read-consumer.ps1` recibe los datos de casos y los cuatro actores con prefijo `MAXIMO_LAB_ADMIN_CASE_READ_`. El auditor coteja el PDF, casos, devoluciones, permisos, avisos e inventario, y retira dos clientes, seis cuentas y el único ámbito sintético. Se conserva la cuenta operativa de Almacén usada para el control de rol.
+
+SQLite aprobó 15 pruebas y 576 aserciones al reunir la cohorte, el lector de Administración y las regresiones de lectura, adjuntos y respuesta. `-Mode Plan` verificó el callback y la selección sin migraciones nuevas. La ventana HTTPS/MySQL queda pendiente de coordinación.
