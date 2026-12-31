@@ -377,6 +377,64 @@ final class MobileReturnAuthorizationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_portal_owner_records_a_return_decision_and_recovers_the_same_evidence(): void
+    {
+        config(['mobile.portal_return_decision' => true]);
+        $fixture = ReturnFixture::make();
+        $other = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $line = $case->lines()->sole();
+        $workflow = app(ReturnWorkflow::class);
+        $workflow->execute($fixture['admin'], $case, 'authorize', ReturnFixture::key() + [
+            'reason' => 'Solicitar decisión al cliente', 'requires_client_decision' => true,
+        ]);
+        $warehouse = $fixture['operator'];
+        $workflow->execute($warehouse, $case, 'arrive', ReturnFixture::key() + ['reason' => 'Llegada registrada']);
+        $workflow->execute($warehouse, $case, 'receive', ReturnFixture::key() + [
+            'reason' => 'Cotejo de unidades', 'line_id' => $line->id, 'received' => 3,
+        ]);
+        $workflow->execute($warehouse, $case, 'inspect', ReturnFixture::key() + [
+            'reason' => 'Partida conforme', 'line_id' => $line->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV',
+        ]);
+        Queue::fake();
+        $owner = $fixture['customer'];
+        $session = $this->headers($owner);
+        $foreign = $this->headers($other['customer']);
+        $delegate = User::factory()->withRole($owner->role)->create(['client_id' => $owner->client_id, 'portal_permissions' => ['returns']]);
+        $base = self::API.'/portal/returns/'.$case->public_id;
+        $context = $base.'/decision-context';
+        $this->getJson(self::API.'/me', $session)->assertOk()->assertJsonFragment(['key' => 'portal.returns.decide']);
+        $state = $this->getJson($context, $session)->assertOk()->assertJsonPath('caseId', $case->public_id);
+        $this->getJson($context, $foreign)->assertNotFound();
+        $this->getJson($context, $this->headers($delegate))->assertForbidden();
+        $inventory = DB::table('inventory_movements')->orderBy('id')->get()->all();
+        $stock = DB::table('stock_pallets')->orderBy('id')->get()->all();
+        $key = (string) Str::uuid();
+        $input = ['precondition' => $state->json('precondition'), 'outcome' => 'approved', 'reason' => 'Conformidad del titular'];
+        $receiptPath = $base.'/decision-operations/'.$key;
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $proof = $this->postJson($base.'/decision', $input, $session + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('caseId', $case->public_id)->assertJsonPath('outcome', 'approved')->assertJsonMissingPath('reason')->json();
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
+
+        $resumed = $this->headers($owner);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $foreign)->assertNotFound();
+        $this->postJson($base.'/decision', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/decision', array_replace($input, ['outcome' => 'declined']),
+            $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->getJson($base, $resumed)->assertOk()->assertJsonPath('summary.state', 'inspection')
+            ->assertJsonFragment(['decision' => 'approved', 'message' => 'Conformidad del titular']);
+        $this->assertSame(1, $case->events()->where('action', 'client_decision')->count());
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertEquals($inventory, DB::table('inventory_movements')->orderBy('id')->get()->all());
+        $this->assertEquals($stock, DB::table('stock_pallets')->orderBy('id')->get()->all());
+        Mail::assertNothingSent();
+        Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
     private function requestReturn(array $fixture): ReturnCase
     {
         $path = self::API.'/shipments/expedicion-'.$fixture['dispatch']->id.'/return-requests';

@@ -11,6 +11,7 @@ use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
+use App\Http\Controllers\Mobile\PortalReturnDecisionController;
 use App\Http\Controllers\Mobile\PortalReturnIntakeController;
 use App\Http\Controllers\Mobile\PortalReturnReceivingController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
@@ -34,6 +35,11 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::middleware(['throttle:120,1,mobile-read', MobileBearer::class])->group(function (): void {
         require __DIR__.'/mobile-read.php';
         require __DIR__.'/mobile-tasks.php';
+
+        Route::get('/portal/returns/{case}/decision-context', [PortalReturnDecisionController::class, 'context'])
+            ->whereUuid('case')->name('portal.returns.decision.context');
+        Route::get('/portal/returns/{case}/decision-operations/{key}', [PortalReturnDecisionController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->name('portal.returns.decision.operation');
 
         Route::get('/bookings/{bookingId}/approval-context', [BookingApprovalController::class, 'context'])
             ->where('bookingId', '[1-9][0-9]{0,17}')->name('bookings.approval.context');
@@ -91,6 +97,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/bookings/{bookingId}/approve', [BookingApprovalController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-approval', MobileBearer::class])
         ->name('bookings.approval.store');
+    Route::post('/portal/returns/{case}/decision', [PortalReturnDecisionController::class, 'store'])
+        ->whereUuid('case')->middleware(['throttle:30,1,mobile-portal-return-decision', MobileBearer::class])
+        ->name('portal.returns.decision.store');
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');

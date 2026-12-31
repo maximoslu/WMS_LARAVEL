@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.46
+  version: 1.8.0-lab.47
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -433,6 +433,60 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePortalReturnPage' }
         '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/returns/{case}/decision-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+    get:
+      operationId: readMobilePortalReturnDecisionContext
+      x-mobile-capability: portal.returns.decide
+      description: Identifica la devolución propia y si el WMS admite una decisión del titular en el estado actual.
+      responses:
+        '200':
+          description: Identidad, expedición y precondición vigente cuando el expediente admite una decisión.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalReturnDecisionContext' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/returns/{case}/decision:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+    post:
+      operationId: submitMobilePortalReturnDecision
+      x-mobile-capability: portal.returns.decide
+      description: Comunica la decisión del titular a Administración con motivo y precondición vigente. Conserva el circuito WMS de devoluciones e inventario.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalReturnDecisionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalReturnDecisionReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/returns/{case}/decision-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobilePortalReturnDecisionReceipt
+      x-mobile-capability: portal.returns.decide
+      description: Recupera el comprobante original de la decisión para la identidad del titular autor.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalReturnDecisionReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/returns/{publicId}:
@@ -3105,6 +3159,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileBookingApprovalReceipt' }
+    MobilePortalReturnDecisionReceipt:
+      description: Comprobante de la decisión del titular conservado en el expediente WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalReturnDecisionReceipt' }
     MobileReturnReceivingReceipt:
       description: Acuse de cantidad física registrada en una línea de devolución.
       headers:
@@ -5099,6 +5161,33 @@ components:
         stateLabel: { type: string, minLength: 1 }
         linesCount: { type: integer, minimum: 0 }
         createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobilePortalReturnDecisionContext:
+      type: object
+      required: [caseId, reference, expeditionReference, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        reference: { type: string }
+        expeditionReference: { type: [string, 'null'] }
+        precondition: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+    MobilePortalReturnDecisionInput:
+      type: object
+      required: [precondition, outcome, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        outcome: { type: string, enum: [approved, declined] }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobilePortalReturnDecisionReceipt:
+      type: object
+      required: [operationKey, caseId, outcome, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        outcome: { type: string, enum: [approved, declined] }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePortalReturnDetail:
       type: object
       additionalProperties: false

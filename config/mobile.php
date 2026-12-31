@@ -20,6 +20,7 @@ return [
     'return_authorization' => $grouped && env('WMS_MOBILE_LAB_RETURN_AUTHORIZATION', false) === true,
     'return_arrival' => $grouped && env('WMS_MOBILE_LAB_RETURN_ARRIVAL', false) === true,
     'return_receiving' => $grouped && env('WMS_MOBILE_LAB_RETURN_RECEIVING', false) === true,
+    'portal_return_decision' => $grouped && env('WMS_MOBILE_LAB_PORTAL_RETURN_DECISION', false) === true,
     'booking_approval' => $grouped && env('WMS_MOBILE_LAB_BOOKING_APPROVAL', false) === true,
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),
     'variant' => $grouped ? 'grouped' : 'stable',

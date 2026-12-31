@@ -101,6 +101,9 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->canRecordPortalReturnDecision($user)) {
+            $capabilities[] = ['key' => MobilePortalReturnDecision::OPERATION] + $scope;
+        }
         if ($this->canApproveBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingApproval::OPERATION, 'scopes' => $bookingScopes] + $scope;
         }
@@ -397,6 +400,13 @@ final class MobileAccess
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_arrival') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canRecordPortalReturnDecision(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_return_decision') === true
+            && $this->portalOwner($user) && $this->hasPortalReturnDetailPermission($user)
+            && EnsureClientPortalSelfService::allowsReturns($user->client);
     }
 
     public function canRecordPortalReturnReceiving(User $user): bool
