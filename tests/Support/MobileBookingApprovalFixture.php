@@ -25,23 +25,35 @@ use RuntimeException;
 
 final class MobileBookingApprovalFixture
 {
-    private const AUDIT_EVENT = 'booking_approved';
+    private const REJECTION_REASON = 'Solicitud sintetica rechazada tras revision documental';
 
-    private const OPERATION = 'bookings.approve';
+    private readonly string $auditEvent;
+
+    private readonly string $operation;
+
+    private readonly string $targetState;
+
+    private readonly string $metricPrefix;
 
     private readonly string $prefix;
 
-    public function __construct(private readonly string $cohort)
+    public function __construct(private readonly string $cohort, private readonly bool $rejection = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética de Agenda inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.'-BOOK-APP';
+        $this->prefix = 'MOB-'.$cohort.($rejection ? '-BOOK-REJ' : '-BOOK-APP');
+        $this->auditEvent = $rejection ? 'booking_rejected' : 'booking_approved';
+        $this->operation = $rejection ? 'bookings.reject' : 'bookings.approve';
+        $this->targetState = $rejection ? Booking::STATUS_REJECTED : Booking::STATUS_APPROVED;
+        $this->metricPrefix = $rejection ? 'bookingRejection' : 'bookingApproval';
     }
 
     public function queueName(): string
     {
-        return 'mobile-booking-approval-'.strtolower($this->cohort);
+        $action = $this->rejection ? 'rejection' : 'approval';
+
+        return 'mobile-booking-'.$action.'-'.strtolower($this->cohort);
     }
 
     public function usesDedicatedQueue(): bool
@@ -69,7 +81,7 @@ final class MobileBookingApprovalFixture
             $owners = [];
             foreach (['A' => 'aurora', 'B' => 'brisa'] as $side => $sample) {
                 $code = $this->prefix.'-'.$side;
-                $login = 'booking-approval-'.strtolower($this->cohort.'-'.$side).'@mobile-lab.test';
+                $login = substr($this->queueName(), strlen('mobile-')).'-'.strtolower($side).'@mobile-lab.test';
                 $this->requireChecks([
                     'inicio.cohorte_nueva' => ! Client::query()->where('code', $code)->exists()
                         && ! User::query()->where('email', $login)->exists()
@@ -89,6 +101,9 @@ final class MobileBookingApprovalFixture
                 $bookings[$side] = MobileAgendaBlindFixture::createSyntheticBooking(
                     $owners[$side], $warehouse, $code, $side, $date, Booking::STATUS_REQUESTED,
                 );
+                if ($this->rejection) {
+                    $bookings[$side]->update(['notes' => 'Nota sintética del titular '.$side, 'internal_notes' => 'Nota interna sintética '.$side]);
+                }
                 if ($side === 'A') {
                     OperationalTaskScope::query()->create([
                         'user_id' => $admin->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
@@ -108,21 +123,21 @@ final class MobileBookingApprovalFixture
                 'scheduledDate' => $date, 'timeFrom' => substr($booking->scheduled_time_from, 0, 5),
                 'timeTo' => substr($booking->scheduled_time_to, 0, 5), 'loadingDock' => $booking->loading_dock,
                 'pallets' => $booking->pallets_expected, 'queue' => $this->queueName(), 'baseline' => $baseline,
-            ];
+            ] + ($this->rejection ? ['reason' => self::REJECTION_REASON] : []);
         }, 3);
     }
 
-    public function deliverApproval(): array
+    public function deliverDecision(): array
     {
         $booking = $this->booking('A');
         $jobs = DB::table('jobs')->where('queue', $this->queueName())->get();
         $job = $jobs->first();
         $payload = $job === null ? [] : json_decode($job->payload, true, flags: JSON_THROW_ON_ERROR);
-        $version = Booking::STATUS_REQUESTED.'>'.Booking::STATUS_APPROVED.':'.$booking->updated_at->format('Y-m-d H:i:s.u');
-        $expected = (new ProcessBookingStatusChangedJob($booking->id, Booking::STATUS_REQUESTED, Booking::STATUS_APPROVED, $version))->afterCommit();
+        $version = Booking::STATUS_REQUESTED.'>'.$this->targetState.':'.$booking->updated_at->format('Y-m-d H:i:s.u');
+        $expected = (new ProcessBookingStatusChangedJob($booking->id, Booking::STATUS_REQUESTED, $this->targetState, $version))->afterCommit();
         $this->requireChecks([
             'cola.aislada' => $this->usesDedicatedQueue(),
-            'cola.aprobacion_confirmada' => $booking->status === Booking::STATUS_APPROVED,
+            'cola.decision_confirmada' => $booking->status === $this->targetState,
             'cola.trabajo_unico' => $jobs->count() === 1,
             'cola.trabajo_canonico' => $job !== null && (int) $job->attempts === 0 && $job->reserved_at === null
                 && ($payload['data']['commandName'] ?? null) === ProcessBookingStatusChangedJob::class
@@ -131,7 +146,7 @@ final class MobileBookingApprovalFixture
         $status = Artisan::call('queue:work', ['connection' => 'database', '--queue' => $this->queueName(), '--once' => true, '--tries' => 1, '--sleep' => 0]);
         $this->requireChecks(['cola.worker' => $status === 0]);
 
-        return ['bookingApprovalJobsProcessed' => 1];
+        return [$this->metricPrefix.'JobsProcessed' => 1];
     }
 
     /** @param array<string, string> $expected */
@@ -143,7 +158,7 @@ final class MobileBookingApprovalFixture
         $clients = [$booking->client_id, $other->client_id];
         $ownerIds = [$booking->requested_by, $other->requested_by];
         $admin = $this->supervisor();
-        $events = AuditLog::query()->where('event', self::AUDIT_EVENT)->where('auditable_type', $booking->getMorphClass())
+        $events = AuditLog::query()->where('event', $this->auditEvent)->where('auditable_type', $booking->getMorphClass())
             ->whereIn('auditable_id', $bookings)->get();
         $receipts = DB::table('mobile_operation_receipts')->whereIn('client_id', $clients)->get();
         $deliveries = NotificationDelivery::query()->where('source_type', 'booking')->whereIn('source_id', $bookings)->get();
@@ -157,8 +172,8 @@ final class MobileBookingApprovalFixture
             'control.sigue_solicitada' => $other->status === Booking::STATUS_REQUESTED && $other->approved_at === null && $other->approved_by === null,
             'calendario.sin_sincronizar' => collect([$booking, $other])->every(fn (Booking $item): bool => $item->google_calendar_event_id === null
                 && $item->google_calendar_synced_at === null && $item->google_calendar_sync_error === null),
-            'aprobacion.un_evento' => $events->count() === $count,
-            'aprobacion.un_acuse' => $receipts->count() === $count,
+            'decision.un_evento' => $events->count() === $count,
+            'decision.un_acuse' => $receipts->count() === $count,
             'aviso.una_entrega' => $deliveries->count() === $count,
             'aviso.una_notificacion' => $notices->count() === $count,
             'cola.sin_trabajos' => ! DB::table('jobs')->where('queue', $this->queueName())->exists(),
@@ -174,13 +189,14 @@ final class MobileBookingApprovalFixture
             $notice = $notices->first();
             $data = $notice === null ? [] : json_decode($notice->data, true, flags: JSON_THROW_ON_ERROR);
             $checks += [
-                'aprobacion.estado' => $booking->status === Booking::STATUS_APPROVED
-                    && (int) $booking->approved_by === $admin->id && $booking->approved_at !== null,
-                'aprobacion.evento' => $event !== null && $event->source === 'mobile' && $event->module === 'bookings'
+                'decision.estado' => $booking->status === $this->targetState && ($this->rejection
+                    ? $booking->approved_by === null && $booking->approved_at === null
+                    : (int) $booking->approved_by === $admin->id && $booking->approved_at !== null),
+                'decision.evento' => $event !== null && $event->source === 'mobile' && $event->module === 'bookings'
                     && (int) $event->auditable_id === $booking->id && (int) $event->user_id === $admin->id
                     && (int) $event->client_id === (int) $booking->client_id && (int) ($event->metadata['warehouse_id'] ?? 0) === (int) $booking->warehouse_id
-                    && $event->old_values === ['status' => Booking::STATUS_REQUESTED] && $event->new_values === ['status' => Booking::STATUS_APPROVED],
-                'aprobacion.acuse' => $receipt !== null && $receipt->operation === self::OPERATION && (int) $receipt->subject_id === $booking->id
+                    && $event->old_values === ['status' => Booking::STATUS_REQUESTED] && $event->new_values === ['status' => $this->targetState],
+                'decision.acuse' => $receipt !== null && $receipt->operation === $this->operation && (int) $receipt->subject_id === $booking->id
                     && (int) $receipt->actor_id === $admin->id && (int) $receipt->client_id === (int) $booking->client_id
                     && (int) $receipt->warehouse_id === (int) $booking->warehouse_id && Str::isUuid($receipt->operation_key)
                     && $receipt->operation_key === $event?->correlation_id && $receipt->correlation_id === $event?->correlation_id
@@ -192,8 +208,13 @@ final class MobileBookingApprovalFixture
                 'aviso.titular' => $notice !== null && $notice->type === CustomerBookingStatusChangedNotification::class
                     && $notice->notifiable_type === (new User)->getMorphClass() && (int) $notice->notifiable_id === (int) $booking->requested_by
                     && ($data['reference'] ?? null) === $booking->referenceCode() && ($data['status_label'] ?? null) === $booking->statusLabel()
-                    && ($data['status'] ?? null) === Booking::STATUS_APPROVED && ($data['previous_status'] ?? null) === Booking::STATUS_REQUESTED,
+                    && ($data['status'] ?? null) === $this->targetState && ($data['previous_status'] ?? null) === Booking::STATUS_REQUESTED,
             ];
+            if ($this->rejection) {
+                $checks['rechazo.motivo_solo_auditoria'] = ($event?->metadata['reason'] ?? null) === self::REJECTION_REASON
+                    && ! str_contains((string) $notice?->data, self::REJECTION_REASON)
+                    && $booking->notes === 'Nota sintética del titular A' && $booking->internal_notes === 'Nota interna sintética A';
+            }
         } else {
             $checks['inicio.titular_solicitada'] = $booking->status === Booking::STATUS_REQUESTED
                 && $booking->approved_at === null && $booking->approved_by === null;
@@ -201,10 +222,10 @@ final class MobileBookingApprovalFixture
         $this->requireChecks($checks);
 
         return [
-            'bookingApprovalState' => $booking->status, 'bookingApprovalControlState' => $other->status,
-            'bookingApprovalEvents' => $events->count(), 'bookingApprovalReceipts' => $receipts->count(),
-            'bookingApprovalDatabaseNotifications' => $notices->count(), 'bookingApprovalExternalDeliveries' => 0,
-            'bookingApprovalCalendarSyncs' => 0, 'bookingApprovalNewStockMovements' => 0,
+            $this->metricPrefix.'State' => $booking->status, $this->metricPrefix.'ControlState' => $other->status,
+            $this->metricPrefix.'Events' => $events->count(), $this->metricPrefix.'Receipts' => $receipts->count(),
+            $this->metricPrefix.'DatabaseNotifications' => $notices->count(), $this->metricPrefix.'ExternalDeliveries' => 0,
+            $this->metricPrefix.'CalendarSyncs' => 0, $this->metricPrefix.'NewStockMovements' => 0,
         ];
     }
 
@@ -214,14 +235,17 @@ final class MobileBookingApprovalFixture
         $owners = [$booking->requested_by, $other->requested_by];
         $warehouses = [$booking->warehouse_id, $other->warehouse_id];
         $appointment = $booking->getRawOriginal();
-        unset($appointment['status'], $appointment['approved_by'], $appointment['approved_at'], $appointment['updated_at']);
+        unset($appointment['status'], $appointment['updated_at']);
+        if (! $this->rejection) {
+            unset($appointment['approved_by'], $appointment['approved_at']);
+        }
         $rows = [
             'titular.cita' => $appointment, 'control.cita' => $other->getRawOriginal(),
             'clientes' => DB::table('clients')->whereIn('id', $clients)->orderBy('id')->get(),
             'naves' => DB::table('warehouses')->whereIn('id', $warehouses)->orderBy('id')->get(),
             'titulares' => DB::table('users')->whereIn('id', $owners)->orderBy('id')->get(['id', 'client_id', 'role_id', 'active', 'portal_permissions']),
             'auditoria_previa' => DB::table('audit_logs')->where('auditable_type', $booking->getMorphClass())
-                ->whereIn('auditable_id', [$booking->id, $other->id])->where('event', '<>', self::AUDIT_EVENT)->orderBy('id')->get(),
+                ->whereIn('auditable_id', [$booking->id, $other->id])->where('event', '<>', $this->auditEvent)->orderBy('id')->get(),
         ];
         foreach (['operational_task_scopes', 'inventory_movements', 'stock_pallets', 'stock_reservations', 'goods_dispatches', 'goods_receipts'] as $table) {
             $rows[$table] = DB::table($table)->whereIn('client_id', $clients)->orderBy($table.'.id')->get();
@@ -245,8 +269,8 @@ final class MobileBookingApprovalFixture
             MobileSession::query()->whereIn('user_id', $owners)->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $archived = Client::query()->whereIn('id', $clients)->where('active', true)->update(['active' => false]);
 
-            return ['bookingApprovalBookingsCancelled' => $cancelled, 'bookingApprovalScopesRetired' => $scopes,
-                'bookingApprovalAccountsRetired' => $accounts, 'bookingApprovalClientsArchived' => $archived];
+            return [$this->metricPrefix.'BookingsCancelled' => $cancelled, $this->metricPrefix.'ScopesRetired' => $scopes,
+                $this->metricPrefix.'AccountsRetired' => $accounts, $this->metricPrefix.'ClientsArchived' => $archived];
         }, 3);
     }
 
@@ -270,7 +294,7 @@ final class MobileBookingApprovalFixture
     {
         $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
         if ($failed !== []) {
-            throw new MobileBookingApprovalAuditException($failed);
+            throw new MobileBookingApprovalAuditException($failed, $this->rejection);
         }
     }
 }

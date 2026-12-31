@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileBookingApprovalAuditException;
@@ -26,7 +27,13 @@ use Tests\TestCase;
 
 final class MobileBookingApprovalFixtureTest extends TestCase
 {
-    public function test_approval_preserves_the_booking_and_delivers_one_notification_from_its_own_queue(): void
+    public static function bookingDecisions(): array
+    {
+        return ['approval' => [false], 'rejection' => [true]];
+    }
+
+    #[DataProvider('bookingDecisions')]
+    public function test_decision_preserves_the_booking_and_delivers_one_notification_from_its_own_queue(bool $rejection): void
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
             || config('database.connections.sqlite.database') !== ':memory:' || filled(config('database.connections.sqlite.url'))
@@ -38,9 +45,14 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
         Mail::fake();
         Http::preventStrayRequests();
-        $fixture = new MobileBookingApprovalFixture('RL31DEC45B1');
+        $cohort = $rejection ? 'RL31DEC52B1' : 'RL31DEC45B1';
+        $state = $rejection ? Booking::STATUS_REJECTED : Booking::STATUS_APPROVED;
+        $action = $rejection ? 'reject' : 'approve';
+        $route = $rejection ? 'rejection' : 'approval';
+        $metric = $rejection ? 'bookingRejection' : 'bookingApproval';
+        $fixture = new MobileBookingApprovalFixture($cohort, rejection: $rejection);
         config([
-            'mobile.variant' => 'grouped', 'mobile.booking_approval' => true, 'google-calendar.enabled' => false,
+            'mobile.variant' => 'grouped', 'mobile.booking_'.$route => true, 'google-calendar.enabled' => false,
             'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
             'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
         ]);
@@ -52,12 +64,12 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $admin = $this->actor('administracion', Role::ADMINISTRACION);
         $warehouse = $this->actor('almacen', Role::ALMACEN);
         $this->actor('almacen2', Role::ALMACEN);
-        $agenda = new MobileAgendaBlindFixture('RL31DEC45B1');
+        $agenda = new MobileAgendaBlindFixture($cohort);
         $manifest = $fixture->seedWithAgenda($agenda)['bookingApproval'];
         $this->assertDatabaseCount('jobs', 0);
         $this->assertSame(17, $agenda->audit()['units']);
         $proof = $manifest['baseline'];
-        $this->assertSame(Booking::STATUS_REQUESTED, $fixture->audit($proof, false)['bookingApprovalState']);
+        $this->assertSame(Booking::STATUS_REQUESTED, $fixture->audit($proof, false)[$metric.'State']);
         $adminHeaders = $this->headers($admin);
         $recoveryHeaders = $this->headers($admin);
         $warehouseHeaders = $this->headers($warehouse);
@@ -66,43 +78,48 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $queue = '/api/mobile/v1/bookings/';
         $path = $queue.$manifest['bookingId'];
         $foreign = $queue.$manifest['otherBookingId'];
-        $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => 'bookings.approve']);
+        $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => 'bookings.'.$action]);
         $this->getJson($path, $owner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED]);
-        $this->getJson($foreign.'/approval-context', $adminHeaders)->assertNotFound();
-        $this->getJson($path.'/approval-context', $warehouseHeaders)->assertForbidden();
+        $this->getJson($foreign.'/'.$route.'-context', $adminHeaders)->assertNotFound();
+        $this->getJson($path.'/'.$route.'-context', $warehouseHeaders)->assertForbidden();
         $this->getJson($foreign, $owner)->assertNotFound();
-        $context = $this->getJson($path.'/approval-context', $adminHeaders)->assertOk()
+        $context = $this->getJson($path.'/'.$route.'-context', $adminHeaders)->assertOk()
             ->assertJsonPath('bookingId', $manifest['bookingId'])->assertJsonPath('reference', $manifest['reference'])
             ->assertJsonPath('clientId', $manifest['clientId'])->assertJsonPath('warehouseId', $manifest['warehouseId'])
             ->assertJsonPath('scheduledDate', $manifest['scheduledDate'])->assertJsonPath('timeFrom', $manifest['timeFrom'])
             ->assertJsonPath('timeTo', $manifest['timeTo'])->assertJsonPath('loadingDock', $manifest['loadingDock'])
             ->assertJsonPath('palletsExpected', $manifest['pallets'])->json();
         $key = (string) Str::uuid();
-        $this->postJson($path.'/approve', ['precondition' => str_repeat('0', 64)],
+        $body = $rejection ? ['reason' => $manifest['reason']] : [];
+        $this->postJson($path.'/'.$action, $body + ['precondition' => str_repeat('0', 64)],
             $adminHeaders + ['Idempotency-Key' => $key])->assertConflict();
         $this->assertDatabaseCount('jobs', 0);
-        $receipt = $this->postJson($path.'/approve', ['precondition' => $context['precondition']],
+        $receipt = $this->postJson($path.'/'.$action, $body + ['precondition' => $context['precondition']],
             $adminHeaders + ['Idempotency-Key' => $key])->assertOk()->json();
-        $operation = '/approval-operations/'.$key;
+        $operation = '/'.$route.'-operations/'.$key;
         $this->getJson($path.$operation, $recoveryHeaders)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
-            ->assertJsonPath('correlationId', $key)->assertJsonPath('bookingId', $manifest['bookingId'])->assertJsonPath('state', Booking::STATUS_APPROVED);
+            ->assertJsonPath('correlationId', $key)->assertJsonPath('bookingId', $manifest['bookingId'])->assertJsonPath('state', $state)
+            ->assertJsonMissingPath('reason');
         $this->getJson($path.$operation, $warehouseHeaders)->assertForbidden();
         $this->getJson($foreign.$operation, $recoveryHeaders)->assertNotFound();
-        $this->getJson($path, $owner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_APPROVED])
+        $portal = $this->getJson($path, $owner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[$state])
             ->assertJsonPath('scheduledDate', $manifest['scheduledDate'])->assertJsonPath('timeFrom', $manifest['timeFrom'])
             ->assertJsonPath('timeTo', $manifest['timeTo'])->assertJsonPath('loadingDock', $manifest['loadingDock'])
             ->assertJsonPath('palletsExpected', $manifest['pallets']);
+        if ($rejection) {
+            $portal->assertDontSee($manifest['reason']);
+        }
         $this->getJson($foreign, $otherOwner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED]);
         $this->assertDatabaseHas('jobs', ['queue' => $fixture->queueName(), 'attempts' => 0]);
         $this->assertDatabaseCount('jobs', 1);
         $this->assertDatabaseCount('notifications', 0);
         $this->assertDatabaseCount('notification_deliveries', 0);
 
-        $this->assertSame(['bookingApprovalJobsProcessed' => 1], $fixture->deliverApproval());
+        $this->assertSame([$metric.'JobsProcessed' => 1], $fixture->deliverDecision());
         $this->assertSame([
-            'bookingApprovalState' => Booking::STATUS_APPROVED, 'bookingApprovalControlState' => Booking::STATUS_REQUESTED,
-            'bookingApprovalEvents' => 1, 'bookingApprovalReceipts' => 1, 'bookingApprovalDatabaseNotifications' => 1,
-            'bookingApprovalExternalDeliveries' => 0, 'bookingApprovalCalendarSyncs' => 0, 'bookingApprovalNewStockMovements' => 0,
+            $metric.'State' => $state, $metric.'ControlState' => Booking::STATUS_REQUESTED,
+            $metric.'Events' => 1, $metric.'Receipts' => 1, $metric.'DatabaseNotifications' => 1,
+            $metric.'ExternalDeliveries' => 0, $metric.'CalendarSyncs' => 0, $metric.'NewStockMovements' => 0,
         ], $fixture->audit($proof, true));
 
         $booking = DB::table('bookings')->where('id', $manifest['bookingId']);
@@ -115,8 +132,8 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         }
         $booking->update(['pallets_expected' => $manifest['pallets']]);
         $this->assertSame([
-            'bookingApprovalBookingsCancelled' => 2, 'bookingApprovalScopesRetired' => 1,
-            'bookingApprovalAccountsRetired' => 2, 'bookingApprovalClientsArchived' => 2,
+            $metric.'BookingsCancelled' => 2, $metric.'ScopesRetired' => 1,
+            $metric.'AccountsRetired' => 2, $metric.'ClientsArchived' => 2,
         ], $fixture->close());
         $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
         $this->assertSame(2, $agenda->close()['scopesRetired']);
