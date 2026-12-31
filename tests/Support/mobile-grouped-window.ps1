@@ -19,6 +19,7 @@ param(
     [switch]$BookingRejection,
     [switch]$BookingCancellation,
     [switch]$BookingSubmission,
+    [switch]$BookingPlanning,
 
     [switch]$PickingPlanning,
 
@@ -121,8 +122,8 @@ $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
-$runBookingWindow = $runBookingDecision -or $BookingSubmission
-$bookingAction = if ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
+$runBookingWindow = $runBookingDecision -or $BookingSubmission -or $BookingPlanning
+$bookingAction = if ($BookingPlanning) { 'planning' } elseif ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
 $runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
@@ -336,6 +337,7 @@ if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, u
 if ($BookingRejection) { Write-Output 'Opt-in adicional: rechazo de Agenda, motivo de auditoría y entrega interna en cola SQL exclusiva.' }
 if ($BookingCancellation) { Write-Output 'Opt-in adicional: cancelación de cita solicitada sin nave por el titular, acuse y entrega interna en cola SQL exclusiva.' }
 if ($BookingSubmission) { Write-Output 'Opt-in adicional: alta de solicitud de Agenda por el titular, acuse y un trabajo interno sin reservar en cola exclusiva.' }
+if ($BookingPlanning) { Write-Output 'Opt-in adicional: planificación de una cita solicitada con nave acreditada, franja, muelle y palés, con auditoría.' }
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
 if ($ReturnInspection) { Write-Output 'Opt-in adicional: inspección conforme de dos unidades con lote y pico, acuse por línea y lectura del titular.' }
@@ -446,6 +448,7 @@ try {
     $script:mobileGroupedBookingRejection = $BookingRejection.IsPresent
     $script:mobileGroupedBookingCancellation = $BookingCancellation.IsPresent
     $script:mobileGroupedBookingSubmission = $BookingSubmission.IsPresent
+    $script:mobileGroupedBookingPlanning = $BookingPlanning.IsPresent
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
     $script:mobileGroupedReturnInspection = $ReturnInspection.IsPresent
@@ -495,6 +498,8 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_CANCELLATION = $environment.WMS_MOBILE_GROUP_BOOKING_CANCELLATION
             $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION = if ($script:mobileGroupedBookingSubmission) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_SUBMISSION = $environment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION
+            $environment.WMS_MOBILE_GROUP_BOOKING_PLANNING = if ($script:mobileGroupedBookingPlanning) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_BOOKING_PLANNING = $environment.WMS_MOBILE_GROUP_BOOKING_PLANNING
             if ($runBookingWindow) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
@@ -677,6 +682,15 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($BookingPlanning) {
+                $planning = $fixture.bookingPlanning
+                $hashes = @($planning.baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$planning.baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
+                    $planning.queue -cne $groupFixtureEnvironment.DB_QUEUE) {
+                    throw 'Faltan las huellas o la cola aislada de la planificación de Agenda.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_PLANNING_BASELINE = ConvertTo-Json -InputObject $planning.baseline -Compress
+            }
             if ($BookingSubmission) {
                 $submission = $fixture.bookingSubmission
                 $hashes = @($submission.baseline.PSObject.Properties | ForEach-Object Value)
@@ -1068,6 +1082,29 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
+        }
+        if ($BookingPlanning) {
+            $planning = $fixture.bookingPlanning
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_BOOKING_ID = $planning.bookingId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_REFERENCE = $planning.reference
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_CLIENT_ID = $planning.clientId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_WAREHOUSE_ID = $planning.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_WAREHOUSE_NAME = $planning.warehouseName
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_WAREHOUSE_CODE = $planning.warehouseCode
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_UNSCOPED_WAREHOUSE_ID = $planning.unscopedWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_SCHEDULED_DATE = $planning.scheduledDate
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_TIME_FROM = $planning.timeFrom
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_TIME_TO = $planning.timeTo
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_LOADING_DOCK = $planning.loadingDock
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_PALLETS = [string]$planning.palletsExpected
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_REASON = $planning.reason
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_NOTES = $planning.notes
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_OTHER_BOOKING_ID = $planning.otherBookingId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_OTHER_REFERENCE = $planning.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_OTHER_CLIENT_ID = $planning.otherClientId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_OWNER_LOGIN = $planning.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_PLANNING_OTHER_OWNER_LOGIN = $planning.otherOwnerLogin
         }
         if ($BookingSubmission) {
             $submission = $fixture.bookingSubmission
@@ -1581,6 +1618,7 @@ try {
                 $groupConsumerStarted = $true
                 if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
                 if ($BookingSubmission) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER = 'true' }
+                if ($BookingPlanning) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_PLANNING_BROWSER = 'true' }
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($ReceiptQuarantineRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER = 'true' }
@@ -1718,6 +1756,12 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($BookingPlanning) {
+                            $bookingRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($bookingRetirement.bookingPlanningScopesRetired -ne 1 -or $bookingRetirement.bookingPlanningAccountsRetired -ne 2 -or $bookingRetirement.bookingPlanningClientsArchived -ne 2) {
+                                throw 'No se acreditó la retirada del ámbito, cuentas y clientes sintéticos de la planificación de Agenda.'
+                            }
+                        }
                         if ($BookingSubmission) {
                             $bookingRetirement = $closed.Stdout | ConvertFrom-Json
                             if ($bookingRetirement.bookingSubmissionAccountsRetired -ne 4 -or $bookingRetirement.bookingSubmissionClientsArchived -ne 2) {

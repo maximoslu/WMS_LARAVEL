@@ -23,6 +23,7 @@ use RuntimeException;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileBookingApprovalAuditException;
 use Tests\Support\MobileBookingApprovalFixture;
+use Tests\Support\MobileBookingPlanningFixture;
 use Tests\Support\MobileBookingSubmissionFixture;
 use Tests\TestCase;
 
@@ -259,6 +260,82 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $this->assertSame(4, $fixture->close()['bookingSubmissionAccountsRetired']);
         $this->assertDatabaseHas('jobs', ['queue' => $fixture->queueName(), 'attempts' => 0, 'reserved_at' => null]);
         $this->assertDatabaseHas('bookings', ['id' => $receipt['bookingId'], 'status' => Booking::STATUS_REQUESTED]);
+        $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
+        $this->assertSame(2, $agenda->close()['scopesRetired']);
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_planning_assigns_only_the_scoped_slot_and_preserves_a_requested_booking(): void
+    {
+        [$admin, $operator] = $this->prepareAgenda();
+        $cohort = 'RL31DEC59B1';
+        $fixture = new MobileBookingPlanningFixture($cohort);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.booking_planning' => true, 'google-calendar.enabled' => false,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        $agenda = new MobileAgendaBlindFixture($cohort);
+        $manifest = $fixture->seedWithAgenda($agenda)['bookingPlanning'];
+        $baseline = $manifest['baseline'];
+        $this->assertSame(0, $fixture->audit($baseline, false)['bookingPlanningReceipts']);
+        $original = $this->headers($admin);
+        $worker = $this->headers($operator);
+        $owner = $this->headers(User::query()->where('email', $manifest['ownerLogin'])->sole());
+        $other = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $base = '/api/mobile/v1/bookings';
+        $path = $base.'/'.$manifest['bookingId'];
+        $foreign = $base.'/'.$manifest['otherBookingId'];
+        $query = '?clientId='.$manifest['clientId'];
+        $queue = $base.'/planning-queue'.$query;
+        $locations = $base.'/planning-warehouses'.$query;
+        $this->getJson('/api/mobile/v1/me', $original)->assertOk()->assertJsonFragment(['key' => 'bookings.plan']);
+        $this->getJson($queue, $worker)->assertForbidden();
+        $this->getJson($base.'/planning-queue?clientId='.$manifest['otherClientId'], $original)->assertNotFound();
+        $this->getJson($locations, $original)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $manifest['warehouseId'])->assertJsonPath('items.0.name', $manifest['warehouseName'])
+            ->assertJsonPath('items.0.code', $manifest['warehouseCode']);
+        $this->getJson($path, $owner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED])
+            ->assertJsonPath('warehouseName', null)->assertJsonPath('timeFrom', null)->assertJsonPath('palletsExpected', null);
+        $item = $this->getJson($queue, $original)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.bookingId', $manifest['bookingId'])->assertJsonPath('items.0.reference', $manifest['reference'])
+            ->assertJsonPath('items.0.warehouseId', null)->assertJsonPath('items.0.scheduledDate', $manifest['scheduledDate'])
+            ->assertJsonPath('items.0.timeFrom', null)->assertJsonPath('items.0.loadingDock', null)->json('items.0');
+        $key = (string) Str::uuid();
+        $operation = '/planning-operations/'.$key;
+        $body = ['precondition' => $item['precondition']] + array_intersect_key($manifest, array_flip([
+            'warehouseId', 'timeFrom', 'timeTo', 'loadingDock', 'palletsExpected', 'reason',
+        ]));
+        $this->getJson($path.$operation, $original)->assertNotFound();
+        $this->postJson($path.'/plan', array_replace($body, ['warehouseId' => $manifest['unscopedWarehouseId']]),
+            $original + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->assertSame(0, $fixture->audit($baseline, false)['bookingPlanningReceipts']);
+        $receipt = $this->postJson($path.'/plan', $body, $original + ['Idempotency-Key' => $key])->assertOk()->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $original)->assertNoContent();
+        $recovered = $this->headers($admin);
+        $this->getJson($path.$operation, $recovered)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('correlationId', $key)->assertJsonPath('state', Booking::STATUS_REQUESTED)
+            ->assertJsonPath('warehouseId', $manifest['warehouseId'])->assertJsonMissingPath('reason');
+        $this->getJson($path.$operation, $owner)->assertForbidden();
+        $this->getJson($path.$operation, $worker)->assertForbidden();
+        $this->getJson($foreign.$operation, $recovered)->assertNotFound();
+        $this->getJson($queue, $recovered)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($path, $owner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED])
+            ->assertJsonPath('warehouseName', $manifest['warehouseName'])->assertJsonPath('scheduledDate', $manifest['scheduledDate'])
+            ->assertJsonPath('timeFrom', $manifest['timeFrom'])->assertJsonPath('timeTo', $manifest['timeTo'])
+            ->assertJsonPath('loadingDock', $manifest['loadingDock'])->assertJsonPath('palletsExpected', $manifest['palletsExpected'])
+            ->assertDontSee($manifest['reason']);
+        $this->getJson($foreign, $other)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED])
+            ->assertJsonPath('warehouseName', null)->assertJsonPath('timeFrom', null)->assertJsonPath('palletsExpected', null);
+        $this->assertSame([
+            'bookingPlanningState' => Booking::STATUS_REQUESTED, 'bookingPlanningControlState' => Booking::STATUS_REQUESTED,
+            'bookingPlanningEvents' => 1, 'bookingPlanningReceipts' => 1, 'bookingPlanningDeliveries' => 0,
+            'bookingPlanningCalendarSyncs' => 0, 'bookingPlanningNewStockMovements' => 0,
+        ], $fixture->audit($baseline, true));
+        $this->assertSame(1, $fixture->close()['bookingPlanningScopesRetired']);
+        $this->assertDatabaseHas('bookings', [
+            'id' => $manifest['bookingId'], 'notes' => $manifest['notes'], 'status' => Booking::STATUS_REQUESTED,
+        ]);
         $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
         $this->assertSame(2, $agenda->close()['scopesRetired']);
         Mail::assertNothingOutgoing();

@@ -606,3 +606,9 @@ La auditoría reconcilia una reserva, un acuse y su evento, y un `ProcessBooking
 MOB-07. El opt-in `-AgendaBlind -ReturnEvidenceRead` prepara dos expedientes de parejas distintas con una línea dañada de dos unidades recibidas sobre tres previstas. WMS registra un PDF privado sintético de 606 bytes en cada inspección. Administración y Almacén pueden recuperar los bytes de su pareja y reciben 404 en el otro ámbito. El titular conserva su consulta de devolución y recibe 403 en la descarga privada.
 
 El consumidor abre la ficha desde la cola de revisión de retenciones. Ninguna nave de la cohorte tiene un destino de cuarentena acreditado. El callback coteja los bytes y `no-store`, y el auditor compara las huellas de expedientes, líneas, eventos, archivos e inventario. No aparecen nuevas entradas, movimientos ni acuses de operación. El archivado conserva ambos PDF privados.
+
+### Cohorte de planificación de una solicitud de Agenda
+
+MOB-07. El opt-in `-AgendaBlind -BookingPlanning` prepara dos solicitudes del titular sin nave, franja ni palés, una de ellas de una pareja ajena. Administración asigna una nave activa dentro de su pareja, de 10:15 a 11:00, en el muelle sintético 2 y con cuatro palés previstos. Una segunda nave activa del cliente queda fuera del ámbito y del selector. El titular conserva el estado Solicitada, la fecha y su nota original.
+
+El auditor compara los campos de cita antes y después, exige un evento `booking_operational_slot_assigned` con motivo interno y un acuse `bookings.plan` del mismo actor, y verifica que Agenda no encola trabajos ni emite avisos, sincronizaciones o movimientos. La prueba recupera el mismo acuse desde otra sesión. El archivado retira la pareja y las cuentas sintéticas y preserva el estado acreditado de ambas citas.
