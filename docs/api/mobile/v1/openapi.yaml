@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.51
+  version: 1.8.0-lab.52
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1213,6 +1213,66 @@ paths:
       description: Recupera el comprobante original de la identidad aprobadora mientras conserva el acceso a la pareja.
       responses:
         '200': { $ref: '#/components/responses/MobileBookingApprovalReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/rejection-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+    get:
+      operationId: readMobileBookingRejectionContext
+      x-mobile-capability: bookings.reject
+      description: Agenda de una solicitud de cliente en la pareja vigente. La precondición es nula cuando la solicitud ya no se puede rechazar.
+      responses:
+        '200':
+          description: Horario, muelle, palés y precondición de la solicitud.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBookingApprovalContext' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/reject:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+    post:
+      operationId: rejectMobileBooking
+      x-mobile-capability: bookings.reject
+      description: Rechaza una única solicitud de cliente y conserva su horario, muelle y palés. El motivo queda en la auditoría privada. Admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileBookingRejectionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileBookingRejectionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/rejection-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileBookingRejectionReceipt
+      x-mobile-capability: bookings.reject
+      description: Recupera el comprobante original de la identidad que registró el rechazo mientras conserva el acceso a la pareja.
+      responses:
+        '200': { $ref: '#/components/responses/MobileBookingRejectionReceipt' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -3412,6 +3472,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileBookingApprovalReceipt' }
+    MobileBookingRejectionReceipt:
+      description: Comprobante del rechazo de agenda registrada en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileBookingRejectionReceipt' }
     MobilePortalReturnDecisionReceipt:
       description: Comprobante de la decisión del titular conservado en el expediente WMS.
       headers:
@@ -5185,6 +5253,25 @@ components:
         clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         state: { type: string, const: aprobado }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileBookingRejectionInput:
+      type: object
+      required: [precondition, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileBookingRejectionReceipt:
+      type: object
+      required: [operationKey, bookingId, clientId, warehouseId, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        state: { type: string, const: rechazado }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileBookingPage:
