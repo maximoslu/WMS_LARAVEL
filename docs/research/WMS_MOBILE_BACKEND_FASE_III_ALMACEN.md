@@ -520,3 +520,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de cierre de devolución resuelta
 
 31/12/2026, 04:32 Madrid · MOB-07 · Rama codex/mobile-fase3/return-closure-fixture desde b11b75ab. DEC-001. Reutiliza las expediciones de Portal y resuelve con WMS una línea rechazada y una faltante en cada pareja. DEC-002. Comprobar un cierre supervisor con acuse recuperable, otro par y un expediente pendiente intactos, cero cambios de inventario y lectura final del titular.
+
+### Cohorte de inspección no conforme con evidencia privada
+
+31/12/2026, 04:44 Madrid · MOB-07 · Rama codex/mobile-fase3/return-inspection-evidence-fixture desde 223b1f0b. DEC-001. Reutiliza dos devoluciones sintéticas con dos de tres unidades recibidas. DEC-002. Comprobar la inspección dañada con un PDF sintético, vincular el contenido privado a la línea y al acuse, conservarlo tras archivar la cohorte y acreditar la lectura del titular sin metadatos privados ni cambios de inventario.
