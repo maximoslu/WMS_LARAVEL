@@ -438,3 +438,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de aprobación de cita de Agenda
 
 31/12/2026, 03:40 Madrid · MOB-07 · Rama codex/mobile-fase3/booking-approval-fixture desde 2c91dd6c. DEC-001. Reutiliza el caso sintético de Agenda con dos parejas independientes y clientes solicitantes. DEC-002. Verificar una aprobación, acuse, lectura del titular y trabajo en cola SQL exclusiva de la cohorte, con una única entrega interna e inventario y calendario intactos.
+
+### Cohorte de recepción parcial de una devolución
+
+31/12/2026, 03:50 Madrid · MOB-07 · Rama codex/mobile-fase3/return-receiving-fixture desde 59e54ad7. DEC-001. Reutiliza dos devoluciones de Portal autorizadas y con llegada canónica. DEC-002. Registrar dos de tres unidades en una sola línea, recuperar su acuse y cotejar que el caso sigue en inspección, el control queda intacto y no se genera entrada ni movimiento.
