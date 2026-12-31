@@ -28,6 +28,14 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
         Route::post('/assignment/renew', [PickingExecutionController::class, 'renew'])->name('renew');
         Route::post('/actions', [PickingExecutionController::class, 'execute'])
             ->middleware('throttle:30,1,mobile-picking-command')->name('execute');
+        Route::get('/multi-execution', [PickingExecutionController::class, 'show'])->defaults('multi', true)->name('multi.execution');
+        Route::get('/multi-operations/{key}', [PickingExecutionController::class, 'operation'])->defaults('multi', true)
+            ->where('key', '[0-9a-f-]{36}')->name('multi.operation');
+        Route::post('/multi-assignment', [PickingExecutionController::class, 'acquire'])->defaults('multi', true)
+            ->middleware('throttle:30,1,mobile-picking-command')->name('multi.acquire');
+        Route::post('/multi-assignment/renew', [PickingExecutionController::class, 'renew'])->defaults('multi', true)->name('multi.renew');
+        Route::post('/multi-actions', [PickingExecutionController::class, 'execute'])->defaults('multi', true)
+            ->middleware('throttle:30,1,mobile-picking-command')->name('multi.execute');
         Route::post('/shortages', [PickingExecutionController::class, 'recordShortage'])
             ->middleware('throttle:30,1,mobile-picking-command')->name('shortages.record');
         Route::get('/shortage-operations/{key}', [PickingExecutionController::class, 'shortageOperation'])

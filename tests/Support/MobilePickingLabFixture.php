@@ -37,6 +37,8 @@ final class MobilePickingLabFixture
 {
     private const UNITS = 9;
 
+    private const MULTI_SECOND_UNITS = 4;
+
     private const SHORTAGE_PICKED = 6;
 
     private const SHORTAGE_REASON = 'Solo seis unidades encontradas';
@@ -45,15 +47,16 @@ final class MobilePickingLabFixture
 
     public function __construct(
         string $cohort, private readonly bool $execute = false, private readonly bool $shortage = false,
-        string $shortageSuffix = 'PICK-SHORT',
+        string $shortageSuffix = 'PICK-SHORT', private readonly bool $multi = false,
     ) {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($execute && $shortage)
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || (int) $execute + (int) $shortage + (int) $multi > 1
             || ! in_array($shortageSuffix, ['PICK-SHORT', 'PICK-REVIEW', 'PICK-REVIEW-CONTROL'], true)) {
             throw new RuntimeException('Cohorte sintética de picking inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match (true) {
             $shortage => '-'.$shortageSuffix,
             $execute => '-PICK-EXEC',
+            $multi => '-PICK-MULTI',
             default => '-PICK',
         };
     }
@@ -83,32 +86,20 @@ final class MobilePickingLabFixture
                     'user_id' => $actor->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
                 ]);
             }
-            $item = Item::query()->create([
-                'client_id' => $client->id, 'sku' => $this->prefix, 'description' => 'SKU sintético de picking',
-                'units_per_pallet' => 0, 'merchandise_management_mode' => MerchandiseManagementMode::Units,
-                'active' => true, 'status' => Item::STATUS_ACTIVE, 'default_location_id' => $location->id,
-            ]);
-            $receipt = GoodsReceipt::query()->create([
-                'receipt_number' => $this->prefix.'-ENT', 'client_id' => $client->id, 'created_by' => $admin->id,
-                'status' => GoodsReceipt::STATUS_DRAFT, 'received_at' => today()->toDateString(), 'notify_on_confirmation' => false,
-            ]);
-            $receipt->lines()->create([
-                'item_id' => $item->id, 'sku' => $item->sku, 'description' => $item->description, 'location_id' => $location->id,
-                'lot' => $this->prefix, 'quantity_units' => self::UNITS, 'units_per_pallet' => 0,
-            ]);
-            app(GoodsReceiptConfirmationService::class)->confirm($receipt, $admin);
-            $batch = StockPallet::query()->where('goods_receipt_id', $receipt->id)->where('item_id', $item->id)->sole();
             $order = MerchandiseRequest::query()->create([
                 'client_id' => $client->id, 'requested_by' => $admin->id, 'status' => MerchandiseRequest::STATUS_PENDING,
                 'requested_date' => today()->toDateString(), 'notes' => $this->prefix, 'camion_propio' => false,
             ]);
-            $line = $order->lines()->create([
-                'item_id' => $item->id, 'sku' => $item->sku, 'description' => $item->description, 'line_type' => 'unit',
-                'units_per_pallet' => 0, 'requested_units' => self::UNITS, 'requested_pallets' => 0, 'requested_peaks' => 0,
-            ]);
-            app(StockReservations::class)->revise($order, $line->id, $batch->id, self::UNITS, (string) Str::uuid(), $admin);
+            $item = $this->reserveUnits($admin, $order, $location, $this->prefix, self::UNITS);
+            if ($this->multi) {
+                $destination = Location::query()->create([
+                    'warehouse_id' => $warehouse->id, 'code' => $this->prefix.'-B', 'name' => 'Segunda ubicación de picking',
+                    'zone' => 'PICK-B', 'active' => true,
+                ]);
+                $this->reserveUnits($admin, $order, $destination, $this->prefix.'-B', self::MULTI_SECOND_UNITS);
+            }
             $run = app(GuidedPicking::class)->create($admin, $order->id, $warehouse->id, $operator->id, (string) Str::uuid());
-            if ($this->execute || $this->shortage) {
+            if ($this->execute || $this->shortage || $this->multi) {
                 DB::table('packing_profiles')->insert([
                     'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
                 ]);
@@ -122,9 +113,46 @@ final class MobilePickingLabFixture
             ] + ($this->shortage ? [
                 'pickingPickedUnits' => self::SHORTAGE_PICKED,
                 'pickingShortageReason' => self::SHORTAGE_REASON,
-                'pickingShortageAuditSha256' => $this->shortageSnapshot($run),
+                'pickingShortageAuditSha256' => $this->inventorySnapshot($run),
+            ] : []) + ($this->multi ? [
+                'pickingMultiSteps' => $this->multiSteps($run),
+                'pickingMultiAuditSha256' => $this->inventorySnapshot($run),
             ] : []);
         }, 3);
+    }
+
+    private function reserveUnits(User $admin, MerchandiseRequest $order, Location $location, string $code, int $units): Item
+    {
+        $item = Item::query()->create([
+            'client_id' => $order->client_id, 'sku' => $code, 'description' => 'SKU sintético de picking',
+            'units_per_pallet' => 0, 'merchandise_management_mode' => MerchandiseManagementMode::Units,
+            'active' => true, 'status' => Item::STATUS_ACTIVE, 'default_location_id' => $location->id,
+        ]);
+        $receipt = GoodsReceipt::query()->create([
+            'receipt_number' => $code.'-ENT', 'client_id' => $order->client_id, 'created_by' => $admin->id,
+            'status' => GoodsReceipt::STATUS_DRAFT, 'received_at' => today()->toDateString(), 'notify_on_confirmation' => false,
+        ]);
+        $receipt->lines()->create([
+            'item_id' => $item->id, 'sku' => $item->sku, 'description' => $item->description, 'location_id' => $location->id,
+            'lot' => $code, 'quantity_units' => $units, 'units_per_pallet' => 0,
+        ]);
+        app(GoodsReceiptConfirmationService::class)->confirm($receipt, $admin);
+        $batch = StockPallet::query()->where('goods_receipt_id', $receipt->id)->where('item_id', $item->id)->sole();
+        $line = $order->lines()->create([
+            'item_id' => $item->id, 'sku' => $item->sku, 'description' => $item->description, 'line_type' => 'unit',
+            'units_per_pallet' => 0, 'requested_units' => $units, 'requested_pallets' => 0, 'requested_peaks' => 0,
+        ]);
+        app(StockReservations::class)->revise($order, $line->id, $batch->id, $units, (string) Str::uuid(), $admin);
+
+        return $item;
+    }
+
+    private function multiSteps(GuidedPickingRun $run): array
+    {
+        return $run->lines()->orderBy('operational_task_step_id')->get()->map(fn ($line): array => [
+            'stepId' => (string) $line->operational_task_step_id, 'article' => $line->plan['sku'],
+            'location' => $line->plan['location'], 'lot' => $line->plan['lot'], 'units' => $line->planned_units,
+        ])->all();
     }
 
     public function audit(): array
@@ -178,13 +206,75 @@ final class MobilePickingLabFixture
             'pickingJobsCreated' => 1, 'pickingExecutionStockMoves' => 0, 'pickingExecutionDispatches' => 0];
     }
 
+    public function auditMulti(string $expected, bool $consumerStarted): array
+    {
+        $run = $this->run();
+        $task = $run->task;
+        $jobs = DB::table('packing_jobs')->where('client_id', $task->client_id);
+        $confirmations = $task->events()->where('action', 'confirm_step')->orderBy('id')->get();
+        if (! $this->multi || ! hash_equals($expected, $this->inventorySnapshot($run)) || $run->cancelled_at !== null
+            || DB::table('guided_picking_shortages')->where('order_id', $run->merchandise_request_id)->exists()
+            || GoodsDispatch::query()->where('client_id', $task->client_id)->exists()) {
+            throw new RuntimeException('Cambió el inventario, las reservas o el circuito de picking sucesivo.');
+        }
+        if (! $consumerStarted) {
+            if ($jobs->exists() || $confirmations->isNotEmpty() || $task->status !== OperationalTask::PENDING
+                || $task->hasActiveAssignment() || $run->handed_off_at !== null) {
+                throw new RuntimeException('La preparación sucesiva cambió antes de abrir el consumidor.');
+            }
+
+            return ['pickingMultiConfirmedSteps' => 0];
+        }
+
+        $operator = $this->actor('almacen');
+        $issued = $task->events()->where('action', 'start_step')->orderBy('id')->get();
+        $close = $task->events()->where('action', 'close')->sole();
+        $job = $jobs->sole();
+        $expectedPacking = [];
+        $lines = $run->lines()->with('step')->orderBy('operational_task_step_id')->get();
+        if ($lines->count() !== 2 || $issued->count() !== 2 || $confirmations->count() !== 2) {
+            throw new RuntimeException('Se requieren exactamente dos instrucciones y dos comprobantes.');
+        }
+        foreach ($lines as $index => $line) {
+            $event = $confirmations[$index];
+            $issue = $issued[$index];
+            $expectedPacking[$line->merchandise_request_line_id] = $line->planned_units;
+            if ($line->picked_units !== $line->planned_units || $line->step->status !== OperationalTaskStep::CONFIRMED
+                || (int) $line->step->evidence_id !== $line->id || $issue->id >= $event->id
+                || (int) $issue->operational_task_step_id !== $line->step->id || (int) $event->operational_task_step_id !== $line->step->id
+                || $event->actor_id !== $operator->id || $issue->actor_id !== $operator->id
+                || (int) ($event->result['confirmation']['picking_line_id'] ?? 0) !== $line->id
+                || ($event->result['confirmation']['quantity_units'] ?? null) !== $line->planned_units
+                || ($event->result['confirmation']['pending_units'] ?? null) !== 0
+                || DB::table('audit_logs')->where('event', 'operational_task_confirm_step')->where('correlation_id', $event->correlation_id)->count() !== 1) {
+                throw new RuntimeException('No concilia la instrucción o el comprobante de una línea de picking.');
+            }
+        }
+        $packing = array_column(json_decode($job->lines, true, flags: JSON_THROW_ON_ERROR), 'quantity', 'line_id');
+        ksort($expectedPacking);
+        ksort($packing);
+        if ($task->status !== OperationalTask::CLOSED || $task->hasActiveAssignment() || $run->handed_off_at === null
+            || $confirmations[0]->id >= $issued[1]->id || $confirmations[1]->id >= $close->id
+            || $close->actor_id !== $operator->id || ($run->handoff['operation_key'] ?? null) !== $close->operation_key
+            || ($run->handoff['pending'] ?? null) !== [] || $job->preparation_key !== $run->preparation_uuid
+            || (int) $job->merchandise_request_id !== $run->merchandise_request_id || (int) $job->warehouse_id !== $task->warehouse_id
+            || $job->state !== 'pending' || $job->goods_dispatch_id !== null || $packing !== $expectedPacking) {
+            throw new RuntimeException('La única entrega a packing no concilia con el cierre del picking sucesivo.');
+        }
+
+        return [
+            'pickingMultiConfirmedSteps' => 2, 'pickingMultiReservedUnits' => array_sum($expectedPacking),
+            'pickingMultiPackingJobs' => 1, 'pickingMultiMovements' => 0, 'pickingMultiDispatches' => 0,
+        ];
+    }
+
     public function auditShortage(string $expected, bool $consumerStarted): array
     {
         $run = $this->run();
         $task = $run->task;
         $line = $run->lines()->sole();
         $shortages = DB::table('guided_picking_shortages')->where('order_id', $run->merchandise_request_id);
-        if (! $this->shortage || ! hash_equals($expected, $this->shortageSnapshot($run))
+        if (! $this->shortage || ! hash_equals($expected, $this->inventorySnapshot($run))
             || DB::table('packing_jobs')->where('client_id', $task->client_id)->exists()
             || GoodsDispatch::query()->where('client_id', $task->client_id)->exists()
             || $run->handoff !== null || $run->handed_off_at !== null
@@ -284,7 +374,7 @@ final class MobilePickingLabFixture
         }
 
         return hash('sha256', json_encode([
-            'ledger' => $this->shortageSnapshot($run), 'run' => $run->getRawOriginal(),
+            'ledger' => $this->inventorySnapshot($run), 'run' => $run->getRawOriginal(),
             'lines' => $run->lines()->orderBy('id')->get()->map->getRawOriginal()->all(),
             'task' => $task->getRawOriginal(), 'events' => $task->events()->orderBy('id')->get()->map->getRawOriginal()->all(),
             'steps' => $task->steps()->orderBy('id')->get()->map->getRawOriginal()->all(),
@@ -296,7 +386,7 @@ final class MobilePickingLabFixture
         ], JSON_THROW_ON_ERROR));
     }
 
-    private function shortageSnapshot(GuidedPickingRun $run): string
+    private function inventorySnapshot(GuidedPickingRun $run): string
     {
         $order = $run->order;
         $holds = StockReservation::query()->where('merchandise_request_id', $order->id)->orderBy('id')->get();
@@ -320,6 +410,11 @@ final class MobilePickingLabFixture
         $retired = OperationalTaskScope::query()->where('client_id', $client->id)
             ->where('warehouse_id', $run->task->warehouse_id)->where('enabled', true)->update(['enabled' => false]);
 
+        if ($this->multi) {
+            $client->update(['active' => false]);
+
+            return ['pickingMultiScopesRetired' => $retired, 'pickingMultiArchived' => true];
+        }
         if ($this->shortage) {
             $client->update(['active' => false]);
             if ($retired !== 3) {

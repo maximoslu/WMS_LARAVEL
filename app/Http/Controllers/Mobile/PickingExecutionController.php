@@ -25,43 +25,43 @@ final class PickingExecutionController
         private readonly MobilePickingExecution $execution,
     ) {}
 
-    public function show(Request $request, string $run): JsonResponse
+    public function show(Request $request, string $run, bool $multi = false): JsonResponse
     {
-        $actor = $this->actor($request);
+        $actor = $this->actor($request, multi: $multi);
 
-        return response()->json($this->execution->show($actor, $run, $this->sessions->assignmentHash($request)));
+        return response()->json($this->execution->show($actor, $run, $this->sessions->assignmentHash($request), $multi));
     }
 
-    public function acquire(Request $request, string $run): JsonResponse
+    public function acquire(Request $request, string $run, bool $multi = false): JsonResponse
     {
-        $this->actor($request);
+        $this->actor($request, multi: $multi);
         $key = $this->key($request->header('Idempotency-Key'), 422);
         $input = $this->input($request, ['version' => $this->versionRule()]);
-        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $input, $key): array {
+        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $input, $key, $multi): array {
             $this->authorize($actor);
 
-            return $this->execution->acquire($actor, $run, $family, $input['version'], $key);
+            return $this->execution->acquire($actor, $run, $family, $input['version'], $key, $multi);
         });
 
         return response()->json($receipt);
     }
 
-    public function renew(Request $request, string $run): JsonResponse
+    public function renew(Request $request, string $run, bool $multi = false): JsonResponse
     {
-        $this->actor($request);
+        $this->actor($request, multi: $multi);
         $input = $this->input($request, ['assignmentId' => ['required', 'string', 'regex:'.self::UUID]]);
-        $assignment = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $input): array {
+        $assignment = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $input, $multi): array {
             $this->authorize($actor);
 
-            return $this->execution->renew($actor, $run, $family, $input['assignmentId']);
+            return $this->execution->renew($actor, $run, $family, $input['assignmentId'], $multi);
         });
 
         return response()->json($assignment);
     }
 
-    public function execute(Request $request, string $run): JsonResponse
+    public function execute(Request $request, string $run, bool $multi = false): JsonResponse
     {
-        $this->actor($request);
+        $this->actor($request, multi: $multi);
         $key = $this->key($request->header('Idempotency-Key'), 422);
         abort_if(strlen($request->getContent()) > 4096, 413);
         $rules = [
@@ -69,7 +69,11 @@ final class PickingExecutionController
             'assignmentId' => ['required', 'string', 'regex:'.self::UUID],
             'action' => ['required', Rule::in(['start', 'issue', 'confirm', 'close'])],
         ];
-        if ($request->json('action') === 'confirm') {
+        $action = $request->json('action');
+        if ($multi && in_array($action, ['issue', 'confirm'], true)) {
+            $rules['stepId'] = ['required', 'string', 'regex:/\A[1-9][0-9]{0,17}\z/'];
+        }
+        if ($action === 'confirm') {
             $rules += [
                 'quantityUnits' => ['required', 'integer', 'min:1', 'max:2147483647'],
                 'article' => ['required', 'string', 'max:191'],
@@ -78,10 +82,10 @@ final class PickingExecutionController
             ];
         }
         $input = $this->input($request, $rules);
-        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $key, $input): array {
+        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $key, $input, $multi): array {
             $this->authorize($actor);
 
-            return $this->execution->execute($actor, $run, $family, $input, $key);
+            return $this->execution->execute($actor, $run, $family, $input, $key, $multi);
         });
 
         return response()->json($receipt);
@@ -116,17 +120,18 @@ final class PickingExecutionController
         return response()->json($this->execution->shortageOperation($actor, $run, $this->key($key, 404)));
     }
 
-    public function operation(Request $request, string $run, string $key): JsonResponse
+    public function operation(Request $request, string $run, string $key, bool $multi = false): JsonResponse
     {
-        $actor = $this->actor($request);
+        $actor = $this->actor($request, multi: $multi);
 
-        return response()->json($this->execution->operation($actor, $run, $this->key($key, 404)));
+        return response()->json($this->execution->operation($actor, $run, $this->key($key, 404), $multi));
     }
 
-    private function actor(Request $request, bool $shortage = false): User
+    private function actor(Request $request, bool $shortage = false, bool $multi = false): User
     {
-        abort_unless(config('mobile.picking_confirm') === true && $this->planning->detailEnabled()
-            && (! $shortage || config('mobile.picking_shortage') === true), 404);
+        abort_unless($multi ? $this->planning->multiExecutionEnabled()
+            : (config('mobile.picking_confirm') === true && $this->planning->detailEnabled()
+                && (! $shortage || config('mobile.picking_shortage') === true)), 404);
         $actor = $request->user();
         $this->authorize($actor);
 

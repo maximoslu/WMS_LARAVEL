@@ -142,6 +142,13 @@ final class MobileAccess
                     }
                 }
             }
+            if ($user->hasRole(Role::ALMACEN) && $this->picking->multiExecutionEnabled()) {
+                $multiScopes = collect([...$this->picking->receiptScopes($user, multi: true), ...$this->picking->scopes($user, multi: true)])
+                    ->unique(fn (array $pair): string => $pair['clientId'].':'.$pair['warehouseId'])->take(100)->values()->all();
+                if ($multiScopes !== []) {
+                    $capabilities[] = ['key' => 'picking.execute.multi', 'scopes' => $multiScopes] + $scope;
+                }
+            }
             if (($shortagePairs = $this->pickingShortages->scopes($user)) !== []) {
                 $capabilities[] = ['key' => 'picking.shortages.read', 'scopes' => $shortagePairs] + $scope;
             }

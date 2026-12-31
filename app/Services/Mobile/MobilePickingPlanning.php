@@ -30,9 +30,14 @@ final class MobilePickingPlanning
         return config('mobile.picking_detail') === true && $this->enabled();
     }
 
-    public function scopes(User $actor): array
+    public function multiExecutionEnabled(): bool
     {
-        return $this->visible($actor)
+        return config('mobile.picking_confirm') === true && config('mobile.picking_multi') === true && $this->detailEnabled();
+    }
+
+    public function scopes(User $actor, bool $multi = false): array
+    {
+        return $this->visible($actor)->when($multi, fn (Builder $runs) => $runs->has('lines', '=', 2))
             ->join('clients as picking_client', 'picking_client.id', '=', 'task_sort.client_id')
             ->join('warehouses as picking_warehouse', 'picking_warehouse.id', '=', 'task_sort.warehouse_id')
             ->whereNotNull('picking_client.stock_reservations_enabled_at')
@@ -49,11 +54,13 @@ final class MobilePickingPlanning
             ])->values()->all();
     }
 
-    public function receiptScopes(User $actor): array
+    public function receiptScopes(User $actor, bool $multi = false): array
     {
         $tasks = $this->access->withinScopes(OperationalTask::query(), $actor, 'operational_tasks');
 
         return $tasks->where('operational_tasks.source_type', GuidedPicking::SOURCE)
+            ->when($multi, fn (Builder $tasks) => $tasks->whereIn('operational_tasks.id', GuidedPickingRun::query()
+                ->has('lines', '=', 2)->select('operational_task_id')))
             ->whereHas('events', fn (Builder $events) => $events->where('actor_id', $actor->id)
                 ->whereIn('action', ['acquire', 'start', 'start_step', 'confirm_step', 'close']))
             ->join('clients', 'clients.id', '=', 'operational_tasks.client_id')

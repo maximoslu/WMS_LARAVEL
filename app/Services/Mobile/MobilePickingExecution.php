@@ -18,6 +18,7 @@ use App\Services\Stock\PackingStation;
 use App\Support\Mobile\MobileProblem;
 use App\Support\WmsLineType;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class MobilePickingExecution
@@ -31,67 +32,83 @@ final class MobilePickingExecution
         private readonly PackingStation $packing,
     ) {}
 
-    public function show(User $actor, string $runId, string $family): array
+    public function show(User $actor, string $runId, string $family, bool $multi = false): array
     {
-        [$run, $task] = $this->assignedRun($actor, $runId);
-        [$step, $line] = $this->singleStep($run, $task);
-        $assignment = $this->commands->assignment($task, $actor, $family);
-        $phase = match (true) {
-            $task->status === OperationalTask::CLOSED => 'closed',
-            in_array($task->status, [OperationalTask::PAUSED, OperationalTask::INCIDENT], true)
-                || $this->hasShortage($line) => 'review_required',
-            $assignment['status'] === 'busy' => 'busy',
-            $step->status === OperationalTask::IN_PROGRESS && $assignment['status'] !== 'current' => 'review_required',
-            $assignment['status'] !== 'current' => 'claim',
-            $task->status === OperationalTask::PENDING => 'start',
-            $step->status === OperationalTaskStep::CONFIRMED => 'confirmed',
-            $step->status === OperationalTask::IN_PROGRESS => 'instructed',
-            default => 'issue',
-        };
+        return DB::transaction(function () use ($actor, $runId, $family, $multi): array {
+            [$run, $task] = $this->assignedRun($actor, $runId);
+            $lines = $this->linesForRun($run, $task, $multi);
+            $next = $task->nextStep();
+            $assignment = $this->commands->assignment($task, $actor, $family);
+            $phase = match (true) {
+                $task->status === OperationalTask::CLOSED => 'closed',
+                in_array($task->status, [OperationalTask::PAUSED, OperationalTask::INCIDENT], true)
+                    || $lines->contains($this->hasShortage(...)) => 'review_required',
+                $assignment['status'] === 'busy' => 'busy',
+                $next?->status === OperationalTask::IN_PROGRESS && $assignment['status'] !== 'current' => 'review_required',
+                $assignment['status'] !== 'current' => 'claim',
+                $task->status === OperationalTask::PENDING => 'start',
+                $next === null => 'confirmed',
+                $next->status === OperationalTask::IN_PROGRESS => 'instructed',
+                default => 'issue',
+            };
+            $step = $multi ? $next : $task->steps->first();
 
-        return [
-            'runId' => (string) $run->id, 'taskId' => (string) $task->id, 'stepId' => (string) $step->id,
-            'version' => $task->version, 'phase' => $phase, 'plannedUnits' => $line->planned_units,
-            'assignment' => $this->assignment($assignment),
-        ];
+            return [
+                'runId' => (string) $run->id, 'taskId' => (string) $task->id,
+                'stepId' => $step === null ? null : (string) $step->id,
+                'version' => $task->version, 'phase' => $phase, 'plannedUnits' => $step === null ? null : $lines->get($step->id)->planned_units,
+                'assignment' => $this->assignment($assignment),
+            ] + ($multi ? [
+                'position' => $step?->position,
+                'confirmedSteps' => $task->steps->where('status', OperationalTaskStep::CONFIRMED)->count(),
+                'totalSteps' => $task->steps->count(),
+            ] : []);
+        });
     }
 
     /** The caller holds the actor and mobile session locks during all mutations. */
-    public function acquire(User $actor, string $runId, string $family, int $version, string $key): array
+    public function acquire(User $actor, string $runId, string $family, int $version, string $key, bool $multi = false): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
-        [$step, $line] = $this->singleStep($run, $task, lock: true);
-        if ($step->status === OperationalTask::IN_PROGRESS || $this->hasShortage($line)) {
+        $lines = $this->linesForRun($run, $task, $multi, lock: true);
+        if ($task->steps->contains('status', OperationalTask::IN_PROGRESS) || $lines->contains($this->hasShortage(...))) {
             throw new MobileProblem(409, 'picking_review_required');
         }
-        $this->requireReservation($task, $step, $line);
+        $this->requireReservations($task, $lines);
         $this->commands->acquire($actor, $task->id, ['version' => $version, 'operation_key' => $key], $family);
 
-        return $this->receipt($run, $this->event($task, $actor, $key, ['acquire']));
+        return $this->receipt($run, $this->event($task, $actor, $key, ['acquire'], lock: true), $multi);
     }
 
-    public function renew(User $actor, string $runId, string $family, string $assignmentId): array
+    public function renew(User $actor, string $runId, string $family, string $assignmentId, bool $multi = false): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
-        [, $line] = $this->singleStep($run, $task, lock: true);
-        if ($this->hasShortage($line)) {
+        $lines = $this->linesForRun($run, $task, $multi, lock: true);
+        if ($lines->contains($this->hasShortage(...))) {
             throw new MobileProblem(409, 'picking_review_required');
         }
 
         return $this->assignment($this->commands->renew($actor, $task->id, $assignmentId, $family));
     }
 
-    public function execute(User $actor, string $runId, string $family, array $input, string $key): array
+    public function execute(User $actor, string $runId, string $family, array $input, string $key, bool $multi = false): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
-        [$step, $line] = $this->singleStep($run, $task, lock: true);
+        $lines = $this->linesForRun($run, $task, $multi, lock: true);
         $action = $input['action'];
-        if ($this->hasShortage($line)) {
+        $step = isset($input['stepId']) ? $task->steps->firstWhere('id', (int) $input['stepId']) : ($task->nextStep() ?? $task->steps->last());
+        abort_unless($step instanceof OperationalTaskStep, 404);
+        $line = $lines->get($step->id);
+        if ($lines->contains($this->hasShortage(...))) {
             throw new MobileProblem(409, 'picking_review_required');
         }
         if ($action !== 'close' || $task->status !== OperationalTask::CLOSED) {
             $this->requireAssignment($task, $actor, $family, $input['assignmentId']);
-            $this->requireReservation($task, $step, $line);
+            if ($action === 'close') {
+                $this->requireReservations($task, $lines);
+            } else {
+                $this->requireReservation($task, $step, $line);
+            }
         }
 
         $command = self::ACTIONS[$action];
@@ -109,7 +126,7 @@ final class MobilePickingExecution
         }
         $this->commands->execute($actor, $task->id, $data, $family, guidedPickingConfirmation: $action === 'confirm');
 
-        $receipt = $this->receipt($run, $this->event($task, $actor, $key, [$command]));
+        $receipt = $this->receipt($run, $this->event($task, $actor, $key, [$command], lock: true), $multi);
         if ($action === 'close') {
             abort_unless($receipt['packingJobId'] !== null, 409, 'El cierre requiere una entrega acreditada a packing.');
         }
@@ -120,7 +137,8 @@ final class MobilePickingExecution
     public function recordShortage(User $actor, string $runId, string $family, array $input, string $key): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
-        [$step, $line] = $this->singleStep($run, $task, lock: true);
+        $line = $this->linesForRun($run, $task, multi: false, lock: true)->sole();
+        $step = $task->steps->sole();
         $this->requireAssignment($task, $actor, $family, $input['assignmentId']);
         $this->requireReservation($task, $step, $line);
         abort_unless($input['quantityUnits'] < $line->planned_units, 422, 'Indica la cantidad parcial preparada.');
@@ -144,14 +162,15 @@ final class MobilePickingExecution
         return $this->shortageReceipt($run, $task, $this->event($task, $actor, $key, ['confirm_step']));
     }
 
-    public function operation(User $actor, string $runId, string $key): array
+    public function operation(User $actor, string $runId, string $key, bool $multi = false): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, historical: true);
+        abort_unless($run->lines()->count() === ($multi ? 2 : 1), 404);
 
         $event = $this->event($task, $actor, $key, ['acquire', ...self::ACTIONS]);
         abort_if(($event->result['confirmation']['pending_units'] ?? 0) > 0, 404);
 
-        return $this->receipt($run, $event);
+        return $this->receipt($run, $event, $multi);
     }
 
     private function assignedRun(User $actor, string $runId, bool $lock = false, bool $historical = false): array
@@ -169,36 +188,43 @@ final class MobilePickingExecution
         return [$run, $task];
     }
 
-    private function singleStep(GuidedPickingRun $run, OperationalTask $task, bool $lock = false): array
+    /** @return Collection<int, GuidedPickingLine> */
+    private function linesForRun(GuidedPickingRun $run, OperationalTask $task, bool $multi, bool $lock = false): Collection
     {
+        $expected = $multi ? 2 : 1;
         $order = $run->order()->where('client_id', $task->client_id)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
-        $orderLines = $order->lines()->limit(2)->get();
-        $steps = $task->steps()->when($lock, fn ($query) => $query->lockForUpdate())->limit(2)->get();
-        $lines = $run->lines()->when($lock, fn ($query) => $query->lockForUpdate())->limit(2)->get();
-        abort_unless($steps->count() === 1 && $lines->count() === 1 && $orderLines->count() === 1, 404);
-        $line = $lines->first();
-        $step = $steps->first();
-        $orderLine = $orderLines->first();
-        $plan = $line->plan;
-        abort_unless(
-            $run->continued_from_id === null && $step->kind === 'physical' && $step->required
-            && (int) $line->operational_task_step_id === (int) $step->id
-            && (int) $line->merchandise_request_line_id === (int) $orderLine->id
-            && $orderLine->lineType() === WmsLineType::UNIT && ($plan['mode'] ?? null) === WmsLineType::UNIT
-            && (int) ($plan['size'] ?? 0) === 1 && $line->planned_units === $orderLine->requestedUnitsTotal()
-            && $line->planned_units > 0 && $line->stock_reservation_id !== null && $line->stock_pallet_id !== null
-            && empty($plan['logistic_unit']) && empty($plan['serials'])
-            && ! DB::table('picking_wave_orders')->where('guided_picking_id', $run->id)->exists()
-            && ! DB::table('order_process_assignments')->where('merchandise_request_id', $order->id)->exists()
-            && (bool) $this->packing->profile($task->client_id, $task->warehouse_id, $lock)?->enabled,
-            404,
-        );
+        $orderLines = $order->lines()->limit($expected + 1)->get()->keyBy('id');
+        $steps = $task->steps()->when($lock, fn ($query) => $query->lockForUpdate())->limit($expected + 1)->get();
+        $lines = $run->lines()->when($lock, fn ($query) => $query->lockForUpdate())->limit($expected + 1)->get();
+        $abort = $steps->count() !== $expected || $lines->count() !== $expected || $orderLines->count() !== $expected
+            || $lines->pluck('merchandise_request_line_id')->unique()->count() !== $expected
+            || $lines->pluck('stock_pallet_id')->unique()->count() !== $expected
+            || $lines->pluck('stock_reservation_id')->unique()->count() !== $expected
+            || $run->continued_from_id !== null
+            || DB::table('picking_wave_orders')->where('guided_picking_id', $run->id)->exists()
+            || DB::table('order_process_assignments')->where('merchandise_request_id', $order->id)->exists()
+            || ! $this->packing->profile($task->client_id, $task->warehouse_id, $lock)?->enabled;
+        abort_if($abort, 404);
+        $lines = $lines->keyBy('operational_task_step_id');
+        foreach ($steps as $position => $step) {
+            $line = $lines->get($step->id);
+            $orderLine = $line === null ? null : $orderLines->get($line->merchandise_request_line_id);
+            $plan = $line?->plan ?? [];
+            abort_unless($line !== null && $orderLine !== null && $step->kind === 'physical' && $step->required
+                && (! $multi || ((int) $step->source_ref === $orderLine->id && (int) $step->position === $position + 1))
+                && $orderLine->lineType() === WmsLineType::UNIT && ($plan['mode'] ?? null) === WmsLineType::UNIT
+                && (int) ($plan['size'] ?? 0) === 1 && $line->planned_units === $orderLine->requestedUnitsTotal()
+                && $line->planned_units > 0 && $line->stock_reservation_id !== null && $line->stock_pallet_id !== null
+                && empty($plan['logistic_unit']) && empty($plan['serials']), 404);
+        }
         if ($task->status !== OperationalTask::CLOSED) {
             abort_unless(in_array($order->status, GuidedPicking::pendingStates(), true) && $order->remainder_closed_at === null
                 && ! $order->goodsDispatches()->where('status', '<>', GoodsDispatch::STATUS_CANCELLED)->exists(), 409);
         }
 
-        return [$step, $line];
+        $task->setRelation('steps', $steps);
+
+        return $lines;
     }
 
     private function hasShortage(GuidedPickingLine $line): bool
@@ -211,6 +237,14 @@ final class MobilePickingExecution
         $assignment = $this->commands->assignment($task, $actor, $family);
         if ($assignment['status'] !== 'current' || $assignment['id'] !== $id) {
             throw new MobileProblem(409, 'picking_assignment_unavailable');
+        }
+    }
+
+    private function requireReservations(OperationalTask $task, Collection $lines): void
+    {
+        $steps = $task->steps->keyBy('id');
+        foreach ($lines->sortBy('stock_pallet_id') as $line) {
+            $this->requireReservation($task, $steps->get($line->operational_task_step_id), $line);
         }
     }
 
@@ -230,10 +264,10 @@ final class MobilePickingExecution
         }
     }
 
-    private function event(OperationalTask $task, User $actor, string $key, array $actions): OperationalTaskEvent
+    private function event(OperationalTask $task, User $actor, string $key, array $actions, bool $lock = false): OperationalTaskEvent
     {
         return $task->events()->where('operation_key', $key)->where('actor_id', $actor->id)
-            ->whereIn('action', $actions)->firstOrFail();
+            ->whereIn('action', $actions)->when($lock, fn ($query) => $query->lockForUpdate())->firstOrFail();
     }
 
     private function shortageReceipt(GuidedPickingRun $run, OperationalTask $task, OperationalTaskEvent $event): array
@@ -257,7 +291,7 @@ final class MobilePickingExecution
         ];
     }
 
-    private function receipt(GuidedPickingRun $run, OperationalTaskEvent $event): array
+    private function receipt(GuidedPickingRun $run, OperationalTaskEvent $event, bool $multi): array
     {
         $packing = $event->action === 'close' ? DB::table('packing_jobs')->where('preparation_key', $run->preparation_uuid)
             ->where('merchandise_request_id', $run->merchandise_request_id)->value('id') : null;
@@ -270,7 +304,7 @@ final class MobilePickingExecution
             'packingJobId' => $packing === null ? null : (string) $packing,
             'recordedAt' => $event->created_at->copy()->utc()->format('Y-m-d\TH:i:s\Z'),
             'correlationId' => $event->correlation_id,
-        ];
+        ] + ($multi ? ['stepId' => $event->operational_task_step_id === null ? null : (string) $event->operational_task_step_id] : []);
     }
 
     private function assignment(array $assignment): array
