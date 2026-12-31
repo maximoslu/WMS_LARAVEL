@@ -56,6 +56,8 @@ param(
 
     [switch]$GuidedReceipt,
 
+    [switch]$GuidedPalletReceipt,
+
     [switch]$CountDiscrepancies,
 
     [switch]$CountDiscrepancyApproval,
@@ -181,6 +183,9 @@ if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerS
 if ($GuidedReceipt -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La recepción guiada exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($GuidedPalletReceipt -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
+    throw 'La recepción de palés y pico exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
+}
 if ($CountDiscrepancies -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La consulta de discrepancias exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
@@ -200,6 +205,7 @@ if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de pic
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
+if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
 if ($CountDiscrepancyApproval) { Write-Output 'Aprobación de discrepancia: 24 a 18 unidades, comprobante, ajuste único y retirada.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
@@ -280,6 +286,7 @@ try {
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
+    $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
@@ -334,12 +341,14 @@ try {
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt -or $script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS = if ($script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT = $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS
             $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCIES_READ = if ($script:mobileGroupedCountDiscrepancies) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCY_APPROVAL = if ($script:mobileGroupedCountApproval) { 'true' } else { 'false' }
-            if ($script:mobileGroupedGuidedReceipt) {
+            if ($script:mobileGroupedGuidedReceipt -or $script:mobileGroupedGuidedPalletReceipt) {
                 $environment.WMS_PDA_GUIDED_RECEIPTS = 'true'
-                $environment.WMS_MOBILE_GROUP_GUIDED_RECEIPT = 'true'
+                $environment.WMS_MOBILE_GROUP_GUIDED_RECEIPT = if ($script:mobileGroupedGuidedReceipt) { 'true' } else { 'false' }
                 $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '30'
                 $environment.WMS_TASK_HEARTBEAT_SECONDS = '5'
             }
@@ -708,6 +717,23 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_DELTA_UNITS = [string]$differences.deltaUnits
             $scenarioEnvironment.MAXIMO_LAB_COUNT_DISCREPANCY_MOVEMENT_ID = $differences.movementId
         }
+        if ($GuidedPalletReceipt) {
+            $palletReceipt = $fixture.guidedPalletReceipt
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TASK_ID = $palletReceipt.guidedReceiptTaskId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_RECEIPT_ID = $palletReceipt.guidedReceiptRecordId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_CLIENT_ID = $palletReceipt.guidedReceiptClientId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_WAREHOUSE_ID = $palletReceipt.guidedReceiptWarehouseId
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_REFERENCE = $palletReceipt.guidedReceiptReference
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_NOTICE = $palletReceipt.guidedReceiptNotice
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_ARTICLE = $palletReceipt.guidedReceiptArticle
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_LOCATION = $palletReceipt.guidedReceiptLocation
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_LOT = $palletReceipt.guidedReceiptLot
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_UNITS_PER_PALLET = [string]$palletReceipt.guidedReceiptComposition.unitsPerPallet
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_FULL_PALLETS = [string]$palletReceipt.guidedReceiptComposition.fullPallets
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_PEAK_UNITS = [string]$palletReceipt.guidedReceiptComposition.peakUnits
+            $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TOTAL_UNITS = [string]$palletReceipt.guidedReceiptAcceptedUnits
+        }
         if ($GuidedReceipt) {
             $guided = $fixture.guidedReceipt
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_E2E = '1'
@@ -911,6 +937,7 @@ try {
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
+                if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
             } finally {

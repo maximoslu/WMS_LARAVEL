@@ -42,6 +42,10 @@ try {
     $guidedReceipt = config('mobile.guided_receipts') === true && config('wms.pda_guided_receipts') === true
         && getenv('WMS_MOBILE_GROUP_GUIDED_RECEIPT') === 'true' ? new MobileGuidedReceiptFixture($cohort) : null;
     $browserGuidedReceipt = $guidedReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER') === 'true';
+    $guidedPalletReceipt = config('mobile.guided_receipts') === true && config('wms.pda_guided_receipts') === true
+        && config('mobile.guided_receipt_pallets') === true && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT') === 'true'
+        ? new MobileGuidedReceiptFixture($cohort, pallets: true) : null;
+    $browserGuidedPalletReceipt = $guidedPalletReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER') === 'true';
     $receiptQuarantine = config('mobile.receipt_quarantine_read') === true ? new MobileReceiptQuarantineFixture($cohort) : null;
     $receiptQuarantineSnapshot = (string) getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_SNAPSHOT');
     $dispatchLoading = config('mobile.dispatch_loading_read') === true ? new MobileDispatchLoadingLabFixture($cohort) : null;
@@ -79,6 +83,7 @@ try {
             $fixture->close(...),
             fn (): array => $countDiscrepancies?->close() ?? [],
             fn (): array => $guidedReceipt?->close() ?? [],
+            fn (): array => $guidedPalletReceipt?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
             fn (): array => $execution?->close() ?? [],
@@ -112,6 +117,7 @@ try {
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
             + ($countDiscrepancies?->audit($countDiscrepancySnapshot) ?? [])
             + ($guidedReceipt?->audit($browserGuidedReceipt) ?? [])
+            + ($guidedPalletReceipt?->audit($browserGuidedPalletReceipt) ?? [])
             + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
             + ($picking?->audit() ?? []) + $auditPacking()
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
@@ -124,6 +130,7 @@ try {
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
             + ($countDiscrepancies === null ? [] : ['countDiscrepancies' => $countDiscrepancies->seed()])
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
+            + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
