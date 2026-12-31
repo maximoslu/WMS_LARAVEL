@@ -666,3 +666,7 @@ Producto `cca8b538`. SQLite pasó 8 pruebas y 319 aserciones, incluido el caso d
 El opt-in `-AgendaBlind -ReceiptCheckCompletion` reutiliza las entradas sintéticas de .51 y prepara tres tareas documentales. La principal queda pendiente sin toma. Para el segundo albarán de la misma pareja, Almacén tiene una toma Web vigente. La tercera tarea pertenece a la pareja ajena. El callback `test-receipt-check-completion-consumer.ps1` recibe los datos `MAXIMO_LAB_RECEIPT_CHECK_COMPLETION_*` y emite una toma Mobile y una confirmación documental. La recuperación lee el acuse original desde otra sesión.
 
 El auditor concilia `acquire` y los tres eventos WMS `start`, `confirm_step` y `close`, con el cierre en versión 5 y sin toma vigente. Verifica el actor, la vinculación entre confirmación y acuse, el albarán y las huellas de los controles, el inventario y los ámbitos. SQLite aprobó 25 pruebas y 647 aserciones con la cohorte y las regresiones de alta, asignación, cierre y tareas Web. La ejecución HTTPS/MySQL queda para la ventana coordinada.
+
+### Liberación voluntaria de una toma de comprobación documental .60
+
+Servidor_MONGE · Almacén · Rama `codex/mobile-fase3/receipt-check-release`, base .59 `39994a32`. DEC-001 y DEC-002. Fijar primero el contrato .71 y aplicar el comando WMS `release` a una toma Mobile vigente de una comprobación pendiente con un único paso intacto. Acreditar motivo, actor, familia, pareja y versión. El acuse se recuperará desde el evento canónico tras una nueva toma. Pruebas exclusivamente aisladas.
