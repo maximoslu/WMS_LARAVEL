@@ -13,9 +13,9 @@ use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnClosureController;
 use App\Http\Controllers\Mobile\PortalReturnDecisionController;
+use App\Http\Controllers\Mobile\PortalReturnDispositionController;
 use App\Http\Controllers\Mobile\PortalReturnIntakeController;
 use App\Http\Controllers\Mobile\PortalReturnReceivingController;
-use App\Http\Controllers\Mobile\PortalReturnReintegrationController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
@@ -42,14 +42,20 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/returns/{case}/closure-operations/{key}', [PortalReturnClosureController::class, 'operation'])
             ->whereUuid(['case', 'key'])->name('returns.closure.operation');
 
-        Route::get('/returns/reintegration-queue', [PortalReturnReintegrationController::class, 'index'])->name('returns.reintegration.index');
-        Route::get('/returns/reintegration-locations', [PortalReturnReintegrationController::class, 'locations'])->name('returns.reintegration.locations');
-        Route::get('/returns/{case}/lines/{line}/reintegration-operations/{key}', [PortalReturnReintegrationController::class, 'operation'])
+        Route::get('/returns/reintegration-queue', [PortalReturnDispositionController::class, 'index'])->name('returns.reintegration.index');
+        Route::get('/returns/reintegration-locations', [PortalReturnDispositionController::class, 'locations'])->name('returns.reintegration.locations');
+        Route::get('/returns/{case}/lines/{line}/reintegration-operations/{key}', [PortalReturnDispositionController::class, 'operation'])
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.reintegration.operation');
-        Route::get('/returns/rejection-queue', [PortalReturnReintegrationController::class, 'index'])
-            ->defaults('rejection', true)->name('returns.rejection.index');
-        Route::get('/returns/{case}/lines/{line}/rejection-operations/{key}', [PortalReturnReintegrationController::class, 'operation'])
-            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('rejection', true)->name('returns.rejection.operation');
+        Route::get('/returns/rejection-queue', [PortalReturnDispositionController::class, 'index'])
+            ->defaults('disposition', 'reject')->name('returns.rejection.index');
+        Route::get('/returns/{case}/lines/{line}/rejection-operations/{key}', [PortalReturnDispositionController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'reject')->name('returns.rejection.operation');
+        Route::get('/returns/hold-queue', [PortalReturnDispositionController::class, 'index'])
+            ->defaults('disposition', 'hold')->name('returns.hold.index');
+        Route::get('/returns/hold-locations', [PortalReturnDispositionController::class, 'locations'])
+            ->defaults('disposition', 'hold')->name('returns.hold.locations');
+        Route::get('/returns/{case}/lines/{line}/hold-operations/{key}', [PortalReturnDispositionController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'hold')->name('returns.hold.operation');
 
         Route::get('/portal/returns/{case}/decision-context', [PortalReturnDecisionController::class, 'context'])
             ->whereUuid('case')->name('portal.returns.decision.context');
@@ -129,12 +135,15 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/portal/returns/{case}/decision', [PortalReturnDecisionController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-portal-return-decision', MobileBearer::class])
         ->name('portal.returns.decision.store');
-    Route::post('/returns/{case}/lines/{line}/reintegrate', [PortalReturnReintegrationController::class, 'store'])
+    Route::post('/returns/{case}/lines/{line}/reintegrate', [PortalReturnDispositionController::class, 'store'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
         ->middleware(['throttle:30,1,mobile-return-reintegration', MobileBearer::class])->name('returns.reintegration.store');
-    Route::post('/returns/{case}/lines/{line}/reject', [PortalReturnReintegrationController::class, 'store'])
-        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')->defaults('rejection', true)
+    Route::post('/returns/{case}/lines/{line}/reject', [PortalReturnDispositionController::class, 'store'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'reject')
         ->middleware(['throttle:30,1,mobile-return-rejection', MobileBearer::class])->name('returns.rejection.store');
+    Route::post('/returns/{case}/lines/{line}/hold', [PortalReturnDispositionController::class, 'store'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')->defaults('disposition', 'hold')
+        ->middleware(['throttle:30,1,mobile-return-hold', MobileBearer::class])->name('returns.hold.store');
     Route::post('/returns/{case}/close', [PortalReturnClosureController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-closure', MobileBearer::class])
         ->name('returns.closure.store');

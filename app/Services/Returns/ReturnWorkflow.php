@@ -274,7 +274,10 @@ final class ReturnWorkflow
                 $this->stock->discard($actor, $line, $reason, $key);
             }
         } elseif ($decision !== 'reject') {
-            $this->stock->post($actor, $case, $line, (int) ($data['location_id'] ?? 0), $reason, $key, $decision === 'hold');
+            $this->stock->post(
+                $actor, $case, $line, (int) ($data['location_id'] ?? 0), $reason, $key, $decision === 'hold',
+                requireAccreditedQuarantine: ($data['require_accredited_quarantine'] ?? false) === true,
+            );
         }
 
         $line->update([

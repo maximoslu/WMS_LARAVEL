@@ -88,8 +88,16 @@ final class ReturnStock
         return $movement;
     }
 
-    public function post(User $actor, ReturnCase $case, ReturnLine $line, int $locationId, string $reason, string $key, bool $hold): GoodsReceipt
-    {
+    public function post(
+        User $actor,
+        ReturnCase $case,
+        ReturnLine $line,
+        int $locationId,
+        string $reason,
+        string $key,
+        bool $hold,
+        bool $requireAccreditedQuarantine = false,
+    ): GoodsReceipt {
         if ($line->inventory_movement_id === null || $case->client_id === null) {
             $this->fail('Identifica el propietario y la partida expedida antes de contabilizar.');
         }
@@ -134,6 +142,9 @@ final class ReturnStock
         $use = $this->accreditation->operationalUse($location, currentRead: true);
         if ($use === LocationUse::Blocked || (! $hold && $use === LocationUse::Quarantine)) {
             $this->fail('El uso operativo de la ubicación no permite esa decisión.');
+        }
+        if ($requireAccreditedQuarantine && $use !== LocationUse::Quarantine) {
+            $this->fail('Selecciona una ubicación acreditada de cuarentena.');
         }
         if (! $hold) {
             $this->checkAvailableDates($item, $observed['dates']);
