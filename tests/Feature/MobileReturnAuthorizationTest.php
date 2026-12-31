@@ -1148,6 +1148,62 @@ final class MobileReturnAuthorizationTest extends TestCase
     }
 
 
+    public function test_admin_declines_a_requested_portal_return_and_owner_reads_the_outcome(): void
+    {
+        config(['mobile.return_decline' => true]);
+        $fixture = ReturnFixture::make();
+        $other = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $foreign = $this->requestReturn($other);
+        $headers = $this->headers($fixture['admin']);
+        $foreignHeaders = $this->headers($other['admin']);
+        $pair = http_build_query(['clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id]);
+        $queue = self::API.'/returns/decline-queue?'.$pair;
+        $path = self::API.'/returns/'.$case->public_id;
+        $movements = DB::table('inventory_movements')->count();
+        $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonFragment(['key' => 'returns.decline']);
+        $this->getJson($queue, $foreignHeaders)->assertNotFound();
+        $this->getJson($queue, $this->headers($fixture['operator']))->assertForbidden();
+        $precondition = $this->getJson($queue, $headers)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.expectedUnits', 3)
+            ->json('items.0.precondition');
+        $key = (string) Str::uuid();
+        $receiptPath = $path.'/decline-operations/'.$key;
+        $body = ['precondition' => $precondition, 'reason' => 'La documentación de la solicitud ficticia no coincide'];
+        $writeHeaders = $headers + ['Idempotency-Key' => $key];
+        $this->postJson($path.'/decline', $body + ['requiresClientDecision' => true], $writeHeaders)->assertUnprocessable();
+        $this->postJson($path.'/decline', ['precondition' => str_repeat('0', 64)] + $body, $writeHeaders)->assertConflict();
+        $this->getJson($receiptPath, $headers)->assertNotFound();
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        $proof = $this->postJson($path.'/decline', $body, $writeHeaders)->assertOk()->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('state', 'declined')->assertJsonMissingPath('reason')->json();
+        $this->assertNotEmpty($proof['closedAt']);
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $headers)->assertNoContent();
+
+        $resumed = $this->headers($fixture['admin']);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $foreignHeaders)->assertNotFound();
+        $this->getJson($path.'/authorization-operations/'.$key, $resumed)->assertNotFound();
+        $this->postJson($path.'/decline', $body, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($path.'/decline', ['reason' => 'Otro motivo'] + $body, $resumed + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($path.'/authorize', $body + ['requiresClientDecision' => false], $resumed + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict();
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson(self::API.'/portal/returns/'.$case->public_id, $this->headers($fixture['customer']))
+            ->assertOk()->assertJsonPath('summary.state', 'declined')->assertJsonPath('summary.stateLabel', 'Denegada')
+            ->assertJsonMissing(['reason' => $body['reason']]);
+        $this->assertSame('requested', $foreign->refresh()->state);
+        $this->assertSame('expected', $case->lines()->sole()->state);
+        $this->assertNull($case->refresh()->arrived_at);
+        $this->assertNull($case->authorized_at);
+        $this->assertSame(1, $case->events()->where('action', 'decline')->where('message', $body['reason'])->count());
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', $movements);
+    }
+
+
     private function requestReturn(array $fixture): ReturnCase
     {
         $path = self::API.'/shipments/expedicion-'.$fixture['dispatch']->id.'/return-requests';

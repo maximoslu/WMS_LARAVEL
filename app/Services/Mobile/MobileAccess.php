@@ -172,6 +172,9 @@ final class MobileAccess
         if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::OPERATION, 'scopes' => $returnScopes] + $scope;
         }
+        if ($this->canDeclineReturns($user) && ($declineScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnIntake::DECLINE, 'scopes' => $declineScopes] + $scope;
+        }
         if ($this->canRecordPortalReturnArrival($user) && ($arrivalScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::ARRIVAL, 'scopes' => $arrivalScopes] + $scope;
         }
@@ -414,6 +417,12 @@ final class MobileAccess
     public function canAuthorizeReturns(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_authorization') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function canDeclineReturns(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_decline') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 

@@ -18,6 +18,7 @@ return [
     'task_supervisor_assignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT', false) === true,
     'task_supervisor_reassignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT', false) === true,
     'return_authorization' => $grouped && env('WMS_MOBILE_LAB_RETURN_AUTHORIZATION', false) === true,
+    'return_decline' => $grouped && env('WMS_MOBILE_LAB_RETURN_DECLINE', false) === true,
     'return_arrival' => $grouped && env('WMS_MOBILE_LAB_RETURN_ARRIVAL', false) === true,
     'return_receiving' => $grouped && env('WMS_MOBILE_LAB_RETURN_RECEIVING', false) === true,
     'return_inspection' => $grouped && env('WMS_MOBILE_LAB_RETURN_INSPECTION', false) === true,
