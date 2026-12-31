@@ -5,6 +5,7 @@ namespace App\Services\ShiftBoard;
 use App\Models\OperationalTask;
 use App\Models\User;
 use App\Services\OperationalTasks\TaskAccess;
+use App\Services\OperationalTasks\TaskOrigin;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
@@ -28,6 +29,8 @@ final class ShiftBoard
 
     public const QUEUES = ['open' => 'Pendientes', 'exceptions' => 'Excepciones', 'all' => 'Todas'];
 
+    public const OPEN_QUEUES = ['open', 'exceptions'];
+
     private const PER_PAGE = 30;
 
     public function __construct(private readonly TaskAccess $access) {}
@@ -40,14 +43,7 @@ final class ShiftBoard
         return DB::transaction(function () use ($actor, $filters, $at): array {
             $visible = $this->access->visible($actor);
             $filtered = $this->filtered($visible, $filters, $at);
-            $counts = array_fill_keys(array_keys(self::STATES), 0);
-            $assignmentCounts = array_fill_keys(array_keys(self::ASSIGNMENTS), 0);
-
-            foreach ((clone $filtered)->select('state', 'assignment')->selectRaw('count(*) as total')
-                ->groupBy('state', 'assignment')->get() as $row) {
-                $counts[$row->state] += (int) $row->total;
-                $assignmentCounts[$row->assignment] += (int) $row->total;
-            }
+            [$counts, $assignmentCounts] = $this->counts($filtered);
 
             return [
                 'filters' => $filters,
@@ -66,6 +62,45 @@ final class ShiftBoard
                 'workload' => $this->workload($filtered, $filters),
             ];
         });
+    }
+
+    /** Read one authorized pair without selecting Web workload, people or incident text. */
+    public function readPair(User $actor, int $clientId, int $warehouseId, string $queue, array $filters, int $page): array
+    {
+        $at = now()->toImmutable()->startOfSecond();
+
+        return DB::transaction(function () use ($actor, $clientId, $warehouseId, $queue, $filters, $page, $at): array {
+            $visible = $this->access->visible($actor)->where('operational_tasks.client_id', $clientId)
+                ->where('operational_tasks.warehouse_id', $warehouseId);
+            $filtered = $this->filtered($visible, ['queue' => $queue] + $filters, $at);
+            [$counts, $assignmentCounts] = $this->counts($filtered);
+            $total = array_sum($counts);
+            unset($counts['closed']);
+            $tasks = $this->inBoardOrder($filtered)->paginate(self::PER_PAGE, ['id', 'source_type', 'state', 'priority', 'assignment'],
+                page: $page, total: $total);
+
+            return [
+                'clientId' => (string) $clientId, 'warehouseId' => (string) $warehouseId, 'queue' => $queue,
+                'observedAt' => $at->utc()->toIso8601ZuluString(), 'stateCounts' => $counts, 'assignmentCounts' => $assignmentCounts,
+                'total' => $total, 'page' => $page, 'nextPage' => $tasks->hasMorePages() && $page < 1000 ? $page + 1 : null,
+                'items' => $tasks->getCollection()->map(fn (object $row): array => [
+                    'id' => (string) $row->id, 'sourceType' => isset(TaskOrigin::SOURCES[$row->source_type]) ? $row->source_type : 'other',
+                    'state' => $row->state, 'priority' => $this->priority((int) $row->priority), 'assignment' => $row->assignment,
+                ])->all(),
+            ];
+        });
+    }
+
+    private function counts(Query $filtered): array
+    {
+        $counts = array_fill_keys(array_keys(self::STATES), 0);
+        $assignmentCounts = array_fill_keys(array_keys(self::ASSIGNMENTS), 0);
+        foreach ((clone $filtered)->select('state', 'assignment')->selectRaw('count(*) as total')->groupBy('state', 'assignment')->get() as $row) {
+            $counts[$row->state] += (int) $row->total;
+            $assignmentCounts[$row->assignment] += (int) $row->total;
+        }
+
+        return [$counts, $assignmentCounts];
     }
 
     private function filtered(Builder $visible, array $filters, CarbonImmutable $at): Query
@@ -128,14 +163,13 @@ final class ShiftBoard
             ->whereColumn('operational_task_id', 'board_tasks.id')
             ->where('kind', 'physical')->where('status', OperationalTask::IN_PROGRESS)->limit(1);
 
-        return (clone $filtered)
+        return $this->inBoardOrder($filtered)
             ->join('clients', 'clients.id', '=', 'board_tasks.client_id')
             ->join('warehouses', 'warehouses.id', '=', 'board_tasks.warehouse_id')
             ->leftJoin('users', 'users.id', '=', 'board_tasks.assignee_id')
             ->select([
                 'board_tasks.*', 'clients.name as client', 'warehouses.name as warehouse', 'users.name as assignee',
             ])->selectSub($incident, 'incident')->selectSub($uncertain, 'uncertain_step')
-            ->orderBy('board_tasks.priority')->orderBy('board_tasks.created_at')->orderBy('board_tasks.id')
             ->paginate(self::PER_PAGE, total: $total)
             ->appends($filters + ['workload_page' => request()->integer('workload_page', 1)])
             ->through(function (object $row) use ($at): array {
@@ -150,7 +184,7 @@ final class ShiftBoard
                     'warehouse' => $row->warehouse,
                     'assignee' => $row->assignee,
                     'state' => $row->state,
-                    'priority' => array_search((int) $row->priority, OperationalTask::PRIORITIES, true) ?: 'normal',
+                    'priority' => $this->priority((int) $row->priority),
                     'assignment' => $row->assignment,
                     'expires_at' => $row->assignment === 'none' ? null : CarbonImmutable::parse($row->assignment_expires_at)->setTimezone('Europe/Madrid'),
                     'elapsed_minutes' => $started?->lte($end) ? (int) $started->diffInMinutes($end) : null,
@@ -160,6 +194,16 @@ final class ShiftBoard
                             && ($row->state === 'paused' || ($row->state === 'active' && $row->assignment === 'expired')))),
                 ];
             });
+    }
+
+    private function inBoardOrder(Query $filtered): Query
+    {
+        return (clone $filtered)->orderBy('board_tasks.priority')->orderBy('board_tasks.created_at')->orderBy('board_tasks.id');
+    }
+
+    private function priority(int $priority): string
+    {
+        return array_search($priority, OperationalTask::PRIORITIES, true) ?: 'normal';
     }
 
     private function workload(Query $filtered, array $filters): LengthAwarePaginator
