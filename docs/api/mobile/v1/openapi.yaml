@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.74
+  version: 1.8.0-lab.75
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3954,6 +3954,68 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-incident-resolution-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileReceiptCheckIncidentResolutionContext
+      x-mobile-capability: tasks.receipt-check.incident.resolve
+      description: Presenta a Administración la comprobación .51 de su pareja vigente, el momento de la incidencia .64 abierta y su precondición. El motivo del operario permanece en el registro WMS.
+      responses:
+        '200':
+          description: Identidades, estado, versión y precondición.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptCheckIncidentResolutionContext' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/resolve-receipt-check-incident:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    post:
+      operationId: resolveMobileReceiptCheckIncident
+      x-mobile-capability: tasks.receipt-check.incident.resolve
+      description: Registra el motivo de Administración en WMS y deja la comprobación en pausa. Conserva el paso pendiente, el responsable, la toma, el albarán y las existencias.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReceiptCheckIncidentResolutionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptCheckIncidentResolutionReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-incident-resolution-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReceiptCheckIncidentResolutionReceipt
+      x-mobile-capability: tasks.receipt-check.incident.resolve
+      description: Recupera el comprobante original para la misma persona de Administración y la pareja vigente, también tras iniciar otra sesión o cambiar el estado posterior de la tarea.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptCheckIncidentResolutionReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/receipt-execution:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -4837,6 +4899,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileReceiptCheckIncidentReceipt' }
+    MobileReceiptCheckIncidentResolutionReceipt:
+      description: Comprobante de resolución administrativa de una incidencia de comprobación documental.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReceiptCheckIncidentResolutionReceipt' }
     MobileReceiptTaskCreationReceipt:
       description: Comprobante de alta de la tarea de comprobación documental.
       headers:
@@ -8621,6 +8691,48 @@ components:
         warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         previousTaskStatus: { type: string, enum: [pending, in_progress, paused] }
         taskStatus: { type: string, const: incident }
+        stepStatus: { type: string, const: pending }
+        version: { type: integer, minimum: 2, maximum: 4294967295 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobileReceiptCheckIncidentResolutionContext:
+      type: object
+      additionalProperties: false
+      required: [taskId, receiptId, stepId, clientId, warehouseId, receiptReference, receiptStatus, taskStatus, stepStatus, version, incidentRecordedAt, precondition]
+      properties:
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptReference: { type: string }
+        receiptStatus: { type: string, enum: [draft, pending_review] }
+        taskStatus: { type: string, const: incident }
+        stepStatus: { type: string, const: pending }
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        incidentRecordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        precondition: { $ref: '#/components/schemas/MobileReceiptCheckCompletionPrecondition' }
+    MobileReceiptCheckIncidentResolutionInput:
+      type: object
+      additionalProperties: false
+      required: [version, precondition, reason]
+      properties:
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        precondition: { $ref: '#/components/schemas/MobileReceiptCheckCompletionPrecondition' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReceiptCheckIncidentResolutionReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, taskId, receiptId, stepId, clientId, warehouseId, previousTaskStatus, taskStatus, stepStatus, version, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        previousTaskStatus: { type: string, const: incident }
+        taskStatus: { type: string, const: paused }
         stepStatus: { type: string, const: pending }
         version: { type: integer, minimum: 2, maximum: 4294967295 }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
