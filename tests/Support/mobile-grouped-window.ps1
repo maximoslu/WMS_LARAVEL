@@ -16,6 +16,7 @@ param(
 
     [switch]$AgendaBlind,
     [switch]$BookingApproval,
+    [switch]$BookingRejection,
 
     [switch]$PickingPlanning,
 
@@ -112,6 +113,7 @@ $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Subs
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
+$runBookingDecision = $BookingApproval -or $BookingRejection
 $runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
@@ -171,11 +173,12 @@ if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateM
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
 if ($BlindCapture -and !$AgendaBlind) { throw 'La captura ciega requiere la ventana AgendaBlind.' }
-if ($BookingApproval) {
-    $bookingWindowParameters = @('Mode', 'GroupCommit', 'GroupCohort', 'ConsumerScript', 'AgendaBlind', 'BookingApproval')
+if ($runBookingDecision) {
+    $bookingSwitch = if ($BookingRejection) { 'BookingRejection' } else { 'BookingApproval' }
+    $bookingWindowParameters = @('Mode', 'GroupCommit', 'GroupCohort', 'ConsumerScript', 'AgendaBlind', $bookingSwitch)
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object { $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent -and $_ -notin $bookingWindowParameters })
     if (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $otherCircuits.Count) {
-        throw 'BookingApproval exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con su cola SQL exclusiva.'
+        throw "$bookingSwitch exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con su cola SQL exclusiva."
     }
 }
 if ($BlindCaptureConsumer -and (!$BlindCapture -or !$ConsumerScript)) {
@@ -302,6 +305,7 @@ if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación ini
 if ($SupervisorTaskReassignment) { Write-Output 'Opt-in adicional: reasignación supervisora de una tarea de recepción pendiente con toma vigente.' }
 if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
 if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, una entrega interna en cola SQL exclusiva y lectura por el titular.' }
+if ($BookingRejection) { Write-Output 'Opt-in adicional: rechazo de Agenda, motivo de auditoría y entrega interna en cola SQL exclusiva.' }
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
 if ($ReturnInspection) { Write-Output 'Opt-in adicional: inspección conforme de dos unidades con lote y pico, acuse por línea y lectura del titular.' }
@@ -404,6 +408,7 @@ try {
     $script:mobileGroupedSupervisorTaskReassignment = $SupervisorTaskReassignment.IsPresent
     $script:mobileGroupedSupervisorReturnAuthorization = $SupervisorReturnAuthorization.IsPresent
     $script:mobileGroupedBookingApproval = $BookingApproval.IsPresent
+    $script:mobileGroupedBookingRejection = $BookingRejection.IsPresent
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
     $script:mobileGroupedReturnInspection = $ReturnInspection.IsPresent
@@ -442,11 +447,14 @@ try {
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
             $environment.WMS_MOBILE_GROUP_BOOKING_APPROVAL = if ($script:mobileGroupedBookingApproval) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_BOOKING_APPROVAL = $environment.WMS_MOBILE_GROUP_BOOKING_APPROVAL
-            if ($script:mobileGroupedBookingApproval) {
+            $environment.WMS_MOBILE_GROUP_BOOKING_REJECTION = if ($script:mobileGroupedBookingRejection) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_BOOKING_REJECTION = $environment.WMS_MOBILE_GROUP_BOOKING_REJECTION
+            if ($runBookingDecision) {
+                $bookingAction = if ($script:mobileGroupedBookingRejection) { 'rejection' } else { 'approval' }
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
-                $environment.DB_QUEUE = 'mobile-booking-approval-' + $GroupCohort.ToLowerInvariant()
+                $environment.DB_QUEUE = 'mobile-booking-' + $bookingAction + '-' + $GroupCohort.ToLowerInvariant()
             }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
@@ -613,12 +621,12 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
-            if ($BookingApproval) {
+            if ($runBookingDecision) {
                 $baseline = $fixture.bookingApproval.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
                 if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
                     $fixture.bookingApproval.queue -cne $groupFixtureEnvironment.DB_QUEUE) {
-                    throw 'Faltan las huellas o la cola aislada de la aprobación de Agenda.'
+                    throw 'Faltan las huellas o la cola aislada de la decisión de Agenda.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
@@ -995,22 +1003,29 @@ try {
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
         }
-        if ($BookingApproval) {
+        if ($runBookingDecision) {
             $approval = $fixture.bookingApproval
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_E2E = '1'
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_BOOKING_ID = $approval.bookingId
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_REFERENCE = $approval.reference
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_CLIENT_ID = $approval.clientId
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_WAREHOUSE_ID = $approval.warehouseId
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OTHER_BOOKING_ID = $approval.otherBookingId
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OTHER_REFERENCE = $approval.otherReference
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OWNER_LOGIN = $approval.ownerLogin
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OTHER_OWNER_LOGIN = $approval.otherOwnerLogin
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_SCHEDULED_DATE = $approval.scheduledDate
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_TIME_FROM = $approval.timeFrom
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_TIME_TO = $approval.timeTo
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_LOADING_DOCK = $approval.loadingDock
-            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_PALLETS = [string]$approval.pallets
+            $bookingPrefix = if ($BookingRejection) { 'MAXIMO_LAB_BOOKING_REJECTION_' } else { 'MAXIMO_LAB_BOOKING_APPROVAL_' }
+            $bookingFields = @{
+                E2E = '1'
+                BOOKING_ID = $approval.bookingId
+                REFERENCE = $approval.reference
+                CLIENT_ID = $approval.clientId
+                WAREHOUSE_ID = $approval.warehouseId
+                OTHER_BOOKING_ID = $approval.otherBookingId
+                OTHER_REFERENCE = $approval.otherReference
+                OWNER_LOGIN = $approval.ownerLogin
+                OTHER_OWNER_LOGIN = $approval.otherOwnerLogin
+                SCHEDULED_DATE = $approval.scheduledDate
+                TIME_FROM = $approval.timeFrom
+                TIME_TO = $approval.timeTo
+                LOADING_DOCK = $approval.loadingDock
+                PALLETS = [string]$approval.pallets
+            }
+            foreach ($field in $bookingFields.GetEnumerator()) {
+                $scenarioEnvironment[$bookingPrefix + $field.Key] = $field.Value
+            }
+            if ($BookingRejection) { $scenarioEnvironment.MAXIMO_LAB_BOOKING_REJECTION_REASON = $approval.reason }
         }
         if ($BlindCapture) {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
@@ -1449,7 +1464,7 @@ try {
             }
             try {
                 $groupConsumerStarted = $true
-                if ($BookingApproval) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
+                if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($ReceiptQuarantineRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER = 'true' }
@@ -1467,8 +1482,9 @@ try {
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
-                if ($BookingApproval) {
-                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'deliver-booking-approval') $groupFixtureEnvironment)
+                if ($runBookingDecision) {
+                    $deliveryAction = if ($BookingRejection) { 'deliver-booking-rejection' } else { 'deliver-booking-approval' }
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,$deliveryAction) $groupFixtureEnvironment)
                 }
             } finally {
                 foreach ($entry in $previous.GetEnumerator()) {
@@ -1586,11 +1602,12 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
-                        if ($BookingApproval) {
+                        if ($runBookingDecision) {
                             $bookingRetirement = $closed.Stdout | ConvertFrom-Json
-                            if ($bookingRetirement.bookingApprovalBookingsCancelled -ne 2 -or $bookingRetirement.bookingApprovalScopesRetired -ne 1 -or
-                                $bookingRetirement.bookingApprovalAccountsRetired -ne 2 -or $bookingRetirement.bookingApprovalClientsArchived -ne 2) {
-                                throw 'No se acreditó la retirada de las citas, el ámbito y las cuentas sintéticas de aprobación de Agenda.'
+                            $metricPrefix = if ($BookingRejection) { 'bookingRejection' } else { 'bookingApproval' }
+                            if ($bookingRetirement.($metricPrefix + 'BookingsCancelled') -ne 2 -or $bookingRetirement.($metricPrefix + 'ScopesRetired') -ne 1 -or
+                                $bookingRetirement.($metricPrefix + 'AccountsRetired') -ne 2 -or $bookingRetirement.($metricPrefix + 'ClientsArchived') -ne 2) {
+                                throw 'No se acreditó la retirada de las citas, el ámbito y las cuentas sintéticas de la decisión de Agenda.'
                             }
                         }
                         if ($runGroupedReturn) {
