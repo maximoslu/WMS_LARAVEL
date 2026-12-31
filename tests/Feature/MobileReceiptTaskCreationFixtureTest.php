@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptCheckIncidentResolutionFixture;
+use Tests\Support\MobileReceiptCheckLifecycleFixture;
 use Tests\Support\MobileReceiptCheckResumeFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
@@ -445,6 +446,84 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
             'receiptCheckIncidentResolutionSeedSessionsRevoked' => 1, 'receiptCheckIncidentResolutionPeerAccountsRetired' => 1,
         ], $fixture->close());
         $this->getJson($operation, $secondFamily)->assertNotFound();
+    }
+
+    public function test_one_receipt_runs_the_full_documentary_lifecycle_and_audits_downloading_before_close(): void
+    {
+        [$admin, $operator] = $this->actors();
+        config([
+            'mobile.receipt_check_incident' => true, 'mobile.receipt_check_incident_resolution' => true,
+            'mobile.receipt_check_resume' => true, 'mobile.receipt_check_document' => true, 'mobile.receipt_check_completion' => true,
+        ]);
+        Storage::fake('local');
+        $fixture = new MobileReceiptCheckLifecycleFixture('RL31DEC76B001');
+        $manifest = $fixture->seed();
+        $baseline = $manifest['baseline'];
+        $this->assertSame(0, $fixture->audit($baseline, false)['receiptCheckLifecycleTasks']);
+        $adminHeaders = $this->headers($admin);
+        $operatorHeaders = $this->headers($operator);
+        $newFamily = $this->headers($operator);
+        $pair = ['clientId' => $manifest['clientId'], 'warehouseId' => $manifest['warehouseId']];
+        $options = self::API.'/receipt-check-options?';
+
+        $this->getJson($options.http_build_query($pair), $adminHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.receiptId', $manifest['receiptId'])->assertJsonPath('items.0.reference', $manifest['receiptReference']);
+        $this->getJson($options.http_build_query($pair), $operatorHeaders)->assertForbidden();
+        $this->getJson($options.http_build_query(['clientId' => $manifest['otherClientId'], 'warehouseId' => $manifest['otherWarehouseId']]), $adminHeaders)
+            ->assertNotFound();
+        $creationKey = (string) Str::uuid();
+        $creation = $this->postJson(self::API.'/receipt-checks', $pair + ['receiptId' => $manifest['receiptId'], 'priority' => 'urgent'],
+            $adminHeaders + ['Idempotency-Key' => $creationKey])->assertCreated()->assertJsonPath('version', 1)->json();
+        $path = self::API.'/'.$creation['taskId'];
+        $this->getJson(self::API.'/receipt-check-operations/'.$creationKey, $adminHeaders)->assertOk()->assertExactJson($creation);
+        $this->getJson(self::API.'/'.$manifest['webTaskId'].'/receipt-check-document', $operatorHeaders)->assertConflict();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].'/receipt-check-document', $operatorHeaders)->assertNotFound();
+
+        $take = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 1], $operatorHeaders + ['Idempotency-Key' => $take])->assertOk()
+            ->assertJsonPath('version', 2)->assertJsonPath('assignment.id', $take);
+        $review = $this->getJson($path.'/receipt-check-incident-context', $operatorHeaders)->assertOk()
+            ->assertJsonPath('stepId', $creation['nextStepId'])->assertJsonPath('taskStatus', 'pending')->assertJsonPath('assignmentId', $take)->json();
+        $incidentKey = (string) Str::uuid();
+        $contextInput = static fn (array $context): array => array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+        $incident = $this->postJson($path.'/report-receipt-check-incident', $contextInput($review) + ['reason' => $manifest['incidentReason']],
+            $operatorHeaders + ['Idempotency-Key' => $incidentKey])->assertOk()->assertJsonPath('taskStatus', 'incident')->assertJsonPath('version', 4)->json();
+        $this->getJson($path.'/receipt-check-document', $operatorHeaders)->assertConflict();
+
+        $review = $this->getJson($path.'/receipt-check-incident-resolution-context', $adminHeaders)->assertOk()->assertJsonPath('version', 4)->json();
+        $resolutionKey = (string) Str::uuid();
+        $resolution = $this->postJson($path.'/resolve-receipt-check-incident', [
+            'version' => $review['version'], 'precondition' => $review['precondition'], 'reason' => $manifest['resolutionReason'],
+        ], $adminHeaders + ['Idempotency-Key' => $resolutionKey])->assertOk()->assertJsonPath('taskStatus', 'paused')->assertJsonPath('version', 5)->json();
+        $this->getJson($path.'/receipt-check-document', $operatorHeaders)->assertConflict();
+        $this->getJson($path.'/receipt-check-resume-context', $newFamily)->assertConflict();
+
+        $review = $this->getJson($path.'/receipt-check-resume-context', $operatorHeaders)->assertOk()
+            ->assertJsonPath('version', 5)->assertJsonPath('assignmentId', $take)->json();
+        $resumeKey = (string) Str::uuid();
+        $resume = $this->postJson($path.'/resume-receipt-check', $contextInput($review), $operatorHeaders + ['Idempotency-Key' => $resumeKey])
+            ->assertOk()->assertJsonPath('taskStatus', 'in_progress')->assertJsonPath('stepStatus', 'pending')->assertJsonPath('version', 6)->json();
+        $this->getJson($path.'/receipt-check-document', $newFamily)->assertConflict();
+        $pdf = $this->get($path.'/receipt-check-document', $operatorHeaders)->assertOk()->assertHeader('Content-Length', (string) $manifest['fileBytes']);
+        $this->assertSame($manifest['fileSha256'], hash('sha256', $pdf->getContent()));
+
+        $review = $this->getJson($path.'/receipt-check-context', $operatorHeaders)->assertOk()->assertJsonPath('version', 6)
+            ->assertJsonPath('assignmentId', $take)->assertJsonPath('stepId', $creation['nextStepId'])->json();
+        $closeKey = (string) Str::uuid();
+        $closure = $this->postJson($path.'/complete-receipt-check', $contextInput($review), $operatorHeaders + ['Idempotency-Key' => $closeKey])
+            ->assertOk()->assertJsonPath('taskStatus', 'closed')->assertJsonPath('stepStatus', 'confirmed')->assertJsonPath('version', 8)->json();
+        $this->getJson($path.'/receipt-check-document', $operatorHeaders)->assertConflict();
+        $this->getJson($path.'/receipt-check-incident-operations/'.$incidentKey, $newFamily)->assertOk()->assertExactJson($incident);
+        $this->getJson($path.'/receipt-check-incident-resolution-operations/'.$resolutionKey, $this->headers($admin))->assertOk()->assertExactJson($resolution);
+        $this->getJson($path.'/receipt-check-resume-operations/'.$resumeKey, $newFamily)->assertOk()->assertExactJson($resume);
+        $this->getJson($path.'/receipt-check-completion-operations/'.$closeKey, $newFamily)->assertOk()->assertExactJson($closure);
+        $this->assertSame([
+            'receiptCheckLifecycleTasks' => 1, 'receiptCheckLifecycleEvents' => 8, 'receiptCheckLifecycleDownloads' => 1,
+            'receiptCheckLifecycleStatus' => 'closed', 'receiptCheckLifecycleVersion' => 8,
+            'receiptCheckLifecycleStep' => 'confirmed', 'receiptCheckLifecycleMovements' => 0,
+        ], $fixture->audit($baseline, true));
+        $this->assertSame(['receiptTaskCreationScopesRetired' => 2, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
+        $this->getJson($path.'/receipt-check-completion-operations/'.$closeKey, $newFamily)->assertNotFound();
     }
 
     private function actors(): array

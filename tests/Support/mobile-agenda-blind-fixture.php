@@ -50,6 +50,7 @@ use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
 use Tests\Support\MobileSupervisorReturnAuthorizationFixture;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptCheckIncidentResolutionFixture;
+use Tests\Support\MobileReceiptCheckLifecycleFixture;
 use Tests\Support\MobileReceiptCheckResumeFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
@@ -219,6 +220,17 @@ try {
     }
     $receiptCheckResume = $receiptCheckResumeRequested ? new MobileReceiptCheckResumeFixture($cohort) : null;
     $browserReceiptCheckResume = $receiptCheckResume !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_BROWSER') === 'true';
+    $receiptCheckLifecycleRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_LIFECYCLE') === 'true';
+    if ($receiptCheckLifecycleRequested && (config('mobile.task_supervisor_creation') !== true || config('mobile.receipt_check_resume') !== true
+        || config('mobile.receipt_check_incident') !== true || config('mobile.receipt_check_incident_resolution') !== true
+        || config('mobile.receipt_check_document') !== true || config('mobile.receipt_check_completion') !== true
+        || $receiptCheckResolutionRequested || $receiptCheckIncidentRequested || $receiptCheckDocumentRequested || $receiptCheckCompletionRequested
+        || $receiptCheckResumeRequested || $receiptCheckReleaseRequested || $receiptTaskCreationRequested
+        || $guidedReceipt !== null || $guidedPalletReceipt !== null)) {
+        exit(65);
+    }
+    $receiptCheckLifecycle = $receiptCheckLifecycleRequested ? new MobileReceiptCheckLifecycleFixture($cohort) : null;
+    $browserReceiptCheckLifecycle = $receiptCheckLifecycle !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_LIFECYCLE_BROWSER') === 'true';
     $supervisorAssignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT') === 'true';
     $supervisorReassignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT') === 'true';
     if (($supervisorAssignmentRequested && config('mobile.task_supervisor_assignment') !== true)
@@ -329,6 +341,7 @@ try {
             fn (): array => $receiptCheckIncident?->close() ?? [],
             fn (): array => $receiptCheckResolution?->close() ?? [],
             fn (): array => $receiptCheckResume?->close() ?? [],
+            fn (): array => $receiptCheckLifecycle?->close() ?? [],
             fn (): array => $receiptCheckDocument?->close() ?? [],
             fn (): array => $supervisorAssignment?->close() ?? [],
             fn (): array => $supervisorReturn?->close() ?? [],
@@ -432,6 +445,10 @@ try {
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserReceiptCheckResume,
             ) ?? [])
+            + ($receiptCheckLifecycle?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_LIFECYCLE_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserReceiptCheckLifecycle,
+            ) ?? [])
             + ($receiptCheckDocument?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserReceiptCheckDocument,
@@ -487,6 +504,7 @@ try {
             + ($receiptCheckIncident === null ? [] : ['receiptCheckIncident' => $receiptCheckIncident->seed()])
             + ($receiptCheckResolution === null ? [] : ['receiptCheckIncidentResolution' => $receiptCheckResolution->seed($receiptCheckOperatorPassword)])
             + ($receiptCheckResume === null ? [] : ['receiptCheckResume' => $receiptCheckResume->seed($receiptCheckOperatorPassword)])
+            + ($receiptCheckLifecycle === null ? [] : ['receiptCheckLifecycle' => $receiptCheckLifecycle->seed()])
             + ($receiptCheckDocument === null ? [] : ['receiptCheckDocument' => $receiptCheckDocument->seed()])
             + ($supervisorAssignment === null ? [] : ['supervisorAssignment' => $supervisorAssignment->seed()])
             + ($supervisorReturn === null ? [] : ['supervisorReturn' => $supervisorReturn->seed()])
