@@ -11,6 +11,7 @@ use App\Models\InboundNotice;
 use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
+use App\Models\LocationCapacitySetting;
 use App\Models\OperationalTaskScope;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\StockPallet;
@@ -36,12 +37,12 @@ final class MobileReceiptQuarantineFixture
 
     private readonly string $prefix;
 
-    public function __construct(string $cohort)
+    public function __construct(string $cohort, private readonly bool $release = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética de retenciones inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.'-QUAR';
+        $this->prefix = 'MOB-'.$cohort.($release ? '-QUAR-RELEASE' : '-QUAR');
     }
 
     public function seed(): array
@@ -71,6 +72,45 @@ final class MobileReceiptQuarantineFixture
         }, 3);
     }
 
+    public function seedRelease(): void
+    {
+        DB::transaction(function (): void {
+            if (! $this->release || $this->clients()->isNotEmpty()) {
+                throw new RuntimeException('Usa una cohorte nueva para el ensayo de liberación de retención.');
+            }
+            $admin = $this->actor('administracion');
+            $operator = $this->actor('almacen');
+            $control = $this->actor('almacen2');
+            $first = $this->pair($this->prefix, $admin, $operator, self::HELD_UNITS + 2);
+            $second = $this->pair($this->prefix.'-CONTROL', $admin, $control, self::OTHER_UNITS);
+            $protected = Location::query()->create([
+                'warehouse_id' => $first['notice']->warehouse_id, 'code' => $this->prefix.'-Q',
+                'name' => 'Cuarentena sintética acreditada', 'active' => true,
+            ]);
+            LocationCapacitySetting::query()->create([
+                'location_id' => $protected->id, 'version' => 1,
+                'facts' => ['use' => ['status' => 'accredited', 'value' => 'quarantine']],
+            ]);
+            $confirmation = app(GoodsReceiptConfirmationService::class);
+            $confirmation->confirm($this->record($first, $admin, $operator, 'HELD', self::HELD_UNITS), $operator);
+            $confirmation->confirm($this->record($second, $admin, $control, 'OTHER', self::OTHER_UNITS), $control);
+            $confirmation->confirm($this->record(array_replace($first, ['location' => $protected]), $admin, $operator, 'PROTECTED', 2), $operator);
+
+            OperationalTaskScope::query()->where('client_id', $second['notice']->client_id)->where('warehouse_id', $second['notice']->warehouse_id)
+                ->where('user_id', $admin->id)->sole()->update(['enabled' => false]);
+        }, 3);
+    }
+
+    /** @return array<string, ReceiptQuarantineCase> */
+    public function releaseCases(): array
+    {
+        $clients = $this->clients();
+
+        return array_map(fn (string $suffix): ReceiptQuarantineCase => ReceiptQuarantineCase::query()
+            ->whereHas('receipt', fn ($query) => $query->whereIn('client_id', $clients)->where('receipt_number', $this->prefix.'-'.$suffix))
+            ->with(['receipt', 'receiptLine'])->sole(), ['primary' => 'HELD', 'control' => 'OTHER', 'protected' => 'PROTECTED']);
+    }
+
     public function audit(string $expected): array
     {
         if (! hash_equals($expected, $this->snapshot())) {
@@ -93,7 +133,7 @@ final class MobileReceiptQuarantineFixture
 
             return ['quarantineReadScopesRetired' => $retired, 'quarantineReadClientsArchived' => $archived];
         }, 3);
-        if ($closed['quarantineReadScopesRetired'] !== 4 || $closed['quarantineReadClientsArchived'] !== 2) {
+        if ($closed['quarantineReadScopesRetired'] !== ($this->release ? 3 : 4) || $closed['quarantineReadClientsArchived'] !== 2) {
             throw new RuntimeException('Se aisló la cohorte localizada. Su perímetro de retenciones requiere revisar los ámbitos.');
         }
 
