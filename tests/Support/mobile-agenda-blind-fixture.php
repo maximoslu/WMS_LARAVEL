@@ -81,17 +81,20 @@ try {
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
     $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
     $returnInspectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION') === 'true';
+    $returnInspectionEvidenceRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION_EVIDENCE') === 'true';
     $returnReintegrationRequested = getenv('WMS_MOBILE_GROUP_RETURN_REINTEGRATION') === 'true';
     $returnClosureRequested = getenv('WMS_MOBILE_GROUP_RETURN_CLOSURE') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
         'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
         'receive' => $returnReceivingRequested, 'inspect' => $returnInspectionRequested,
+        'inspect_evidence' => $returnInspectionEvidenceRequested,
         'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
         || ($returnInspectionRequested && config('mobile.return_inspection') !== true)
+        || ($returnInspectionEvidenceRequested && config('mobile.return_inspection_evidence') !== true)
         || ($returnReintegrationRequested && (config('mobile.return_reintegration') !== true || ! (new MobileReturnReintegrationStockFixture($cohort))->usesDedicatedQueue()))
         || ($returnClosureRequested && config('mobile.return_closure') !== true)
         || ($portalDecisionRequested && config('mobile.portal_return_decision') !== true)
