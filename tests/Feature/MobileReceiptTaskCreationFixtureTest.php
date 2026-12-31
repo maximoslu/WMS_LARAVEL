@@ -178,6 +178,66 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         $this->getJson($task.$operation.$key, $otherSession)->assertNotFound();
     }
 
+    public function test_operator_releases_a_pending_document_check_then_another_operator_takes_it(): void
+    {
+        [$admin, $operator] = $this->actors();
+        $nextOperator = User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())
+            ->create(['email' => 'almacen2@mobile-lab.test']);
+        config(['mobile.task_supervisor_creation' => false, 'mobile.receipt_check_completion' => false, 'mobile.receipt_check_release' => true]);
+        $fixture = new MobileReceiptCheckCompletionFixture('RL31DEC71A001', release: true);
+        $manifest = $fixture->seed();
+        $headers = $this->headers($operator);
+        $nextHeaders = $this->headers($nextOperator);
+        $task = self::API.'/'.$manifest['taskId'];
+        $context = '/receipt-check-release-context';
+        $operation = '/receipt-check-release-operations/';
+
+        $this->assertSame(0, $fixture->audit($manifest['baseline'], false)['receiptCheckReleases']);
+        $this->getJson(self::API.'/'.$manifest['webTaskId'].$context, $headers)->assertConflict();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].$context, $headers)->assertNotFound();
+        $this->getJson($task.$context, $this->headers($admin))->assertForbidden();
+        $this->getJson($task.$context, $headers)->assertNotFound();
+
+        $takeKey = (string) Str::uuid();
+        $this->postJson($task.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $takeKey])->assertOk()
+            ->assertJsonPath('assignment.id', $takeKey)->assertJsonPath('assignment.status', 'current')->assertJsonPath('version', 2);
+        $this->getJson($task.$context, $headers)->assertOk()->assertJsonPath('receiptId', $manifest['receiptId'])
+            ->assertJsonPath('receiptReference', $manifest['receiptReference'])->assertJsonPath('receiptStatus', 'pending_review')
+            ->assertJsonPath('stepId', $manifest['stepId'])->assertJsonPath('assignmentId', $takeKey)->assertJsonPath('version', 2)
+            ->assertJsonPath('taskStatus', 'pending')->assertJsonPath('stepStatus', 'pending');
+        $this->getJson($task.'/receipt-check-context', $headers)->assertNotFound();
+        $otherSession = $this->headers($operator);
+        $this->getJson($task.$context, $otherSession)->assertConflict();
+
+        $key = (string) Str::uuid();
+        $input = ['assignmentId' => $takeKey, 'version' => 2, 'reason' => $manifest['reason']];
+        $receipt = $this->postJson($task.'/release-receipt-check', $input, $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)->assertJsonPath('taskId', $manifest['taskId'])
+            ->assertJsonPath('taskStatus', 'pending')->assertJsonPath('stepStatus', 'pending')->assertJsonPath('version', 3)
+            ->assertJsonMissingPath('reason')->json();
+        $this->getJson($task.$operation.$key, $otherSession)->assertOk()->assertExactJson($receipt);
+        $current = OperationalTask::query()->findOrFail($manifest['taskId']);
+        $this->assertNull($current->assignee_id);
+        $this->assertNull($current->assignment_id);
+        $this->assertNull($current->assignment_session_hash);
+        $this->assertNull($current->assignment_expires_at);
+        $this->getJson(self::API.'?available=1', $nextHeaders)->assertOk()->assertJsonPath('items.0.id', $manifest['taskId'])
+            ->assertJsonPath('items.0.version', 3)->assertJsonPath('items.0.assignment.status', 'unclaimed');
+
+        $nextKey = (string) Str::uuid();
+        $this->postJson($task.'/assignment', ['version' => 3], $nextHeaders + ['Idempotency-Key' => $nextKey])->assertOk()
+            ->assertJsonPath('assignment.id', $nextKey)->assertJsonPath('assignment.status', 'current')->assertJsonPath('version', 4);
+        $this->getJson($task.$operation.$key, $nextHeaders)->assertNotFound();
+        $this->getJson($task.$operation.$key, $otherSession)->assertOk()->assertExactJson($receipt);
+        $this->assertSame([
+            'receiptCheckReleases' => 1, 'receiptCheckReleaseMobileTakes' => 2, 'receiptCheckReleaseEvents' => 3,
+            'receiptCheckReleaseStatus' => 'pending', 'receiptCheckReleaseVersion' => 3,
+            'receiptCheckReleaseCurrentVersion' => 4, 'receiptCheckReleaseMovements' => 0,
+        ], $fixture->audit($manifest['baseline'], true));
+        $this->assertSame(['receiptTaskCreationScopesRetired' => 4, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
+        $this->getJson($task.$operation.$key, $otherSession)->assertNotFound();
+    }
+
     private function actors(): array
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
