@@ -1015,7 +1015,7 @@ final class MobileReceiptTaskCreationTest extends TestCase
             'inbound_notice_id' => $notice->id, 'receipt_number' => $reference,
             'status' => GoodsReceipt::STATUS_PENDING_REVIEW, 'stock_applied_at' => null,
         ]);
-        $location = Location::factory()->for($warehouse)->create(['active' => true]);
+        $location = Location::factory()->for($warehouse)->create(['active' => true, 'code' => 'DOC-'.$receipt->id]);
         GoodsReceiptLine::factory()->for($receipt)->for(Item::factory()->for($client))->create(['location_id' => $location->id]);
 
         return $receipt;
