@@ -57,6 +57,7 @@ param(
     [switch]$GuidedReceipt,
 
     [switch]$GuidedPalletReceipt,
+    [switch]$BlindCountStart,
 
     [switch]$CountDiscrepancies,
 
@@ -113,7 +114,14 @@ if ($CountDiscrepancyApproval -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit
 if ($CountDiscrepancyApproval -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'La aprobación de discrepancia requiere una cohorte sintética nueva y su guion de consumidor.'
 }
-$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval
+if ($BlindCountStart -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail -or
+    $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $runPortalReturns -or $LocationCapacity -or $CountDiscrepancyApproval)) {
+    throw 'El alta de recuento requiere una ventana autónoma.'
+}
+if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
+    throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
+}
+$runGenericScenario = !$PortalIncidentCases -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -206,6 +214,7 @@ if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un fal
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
+if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
 if ($CountDiscrepancyApproval) { Write-Output 'Aprobación de discrepancia: 24 a 18 unidades, comprobante, ajuste único y retirada.' }
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
@@ -289,6 +298,7 @@ try {
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
+    $script:mobileGroupedBlindCountStart = $BlindCountStart.IsPresent
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
@@ -346,6 +356,7 @@ try {
             $environment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT = $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS
             $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCIES_READ = if ($script:mobileGroupedCountDiscrepancies) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_COUNT_DISCREPANCY_APPROVAL = if ($script:mobileGroupedCountApproval) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_BLIND_COUNT_START = if ($script:mobileGroupedBlindCountStart) { 'true' } else { 'false' }
             if ($script:mobileGroupedGuidedReceipt -or $script:mobileGroupedGuidedPalletReceipt) {
                 $environment.WMS_PDA_GUIDED_RECEIPTS = 'true'
                 $environment.WMS_MOBILE_GROUP_GUIDED_RECEIPT = if ($script:mobileGroupedGuidedReceipt) { 'true' } else { 'false' }
@@ -379,6 +390,8 @@ try {
     $portalReturnsSeeded = $false
     $locationCapacitySeeded = $false
     $countApprovalSeeded = $false
+    $countStartSeeded = $false
+    $countStartAudited = $false
     $locationCapacitySmoked = $false
     $groupDraftFixtures = [ordered]@{}
     $groupDraftOperations = [ordered]@{
@@ -541,6 +554,17 @@ try {
             $countApprovalFixture = $countApprovalResult.Stdout | ConvertFrom-Json
             if ($countApprovalFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de aprobación de discrepancia.' }
             $countApprovalEnvironment.WMS_MOBILE_GROUP_COUNT_APPROVAL_SHA256 = $countApprovalFixture.sha256
+        }
+        if ($BlindCountStart) {
+            $countStartFixtureScript = Join-Path $repo 'tests/Support/mobile-blind-count-start-fixture.php'
+            $countStartSmokeScript = Join-Path $repo 'tests/Support/mobile-blind-count-start-smoke.mjs'
+            $countStartEnvironment = $groupFixtureEnvironment.Clone()
+            $countStartResult = Invoke-CapturedLabProcess $php @($countStartFixtureScript, 'seed') $countStartEnvironment
+            $countStartSeeded = $countStartResult.ExitCode -eq 0
+            Write-LabTestResult $countStartResult
+            $countStartFixture = $countStartResult.Stdout | ConvertFrom-Json
+            if ($countStartFixture.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida del alta de recuento.' }
+            $countStartEnvironment.WMS_MOBILE_GROUP_BLIND_COUNT_START_SHA256 = $countStartFixture.sha256
         }
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
@@ -908,6 +932,19 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_COUNTED_UNITS = [string]$countApprovalFixture.countedUnits
             $scenarioEnvironment.MAXIMO_LAB_COUNT_APPROVAL_DELTA_UNITS = [string]$countApprovalFixture.deltaUnits
         }
+        if ($BlindCountStart) {
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_CLIENT_ID = $countStartFixture.clientId
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_WAREHOUSE_ID = $countStartFixture.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_ZONE = $countStartFixture.zone
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_COUNTER_ID = $countStartFixture.counterId
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_RECOUNTER_ID = $countStartFixture.recounterId
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_COUNTER_NAME = $countStartFixture.counterName
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_RECOUNTER_NAME = $countStartFixture.recounterName
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_OWNER_LOGIN = $countStartFixture.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_COUNTER_LOGIN = $countStartFixture.counterLogin
+            $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_RECOUNTER_LOGIN = $countStartFixture.recounterLogin
+        }
         if ($ConsumerScript) {
             if ($InboundAlertPreferences) { $scenarioEnvironment.MAXIMO_LAB_INBOUND_ALERT_PREFERENCES_E2E = '1' }
             $firefox = Join-Path $lab 'browsers/firefox-1589/firefox/firefox.exe'
@@ -948,6 +985,39 @@ try {
         }
     } finally {
         $readFixtureFailure = $null
+        if ($countStartSeeded) {
+            try {
+                try {
+                    $countStartEnvironment.WMS_MOBILE_GROUP_BLIND_COUNT_START_APPLIED = if ($groupConsumerStarted) { 'true' } else { 'false' }
+                    $countStartAudit = Invoke-CapturedLabProcess $php @($countStartFixtureScript, 'audit') $countStartEnvironment
+                    if ($countStartAudit.ExitCode -ne 0) { Write-LabTestResult $countStartAudit }
+                    $countStartObserved = $countStartAudit.Stdout | ConvertFrom-Json
+                    if ($groupConsumerStarted) {
+                        Write-LabTestResult $countStartAudit @($countStartObserved.operationKey)
+                        $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_OPERATION_KEY = $countStartObserved.operationKey
+                        $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_COUNT_ID = $countStartObserved.countId
+                        $scenarioEnvironment.MAXIMO_LAB_BLIND_COUNT_START_LINE_ID = $countStartObserved.lineId
+                        $countStartAudited = $true
+                        Write-LabTestResult (Invoke-CapturedLabProcess $node @($countStartSmokeScript, 'open') $scenarioEnvironment) @($countStartObserved.operationKey)
+                    } else {
+                        Write-LabTestResult $countStartAudit
+                    }
+                } finally {
+                    $countStartClosed = Invoke-CapturedLabProcess $php @($countStartFixtureScript, 'close') $countStartEnvironment
+                    Write-LabTestResult $countStartClosed
+                    $countStartRetirement = $countStartClosed.Stdout | ConvertFrom-Json
+                    if ($countStartRetirement.retiredScopes -ne 3 -or $countStartRetirement.clientArchived -ne $true) {
+                        throw 'No se acreditó la retirada de los tres ámbitos del recuento sintético.'
+                    }
+                    if ($countStartAudited) {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $node @($countStartSmokeScript, 'closed') $scenarioEnvironment) @($countStartObserved.operationKey)
+                    }
+                }
+            } catch {
+                $readFixtureFailure = $_
+                Write-Warning ('Falló la auditoría o el cierre del alta ciega. ' + $_.Exception.Message)
+            }
+        }
         if ($countApprovalSeeded) {
             try {
                 try {

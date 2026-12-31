@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\BlindInventoryFixture as Fixture;
+use Tests\Support\MobileBlindInventoryStartLabFixture;
 use Tests\TestCase;
 
 final class MobileBlindInventoryStartTest extends TestCase
@@ -53,13 +54,11 @@ final class MobileBlindInventoryStartTest extends TestCase
         $receiptPath = self::API.'/start-operations/'.$key.$pair;
         $before = DB::table('stock_pallets')->orderBy('id')->get()->all();
 
-        $this->getJson('/api/mobile/v1/me', $manager)->assertOk()->assertJsonFragment([
-            'key' => self::CAPABILITY,
-            'scopes' => [[
-                'clientId' => (string) $scope['client_id'], 'clientName' => $scenario['client']->name,
-                'warehouseId' => (string) $scope['warehouse_id'], 'warehouseName' => $scenario['warehouse']->name,
-            ]],
-        ]);
+        $actorsScope = [[
+            'clientId' => (string) $scope['client_id'], 'clientName' => $scenario['client']->name,
+            'warehouseId' => (string) $scope['warehouse_id'], 'warehouseName' => $scenario['warehouse']->name,
+        ]];
+        $this->getJson('/api/mobile/v1/me', $manager)->assertOk()->assertJsonFragment(['key' => self::CAPABILITY, 'scopes' => $actorsScope]);
         $this->getJson($receiptPath, $manager)->assertNotFound();
         $options = $this->getJson(self::API.'/start-options'.$pair, $manager)->assertOk()->json();
         $this->assertSame([$scope['zone']], $options['zones']);
@@ -217,6 +216,46 @@ final class MobileBlindInventoryStartTest extends TestCase
         $this->assertDatabaseCount('stock_inventory_count_lines', 0);
         $this->assertSame(0, AuditLog::query()->where('event', 'stock_count_started')->count());
         $this->assertNoMovementsOrNotifications();
+    }
+
+    public function test_standalone_laboratory_fixture_audits_both_pda_assignments_without_readings(): void
+    {
+        $actors = Fixture::make();
+        foreach (['administracion' => 'admin', 'almacen' => 'counter', 'almacen2' => 'recounter'] as $login => $actor) {
+            $actors[$actor]->update(['email' => $login.'@mobile-lab.test']);
+        }
+        $fixture = new MobileBlindInventoryStartLabFixture('RL4700000068');
+        $manifest = $fixture->seed();
+        $digest = $manifest['sha256'];
+        $this->assertSame(0, $fixture->audit($digest, submitted: false)['newCounts']);
+        $pair = $this->pair(['client_id' => $manifest['clientId'], 'warehouse_id' => $manifest['warehouseId']]);
+        $admin = $this->headers($actors['admin']);
+        $key = (string) Str::uuid();
+        $this->getJson(self::API.'/start-options'.$pair, $admin)->assertOk()->assertJsonPath('zones', [$manifest['zone']]);
+        $receipt = $this->postJson(self::API.'/starts'.$pair, [
+            'zone' => $manifest['zone'], 'counterId' => $manifest['counterId'], 'recounterId' => $manifest['recounterId'],
+        ], $admin + ['Idempotency-Key' => $key])->assertCreated()->json();
+        $receiptUrl = self::API.'/start-operations/'.$key.$pair;
+        $this->getJson($receiptUrl, $this->headers($actors['admin']))->assertOk()->assertExactJson($receipt);
+        $audit = $fixture->audit($digest, submitted: true);
+        $this->assertSame($receipt['countId'], $audit['countId']);
+        $this->assertSame($key, $audit['operationKey']);
+        $this->assertSame(0, $audit['newStockWrites']);
+
+        $countUrl = self::API.'/'.$receipt['countId'];
+        $counter = $this->headers($actors['counter']);
+        $recounter = $this->headers($actors['recounter']);
+        $this->getJson($countUrl, $counter)->assertOk()->assertJsonPath('count.pendingLines', 1)
+            ->assertJsonPath('items.0.id', $audit['lineId'])->assertJsonPath('items.0.round', 1)->assertJsonMissingPath('items.0.expectedUnits');
+        $this->getJson($countUrl, $recounter)->assertOk()->assertJsonPath('count.pendingLines', 0)->assertJsonPath('items', []);
+        $this->assertSame($audit, $fixture->audit($digest, submitted: true));
+        $this->assertSame(['retiredScopes' => 3, 'clientArchived' => true], $fixture->close());
+        $this->getJson($receiptUrl, $admin)->assertNotFound();
+        $this->getJson($countUrl, $counter)->assertForbidden();
+        $this->getJson($countUrl, $recounter)->assertForbidden();
+        $this->assertDatabaseCount('stock_inventory_sessions', 1);
+        $this->assertDatabaseCount('stock_inventory_readings', 0);
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 
     private function scenario(): array
