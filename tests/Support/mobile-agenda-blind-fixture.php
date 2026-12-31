@@ -282,12 +282,13 @@ try {
             + ($multi?->auditMulti($multiSnapshot, $browserMulti) ?? [])
             + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? [])
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
+    } elseif ($bookingApproval !== null) {
+        $result = $bookingApproval->seedWithAgenda($fixture);
     } else {
         if ($supervisorReturn !== null) {
             Queue::fake();
         }
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
-            + ($bookingApproval === null ? [] : ['bookingApproval' => $bookingApproval->seed()])
             + ($countDiscrepancies === null ? [] : ['countDiscrepancies' => $countDiscrepancies->seed()])
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])

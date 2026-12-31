@@ -10,6 +10,7 @@ use App\Models\Booking;
 use App\Models\Client;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Mobile\MobileSessionService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileBookingApprovalAuditException;
 use Tests\Support\MobileBookingApprovalFixture;
 use Tests\TestCase;
@@ -42,12 +44,18 @@ final class MobileBookingApprovalFixtureTest extends TestCase
             'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
             'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
         ]);
-        foreach (['aurora', 'brisa'] as $name) {
-            $this->actor($name, Role::CLIENTE, Client::factory()->create(['code' => 'MOB-'.strtoupper($name), 'active' => true]));
+        foreach (['aurora' => 'N90101', 'brisa' => 'N90102'] as $name => $code) {
+            $client = Client::factory()->create(['code' => 'MOB-'.strtoupper($name), 'active' => true]);
+            Warehouse::factory()->for($client)->create(['code' => $code, 'active' => true]);
+            $this->actor($name, Role::CLIENTE, $client);
         }
         $admin = $this->actor('administracion', Role::ADMINISTRACION);
         $warehouse = $this->actor('almacen', Role::ALMACEN);
-        $manifest = $fixture->seed();
+        $this->actor('almacen2', Role::ALMACEN);
+        $agenda = new MobileAgendaBlindFixture('RL31DEC45B1');
+        $manifest = $fixture->seedWithAgenda($agenda)['bookingApproval'];
+        $this->assertDatabaseCount('jobs', 0);
+        $this->assertSame(17, $agenda->audit()['units']);
         $proof = $manifest['baseline'];
         $this->assertSame(Booking::STATUS_REQUESTED, $fixture->audit($proof, false)['bookingApprovalState']);
         $adminHeaders = $this->headers($admin);
@@ -110,7 +118,9 @@ final class MobileBookingApprovalFixtureTest extends TestCase
             'bookingApprovalBookingsCancelled' => 2, 'bookingApprovalScopesRetired' => 1,
             'bookingApprovalAccountsRetired' => 2, 'bookingApprovalClientsArchived' => 2,
         ], $fixture->close());
-        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
+        $this->assertSame(2, $agenda->close()['scopesRetired']);
+        $this->assertDatabaseCount('inventory_movements', 1);
         $this->assertDatabaseCount('goods_dispatches', 0);
         Mail::assertNothingOutgoing();
     }
