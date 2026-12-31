@@ -1,5 +1,13 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Registro de llegada de una devolución autorizada
+
+31/12/2026, 03:17 Madrid · MOB-07 · Rama `codex/mobile-fase3/return-arrival` en Servidor_MONGE. Se conservó `e145e14a` y se incorporó el Backend .31 `248d6a83`. Alcance en el contrato .44, cola de solicitudes autorizadas, registro canónico de llegada por Almacén y comprobante recuperable.
+
+DEC-001. Árbol cedido para el incremento, con la base y el producto inicial conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato y luego acreditar en SQLite el paso a inspección, los casos denegados, el recibo original y la compatibilidad con la autorización de Administración.
+
 ## Reasignación supervisora de una tarea de recepción
 
 31/12/2026, 03:09 Madrid · MOB-05 · Rama `codex/mobile-fase3/task-supervisor-reassignment` en Servidor_MONGE. Se conservó el producto `21c80498` y se incorporó el Backend .30 `f3e1c352`. Alcance en el contrato .43 y la verificación de una reasignación supervisora con motivo y comprobante recuperable.
