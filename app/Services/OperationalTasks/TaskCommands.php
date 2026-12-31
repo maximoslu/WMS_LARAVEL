@@ -222,7 +222,7 @@ final class TaskCommands
                 abort_if($isPutaway && $action === 'review_receipt', 422);
                 $managed = $actor->canAccessRole(Role::ADMINISTRACION)
                     && in_array($action, ['assign', 'reassign', 'incident', 'resolve', 'release', 'reconcile_step', 'redirect_putaway', 'close_putaway'], true);
-                $input = [$action, (int) $actor->id, $version, $assigneeId, $stepId, $evidenceId, $reason];
+                $input = $this->commandIdentity($action, (int) $actor->id, $version, $reason, $assigneeId, $stepId, $evidenceId);
                 if ($action === 'reconcile_step') {
                     $input[] = $resolution;
                 }
@@ -582,6 +582,21 @@ final class TaskCommands
         abort_unless(hash_equals($event->fingerprint, $fingerprint), 409, 'La clave se utilizó con otros datos.');
 
         return $event->result;
+    }
+
+    /** Compare a Mobile release replay after the command has cleared the original assignment. */
+    public function matchesReleaseReceipt(OperationalTaskEvent $event, int $version, string $reason, string $assignmentId, string $sessionHash): bool
+    {
+        $input = $this->commandIdentity('release', (int) $event->actor_id, $version, $reason);
+
+        return $event->action === 'release'
+            && hash_equals($event->fingerprint, $this->fingerprint([...$input, $assignmentId, $sessionHash]));
+    }
+
+    private function commandIdentity(
+        string $action, int $actorId, int $version, ?string $reason, ?int $assigneeId = null, ?int $stepId = null, ?int $evidenceId = null,
+    ): array {
+        return [$action, $actorId, $version, $assigneeId, $stepId, $evidenceId, $reason];
     }
 
     private function fingerprint(array $payload): string

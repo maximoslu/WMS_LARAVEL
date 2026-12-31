@@ -26,11 +26,15 @@ final class TaskAccess
         return $actor;
     }
 
-    public function compatibleWarehouse(int $clientId, int $warehouseId): bool
+    public function compatibleWarehouse(int $clientId, int $warehouseId, bool $lock = false): bool
     {
-        return Client::query()->whereKey($clientId)->where('active', true)->exists()
-            && Warehouse::query()->whereKey($warehouseId)->where('active', true)
-                ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $clientId))->exists();
+        $client = Client::query()->whereKey($clientId)->where('active', true);
+        $warehouse = Warehouse::query()->whereKey($warehouseId)->where('active', true)
+            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $clientId));
+
+        return $lock
+            ? $client->sharedLock()->first(['id']) !== null && $warehouse->sharedLock()->first(['id']) !== null
+            : $client->exists() && $warehouse->exists();
     }
 
     public function allows(User $actor, int $clientId, int $warehouseId, bool $lock = false): bool
