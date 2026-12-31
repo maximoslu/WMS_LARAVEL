@@ -19,6 +19,7 @@ return [
     'task_supervisor_creation' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_CREATION', false) === true,
     'receipt_check_completion' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_COMPLETION', false) === true,
     'receipt_check_release' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_RELEASE', false) === true,
+    'receipt_check_incident' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT', false) === true,
     'task_supervisor_reassignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT', false) === true,
     'return_authorization' => $grouped && env('WMS_MOBILE_LAB_RETURN_AUTHORIZATION', false) === true,
     'return_decline' => $grouped && env('WMS_MOBILE_LAB_RETURN_DECLINE', false) === true,

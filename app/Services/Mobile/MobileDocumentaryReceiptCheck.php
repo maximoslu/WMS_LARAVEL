@@ -2,7 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\AuditLog;
 use App\Models\OperationalTask;
+use App\Models\OperationalTaskEvent;
 use App\Models\OperationalTaskStep;
 use App\Models\User;
 use App\Services\OperationalTasks\ReceiptTaskOrigins;
@@ -44,5 +46,36 @@ final class MobileDocumentaryReceiptCheck
         abort_if($receipt === null, 409);
 
         return $receipt;
+    }
+
+    public function pendingStep(OperationalTaskStep $step): bool
+    {
+        return $step->status === OperationalTask::PENDING && $step->started_at === null && $step->confirmed_at === null
+            && $step->confirmed_by === null && $step->evidence_id === null && $step->evidence_type === null && $step->evidence === null;
+    }
+
+    public function identity(OperationalTask $task, OperationalTaskStep $step): array
+    {
+        return [
+            'taskId' => (string) $task->id, 'receiptId' => 'entrada-'.$task->source_id, 'stepId' => (string) $step->id,
+            'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
+        ];
+    }
+
+    public function hasMobileAudit(OperationalTask $task, OperationalTaskEvent $event): bool
+    {
+        $version = $event->result['version'] ?? null;
+        if (! is_int($version) || $event->correlation_id !== $event->operation_key) {
+            return false;
+        }
+        $audit = AuditLog::query()->where('correlation_id', $event->correlation_id)->where('source', 'mobile')
+            ->where('event', 'operational_task_'.$event->action)->where('client_id', $task->client_id)->where('user_id', $event->actor_id)
+            ->where('auditable_type', $task->getMorphClass())->where('auditable_id', $task->id)
+            ->sharedLock()->first(['metadata', 'old_values', 'new_values']);
+
+        return $audit !== null && (int) ($audit->metadata['task_event_id'] ?? 0) === (int) $event->id
+            && (int) ($audit->metadata['warehouse_id'] ?? 0) === (int) $task->warehouse_id
+            && ($audit->old_values['version'] ?? null) === $version - 1
+            && ($audit->new_values['version'] ?? null) === $version;
     }
 }

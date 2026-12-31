@@ -4,6 +4,7 @@ use App\Http\Controllers\Mobile\GuidedReceiptExecutionController;
 use App\Http\Controllers\Mobile\PickingExecutionController;
 use App\Http\Controllers\Mobile\PutawayConfirmationController;
 use App\Http\Controllers\Mobile\ReceiptCheckCompletionController;
+use App\Http\Controllers\Mobile\ReceiptCheckIncidentController;
 use App\Http\Controllers\Mobile\ReceiptCheckReleaseController;
 use App\Http\Controllers\Mobile\ReceiptTaskAssignmentController;
 use App\Http\Controllers\Mobile\ReceiptTaskCreationController;
@@ -61,6 +62,11 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
             ->middleware('throttle:30,1,mobile-receipt-check-release')->name('receipt-check-release.store');
         Route::get('/receipt-check-release-operations/{key}', [ReceiptCheckReleaseController::class, 'operation'])
             ->whereUuid('key')->name('receipt-check-release.operation');
+        Route::get('/receipt-check-incident-context', [ReceiptCheckIncidentController::class, 'show'])->name('receipt-check-incident.context');
+        Route::post('/report-receipt-check-incident', [ReceiptCheckIncidentController::class, 'store'])
+            ->middleware('throttle:30,1,mobile-receipt-check-incident')->name('receipt-check-incident.store');
+        Route::get('/receipt-check-incident-operations/{key}', [ReceiptCheckIncidentController::class, 'operation'])
+            ->whereUuid('key')->name('receipt-check-incident.operation');
         Route::get('/receipt-execution', [GuidedReceiptExecutionController::class, 'show'])->name('receipt-execution');
         Route::post('/receipt-actions', [GuidedReceiptExecutionController::class, 'execute'])
             ->middleware('throttle:30,1,mobile-guided-receipt-command')->name('receipt-actions');

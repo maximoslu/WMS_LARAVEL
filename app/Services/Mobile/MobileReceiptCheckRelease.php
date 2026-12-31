@@ -2,7 +2,6 @@
 
 namespace App\Services\Mobile;
 
-use App\Models\AuditLog;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskEvent;
 use App\Models\OperationalTaskStep;
@@ -32,7 +31,7 @@ final class MobileReceiptCheckRelease
         $assignment = $this->currentAssignment($actor, $task, $step, $family);
         $receipt = $this->checks->receipt($task);
 
-        return $this->identity($task, $step) + [
+        return $this->checks->identity($task, $step) + [
             'receiptReference' => (string) $receipt->receipt_number, 'receiptStatus' => $receipt->status,
             'instruction' => $step->instruction, 'taskStatus' => $task->status, 'stepStatus' => $step->status,
             'version' => $task->version, 'assignmentId' => $assignment,
@@ -85,8 +84,7 @@ final class MobileReceiptCheckRelease
         $assignment = $this->commands->assignment($task, $actor, $family);
         abort_unless($assignment['status'] === 'current' && $assignment['id'] !== null
             && $task->status === OperationalTask::PENDING && $task->version <= self::MAX_INPUT_VERSION
-            && $step->status === OperationalTask::PENDING && $step->started_at === null && $step->confirmed_at === null
-            && $step->confirmed_by === null && $step->evidence_id === null && $step->evidence_type === null && $step->evidence === null, 409);
+            && $this->checks->pendingStep($step), 409);
 
         return $assignment['id'];
     }
@@ -97,33 +95,16 @@ final class MobileReceiptCheckRelease
         if ($event->action !== 'release' || $event->previous_status !== OperationalTask::PENDING
             || $event->new_status !== OperationalTask::PENDING || (int) $event->previous_assignee_id !== (int) $event->actor_id
             || $event->new_assignee_id !== null || $event->operational_task_step_id !== null
-            || (int) ($result['next_step_id'] ?? 0) !== (int) $step->id || ($result['status'] ?? null) !== OperationalTask::PENDING
-            || $event->correlation_id !== $event->operation_key || ! is_int($result['version'] ?? null)) {
+            || (int) ($result['next_step_id'] ?? 0) !== (int) $step->id || ($result['status'] ?? null) !== OperationalTask::PENDING) {
             return false;
         }
 
-        $audit = AuditLog::query()->where('correlation_id', $event->correlation_id)->where('source', 'mobile')
-            ->where('event', 'operational_task_release')->where('client_id', $task->client_id)->where('user_id', $event->actor_id)
-            ->where('auditable_type', $task->getMorphClass())->where('auditable_id', $task->id)
-            ->sharedLock()->first(['metadata', 'old_values', 'new_values']);
-
-        return $audit !== null && (int) ($audit->metadata['task_event_id'] ?? 0) === (int) $event->id
-            && (int) ($audit->metadata['warehouse_id'] ?? 0) === (int) $task->warehouse_id
-            && ($audit->old_values['version'] ?? null) === $result['version'] - 1
-            && ($audit->new_values['version'] ?? null) === $result['version'];
-    }
-
-    private function identity(OperationalTask $task, OperationalTaskStep $step): array
-    {
-        return [
-            'taskId' => (string) $task->id, 'receiptId' => 'entrada-'.$task->source_id, 'stepId' => (string) $step->id,
-            'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
-        ];
+        return $this->checks->hasMobileAudit($task, $event);
     }
 
     private function project(OperationalTask $task, OperationalTaskStep $step, OperationalTaskEvent $event): array
     {
-        return $this->identity($task, $step) + [
+        return $this->checks->identity($task, $step) + [
             'operationKey' => $event->operation_key, 'taskStatus' => $event->new_status, 'stepStatus' => OperationalTask::PENDING,
             'version' => $event->result['version'], 'recordedAt' => $event->created_at->utc()->toIso8601ZuluString(),
             'correlationId' => $event->correlation_id,

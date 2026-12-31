@@ -185,8 +185,10 @@ final class TaskCommands
         ];
     }
 
-    public function execute(User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null, bool $guidedPickingConfirmation = false, string $source = 'web'): array
-    {
+    public function execute(
+        User $user, int $taskId, array $data, ?string $sessionHash = null, ?Closure $validateConfirmation = null,
+        bool $guidedPickingConfirmation = false, string $source = 'web', array $documentaryIncident = [],
+    ): array {
         $key = strtolower($data['operation_key']);
         $action = $data['action'];
         abort_unless(in_array($action, self::ACTIONS, true) || $action === 'redirect_putaway' || ($action === 'review_receipt' && $validateConfirmation !== null), 422);
@@ -196,6 +198,7 @@ final class TaskCommands
         $stepId = isset($data['step_id']) ? (int) $data['step_id'] : null;
         $evidenceId = isset($data['evidence_id']) ? (int) $data['evidence_id'] : null;
         $assignmentId = isset($data['assignment_id']) ? strtolower($data['assignment_id']) : null;
+        abort_if($documentaryIncident !== [] && ($action !== 'incident' || $source !== 'mobile' || $assignmentId === null || $sessionHash === null), 422);
         $resolution = $data['resolution'] ?? null;
         $observations = $data['observations'] ?? [];
         $receiptLines = $data['receipt_lines'] ?? [];
@@ -209,7 +212,7 @@ final class TaskCommands
         ksort($putaway);
 
         try {
-            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation, $source): array {
+            return DB::transaction(function () use ($user, $taskId, $key, $action, $version, $reason, $assigneeId, $stepId, $evidenceId, $assignmentId, $sessionHash, $resolution, $observations, $receiptLines, $validateConfirmation, $putaway, $guidedPickingConfirmation, $source, $documentaryIncident): array {
                 $actor = $this->access->actor($user);
                 $task = OperationalTask::query()->lockForUpdate()->findOrFail($taskId);
                 $this->access->view($actor, $task, lock: true);
@@ -234,6 +237,9 @@ final class TaskCommands
                 }
                 if ($putaway !== []) {
                     $input[] = ['putaway' => $putaway];
+                }
+                if ($documentaryIncident !== []) {
+                    $input[] = ['documentary_incident' => $documentaryIncident];
                 }
                 $fingerprint = $this->fingerprint($managed ? $input : [...$input, $assignmentId, $sessionHash]);
                 // MySQL must read the receipt committed by any writer that held the task lock.
@@ -300,7 +306,9 @@ final class TaskCommands
                     app(PackingStation::class)->acceptPicking($putawayResult['picking_handoff']);
                 }
 
-                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $putawayResult, $source);
+                $extra = $putawayResult + ($documentaryIncident === [] ? [] : ['documentary_incident' => $documentaryIncident]);
+
+                return $this->record($task, $actor, $key, $fingerprint, $action, $before, $reason, $step, $confirmation, $extra, $source);
             }, 3);
         } catch (UniqueConstraintViolationException) {
             abort(409, 'El comprobante ya está asociado a un paso confirmado.');

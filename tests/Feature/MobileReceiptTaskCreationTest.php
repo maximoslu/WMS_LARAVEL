@@ -543,6 +543,206 @@ final class MobileReceiptTaskCreationTest extends TestCase
         $this->assertSame(1, $task->events()->where('action', 'release')->count());
     }
 
+    public function test_a_pending_documentary_incident_starts_and_reports_once_and_is_recoverable_after_web_resolution(): void
+    {
+        config(['mobile.receipt_check_incident' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $peer = $this->actor(Role::ALMACEN, $client, $warehouse);
+        [$outside, $outsideWarehouse] = $this->pair();
+        $foreign = $this->actor(Role::ALMACEN, $outside, $outsideWarehouse);
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-INCIDENCIA-64');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $step = $task->steps()->sole();
+        $path = self::API.'/tasks/'.$task->id;
+        $headers = $this->headers($operator);
+        $newFamily = $this->headers($operator);
+        $peerHeaders = $this->headers($peer);
+        $foreignHeaders = $this->headers($foreign);
+        $contextPath = $path.'/receipt-check-incident-context';
+        $action = $path.'/report-receipt-check-incident';
+        $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonFragment(['key' => 'tasks.receipt-check.incident'])
+            ->assertJsonMissing(['key' => 'tasks.receipt-check.complete'])->assertJsonMissing(['key' => 'tasks.receipt-check.release']);
+        $this->getJson(self::API.'/me', $this->headers($admin))->assertOk()->assertJsonMissing(['key' => 'tasks.receipt-check.incident']);
+        $this->getJson($contextPath, $headers)->assertNotFound();
+        $assignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $assignment])->assertOk()
+            ->assertJsonPath('assignment.id', $assignment)->assertJsonPath('version', 2);
+        $context = $this->getJson($contextPath, $headers)->assertOk()->assertJsonPath('assignmentId', $assignment)
+            ->assertJsonPath('stepId', (string) $step->id)->assertJsonPath('taskStatus', 'pending')->assertJsonPath('stepStatus', 'pending')
+            ->assertJsonPath('receiptReference', 'ENT-INCIDENCIA-64')->assertJsonPath('version', 2)->json();
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $context['precondition']);
+
+        $key = (string) Str::uuid();
+        $write = $headers + ['Idempotency-Key' => $key];
+        $proof = $path.'/receipt-check-incident-operations/'.$key;
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']))
+            + ['reason' => 'No se localiza el albarán en la documentación entregada.'];
+        foreach ([$peerHeaders, $foreignHeaders] as $stranger) {
+            $this->getJson($contextPath, $stranger)->assertNotFound();
+            $this->postJson($action, $input, $stranger + ['Idempotency-Key' => $key])->assertNotFound();
+        }
+        $this->getJson($contextPath, $newFamily)->assertConflict();
+        $this->postJson($action, $input, $newFamily + ['Idempotency-Key' => $key])->assertConflict();
+        $this->postJson($action, ['reason' => str_repeat('a', 1001)] + $input, $write)->assertUnprocessable();
+        $this->postJson($action, ['reason' => ' '] + $input, $write)->assertUnprocessable();
+        $this->postJson($action, ['version' => 1] + $input, $write)->assertConflict();
+        $entry->forceFill(['receipt_number' => 'ENT-INCIDENCIA-64-A'])->save();
+        $this->postJson($action, $input, $write)->assertConflict();
+        $input['precondition'] = $this->getJson($contextPath, $headers)->assertOk()->json('precondition');
+        $this->getJson($proof, $headers)->assertNotFound();
+        $this->assertSame(['create', 'acquire'], $task->events()->orderBy('id')->pluck('action')->all());
+        $stock = $this->stockSnapshot();
+        $beforeStep = $step->getAttributes();
+        $notice = $entry->inboundNotice()->firstOrFail()->getAttributes();
+
+        $receipt = $this->postJson($action, $input, $write)->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('taskId', (string) $task->id)->assertJsonPath('stepId', (string) $step->id)
+            ->assertJsonPath('receiptId', 'entrada-'.$entry->id)->assertJsonPath('clientId', (string) $client->id)
+            ->assertJsonPath('warehouseId', (string) $warehouse->id)->assertJsonPath('previousTaskStatus', 'pending')
+            ->assertJsonPath('taskStatus', 'incident')->assertJsonPath('stepStatus', 'pending')->assertJsonPath('version', 4)
+            ->assertJsonMissingPath('reason')->assertJsonMissingPath('assignmentId')->json();
+        $this->assertSame(['create', 'acquire', 'start', 'incident'], $task->events()->orderBy('id')->pluck('action')->all());
+        $incident = $task->events()->where('action', 'incident')->sole();
+        $start = $task->events()->where('action', 'start')->sole();
+        $this->assertSame('in_progress', $incident->previous_status);
+        $this->assertSame($input['reason'], $incident->reason);
+        $this->assertSame($start->operation_key, $incident->result['documentary_incident']['start_key']);
+        $this->assertSame($incident->created_at->utc()->toIso8601ZuluString(), $receipt['recordedAt']);
+        $this->assertSame($assignment, $task->refresh()->assignment_id);
+        $this->assertSame($operator->id, $task->assignee_id);
+        $this->assertNull($task->closed_at);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'operational_task_incident', 'source' => 'mobile', 'correlation_id' => $key, 'user_id' => $operator->id,
+        ]);
+        $this->postJson($action, $input, $write)->assertOk()->assertExactJson($receipt);
+        $this->postJson($action, ['reason' => 'Otra intención.'] + $input, $write)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($action, ['precondition' => str_repeat('a', 64)] + $input, $write)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($action, $input, $newFamily + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($proof, $peerHeaders)->assertNotFound();
+        $this->getJson($proof, $foreignHeaders)->assertNotFound();
+        $this->getJson($proof, $this->headers($admin))->assertForbidden();
+
+        app(TaskCommands::class)->execute($admin, $task->id, [
+            'action' => 'resolve', 'version' => 4, 'operation_key' => (string) Str::uuid(), 'reason' => 'Documento localizado en el circuito Web.',
+        ]);
+        $this->assertSame('paused', $task->refresh()->status);
+        $this->getJson($proof, $newFamily)->assertOk()->assertExactJson($receipt);
+        $this->postJson($action, $input, $write)->assertOk()->assertExactJson($receipt);
+        OperationalTaskScope::query()->where('user_id', $operator->id)->update(['enabled' => false]);
+        $this->getJson($proof, $newFamily)->assertNotFound();
+        $this->assertEquals($beforeStep, $step->fresh()->getAttributes());
+        $this->assertEquals($stock, $this->stockSnapshot());
+        $this->assertEquals($notice, $entry->inboundNotice()->firstOrFail()->getAttributes());
+        $this->assertDatabaseCount('notifications', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_mobile_can_report_from_running_or_paused_only_after_own_take_and_preserves_a_started_web_step(): void
+    {
+        config(['mobile.receipt_check_incident' => true, 'operational_tasks.assignment_ttl_seconds' => 30]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $commands = app(TaskCommands::class);
+        $headers = $this->headers($operator);
+
+        foreach (['in_progress', 'paused', 'started_step'] as $branch) {
+            $entry = $this->entry($client, $warehouse, $admin, 'ENT-INCIDENCIA-WEB-'.$branch);
+            $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+            $step = $task->steps()->sole();
+            $path = self::API.'/tasks/'.$task->id;
+            $context = $path.'/receipt-check-incident-context';
+            $webFamily = hash('sha256', 'web-incident-control');
+            $webAssignment = (string) Str::uuid();
+            $commands->acquire($operator, $task->id, ['version' => 1, 'operation_key' => $webAssignment], $webFamily);
+            $webCommand = static fn (string $command, int $version, array $data = []): array => $commands->execute(
+                $operator, $task->id, ['action' => $command, 'version' => $version, 'operation_key' => (string) Str::uuid(),
+                    'assignment_id' => $webAssignment] + $data, $webFamily,
+            );
+            $webCommand('start', 2);
+            if ($branch === 'paused') {
+                $webCommand('pause', 3, ['reason' => 'Pausa de cotejo en Web.']);
+            }
+            if ($branch === 'started_step') {
+                $webCommand('start_step', 3, ['step_id' => $step->id]);
+            }
+            $this->getJson($context, $headers)->assertConflict();
+            $webVersion = $task->fresh()->version;
+            $take = (string) Str::uuid();
+            $this->postJson($path.'/assignment', ['version' => $webVersion], $headers + ['Idempotency-Key' => $take])->assertConflict();
+            $this->travel(31)->seconds();
+            $this->postJson($path.'/assignment', ['version' => $webVersion], $headers + ['Idempotency-Key' => $take])->assertOk();
+            $key = (string) Str::uuid();
+            $action = $path.'/report-receipt-check-incident';
+            $write = $headers + ['Idempotency-Key' => $key];
+            $beforeStep = $step->fresh()->getAttributes();
+            $input = ['assignmentId' => $take, 'version' => $webVersion + 1, 'stepId' => (string) $step->id,
+                'reason' => 'Comprobación de incidencia tras recuperar la toma.'];
+
+            if ($branch === 'started_step') {
+                $this->getJson($context, $headers)->assertConflict();
+                $this->postJson($action, $input + ['precondition' => str_repeat('a', 64)], $write)->assertConflict();
+                $this->assertSame(0, $task->events()->where('action', 'incident')->count());
+            } else {
+                $precondition = $this->getJson($context, $headers)->assertOk()->assertJsonPath('taskStatus', $branch)->json('precondition');
+                $this->postJson($action, $input + ['precondition' => $precondition], $write)->assertOk()
+                    ->assertJsonPath('previousTaskStatus', $branch)->assertJsonPath('taskStatus', 'incident')->assertJsonPath('version', $webVersion + 2);
+                $this->assertSame(1, $task->events()->where('action', 'start')->count());
+                $incident = $task->events()->where('action', 'incident')->sole();
+                $this->assertNull($incident->result['documentary_incident']['start_key']);
+            }
+            $this->assertEquals($beforeStep, $step->fresh()->getAttributes());
+            $this->assertSame($take, $task->fresh()->assignment_id);
+        }
+        $this->assertDatabaseCount('inventory_movements', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_incident_audit_failure_rolls_back_the_previous_start_and_same_key_can_retry(): void
+    {
+        config(['mobile.receipt_check_incident' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-INCIDENCIA-ROLLBACK-64');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $path = self::API.'/tasks/'.$task->id;
+        $headers = $this->headers($operator);
+        $assignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $assignment])->assertOk();
+        $context = $this->getJson($path.'/receipt-check-incident-context', $headers)->assertOk()->json();
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']))
+            + ['reason' => 'Prueba de reversión de la incidencia.'];
+        $key = (string) Str::uuid();
+        $write = $headers + ['Idempotency-Key' => $key];
+        $proof = $path.'/receipt-check-incident-operations/'.$key;
+        $before = $task->fresh()->getAttributes();
+        $stock = $this->stockSnapshot();
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "audit_logs"')
+                && in_array('operational_task_incident', $query->bindings, true)) {
+                throw new RuntimeException('fixture: falló la auditoría de la incidencia');
+            }
+        });
+
+        $this->postJson($path.'/report-receipt-check-incident', $input, $write)->assertInternalServerError();
+        $this->assertSame(['create', 'acquire'], $task->events()->orderBy('id')->pluck('action')->all());
+        $this->assertEquals($before, $task->fresh()->getAttributes());
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'operational_task_start', 'source' => 'mobile']);
+        $this->getJson($proof, $headers)->assertNotFound();
+        $fail = false;
+        $receipt = $this->postJson($path.'/report-receipt-check-incident', $input, $write)->assertOk()->assertJsonPath('version', 4)->json();
+        $this->getJson($proof, $headers)->assertOk()->assertExactJson($receipt);
+        $this->assertEquals($stock, $this->stockSnapshot());
+        $this->assertSame('pending', $task->steps()->sole()->status);
+        config(['mobile.receipt_check_incident' => false]);
+        $this->getJson($proof, $headers)->assertNotFound();
+    }
+
     private function documentaryTask(GoodsReceipt $entry, Client $client, Warehouse $warehouse, User $admin): OperationalTask
     {
         $creation = $this->postJson(self::API.'/tasks/receipt-checks', [
