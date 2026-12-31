@@ -77,3 +77,5 @@ El opt-in `WMS_MOBILE_LAB_PORTAL_CASE_OPENING` anuncia `portal.incident-cases.op
 El acuse acredita el estado inicial y la categoría y se recupera exclusivamente con la cuenta creadora y su permiso vigente. La apertura de casos generales y la apertura específica de incidencias mantienen sus contratos y acuses independientes. La operación guarda el caso, el mensaje, el evento de auditoría sin texto privado y el acuse en la misma transacción. La apertura canónica carece de aviso al crear el expediente.
 
 El foco SQLite aprobó 4 pruebas y 149 aserciones. Se acreditaron los límites Unicode, la recuperación en otra sesión, la pérdida de permiso, la reasignación de cliente, el rollback completo y cero avisos y efectos de inventario. Pint y la generación canónica Swagger, Hey API y Ajv del pin .70 pasaron. Siguiente paso preparar la cohorte sintética con `2026_12_31_043000_create_mobile_portal_case_opening_receipts.php`.
+
+La regresión aislada de Atención Web y Mobile, el piloto del portal y el perímetro obtuvo 61 pruebas y 1606 aserciones. El recorrido HTTPS/MySQL queda para la cohorte coordinada.
