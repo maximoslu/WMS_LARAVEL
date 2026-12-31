@@ -13,6 +13,7 @@ use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
+use App\Http\Controllers\Mobile\ReturnAuthorizationController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
 use App\Http\Middleware\MobileLabRequest;
@@ -31,6 +32,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::middleware(['throttle:120,1,mobile-read', MobileBearer::class])->group(function (): void {
         require __DIR__.'/mobile-read.php';
         require __DIR__.'/mobile-tasks.php';
+
+        Route::get('/returns/authorization-queue', [ReturnAuthorizationController::class, 'index'])->name('returns.authorization.index');
+        Route::get('/returns/{case}/authorization-operations/{key}', [ReturnAuthorizationController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->name('returns.authorization.operation');
 
         Route::get('/auth/sessions', [SessionController::class, 'index'])->name('session.index');
         Route::delete('/auth/sessions/{mobileSession}', [SessionController::class, 'destroyOther'])
@@ -58,6 +63,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/documents/{documentId}/content', [ReadController::class, 'content'])
             ->where('documentId', '[A-Za-z0-9_-]{1,128}')->name('documents.content');
     });
+
+    Route::post('/returns/{case}/authorize', [ReturnAuthorizationController::class, 'store'])
+        ->whereUuid('case')->middleware(['throttle:30,1,mobile-return-authorization', MobileBearer::class])
+        ->name('returns.authorization.store');
 
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])

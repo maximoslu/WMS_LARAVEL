@@ -1,5 +1,13 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Autorización supervisora de devoluciones del portal
+
+31/12/2026, 02:58 Madrid · MOB-05 · Rama `codex/mobile-fase3/return-authorization` en Servidor_MONGE. Se conservaron los cinco archivos cedidos y se incorporó la base .29 completa `65adb63f`. Alcance en el contrato .42, cola exacta de Administración, autorización canónica de la solicitud anunciada y acuse recuperable.
+
+DEC-001. Árbol cedido para el incremento con la base y los cambios previos conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato, restaurar la paginación y cotejar la decisión y el recibo contra Web. Verificar en SQLite que la autorización deja intactas la llegada, la recepción, las existencias y las notificaciones.
+
 ## Asignación supervisora de una tarea de recepción
 
 31/12/2026, 02:46 Madrid · MOB-05 · Rama `codex/mobile-fase3/task-supervisor-assignment` en Servidor_MONGE. Se conservó la implementación parcial y se incorporó la base .28 completa `e0c9d4c4`. Alcance en el contrato .41, lista de operarios por pareja, primera asignación canónica y comprobante recuperable.

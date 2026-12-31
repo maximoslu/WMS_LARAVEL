@@ -154,6 +154,10 @@ final class MobileAccess
         if ($this->canAssignReceiptTasks($user) && ($assignmentScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileReceiptTaskAssignment::PERMISSION, 'scopes' => $assignmentScopes] + $scope;
         }
+        if (config('mobile.return_authorization') === true && $user->canAccessRole(Role::ADMINISTRACION)
+            && $this->hasOperationalScope($user)) {
+            $capabilities[] = ['key' => 'returns.authorize'] + $scope;
+        }
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
