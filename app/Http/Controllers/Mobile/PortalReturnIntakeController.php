@@ -40,24 +40,7 @@ final class PortalReturnIntakeController
 
     public function store(Request $request, string $case): JsonResponse
     {
-        $this->actor($request->user());
-        abort_unless(strtolower($case) === $case, 404);
-        $key = $request->header('Idempotency-Key');
-        if ($key === null || preg_match(self::UUID_V4, $key) !== 1) {
-            throw new MobileProblem(422, 'invalid_idempotency_key');
-        }
-        abort_if(strlen($request->getContent()) > 8192, 413);
-        abort_unless($request->isJson(), 422);
-        $body = $request->json()->all();
-        if (is_string($body['reason'] ?? null)) {
-            $body['reason'] = trim($body['reason']);
-        }
-        $input = Validator::make(['body' => $body], [
-            'body' => ['required', 'array:precondition,reason,requiresClientDecision'],
-            'body.precondition' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
-            'body.reason' => ['required', 'string', 'max:1000', 'regex:/[^\p{Z}\s]/u'],
-            'body.requiresClientDecision' => ['required', 'boolean:strict'],
-        ])->validate()['body'];
+        [$key, $input] = $this->command($request, $case, arrival: false);
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->authorize(
             $this->actor($actor), $case, $key, $input['precondition'], $input['reason'], $input['requiresClientDecision'],
@@ -66,7 +49,16 @@ final class PortalReturnIntakeController
 
     public function arrive(Request $request, string $case): JsonResponse
     {
-        $this->actor($request->user(), arrival: true);
+        [$key, $input] = $this->command($request, $case, arrival: true);
+
+        return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->arrive(
+            $this->actor($actor, arrival: true), $case, $key, $input['precondition'], $input['reason'],
+        )));
+    }
+
+    private function command(Request $request, string $case, bool $arrival): array
+    {
+        $this->actor($request->user(), $arrival);
         abort_unless(strtolower($case) === $case, 404);
         $key = $request->header('Idempotency-Key');
         if ($key === null || preg_match(self::UUID_V4, $key) !== 1) {
@@ -78,15 +70,15 @@ final class PortalReturnIntakeController
         if (is_string($body['reason'] ?? null)) {
             $body['reason'] = trim($body['reason']);
         }
-        $input = Validator::make(['body' => $body], [
-            'body' => ['required', 'array:precondition,reason'],
+        $decision = $arrival ? [] : ['body.requiresClientDecision' => ['required', 'boolean:strict']];
+        $fields = $arrival ? 'precondition,reason' : 'precondition,reason,requiresClientDecision';
+        $input = Validator::make(['body' => $body], $decision + [
+            'body' => ['required', 'array:'.$fields],
             'body.precondition' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
             'body.reason' => ['required', 'string', 'max:1000', 'regex:/[^\p{Z}\s]/u'],
         ])->validate()['body'];
 
-        return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->arrive(
-            $this->actor($actor, arrival: true), $case, $key, $input['precondition'], $input['reason'],
-        )));
+        return [$key, $input];
     }
 
     public function operation(Request $request, string $case, string $key, bool $arrival = false): JsonResponse

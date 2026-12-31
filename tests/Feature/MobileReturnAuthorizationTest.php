@@ -210,39 +210,108 @@ final class MobileReturnAuthorizationTest extends TestCase
         $key = (string) Str::uuid();
         $receiptPath = $base.'/arrival-operations/'.$key;
         $invalid = ['reason' => 'Recepción de bulto de retorno', 'precondition' => str_repeat('0', 64)];
-        $this->getJson(self::API.'/me', $warehouse)->assertOk()->assertJsonFragment(['key' => MobilePortalReturnIntake::ARRIVAL]);
+        $capability = collect($this->getJson(self::API.'/me', $warehouse)->assertOk()->json('capabilities'))->firstWhere('key', MobilePortalReturnIntake::ARRIVAL);
+        $this->assertSame([[
+            'clientId' => (string) $fixture['client']->id, 'clientName' => $fixture['client']->name,
+            'warehouseId' => (string) $fixture['warehouse']->id, 'warehouseName' => $fixture['warehouse']->name,
+        ]], $capability['scopes']);
         $this->getJson($queue, $warehouse)->assertOk()->assertJsonCount(0, 'items');
-        $this->getJson($queue, $admin)->assertForbidden();
+        $this->getJson($queue.'?arrival=false', $admin)->assertForbidden();
+        $this->getJson(self::QUEUE.'?arrival=true', $warehouse)->assertForbidden();
         $this->getJson($queue, $customer)->assertForbidden();
         $this->postJson($act, $invalid, $warehouse + ['Idempotency-Key' => $key])->assertConflict();
 
-        app(ReturnWorkflow::class)->execute($fixture['admin'], $case, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización previa']);
-        app(ReturnWorkflow::class)->execute($other['admin'], $foreign, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización ajena']);
+        $web = app(ReturnWorkflow::class);
+        $web->execute($fixture['admin'], $case, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización previa', 'requires_client_decision' => true]);
+        $web->execute($other['admin'], $foreign, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización ajena']);
+        $webOnly = $web->create($fixture['admin'], ReturnFixture::creation($fixture));
+        $web->execute($fixture['admin'], $webOnly, 'authorize', ReturnFixture::key() + ['reason' => 'Expediente Web']);
+        config(['mobile.return_authorization' => false]);
         $response = $this->getJson($queue, $warehouse)->assertOk()->assertJsonCount(1, 'items')
-            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.expectedUnits', 3);
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.expectedUnits', 3)
+            ->assertJsonPath('items.0.requiresClientDecision', true)->assertJsonPath('nextPage', null);
         $input = ['reason' => $invalid['reason'], 'precondition' => $response->json('items.0.precondition')];
         $inventory = DB::table('inventory_movements')->orderBy('id')->get()->all();
         $stock = DB::table('stock_pallets')->orderBy('id')->get()->all();
+        $lines = $case->lines()->get()->map->getRawOriginal()->all();
+        $pair = '?'.http_build_query(['clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id]);
+        $this->getJson($queue.$pair, $foreignWarehouse)->assertNotFound();
+        $this->getJson($queue.$pair, $warehouse)->assertOk()->assertJsonPath('items.0.precondition', $input['precondition']);
+        $this->postJson(self::API.'/returns/'.$webOnly->public_id.'/arrive', $input, $warehouse + ['Idempotency-Key' => $key])->assertNotFound();
         $this->postJson($act, $input, $foreignWarehouse + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->postJson($act, $input + ['requiresClientDecision' => false], $warehouse + ['Idempotency-Key' => $key])->assertUnprocessable();
         $proof = $this->postJson($act, $input, $warehouse + ['Idempotency-Key' => $key])->assertOk()
-            ->assertJsonPath('caseId', $case->public_id)->assertJsonPath('state', 'inspection')->assertJsonPath('operationKey', $key)->json();
+            ->assertJsonPath('caseId', $case->public_id)->assertJsonPath('state', 'inspection')->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('requiresClientDecision', true)->assertJsonMissingPath('reason')->json();
         $this->deleteJson(self::API.'/auth/sessions/current', [], $warehouse)->assertNoContent();
         $resumed = $this->headers($fixture['operator']);
+        $peer = User::factory()->withRole($fixture['operator']->role)->create(['active' => true]);
+        OperationalTaskScope::query()->create([
+            'user_id' => $peer->id, 'client_id' => $case->client_id, 'warehouse_id' => $case->warehouse_id, 'enabled' => true,
+        ]);
+        $peerSession = $this->headers($peer);
         $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $peerSession)->assertNotFound();
         $this->getJson($receiptPath, $foreignWarehouse)->assertNotFound();
+        $this->postJson($act, $input, $peerSession + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->postJson($act, $input, $peerSession + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
         $this->postJson($act, $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
-        $this->postJson($act, array_replace($input, ['reason' => 'Otro motivo']), $resumed + ['Idempotency-Key' => $key])->assertConflict();
+        $this->postJson($act, array_replace($input, ['reason' => 'Otro motivo']), $resumed + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
         $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
         $this->getJson(self::API.'/portal/returns/'.$case->public_id, $customer)->assertOk()->assertJsonPath('summary.state', 'inspection');
         $this->assertNotNull($case->refresh()->arrived_at);
         $this->assertSame('authorized', $foreign->refresh()->state);
-        $this->assertSame(1, $case->events()->where('action', 'arrive')->where('operation_key', $key)->count());
+        $event = $case->events()->where('action', 'arrive')->where('operation_key', $key)->sole();
+        $this->assertSame($event->created_at->utc()->toIso8601ZuluString(), $proof['recordedAt']);
         $this->assertDatabaseCount('mobile_operation_receipts', 1);
         $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertSame($lines, $case->lines()->get()->map->getRawOriginal()->all());
         $this->assertEquals($inventory, DB::table('inventory_movements')->orderBy('id')->get()->all());
         $this->assertEquals($stock, DB::table('stock_pallets')->orderBy('id')->get()->all());
         Mail::assertNothingSent();
         Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+
+        $web->execute($fixture['operator'], $case, 'receive', ReturnFixture::key() + [
+            'line_id' => $case->lines()->sole()->id, 'received' => 3, 'reason' => 'Cotejo posterior de ensayo',
+        ]);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        OperationalTaskScope::query()->where('user_id', $fixture['operator']->id)->update(['enabled' => false]);
+        $this->getJson($receiptPath, $resumed)->assertForbidden();
+    }
+
+    public function test_arrival_rolls_back_state_and_receipt_if_the_canonical_event_fails(): void
+    {
+        $fixture = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        Queue::fake();
+        app(ReturnWorkflow::class)->execute($fixture['admin'], $case, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización de ensayo']);
+        config(['mobile.return_arrival' => true]);
+        $session = $this->headers($fixture['operator']);
+        $base = self::API.'/returns/'.$case->public_id;
+        $key = (string) Str::uuid();
+        $headers = $session + ['Idempotency-Key' => $key];
+        $input = ['precondition' => $this->getJson(self::API.'/returns/arrival-queue', $session)->assertOk()->json('items.0.precondition'),
+            'reason' => 'Llegada de ensayo'];
+        config(['mobile.return_arrival' => false]);
+        $this->postJson($base.'/arrive', $input, $headers)->assertNotFound();
+        config(['mobile.return_arrival' => true]);
+
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "return_events"')) {
+                throw new RuntimeException('fixture: return arrival event failed');
+            }
+        });
+        $this->postJson($base.'/arrive', $input, $headers)->assertInternalServerError();
+        $this->assertSame('authorized', $case->refresh()->state);
+        $this->assertNull($case->arrived_at);
+        $this->assertDatabaseMissing('return_events', ['operation_key' => $key]);
+        $this->assertDatabaseMissing('mobile_operation_receipts', ['operation_key' => $key]);
+        $this->getJson($base.'/arrival-operations/'.$key, $session)->assertNotFound();
+        $fail = false;
+        $this->postJson($base.'/arrive', $input, $headers)->assertOk()->assertJsonPath('state', 'inspection');
         Queue::assertNothingPushed();
     }
 
