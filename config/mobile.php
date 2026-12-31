@@ -7,6 +7,7 @@ return [
     'inventory_movement_history' => $grouped && env('WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY', false) === true,
     'packing_read' => env('WMS_MOBILE_LAB_PACKING_READ', false),
     'packing_labels_read' => $grouped && env('WMS_MOBILE_LAB_PACKING_LABELS_READ', false) === true,
+    'packing_audit_read' => $grouped && env('WMS_MOBILE_LAB_PACKING_AUDIT_READ', false) === true,
     'dispatch_loading_read' => $grouped && env('WMS_MOBILE_LAB_DISPATCH_LOADING_READ', false) === true,
     'packing_parcel' => $grouped && env('WMS_MOBILE_LAB_PACKING_PARCEL', false) === true,
     'packing_parcel_mixed' => $grouped && env('WMS_MOBILE_LAB_PACKING_PARCEL_MIXED', false) === true,

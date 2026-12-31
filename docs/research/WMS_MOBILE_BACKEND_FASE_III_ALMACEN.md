@@ -324,3 +324,9 @@ SQLite 12 pruebas y 261 aserciones. Se acreditan estado embalado/entregado, excl
 31/12/2026, 01:54 Madrid · MOB-07 · Rama `codex/mobile-fase3/guided-handoff` sobre `d4d25200`. Se abre únicamente para el circuito LAB de picking guiado de líneas por unidades con un trabajo embalado y verificado. El servidor revalida el operario y su pareja, coteja bultos activos y deriva el albarán desde el picking. La acción reutiliza los comandos Web GuidedDispatchPreparation y PackingStation. Una transacción integra la salida en preparación, el cierre y el acuse vinculado al creador. La validación de destinatario y reservas conserva sus guardas canónicas. El manifiesto de carga y el envío contabilizado son hitos posteriores.
 
 El foco SQLite pasó diez pruebas y 559 aserciones, incluido un albarán en preparación con 13 unidades y un solo traspaso. La prueba fuerza un fallo al registrar la auditoría y acredita la reversión de la salida y del cambio de estado. El acuse se recupera en otra sesión del mismo operario y la huella de las existencias, las reservas y los movimientos permanece íntegra.
+
+## Historial supervisor de un trabajo de Packing
+
+31/12/2026, 02:09 Madrid · MOB-05 · Rama `codex/mobile-fase3/packing-audit` sobre `7ff574fe`. El permiso `packing.audit.read` sigue el rol de Administración de la auditoría WMS, el ámbito vigente de Packing y el opt-in `WMS_MOBILE_LAB_PACKING_AUDIT_READ`. El detalle filtra registros de negocio del mismo cliente, pedido y trabajo. El orden descendente usa fecha e identificador para paginar empates. La proyección presenta tipo de evento, origen, fecha y referencia canónica.
+
+Foco SQLite de auditoría, etiquetas y detalle de Packing 4/64. Acredita lectura histórica paginada, filtro de evento, retirada de ámbito, aislamiento de trabajo, pedido y cliente, y ausencia de cambios en la auditoría o en stock. El recinto requiere una cohorte específica de lectura.

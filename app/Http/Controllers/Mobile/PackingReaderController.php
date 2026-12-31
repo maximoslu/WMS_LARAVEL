@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Mobile;
 
+use App\Models\AuditLog;
 use App\Models\MerchandiseRequest;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\Mobile\MobileAccess;
 use App\Services\OperationalTasks\TaskAccess;
@@ -12,9 +14,18 @@ use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 final class PackingReaderController
 {
+    private const AUDIT_EVENTS = [
+        'packing.parcel_added' => 'parcel_registered',
+        'packing.confirmed' => 'packing_confirmed',
+        'packing.handed_off' => 'handed_to_preparation',
+        'packing.reopened' => 'packing_reopened',
+    ];
+
     public function __construct(
         private readonly MobileAccess $mobile,
         private readonly TaskAccess $access,
@@ -95,6 +106,45 @@ final class PackingReaderController
         });
 
         return response()->json($labels)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function audit(Request $request, int $job): JsonResponse
+    {
+        abort_unless(config('mobile.packing_audit_read') === true, 404);
+        $actor = $request->user();
+        abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
+        $query = $this->visible($actor);
+        $filters = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            'event' => ['sometimes', 'string', Rule::in(array_values(self::AUDIT_EVENTS))],
+        ]);
+        $page = (int) ($filters['page'] ?? 1);
+        $limit = (int) ($filters['limit'] ?? 20);
+        $event = isset($filters['event']) ? array_search($filters['event'], self::AUDIT_EVENTS, true) : null;
+
+        return DB::transaction(function () use ($query, $job, $page, $limit, $event): JsonResponse {
+            $record = $query->addSelect('job.client_id', 'job.warehouse_id')->where('job.id', $job)->firstOrFail();
+            $order = MerchandiseRequest::query()->where('client_id', $record->client_id)->findOrFail($record->merchandise_request_id);
+            $logs = AuditLog::query()->where('client_id', $record->client_id)
+                ->where('auditable_type', $order->getMorphClass())->where('auditable_id', $order->id)
+                ->where('metadata->packing_job_id', $job)->whereIn('event', array_keys(self::AUDIT_EVENTS))
+                ->whereIn('source', ['web', 'mobile'])
+                ->when($event !== null, fn ($rows) => $rows->where('event', $event))
+                ->orderByDesc('occurred_at')->orderByDesc('id')
+                ->simplePaginate($limit, ['id', 'event', 'source', 'occurred_at', 'correlation_id'], page: $page);
+
+            return response()->json([
+                'jobId' => (string) $record->id, 'clientId' => (string) $record->client_id,
+                'warehouseId' => (string) $record->warehouse_id, 'orderReference' => $order->referenceCode(),
+                'items' => $logs->getCollection()->map(fn (AuditLog $log): array => [
+                    'id' => (string) $log->id, 'event' => self::AUDIT_EVENTS[$log->event],
+                    'source' => $log->source, 'occurredAt' => $log->occurred_at->utc()->toIso8601ZuluString(),
+                    'reference' => Str::isUuid($log->correlation_id ?? '') ? $log->correlation_id : null,
+                ])->all(),
+                'page' => $page, 'nextPage' => $logs->hasMorePages() && $page < 1000 ? $page + 1 : null,
+            ])->header('Cache-Control', 'private, no-store');
+        });
     }
 
     private function visible(User $actor): Builder
