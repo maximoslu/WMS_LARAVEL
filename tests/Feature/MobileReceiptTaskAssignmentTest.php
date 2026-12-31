@@ -39,6 +39,58 @@ final class MobileReceiptTaskAssignmentTest extends TestCase
         config(['mobile.variant' => 'grouped', 'mobile.task_supervisor_assignment' => true]);
     }
 
+    public function test_reassignment_reviews_the_current_operator_and_preserves_a_recoverable_receipt(): void
+    {
+        [$admin, $otherAdmin, $operator, $alternate, $client, $site, $task] = $this->fixture();
+        config(['mobile.task_supervisor_reassignment' => true]);
+        $adminHeaders = $this->headers($admin);
+        $path = $this->path($task);
+        app(TaskCommands::class)->execute($admin, $task->id, [
+            'operation_key' => (string) Str::uuid(), 'action' => 'assign', 'version' => $task->version, 'assignee_id' => $operator->id,
+        ]);
+        $version = $task->refresh()->version;
+        $before = $this->inventory();
+        $context = $this->getJson($path.'/supervisor-reassignment', $adminHeaders)->assertOk()
+            ->assertJsonPath('version', $version)->assertJsonPath('reassignable', true)
+            ->assertJsonPath('currentOperatorId', (string) $operator->id)->assertJsonPath('currentOperatorName', $operator->name)
+            ->assertJsonPath('leaseActive', false)->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', (string) $alternate->id);
+        $this->getJson($path.'/supervisor-reassignment', $this->headers($operator))->assertForbidden();
+        $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => MobileReceiptTaskAssignment::REASSIGN_PERMISSION]);
+
+        $key = (string) Str::uuid();
+        $write = $path.'/supervisor-reassignment';
+        $read = $path.'/supervisor-reassignment-operations/'.$key;
+        $input = ['version' => $context->json('version'), 'operatorId' => (string) $alternate->id, 'reason' => 'Relevo del puesto'];
+        $this->postJson($write, array_replace($input, ['version' => $version - 1]),
+            $adminHeaders + ['Idempotency-Key' => $key])->assertConflict();
+        $this->postJson($write, array_replace($input, ['operatorId' => (string) $operator->id]),
+            $adminHeaders + ['Idempotency-Key' => $key])->assertConflict();
+        $this->getJson($read, $adminHeaders)->assertNotFound();
+        $receipt = $this->postJson($write, $input, $adminHeaders + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('operatorId', (string) $alternate->id)->assertJsonPath('previousOperatorId', (string) $operator->id)
+            ->assertJsonPath('version', $version + 1)->assertJsonPath('status', OperationalTask::PENDING)->json();
+        $this->assertArrayNotHasKey('reason', $receipt);
+        $resumed = $this->headers($admin);
+        $this->getJson($read, $resumed)->assertOk()->assertExactJson($receipt);
+        $this->getJson($read, $this->headers($otherAdmin))->assertNotFound();
+        $this->getJson($path.'/supervisor-assignment-operations/'.$key, $resumed)->assertNotFound();
+        $this->postJson($write, $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
+        $this->postJson($write, array_replace($input, ['reason' => 'Distinto']),
+            $resumed + ['Idempotency-Key' => $key])->assertConflict();
+        $this->assertDatabaseHas('operational_tasks', [
+            'id' => $task->id, 'assignee_id' => $alternate->id, 'status' => OperationalTask::PENDING, 'version' => $version + 1,
+            'assignment_id' => null, 'assignment_session_hash' => null, 'assignment_expires_at' => null,
+        ]);
+        $this->assertCount(1, $task->events()->where('action', 'reassign')->get());
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'operational_task_reassign', 'user_id' => $admin->id, 'correlation_id' => $key, 'source' => 'mobile',
+        ]);
+        $this->assertEquals($before, $this->inventory());
+        OperationalTaskScope::query()->where('user_id', $admin->id)->where('client_id', $client->id)
+            ->where('warehouse_id', $site->id)->update(['enabled' => false]);
+        $this->getJson($read, $resumed)->assertForbidden();
+    }
+
     public function test_assigns_once_without_taking_a_lease_and_recovers_the_original_operator_after_a_web_reassignment(): void
     {
         [$admin, $otherAdmin, $operator, $alternate, $client, $site, $task] = $this->fixture();
