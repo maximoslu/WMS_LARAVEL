@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.33
+  version: 1.8.0-lab.34
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1433,14 +1433,17 @@ paths:
       - { $ref: '#/components/parameters/MobilePackingParcelJob' }
     post:
       operationId: createMobilePackingParcel
-      description: Registra un bulto con una línea por unidades, cotejando validez, saldo y etiqueta canónicos de PackingStation. Admite hasta 4096 bytes.
+      description: Registra un bulto cotejando saldo y etiqueta canónicos de PackingStation. Admite una línea por unidades o, con packing.parcel.mixed, de dos a 25 líneas distintas en el mismo bulto. Admite hasta 4096 bytes.
       parameters:
         - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MobilePackingParcelInput' }
+            schema:
+              oneOf:
+                - { $ref: '#/components/schemas/MobilePackingParcelInput' }
+                - { $ref: '#/components/schemas/MobileMixedPackingParcelInput' }
       responses:
         '200': { $ref: '#/components/responses/MobilePackingParcelReceipt' }
         '409': { $ref: '#/components/responses/Error' }
@@ -2487,7 +2490,10 @@ components:
         Cache-Control: { schema: { type: string, const: no-store } }
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/MobilePackingParcelReceipt' }
+          schema:
+            oneOf:
+              - { $ref: '#/components/schemas/MobilePackingParcelReceipt' }
+              - { $ref: '#/components/schemas/MobileMixedPackingParcelReceipt' }
     MobilePickingMultiReceipt:
       description: Comprobante de la preparación sucesiva y, cuando corresponda, del paso físico exacto.
       headers:
@@ -2861,6 +2867,80 @@ components:
         labelCode: { type: string, pattern: '^PKG-[0-9A-F]{32}$' }
         lineId: { $ref: '#/components/schemas/Identifier' }
         quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
+        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
+        widthMm: { type: integer, minimum: 1, maximum: 12000 }
+        heightMm: { type: integer, minimum: 1, maximum: 12000 }
+        state: { type: string, enum: [registered, voided] }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        voidedAt:
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileMixedPackingParcelInput:
+      type: object
+      required: [contents, packaging, weightGrams, lengthMm, widthMm, heightMm]
+      additionalProperties: false
+      properties:
+        contents:
+          type: array
+          description: Cada línea puede aparecer una sola vez. Las cantidades son unidades del pedido.
+          minItems: 2
+          maxItems: 25
+          items:
+            type: object
+            required: [lineId, quantityUnits]
+            additionalProperties: false
+            properties:
+              lineId: { type: string, pattern: '^[1-9][0-9]{0,17}
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
+        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
+        widthMm: { type: integer, minimum: 1, maximum: 12000 }
+        heightMm: { type: integer, minimum: 1, maximum: 12000 }
+ }
+              quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
+        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
+        widthMm: { type: integer, minimum: 1, maximum: 12000 }
+        heightMm: { type: integer, minimum: 1, maximum: 12000 }
+    MobileMixedPackingParcelReceipt:
+      type: object
+      required: [operationKey, jobId, parcelId, labelCode, contents, packaging, weightGrams, lengthMm, widthMm, heightMm, state, recordedAt, voidedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        jobId: { $ref: '#/components/schemas/Identifier' }
+        parcelId: { $ref: '#/components/schemas/Identifier' }
+        labelCode: { type: string, pattern: '^PKG-[0-9A-F]{32}$' }
+        contents:
+          type: array
+          description: Cada línea puede aparecer una sola vez. Las cantidades son unidades del pedido.
+          minItems: 2
+          maxItems: 25
+          items:
+            type: object
+            required: [lineId, quantityUnits]
+            additionalProperties: false
+            properties:
+              lineId: { type: string, pattern: '^[1-9][0-9]{0,17}
+        packaging: { type: string, enum: [box, envelope, pallet, other] }
+        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
+        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
+        widthMm: { type: integer, minimum: 1, maximum: 12000 }
+        heightMm: { type: integer, minimum: 1, maximum: 12000 }
+        state: { type: string, enum: [registered, voided] }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        voidedAt:
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+ }
+              quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
         packaging: { type: string, enum: [box, envelope, pallet, other] }
         weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
         lengthMm: { type: integer, minimum: 1, maximum: 12000 }
@@ -4204,7 +4284,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create, packing.parcel.mixed y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
