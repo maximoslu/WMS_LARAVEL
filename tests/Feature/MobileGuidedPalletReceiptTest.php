@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
+use Tests\Support\MobileGuidedReceiptAuditException;
 use Tests\Support\MobileGuidedReceiptFixture;
 use Tests\TestCase;
 
@@ -101,12 +102,28 @@ final class MobileGuidedPalletReceiptTest extends TestCase
         $this->command($task, $second, $secondAssignment, 'close')->assertOk()->assertJsonPath('taskStatus', 'closed')
             ->assertJsonPath('movementId', null)->assertJsonPath('stockId', null)->assertJsonPath('lot', null)->assertJsonPath('composition', null);
         $this->getJson($path.'/receipt-pallet-operations/'.$key, $second)->assertOk()->assertExactJson($proof);
+        $event = $task->events()->where('action', 'confirm_step')->sole();
+        $row = DB::table('operational_task_events')->where('id', $event->id);
+        $reordered = $event->result;
+        $reordered['confirmation']['pallet_receipt']['composition'] = array_reverse(self::COMPOSITION, preserve_keys: true);
+        $row->update(['result' => json_encode($reordered, JSON_THROW_ON_ERROR)]);
         $this->assertSame([
             'guidedPalletReceiptAdmissions' => 1, 'guidedPalletReceiptMovementId' => (string) $movement->id,
             'guidedPalletReceiptStockId' => (string) $stock->id, 'guidedPalletReceiptLot' => $manifest['guidedReceiptLot'],
             'guidedPalletReceiptComposition' => self::COMPOSITION, 'guidedPalletReceiptAdmittedUnits' => 47,
             'guidedPalletReceiptPendingUnits' => 0, 'guidedPalletReceiptTaskClosed' => true,
         ], $fixture->audit(true));
+        $invalid = $reordered;
+        $invalid['confirmation']['pallet_receipt']['composition']['peakUnits'] = '7';
+        $invalid['confirmation']['pallet_receipt']['lot'] = 'OTRO-LOTE';
+        $row->update(['result' => json_encode($invalid, JSON_THROW_ON_ERROR)]);
+        try {
+            $fixture->audit(true);
+            $this->fail('El auditor aceptó un tipo y un lote distintos.');
+        } catch (MobileGuidedReceiptAuditException $exception) {
+            $this->assertSame(['comprobante.pico', 'comprobante.lote'], $exception->failedChecks);
+        }
+        $row->update(['result' => json_encode($reordered, JSON_THROW_ON_ERROR)]);
         $this->assertSame(['guidedPalletReceiptScopesRetired' => 3, 'guidedPalletReceiptClientArchived' => true], $fixture->close());
         $this->assertDatabaseCount('inventory_movements', 1);
     }
