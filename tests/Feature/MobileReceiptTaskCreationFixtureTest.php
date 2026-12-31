@@ -238,6 +238,51 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         $this->getJson($task.$operation.$key, $otherSession)->assertNotFound();
     }
 
+    public function test_one_documentary_incident_is_recoverable_with_the_take_and_step_preserved(): void
+    {
+        [$admin, $operator] = $this->actors();
+        config(['mobile.task_supervisor_creation' => false, 'mobile.receipt_check_incident' => true]);
+        $fixture = new MobileReceiptCheckCompletionFixture('RL31DEC74A001', incident: true);
+        $manifest = $fixture->seed();
+        $headers = $this->headers($operator);
+        $adminHeaders = $this->headers($admin);
+        $task = self::API.'/'.$manifest['taskId'];
+        $contextPath = '/receipt-check-incident-context';
+        $action = '/report-receipt-check-incident';
+        $this->assertSame(0, $fixture->audit($manifest['baseline'], false)['receiptCheckIncidents']);
+        $this->getJson(self::API.'/'.$manifest['webTaskId'].$contextPath, $headers)->assertConflict();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].$contextPath, $headers)->assertNotFound();
+        $this->getJson($task.$contextPath, $adminHeaders)->assertForbidden();
+        $this->getJson($task.$contextPath, $headers)->assertNotFound();
+
+        $take = (string) Str::uuid();
+        $this->postJson($task.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $take])->assertOk()
+            ->assertJsonPath('assignment.id', $take)->assertJsonPath('version', 2);
+        $context = $this->getJson($task.$contextPath, $headers)->assertOk()
+            ->assertJsonPath('receiptId', $manifest['receiptId'])->assertJsonPath('receiptReference', $manifest['receiptReference'])
+            ->assertJsonPath('stepId', $manifest['stepId'])->assertJsonPath('taskStatus', 'pending')->assertJsonPath('stepStatus', 'pending')->json();
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition'])) + ['reason' => $manifest['reason']];
+        $newFamily = $this->headers($operator);
+        $key = (string) Str::uuid();
+        $this->postJson($task.$action, $input, $newFamily + ['Idempotency-Key' => $key])->assertConflict();
+        $receipt = $this->postJson($task.$action, $input, $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)->assertJsonPath('taskStatus', 'incident')
+            ->assertJsonPath('previousTaskStatus', 'pending')->assertJsonPath('stepStatus', 'pending')->assertJsonPath('version', 4)
+            ->assertJsonMissingPath('reason')->json();
+        $proof = $task.'/receipt-check-incident-operations/'.$key;
+        $this->getJson($proof, $newFamily)->assertOk()->assertExactJson($receipt);
+        $this->getJson($proof, $adminHeaders)->assertForbidden();
+        $this->getJson($task, $headers)->assertOk()->assertJsonPath('assignment.id', $take)->assertJsonPath('assignment.status', 'current');
+        $this->getJson($task, $newFamily)->assertOk()->assertJsonPath('assignment.id', null)->assertJsonPath('assignment.status', 'busy');
+        $this->assertSame([
+            'receiptCheckIncidents' => 1, 'receiptCheckIncidentMobileTakes' => 1, 'receiptCheckIncidentEvents' => 3,
+            'receiptCheckIncidentStatus' => 'incident', 'receiptCheckIncidentStepStatus' => 'pending',
+            'receiptCheckIncidentVersion' => 4, 'receiptCheckIncidentMovements' => 0,
+        ], $fixture->audit($manifest['baseline'], true));
+        $this->assertSame(['receiptTaskCreationScopesRetired' => 2, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
+        $this->getJson($proof, $newFamily)->assertNotFound();
+    }
+
     private function actors(): array
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'

@@ -23,10 +23,13 @@ final class MobileReceiptCheckCompletionFixture
 
     private const RELEASE_REASON = 'Dejo disponible la comprobacion documental para el siguiente operario autorizado.';
 
+    private const INCIDENT_REASON = 'Falta el albarán para cotejar la entrada.';
+
     private readonly MobileReceiptTaskCreationFixture $origins;
 
-    public function __construct(private readonly string $cohort, private readonly bool $release = false)
-    {
+    public function __construct(
+        private readonly string $cohort, private readonly bool $release = false, private readonly bool $incident = false,
+    ) {
         $this->origins = new MobileReceiptTaskCreationFixture($cohort);
     }
 
@@ -59,6 +62,9 @@ final class MobileReceiptCheckCompletionFixture
                 }
                 $this->takeInPreparation($commands, $nextOperator, $outside);
                 $handoff = ['nextOperatorLogin' => $nextOperator->email, 'reason' => self::RELEASE_REASON];
+            }
+            if ($this->incident) {
+                $handoff['reason'] = self::INCIDENT_REASON;
             }
             $baseline = $this->origins->originSnapshot() + $this->taskSnapshot($primary, [$web->id, $outside->id]);
             $this->audit($baseline, false);
@@ -103,6 +109,7 @@ final class MobileReceiptCheckCompletionFixture
         $actual = $this->origins->originSnapshot() + $this->taskSnapshot($primary, [$web->id, $outside->id]);
         $actions = match (true) {
             ! $consumerStarted => ['create'],
+            $this->incident => ['create', 'acquire', 'start', 'incident'],
             $this->release => ['create', 'acquire', 'release', 'acquire'],
             default => ['create', 'acquire', 'start', 'confirm_step', 'close'],
         };
@@ -113,13 +120,15 @@ final class MobileReceiptCheckCompletionFixture
             'auditoria.orden' => $ledger->pluck('event')->all() === array_map(fn (string $action): string => 'operational_task_'.$action, $actions),
             'paso.sin_prueba_fisica' => $step->evidence === null && $step->evidence_type === null && $step->evidence_id === null,
         ];
-        if (! $this->release || ! $consumerStarted) {
+        if ((! $this->release && ! $this->incident) || ! $consumerStarted) {
             $checks['tarea.sin_toma'] = $primary->assignment_id === null && $primary->assignment_session_hash === null && $primary->assignment_expires_at === null;
         }
         foreach ($actual as $key => $hash) {
             $checks[$key] = is_string($expected[$key] ?? null) && hash_equals($expected[$key], $hash);
         }
-        if ($this->release && $consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
+        if ($this->incident && $consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
+            $checks += $this->incidentChecks($primary, $step, $operator, $events, $ledger);
+        } elseif ($this->release && $consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
             $checks += $this->releaseChecks($primary, $step, $operator, $events, $ledger);
         } elseif ($consumerStarted && $checks['eventos.orden'] && $checks['auditoria.orden']) {
             [, $take, $start, $confirmation, $closure] = $events;
@@ -157,6 +166,14 @@ final class MobileReceiptCheckCompletionFixture
             throw new MobileReceiptTaskCreationAuditException($failed);
         }
 
+        if ($this->incident) {
+            return [
+                'receiptCheckIncidents' => (int) $consumerStarted, 'receiptCheckIncidentMobileTakes' => (int) $consumerStarted,
+                'receiptCheckIncidentEvents' => $events->count() - 1, 'receiptCheckIncidentStatus' => $primary->status,
+                'receiptCheckIncidentStepStatus' => $step->status, 'receiptCheckIncidentVersion' => $primary->version,
+                'receiptCheckIncidentMovements' => 0,
+            ];
+        }
         if ($this->release) {
             return [
                 'receiptCheckReleases' => $consumerStarted ? 1 : 0, 'receiptCheckReleaseMobileTakes' => $consumerStarted ? 2 : 0,
@@ -198,6 +215,36 @@ final class MobileReceiptCheckCompletionFixture
             'liberacion.tareas_y_versiones' => $events->pluck('result.version')->all() === [1, 2, 3, 4] && $task->version === 4
                 && $task->status === OperationalTask::PENDING && $task->started_at === null && $task->closed_at === null && $task->closed_by === null,
             'liberacion.paso_inmutable' => $step->status === OperationalTask::PENDING && $step->started_at === null && $step->confirmed_at === null && $step->confirmed_by === null,
+        ];
+    }
+
+    private function incidentChecks(OperationalTask $task, OperationalTaskStep $step, User $operator, Collection $events, Collection $ledger): array
+    {
+        [, $take, $start, $incident] = $events;
+        $proof = $incident->result['documentary_incident'] ?? [];
+
+        return [
+            'incidencia.toma_vigente' => $take->previous_assignee_id === null && $take->new_status === OperationalTask::PENDING
+                && (int) $task->assignee_id === $operator->id && $task->assignment_id === $take->operation_key
+                && $task->assignment_session_hash !== null && $task->assignment_expires_at !== null,
+            'incidencia.transiciones' => $events->pluck('result.version')->all() === [1, 2, 3, 4]
+                && $start->previous_status === OperationalTask::PENDING && $start->new_status === OperationalTask::IN_PROGRESS
+                && $incident->previous_status === OperationalTask::IN_PROGRESS && $incident->new_status === OperationalTask::INCIDENT
+                && $task->status === OperationalTask::INCIDENT && $task->version === 4 && $task->started_at !== null
+                && $task->closed_by === null && $task->closed_at === null,
+            'incidencia.acuse' => $incident->reason === self::INCIDENT_REASON && $incident->operational_task_step_id === null
+                && ($proof['previous_status'] ?? null) === OperationalTask::PENDING && ($proof['previous_version'] ?? null) === 2
+                && ($proof['start_key'] ?? null) === $start->operation_key && (int) ($proof['step_id'] ?? 0) === $step->id
+                && preg_match('/\A[0-9a-f]{64}\z/', (string) ($proof['fingerprint'] ?? '')) === 1,
+            'incidencia.actor' => $events->slice(1)->every(fn ($event) => (int) $event->actor_id === $operator->id
+                && (int) $event->new_assignee_id === $operator->id && $event->correlation_id === $event->operation_key),
+            'incidencia.auditoria_mobile' => $ledger->slice(2)->every(fn (AuditLog $entry, int $index) => $entry->source === 'mobile'
+                && (int) $entry->user_id === $operator->id && $entry->correlation_id === $events[$index]->operation_key
+                && ($entry->metadata['task_event_id'] ?? null) === $events[$index]->id
+                && ($entry->metadata['warehouse_id'] ?? null) === $task->warehouse_id
+                && ($entry->old_values['version'] ?? null) === $index && ($entry->new_values['version'] ?? null) === $index + 1),
+            'incidencia.paso_intacto' => $step->status === OperationalTask::PENDING && $step->started_at === null
+                && $step->confirmed_at === null && $step->confirmed_by === null,
         ];
     }
 
