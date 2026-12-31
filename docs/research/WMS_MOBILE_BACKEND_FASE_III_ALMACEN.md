@@ -13,7 +13,11 @@ Foco SQLite en memoria con 2 pruebas y 105 aserciones. Regresión de devolucione
 
 ### Cohorte HTTPS/MySQL de reinspección
 
-Punto de control de `codex/mobile-fase3/return-reinspection-fixture`. Bases literales .48 `383eefc1` y .46 `209c7cfa`. DEC-001 y DEC-002. Continuar con la cohorte sintética, su auditor y el plan del lanzador. La ventana física se coordina después de comprobar el relevo de .47 y la huella exacta del contrato.
+Candidata `29b009d1` en `codex/mobile-fase3/return-reinspection-fixture`. Bases literales .48 `383eefc1`, .47 `2227e525` y .46 `209c7cfa`. El pin .60 conserva su huella. DEC-001 y DEC-002. La prueba HTTPS se realiza en la ventana coordinada con una clave de cohorte nueva y retorno al estable `21264e7d`.
+
+El lanzador acepta `-AgendaBlind -ReturnReinspection -ConsumerScript` y entrega el manifiesto `supervisorReturn` mediante `MAXIMO_LAB_FIXTURE_FILE`. Prepara dos expedientes de tres unidades esperadas y dos retenidas en sus respectivas parejas. El caso principal queda cerrado y ambos conservan el PDF sintético, la cuarentena y el acuse previo. La reinspección deja un evento y un acuse nuevos por el operario, con cero entradas, movimientos o trabajos de cola. El operario del mismo ámbito puede consultar la línea y el PDF. La recuperación del acuse queda ligada al autor. Se comprueba también el alcance de la pareja ajena y del Portal.
+
+SQLite con 1 prueba y 60 aserciones de cohorte. Regresión conjunta de devoluciones, evidencia, Agenda .47 y perímetro con 27 pruebas y 1.086 aserciones. El modo Plan aceptó el callback de Mobile y rechazó la reinspección sin cohorte o combinada con otra devolución. La auditoría y el cierre comprueban cinco cuentas, cinco ámbitos y dos clientes sintéticos retirados. La siguiente acción es ejecutar una ventana real con el bundle Mobile limpio y conciliar el acuse recuperado, los bytes del PDF y la huella de inventario.
 
 ## Descarga privada de evidencia de devolución en Mobile
 
