@@ -35,6 +35,12 @@ final class MobilePickingPlanning
         return config('mobile.picking_confirm') === true && config('mobile.picking_multi') === true && $this->detailEnabled();
     }
 
+    public function releaseEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.picking_release') === true
+            && config('mobile.picking_confirm') === true && $this->detailEnabled();
+    }
+
     public function scopes(User $actor, bool $multi = false): array
     {
         return $this->visible($actor)->when($multi, fn (Builder $runs) => $runs->has('lines', '=', 2))

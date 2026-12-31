@@ -78,6 +78,7 @@ return [
     'picking_planning' => $grouped,
     'picking_detail' => $grouped,
     'picking_confirm' => $grouped && env('WMS_MOBILE_LAB_PICKING_CONFIRM', false) === true,
+    'picking_release' => $grouped && env('WMS_MOBILE_LAB_PICKING_RELEASE', false) === true,
     'picking_multi' => $grouped && env('WMS_MOBILE_LAB_PICKING_MULTI', false) === true,
     'picking_shortage' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE', false) === true,
     'picking_shortage_read' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE_READ', false) === true,

@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\GoodsDispatch;
 use App\Models\GuidedPickingLine;
@@ -23,6 +24,10 @@ use Illuminate\Support\Facades\DB;
 
 final class MobilePickingExecution
 {
+    public const RELEASE_CAPABILITY = 'picking.release';
+
+    private const MAX_RELEASE_VERSION = 4294967294;
+
     private const ACTIONS = ['start' => 'start', 'issue' => 'start_step', 'confirm' => 'confirm_step', 'close' => 'close'];
 
     public function __construct(
@@ -162,6 +167,55 @@ final class MobilePickingExecution
         return $this->shortageReceipt($run, $task, $this->event($task, $actor, $key, ['confirm_step']));
     }
 
+    public function releaseContext(User $actor, string $runId, string $family): array
+    {
+        [$run, $task] = $this->assignedRun($actor, $runId, lock: true);
+        [$step, $assignment] = $this->releasable($run, $task, $actor, $family);
+
+        return $this->releaseIdentity($run, $task, $step->id) + [
+            'version' => $task->version, 'assignmentId' => $assignment,
+        ];
+    }
+
+    /** The caller locks the actor, active Mobile session and family until the canonical release commits. */
+    public function release(User $actor, string $runId, string $family, array $input, string $key): array
+    {
+        [$run, $task] = $this->assignedRun($actor, $runId, lock: true, historical: true);
+        $event = $task->events()->where('operation_key', $key)->lockForUpdate()->first();
+        if ($event !== null) {
+            abort_unless((int) $event->actor_id === $actor->id, 404);
+            if (! $this->provesRelease($task, $event)
+                || ! $this->commands->matchesReleaseReceipt($event, $input['version'], $input['reason'], $input['assignmentId'], $family)) {
+                throw new MobileProblem(409, 'idempotency_conflict');
+            }
+
+            return $this->releaseReceipt($run, $task, $event);
+        }
+
+        abort_unless((int) $task->assignee_id === $actor->id, 404);
+        [$step, $assignment] = $this->releasable($run, $task, $actor, $family);
+        abort_unless($input['version'] === $task->version && $input['assignmentId'] === $assignment, 409);
+
+        $this->commands->execute($actor, $task->id, [
+            'action' => 'release', 'version' => $input['version'], 'reason' => $input['reason'],
+            'assignment_id' => $assignment, 'operation_key' => $key,
+        ], $family, source: 'mobile');
+        $event = $this->event($task, $actor, $key, ['release'], lock: true);
+        abort_unless($this->provesRelease($task, $event) && ($event->result['version'] ?? null) === $input['version'] + 1
+            && (int) ($event->result['next_step_id'] ?? 0) === $step->id, 409);
+
+        return $this->releaseReceipt($run, $task, $event);
+    }
+
+    public function releaseOperation(User $actor, string $runId, string $key): array
+    {
+        [$run, $task] = $this->assignedRun($actor, $runId, lock: true, historical: true);
+        $event = $this->event($task, $actor, $key, ['release'], lock: true);
+        abort_unless($this->provesRelease($task, $event), 404);
+
+        return $this->releaseReceipt($run, $task, $event);
+    }
+
     public function operation(User $actor, string $runId, string $key, bool $multi = false): array
     {
         [$run, $task] = $this->assignedRun($actor, $runId, historical: true);
@@ -181,7 +235,8 @@ final class MobilePickingExecution
             ->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($run->operational_task_id);
         abort_unless($this->access->allows($actor, $task->client_id, $task->warehouse_id, lock: $lock), 404);
         if ($lock) {
-            $run = GuidedPickingRun::query()->whereNull('cancelled_at')->where('operational_task_id', $task->id)
+            $run = GuidedPickingRun::query()->when(! $historical, fn ($query) => $query->whereNull('cancelled_at'))
+                ->where('operational_task_id', $task->id)
                 ->lockForUpdate()->findOrFail($runId);
         }
 
@@ -225,6 +280,66 @@ final class MobilePickingExecution
         $task->setRelation('steps', $steps);
 
         return $lines;
+    }
+
+    private function releasable(GuidedPickingRun $run, OperationalTask $task, User $actor, string $family): array
+    {
+        abort_unless($run->cancelled_at === null, 404);
+        $assignment = $this->commands->assignment($task, $actor, $family);
+        if ($assignment['status'] !== 'current' || $assignment['id'] === null) {
+            throw new MobileProblem(409, 'picking_assignment_unavailable');
+        }
+        abort_unless($task->status === OperationalTask::PENDING && $task->started_at === null
+            && $task->version <= self::MAX_RELEASE_VERSION && $run->handoff === null && $run->handed_off_at === null
+            && $run->reviewed_at === null, 409);
+        $line = $this->linesForRun($run, $task, multi: false, lock: true)->sole();
+        $step = $task->steps->sole();
+        abort_unless($step->status === OperationalTask::PENDING && $step->started_at === null
+            && $step->confirmed_at === null && $step->evidence === null && $line->picked_units === null, 409);
+        // Check the subordinate records after taking the canonical order and step locks.
+        abort_if(DB::table('picking_wave_orders')->where('guided_picking_id', $run->id)->sharedLock()->first(['id'])
+            || DB::table('order_process_assignments')->where('merchandise_request_id', $run->merchandise_request_id)->sharedLock()->first(['id']), 404);
+        abort_if(DB::table('guided_picking_shortages')->where('guided_picking_line_id', $line->id)->sharedLock()->first(['id'])
+            || DB::table('packing_jobs')->where('merchandise_request_id', $run->merchandise_request_id)->sharedLock()->first(['id'])
+            || $run->order()->sole()->goodsDispatches()->sharedLock()->first(['id']), 409);
+        $this->requireReservation($task, $step, $line);
+
+        return [$step, $assignment['id']];
+    }
+
+    private function provesRelease(OperationalTask $task, OperationalTaskEvent $event): bool
+    {
+        $result = $event->result;
+        if ($event->action !== 'release' || $event->previous_status !== OperationalTask::PENDING
+            || $event->new_status !== OperationalTask::PENDING || (int) $event->previous_assignee_id !== (int) $event->actor_id
+            || $event->new_assignee_id !== null || $event->operational_task_step_id !== null
+            || (int) ($result['task_id'] ?? 0) !== $task->id || (int) ($result['next_step_id'] ?? 0) < 1
+            || ($result['status'] ?? null) !== OperationalTask::PENDING || (int) ($result['version'] ?? 0) < 2) {
+            return false;
+        }
+
+        return AuditLog::query()->where('event', 'operational_task_release')->where('source', 'mobile')
+            ->where('auditable_type', $task->getMorphClass())->where('auditable_id', $task->id)
+            ->where('user_id', $event->actor_id)->where('client_id', $task->client_id)->where('correlation_id', $event->correlation_id)
+            ->where('metadata->task_event_id', $event->id)->where('metadata->warehouse_id', $task->warehouse_id)
+            ->sharedLock()->first(['id']) !== null;
+    }
+
+    private function releaseIdentity(GuidedPickingRun $run, OperationalTask $task, int $stepId): array
+    {
+        return [
+            'runId' => (string) $run->id, 'taskId' => (string) $task->id, 'stepId' => (string) $stepId,
+            'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
+            'taskStatus' => OperationalTask::PENDING, 'stepStatus' => OperationalTask::PENDING,
+        ];
+    }
+
+    private function releaseReceipt(GuidedPickingRun $run, OperationalTask $task, OperationalTaskEvent $event): array
+    {
+        return $this->releaseIdentity($run, $task, (int) $event->result['next_step_id']) + [
+            'version' => (int) $event->result['version'], 'operationKey' => $event->operation_key,
+            'recordedAt' => $event->created_at->utc()->toIso8601ZuluString(), 'correlationId' => $event->correlation_id,
+        ];
     }
 
     private function hasShortage(GuidedPickingLine $line): bool

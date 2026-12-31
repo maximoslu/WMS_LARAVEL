@@ -300,6 +300,9 @@ final class MobileAccess
                     if (config('mobile.picking_shortage') === true) {
                         $capabilities[] = ['key' => 'picking.shortage', 'scopes' => $executionScopes] + $scope;
                     }
+                    if ($this->picking->releaseEnabled()) {
+                        $capabilities[] = ['key' => MobilePickingExecution::RELEASE_CAPABILITY, 'scopes' => $executionScopes] + $scope;
+                    }
                 }
             }
             if ($user->hasRole(Role::ALMACEN) && $this->picking->multiExecutionEnabled()) {

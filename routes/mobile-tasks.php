@@ -48,6 +48,11 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
             ->middleware('throttle:30,1,mobile-picking-command')->name('shortages.record');
         Route::get('/shortage-operations/{key}', [PickingExecutionController::class, 'shortageOperation'])
             ->where('key', '[0-9a-f-]{36}')->name('shortages.operation');
+        Route::get('/release-context', [PickingExecutionController::class, 'releaseContext'])->name('release.context');
+        Route::post('/release', [PickingExecutionController::class, 'release'])
+            ->middleware('throttle:30,1,mobile-picking-command')->name('release.store');
+        Route::get('/release-operations/{key}', [PickingExecutionController::class, 'releaseOperation'])
+            ->where('key', '[0-9a-f-]{36}')->name('release.operation');
     });
     Route::get('/receipt-check-options', [ReceiptTaskCreationController::class, 'options'])->name('receipt-creation.options');
     Route::post('/receipt-checks', [ReceiptTaskCreationController::class, 'store'])

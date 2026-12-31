@@ -120,6 +120,50 @@ final class PickingExecutionController
         return response()->json($this->execution->shortageOperation($actor, $run, $this->key($key, 404)));
     }
 
+    public function releaseContext(Request $request, string $run): JsonResponse
+    {
+        abort_unless($this->planning->releaseEnabled(), 404);
+        abort_unless($request->query() === [], 422);
+
+        return response()->json($this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run): array {
+            $this->authorize($actor);
+
+            return $this->execution->releaseContext($actor, $run, $family);
+        }));
+    }
+
+    public function release(Request $request, string $run): JsonResponse
+    {
+        abort_unless($this->planning->releaseEnabled(), 404);
+        $this->authorize($request->user());
+        abort_unless($request->query() === [], 422);
+        $key = $this->key($request->header('Idempotency-Key'), 422);
+        $input = $this->input($request, [
+            'version' => $this->versionRule(), 'assignmentId' => ['required', 'string', 'regex:'.self::UUID],
+            'reason' => ['required', 'string', 'max:1000', 'regex:/[^\p{Z}\s]/u'],
+        ]);
+        $input['reason'] = trim($input['reason']);
+
+        return response()->json($this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($run, $input, $key): array {
+            $this->authorize($actor);
+
+            return $this->execution->release($actor, $run, $family, $input, $key);
+        }));
+    }
+
+    public function releaseOperation(Request $request, string $run, string $key): JsonResponse
+    {
+        abort_unless($this->planning->releaseEnabled(), 404);
+        abort_unless($request->query() === [], 422);
+        $key = $this->key($key, 404);
+
+        return response()->json($this->sessions->withLockedActor($request, function (User $actor) use ($run, $key): array {
+            $this->authorize($actor);
+
+            return $this->execution->releaseOperation($actor, $run, $key);
+        }));
+    }
+
     public function operation(Request $request, string $run, string $key, bool $multi = false): JsonResponse
     {
         $actor = $this->actor($request, multi: $multi);

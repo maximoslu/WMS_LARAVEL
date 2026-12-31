@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\StockReservation;
 use App\Models\User;
 use App\Services\Mobile\MobileSessionService;
+use App\Services\OperationalTasks\TaskCommands;
 use App\Services\Stock\GuidedPicking;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Events\QueryExecuted;
@@ -116,6 +117,120 @@ final class MobilePickingExecutionTest extends TestCase
         $this->command($run, $later, $assignment, 'confirm', $this->observation($run))->assertConflict();
         $this->assertSame(OperationalTask::IN_PROGRESS, $run->task->steps()->sole()->status);
         $this->assertNull($run->lines()->sole()->picked_units);
+        $this->assertSame(9, $run->lines()->sole()->reservation->remaining_units);
+        $this->assertDatabaseCount('packing_jobs', 0);
+    }
+
+    public function test_releases_only_the_unstarted_simple_picking_lease_and_recovers_its_receipt_after_a_new_assignment(): void
+    {
+        [$manifest, $run] = $this->fixture();
+        $path = self::API.'/'.$run->id;
+        $actor = $this->headers('almacen');
+        $otherFamily = $this->headers('almacen');
+        $control = $this->headers('almacen2');
+        $admin = $this->headers('administracion');
+        $step = $run->task->steps()->sole();
+        $line = $run->lines()->sole();
+        $reservation = $line->reservation;
+        $stock = $reservation->batch->getRawOriginal();
+        $hold = $reservation->getRawOriginal();
+        $inventory = InventoryMovement::query()->count();
+        $task = $run->task;
+        $assignment = (string) Str::uuid();
+        $key = (string) Str::uuid();
+
+        $this->getJson($path.'/release-context', $actor)->assertNotFound();
+        $this->getJson('/api/mobile/v1/me', $actor)->assertOk()->assertJsonMissing(['key' => 'picking.release']);
+        config(['mobile.variant' => 'grouped', 'mobile.picking_release' => true]);
+        $this->getJson($path.'/release-context', $actor)->assertConflict();
+        $this->getJson($path.'/release-context', $admin)->assertForbidden();
+        $this->getJson($path.'/release-context', $control)->assertNotFound();
+        $this->postJson($path.'/assignment', ['version' => 2], $actor + ['Idempotency-Key' => $assignment])->assertOk()->assertJsonPath('version', 3);
+        $expected = [
+            'runId' => (string) $run->id, 'taskId' => (string) $task->id, 'stepId' => (string) $step->id,
+            'clientId' => $manifest['pickingClientId'], 'warehouseId' => $manifest['pickingWarehouseId'],
+            'taskStatus' => 'pending', 'stepStatus' => 'pending',
+        ];
+        $this->getJson($path.'/release-context', $actor)->assertOk()->assertExactJson($expected + ['version' => 3, 'assignmentId' => $assignment]);
+        $this->getJson($path.'/release-context', $otherFamily)->assertConflict()->assertJsonPath('code', 'picking_assignment_unavailable');
+        $body = ['version' => 3, 'assignmentId' => $assignment, 'reason' => 'Reposición no necesaria'];
+        $writer = $actor + ['Idempotency-Key' => $key];
+        $this->postJson($path.'/release', array_replace($body, ['reason' => '   ']), $writer)->assertUnprocessable();
+        $this->postJson($path.'/release', array_replace($body, ['version' => '3']), $writer)->assertUnprocessable();
+        $this->postJson($path.'/release', array_replace($body, ['version' => 2]), $writer)->assertConflict();
+        $this->postJson($path.'/release', $body, $otherFamily + ['Idempotency-Key' => $key])->assertConflict();
+
+        $proof = $this->postJson($path.'/release', $body, $writer)->assertOk()->assertJsonFragment($expected)
+            ->assertJsonPath('version', 4)->assertJsonPath('correlationId', $key)->assertJsonMissingPath('reason')
+            ->assertJsonMissingPath('assignmentId')->json();
+        $this->postJson($path.'/release', $body, $writer)->assertOk()->assertExactJson($proof);
+        $this->postJson($path.'/release', array_replace($body, ['reason' => 'Otra intención']), $writer)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($path.'/release', $body, $otherFamily + ['Idempotency-Key' => $key])->assertConflict();
+        $receiptPath = $path.'/release-operations/'.$key;
+        $this->getJson($receiptPath, $otherFamily)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $control)->assertNotFound();
+        $this->getJson($receiptPath, $admin)->assertForbidden();
+        $this->getJson('/api/mobile/v1/me', $otherFamily)->assertOk()->assertJsonFragment(['key' => 'picking.release'])
+            ->assertJsonMissing(['key' => 'picking.read']);
+        $task->refresh();
+        $this->assertSame(OperationalTask::PENDING, $task->status);
+        $this->assertNull($task->assignee_id);
+        $this->assertNull($task->assignment_id);
+        $this->assertNull($task->assignment_expires_at);
+        $this->assertNull($task->assignment_session_hash);
+        $this->assertSame(1, $task->events()->where('action', 'release')->count());
+        $this->assertSame($step->getRawOriginal(), $step->fresh()->getRawOriginal());
+        $this->assertSame($line->getRawOriginal(), $line->fresh()->getRawOriginal());
+
+        $owner = User::query()->where('email', 'almacen2@mobile-lab.test')->sole();
+        app(TaskCommands::class)->execute(User::query()->where('email', 'administracion@mobile-lab.test')->sole(), $task->id, [
+            'action' => 'assign', 'assignee_id' => $owner->id, 'version' => 4, 'operation_key' => (string) Str::uuid(),
+        ]);
+        $this->postJson($path.'/assignment', ['version' => 5], $control + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('version', 6)->assertJsonPath('taskStatus', 'pending');
+        $this->getJson($receiptPath, $otherFamily)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $control)->assertNotFound();
+        OperationalTaskScope::query()->where('client_id', $task->client_id)
+            ->where('user_id', User::query()->where('email', 'almacen@mobile-lab.test')->value('id'))->update(['enabled' => false]);
+        $this->getJson($receiptPath, $otherFamily)->assertForbidden();
+        $this->assertSame($hold, $reservation->fresh()->getRawOriginal());
+        $this->assertSame($stock, $reservation->batch->fresh()->getRawOriginal());
+        $this->assertDatabaseCount('inventory_movements', $inventory);
+        $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->assertDatabaseCount('packing_jobs', 0);
+    }
+
+    public function test_picking_release_refuses_an_expired_lease_or_started_physical_task_and_preserves_a_failed_receipt(): void
+    {
+        [, $run] = $this->fixture();
+        config(['mobile.variant' => 'grouped', 'mobile.picking_release' => true]);
+        $actor = $this->headers('almacen');
+        $path = self::API.'/'.$run->id;
+        $assignment = (string) Str::uuid();
+        $key = (string) Str::uuid();
+        $writer = $actor + ['Idempotency-Key' => $key];
+        $body = ['version' => 3, 'assignmentId' => $assignment, 'reason' => 'Devolver la toma'];
+        $this->postJson($path.'/assignment', ['version' => 2], $actor + ['Idempotency-Key' => $assignment])->assertOk();
+        $run->task()->update(['assignment_expires_at' => now()->subSecond()]);
+        $this->postJson($path.'/release', $body, $writer)->assertConflict()->assertJsonPath('code', 'picking_assignment_unavailable');
+        $run->task()->update(['assignment_expires_at' => now()->addMinute()]);
+        $failReceipt = true;
+        DB::listen(static function (QueryExecuted $query) use (&$failReceipt): void {
+            if ($failReceipt && str_starts_with($query->sql, 'insert into "operational_task_events"')) {
+                throw new RuntimeException('fixture: release receipt insert failed');
+            }
+        });
+        $this->postJson($path.'/release', $body, $writer)->assertInternalServerError();
+        $failReceipt = false;
+        $this->getJson($path.'/release-context', $actor)->assertOk()->assertJsonPath('assignmentId', $assignment)->assertJsonPath('version', 3);
+        $this->getJson($path.'/release-operations/'.$key, $actor)->assertNotFound();
+        $this->command($run, $actor, $assignment, 'start')->assertOk();
+        $this->getJson($path.'/release-context', $actor)->assertConflict();
+        $this->command($run, $actor, $assignment, 'issue')->assertOk();
+        $this->postJson($path.'/release', array_replace($body, ['version' => 5]), $writer)->assertConflict();
+        $this->assertSame(0, $run->task->events()->where('action', 'release')->count());
+        $this->assertSame($assignment, $run->task()->value('assignment_id'));
         $this->assertSame(9, $run->lines()->sole()->reservation->remaining_units);
         $this->assertDatabaseCount('packing_jobs', 0);
     }
