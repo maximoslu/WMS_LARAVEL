@@ -63,7 +63,7 @@ final class MobileReceiptTaskAssignmentTest extends TestCase
         $proof = $this->postJson($path.'/supervisor-assignment', $input, $session + ['Idempotency-Key' => $key])->assertOk()->json();
         $this->assertSame([
             'operationKey' => $key, 'taskId' => (string) $task->id, 'clientId' => (string) $client->id, 'warehouseId' => (string) $site->id,
-            'operatorId' => (string) $alternate->id, 'version' => $context['version'] + 1, 'recordedAt' => $proof['recordedAt'], 'correlationId' => $key,
+            'operatorId' => (string) $alternate->id, 'version' => $context['version'] + 1, 'recordedAt' => $task->events()->where('action', 'assign')->sole()->created_at->utc()->format('Y-m-d\TH:i:s\Z'), 'correlationId' => $key,
         ], $proof);
         $this->assertDatabaseHas('operational_tasks', [
             'id' => $task->id, 'assignee_id' => $alternate->id, 'status' => OperationalTask::PENDING, 'version' => $context['version'] + 1,
