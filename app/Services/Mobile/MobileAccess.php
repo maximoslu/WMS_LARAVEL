@@ -364,6 +364,11 @@ final class MobileAccess
         return config('mobile.portal_case_attachments_read') === true && $this->canReadPortalCases($user);
     }
 
+    public function canReadPortalCaseNotices(User $user): bool
+    {
+        return config('mobile.portal_case_notices_read') === true && $this->canReadPortalCases($user);
+    }
+
     public function canReadPortalCases(User $user): bool
     {
         return config('mobile.portal_cases_read') === true
