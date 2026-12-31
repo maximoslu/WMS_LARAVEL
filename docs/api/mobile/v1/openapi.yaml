@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.68
+  version: 1.8.0-lab.69
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3646,6 +3646,63 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileTask' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileReceiptCheckCompletionContext
+      x-mobile-capability: tasks.receipt-check.complete
+      description: Revisión de una comprobación documental .51 pendiente, en la toma vigente del mismo operario y familia de sesión Mobile.
+      responses:
+        '200':
+          description: Paso documental, versión, albarán y precondición vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptCheckCompletionContext' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/complete-receipt-check:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    post:
+      operationId: completeMobileReceiptCheck
+      x-mobile-capability: tasks.receipt-check.complete
+      description: Inicia la tarea si corresponde, confirma el único paso documental y cierra la tarea en una transacción. Conserva albarán, stock y avisos.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReceiptCheckCompletionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptCheckCompletionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-completion-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReceiptCheckCompletionReceipt
+      x-mobile-capability: tasks.receipt-check.complete
+      description: Recupera el acuse original del mismo operario con pareja vigente, también tras cierre de la tarea o cambio de sesión.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptCheckCompletionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/receipt-execution:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -4505,6 +4562,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileReturnDeclineReceipt' }
+    MobileReceiptCheckCompletionReceipt:
+      description: Comprobante del paso documental confirmado y la tarea cerrada.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReceiptCheckCompletionReceipt' }
     MobileReceiptTaskCreationReceipt:
       description: Comprobante de alta de la tarea de comprobación documental.
       headers:
@@ -8093,6 +8158,51 @@ components:
           items: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentOperator' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileReceiptCheckCompletionPrecondition:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+    MobileReceiptCheckCompletionContext:
+      type: object
+      additionalProperties: false
+      required: [taskId, receiptId, stepId, clientId, warehouseId, receiptReference, receiptStatus, instruction, taskStatus, version, assignmentId, precondition]
+      properties:
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptReference: { type: string }
+        receiptStatus: { type: string, enum: [draft, pending_review] }
+        instruction: { type: string, minLength: 1, maxLength: 2000 }
+        taskStatus: { type: string, enum: [pending, in_progress] }
+        version: { type: integer, minimum: 1, maximum: 4294967293 }
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+        precondition: { $ref: '#/components/schemas/MobileReceiptCheckCompletionPrecondition' }
+    MobileReceiptCheckCompletionInput:
+      type: object
+      additionalProperties: false
+      required: [assignmentId, version, stepId, precondition]
+      properties:
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+        version: { type: integer, minimum: 1, maximum: 4294967293 }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        precondition: { $ref: '#/components/schemas/MobileReceiptCheckCompletionPrecondition' }
+    MobileReceiptCheckCompletionReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, taskId, receiptId, stepId, clientId, warehouseId, taskStatus, stepStatus, version, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        taskStatus: { type: string, const: closed }
+        stepStatus: { type: string, const: confirmed }
+        version: { type: integer, minimum: 1, maximum: 4294967295 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobileReceiptTaskCreationPriority:
       type: string
       enum: [urgent, high, normal, low]
