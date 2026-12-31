@@ -140,6 +140,7 @@ param(
 
     [switch]$ExecutiveClientDirectory,
     [switch]$ExecutiveClientCapacity,
+    [switch]$ExecutiveShiftBoardProposals,
     [switch]$BookingOperation,
     [switch]$LocationCapacity
 )
@@ -192,7 +193,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -253,9 +254,10 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoardProposals) {
     $standaloneSwitch = if ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
+        elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
@@ -481,6 +483,7 @@ if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titul
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
 if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos generales e hilo paginado, delegación, ámbito y preservación de adjunto privado.' }
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
+if ($ExecutiveShiftBoardProposals) { Write-Output 'Propuestas de turno: Dirección y Administración leen tres propuestas de la pareja acreditada; otro par y Almacén quedan excluidos.' }
 if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
 if ($ExecutiveClientCapacity) { Write-Output 'Clientes a capacidad: dos parejas vigentes con ubicaciones acreditadas y una pareja activa fuera de ámbito.' }
 if ($BookingOperation) { Write-Output 'Citas de Almacén: inicio y cierre de una cita interna, dos acuses y aviso final solo en base de datos en cola privada.' }
@@ -620,6 +623,7 @@ try {
     $script:mobileGroupedInboundAlertPreferences = $InboundAlertPreferences.IsPresent
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
     $script:mobileGroupedExecutiveClientDirectory = $ExecutiveClientDirectory.IsPresent
+    $script:mobileGroupedExecutiveShiftBoardProposals = $ExecutiveShiftBoardProposals.IsPresent
     $script:mobileGroupedExecutiveClientCapacity = $ExecutiveClientCapacity.IsPresent
     $script:mobileGroupedBookingOperation = $BookingOperation.IsPresent
     function Get-WmsEnvironment {
@@ -678,6 +682,14 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_REPLY = if ($script:mobileGroupedPortalCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_INBOUND_ALERT_PREFERENCES = if ($script:mobileGroupedInboundAlertPreferences) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_LOCATION_CAPACITY = if ($script:mobileGroupedLocationCapacity -or $script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_EXECUTIVE_SHIFT_BOARD_PROPOSALS = if ($script:mobileGroupedExecutiveShiftBoardProposals) { 'true' } else { 'false' }
+            if ($script:mobileGroupedExecutiveShiftBoardProposals) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-executive-shift-proposals-' + $GroupCohort.ToLowerInvariant()
+                $environment.DECA_DISPATCH_ENABLED = 'false'
+            }
             $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_EXECUTIVE_CLIENT_CAPACITY = if ($script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
             if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) {
@@ -854,6 +866,7 @@ try {
     $portalOrderCancellationSeeded = $false
     $executiveClientDirectorySeeded = $false
     $receiptCheckHistorySeeded = $false
+    $shiftBoardProposalsSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
     $groupExperienceSeeded = $false
@@ -1198,6 +1211,20 @@ try {
             }
             $bookingOperationEnvironment.WMS_MOBILE_GROUP_BOOKING_OPERATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($ExecutiveShiftBoardProposals) {
+            $proposalsScript = Join-Path $repo 'tests/Support/mobile-executive-shift-board-proposals-fixture.php'
+            $proposalsEnvironment = $groupFixtureEnvironment.Clone()
+            $proposalsSeed = Invoke-CapturedLabProcess $php @($proposalsScript, 'seed') $proposalsEnvironment
+            Write-LabTestResult $proposalsSeed
+            $shiftBoardProposalsSeeded = $true
+            $turnProposals = $proposalsSeed.Stdout | ConvertFrom-Json
+            $baseline = $turnProposals.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $turnProposals.queue -cne $proposalsEnvironment.DB_QUEUE -or @($turnProposals.proposals).Count -ne 3) {
+                throw 'No se acreditaron la cola, las huellas o las fuentes sintéticas de propuestas de turno.'
+            }
+            $proposalsEnvironment.WMS_MOBILE_GROUP_SHIFT_BOARD_PROPOSALS_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($ReceiptCheckHistory) {
             if (!(Test-Path -LiteralPath $fixtureFile -PathType Leaf)) { throw 'Falta la credencial sintética del recinto.' }
             $historyScript = Join-Path $repo 'tests/Support/mobile-receipt-check-history-fixture.php'
@@ -1362,6 +1389,23 @@ try {
                 TIME_TO = $operationalBooking.timeTo
                 LOADING_DOCK = $operationalBooking.loadingDock
                 PALLETS = $operationalBooking.pallets
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
+        if ($ExecutiveShiftBoardProposals) {
+            $prefix = 'MAXIMO_LAB_SHIFT_BOARD_PROPOSALS_'
+            $variables = @{
+                E2E = '1'
+                CLIENT_ID = $turnProposals.clientId
+                WAREHOUSE_ID = $turnProposals.warehouseId
+                OTHER_CLIENT_ID = $turnProposals.otherClientId
+                OTHER_WAREHOUSE_ID = $turnProposals.otherWarehouseId
+                OTHER_REFERENCE = $turnProposals.otherReference
+                EXCLUDED_REFERENCE = $turnProposals.excludedReference
+                ADMIN_LOGIN = $turnProposals.adminLogin
+                EXECUTIVE_LOGIN = $turnProposals.executiveLogin
+                CONTROL_LOGIN = $turnProposals.controlLogin
+                PROPOSALS = ConvertTo-Json -InputObject $turnProposals.proposals -Compress
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
@@ -2722,6 +2766,18 @@ try {
                         $retirement = $closedBookingNotices.Stdout | ConvertFrom-Json
                         if ($retirement.retiredAccounts -ne 4 -or $retirement.retiredClients -ne 2 -or $retirement.retiredWarehouses -ne 2) {
                             throw 'No se acreditó la retirada de cuentas, clientes y naves sintéticas de avisos de Agenda.'
+                        }
+                    }
+                }
+                if ($shiftBoardProposalsSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($proposalsScript, 'audit') $proposalsEnvironment)
+                    } finally {
+                        $closedProposals = Invoke-CapturedLabProcess $php @($proposalsScript, 'close') $proposalsEnvironment
+                        Write-LabTestResult $closedProposals
+                        $retirement = $closedProposals.Stdout | ConvertFrom-Json
+                        if ($retirement.retiredAccounts -ne 3 -or $retirement.retiredWarehouses -ne 2 -or $retirement.receiptTaskCreationScopesRetired -ne 5 -or $retirement.receiptTaskCreationClientsArchived -ne 2) {
+                            throw 'No se acreditó la retirada de los dos pares y tres cuentas sintéticas de propuestas.'
                         }
                     }
                 }
