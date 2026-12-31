@@ -343,7 +343,7 @@ class GoodsReceiptStockApplicationService
         }
 
         [$fullPallets, $peakUnits] = $unitsPerPallet > 0
-            ? $this->splitLine($line, $unitsPerPallet, $quantityUnits)
+            ? $this->palletComposition($line, $unitsPerPallet)
             : [0, []];
         $picoUnits = array_sum($peakUnits);
         $declaredPallets = PalletCapacity::declaredReceiptPallets($line, $unitsPerPallet, $quantityUnits);
@@ -619,8 +619,9 @@ class GoodsReceiptStockApplicationService
     /**
      * @return array{0: int, 1: list<int>}
      */
-    private function splitLine(GoodsReceiptLine $line, int $unitsPerPallet, int $quantityUnits): array
+    public function palletComposition(GoodsReceiptLine $line, int $unitsPerPallet): array
     {
+        $quantityUnits = (int) $line->quantity_units;
         $palletCount = (int) $line->pallet_count;
         $peakUnits = $line->peakUnits();
         $picoUnits = array_sum($peakUnits);

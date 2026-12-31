@@ -23,16 +23,16 @@ final class GuidedReceiptExecutionController
         private readonly MobileGuidedReceiptExecution $execution,
     ) {}
 
-    public function show(Request $request, int $task): JsonResponse
+    public function show(Request $request, int $task, bool $pallets = false): JsonResponse
     {
-        $actor = $this->actor($request);
+        $actor = $this->actor($request, $pallets);
 
-        return response()->json($this->execution->show($actor, $task, $this->sessions->assignmentHash($request)));
+        return response()->json($this->execution->show($actor, $task, $this->sessions->assignmentHash($request), $pallets));
     }
 
-    public function execute(Request $request, int $task): JsonResponse
+    public function execute(Request $request, int $task, bool $pallets = false): JsonResponse
     {
-        $this->actor($request);
+        $this->actor($request, $pallets);
         $key = $this->key($request->header('Idempotency-Key'), 422);
         abort_if(strlen($request->getContent()) > 4096, 413);
         abort_unless($request->isJson(), 422);
@@ -47,11 +47,17 @@ final class GuidedReceiptExecutionController
                 'quantityUnits' => ['required', 'integer', 'min:1', 'max:4294967294'],
                 'article' => ['required', 'string', 'max:120'],
                 'location' => ['required', 'string', 'max:120'],
-                'lot' => ['nullable', 'string', 'max:120'],
+                'lot' => [$pallets ? 'required' : 'nullable', 'string', 'max:120'],
             ];
+            if ($pallets) {
+                $rules += [
+                    'fullPallets' => ['required', 'integer', 'min:1', 'max:4294967294'],
+                    'peakUnits' => ['required', 'integer', 'min:1', 'max:4294967294'],
+                ];
+            }
         }
         $body = $request->json()->all();
-        foreach (['version', 'quantityUnits'] as $name) {
+        foreach (['version', 'quantityUnits', 'fullPallets', 'peakUnits'] as $name) {
             abort_if(array_key_exists($name, $body) && ! is_int($body[$name]), 422);
         }
         $validation = ['body' => ['required', 'array:'.implode(',', array_keys($rules))]];
@@ -59,25 +65,25 @@ final class GuidedReceiptExecutionController
             $validation['body.'.$name] = $rule;
         }
         $data = Validator::make(['body' => $body], $validation)->validate()['body'];
-        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($task, $key, $data): array {
+        $receipt = $this->sessions->withLockedAssignmentContext($request, function (User $actor, string $family) use ($task, $key, $data, $pallets): array {
             $this->authorize($actor);
 
-            return $this->execution->execute($actor, $task, $family, $data, $key);
+            return $this->execution->execute($actor, $task, $family, $data, $key, $pallets);
         });
 
         return response()->json($receipt);
     }
 
-    public function operation(Request $request, int $task, string $key): JsonResponse
+    public function operation(Request $request, int $task, string $key, bool $pallets = false): JsonResponse
     {
-        $actor = $this->actor($request);
+        $actor = $this->actor($request, $pallets);
 
-        return response()->json($this->execution->operation($actor, $task, $this->key($key, 404)));
+        return response()->json($this->execution->operation($actor, $task, $this->key($key, 404), $pallets));
     }
 
-    private function actor(Request $request): User
+    private function actor(Request $request, bool $pallets): User
     {
-        abort_unless($this->execution->enabled(), 404);
+        abort_unless($this->execution->enabled($pallets), 404);
         $actor = $request->user();
         $this->authorize($actor);
 

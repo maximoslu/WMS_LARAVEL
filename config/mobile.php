@@ -33,6 +33,7 @@ return [
     'picking_shortage_read' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE_READ', false) === true,
     'receipt_quarantine_read' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ', false) === true,
     'guided_receipts' => $grouped && env('WMS_MOBILE_LAB_GUIDED_RECEIPTS', false) === true,
+    'guided_receipt_pallets' => $grouped && env('WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS', false) === true,
     'revision' => 1,
     'minimum_revision' => 1,
 ];

@@ -30,14 +30,16 @@ final class MobileGuidedReceiptFixture
 
     private const ACCEPTED_UNITS = 6;
 
+    private const PALLET_COMPOSITION = ['unitsPerPallet' => 20, 'fullPallets' => 2, 'peakUnits' => 7];
+
     private readonly string $prefix;
 
-    public function __construct(string $cohort)
+    public function __construct(string $cohort, private readonly bool $pallets = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética de recepción inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.'-GUIDED-REC';
+        $this->prefix = 'MOB-'.$cohort.($this->pallets ? '-PALLET-REC' : '-GUIDED-REC');
     }
 
     public function seed(): array
@@ -59,13 +61,15 @@ final class MobileGuidedReceiptFixture
             foreach ([$admin, User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole()] as $user) {
                 OperationalTaskScope::query()->create($scope + ['user_id' => $user->id, 'enabled' => true]);
             }
+            $composition = $this->pallets ? self::PALLET_COMPOSITION : ['unitsPerPallet' => 0, 'fullPallets' => 0, 'peakUnits' => null];
             $item = Item::query()->create([
                 'client_id' => $client->id, 'sku' => $this->prefix, 'description' => 'Artículo sintético de recepción',
-                'units_per_pallet' => 0, 'merchandise_management_mode' => MerchandiseManagementMode::Units,
+                'units_per_pallet' => $composition['unitsPerPallet'],
+                'merchandise_management_mode' => $this->pallets ? MerchandiseManagementMode::Pallets : MerchandiseManagementMode::Units,
                 'active' => true, 'status' => Item::STATUS_ACTIVE, 'default_location_id' => $location->id,
             ]);
             $notice = app(InboundNotices::class)->create($admin, $scope + [
-                'lines' => [['item_id' => $item->id, 'expected_units' => self::DECLARED_UNITS]],
+                'lines' => [['item_id' => $item->id, 'expected_units' => $this->declaredUnits()]],
             ]);
             $receipt = GoodsReceipt::query()->create([
                 'client_id' => $client->id, 'receipt_number' => $this->prefix, 'status' => GoodsReceipt::STATUS_DRAFT,
@@ -74,7 +78,8 @@ final class MobileGuidedReceiptFixture
             ]);
             $line = $receipt->lines()->create([
                 'item_id' => $item->id, 'sku' => $item->sku, 'description' => $item->description, 'location_id' => $location->id,
-                'lot' => $this->prefix, 'quantity_units' => self::DECLARED_UNITS, 'pallet_count' => 0, 'units_per_pallet' => 0,
+                'lot' => $this->prefix, 'quantity_units' => $this->declaredUnits(), 'pallet_count' => $composition['fullPallets'],
+                'units_per_pallet' => $composition['unitsPerPallet'], 'pico_units' => $composition['peakUnits'], 'peak_1' => $composition['peakUnits'],
             ]);
             app(InboundNotices::class)->link($admin, $notice, $receipt);
             $task = app(TaskCommands::class)->create($admin, $scope + [
@@ -90,8 +95,8 @@ final class MobileGuidedReceiptFixture
                 'guidedReceiptClientId' => (string) $client->id, 'guidedReceiptWarehouseId' => (string) $warehouse->id,
                 'guidedReceiptReference' => $receipt->receipt_number, 'guidedReceiptNotice' => $notice->referenceCode(),
                 'guidedReceiptArticle' => $item->sku, 'guidedReceiptLocation' => $location->code, 'guidedReceiptLot' => $line->lot,
-                'guidedReceiptDeclaredUnits' => self::DECLARED_UNITS, 'guidedReceiptAcceptedUnits' => self::ACCEPTED_UNITS,
-            ];
+                'guidedReceiptDeclaredUnits' => $this->declaredUnits(), 'guidedReceiptAcceptedUnits' => $this->acceptedUnits(),
+            ] + ($this->pallets ? ['guidedReceiptComposition' => $composition] : []);
         }, 3);
     }
 
@@ -110,12 +115,12 @@ final class MobileGuidedReceiptFixture
 
         if (! $consumerStarted) {
             if ($movements->isNotEmpty() || $stock->isNotEmpty() || $confirmations->isNotEmpty() || $receipt->hasStockApplied()
-                || $balance['expected_units'] !== self::DECLARED_UNITS || $line->quantity_units !== self::DECLARED_UNITS
+                || $balance['expected_units'] !== $this->declaredUnits() || $line->quantity_units !== $this->declaredUnits()
                 || $task->status !== OperationalTask::PENDING || $task->assignee_id !== null) {
                 throw new RuntimeException('Cambió la cohorte de recepción antes de iniciar el consumidor.');
             }
 
-            return ['guidedReceiptFixtureUntouched' => true];
+            return [$this->pallets ? 'guidedPalletReceiptFixtureUntouched' : 'guidedReceiptFixtureUntouched' => true];
         }
 
         $event = $confirmations->sole();
@@ -124,20 +129,31 @@ final class MobileGuidedReceiptFixture
         $proof = $event->result['confirmation'];
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->sole();
         $close = $task->events()->where('action', 'close')->sole();
-        $pending = self::DECLARED_UNITS - self::ACCEPTED_UNITS;
+        $accepted = $this->acceptedUnits();
+        $pending = $this->declaredUnits() - $accepted;
         if (! $receipt->isConfirmed() || ! $receipt->hasStockApplied() || $task->status !== OperationalTask::CLOSED
             || $event->actor_id !== $operator->id || $close->actor_id !== $operator->id
             || ! $this->matchesAdmission($receipt, $line, $task, $step, $movement, $batch, $event)
-            || ($proof['mobile_guided_receipt'] ?? null) !== true || ($proof['quantity_units'] ?? null) !== self::ACCEPTED_UNITS
-            || $balance['expected_units'] !== self::DECLARED_UNITS || $balance['received_units'] !== self::ACCEPTED_UNITS
-            || $balance['admitted_units'] !== self::ACCEPTED_UNITS || $balance['pending_units'] !== $pending) {
-            throw new RuntimeException('La admisión parcial no concilia con el aviso, el movimiento o el único comprobante esperado.');
+            || ($proof['mobile_guided_receipt'] ?? null) !== true || ($proof['quantity_units'] ?? null) !== $accepted
+            || $balance['expected_units'] !== $this->declaredUnits() || $balance['received_units'] !== $accepted
+            || $balance['admitted_units'] !== $accepted || $balance['pending_units'] !== $pending) {
+            throw new RuntimeException('La admisión no concilia con el aviso, el movimiento o el único comprobante esperado.');
+        }
+        if ($this->pallets) {
+            $this->auditComposition($line, $batch, $movement, $proof['pallet_receipt'] ?? []);
+
+            return [
+                'guidedPalletReceiptAdmissions' => 1, 'guidedPalletReceiptMovementId' => (string) $movement->id,
+                'guidedPalletReceiptStockId' => (string) $batch->id, 'guidedPalletReceiptLot' => $batch->lot,
+                'guidedPalletReceiptComposition' => self::PALLET_COMPOSITION, 'guidedPalletReceiptAdmittedUnits' => $accepted,
+                'guidedPalletReceiptPendingUnits' => $pending, 'guidedPalletReceiptTaskClosed' => true,
+            ];
         }
 
         return [
             'guidedReceiptAdmissions' => 1,
             'guidedReceiptMovementId' => (string) $movement->id,
-            'guidedReceiptAdmittedUnits' => self::ACCEPTED_UNITS,
+            'guidedReceiptAdmittedUnits' => $accepted,
             'guidedReceiptPendingUnits' => $pending,
             'guidedReceiptTaskClosed' => true,
         ];
@@ -152,14 +168,38 @@ final class MobileGuidedReceiptFixture
         StockPallet $batch,
         OperationalTaskEvent $event,
     ): bool {
-        return $line->quantity_units === self::ACCEPTED_UNITS && $batch->quantity_units === self::ACCEPTED_UNITS
+        return $line->quantity_units === $this->acceptedUnits() && $batch->quantity_units === $this->acceptedUnits()
             && $batch->item_id === $line->item_id && $batch->location_id === $line->location_id && $batch->lot === $line->lot
             && $batch->status === StockPallet::STATUS_AVAILABLE && $movement->movement_type === InventoryMovement::RECEIPT
             && (int) $movement->warehouse_id === (int) $task->warehouse_id && (int) $movement->item_id === (int) $line->item_id
-            && (int) $movement->units_delta === self::ACCEPTED_UNITS && (int) $movement->stock_pallet_id === $batch->id
+            && (int) $movement->units_delta === $this->acceptedUnits() && (int) $movement->stock_pallet_id === $batch->id
             && $movement->source_type === $receipt->getMorphClass() && (int) $movement->source_id === $receipt->id
             && (int) $movement->source_line_id === $line->id && (int) $step->evidence_id === $movement->id
             && ($event->result['evidence']['id'] ?? null) === $movement->id;
+    }
+
+    private function auditComposition(GoodsReceiptLine $line, StockPallet $batch, InventoryMovement $movement, array $proof): void
+    {
+        $composition = self::PALLET_COMPOSITION;
+        if (($proof['composition'] ?? null) !== $composition || ($proof['lot'] ?? null) !== $line->lot
+            || ($proof['stockId'] ?? null) !== (string) $batch->id || $movement->lot !== $line->lot
+            || $line->units_per_pallet !== $composition['unitsPerPallet'] || $batch->units_per_pallet !== $composition['unitsPerPallet']
+            || (int) $movement->full_pallets_delta !== $composition['fullPallets'] || $batch->full_pallets !== $composition['fullPallets']
+            || (int) $batch->peak_1 !== $composition['peakUnits'] || $batch->peaks_count !== 1
+            || array_values(array_filter($movement->peaks_delta)) !== [$composition['peakUnits']]
+            || $line->physical_pallet_count !== null || $batch->pallet_count_evidenced) {
+            throw new RuntimeException('No concilian el factor, lote, palés completos, pico o partida del movimiento.');
+        }
+    }
+
+    private function declaredUnits(): int
+    {
+        return $this->pallets ? 47 : self::DECLARED_UNITS;
+    }
+
+    private function acceptedUnits(): int
+    {
+        return $this->pallets ? $this->declaredUnits() : self::ACCEPTED_UNITS;
     }
 
     public function close(): array
@@ -169,7 +209,8 @@ final class MobileGuidedReceiptFixture
             $retired = OperationalTaskScope::query()->where('client_id', $client->id)->where('enabled', true)->update(['enabled' => false]);
             $client->update(['active' => false]);
 
-            return ['guidedReceiptScopesRetired' => $retired, 'guidedReceiptClientArchived' => true];
+            return $this->pallets ? ['guidedPalletReceiptScopesRetired' => $retired, 'guidedPalletReceiptClientArchived' => true]
+                : ['guidedReceiptScopesRetired' => $retired, 'guidedReceiptClientArchived' => true];
         }, 3);
     }
 }

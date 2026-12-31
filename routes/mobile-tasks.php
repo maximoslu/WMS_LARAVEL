@@ -47,6 +47,12 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
             ->middleware('throttle:30,1,mobile-guided-receipt-command')->name('receipt-actions');
         Route::get('/receipt-operations/{key}', [GuidedReceiptExecutionController::class, 'operation'])
             ->where('key', '[0-9a-f-]{36}')->name('receipt-operation');
+        Route::get('/receipt-pallet-execution', [GuidedReceiptExecutionController::class, 'show'])
+            ->defaults('pallets', true)->name('receipt-pallet-execution');
+        Route::post('/receipt-pallet-actions', [GuidedReceiptExecutionController::class, 'execute'])->defaults('pallets', true)
+            ->middleware('throttle:30,1,mobile-guided-receipt-command')->name('receipt-pallet-actions');
+        Route::get('/receipt-pallet-operations/{key}', [GuidedReceiptExecutionController::class, 'operation'])->defaults('pallets', true)
+            ->where('key', '[0-9a-f-]{36}')->name('receipt-pallet-operation');
     });
     Route::get('/{task}', [TaskController::class, 'show'])->whereNumber('task')->name('show');
     Route::post('/{task}/assignment', [TaskController::class, 'acquire'])->whereNumber('task')->name('assignment.acquire');

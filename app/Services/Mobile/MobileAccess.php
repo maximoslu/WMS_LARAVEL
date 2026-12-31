@@ -110,6 +110,9 @@ final class MobileAccess
         if ($this->guidedReceipts->enabled() && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)
             && ($guidedReceiptScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => 'receipts.guided.execute', 'scopes' => $guidedReceiptScopes] + $scope;
+            if ($this->guidedReceipts->enabled(pallets: true)) {
+                $capabilities[] = ['key' => 'receipts.guided.pallets', 'scopes' => $guidedReceiptScopes] + $scope;
+            }
         }
         if ($this->receiptQuarantines->enabled() && $this->hasOperationalScope($user)
             && ($quarantineScopes = $this->receiptQuarantines->scopes($user, $this->visibleReceipts($user))) !== []) {
