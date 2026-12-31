@@ -11,6 +11,7 @@ use App\Models\InventoryMovement;
 use App\Models\Item;
 use App\Models\Location;
 use App\Models\MobileSession;
+use App\Models\OperationalTaskScope;
 use App\Models\ReturnCase;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -34,11 +35,13 @@ final class MobilePortalReturnLabFixture
         private readonly bool $pilot,
         private readonly bool $request = false,
         private readonly bool $race = false,
+        private readonly bool $authorization = false,
     ) {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
+            || ($authorization && ($pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
-        $this->prefix = 'MOB-'.$cohort.'-RET';
+        $this->prefix = 'MOB-'.$cohort.($authorization ? '-RET-AUTH' : '-RET');
     }
 
     public function seed(): array
@@ -77,6 +80,11 @@ final class MobilePortalReturnLabFixture
                 'controlLogin' => $logins['control'], 'otherLogin' => $logins['other'],
                 'clientId' => (string) $clients['own']->id, 'otherClientId' => (string) $clients['other']->id,
             ];
+            if ($this->authorization) {
+                $this->requestForAuthorization($clients, $actors, $staff);
+
+                return $manifest;
+            }
             if ($this->request) {
                 [$dispatch, $movement] = $this->createExpedition($clients['own'], $staff);
                 $snapshot = $this->snapshot($clients['own'], $clients['other']);
@@ -107,6 +115,40 @@ final class MobilePortalReturnLabFixture
                 'detailId' => $detail->public_id, 'sha256' => $snapshot['sha256'],
             ];
         }, 3);
+    }
+
+    private function requestForAuthorization(array $clients, array $actors, User $staff): void
+    {
+        $returns = app(ClientReturns::class);
+        $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole();
+        $control = User::query()->where('email', 'almacen2@mobile-lab.test')->where('active', true)->sole();
+        foreach (['own' => [$actors['owner'], [$staff, $operator]], 'other' => [$actors['other'], [$control]]] as $side => [$owner, $workers]) {
+            $client = $clients[$side];
+            [$dispatch, $movement] = $this->createExpedition($client, $staff);
+            $returns->request($owner, $dispatch->id, [['movement_id' => $movement->id, 'quantity' => 3]],
+                'Devolución sintética de tres unidades', (string) Str::uuid(), $client->code.'-SOLICITUD');
+            foreach ($workers as $worker) {
+                OperationalTaskScope::query()->create([
+                    'user_id' => $worker->id, 'client_id' => $client->id,
+                    'warehouse_id' => $movement->from_warehouse_id, 'enabled' => true,
+                ]);
+            }
+        }
+    }
+
+    /** @return array<string, ReturnCase> */
+    public function authorizationCases(): array
+    {
+        return array_map(fn (string $code): ReturnCase => ReturnCase::query()
+            ->whereHas('client', fn ($query) => $query->where('code', $code))->with(['client', 'warehouse', 'dispatch'])->sole(), $this->codes());
+    }
+
+    /** @return array<string, string> */
+    public function authorizationBaseline(): array
+    {
+        $clients = Client::query()->whereIn('code', $this->codes())->get()->keyBy('code');
+
+        return $this->snapshot($clients[$this->codes()['own']], $clients[$this->codes()['other']])['authorizationHashes'];
     }
 
     public function audit(string $expected, bool $submitted = false): array
@@ -158,7 +200,13 @@ final class MobilePortalReturnLabFixture
             User::query()->whereIn('id', $actors)->update(['active' => false]);
             Client::query()->whereIn('id', $clients->modelKeys())->update(['active' => false, 'portal_self_service_pilot_enabled' => false]);
 
-            return ['retiredClients' => 2, 'retiredAccounts' => count($actors), 'revokedSessions' => $revoked];
+            $result = ['retiredClients' => 2, 'retiredAccounts' => count($actors), 'revokedSessions' => $revoked];
+            if ($this->authorization) {
+                $result['retiredScopes'] = OperationalTaskScope::query()->whereIn('client_id', $clients->modelKeys())
+                    ->where('enabled', true)->update(['enabled' => false]);
+            }
+
+            return $result;
         }, 3);
     }
 
@@ -179,7 +227,7 @@ final class MobilePortalReturnLabFixture
             'created_by' => $staff->id, 'dispatch_number' => 'SAL-'.$client->code, 'status' => GoodsDispatch::STATUS_SENT,
             'stock_applied_at' => now(), 'sent_at' => now(),
         ]);
-        $line = $this->request ? $dispatch->lines()->create([
+        $line = $this->request || $this->authorization ? $dispatch->lines()->create([
             'item_id' => $item->id, 'stock_pallet_id' => $stock->id, 'line_type' => WmsLineType::UNIT,
             'sku' => $item->sku, 'description' => $item->description, 'lot' => $stock->lot,
             'pallets' => 0, 'requested_units' => 8, 'loaded_partial_units' => 8,
@@ -292,8 +340,30 @@ final class MobilePortalReturnLabFixture
         ];
 
         $stable = $this->request ? array_diff_key($rows, array_flip(['returns', 'lines', 'events'])) : $rows;
+        if ($this->authorization) {
+            $stable['returns'] = $returns->map(static function (object $case) use ($own): array {
+                $facts = (array) $case;
+                if ((int) $case->client_id === $own->id) {
+                    unset($facts['state'], $facts['authorized_at'], $facts['requires_client_decision'], $facts['updated_at']);
+                }
 
-        return array_map(fn ($items): int => $items->count(), $rows) + ['sha256' => hash('sha256', json_encode($stable, JSON_THROW_ON_ERROR))];
+                return $facts;
+            });
+            $stable['events'] = $rows['events']->where('action', '<>', 'authorize')->values();
+            $stable['scopes'] = $scoped('operational_task_scopes');
+            $stable['clients'] = DB::table('clients')->whereIn('id', $clients)->orderBy('clients.id')->get();
+            $stable['warehouses'] = $scoped('warehouses');
+        }
+
+        $summary = array_map(fn ($items): int => $items->count(), $rows) + ['sha256' => hash('sha256', json_encode($stable, JSON_THROW_ON_ERROR))];
+        if ($this->authorization) {
+            $summary['authorizationHashes'] = array_map(
+                fn ($items): string => hash('sha256', json_encode($items, JSON_THROW_ON_ERROR)),
+                $stable,
+            );
+        }
+
+        return $summary;
     }
 
     private function grants(): array
@@ -303,7 +373,7 @@ final class MobilePortalReturnLabFixture
 
     private function logins(): array
     {
-        $prefix = 'returns-'.strtolower($this->cohort);
+        $prefix = ($this->authorization ? 'returns-auth-' : 'returns-').strtolower($this->cohort);
         $names = array_keys(self::GRANTS);
 
         return array_combine($names, array_map(fn (string $name): string => $prefix.'-'.$name.'@mobile-lab.test', $names));
