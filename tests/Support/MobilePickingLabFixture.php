@@ -51,7 +51,7 @@ final class MobilePickingLabFixture
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || (int) $execute + (int) $shortage + (int) $multi > 1
             || ! in_array($shortageSuffix, ['PICK-SHORT', 'PICK-REVIEW', 'PICK-REVIEW-CONTROL'], true)
-            || ! in_array($multiSuffix, ['PICK-MULTI', 'PACK-MULTI', 'PACK-LABEL', 'PACK-LABEL-B', 'PACK-HANDOFF', 'PACK-AUDIT', 'PACK-AUDIT-B'], true)) {
+            || ! in_array($multiSuffix, ['PICK-MULTI', 'PACK-MULTI', 'PACK-LABEL', 'PACK-LABEL-B', 'PACK-HANDOFF', 'PACK-AUDIT', 'PACK-AUDIT-B', 'PACK-VOID', 'PACK-VOID-B'], true)) {
             throw new RuntimeException('Cohorte sintética de picking inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match (true) {
