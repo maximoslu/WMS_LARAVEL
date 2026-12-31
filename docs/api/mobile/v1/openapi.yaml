@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.57
+  version: 1.8.0-lab.58
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1018,6 +1018,41 @@ paths:
       description: Recupera el comprobante original de la inspección no conforme para el mismo operario con pareja vigente. Acredita que se registró la evidencia.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnEvidenceInspectionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/evidence-content:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    get:
+      operationId: readMobileReturnEvidenceContent
+      x-mobile-capability: returns.evidence.read
+      description: Descarga la evidencia privada vigente de una línea de devolución para un rol interno autorizado en su pareja cliente y nave. Los bytes se comprueban antes de responder, con un máximo de 10 MiB.
+      responses:
+        '200':
+          description: Evidencia verificada como JPEG, PNG o PDF. El adjunto usa un nombre genérico.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control:
+              description: Impide guardar la evidencia en caché privada o compartida.
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string, const: nosniff }
+            Content-Disposition:
+              description: Adjunto con nombre evidencia.jpg, evidencia.png o evidencia.pdf según el contenido.
+              schema: { type: string }
+            Content-Length:
+              schema: { type: integer, minimum: 1, maximum: 10485760 }
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
