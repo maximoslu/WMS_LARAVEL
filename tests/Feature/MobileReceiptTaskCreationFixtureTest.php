@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptCheckIncidentResolutionFixture;
+use Tests\Support\MobileReceiptCheckResumeFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
 use Tests\Support\MobileReturnEvidenceFixture;
@@ -386,6 +387,64 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         ], $fixture->close());
         $this->assertFalse($peer->refresh()->active);
         $this->getJson($proof, $headers)->assertNotFound();
+    }
+
+    public function test_documentary_resume_cohort_audits_new_take_and_one_resume_without_confirming_the_step(): void
+    {
+        [$admin, $operator] = $this->actors();
+        config(['mobile.receipt_check_resume' => true]);
+        $fixture = new MobileReceiptCheckResumeFixture('RL31DEC76A001');
+        $manifest = $fixture->seed('password');
+        $baseline = $manifest['baseline'];
+        $this->assertSame(0, $fixture->audit($baseline, false)['receiptCheckResumeOperations']);
+        $path = self::API.'/'.$manifest['taskId'];
+        $contextPath = $path.'/receipt-check-resume-context';
+        $headers = $this->headers($operator);
+        $secondFamily = $this->headers($operator);
+        $this->getJson(self::API.'?available=1', $headers)->assertOk()->assertJsonPath('items.0.id', $manifest['taskId']);
+        $this->getJson($contextPath, $headers)->assertConflict();
+        $this->getJson($contextPath, $this->headers($admin))->assertForbidden();
+        $this->getJson(self::API.'/'.$manifest['webTaskId'].'/receipt-check-resume-context', $headers)->assertConflict();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].'/receipt-check-resume-context', $headers)->assertNotFound();
+
+        $assignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 5], $headers + ['Idempotency-Key' => $assignment])->assertOk()
+            ->assertJsonPath('assignment.id', $assignment)->assertJsonPath('version', 6);
+        $this->getJson($contextPath, $secondFamily)->assertConflict();
+        $context = $this->getJson($contextPath, $headers)->assertOk()->assertJsonPath('version', 6)
+            ->assertJsonPath('taskStatus', 'paused')->assertJsonPath('receiptStatus', 'pending_review')->assertJsonPath('stepStatus', 'pending')->json();
+
+        $key = (string) Str::uuid();
+        $operation = $path.'/receipt-check-resume-operations/'.$key;
+        $receipt = $this->postJson($path.'/resume-receipt-check', array_intersect_key($context, array_flip([
+            'assignmentId', 'version', 'stepId', 'precondition',
+        ])), $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('taskStatus', 'in_progress')->assertJsonPath('version', 7)->assertJsonPath('stepStatus', 'pending')->json();
+        $this->getJson($operation, $secondFamily)->assertOk()->assertExactJson($receipt);
+        $this->getJson($contextPath, $headers)->assertConflict();
+        $this->getJson($path, $headers)->assertOk()->assertJsonPath('assignment.id', $assignment);
+        $this->assertSame([
+            'receiptCheckResumeOperations' => 1, 'receiptCheckResumeEvents' => 2,
+            'receiptCheckResumeStatus' => 'in_progress', 'receiptCheckResumeVersion' => 7,
+            'receiptCheckResumeStep' => 'pending', 'receiptCheckResumeMovements' => 0,
+        ], $fixture->audit($baseline, true));
+
+        $task = OperationalTask::query()->findOrFail($manifest['taskId']);
+        $step = $task->steps()->sole();
+        $step->forceFill(['started_at' => now()])->save();
+        try {
+            $fixture->audit($baseline, true);
+            $this->fail('El auditor debe rechazar un paso alterado durante la reanudación.');
+        } catch (MobileReceiptTaskCreationAuditException $exception) {
+            $this->assertStringContainsString('paso.pendiente', $exception->getMessage());
+        } finally {
+            $step->forceFill(['started_at' => null])->save();
+        }
+        $this->assertSame([
+            'receiptTaskCreationScopesRetired' => 3, 'receiptTaskCreationClientsArchived' => 2,
+            'receiptCheckIncidentResolutionSeedSessionsRevoked' => 1, 'receiptCheckIncidentResolutionPeerAccountsRetired' => 1,
+        ], $fixture->close());
+        $this->getJson($operation, $secondFamily)->assertNotFound();
     }
 
     private function actors(): array

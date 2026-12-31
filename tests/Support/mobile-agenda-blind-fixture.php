@@ -50,6 +50,7 @@ use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
 use Tests\Support\MobileSupervisorReturnAuthorizationFixture;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptCheckIncidentResolutionFixture;
+use Tests\Support\MobileReceiptCheckResumeFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
 use Tests\Support\MobileSupervisorTaskAssignmentAuditException;
@@ -210,6 +211,14 @@ try {
     }
     $receiptCheckResolution = $receiptCheckResolutionRequested ? new MobileReceiptCheckIncidentResolutionFixture($cohort) : null;
     $browserReceiptCheckResolution = $receiptCheckResolution !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_BROWSER') === 'true';
+    $receiptCheckResumeRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME') === 'true';
+    if ($receiptCheckResumeRequested && (config('mobile.receipt_check_resume') !== true
+        || $receiptCheckResolutionRequested || $receiptCheckIncidentRequested || $receiptCheckDocumentRequested || $receiptCheckCompletionRequested
+        || $receiptCheckReleaseRequested || $receiptTaskCreationRequested || $guidedReceipt !== null || $guidedPalletReceipt !== null)) {
+        exit(65);
+    }
+    $receiptCheckResume = $receiptCheckResumeRequested ? new MobileReceiptCheckResumeFixture($cohort) : null;
+    $browserReceiptCheckResume = $receiptCheckResume !== null && getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_BROWSER') === 'true';
     $supervisorAssignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT') === 'true';
     $supervisorReassignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT') === 'true';
     if (($supervisorAssignmentRequested && config('mobile.task_supervisor_assignment') !== true)
@@ -319,6 +328,7 @@ try {
             fn (): array => $receiptCheckRelease?->close() ?? [],
             fn (): array => $receiptCheckIncident?->close() ?? [],
             fn (): array => $receiptCheckResolution?->close() ?? [],
+            fn (): array => $receiptCheckResume?->close() ?? [],
             fn (): array => $receiptCheckDocument?->close() ?? [],
             fn (): array => $supervisorAssignment?->close() ?? [],
             fn (): array => $supervisorReturn?->close() ?? [],
@@ -418,6 +428,10 @@ try {
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserReceiptCheckResolution,
             ) ?? [])
+            + ($receiptCheckResume?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserReceiptCheckResume,
+            ) ?? [])
             + ($receiptCheckDocument?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserReceiptCheckDocument,
@@ -450,8 +464,9 @@ try {
             Queue::fake();
         }
         $receiptCheckOperatorPassword = '';
-        if ($receiptCheckResolution !== null) {
-            $credentialFile = getenv('WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_FIXTURE_FILE');
+        if ($receiptCheckResolution !== null || $receiptCheckResume !== null) {
+            $credentialFile = getenv($receiptCheckResume !== null ? 'WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_FIXTURE_FILE'
+                : 'WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_FIXTURE_FILE');
             if (! is_string($credentialFile) || basename($credentialFile) !== 'fixture-password.txt' || ! is_file($credentialFile) || is_link($credentialFile)) {
                 exit(65);
             }
@@ -471,6 +486,7 @@ try {
             + ($receiptCheckRelease === null ? [] : ['receiptCheckRelease' => $receiptCheckRelease->seed()])
             + ($receiptCheckIncident === null ? [] : ['receiptCheckIncident' => $receiptCheckIncident->seed()])
             + ($receiptCheckResolution === null ? [] : ['receiptCheckIncidentResolution' => $receiptCheckResolution->seed($receiptCheckOperatorPassword)])
+            + ($receiptCheckResume === null ? [] : ['receiptCheckResume' => $receiptCheckResume->seed($receiptCheckOperatorPassword)])
             + ($receiptCheckDocument === null ? [] : ['receiptCheckDocument' => $receiptCheckDocument->seed()])
             + ($supervisorAssignment === null ? [] : ['supervisorAssignment' => $supervisorAssignment->seed()])
             + ($supervisorReturn === null ? [] : ['supervisorReturn' => $supervisorReturn->seed()])
