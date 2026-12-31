@@ -443,7 +443,8 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
 
         $fixture = new MobileSupervisorReturnAuthorizationFixture($cohort, action: 'decide');
         $manifest = Queue::fakeFor($fixture->seed(...));
-        Cache::store('array')->flush();
+        Cache::purge('array');
+        $this->app->forgetInstance('cache.store');
         $proof = $manifest['baseline'];
         $this->assertSame('inspected', $fixture->audit($proof, false)['returnReintegrationLineState']);
         $adminHeaders = $this->headers($admin);
