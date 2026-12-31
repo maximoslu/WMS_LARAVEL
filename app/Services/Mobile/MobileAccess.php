@@ -534,6 +534,16 @@ final class MobileAccess
         return $this->portalOwner($user) || $this->canReadExecutive($user);
     }
 
+    public function portalBookingNoticesEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_booking_notices_read') === true;
+    }
+
+    public function canReadPortalBookingNotices(User $user): bool
+    {
+        return $this->portalBookingNoticesEnabled() && $this->portalOwner($user) && $this->canReadBookings($user);
+    }
+
     public function canReadBookings(User $user): bool
     {
         return $this->portalOwner($user) || $this->canReadExecutive($user);

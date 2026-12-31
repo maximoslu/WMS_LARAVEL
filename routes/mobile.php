@@ -13,6 +13,7 @@ use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalBookingCancellationController;
+use App\Http\Controllers\Mobile\PortalBookingNoticeController;
 use App\Http\Controllers\Mobile\PortalBookingSubmissionController;
 use App\Http\Controllers\Mobile\PortalCaseNoticeController;
 use App\Http\Controllers\Mobile\PortalCaseReadingController;
@@ -139,6 +140,7 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->name('administration.incident-cases.index');
         Route::get('/administration/incident-cases/{case}', [AdminPortalCaseReadingController::class, 'show'])
             ->whereUuid('case')->name('administration.incident-cases.show');
+        Route::get('/portal/booking-notices', [PortalBookingNoticeController::class, 'index'])->name('portal.booking-notices.index');
         Route::get('/portal/incident-case-notices', [PortalCaseNoticeController::class, 'index'])->name('portal.incident-case-notices.index');
         Route::get('/portal/incident-cases', [PortalCaseReadingController::class, 'index'])->name('portal.incident-cases.index');
         Route::get('/portal/incident-cases/{case}', [PortalCaseReadingController::class, 'show'])
@@ -263,6 +265,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/shipments/{shipmentId}/return-requests', [PortalReturnRequestController::class, 'store'])
         ->where('shipmentId', 'expedicion-[1-9][0-9]{0,18}')
         ->middleware(['throttle:12,1,mobile-portal-return-requests', MobileBearer::class])->name('portal.return-requests.store');
+    Route::post('/portal/booking-notices/{notice}/read', [PortalBookingNoticeController::class, 'markAsRead'])
+        ->whereUuid('notice')->middleware(['throttle:30,1,mobile-portal-booking-notices', MobileBearer::class])->name('portal.booking-notices.read');
     Route::post('/portal/incident-case-notices/{notice}/read', [PortalCaseNoticeController::class, 'markAsRead'])
         ->whereUuid('notice')->middleware(['throttle:30,1,mobile-portal-case-notices', MobileBearer::class])->name('portal.incident-case-notices.read');
     Route::post('/portal/incident-cases', [PortalIncidentCaseController::class, 'store'])
