@@ -39,6 +39,12 @@ final class MobileReceiptQuarantineReader
     }
 
     /** @param Builder<GoodsReceipt> $receipts */
+    public function heldCases(User $actor, Builder $receipts): Query
+    {
+        return $this->visible($actor, $receipts)->where('holds.status', ReceiptQuarantineCase::HELD);
+    }
+
+    /** @param Builder<GoodsReceipt> $receipts */
     public function page(User $actor, Builder $receipts, int $clientId, int $warehouseId, int $page, int $limit): array
     {
         return DB::transaction(function () use ($actor, $receipts, $clientId, $warehouseId, $page, $limit): array {

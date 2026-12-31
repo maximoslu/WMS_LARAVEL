@@ -23,6 +23,7 @@ use App\Http\Controllers\Mobile\PortalExperienceRecognitionController;
 use App\Http\Controllers\Mobile\PortalReturnController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReceiptQuarantineReaderController;
+use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
 use App\Http\Controllers\Mobile\StockPlacementController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,10 @@ Route::get('/orders/{orderId}', [OperationsReadController::class, 'orderDetail']
     ->where('orderId', 'pedido-[1-9][0-9]{0,18}')->name('orders.show');
 Route::get('/receipts', [OperationsReadController::class, 'receipts'])->name('receipts.index');
 Route::get('/receipts/quarantines', ReceiptQuarantineReaderController::class)->name('receipts.quarantines.index');
+Route::get('/receipts/quarantines/{case}/release-context', [ReceiptQuarantineReleaseController::class, 'context'])
+    ->where('case', '[1-9][0-9]{0,17}')->name('receipts.quarantines.release.context');
+Route::get('/receipts/quarantines/{case}/release-operations/{key}', [ReceiptQuarantineReleaseController::class, 'operation'])
+    ->where('case', '[1-9][0-9]{0,17}')->whereUuid('key')->name('receipts.quarantines.release.operation');
 Route::get('/receipts/{receiptId}', [OperationsReadController::class, 'receiptDetail'])
     ->where('receiptId', 'entrada-[1-9][0-9]{0,18}')->name('receipts.show');
 Route::get('/shipments', [OperationsReadController::class, 'shipments'])->name('shipments.index');

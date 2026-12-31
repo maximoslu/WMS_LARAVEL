@@ -12,6 +12,7 @@ use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
 use App\Http\Controllers\Mobile\ReadController;
+use App\Http\Controllers\Mobile\ReceiptQuarantineReleaseController;
 use App\Http\Controllers\Mobile\SessionController;
 use App\Http\Middleware\MobileBearer;
 use App\Http\Middleware\MobileLabRequest;
@@ -61,6 +62,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');
+    Route::post('/receipts/quarantines/{case}/release', [ReceiptQuarantineReleaseController::class, 'release'])
+        ->where('case', '[1-9][0-9]{0,17}')->middleware(['throttle:12,1,mobile-receipt-quarantine-release', MobileBearer::class])
+        ->name('receipts.quarantines.release.store');
     Route::post('/tasks/packing/{job}/reopen', [PackingReopenController::class, 'store'])
         ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-reopen', MobileBearer::class])
         ->name('packing.reopen.store');

@@ -133,6 +133,9 @@ final class MobileAccess
             && ($quarantineScopes = $this->receiptQuarantines->scopes($user, $this->visibleReceipts($user))) !== []) {
             $capabilities[] = ['key' => 'receipts.quarantine.read', 'scopes' => $quarantineScopes] + $scope;
         }
+        if ($this->canReleaseReceiptQuarantine($user) && ($releaseScopes = $this->quarantineReleaseScopes($user)) !== []) {
+            $capabilities[] = ['key' => MobileReceiptQuarantineRelease::OPERATION, 'scopes' => $releaseScopes] + $scope;
+        }
         if ($user->hasRole(Role::ALMACEN) && in_array('packing.read', $keys, true)) {
             foreach ([
                 'packing.parcel.create' => ['mobile.packing_parcel', null],
@@ -212,6 +215,21 @@ final class MobileAccess
                     ->whereColumn('packing.warehouse_id', 'operational_task_scopes.warehouse_id')
                     ->where('parcel.user_id', $actor->id)->where('receipt.user_id', $actor->id)
                     ->where('receipt.event', MobilePackingParcels::EVENT)->where('receipt.source', 'mobile'))));
+    }
+
+    private function quarantineReleaseScopes(User $actor): array
+    {
+        $held = $this->receiptQuarantines->heldCases($actor, $this->visibleReceipts($actor))
+            ->whereColumn('holds.client_id', 'operational_task_scopes.client_id')
+            ->whereColumn('holds.warehouse_id', 'operational_task_scopes.warehouse_id');
+
+        return $this->exactScopePairs($this->documentScopes($actor)->where(fn (Builder $pairs) => $pairs
+            ->whereExists($held)
+            ->orWhereExists(fn ($proof) => $proof->selectRaw('1')->from('mobile_operation_receipts as proof')
+                ->whereColumn('proof.client_id', 'operational_task_scopes.client_id')
+                ->whereColumn('proof.warehouse_id', 'operational_task_scopes.warehouse_id')
+                ->where('proof.actor_id', $actor->id)->where('proof.operation', MobileReceiptQuarantineRelease::OPERATION)
+                ->whereNotNull('proof.completed_at')->whereNotNull('proof.inventory_movement_id'))));
     }
 
     private function exactScopePairs(Builder $scopes): array
@@ -316,6 +334,12 @@ final class MobileAccess
     {
         return $user->active && $user->portal_permissions === null && $user->canAccessRole(Role::ALMACEN)
             && ($this->globalExecutive($user) || $this->documentScopes($user)->exists());
+    }
+
+    public function canReleaseReceiptQuarantine(User $user): bool
+    {
+        return $this->receiptQuarantines->enabled() && config('mobile.receipt_quarantine_release') === true
+            && $user->hasRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
     public function inboundAlertPreferencesEnabled(): bool

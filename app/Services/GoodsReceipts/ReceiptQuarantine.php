@@ -6,6 +6,7 @@ use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptLine;
 use App\Models\InventoryMovement;
 use App\Models\Item;
+use App\Models\Location;
 use App\Models\ReceiptQuarantineCase;
 use App\Models\Role;
 use App\Models\StockPallet;
@@ -20,6 +21,7 @@ use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\StockBatchIdentityService;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\StockBatchIdentity;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -149,12 +151,15 @@ final class ReceiptQuarantine
             correlationId: $correlationId);
     }
 
-    public function release(User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey, ?int $returnDestination = null, bool $returnWorkflow = false): ReceiptQuarantineCase
-    {
+    /** @param (Closure(StockPallet, ?Location): void)|null $verifyPrecondition */
+    public function release(
+        User $actor, GoodsReceipt $receipt, ReceiptQuarantineCase $case, string $reason, string $operationKey,
+        ?int $returnDestination = null, bool $returnWorkflow = false, ?Closure $verifyPrecondition = null,
+    ): ReceiptQuarantineCase {
         $reason = $this->reason($reason, $operationKey);
         $operationKey = strtolower($operationKey);
 
-        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow): ReceiptQuarantineCase {
+        return DB::transaction(function () use ($actor, $receipt, $case, $reason, $operationKey, $returnDestination, $returnWorkflow, $verifyPrecondition): ReceiptQuarantineCase {
             $receipt = GoodsReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
             $case = $receipt->quarantineCases()->lockForUpdate()->findOrFail($case->id);
             $actor = $this->authorizeCase($actor, $receipt, $case, true);
@@ -198,6 +203,9 @@ final class ReceiptQuarantine
 
             if ($returnWorkflow && $this->identities->getAfterLock($availableIdentity)->isNotEmpty()) {
                 $this->invalid('reason', 'Ya existe una partida equivalente en ese destino. Selecciona una ubicación libre para conservar la trazabilidad.');
+            }
+            if ($verifyPrecondition !== null) {
+                $verifyPrecondition($batch, $location);
             }
             $before = $this->movements->snapshot($batch);
             $correlationId = $this->audit->correlationId();

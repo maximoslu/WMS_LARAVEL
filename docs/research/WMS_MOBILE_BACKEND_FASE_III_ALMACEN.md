@@ -8,6 +8,10 @@ DEC-001. Árbol auxiliar sobre base exacta. La ventana, publicación y despliegu
 
 DEC-002. Fijar primero el contrato, luego verificar el cotejo bajo los bloqueos de WMS, el acuse por pareja y actor y la conservación de cantidad y ubicación. Ensayo con datos sintéticos en SQLite en memoria.
 
+OpenAPI .40 en `faaa6cff`, SHA-256 `06c3571383e41c03935d157ec38806be3d447ccd9975f4da693c67a890f0097b`. `receipts.quarantine.release` se anuncia solo a Administración con pareja vigente, caso retenido visible o acuse propio. Requiere el grupo LAB, `WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ` y `WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE`. `ReceiptQuarantine::release` verifica la precondición Mobile después de adquirir los bloqueos canónicos y antes de escribir. El recibo móvil se liga al mismo movimiento y correlación de la auditoría WMS, sin migración nueva ni proyección del motivo.
+
+La regresión aislada incluye liberación única de seis unidades, cero delta en cantidad y ubicación, conservación de una partida retenida de control, recibo histórico propio, retirada de pareja, 409 de precondición o doble intención, y exclusión de devoluciones, traslados y zonas acreditadas. Un fallo de auditoría revierte caso, partida, movimiento y recibo. La ventana MySQL/HTTPS corresponde al ensayo coordinado posterior.
+
 30/12/2026, 11:30 Madrid · Paquete C, Backend Mobile · rama `codex/mob-07/placement-reader`, base aislada `d0de3d84`.
 
 MOBAPI-07-01 · Comprobación de destino por código para una partida visible. La API y el contrato añadirán una consulta autenticada con autorización vigente por cliente y nave, catálogo canónico de INC-004.1 y decisión del servicio de capacidad existente. La consulta admite partidas pendientes de ubicación en su nave y reubicaciones entre naves autorizadas. No confirma un traslado ni reserva capacidad.
