@@ -11,12 +11,14 @@ use Tests\Support\MobileExecutiveClientDirectoryFixture;
 $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
 $server = getenv('WMS_MOBILE_GROUP_ISOLATED_UUID');
+$withCapacity = getenv('WMS_MOBILE_GROUP_EXECUTIVE_CLIENT_CAPACITY') === 'true';
 $action = $argv[1] ?? '';
 if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../..')
     || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
     || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
     || ! in_array($action, ['seed', 'audit', 'close'], true)
     || getenv('WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY') !== 'true'
+    || (getenv('WMS_MOBILE_LAB_LOCATION_CAPACITY') === 'true') !== $withCapacity
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
     || getenv('GOOGLE_CALENDAR_ENABLED') !== 'false' || getenv('OPENAI_API_KEY') !== '') {
     exit(64);
@@ -26,8 +28,9 @@ try {
     require $repository.'/vendor/autoload.php';
     $app = require $repository.'/bootstrap/app.php';
     $app->make(Kernel::class)->bootstrap();
-    $fixture = new MobileExecutiveClientDirectoryFixture($cohort);
+    $fixture = new MobileExecutiveClientDirectoryFixture($cohort, withCapacity: $withCapacity);
     if (config('mobile.variant') !== 'grouped' || config('mobile.executive_client_directory') !== true
+        || (config('mobile.location_capacity') === true) !== $withCapacity
         || config('mail.default') !== 'array' || config('google-calendar.enabled') !== false
         || config('queue.default') !== 'database' || config('queue.connections.database.connection') !== config('database.default')
         || config('queue.connections.database.table') !== 'jobs' || config('queue.connections.database.queue') !== $fixture->queueName()
