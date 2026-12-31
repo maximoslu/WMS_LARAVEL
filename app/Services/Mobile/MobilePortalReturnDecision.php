@@ -91,10 +91,11 @@ final class MobilePortalReturnDecision
             ->reorder('id', 'desc')->when($currentRead, fn ($events) => $events->sharedLock())->value('id');
 
         return hash('sha256', json_encode([
-            $case->public_id, $case->client_id, $case->warehouse_id, $case->state,
+            $case->public_id, $case->client_id, $case->warehouse_id, $case->goods_dispatch_id, $case->external_reference, $case->state,
             $case->authorized_at, $case->arrived_at, $case->requires_client_decision, $lastEvent,
             $lines->map(fn (ReturnLine $line): array => [
-                $line->id, $line->state, $line->classification, $line->expected_units, $line->received_units, $line->updated_at,
+                $line->id, $line->inventory_movement_id, $line->state, $line->classification,
+                $line->expected_units, $line->received_units, $line->updated_at,
             ])->all(),
         ], JSON_THROW_ON_ERROR));
     }
