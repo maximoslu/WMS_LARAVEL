@@ -101,6 +101,9 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->canSubmitPortalBookings($user)) {
+            $capabilities[] = ['key' => MobilePortalBookingSubmission::OPERATION, 'clientIds' => [(string) $user->client_id]];
+        }
         if ($this->canCancelPortalBookings($user)) {
             $capabilities[] = ['key' => MobilePortalBookingCancellation::OPERATION, 'clientIds' => [(string) $user->client_id]];
         }
@@ -109,6 +112,9 @@ final class MobileAccess
         }
         if ($this->canApproveBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingApproval::OPERATION, 'scopes' => $bookingScopes] + $scope;
+        }
+        if ($this->canPlanBookings($user) && ($planningScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileBookingPlanning::OPERATION, 'scopes' => $planningScopes] + $scope;
         }
         if ($this->canRejectBookings($user) && ($bookingScopes = $this->exactScopePairs($this->bookingApprovalScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingApproval::REJECTION, 'scopes' => $bookingScopes] + $scope;
@@ -174,6 +180,9 @@ final class MobileAccess
         }
         if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::OPERATION, 'scopes' => $returnScopes] + $scope;
+        }
+        if ($this->canDeclineReturns($user) && ($declineScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnIntake::DECLINE, 'scopes' => $declineScopes] + $scope;
         }
         if ($this->canRecordPortalReturnArrival($user) && ($arrivalScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::ARRIVAL, 'scopes' => $arrivalScopes] + $scope;
@@ -401,6 +410,12 @@ final class MobileAccess
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
+    public function canSubmitPortalBookings(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_booking_submission') === true
+            && $this->portalOwner($user);
+    }
+
     public function canCancelPortalBookings(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.portal_booking_cancellation') === true
@@ -410,6 +425,12 @@ final class MobileAccess
     public function canApproveBookings(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.booking_approval') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user) && $this->canReadBookings($user);
+    }
+
+    public function canPlanBookings(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.booking_planning') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user) && $this->canReadBookings($user);
     }
 
@@ -434,6 +455,12 @@ final class MobileAccess
     public function canAuthorizeReturns(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_authorization') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function canDeclineReturns(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_decline') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 

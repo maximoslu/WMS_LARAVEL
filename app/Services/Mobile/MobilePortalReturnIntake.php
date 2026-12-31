@@ -22,6 +22,8 @@ final class MobilePortalReturnIntake
 
     public const ARRIVAL = 'returns.arrive';
 
+    public const DECLINE = 'returns.decline';
+
     private const LINE_FIELDS = ['id', 'return_case_id', 'inventory_movement_id', 'expected_units', 'received_units', 'goods_receipt_id', 'state'];
 
     public function __construct(
@@ -62,20 +64,26 @@ final class MobilePortalReturnIntake
     /** The caller locks the actor and session until the canonical authorization and proof commit. */
     public function authorize(User $actor, string $case, string $key, string $precondition, string $reason, bool $requiresClientDecision): array
     {
-        return $this->process($actor, $case, $key, $precondition, $reason, $requiresClientDecision, arrival: false);
+        return $this->process($actor, $case, $key, $precondition, $reason, $requiresClientDecision, 'authorize');
     }
 
     /** The caller locks the actor and session until the canonical arrival and proof commit. */
     public function arrive(User $actor, string $case, string $key, string $precondition, string $reason): array
     {
-        return $this->process($actor, $case, $key, $precondition, $reason, false, arrival: true);
+        return $this->process($actor, $case, $key, $precondition, $reason, false, 'arrive');
     }
 
-    private function process(User $actor, string $case, string $key, string $precondition, string $reason, bool $requiresClientDecision, bool $arrival): array
+    /** The caller locks the actor and session until the canonical refusal and proof commit. */
+    public function decline(User $actor, string $case, string $key, string $precondition, string $reason): array
     {
+        return $this->process($actor, $case, $key, $precondition, $reason, false, 'decline');
+    }
+
+    private function process(User $actor, string $case, string $key, string $precondition, string $reason, bool $requiresClientDecision, string $action): array
+    {
+        $arrival = $action === 'arrive';
         $record = $this->lockedCase($actor, $case, $arrival);
-        $operation = $arrival ? self::ARRIVAL : self::OPERATION;
-        $action = $arrival ? 'arrive' : 'authorize';
+        $operation = $this->decisionOperation($action);
         $receipts = DB::table('mobile_operation_receipts')->where('operation_key', $key);
         $fingerprint = hash('sha256', json_encode([$operation, $record->public_id, $precondition, $reason, $requiresClientDecision], JSON_THROW_ON_ERROR));
         try {
@@ -93,7 +101,7 @@ final class MobilePortalReturnIntake
                 throw new MobileProblem(409, 'idempotency_conflict');
             }
 
-            return $this->receipt($record, $receipt, $arrival);
+            return $this->receipt($record, $receipt, $action);
         }
 
         $lines = $record->lines()->sharedLock()->get(self::LINE_FIELDS);
@@ -105,25 +113,30 @@ final class MobilePortalReturnIntake
         abort_if($record->events()->where('operation_key', $key)->sharedLock()->first(['id']) !== null, 409);
         $this->workflow->execute($actor, $record, $action, [
             'operation_key' => $key, 'reason' => $reason,
-        ] + ($arrival ? [] : ['requires_client_decision' => $requiresClientDecision]));
+        ] + ($action === 'authorize' ? ['requires_client_decision' => $requiresClientDecision] : []));
         $record->refresh();
-        abort_unless($record->state === ($arrival ? 'inspection' : 'authorized') && $record->authorized_at !== null
-            && ($record->arrived_at !== null) === $arrival, 409);
+        if ($action === 'decline') {
+            abort_unless($record->state === 'declined' && $record->closed_at !== null && $record->authorized_at === null
+                && $record->arrived_at === null, 409);
+        } else {
+            abort_unless($record->state === ($arrival ? 'inspection' : 'authorized') && $record->authorized_at !== null
+                && ($record->arrived_at !== null) === $arrival, 409);
+        }
         $event = $record->events()->where('operation_key', $key)->where('action', $action)
             ->where('user_id', $actor->id)->sharedLock()->firstOrFail();
         $receipts->update(['completed_at' => $event->created_at]);
 
-        return $this->receipt($record, $receipts->sharedLock()->firstOrFail(), $arrival);
+        return $this->receipt($record, $receipts->sharedLock()->firstOrFail(), $action);
     }
 
-    public function operation(User $actor, string $case, string $key, bool $arrival = false): array
+    public function operation(User $actor, string $case, string $key, string $action = 'authorize'): array
     {
-        $record = $this->lockedCase($actor, $case, $arrival);
-        $receipt = DB::table('mobile_operation_receipts')->where('operation_key', $key)->where('operation', $arrival ? self::ARRIVAL : self::OPERATION)
+        $record = $this->lockedCase($actor, $case, $action === 'arrive');
+        $receipt = DB::table('mobile_operation_receipts')->where('operation_key', $key)->where('operation', $this->decisionOperation($action))
             ->where('subject_id', $record->id)->where('client_id', $record->client_id)->where('warehouse_id', $record->warehouse_id)
             ->where('actor_id', $actor->id)->sharedLock()->firstOrFail();
 
-        return $this->receipt($record, $receipt, $arrival);
+        return $this->receipt($record, $receipt, $action);
     }
 
     /** @return Builder<ReturnCase> */
@@ -171,17 +184,34 @@ final class MobilePortalReturnIntake
         ], JSON_THROW_ON_ERROR));
     }
 
-    private function receipt(ReturnCase $case, object $receipt, bool $arrival): array
+    private function decisionOperation(string $action): string
     {
-        abort_if($receipt->completed_at === null || $case->authorized_at === null || ($arrival && $case->arrived_at === null), 404);
-        $event = $case->events()->where('operation_key', $receipt->operation_key)->where('action', $arrival ? 'arrive' : 'authorize')
+        return match ($action) {
+            'authorize' => self::OPERATION,
+            'arrive' => self::ARRIVAL,
+            'decline' => self::DECLINE,
+        };
+    }
+
+    private function receipt(ReturnCase $case, object $receipt, string $action): array
+    {
+        $arrival = $action === 'arrive';
+        $decline = $action === 'decline';
+        $completed = $decline ? $case->state === 'declined' && $case->closed_at !== null
+            : $case->authorized_at !== null && (! $arrival || $case->arrived_at !== null);
+        abort_unless($receipt->completed_at !== null && $completed, 404);
+        $event = $case->events()->where('operation_key', $receipt->operation_key)->where('action', $action)
             ->where('user_id', $receipt->actor_id)->sharedLock()->firstOrFail();
 
         return [
             'operationKey' => $receipt->operation_key, 'caseId' => $case->public_id,
             'clientId' => (string) $receipt->client_id, 'warehouseId' => (string) $receipt->warehouse_id,
-            'state' => $arrival ? 'inspection' : 'authorized', 'requiresClientDecision' => $case->requires_client_decision,
+            'state' => match ($action) {
+                'authorize' => 'authorized',
+                'arrive' => 'inspection',
+                'decline' => 'declined',
+            },
             'recordedAt' => $event->created_at->utc()->toIso8601ZuluString(), 'correlationId' => $receipt->correlation_id,
-        ];
+        ] + ($decline ? ['closedAt' => $case->closed_at->utc()->toIso8601ZuluString()] : ['requiresClientDecision' => $case->requires_client_decision]);
     }
 }

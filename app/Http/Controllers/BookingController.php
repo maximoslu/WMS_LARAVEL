@@ -10,7 +10,7 @@ use App\Models\Client;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\Bookings\BookingNotificationService;
+use App\Services\Bookings\BookingSubmission;
 use App\Services\Bookings\BookingStatusChanges;
 use App\Services\GoogleCalendarService;
 use App\Services\Warehouses\WarehouseIntegrityService;
@@ -67,47 +67,12 @@ class BookingController extends Controller
 
     public function store(
         StoreBookingRequest $request,
-        BookingNotificationService $notificationService,
+        BookingSubmission $submission,
     ): RedirectResponse {
         $user = $request->user();
         abort_unless($this->canCreateBooking($user), 403);
 
-        $validated = $request->validated();
-        $clientId = $user->hasRole(Role::CLIENTE)
-            ? (int) $user->client_id
-            : (int) ($validated['client_id'] ?? 0);
-
-        abort_if($clientId <= 0, 422, 'Debes seleccionar un cliente valido para el booking.');
-
-        $payload = [
-            'client_id' => $clientId,
-            'requested_by' => $user->id,
-            'status' => Booking::STATUS_REQUESTED,
-            'type' => $validated['type'],
-            'scheduled_date' => $validated['scheduled_date'],
-            'scheduled_time_from' => $validated['scheduled_time_from'] ?? null,
-            'scheduled_time_to' => $validated['scheduled_time_to'] ?? null,
-            'contact_name' => $validated['contact_name'] ?? null,
-            'contact_phone' => $validated['contact_phone'] ?? null,
-            'carrier_name' => $validated['carrier_name'] ?? null,
-            'vehicle_plate' => $validated['vehicle_plate'] ?? null,
-            'driver_name' => $validated['driver_name'] ?? null,
-            'pallets_expected' => $validated['pallets_expected'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'origin_destination' => $validated['origin_destination'] ?? null,
-            'document_reference' => $validated['document_reference'] ?? null,
-            'loading_dock' => $validated['loading_dock'] ?? null,
-        ];
-
-        if ($this->isInternalUser($user)) {
-            $payload['internal_notes'] = $validated['internal_notes'] ?? null;
-            $payload['assigned_to'] = $validated['assigned_to'] ?? null;
-            $payload['warehouse_id'] = $validated['warehouse_id'] ?? null;
-        }
-
-        $booking = Booking::query()->create($payload);
-
-        $notificationService->notifySubmitted($booking);
+        $booking = $submission->submit($user, $request->validated());
 
         return redirect()
             ->route('bookings.show', $booking)

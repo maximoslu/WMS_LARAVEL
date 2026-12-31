@@ -21,9 +21,9 @@ final class PortalReturnIntakeController
         private readonly MobilePortalReturnIntake $intake,
     ) {}
 
-    public function index(Request $request, bool $arrival = false): JsonResponse
+    public function index(Request $request, string $action = 'authorize'): JsonResponse
     {
-        $actor = $this->actor($request->user(), $arrival);
+        $actor = $this->actor($request->user(), $action);
         $query = $request->query();
         $id = ['required', 'string', 'regex:/\A[1-9][0-9]{0,17}\z/'];
         $filters = array_key_exists('clientId', $query) || array_key_exists('warehouseId', $query) ? ['clientId' => $id, 'warehouseId' => $id] : [];
@@ -34,13 +34,13 @@ final class PortalReturnIntakeController
 
         return response()->json($this->intake->page(
             $actor, isset($input['clientId']) ? (int) $input['clientId'] : null, isset($input['warehouseId']) ? (int) $input['warehouseId'] : null,
-            (int) ($input['page'] ?? 1), (int) ($input['limit'] ?? 25), $arrival,
+            (int) ($input['page'] ?? 1), (int) ($input['limit'] ?? 25), $action === 'arrive',
         ));
     }
 
     public function store(Request $request, string $case): JsonResponse
     {
-        [$key, $input] = $this->command($request, $case, arrival: false);
+        [$key, $input] = $this->command($request, $case, 'authorize');
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->authorize(
             $this->actor($actor), $case, $key, $input['precondition'], $input['reason'], $input['requiresClientDecision'],
@@ -49,16 +49,25 @@ final class PortalReturnIntakeController
 
     public function arrive(Request $request, string $case): JsonResponse
     {
-        [$key, $input] = $this->command($request, $case, arrival: true);
+        [$key, $input] = $this->command($request, $case, 'arrive');
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->arrive(
-            $this->actor($actor, arrival: true), $case, $key, $input['precondition'], $input['reason'],
+            $this->actor($actor, 'arrive'), $case, $key, $input['precondition'], $input['reason'],
         )));
     }
 
-    private function command(Request $request, string $case, bool $arrival): array
+    public function decline(Request $request, string $case): JsonResponse
     {
-        $this->actor($request->user(), $arrival);
+        [$key, $input] = $this->command($request, $case, 'decline');
+
+        return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->decline(
+            $this->actor($actor, 'decline'), $case, $key, $input['precondition'], $input['reason'],
+        )));
+    }
+
+    private function command(Request $request, string $case, string $action): array
+    {
+        $this->actor($request->user(), $action);
         abort_unless(strtolower($case) === $case, 404);
         $key = $request->header('Idempotency-Key');
         if ($key === null || preg_match(self::UUID_V4, $key) !== 1) {
@@ -70,8 +79,9 @@ final class PortalReturnIntakeController
         if (is_string($body['reason'] ?? null)) {
             $body['reason'] = trim($body['reason']);
         }
-        $decision = $arrival ? [] : ['body.requiresClientDecision' => ['required', 'boolean:strict']];
-        $fields = $arrival ? 'precondition,reason' : 'precondition,reason,requiresClientDecision';
+        $authorization = $action === 'authorize';
+        $decision = $authorization ? ['body.requiresClientDecision' => ['required', 'boolean:strict']] : [];
+        $fields = $authorization ? 'precondition,reason,requiresClientDecision' : 'precondition,reason';
         $input = Validator::make(['body' => $body], $decision + [
             'body' => ['required', 'array:'.$fields],
             'body.precondition' => ['required', 'string', 'regex:/\A[0-9a-f]{64}\z/'],
@@ -81,20 +91,30 @@ final class PortalReturnIntakeController
         return [$key, $input];
     }
 
-    public function operation(Request $request, string $case, string $key, bool $arrival = false): JsonResponse
+    public function operation(Request $request, string $case, string $key, string $action = 'authorize'): JsonResponse
     {
-        $this->actor($request->user(), $arrival);
+        $this->actor($request->user(), $action);
         abort_unless(strtolower($case) === $case && preg_match(self::UUID_V4, $key) === 1, 404);
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->intake->operation(
-            $this->actor($actor, $arrival), $case, $key, $arrival,
+            $this->actor($actor, $action), $case, $key, $action,
         )));
     }
 
-    private function actor(User $actor, bool $arrival = false): User
+    private function actor(User $actor, string $action = 'authorize'): User
     {
-        abort_unless(config('mobile.variant') === 'grouped' && config($arrival ? 'mobile.return_arrival' : 'mobile.return_authorization') === true, 404);
-        abort_unless($arrival ? $this->mobile->canRecordPortalReturnArrival($actor) : $this->mobile->canAuthorizeReturns($actor), 403);
+        $flag = match ($action) {
+            'authorize' => 'mobile.return_authorization',
+            'arrive' => 'mobile.return_arrival',
+            'decline' => 'mobile.return_decline',
+        };
+        abort_unless(config('mobile.variant') === 'grouped' && config($flag) === true, 404);
+        $allowed = match ($action) {
+            'authorize' => $this->mobile->canAuthorizeReturns($actor),
+            'arrive' => $this->mobile->canRecordPortalReturnArrival($actor),
+            'decline' => $this->mobile->canDeclineReturns($actor),
+        };
+        abort_unless($allowed, 403);
 
         return $actor;
     }
