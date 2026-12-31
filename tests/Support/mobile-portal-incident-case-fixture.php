@@ -19,13 +19,15 @@ $readingAttachments = getenv('WMS_MOBILE_LAB_PORTAL_CASE_ATTACHMENTS_READ') === 
 $creating = getenv('WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES') === 'true';
 $replying = getenv('WMS_MOBILE_LAB_PORTAL_CASE_REPLY') === 'true';
 $adminReading = getenv('WMS_MOBILE_LAB_ADMIN_PORTAL_CASES_READ') === 'true';
+$staffReplying = getenv('WMS_MOBILE_LAB_ADMIN_PORTAL_CASE_REPLY') === 'true';
 $readFixture = $reading || $adminReading;
 if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../..')
     || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
     || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
     || ! in_array($action, ['seed', 'audit', 'close'], true)
-    || $readFixture === $creating || ($replying && ! $reading) || ($adminReading && $reading)
+    || $readFixture === $creating || ($replying && ! $reading) || ($adminReading && $reading && ! $staffReplying)
     || ($readingAttachments && (! $reading || $replying))
+    || ($staffReplying && (! $adminReading || ! $reading || $replying || $readingAttachments))
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED') !== 'true'
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY') !== 'true'
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
@@ -39,14 +41,14 @@ try {
     $app->make(Kernel::class)->bootstrap();
     if (config('mobile.variant') !== 'grouped' || config('mobile.portal_incident_cases') !== $creating || config('mobile.portal_cases_read') !== $reading
         || config('mobile.portal_case_reply') !== $replying || config('mobile.portal_case_attachments_read') !== $readingAttachments
-        || config('mobile.admin_portal_cases_read') !== $adminReading
+        || config('mobile.admin_portal_cases_read') !== $adminReading || config('mobile.admin_portal_case_reply') !== $staffReplying
         || ! EnsureClientPortalSelfService::enabled() || ! EnsureClientPortalSelfService::pilotMode()
         || config('google-calendar.enabled') !== false || ! MobileLabBoundary::hasMarkedSchema()
         || ! hash_equals(strtolower($server), strtolower((string) DB::scalar('SELECT @@server_uuid')))) {
         exit(65);
     }
 
-    $fixture = $readFixture ? new MobilePortalIncidentCaseReadFixture($cohort, reply: $replying, adminRead: $adminReading) : new MobilePortalIncidentCaseLabFixture($cohort);
+    $fixture = $readFixture ? new MobilePortalIncidentCaseReadFixture($cohort, reply: $replying || $staffReplying, adminRead: $adminReading) : new MobilePortalIncidentCaseLabFixture($cohort);
     if ($readFixture && (config('queue.default') !== 'database' || config('queue.connections.database.connection') !== config('database.default')
         || config('queue.connections.database.table') !== 'jobs' || config('queue.connections.database.queue') !== $fixture->queueName())) {
         exit(65);
@@ -55,7 +57,7 @@ try {
         DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     }
     $previousUpdatedAt = null;
-    if ($replying && getenv('WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER') === 'true') {
+    if (($replying || $staffReplying) && getenv('WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER') === 'true') {
         $previousUpdatedAt = getenv('WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_UPDATED_AT');
         if (! is_string($previousUpdatedAt) || preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $previousUpdatedAt) !== 1) {
             exit(65);

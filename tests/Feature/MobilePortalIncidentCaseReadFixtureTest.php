@@ -267,6 +267,73 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_administration_replies_once_with_case_assignment_and_one_private_database_notice(): void
+    {
+        $fixture = $this->fixture(reply: true, adminRead: true);
+        $manifest = $fixture->seed();
+        $before = $manifest['baseline'];
+        $root = self::API.'/administration/incident-cases';
+        $client = '?clientId='.$manifest['clientId'];
+        $thread = $root.'/'.$manifest['caseId'];
+        $supervisor = $this->headers($manifest['adminLogin']);
+        $control = $this->headers($manifest['unscopedAdminLogin']);
+        $owner = $this->headers($manifest['ownerLogin']);
+        $warehouse = $this->headers($manifest['warehouseLogin']);
+        $other = $this->headers($manifest['otherOwnerLogin']);
+        $route = $thread.'/reply'.$client;
+        $intent = ['body' => $manifest['replyBody'], 'status' => $manifest['expectedCaseState'], 'assignToMe' => true];
+
+        $this->getJson(self::API.'/me', $supervisor)->assertOk()->assertJsonFragment([
+            'key' => 'administration.incident-cases.reply', 'clientIds' => [$manifest['clientId']],
+        ]);
+        $this->getJson($thread.$client, $supervisor)->assertOk()->assertJsonPath('case.state', 'open')
+            ->assertJsonPath('case.updatedAt', $manifest['updatedAt'])->assertJsonCount(2, 'items');
+        $this->getJson($root.'/'.$manifest['resolvedCaseId'].$client, $supervisor)->assertOk()->assertJsonPath('case.state', 'resolved');
+        foreach ([$owner, $warehouse, $other] as $headers) {
+            $this->postJson($route, $intent, $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        }
+        $this->postJson($route, $intent, $control + ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
+        foreach ([$manifest['otherCaseId'], $manifest['returnCaseId']] as $hidden) {
+            $this->postJson($root.'/'.$hidden.'/reply'.$client, $intent,
+                $supervisor + ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
+        }
+        $this->assertSame(0, $fixture->audit($before)['notices']);
+
+        $key = (string) Str::uuid();
+        $receipt = $this->postJson($route, $intent, $supervisor + ['Idempotency-Key' => $key])->assertCreated()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('caseId', $manifest['caseId'])->assertJsonPath('clientId', $manifest['clientId'])->assertJsonPath('state', 'completed')
+            ->assertJsonPath('caseState', 'in_progress')->assertJsonPath('assignedToMe', true)->assertJsonMissingPath('body')->json();
+        $proof = $thread.'/reply-operations/'.$key.$client;
+        $this->getJson($proof, $this->headers($manifest['adminLogin']))->assertOk()->assertExactJson($receipt);
+        $this->getJson($proof, $control)->assertNotFound();
+        $this->getJson($proof, $owner)->assertForbidden();
+        $visible = $this->getJson(self::CASES.'/'.$manifest['caseId'], $owner)->assertOk()->assertJsonCount(3, 'items')
+            ->assertJsonPath('case.state', 'in_progress')->assertJsonPath('items.1.hasAttachment', true)
+            ->assertJsonPath('items.2.body', $manifest['replyBody'])->assertJsonPath('items.2.origin', 'staff')
+            ->assertJsonPath('items.2.hasAttachment', false)->assertJsonPath('items.2.createdAt', $receipt['recordedAt'])->json();
+        $this->assertGreaterThan($manifest['updatedAt'], $visible['case']['updatedAt']);
+        $this->assertSame([
+            'cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => 1, 'notices' => 1, 'stockEffects' => 0,
+            'replies' => 1, 'replyReceipts' => 1,
+        ], $fixture->audit($before, $manifest['updatedAtSql']));
+
+        $notice = DB::table('notifications')->sole();
+        $duplicate = (string) Str::uuid();
+        DB::table('notifications')->insert(array_replace((array) $notice, ['id' => $duplicate]));
+        try {
+            $fixture->audit($before, $manifest['updatedAtSql']);
+            $this->fail('El auditor debe rechazar una segunda notificación para el mismo titular.');
+        } catch (MobilePortalIncidentCaseReadAuditException $exception) {
+            $this->assertStringContainsString('aviso.denominacion_y_receptor', $exception->getMessage());
+        } finally {
+            DB::table('notifications')->where('id', $duplicate)->delete();
+        }
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 6, 'retiredScopes' => 1, 'revokedSessions' => 5], $fixture->close());
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
     private function fixture(bool $reply = false, bool $adminRead = false): MobilePortalIncidentCaseReadFixture
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
@@ -280,11 +347,11 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Storage::fake('local');
         Mail::fake();
         Http::preventStrayRequests();
-        $cohort = $adminRead ? 'RL31DEC66A001' : ($reply ? 'RL31DEC64A001' : 'RL31DEC63A001');
+        $cohort = $adminRead && $reply ? 'RL31DEC67A001' : ($adminRead ? 'RL31DEC66A001' : ($reply ? 'RL31DEC64A001' : 'RL31DEC63A001'));
         $fixture = new MobilePortalIncidentCaseReadFixture($cohort, reply: $reply, adminRead: $adminRead);
         config([
-            'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => ! $adminRead, 'mobile.admin_portal_cases_read' => $adminRead,
-            'mobile.portal_incident_cases' => false, 'mobile.portal_case_reply' => $reply,
+            'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => ! $adminRead || $reply, 'mobile.admin_portal_cases_read' => $adminRead,
+            'mobile.portal_incident_cases' => false, 'mobile.portal_case_reply' => $reply && ! $adminRead, 'mobile.admin_portal_case_reply' => $reply && $adminRead,
             'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => true,
             'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
             'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
