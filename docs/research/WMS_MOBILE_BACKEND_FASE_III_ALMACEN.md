@@ -677,6 +677,10 @@ El comando WMS `release` incrementa la versión, retira la toma y deja la compro
 
 La regresión aislada de alta y cierre documental, asignación, tareas Web y perímetro obtuvo 45 pruebas y 1054 aserciones. Pint y la generación canónica Swagger, Hey API y Ajv del pin .71 pasaron. Se reprodujeron el rechazo de una toma Web, una familia distinta y un paso ya iniciado en Web, y la reversión de la liberación si falla su auditoría. La cohorte coordinada probará el recorrido HTTPS/MySQL sin nueva migración.
 
+### Incidencia en comprobación documental .64
+
+Servidor_MONGE · Almacén · Rama `codex/mobile-fase3/receipt-check-incident`, base .62 real `de376373`. DEC-001 y DEC-002. Fijar primero el contrato provisional .74 y aplicar la incidencia canónica en una comprobación .51 con el paso documental intacto. Si está pendiente, iniciar la tarea y registrar el motivo en la misma transacción; si ya está en curso o en pausa, registrar solo la incidencia. Verificar la toma, el origen, el acuse, la bitácora y la reversión fuera del recinto.
+
 El opt-in `-AgendaBlind -ReceiptCheckRelease` prepara la tarea principal pendiente y dos tareas de control. Una tiene una toma Web del mismo operario y la otra queda bajo toma del segundo operario en una pareja ajena al primero. El callback `test-receipt-check-release-consumer.ps1` recibe los datos `MAXIMO_LAB_RECEIPT_CHECK_RELEASE_*`. Almacén toma y libera la tarea principal, recupera el acuse original v3 en otra sesión y comprueba que la asignación vuelve a estar disponible. El segundo operario toma la tarea v4 y recibe 404 al consultar el acuse ajeno.
 
 El auditor concilia dos tomas Mobile y una liberación con motivo, un único evento `release` y su auditoría Mobile, la versión v3 del acuse y la custodia vigente en v4. Coteja el paso pendiente, los controles de toma, los albaranes, los avisos previos, las existencias y las reservas. La cohorte y las regresiones de alta, cierre, liberación, asignación y Web pasaron 29 pruebas y 803 aserciones en SQLite. El plan pasó con el callback Firefox. La prueba HTTPS/MySQL queda para la ventana coordinada.
