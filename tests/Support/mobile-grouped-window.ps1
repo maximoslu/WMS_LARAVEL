@@ -65,6 +65,7 @@ param(
     [switch]$PickingRelease,
 
     [switch]$PickingShortageReview,
+    [switch]$PickingShortageReconciliation,
 
     [switch]$ReceiptQuarantineRead,
     [switch]$ReceiptQuarantineRelease,
@@ -198,7 +199,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$PickingRelease
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$BookingLifecycle -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PackingBarcodePreview -and !$PickingRelease -and !$PickingShortageReconciliation
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -259,7 +260,7 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $PickingRelease) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $BookingLifecycle -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PackingBarcodePreview -or $PickingRelease -or $PickingShortageReconciliation) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
@@ -267,6 +268,7 @@ if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or
         elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
         elseif ($ExecutiveDailyOperations) { 'ExecutiveDailyOperations' }
         elseif ($PickingRelease) { 'PickingRelease' }
+        elseif ($PickingShortageReconciliation) { 'PickingShortageReconciliation' }
         elseif ($PackingBarcodePreview) { 'PackingBarcodePreview' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
@@ -433,6 +435,7 @@ if ($PickingMulti) { Write-Output 'Opt-in adicional: picking sucesivo de dos lí
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
 if ($PickingRelease) { Write-Output 'Liberación de picking sencillo: toma y liberación una vez, reserva íntegra, paso pendiente y comprobante recuperable.' }
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
+if ($PickingShortageReconciliation) { Write-Output 'Conciliación de un faltante de picking con recuento ciego vigente y acuse propio, sin cambios de inventario.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($ReceiptQuarantineRelease) { Write-Output 'Opt-in adicional: liberación supervisora de retención ordinaria, UNBLOCK con delta cero y dos casos de control.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
@@ -573,6 +576,7 @@ try {
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
     $script:mobileGroupedPickingRelease = $PickingRelease.IsPresent
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
+    $script:mobileGroupedPickingShortageReconciliation = $PickingShortageReconciliation.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
@@ -860,7 +864,15 @@ try {
                 $environment.DB_QUEUE_TABLE = 'jobs'
                 $environment.DB_QUEUE = 'mobile-picking-release-' + $GroupCohort.ToLowerInvariant()
             }
-            $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview -or $script:mobileGroupedPickingShortageReconciliation) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_RECONCILE = if ($script:mobileGroupedPickingShortageReconciliation) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPickingShortageReconciliation) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-picking-shortage-reconciliation-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead -or $script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE = if ($script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE
@@ -936,6 +948,7 @@ try {
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
     $pickingReleaseSeeded = $false
+    $pickingReconciliationSeeded = $false
     $bookingLifecycleSeeded = $false
     $bookingLifecycleReadPassed = $false
     $executiveShiftBoardSeeded = $false
@@ -1309,6 +1322,24 @@ try {
             }
             $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($PickingShortageReconciliation) {
+            $pickingReconciliationScript = Join-Path $repo 'tests/Support/mobile-picking-shortage-reconciliation-fixture.php'
+            $pickingReconciliationEnvironment = $groupFixtureEnvironment.Clone()
+            $pickingReconciliationSeed = Invoke-CapturedLabProcess $php @($pickingReconciliationScript, 'seed') $pickingReconciliationEnvironment
+            Write-LabTestResult $pickingReconciliationSeed
+            $pickingReconciliationSeeded = $true
+            $reconciliation = $pickingReconciliationSeed.Stdout | ConvertFrom-Json
+            $countClosedAt = if ($reconciliation.countClosedAt -is [datetime] -or $reconciliation.countClosedAt -is [datetimeoffset]) {
+                $reconciliation.countClosedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+            } else { [string]$reconciliation.countClosedAt }
+            $baseline = $reconciliation.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $reconciliation.queue -cne $pickingReconciliationEnvironment.DB_QUEUE -or
+                $countClosedAt -cnotmatch '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z') {
+                throw 'No se acreditaron las huellas, la fecha de cierre o la cola aislada de conciliación de faltante de picking.'
+            }
+            $pickingReconciliationEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_RECONCILIATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($BookingLifecycle) {
             $bookingLifecycleScript = Join-Path $repo 'tests/Support/mobile-booking-lifecycle-fixture.php'
             $bookingLifecycleEnvironment = $groupFixtureEnvironment.Clone()
@@ -1491,6 +1522,17 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($PickingShortageReconciliation) {
+            $prefix = 'MAXIMO_LAB_PICKING_SHORTAGE_RECONCILIATION_'
+            $variables = @{
+                E2E = '1'; REFERENCE = $reconciliation.reference; CLIENT_ID = $reconciliation.clientId; WAREHOUSE_ID = $reconciliation.warehouseId
+                COUNT_ID = $reconciliation.countId; COUNT_CLOSED_AT = $countClosedAt; REASON = $reconciliation.reason
+                ADMIN_LOGIN = $reconciliation.adminLogin; OTHER_ADMIN_LOGIN = $reconciliation.otherAdminLogin; CONTROL_LOGIN = $reconciliation.controlLogin
+                OTHER_REFERENCE = $reconciliation.otherReference; OTHER_CLIENT_ID = $reconciliation.otherClientId
+                OTHER_WAREHOUSE_ID = $reconciliation.otherWarehouseId
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($PickingRelease) {
             $prefix = 'MAXIMO_LAB_PICKING_RELEASE_'
             $variables = @{
@@ -2722,6 +2764,7 @@ try {
                 if ($PackingReopen) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_REOPEN_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingRelease) { $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BROWSER = 'true' }
+                if ($PickingShortageReconciliation) { $pickingReconciliationEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_RECONCILIATION_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($ReceiptTaskCreation) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION_BROWSER = 'true' }
                 if ($ReceiptCheckCompletion) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION_BROWSER = 'true' }
@@ -3080,6 +3123,20 @@ try {
                         $retirement = $closedShiftBoard.Stdout | ConvertFrom-Json
                         if ($retirement.receiptTaskCreationScopesRetired -ne 3 -or $retirement.receiptTaskCreationClientsArchived -ne 2) {
                             throw 'No se acreditó la retirada de clientes y ámbitos sintéticos del Panel de turno.'
+                        }
+                    }
+                }
+                if ($pickingReconciliationSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($pickingReconciliationScript, 'audit') $pickingReconciliationEnvironment)
+                    } finally {
+                        $closedReconciliation = Invoke-CapturedLabProcess $php @($pickingReconciliationScript, 'close') $pickingReconciliationEnvironment
+                        Write-LabTestResult $closedReconciliation
+                        $retirement = $closedReconciliation.Stdout | ConvertFrom-Json
+                        if ($retirement.pickingShortageReconciliationScopesRetired -ne 6 -or $retirement.pickingShortageReconciliationClientsArchived -ne 2 -or
+                            $retirement.pickingShortageReconciliationWarehousesRetired -ne 2 -or $retirement.pickingShortageReconciliationSchedulesRetired -ne 1 -or
+                            $retirement.pickingShortageReconciliationPeerRetired -ne $true) {
+                            throw 'No se acreditó la retirada de la cohorte sintética de conciliación de faltante de picking.'
                         }
                     }
                 }

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\MobileAwareCors;
 use App\Http\Middleware\MobileLabRequest;
+use App\Models\AuditLog;
 use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\OperationalTaskScope;
@@ -14,12 +15,16 @@ use App\Models\User;
 use App\Services\Mobile\MobileSessionService;
 use App\Services\Stock\BlindStockCount;
 use App\Services\Stock\PickingShortageCounts;
+use App\Services\Stock\StockAvailability;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Support\MobilePickingLabFixture;
+use Tests\Support\MobilePickingShortageReconciliationFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
 use Tests\TestCase;
 
@@ -132,6 +137,186 @@ final class MobilePickingShortageReaderTest extends TestCase
         config(['mobile.picking_shortage_read' => false]);
         $this->getJson($this->url($outsideReference, $outside), $headers)->assertNotFound();
         $this->getJson('/api/mobile/v1/me', $headers)->assertOk()->assertJsonMissing(['key' => 'picking.shortages.read']);
+    }
+
+    public function test_reconciles_one_current_closed_count_and_recovers_only_the_creators_receipt(): void
+    {
+        [$fixture, $run, $reference] = $this->report('RL31DEC86A01');
+        [$foreign, , $foreignReference] = $this->report('RL31DEC86A02');
+        $actor = $this->actor('administracion');
+        $admin = $this->headers($actor);
+        $newFamily = $this->headers($actor);
+        $warehouse = $this->headers($this->actor('almacen'));
+        $direction = $this->headers($this->actor('direccion'));
+        $peerActor = User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())->create();
+        $peer = $this->headers($peerActor);
+        OperationalTaskScope::query()->create([
+            'user_id' => $peerActor->id, 'client_id' => $fixture['pickingClientId'], 'warehouse_id' => $fixture['pickingWarehouseId'], 'enabled' => true,
+        ]);
+        OperationalTaskScope::query()->where('user_id', $actor->id)->where('client_id', $foreign['pickingClientId'])
+            ->where('warehouse_id', $foreign['pickingWarehouseId'])->update(['enabled' => false]);
+
+        $contextPath = $this->reconciliationUrl($fixture, $reference, 'reconciliation-context');
+        $writePath = $this->reconciliationUrl($fixture, $reference, 'reconcile');
+        $this->getJson($contextPath, $admin)->assertNotFound();
+        config(['mobile.variant' => 'grouped', 'mobile.picking_shortage_reconcile' => true]);
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'reported')->assertJsonPath('countId', null);
+        $this->getJson($contextPath, $warehouse)->assertForbidden();
+        $this->getJson($contextPath, $direction)->assertForbidden();
+        $this->getJson($this->reconciliationUrl($foreign, $foreignReference, 'reconciliation-context'), $admin)->assertNotFound();
+        $session = $this->startShortageCount($fixture, $reference);
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'counting')->assertJsonPath('precondition', null);
+
+        $key = (string) Str::uuid();
+        $receiptPath = $this->reconciliationUrl($fixture, $reference, 'reconciliation-operations/'.$key);
+        $writer = $admin + ['Idempotency-Key' => $key];
+        $this->postJson($writePath, ['countId' => $session->uuid, 'precondition' => str_repeat('0', 64), 'reason' => 'Aún abierto'], $writer)
+            ->assertConflict()->assertJsonPath('code', 'picking_shortage_count_unavailable');
+        $this->closeShortageCount($fixture, $session);
+        $context = $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'count_closed')
+            ->assertJsonPath('countId', $session->uuid)->assertJsonMissingPath('expectedUnits')->assertJsonMissingPath('readings')->json();
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $context['precondition']);
+        $this->getJson('/api/mobile/v1/me', $admin)->assertOk()->assertJsonFragment(['key' => 'picking.shortages.reconcile']);
+        $this->getJson('/api/mobile/v1/me', $direction)->assertOk()->assertJsonMissing(['key' => 'picking.shortages.reconcile']);
+        $hold = $run->lines()->sole()->reservation;
+        $batch = $hold->batch;
+        $stock = $batch->getRawOriginal();
+        $reservation = $hold->getRawOriginal();
+        $availability = app(StockAvailability::class)->forBatches([$batch])->all();
+        $movements = InventoryMovement::query()->count();
+
+        $body = ['countId' => $context['countId'], 'precondition' => $context['precondition'], 'reason' => '  Conciliación sintética vigente  '];
+        $this->postJson($writePath, array_replace($body, ['countId' => (string) Str::uuid()]), $writer)->assertConflict();
+        $this->postJson($writePath, array_replace($body, ['reason' => '   ']), $writer)->assertUnprocessable();
+        $proof = $this->postJson($writePath, $body, $writer)->assertOk()->assertJsonPath('state', 'reconciled')
+            ->assertJsonPath('countClosedAt', $context['countClosedAt'])->assertJsonPath('countId', $session->uuid)
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)->assertJsonMissingPath('reason')->json();
+        $this->postJson($writePath, $body, $writer)->assertOk()->assertExactJson($proof);
+        $this->postJson($writePath, array_replace($body, ['reason' => 'Otro motivo']), $writer)->assertConflict()
+            ->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($receiptPath, $newFamily)->assertOk()->assertExactJson($proof);
+        $this->getJson($receiptPath, $peer)->assertNotFound();
+        $this->getJson($receiptPath, $direction)->assertForbidden();
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'reconciled')->assertJsonPath('precondition', null);
+        $this->getJson($this->url($reference, $fixture), $admin)->assertOk()->assertJsonPath('reconciliation.reconciledAt', $proof['reconciledAt']);
+        app(PickingShortageCounts::class)->reconcile($actor, $session, 'Reintento por Web');
+        $event = AuditLog::query()->where('event', 'picking_shortage_count_reconciled')->sole();
+        $this->assertSame('mobile', $event->source);
+        $this->assertSame('Conciliación sintética vigente', $event->new_values['reason']);
+        $this->assertSame($key, $event->correlation_id);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertSame($stock, $batch->fresh()->getRawOriginal());
+        $this->assertSame($reservation, $hold->fresh()->getRawOriginal());
+        $this->assertSame($availability, app(StockAvailability::class)->forBatches([$batch->fresh()])->all());
+        $this->assertDatabaseCount('inventory_movements', $movements);
+        OperationalTaskScope::query()->where('user_id', $actor->id)->where('client_id', $fixture['pickingClientId'])->update(['enabled' => false]);
+        $this->getJson($receiptPath, $newFamily)->assertNotFound();
+    }
+
+    public function test_reconciliation_rejects_stale_stock_a_web_winner_and_rolls_back_a_failed_mobile_audit(): void
+    {
+        [$fixture, $run, $reference] = $this->report('RL31DEC86B01');
+        $actor = $this->actor('administracion');
+        $admin = $this->headers($actor);
+        config(['mobile.variant' => 'grouped', 'mobile.picking_shortage_reconcile' => true]);
+        $count = $this->startShortageCount($fixture, $reference);
+        $this->closeShortageCount($fixture, $count);
+        $path = $this->reconciliationUrl($fixture, $reference, 'reconcile');
+        $contextPath = $this->reconciliationUrl($fixture, $reference, 'reconciliation-context');
+        $context = $this->getJson($contextPath, $admin)->assertOk()->json();
+        $key = (string) Str::uuid();
+        $writer = $admin + ['Idempotency-Key' => $key];
+        $body = ['countId' => $count->uuid, 'precondition' => $context['precondition'], 'reason' => 'Conciliación movil'];
+        $failAudit = true;
+        DB::listen(static function (QueryExecuted $query) use (&$failAudit): void {
+            if ($failAudit && str_starts_with($query->sql, 'insert into "audit_logs"')
+                && in_array('picking_shortage_count_reconciled', $query->bindings, true)) {
+                throw new RuntimeException('fixture: reconciliation audit failure');
+            }
+        });
+        $this->postJson($path, $body, $writer)->assertInternalServerError();
+        $failAudit = false;
+        $this->assertDatabaseHas('guided_picking_shortages', ['reference' => $reference, 'reconciled_at' => null]);
+        $this->assertDatabaseHas('inventory_shortage_cursors', ['reference' => $reference, 'result' => 'created']);
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+
+        // Change only the isolated fixture between the original proof and the POST.
+        $batch = $run->lines()->sole()->reservation->batch;
+        $batch->update(['quantity_units' => 10]);
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'count_closed')->assertJsonPath('precondition', null);
+        $this->postJson($path, $body, $writer)->assertConflict()->assertJsonPath('code', 'picking_shortage_count_unavailable');
+        $replacement = app(PickingShortageCounts::class)->repeat($actor, $count, 'Fotografía de stock obsoleta');
+        $this->closeShortageCount($fixture, $replacement, 10);
+        $this->postJson($path, $body, $writer)->assertConflict()->assertJsonPath('code', 'picking_shortage_count_unavailable');
+        $new = $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('countId', $replacement->uuid)->json();
+        app(PickingShortageCounts::class)->reconcile($actor, $replacement, 'Web confirma primero');
+        $this->postJson($path, array_replace($body, ['countId' => $new['countId'], 'precondition' => $new['precondition']]), $writer)->assertConflict();
+        $this->getJson($this->reconciliationUrl($fixture, $reference, 'reconciliation-operations/'.$key), $admin)->assertNotFound();
+        $this->assertSame('web', AuditLog::query()->where('event', 'picking_shortage_count_reconciled')->sole()->source);
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+    }
+
+    public function test_reconciliation_cohort_keeps_the_count_and_stock_and_retires_both_synthetic_clients(): void
+    {
+        $fixture = new MobilePickingShortageReconciliationFixture('RL31DEC86C01');
+        config([
+            'mobile.variant' => 'grouped', 'mobile.picking_shortage_reconcile' => true,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        $manifest = $fixture->seed();
+        $pair = ['pickingClientId' => $manifest['clientId'], 'pickingWarehouseId' => $manifest['warehouseId']];
+        $outside = ['pickingClientId' => $manifest['otherClientId'], 'pickingWarehouseId' => $manifest['otherWarehouseId']];
+        $writer = $this->headers($this->actor('administracion'));
+        $peerActor = User::query()->where('email', $manifest['otherAdminLogin'])->sole();
+        $peer = $this->headers($peerActor);
+        $this->getJson($this->reconciliationUrl($outside, $manifest['otherReference'], 'reconciliation-context'), $writer)->assertNotFound();
+        $contextPath = $this->reconciliationUrl($pair, $manifest['reference'], 'reconciliation-context');
+        $context = $this->getJson($contextPath, $writer)->assertOk()->assertJsonPath('countId', $manifest['countId'])
+            ->assertJsonPath('countClosedAt', $manifest['countClosedAt'])->json();
+        $key = (string) Str::uuid();
+        $writePath = $this->reconciliationUrl($pair, $manifest['reference'], 'reconcile');
+        $this->postJson($writePath, ['countId' => $manifest['countId'], 'precondition' => $context['precondition'], 'reason' => $manifest['reason']],
+            $writer + ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('state', 'reconciled');
+        $this->getJson($contextPath, $peer)->assertOk()->assertJsonPath('state', 'reconciled')->assertJsonPath('precondition', null);
+        $this->getJson($this->reconciliationUrl($pair, $manifest['reference'], 'reconciliation-operations/'.$key), $peer)->assertNotFound();
+        $this->assertSame(1, $fixture->audit($manifest['baseline'], true)['pickingShortageReconciliationReceipts']);
+        $this->assertSame([
+            'pickingShortageReconciliationScopesRetired' => 6, 'pickingShortageReconciliationClientsArchived' => 2,
+            'pickingShortageReconciliationWarehousesRetired' => 2, 'pickingShortageReconciliationSchedulesRetired' => 1,
+            'pickingShortageReconciliationPeerRetired' => true,
+        ], $fixture->close());
+        $this->getJson($contextPath, $peer)->assertUnauthorized();
+        $this->assertSame(StockInventorySession::STATUS_COMPLETED, StockInventorySession::query()->sole()->status);
+    }
+
+    private function reconciliationUrl(array $fixture, string $reference, string $action): string
+    {
+        return self::API.$reference.'/'.$action.'?'.http_build_query([
+            'clientId' => $fixture['pickingClientId'], 'warehouseId' => $fixture['pickingWarehouseId'],
+        ]);
+    }
+
+    private function startShortageCount(array $fixture, string $reference): StockInventorySession
+    {
+        StockInventorySchedule::query()->create([
+            'created_by' => $this->actor('administracion')->id, 'scope' => [
+                'client_id' => (int) $fixture['pickingClientId'], 'warehouse_id' => (int) $fixture['pickingWarehouseId'],
+                'zone' => 'PICK-A', 'counter_id' => $this->actor('almacen')->id, 'recounter_id' => $this->actor('almacen2')->id,
+            ], 'interval_days' => 7, 'next_date' => today(), 'active' => true,
+        ]);
+        $this->assertSame(1, app(PickingShortageCounts::class)->generate($reference));
+        $sessionId = DB::table('inventory_shortage_cursors')->where('reference', $reference)->value('stock_inventory_session_id');
+
+        return StockInventorySession::query()->findOrFail($sessionId);
+    }
+
+    private function closeShortageCount(array $fixture, StockInventorySession $count, int $units = 9): void
+    {
+        app(BlindStockCount::class)->read($this->actor('almacen'), $count, $count->countLines()->sole(), [
+            'round' => 1, 'version' => 1, 'physical' => $units, 'location' => $fixture['pickingLocation'],
+            'item' => $fixture['pickingSku'], 'lot' => $fixture['pickingLot'],
+        ]);
     }
 
     public function test_cursor_with_a_different_location_or_without_reconciliation_marker_proves_no_state_change(): void

@@ -26,9 +26,9 @@ final class MobilePickingShortageReviewFixture
         $this->control = new MobilePickingLabFixture($cohort, shortage: true, shortageSuffix: 'PICK-REVIEW-CONTROL');
     }
 
-    public function seed(): array
+    public function seed(bool $reconcile = true): array
     {
-        return DB::transaction(function (): array {
+        return DB::transaction(function () use ($reconcile): array {
             $primary = $this->primary->seed();
             $control = $this->control->seed();
             $shortage = $this->primary->reportShortage();
@@ -52,7 +52,9 @@ final class MobilePickingShortageReviewFixture
                 'version' => 1, 'round' => 1, 'physical' => $primary['pickingUnits'],
                 'location' => $primary['pickingLocation'], 'item' => $primary['pickingSku'], 'lot' => $primary['pickingLot'],
             ]);
-            $review->reconcile($admin, $session, 'Cotejo sintético del expediente de faltante');
+            if ($reconcile) {
+                $review->reconcile($admin, $session, 'Cotejo sintético del expediente de faltante');
+            }
 
             return [
                 'reviewReference' => $shortage->reference, 'reviewClientId' => $primary['pickingClientId'],
@@ -60,7 +62,8 @@ final class MobilePickingShortageReviewFixture
                 'reviewLocation' => $primary['pickingLocation'], 'reviewPickedUnits' => $primary['pickingPickedUnits'],
                 'reviewMissingUnits' => (int) $shortage->missing_units, 'reviewOrderReference' => $primary['pickingOrderReference'],
                 'reviewOtherReference' => $other->reference, 'reviewOtherClientId' => $control['pickingClientId'],
-                'reviewOtherWarehouseId' => $control['pickingWarehouseId'], 'reviewAuditSha256' => $this->snapshot(),
+                'reviewOtherWarehouseId' => $control['pickingWarehouseId'],
+                'reviewAuditSha256' => $this->snapshot($reconcile ? 'reconciled' : 'count_closed'),
             ];
         }, 3);
     }
@@ -96,9 +99,9 @@ final class MobilePickingShortageReviewFixture
         return ['pickingShortageReviewScopesRetired' => $retired, 'pickingShortageReviewArchived' => true];
     }
 
-    private function snapshot(): string
+    private function snapshot(string $state = 'reconciled'): string
     {
-        return hash('sha256', $this->primary->reviewSnapshot('reconciled').'|'.$this->control->reviewSnapshot('reported'));
+        return hash('sha256', $this->primary->reviewSnapshot($state).'|'.$this->control->reviewSnapshot('reported'));
     }
 
     private function actor(string $name): User
