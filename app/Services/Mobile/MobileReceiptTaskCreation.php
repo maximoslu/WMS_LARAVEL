@@ -14,15 +14,14 @@ use App\Services\OperationalTasks\TaskCommands;
 use App\Support\Mobile\MobileProblem;
 use Illuminate\Database\Eloquent\Builder as Eloquent;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Database\Query\JoinClause;
 
 final class MobileReceiptTaskCreation
 {
     public const PERMISSION = 'tasks.supervisor.create';
 
-    private const KIND = 'recepcion';
+    public const KIND = 'recepcion';
 
-    private const OCCURRENCE = 'comprobacion';
+    public const OCCURRENCE = 'comprobacion';
 
     public function __construct(
         private readonly MobileAccess $mobile,
@@ -94,13 +93,7 @@ final class MobileReceiptTaskCreation
 
     private function candidates(int $clientId, int $warehouseId, bool $currentRead = false): Builder
     {
-        return $this->origins->pending($currentRead)->where('receipt.client_id', $clientId)->where('notice.warehouse_id', $warehouseId)
-            ->whereNotExists(fn (Builder $lines) => $lines->selectRaw('1')->from('goods_receipt_lines as line')
-                ->leftJoin('locations as destination', fn (JoinClause $join) => $join->on('destination.id', '=', 'line.location_id'))
-                ->whereColumn('line.goods_receipt_id', 'receipt.id')
-                ->where(fn (Builder $outside) => $outside->where('line.unlocated_warehouse_id', '<>', $warehouseId)
-                    ->orWhere('destination.warehouse_id', '<>', $warehouseId))
-                ->when($currentRead, fn (Builder $lines) => $lines->sharedLock()))
+        return $this->origins->documentary($clientId, $warehouseId, $currentRead)
             ->whereNotExists(fn (Builder $tasks) => $tasks->selectRaw('1')->from('operational_tasks as task')
                 ->where('task.source_type', 'receipt')->whereColumn('task.source_id', 'receipt.id')
                 ->whereColumn('task.client_id', 'receipt.client_id')->whereColumn('task.warehouse_id', 'notice.warehouse_id')

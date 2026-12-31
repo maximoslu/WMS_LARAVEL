@@ -175,6 +175,202 @@ final class MobileReceiptTaskCreationTest extends TestCase
         $this->assertEquals($stock, $this->stockSnapshot());
     }
 
+    public function test_mobile_completes_the_held_documentary_check_atomically_and_recovers_it_with_current_scope(): void
+    {
+        config(['mobile.receipt_check_completion' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $peer = $this->actor(Role::ALMACEN, $client, $warehouse);
+        [$otherClient, $otherWarehouse] = $this->pair();
+        $foreign = $this->actor(Role::ALMACEN, $otherClient, $otherWarehouse);
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-COTEJO-58');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $step = $task->steps()->sole();
+        $path = self::API.'/tasks/'.$task->id;
+        $contextPath = $path.'/receipt-check-context';
+        $operatorHeaders = $this->headers($operator);
+        $foreignHeaders = $this->headers($foreign);
+        $peerHeaders = $this->headers($peer);
+        $adminHeaders = $this->headers($admin);
+        $this->getJson(self::API.'/me', $operatorHeaders)->assertOk()
+            ->assertJsonFragment(['key' => 'tasks.receipt-check.complete']);
+        $this->getJson(self::API.'/me', $adminHeaders)->assertOk()
+            ->assertJsonMissing(['key' => 'tasks.receipt-check.complete']);
+        $this->getJson($contextPath, $operatorHeaders)->assertNotFound();
+        $assignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 1], $operatorHeaders + ['Idempotency-Key' => $assignment])->assertOk()
+            ->assertJsonPath('assignment.id', $assignment)->assertJsonPath('version', 2);
+        $context = $this->getJson($contextPath, $operatorHeaders)->assertOk()
+            ->assertJsonPath('taskId', (string) $task->id)->assertJsonPath('receiptId', 'entrada-'.$entry->id)
+            ->assertJsonPath('receiptReference', 'ENT-COTEJO-58')->assertJsonPath('receiptStatus', 'pending_review')
+            ->assertJsonPath('stepId', (string) $step->id)->assertJsonPath('instruction', 'Coteja la documentación de la entrada.')
+            ->assertJsonPath('assignmentId', $assignment)->assertJsonPath('version', 2)->assertJsonPath('taskStatus', 'pending')->json();
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $context['precondition']);
+        foreach ([$foreignHeaders, $peerHeaders] as $headers) {
+            $this->getJson($contextPath, $headers)->assertNotFound();
+        }
+        $this->getJson($contextPath, $adminHeaders)->assertForbidden();
+        $this->getJson($contextPath)->assertUnauthorized();
+
+        $key = (string) Str::uuid();
+        $write = $operatorHeaders + ['Idempotency-Key' => $key];
+        $action = $path.'/complete-receipt-check';
+        $proofPath = $path.'/receipt-check-completion-operations/'.$key;
+        $input = ['assignmentId' => $assignment, 'version' => 2, 'stepId' => (string) $step->id, 'precondition' => $context['precondition']];
+        $newFamily = $this->headers($operator);
+        $this->getJson($contextPath, $newFamily)->assertConflict()->assertJsonPath('code', 'conflict');
+        $this->postJson($action, $input, $newFamily + ['Idempotency-Key' => $key])->assertConflict()->assertJsonPath('code', 'conflict');
+        $this->postJson($action, $input + ['quantityUnits' => 4], $write)->assertUnprocessable();
+        $this->postJson($action, array_replace($input, ['stepId' => (string) ($step->id + 1)]), $write)->assertConflict();
+        $this->postJson($action, array_replace($input, ['version' => 1]), $write)->assertConflict();
+        $entry->forceFill(['receipt_number' => 'ENT-COTEJO-58-B'])->save();
+        $this->postJson($action, $input, $write)->assertConflict()->assertJsonPath('code', 'conflict');
+        $input['precondition'] = $this->getJson($contextPath, $operatorHeaders)->assertOk()
+            ->assertJsonPath('receiptReference', 'ENT-COTEJO-58-B')->json('precondition');
+        $this->getJson($proofPath, $operatorHeaders)->assertNotFound();
+        $this->assertSame(['create', 'acquire'], $task->events()->orderBy('id')->pluck('action')->all());
+        $stock = $this->stockSnapshot();
+        $notice = $entry->inboundNotice()->firstOrFail()->getAttributes();
+
+        $receipt = $this->postJson($action, $input, $write)->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('taskId', (string) $task->id)->assertJsonPath('stepId', (string) $step->id)
+            ->assertJsonPath('receiptId', 'entrada-'.$entry->id)
+            ->assertJsonPath('clientId', (string) $client->id)->assertJsonPath('warehouseId', (string) $warehouse->id)
+            ->assertJsonPath('taskStatus', 'closed')->assertJsonPath('stepStatus', 'confirmed')->assertJsonPath('version', 5)
+            ->assertJsonMissingPath('fingerprint')->assertJsonMissingPath('assignmentId')->json();
+        $this->postJson($action, $input, $write)->assertOk()->assertExactJson($receipt);
+        $this->postJson($action, array_replace($input, ['version' => 3]), $write)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($action, $input, $newFamily + ['Idempotency-Key' => $key])
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($contextPath, $operatorHeaders)->assertConflict();
+        $this->getJson($path.'/operations/'.$assignment, $operatorHeaders)->assertNotFound();
+        $this->getJson($proofPath, $newFamily)->assertOk()->assertExactJson($receipt);
+        $this->getJson($proofPath, $peerHeaders)->assertNotFound();
+        $this->getJson($proofPath, $foreignHeaders)->assertNotFound();
+        $this->getJson($proofPath, $adminHeaders)->assertForbidden();
+        OperationalTaskScope::query()->where('user_id', $operator->id)->update(['enabled' => false]);
+        $this->getJson($proofPath, $newFamily)->assertNotFound();
+
+        $this->assertSame(['create', 'acquire', 'start', 'confirm_step', 'close'], $task->events()->orderBy('id')->pluck('action')->all());
+        $this->assertSame($operator->id, $task->refresh()->closed_by);
+        $this->assertNull($task->assignment_id);
+        $this->assertNull($task->assignment_session_hash);
+        $this->assertNull($task->assignment_expires_at);
+        $this->assertSame($operator->id, $step->refresh()->confirmed_by);
+        $this->assertNull($step->evidence_id);
+        $this->assertNull($step->evidence);
+        $confirm = $task->events()->where('action', 'confirm_step')->sole();
+        $this->assertSame('receipt_documentary', $confirm->result['confirmation']['mode']);
+        $this->assertSame($key, $confirm->result['confirmation']['closure_key']);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'operational_task_close', 'source' => 'mobile', 'correlation_id' => $key, 'user_id' => $operator->id,
+        ]);
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        $this->assertEquals($stock, $this->stockSnapshot());
+        $this->assertEquals($notice, $entry->inboundNotice()->firstOrFail()->getAttributes());
+        Queue::assertNothingPushed();
+    }
+
+    public function test_mobile_rejects_a_web_lease_and_non_mobile_provenance_then_closes_an_already_started_check(): void
+    {
+        config(['mobile.receipt_check_completion' => true, 'operational_tasks.assignment_ttl_seconds' => 30]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-TOMA-WEB-58');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $path = self::API.'/tasks/'.$task->id;
+        $contextPath = $path.'/receipt-check-context';
+        $headers = $this->headers($operator);
+        $commands = app(TaskCommands::class);
+        $webFamily = hash('sha256', 'web-session-test');
+        $webKey = (string) Str::uuid();
+        $commands->acquire($operator, $task->id, ['version' => 1, 'operation_key' => $webKey], $webFamily);
+        $commands->execute($operator, $task->id, [
+            'action' => 'start', 'version' => 2, 'operation_key' => (string) Str::uuid(), 'assignment_id' => $webKey,
+        ], $webFamily);
+        $this->getJson($contextPath, $headers)->assertConflict()->assertJsonPath('code', 'conflict');
+        $this->assertSame(3, $task->refresh()->version);
+
+        $this->travel(31)->seconds();
+        $this->getJson($contextPath, $headers)->assertConflict();
+        $assignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 3], $headers + ['Idempotency-Key' => $assignment])->assertOk()
+            ->assertJsonPath('assignment.id', $assignment);
+        $input = $this->getJson($contextPath, $headers)->assertOk()
+            ->assertJsonPath('taskStatus', 'in_progress')->assertJsonPath('version', 4)
+            ->json();
+        $this->postJson($path.'/complete-receipt-check', array_intersect_key($input, array_flip(['assignmentId', 'version', 'stepId', 'precondition'])),
+            $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('version', 6);
+        $this->assertSame(1, $task->events()->where('action', 'start')->count());
+
+        $webEntry = $this->entry($client, $warehouse, $admin, 'ENT-ORIGEN-WEB-58');
+        $webTask = $commands->create($admin, [
+            'operation_key' => (string) Str::uuid(), 'source_type' => 'receipt', 'source_id' => $webEntry->id,
+            'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'kind' => 'recepcion', 'occurrence' => 'comprobacion',
+            'priority' => 'normal', 'steps' => [['kind' => 'check', 'required' => true, 'instruction' => 'Coteja la documentación de la entrada.']],
+        ]);
+        $webPath = self::API.'/tasks/'.$webTask['task_id'];
+        $this->postJson($webPath.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $this->getJson($webPath.'/receipt-check-context', $headers)->assertNotFound();
+        config(['mobile.receipt_check_completion' => false]);
+        $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonMissing(['key' => 'tasks.receipt-check.complete']);
+        $this->getJson($contextPath, $headers)->assertNotFound();
+    }
+
+    public function test_mobile_rolls_back_start_confirmation_and_close_if_the_close_audit_fails(): void
+    {
+        config(['mobile.receipt_check_completion' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-ROLLBACK-COTEJO-58');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $path = self::API.'/tasks/'.$task->id;
+        $headers = $this->headers($operator);
+        $assignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $assignment])->assertOk();
+        $context = $this->getJson($path.'/receipt-check-context', $headers)->assertOk()->json();
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+        $key = (string) Str::uuid();
+        $write = $headers + ['Idempotency-Key' => $key];
+        $proof = $path.'/receipt-check-completion-operations/'.$key;
+        $stock = $this->stockSnapshot();
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "audit_logs"')
+                && in_array('operational_task_close', $query->bindings, true)) {
+                throw new RuntimeException('fixture: falló la auditoría de cierre');
+            }
+        });
+
+        $this->postJson($path.'/complete-receipt-check', $input, $write)->assertInternalServerError();
+        $this->assertSame(['create', 'acquire'], $task->events()->orderBy('id')->pluck('action')->all());
+        $this->assertSame('pending', $task->refresh()->status);
+        $this->assertSame(2, $task->version);
+        $this->assertSame($assignment, $task->assignment_id);
+        $this->assertSame('pending', $task->steps()->sole()->status);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'operational_task_start', 'source' => 'mobile']);
+        $this->assertDatabaseMissing('audit_logs', ['event' => 'operational_task_confirm_step', 'source' => 'mobile']);
+        $this->getJson($proof, $headers)->assertNotFound();
+        $this->assertEquals($stock, $this->stockSnapshot());
+
+        $fail = false;
+        $receipt = $this->postJson($path.'/complete-receipt-check', $input, $write)->assertOk()->assertJsonPath('taskStatus', 'closed')->json();
+        $this->getJson($proof, $headers)->assertOk()->assertExactJson($receipt);
+        $this->assertEquals($stock, $this->stockSnapshot());
+    }
+
+    private function documentaryTask(GoodsReceipt $entry, Client $client, Warehouse $warehouse, User $admin): OperationalTask
+    {
+        $creation = $this->postJson(self::API.'/tasks/receipt-checks', [
+            'clientId' => (string) $client->id, 'warehouseId' => (string) $warehouse->id,
+            'receiptId' => 'entrada-'.$entry->id, 'priority' => 'normal',
+        ], $this->headers($admin) + ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
+
+        return OperationalTask::query()->findOrFail($creation->json('taskId'));
+    }
+
     private function finishInPda(OperationalTask $task, User $admin, User $operator): void
     {
         $this->withCredentials()->withCookie(config('session.cookie'), Str::random(40));

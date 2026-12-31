@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\GuidedReceiptExecutionController;
 use App\Http\Controllers\Mobile\PickingExecutionController;
 use App\Http\Controllers\Mobile\PutawayConfirmationController;
+use App\Http\Controllers\Mobile\ReceiptCheckCompletionController;
 use App\Http\Controllers\Mobile\ReceiptTaskAssignmentController;
 use App\Http\Controllers\Mobile\ReceiptTaskCreationController;
 use App\Http\Controllers\Mobile\TaskController;
@@ -49,6 +50,11 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
     Route::get('/receipt-check-operations/{key}', [ReceiptTaskCreationController::class, 'operation'])
         ->whereUuid('key')->name('receipt-creation.operation');
     Route::prefix('{task}')->where(['task' => '[1-9][0-9]{0,17}'])->group(function (): void {
+        Route::get('/receipt-check-context', [ReceiptCheckCompletionController::class, 'show'])->name('receipt-check-completion.context');
+        Route::post('/complete-receipt-check', [ReceiptCheckCompletionController::class, 'store'])
+            ->middleware('throttle:30,1,mobile-receipt-check-completion')->name('receipt-check-completion.store');
+        Route::get('/receipt-check-completion-operations/{key}', [ReceiptCheckCompletionController::class, 'operation'])
+            ->whereUuid('key')->name('receipt-check-completion.operation');
         Route::get('/receipt-execution', [GuidedReceiptExecutionController::class, 'show'])->name('receipt-execution');
         Route::post('/receipt-actions', [GuidedReceiptExecutionController::class, 'execute'])
             ->middleware('throttle:30,1,mobile-guided-receipt-command')->name('receipt-actions');
