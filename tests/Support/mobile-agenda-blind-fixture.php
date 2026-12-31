@@ -77,13 +77,17 @@ try {
     }
     $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
-    if (($supervisorReturnRequested && config('mobile.return_authorization') !== true)
-        || ($returnArrivalRequested && (config('mobile.return_arrival') !== true || $supervisorReturnRequested))
-        || (($supervisorReturnRequested || $returnArrivalRequested) && (! EnsureClientPortalSelfService::enabled() || EnsureClientPortalSelfService::pilotMode()))) {
+    $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
+    $returnModes = array_filter([
+        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested, 'receive' => $returnReceivingRequested,
+    ]);
+    if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
+        || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
+        || ($returnModes !== [] && (! EnsureClientPortalSelfService::enabled() || EnsureClientPortalSelfService::pilotMode()))) {
         exit(65);
     }
-    $supervisorReturn = $supervisorReturnRequested || $returnArrivalRequested
-        ? new MobileSupervisorReturnAuthorizationFixture($cohort, arrival: $returnArrivalRequested) : null;
+    $supervisorReturn = $returnModes !== []
+        ? new MobileSupervisorReturnAuthorizationFixture($cohort, action: array_key_first($returnModes)) : null;
     $browserSupervisorReturn = $supervisorReturn !== null && getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER') === 'true';
     $countDiscrepancies = config('mobile.inventory_count_discrepancies') === true ? new MobileCountDiscrepancyLabFixture($cohort) : null;
     $countDiscrepancySnapshot = (string) getenv('WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT');
