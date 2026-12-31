@@ -80,12 +80,12 @@ final class MobileReturnClosureFixture
             return;
         }
         $workflow->execute($operator, $case, 'inspect', [
-            'operation_key' => (string) Str::uuid(), 'line_id' => $line->id, 'classification' => 'damaged',
-            'lot' => $line->movement->lot, 'reason' => 'Daño simulado en las dos unidades presentadas',
+            'operation_key' => (string) Str::uuid(), 'line_id' => $line->id, 'classification' => 'conforming',
+            'lot' => $line->movement->lot, 'reason' => 'Inspeccion conforme sin incidencias fisicas',
         ]);
         $workflow->execute($admin, $case, 'decide', [
             'operation_key' => (string) Str::uuid(), 'line_id' => $line->id, 'outcome' => 'reject',
-            'reason' => 'Rechazo sintetico de las dos unidades dañadas',
+            'reason' => 'Rechazo administrativo sintetico de las dos unidades presentadas',
         ]);
         $missing = $case->lines()->whereKeyNot($line->id)->sole();
         $workflow->execute($operator, $case, 'receive', [
