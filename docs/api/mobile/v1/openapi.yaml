@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.79
+  version: 1.8.0-lab.81
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2770,6 +2770,35 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /executive/shift-board:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readMobileShiftBoard
+      x-mobile-capability: executive.shift-board.read
+      description: Panel de turno de una pareja expresa cliente y nave para Dirección y Administración. La cola de excepciones contiene tareas bloqueadas o con toma vencida. Los recuentos se calculan sobre la pareja, cola y filtros solicitados.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileBookingApprovalId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileBookingApprovalId' } }
+        - { name: queue, in: query, schema: { type: string, enum: [open, exceptions], default: open } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/MobileShiftBoardState' } }
+        - { name: priority, in: query, schema: { $ref: '#/components/schemas/MobileShiftBoardPriority' } }
+        - { name: assignment, in: query, schema: { $ref: '#/components/schemas/MobileShiftBoardAssignment' } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+      responses:
+        '200':
+          description: Hasta 30 tareas por página y recuentos de estados y tomas de la selección.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileShiftBoardPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /executive/location-capacity:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -5363,6 +5392,59 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    MobileShiftBoardState:
+      type: string
+      enum: [pending, assigned, active, paused, blocked]
+    MobileShiftBoardPriority:
+      type: string
+      enum: [urgent, high, normal, low]
+    MobileShiftBoardAssignment:
+      type: string
+      enum: [current, expired, none]
+    MobileShiftBoardTask:
+      type: object
+      additionalProperties: false
+      required: [id, sourceType, state, priority, assignment]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        sourceType: { type: string, enum: [billing_service, dispatch, receipt, putaway, inventory, picking, other] }
+        state: { $ref: '#/components/schemas/MobileShiftBoardState' }
+        priority: { $ref: '#/components/schemas/MobileShiftBoardPriority' }
+        assignment: { $ref: '#/components/schemas/MobileShiftBoardAssignment' }
+    MobileShiftBoardPage:
+      type: object
+      additionalProperties: false
+      required: [clientId, warehouseId, queue, observedAt, stateCounts, assignmentCounts, items, total, page, nextPage]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        queue: { type: string, enum: [open, exceptions] }
+        observedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        stateCounts:
+          type: object
+          additionalProperties: false
+          required: [pending, assigned, active, paused, blocked]
+          properties:
+            pending: { type: integer, minimum: 0 }
+            assigned: { type: integer, minimum: 0 }
+            active: { type: integer, minimum: 0 }
+            paused: { type: integer, minimum: 0 }
+            blocked: { type: integer, minimum: 0 }
+        assignmentCounts:
+          type: object
+          additionalProperties: false
+          required: [current, expired, none]
+          properties:
+            current: { type: integer, minimum: 0 }
+            expired: { type: integer, minimum: 0 }
+            none: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 30
+          items: { $ref: '#/components/schemas/MobileShiftBoardTask' }
+        total: { type: integer, minimum: 0 }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobileLocationCapacityId:
       type: string
       pattern: '^[1-9][0-9]{0,17}$'
