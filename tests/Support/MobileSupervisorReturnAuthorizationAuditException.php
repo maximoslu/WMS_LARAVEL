@@ -13,6 +13,7 @@ final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeExc
     {
         $name = match ($action) {
             'authorize' => 'autorización',
+            'decline' => 'denegación de solicitud',
             'arrive' => 'llegada',
             'receive' => 'registro de unidades',
             'inspect' => 'inspección',

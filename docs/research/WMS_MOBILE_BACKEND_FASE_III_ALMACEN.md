@@ -588,3 +588,15 @@ La prueba exige un evento `decide/reject`, un acuse `returns.reject` de la misma
 MOB-07. El opt-in `-AgendaBlind -ReturnHold` prepara dos devoluciones sintéticas con dos de tres unidades inspeccionadas como dañadas y PDF privado vigente. Administración registra una retención en un destino activo acreditado como cuarentena. Una ubicación disponible de la misma nave y otro expediente de una pareja ajena sirven como controles. El callback recibe `MAXIMO_LAB_RETURN_HOLD_*`, incluidas `DESTINATION_ID`, `DESTINATION_CODE` y `NON_QUARANTINE_DESTINATION_CODE`.
 
 Se concilian un evento `decide/hold`, un acuse, una entrada confirmada, un movimiento de +2 y una partida bloqueada con cero unidades elegibles. La cuarentena referencia la misma ruta y los mismos bytes privados de la inspección. Se conserva el otro expediente y se exige un único trabajo interno de evaluación de stock, que queda en la cola SQL propia de la cohorte. La preparación usa caché local al proceso para que sus trabajos simulados no reserven la clave única del trabajo que origina la retención.
+
+### Cohorte de denegación de solicitud de devolución
+
+MOB-07. El opt-in `-AgendaBlind -ReturnDecline` prepara dos solicitudes del Portal de tres unidades y una línea, a partir de expediciones sintéticas. Administración deniega únicamente la solicitud propia antes de autorizar o registrar llegada. El auditor enlaza un evento interno `decline` con un acuse `returns.decline` y verifica el cierre del expediente, la línea sin unidades recibidas, la solicitud ajena intacta y las mismas expediciones e inventario.
+
+El callback recibe `MAXIMO_LAB_RETURN_DECLINE_*`, incluidos `UNITS` y `LINE_COUNT`, y comprueba «Denegada» desde el titular. Conserva el motivo en WMS, comprueba los controles de ámbito y rol y recupera el acuse en una nueva sesión.
+
+### Cohorte de alta de solicitud de Agenda por el titular
+
+MOB-07. El opt-in `-AgendaBlind -BookingSubmission` crea dos clientes sintéticos sin citas, un titular con un cotitular y una delegada del mismo cliente, y un titular de otra empresa. El único POST crea una solicitud de entrada con fecha, transportista y nota sintéticos. La Agenda la muestra Solicitada y conserva vacíos nave, franja, muelle y palés. El acuse pertenece al actor y se recupera desde una nueva sesión.
+
+La auditoría reconcilia una reserva, un acuse y su evento, y un `ProcessBookingSubmittedNotificationsJob` sin reservar con el mismo ID de reserva en la cola SQL exclusiva de la cohorte. El trabajo queda pendiente porque el ensayo no acredita el conjunto completo de destinatarios internos. La huella comprueba ausencia de emisiones, Calendar y cambios de inventario. El archivado revoca las sesiones y desactiva los clientes y cuentas de prueba.

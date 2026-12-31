@@ -120,6 +120,78 @@ final class MobileSupervisorReturnAuthorizationFixtureTest extends TestCase
         $this->assertDatabaseCount('goods_receipts', 0);
     }
 
+    public function test_declines_one_unreceived_request_and_recovers_its_receipt_after_signing_in_again(): void
+    {
+        Queue::fake();
+        Mail::fake();
+        Http::preventStrayRequests();
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        $this->seed(RoleSeeder::class);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.return_decline' => true, 'mobile.return_authorization' => false,
+            'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => false,
+        ]);
+        $admin = $this->actor('administracion', Role::ADMINISTRACION);
+        $operator = $this->actor('almacen', Role::ALMACEN);
+        $this->actor('almacen2', Role::ALMACEN);
+        $this->actor('aurora', Role::CLIENTE, Client::factory()->create(['code' => 'MOB-AURORA', 'active' => true]));
+
+        $fixture = new MobileSupervisorReturnAuthorizationFixture('RL31DEC56B1234', action: 'decline');
+        $manifest = $fixture->seed();
+        $this->assertSame(30, strlen($manifest['dispatchReference']));
+        $proof = $manifest['baseline'];
+        $this->assertSame('requested', $fixture->audit($proof, false)['returnDeclineState']);
+        $adminHeaders = $this->headers($admin);
+        $operatorHeaders = $this->headers($operator);
+        $owner = $this->headers(User::query()->where('email', $manifest['ownerLogin'])->sole());
+        $otherOwner = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $root = '/api/mobile/v1/returns';
+        $queue = $root.'/decline-queue';
+        $path = $root.'/'.$manifest['returnId'];
+        $outside = $root.'/'.$manifest['otherReturnId'];
+        $portal = '/api/mobile/v1/portal/returns/';
+        $scope = ['clientId' => $manifest['clientId'], 'warehouseId' => $manifest['warehouseId']];
+        $scopedQueue = $queue.'?'.http_build_query($scope);
+        $foreignQueue = $queue.'?'.http_build_query(['clientId' => $manifest['otherClientId'], 'warehouseId' => $manifest['otherWarehouseId']]);
+        $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => 'returns.decline']);
+        $this->getJson($queue, $operatorHeaders)->assertForbidden();
+        $this->getJson($foreignQueue, $adminHeaders)->assertNotFound();
+        $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'requested');
+        $item = $this->getJson($scopedQueue, $adminHeaders)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $manifest['returnId'])->assertJsonPath('items.0.reference', $manifest['reference'])
+            ->assertJsonPath('items.0.dispatchReference', $manifest['dispatchReference'])
+            ->assertJsonPath('items.0.expectedUnits', $manifest['units'])->assertJsonPath('items.0.lineCount', $manifest['lineCount'])->json('items.0');
+        $key = (string) Str::uuid();
+        $body = ['precondition' => $item['precondition'], 'reason' => $manifest['reason']];
+        $receiptPath = '/decline-operations/'.$key;
+        $this->getJson($path.$receiptPath, $adminHeaders)->assertNotFound();
+        $receipt = $this->postJson($path.'/decline', $body, $adminHeaders + ['Idempotency-Key' => $key])->assertOk()->json();
+        $this->deleteJson('/api/mobile/v1/auth/sessions/current', [], $adminHeaders)->assertNoContent();
+        $resumed = $this->headers($admin);
+        $this->getJson($path.$receiptPath, $resumed)->assertOk()->assertExactJson($receipt)->assertJsonPath('operationKey', $key)
+            ->assertJsonPath('correlationId', $key)->assertJsonPath('caseId', $manifest['returnId'])
+            ->assertJsonPath('state', 'declined')->assertJsonMissingPath('reason');
+        $this->getJson($outside.$receiptPath, $resumed)->assertNotFound();
+        $this->getJson($path.$receiptPath, $operatorHeaders)->assertForbidden();
+        $this->getJson($scopedQueue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'declined')
+            ->assertJsonPath('summary.stateLabel', 'Denegada')->assertJsonPath('closedAt', $receipt['closedAt'])->assertJsonPath('arrivedAt', null)
+            ->assertJsonPath('lines.0.expectedUnits', 3)->assertJsonPath('lines.0.receivedUnits', null)->assertDontSee($manifest['reason']);
+        $this->getJson($portal.$manifest['otherReturnId'], $otherOwner)->assertOk()->assertJsonPath('summary.state', 'requested')
+            ->assertJsonPath('closedAt', null)->assertJsonPath('arrivedAt', null);
+        $this->assertSame([
+            'returnDeclineState' => 'declined', 'returnDeclineUnits' => 3, 'returnDeclineEvents' => 1, 'returnDeclineReceipts' => 1,
+            'returnDeclineNewStockMovements' => 0, 'returnDeclineGoodsReceipts' => 0, 'returnDeclineRequiresClientDecision' => false, 'returnDeclineClosed' => true,
+        ], $fixture->audit($proof, true));
+        $retired = $fixture->close();
+        $this->assertSame(2, $retired['returnDeclineClientsArchived']);
+        $this->assertSame(4, $retired['returnDeclineAccountsRetired']);
+        $this->assertSame(3, $retired['returnDeclineScopesRetired']);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        Mail::assertNothingOutgoing();
+    }
+
     public function test_records_only_the_arrival_of_an_authorized_return_and_recovers_its_receipt(): void
     {
         Queue::fake();

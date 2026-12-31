@@ -38,11 +38,12 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject', 'hold'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject', 'hold', 'decline'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
             'close' => '-RET-C',
+            'decline' => '-RET-D',
             'inspect_evidence' => '-RET-E',
             'reject' => '-RET-X',
             'hold' => '-RET-H',
@@ -134,7 +135,7 @@ final class MobilePortalReturnLabFixture
         $returns = app(ClientReturns::class);
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole();
         $control = User::query()->where('email', 'almacen2@mobile-lab.test')->where('active', true)->sole();
-        $outsideWorkers = $this->intake === 'authorize' ? [$control] : [$staff, $control];
+        $outsideWorkers = in_array($this->intake, ['authorize', 'decline'], true) ? [$control] : [$staff, $control];
         foreach (['own' => [$actors['owner'], [$staff, $operator]], 'other' => [$actors['other'], $outsideWorkers]] as $side => [$owner, $workers]) {
             $client = $clients[$side];
             [$dispatch, $movement] = $this->createExpedition($client, $staff);
@@ -386,7 +387,7 @@ final class MobilePortalReturnLabFixture
                 $closing = $this->intake === 'close';
                 $masked = match ($this->intake) {
                     'arrive' => ['state', 'updated_at', 'arrived_at'],
-                    'close' => ['state', 'updated_at', 'closed_at'],
+                    'close', 'decline' => ['state', 'updated_at', 'closed_at'],
                     'authorize' => ['state', 'updated_at', 'authorized_at', 'requires_client_decision'],
                 };
                 $stable['returns'] = $returns->map(static fn (object $case): array => (int) $case->client_id === $own->id
@@ -449,6 +450,7 @@ final class MobilePortalReturnLabFixture
     {
         $prefix = match ($this->intake) {
             'close' => 'returns-close-',
+            'decline' => 'returns-decline-',
             'reject' => 'returns-reject-',
             'hold' => 'returns-hold-',
             'inspect_evidence' => 'returns-evidence-',
