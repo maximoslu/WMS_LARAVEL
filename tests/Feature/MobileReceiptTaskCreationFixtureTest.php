@@ -147,7 +147,7 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         $this->assertSame(0, $fixture->audit($manifest['baseline'], false)['receiptCheckCompletions']);
         $this->getJson(self::API.'?available=1', $headers)->assertOk()->assertJsonPath('items.0.id', $manifest['taskId'])
             ->assertJsonPath('items.0.assignment.status', 'unclaimed');
-        $this->getJson($task.$context, $headers)->assertConflict();
+        $this->getJson($task.$context, $headers)->assertNotFound();
         $this->getJson(self::API.'/'.$manifest['webTaskId'].$context, $headers)->assertConflict();
         $this->getJson(self::API.'/'.$manifest['otherTaskId'].$context, $headers)->assertNotFound();
         $this->getJson($task.$context, $adminHeaders)->assertForbidden();

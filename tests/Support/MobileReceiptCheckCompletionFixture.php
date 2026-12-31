@@ -102,12 +102,15 @@ final class MobileReceiptCheckCompletionFixture
                 'paso.confirmado' => $step->status === OperationalTaskStep::CONFIRMED && $step->started_at !== null
                     && $step->confirmed_at !== null && (int) $step->confirmed_by === $operator->id,
                 'toma.previa' => $take->previous_assignee_id === null && (int) $take->new_assignee_id === $operator->id
-                    && $take->new_status === OperationalTask::PENDING && ($take->result['version'] ?? null) === 2,
+                    && $take->new_status === OperationalTask::PENDING && ($take->result['version'] ?? null) === 2
+                    && $take->correlation_id === $take->operation_key && $ledger[1]->correlation_id === $take->operation_key
+                    && ($ledger[1]->metadata['task_event_id'] ?? null) === $take->id,
                 'cierre.transiciones' => $start->previous_status === OperationalTask::PENDING && $start->new_status === OperationalTask::IN_PROGRESS
                     && $confirmation->new_status === OperationalTask::IN_PROGRESS && $closure->previous_status === OperationalTask::IN_PROGRESS
                     && $closure->new_status === OperationalTask::CLOSED && $closure->correlation_id === $closure->operation_key,
                 'cierre.acuse_documental' => (int) $confirmation->operational_task_step_id === $step->id
                     && ($proof['mode'] ?? null) === 'receipt_documentary' && ($proof['closure_key'] ?? null) === $closure->operation_key
+                    && preg_match('/\A[0-9a-f]{64}\z/', (string) ($proof['closure_fingerprint'] ?? '')) === 1
                     && ($confirmation->result['step_status'] ?? null) === OperationalTaskStep::CONFIRMED
                     && ($closure->result['status'] ?? null) === OperationalTask::CLOSED && ($closure->result['version'] ?? null) === 5,
                 'cierre.actor_y_versiones' => $events->slice(1)->every(fn ($event) => (int) $event->actor_id === $operator->id)
@@ -143,7 +146,7 @@ final class MobileReceiptCheckCompletionFixture
     private function taskSnapshot(OperationalTask $primary, array $controlIds): array
     {
         $unchanged = [
-            'tarea.identidad' => $primary->only(['client_id', 'warehouse_id', 'kind', 'source_type', 'source_id', 'occurrence', 'creation_key', 'priority', 'created_by']),
+            'tarea.identidad' => $primary->only(['id', 'client_id', 'warehouse_id', 'kind', 'source_type', 'source_id', 'occurrence', 'creation_key', 'priority', 'created_by', 'created_at']),
             'paso.identidad' => $primary->steps()->sole()->only(['id', 'position', 'instruction', 'source_ref', 'required', 'kind']),
             'evento.alta' => $primary->events()->where('action', 'create')->orderBy('id')->get(),
             'auditoria.alta' => $this->taskAudits([$primary->id])->where('event', 'operational_task_create')->get(),
