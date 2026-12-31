@@ -736,6 +736,10 @@ final class MobileReturnAuthorizationTest extends TestCase
             ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
         $this->postJson($base.'/reintegrate', $input, $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
         $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->actingAs($admin)->post(route('returns.act', [$case, 'decide']), ReturnFixture::key() + [
+            'reason' => 'Otro intento por Web', 'line_id' => $line->id, 'outcome' => 'accept', 'location_id' => $fixture['destination']->id,
+        ])->assertConflict();
+        $this->assertSame(1, $case->events()->where('action', 'decide')->count());
         $this->assertSame(1, $case->events()->where('action', 'decide')->where('operation_key', $key)->count());
         $this->assertSame('accepted', $line->refresh()->state);
         $this->assertSame('inspected', $foreignLine->refresh()->state);
