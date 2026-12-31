@@ -1712,7 +1712,14 @@ try {
                 $caseVariables.RESOLVED_CASE_ID = $portalCase.resolvedCaseId
                 $caseVariables.RESOLVED_REFERENCE = $portalCase.resolvedReference
                 $caseVariables.REPLY_BODY = $portalCase.replyBody
-                $caseVariables.PREVIOUS_UPDATED_AT = $portalCase.updatedAt
+                $previousUpdatedAt = $portalCase.updatedAt
+                if ($previousUpdatedAt -is [DateTime] -or $previousUpdatedAt -is [DateTimeOffset]) {
+                    $previousUpdatedAt = $previousUpdatedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+                }
+                if ($previousUpdatedAt -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z') {
+                    throw 'El manifiesto de Atención no proporcionó una fecha UTC válida.'
+                }
+                $caseVariables.PREVIOUS_UPDATED_AT = $previousUpdatedAt
             }
             if ($AdminCaseReply) {
                 $caseVariables.EXPECTED_CASE_STATE = $portalCase.expectedCaseState
