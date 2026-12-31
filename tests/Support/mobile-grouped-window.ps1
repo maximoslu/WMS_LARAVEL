@@ -75,6 +75,7 @@ param(
     [switch]$ReceiptCheckIncident,
     [switch]$ReceiptCheckIncidentResolution,
     [switch]$ReceiptCheckResume,
+    [switch]$ReceiptCheckLifecycle,
     [switch]$SupervisorTaskAssignment,
     [switch]$SupervisorTaskReassignment,
     [switch]$SupervisorReturnAuthorization,
@@ -348,8 +349,9 @@ if ($ReceiptCheckCompletion -and (!$AgendaBlind -or !$GroupCohort -or !$Consumer
 if ($ReceiptCheckRelease -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $ReceiptTaskCreation -or $ReceiptCheckCompletion -or $SupervisorTaskAssignment -or $SupervisorTaskReassignment -or $GuidedReceipt -or $GuidedPalletReceipt -or $runBookingWindow -or $PickingExecute -or $PickingMulti)) {
     throw 'ReceiptCheckRelease exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, sin circuitos de recepción, tareas o citas en paralelo.'
 }
-if ($ReceiptCheckResume -or $ReceiptCheckIncidentResolution -or $ReceiptCheckIncident -or $ReceiptCheckDocument) {
-    $documentarySwitch = if ($ReceiptCheckResume) { 'ReceiptCheckResume' }
+if ($ReceiptCheckLifecycle -or $ReceiptCheckResume -or $ReceiptCheckIncidentResolution -or $ReceiptCheckIncident -or $ReceiptCheckDocument) {
+    $documentarySwitch = if ($ReceiptCheckLifecycle) { 'ReceiptCheckLifecycle' }
+        elseif ($ReceiptCheckResume) { 'ReceiptCheckResume' }
         elseif ($ReceiptCheckIncidentResolution) { 'ReceiptCheckIncidentResolution' }
         elseif ($ReceiptCheckIncident) { 'ReceiptCheckIncident' } else { 'ReceiptCheckDocument' }
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object {
@@ -417,6 +419,7 @@ if ($ReceiptCheckDocument) { Write-Output 'Comprobación documental: una toma Mo
 if ($ReceiptCheckIncident) { Write-Output 'Comprobación documental: una toma Mobile y una incidencia con los eventos de inicio y registro, paso intacto y comprobante recuperado.' }
 if ($ReceiptCheckIncidentResolution) { Write-Output 'Comprobación documental: una resolución de Administración con toma y paso pendientes intactos, comprobante recuperado y cero stock.' }
 if ($ReceiptCheckResume) { Write-Output 'Comprobación documental: una nueva toma y una reanudación tras la resolución supervisora. Paso pendiente y comprobante recuperable.' }
+if ($ReceiptCheckLifecycle) { Write-Output 'Ciclo documental: alta, toma, incidencia, resolución, reanudación, PDF privado y cierre sobre el mismo albarán.' }
 if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
 if ($SupervisorTaskReassignment) { Write-Output 'Opt-in adicional: reasignación supervisora de una tarea de recepción pendiente con toma vigente.' }
 if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
@@ -545,6 +548,7 @@ try {
     $script:mobileGroupedReceiptCheckIncident = $ReceiptCheckIncident.IsPresent
     $script:mobileGroupedReceiptCheckIncidentResolution = $ReceiptCheckIncidentResolution.IsPresent
     $script:mobileGroupedReceiptCheckResume = $ReceiptCheckResume.IsPresent
+    $script:mobileGroupedReceiptCheckLifecycle = $ReceiptCheckLifecycle.IsPresent
     $script:mobileGroupedSupervisorTaskAssignment = $SupervisorTaskAssignment.IsPresent
     $script:mobileGroupedSupervisorTaskReassignment = $SupervisorTaskReassignment.IsPresent
     $script:mobileGroupedSupervisorReturnAuthorization = $SupervisorReturnAuthorization.IsPresent
@@ -742,20 +746,21 @@ try {
             $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE = if ($script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE
             $environment.WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION = if ($script:mobileGroupedReceiptTaskCreation) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_CREATION = $environment.WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION
+            $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_CREATION = if ($script:mobileGroupedReceiptTaskCreation -or $script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION = if ($script:mobileGroupedReceiptCheckCompletion) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_COMPLETION = if ($script:mobileGroupedReceiptCheckCompletion -or $script:mobileGroupedReceiptCheckDocument) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_COMPLETION = if ($script:mobileGroupedReceiptCheckCompletion -or $script:mobileGroupedReceiptCheckDocument -or $script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT = if ($script:mobileGroupedReceiptCheckDocument) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_DOCUMENT = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT
+            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_DOCUMENT = if ($script:mobileGroupedReceiptCheckDocument -or $script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RELEASE = if ($script:mobileGroupedReceiptCheckRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RELEASE
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT = if ($script:mobileGroupedReceiptCheckIncident) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT
+            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT = if ($script:mobileGroupedReceiptCheckIncident -or $script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION = if ($script:mobileGroupedReceiptCheckIncidentResolution) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION
+            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION = if ($script:mobileGroupedReceiptCheckIncidentResolution -or $script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME = if ($script:mobileGroupedReceiptCheckResume) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_RESUME = $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME
-            if ($script:mobileGroupedReceiptCheckIncidentResolution -or $script:mobileGroupedReceiptCheckResume) { $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '300' }
+            $environment.WMS_MOBILE_LAB_RECEIPT_CHECK_RESUME = if ($script:mobileGroupedReceiptCheckResume -or $script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_RECEIPT_CHECK_LIFECYCLE = if ($script:mobileGroupedReceiptCheckLifecycle) { 'true' } else { 'false' }
+            if ($script:mobileGroupedReceiptCheckIncidentResolution -or $script:mobileGroupedReceiptCheckResume -or $script:mobileGroupedReceiptCheckLifecycle) { $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '300' }
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT = if ($script:mobileGroupedSupervisorTaskAssignment) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT = $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT
             $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_REASSIGNMENT = if ($script:mobileGroupedSupervisorTaskReassignment) { 'true' } else { 'false' }
@@ -972,6 +977,14 @@ try {
                     throw 'Faltan las huellas de partida de la reanudación documental.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            }
+            if ($ReceiptCheckLifecycle) {
+                $baseline = $fixture.receiptCheckLifecycle.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida del ciclo documental.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_LIFECYCLE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($ReceiptCheckDocument) {
                 $baseline = $fixture.receiptCheckDocument.baseline
@@ -1734,6 +1747,29 @@ try {
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
+        if ($ReceiptCheckLifecycle) {
+            $lifecycle = $fixture.receiptCheckLifecycle
+            $prefix = 'MAXIMO_LAB_RECEIPT_CHECK_LIFECYCLE_'
+            $variables = @{
+                E2E = '1'
+                CLIENT_ID = $lifecycle.clientId
+                WAREHOUSE_ID = $lifecycle.warehouseId
+                RECEIPT_ID = $lifecycle.receiptId
+                RECEIPT_REFERENCE = $lifecycle.receiptReference
+                WEB_TASK_ID = $lifecycle.webTaskId
+                WEB_REFERENCE = $lifecycle.webReference
+                OTHER_TASK_ID = $lifecycle.otherTaskId
+                OTHER_CLIENT_ID = $lifecycle.otherClientId
+                OTHER_WAREHOUSE_ID = $lifecycle.otherWarehouseId
+                OPERATOR_LOGIN = $lifecycle.operatorLogin
+                ADMIN_LOGIN = $lifecycle.adminLogin
+                FILE_BYTES = $lifecycle.fileBytes
+                FILE_SHA256 = $lifecycle.fileSha256
+                INCIDENT_REASON = $lifecycle.incidentReason
+                RESOLUTION_REASON = $lifecycle.resolutionReason
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ReceiptCheckResume) {
             $resume = $fixture.receiptCheckResume
             $prefix = 'MAXIMO_LAB_RECEIPT_CHECK_RESUME_'
@@ -2194,6 +2230,7 @@ try {
                 if ($ReceiptCheckIncident) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_BROWSER = 'true' }
                 if ($ReceiptCheckIncidentResolution) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_INCIDENT_RESOLUTION_BROWSER = 'true' }
                 if ($ReceiptCheckResume) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_RESUME_BROWSER = 'true' }
+                if ($ReceiptCheckLifecycle) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_LIFECYCLE_BROWSER = 'true' }
                 if ($ReceiptCheckDocument) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_DOCUMENT_BROWSER = 'true' }
                 if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
                 if ($runGroupedReturn) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
@@ -2368,7 +2405,7 @@ try {
                                 throw 'No se acreditó la retirada de los clientes, cuentas y ámbitos sintéticos de devolución.'
                             }
                         }
-                        if ($ReceiptTaskCreation -or $ReceiptCheckCompletion -or $ReceiptCheckRelease -or $ReceiptCheckDocument -or $ReceiptCheckIncident) {
+                        if ($ReceiptTaskCreation -or $ReceiptCheckCompletion -or $ReceiptCheckRelease -or $ReceiptCheckDocument -or $ReceiptCheckIncident -or $ReceiptCheckLifecycle) {
                             $documentRetirement = $closed.Stdout | ConvertFrom-Json
                             $expectedDocumentScopes = if ($ReceiptCheckRelease) { 4 } else { 2 }
                             if ($documentRetirement.receiptTaskCreationScopesRetired -ne $expectedDocumentScopes -or $documentRetirement.receiptTaskCreationClientsArchived -ne 2) {
