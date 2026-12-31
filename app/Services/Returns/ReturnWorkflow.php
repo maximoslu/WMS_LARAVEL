@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Stock\StockSerials;
 use App\Support\Stock\LotNormalizer;
 use App\Support\Stock\ShelfLife;
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -46,8 +47,14 @@ final class ReturnWorkflow
         return $case;
     }
 
-    public function execute(User $actor, ReturnCase $case, string $action, array $data, ?UploadedFile $file = null): void
-    {
+    public function execute(
+        User $actor,
+        ReturnCase $case,
+        string $action,
+        array $data,
+        ?UploadedFile $file = null,
+        ?Closure $evidenceStored = null,
+    ): void {
         $fileHash = $file ? hash_file('sha256', $file->getPathname()) : null;
         if ($file && $fileHash === false) {
             $this->fail('No se pudo leer la evidencia.');
@@ -56,7 +63,7 @@ final class ReturnWorkflow
         $hash = $this->fingerprint($actor, $action, $data + ['file_hash' => $fileHash]);
         $storedPath = null;
         try {
-            DB::transaction(function () use ($actor, $case, $action, $data, $file, $fileHash, $hash, $key, &$storedPath): void {
+            DB::transaction(function () use ($actor, $case, $action, $data, $file, $fileHash, $hash, $key, &$storedPath, $evidenceStored): void {
                 $case = ReturnCase::query()->lockForUpdate()->findOrFail($case->id);
                 $manager = in_array($action, ['authorize', 'decline', 'identify', 'decide', 'close', 'client_decision', 'communicate'], true);
                 $actor = $this->access->authorize($actor, $case->client_id, $case->warehouse_id, $manager ? Role::ADMINISTRACION : Role::ALMACEN, lock: true);
@@ -153,7 +160,9 @@ final class ReturnWorkflow
                             if (! is_string($storedPath)) {
                                 throw new RuntimeException('No se pudo guardar la evidencia privada.');
                             }
+                            $evidenceStored?->__invoke($storedPath);
                             $evidence = ['evidence_path' => $storedPath, 'evidence_mime' => $file->getMimeType(), 'evidence_hash' => $fileHash];
+                            $details['evidence_recorded'] = true;
                         }
                         if ($data['classification'] !== 'conforming' && ! $line->evidence_path && $evidence === []) {
                             $this->fail('Añade evidencia privada del defecto o incidencia.');

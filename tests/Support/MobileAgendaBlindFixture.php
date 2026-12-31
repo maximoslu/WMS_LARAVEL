@@ -129,10 +129,10 @@ final class MobileAgendaBlindFixture
         return self::createSyntheticBooking($owner, $warehouse, $this->prefix.'-BOOK-'.$suffix, $suffix, $date, Booking::STATUS_PLANNED);
     }
 
-    public static function createSyntheticBooking(User $owner, Warehouse $warehouse, string $code, string $suffix, string $date, string $status): Booking
+    public static function createSyntheticBooking(User $owner, ?Warehouse $warehouse, string $code, string $suffix, string $date, string $status): Booking
     {
         return Booking::query()->create([
-            'client_id' => $owner->client_id, 'warehouse_id' => $warehouse->id, 'requested_by' => $owner->id,
+            'client_id' => $owner->client_id, 'warehouse_id' => $warehouse?->id, 'requested_by' => $owner->id,
             'booking_code' => $code, 'type' => Booking::TYPE_ENTRY, 'status' => $status, 'scheduled_date' => $date,
             'scheduled_time_from' => '09:00:00', 'scheduled_time_to' => '09:30:00',
             'pallets_expected' => 2, 'loading_dock' => 'Muelle de ensayo '.$suffix,
