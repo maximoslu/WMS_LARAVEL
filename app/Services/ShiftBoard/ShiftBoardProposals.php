@@ -41,21 +41,94 @@ final class ShiftBoardProposals
                 $filters[$scope] = (int) $filters[$scope];
             }
         }
-        $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock())
-            ->unionAll($this->preparations->query());
-        $types = self::TYPES;
-        if (! PickingReplenishments::enabled()) {
-            unset($types['reposicion']);
-        }
-        $replenishments = in_array($filters['type'] ?? null, [null, 'reposicion'], true) ? $this->replenishments->read($actor) : collect();
-        if ($replenishments->isNotEmpty()) {
-            $sources->unionAll($this->replenishments->query($replenishments->keys()->all()));
-        }
-        $visible = $this->access->withinScopes(DB::query()->fromSub($sources, 'proposal'), $actor, 'proposal')
+        $type = $filters['type'] ?? null;
+        $replenishments = in_array($type, [null, 'reposicion'], true) ? $this->replenishments->read($actor) : collect();
+        $visible = $this->visible($actor, $replenishments->keys()->all())
             ->join('clients', 'clients.id', '=', 'proposal.client_id')
             ->join('warehouses', 'warehouses.id', '=', 'proposal.warehouse_id');
         $scopes = (clone $visible)->select('proposal.client_id', 'clients.name as client_name',
             'proposal.warehouse_id', 'warehouses.name as warehouse_name')->distinct()->get();
+        $types = self::TYPES;
+        if (! PickingReplenishments::enabled()) {
+            unset($types['reposicion']);
+        }
+
+        $matching = $visible->where(collect($filters)->mapWithKeys(fn ($value, $key) => ["proposal.$key" => $value])->all())
+            ->select('proposal.*', 'clients.name as client_name', 'warehouses.name as warehouse_name');
+
+        return [
+            'filters' => $filters,
+            'types' => $types,
+            'canOpenStockRelocation' => $actor->isSuperAdmin() && $actor->client_id === null,
+            'clients' => $scopes->sortBy('client_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('client_name', 'client_id'),
+            'warehouses' => $scopes->sortBy('warehouse_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('warehouse_name', 'warehouse_id'),
+            'proposals' => $this->ordered($matching)->simplePaginate(30)->withQueryString()->through(function ($proposal) use ($replenishments) {
+                if ($proposal->type === 'reposicion') {
+                    $proposal->replenishment = $replenishments->get($proposal->source_id);
+                }
+
+                return $proposal;
+            }),
+        ];
+    }
+
+    public function readPair(User $actor, int $clientId, int $warehouseId, ?string $type, int $page, int $limit): array
+    {
+        $rules = in_array($type, [null, 'reposicion'], true)
+            ? $this->replenishments->read($actor, $clientId, $warehouseId)->keys()->all() : [];
+        $matching = $this->visible($actor, $rules)->where('proposal.client_id', $clientId)->where('proposal.warehouse_id', $warehouseId)
+            ->when($type !== null, fn (Builder $query) => $query->where('proposal.type', $type))
+            ->select('proposal.type', 'proposal.reference', 'proposal.reference_date', 'proposal.source_id');
+        $rows = $this->ordered($matching)->simplePaginate($limit, page: $page);
+
+        return [
+            'clientId' => (string) $clientId,
+            'warehouseId' => (string) $warehouseId,
+            'items' => $rows->getCollection()->map(fn (object $proposal): array => [
+                'type' => $proposal->type,
+                'reference' => filled($proposal->reference) || in_array($proposal->type, ['preparacion', 'recuento'], true)
+                    ? self::label($proposal) : null,
+                'referenceDate' => $this->referenceDate($proposal->reference_date),
+            ])->all(),
+            'page' => $page,
+            'nextPage' => $rows->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    public static function label(object $proposal): string
+    {
+        return match ($proposal->type) {
+            'ubicacion' => $proposal->reference.' · Partida #'.$proposal->source_id,
+            'preparacion' => 'Pedido #'.$proposal->source_id,
+            'reposicion' => $proposal->reference.' · Regla #'.$proposal->source_id,
+            default => $proposal->reference ?? 'Recuento #'.$proposal->source_id,
+        };
+    }
+
+    private function referenceDate(?string $value): ?string
+    {
+        if ($value === null || preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})(?: [0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?)?\z/', $value, $date) !== 1
+            || ! checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
+            return null;
+        }
+
+        return substr($value, 0, 10);
+    }
+
+    /** @param  list<int>  $replenishmentRules */
+    private function visible(User $actor, array $replenishmentRules): Builder
+    {
+        $sources = $this->receipts()->unionAll($this->manifests())->unionAll($this->counts())->unionAll($this->unlocatedStock())
+            ->unionAll($this->preparations->query());
+        if ($replenishmentRules !== []) {
+            $sources->unionAll($this->replenishments->query($replenishmentRules));
+        }
+
+        return $this->access->withinScopes(DB::query()->fromSub($sources, 'proposal'), $actor, 'proposal');
+    }
+
+    private function ordered(Builder $query): Builder
+    {
         $priorityCases = implode(' ', array_fill(0, count(self::TYPES), 'WHEN ? THEN ?'));
         $priorityOrder = [];
         foreach (array_keys(self::TYPES) as $type) {
@@ -64,25 +137,10 @@ final class ShiftBoardProposals
             $priorityOrder[] = is_int($priority) ? $priority : 0;
         }
 
-        return [
-            'filters' => $filters,
-            'types' => $types,
-            'canOpenStockRelocation' => $actor->isSuperAdmin() && $actor->client_id === null,
-            'clients' => $scopes->sortBy('client_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('client_name', 'client_id'),
-            'warehouses' => $scopes->sortBy('warehouse_name', SORT_NATURAL | SORT_FLAG_CASE)->pluck('warehouse_name', 'warehouse_id'),
-            'proposals' => $visible->where(collect($filters)->mapWithKeys(fn ($value, $key) => ["proposal.$key" => $value])->all())
-                ->select('proposal.*', 'clients.name as client_name', 'warehouses.name as warehouse_name')
-                ->orderByRaw("CASE proposal.type $priorityCases ELSE 0 END", $priorityOrder)
-                ->orderByRaw('CASE WHEN proposal.reference_date IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('proposal.reference_date')->orderBy('proposal.type')->orderBy('proposal.source_id')
-                ->orderBy('proposal.warehouse_id')->simplePaginate(30)->withQueryString()->through(function ($proposal) use ($replenishments) {
-                    if ($proposal->type === 'reposicion') {
-                        $proposal->replenishment = $replenishments->get($proposal->source_id);
-                    }
-
-                    return $proposal;
-                }),
-        ];
+        return $query->orderByRaw("CASE proposal.type $priorityCases ELSE 0 END", $priorityOrder)
+            ->orderByRaw('CASE WHEN proposal.reference_date IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('proposal.reference_date')->orderBy('proposal.type')->orderBy('proposal.source_id')
+            ->orderBy('proposal.warehouse_id');
     }
 
     private function receipts(): Builder

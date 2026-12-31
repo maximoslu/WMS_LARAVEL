@@ -142,6 +142,9 @@ final class MobileAccess
             && $this->canReadExecutive($user) && ($locationScopes = $this->locationCapacity->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'location-capacity.read', 'scopes' => $locationScopes] + $scope;
         }
+        if ($this->canReadShiftBoardProposals($user) && ($proposalScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => 'executive.shift-board.proposals.read', 'scopes' => $proposalScopes];
+        }
         if (config('mobile.variant') === 'grouped' && config('mobile.inventory_movement_history') === true && $this->canReadExecutive($user)
             && ($movementScopes = $this->inventoryMovements->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'inventory-movements.read', 'scopes' => $movementScopes] + $scope;
@@ -415,6 +418,22 @@ final class MobileAccess
     {
         return $this->globalExecutive($user)
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
+    }
+
+    public function shiftBoardProposalsEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.executive_shift_board_proposals') === true;
+    }
+
+    public function canReadShiftBoardProposals(User $user): bool
+    {
+        return $this->shiftBoardProposalsEnabled() && $user->active && $user->portal_permissions === null && $user->canAccessRole(Role::ADMINISTRACION);
+    }
+
+    public function allowsShiftBoardPair(User $user, int $clientId, int $warehouseId): bool
+    {
+        return $this->documentScopes($user)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
+            ->sharedLock()->first(['id']) !== null;
     }
 
     public function canReadClientDirectory(User $user): bool
