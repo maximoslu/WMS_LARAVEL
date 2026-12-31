@@ -36,10 +36,10 @@ final class PortalReturnHeldReleaseController
     public function locations(Request $request): JsonResponse
     {
         $actor = $this->actor($request->user());
-        $input = $this->query($request);
+        $input = $this->query($request, ['query' => ['sometimes', 'required', 'string', 'max:120']]);
 
         return response()->json($this->release->locations(
-            $actor, (int) $input['clientId'], (int) $input['warehouseId'], (int) ($input['page'] ?? 1),
+            $actor, (int) $input['clientId'], (int) $input['warehouseId'], (int) ($input['page'] ?? 1), $input['query'] ?? null,
         ));
     }
 
