@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.82
+  version: 1.8.0-lab.83
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2873,6 +2873,36 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileShiftBoardProposalPage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /executive/daily-operations:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: readMobileExecutiveDailyOperations
+      x-mobile-capability: executive.daily-operations.read
+      description: Operaciones diarias ya registradas para un cliente activo. Dirección corporativa puede consultar los saldos guardados y las cantidades del desglose canónico por sección. El campo day es nulo si no existe un registro para ese cliente y fecha. No recalcula el día.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileDailyOperationClientId' } }
+        - name: date
+          in: query
+          description: Fecha de calendario entre 1000-01-01 y 9999-12-31. Por defecto es el día actual de Europe/Madrid.
+          schema: { $ref: '#/components/schemas/MobileDailyOperationDate' }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 30 } }
+      responses:
+        '200':
+          description: Saldos registrados, desglose diario y página de líneas mínimas.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileDailyOperationPage' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -8891,6 +8921,63 @@ components:
           type: array
           maxItems: 50
           items: { $ref: '#/components/schemas/MobileShiftBoardProposal' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileDailyOperationClientId:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    MobileDailyOperationDate:
+      type: string
+      pattern: '^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$'
+    MobileDailyOperationSection:
+      type: string
+      enum: [descarga, carga, envio, horas_operario, gestion_camion, viaje_camion, almacenaje, transporte, gestion]
+    MobileDailyOperationSectionTotals:
+      type: object
+      additionalProperties: false
+      required: [descarga, carga, envio, horas_operario, gestion_camion, viaje_camion, almacenaje, transporte, gestion]
+      properties:
+        descarga: { type: integer, minimum: 0 }
+        carga: { type: integer, minimum: 0 }
+        envio: { type: integer, minimum: 0 }
+        horas_operario: { type: integer, minimum: 0 }
+        gestion_camion: { type: integer, minimum: 0 }
+        viaje_camion: { type: integer, minimum: 0 }
+        almacenaje: { type: integer, minimum: 0 }
+        transporte: { type: integer, minimum: 0 }
+        gestion: { type: integer, minimum: 0 }
+    MobileDailyOperationDay:
+      type: object
+      additionalProperties: false
+      required: [openingPallets, storedPalletsToday, movedPalletsToday, expectedPalletsTomorrow, sectionTotals]
+      properties:
+        openingPallets: { type: [integer, 'null'], minimum: 0 }
+        storedPalletsToday: { type: [integer, 'null'], minimum: 0 }
+        movedPalletsToday: { type: [integer, 'null'], minimum: 0 }
+        expectedPalletsTomorrow: { type: [integer, 'null'], minimum: 0 }
+        sectionTotals: { $ref: '#/components/schemas/MobileDailyOperationSectionTotals' }
+    MobileDailyOperationLine:
+      type: object
+      additionalProperties: false
+      required: [section, quantity]
+      properties:
+        section: { $ref: '#/components/schemas/MobileDailyOperationSection' }
+        quantity: { type: integer, minimum: 0, description: Cantidad registrada para la unidad de medida de esta sección. }
+    MobileDailyOperationPage:
+      type: object
+      additionalProperties: false
+      required: [clientId, date, day, items, page, nextPage]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobileDailyOperationClientId' }
+        date: { $ref: '#/components/schemas/MobileDailyOperationDate' }
+        day:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileDailyOperationDay' }
+            - { type: 'null' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileDailyOperationLine' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobileRelocationPrecondition:
