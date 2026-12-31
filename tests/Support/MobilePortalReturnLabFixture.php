@@ -38,12 +38,14 @@ final class MobilePortalReturnLabFixture
         private readonly ?string $intake = null,
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($pilot && $request) || ($race && ! $request)
-            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject', 'hold'], true) || $pilot || $request || $race))) {
+            || ($intake !== null && (! in_array($intake, ['authorize', 'arrive', 'receive', 'inspect', 'inspect_evidence', 'client_decision', 'decide', 'close', 'reject', 'hold', 'decline', 'evidence_read'], true) || $pilot || $request || $race))) {
             throw new RuntimeException('Cohorte sintética inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.match ($intake) {
             'close' => '-RET-C',
+            'decline' => '-RET-D',
             'inspect_evidence' => '-RET-E',
+            'evidence_read' => '-RET-V',
             'reject' => '-RET-X',
             'hold' => '-RET-H',
             'decide' => '-RET-R',
@@ -134,7 +136,7 @@ final class MobilePortalReturnLabFixture
         $returns = app(ClientReturns::class);
         $operator = User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)->sole();
         $control = User::query()->where('email', 'almacen2@mobile-lab.test')->where('active', true)->sole();
-        $outsideWorkers = $this->intake === 'authorize' ? [$control] : [$staff, $control];
+        $outsideWorkers = in_array($this->intake, ['authorize', 'decline'], true) ? [$control] : [$staff, $control];
         foreach (['own' => [$actors['owner'], [$staff, $operator]], 'other' => [$actors['other'], $outsideWorkers]] as $side => [$owner, $workers]) {
             $client = $clients[$side];
             [$dispatch, $movement] = $this->createExpedition($client, $staff);
@@ -382,11 +384,11 @@ final class MobilePortalReturnLabFixture
                 };
                 $stable['lines'] = $rows['lines']->map(static fn (object $line): array => (int) $line->return_case_id === (int) $primaryCase->id
                     ? array_diff_key((array) $line, array_flip($masked)) : (array) $line);
-            } elseif ($this->intake !== 'client_decision') {
+            } elseif (! in_array($this->intake, ['client_decision', 'evidence_read'], true)) {
                 $closing = $this->intake === 'close';
                 $masked = match ($this->intake) {
                     'arrive' => ['state', 'updated_at', 'arrived_at'],
-                    'close' => ['state', 'updated_at', 'closed_at'],
+                    'close', 'decline' => ['state', 'updated_at', 'closed_at'],
                     'authorize' => ['state', 'updated_at', 'authorized_at', 'requires_client_decision'],
                 };
                 $stable['returns'] = $returns->map(static fn (object $case): array => (int) $case->client_id === $own->id
@@ -397,20 +399,20 @@ final class MobilePortalReturnLabFixture
                 $primaryId = $returns->firstWhere('external_reference', $own->code.'-SOLICITUD')->id;
                 $stable['events'] = $rows['events']->reject(fn (object $row): bool => $row->action === 'decide'
                     && (int) $row->return_case_id === (int) $primaryId)->values();
-            } else {
+            } elseif ($this->intake !== 'evidence_read') {
                 $event = $this->intake === 'inspect_evidence' ? 'inspect' : $this->intake;
                 $stable['events'] = $rows['events']->where('action', '<>', $event)->values();
             }
             $stable['scopes'] = $scoped('operational_task_scopes');
             $stable['clients'] = DB::table('clients')->whereIn('id', $clients)->orderBy('clients.id')->get();
             $stable['warehouses'] = $scoped('warehouses');
-            if (in_array($this->intake, ['reject', 'hold'], true)) {
+            if (in_array($this->intake, ['reject', 'hold', 'evidence_read'], true)) {
                 $stable['receiptLines'] = DB::table('goods_receipt_lines')->whereIn('goods_receipt_id', $rows['receipts']->pluck('id'))->orderBy('id')->get();
                 $stable['quarantine'] = DB::table('receipt_quarantine_cases')->whereIn('warehouse_id', $stable['warehouses']->pluck('id'))->orderBy('id')->get();
                 $stable['logisticUnits'] = $scoped('logistic_units');
                 $stable['stockAlerts'] = $scoped('stock_alert_events');
             }
-            if (in_array($this->intake, ['decide', 'reject', 'hold'], true)) {
+            if (in_array($this->intake, ['decide', 'reject', 'hold', 'evidence_read'], true)) {
                 $stable['locations'] = DB::table('locations')->whereIn('warehouse_id', $stable['warehouses']->pluck('id'))->orderBy('id')->get();
                 $stable['locationCapacity'] = DB::table('location_capacity_settings')->whereIn('location_id', $stable['locations']->pluck('id'))
                     ->orderBy('location_id')->get();
@@ -449,9 +451,11 @@ final class MobilePortalReturnLabFixture
     {
         $prefix = match ($this->intake) {
             'close' => 'returns-close-',
+            'decline' => 'returns-decline-',
             'reject' => 'returns-reject-',
             'hold' => 'returns-hold-',
             'inspect_evidence' => 'returns-evidence-',
+            'evidence_read' => 'returns-file-',
             'decide' => 'returns-stock-',
             'client_decision' => 'returns-dec-',
             'inspect' => 'returns-insp-',

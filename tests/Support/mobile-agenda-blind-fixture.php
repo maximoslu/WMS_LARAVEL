@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileBookingApprovalAuditException;
 use Tests\Support\MobileBookingApprovalFixture;
+use Tests\Support\MobileBookingPlanningAuditException;
+use Tests\Support\MobileBookingPlanningFixture;
+use Tests\Support\MobileBookingSubmissionAuditException;
+use Tests\Support\MobileBookingSubmissionFixture;
 use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\Support\MobileGuidedReceiptAuditException;
@@ -36,6 +40,7 @@ use Tests\Support\MobileReceiptQuarantineFixture;
 use Tests\Support\MobileReceiptQuarantineReleaseAuditException;
 use Tests\Support\MobileReceiptQuarantineReleaseFixture;
 use Tests\Support\MobileReturnClosureFixture;
+use Tests\Support\MobileReturnEvidenceReadFixture;
 use Tests\Support\MobileReturnHoldFixture;
 use Tests\Support\MobileReturnReintegrationStockFixture;
 use Tests\Support\MobileReturnRejectionFixture;
@@ -66,12 +71,19 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $bookingPlanning = getenv('WMS_MOBILE_GROUP_BOOKING_PLANNING') === 'true' ? new MobileBookingPlanningFixture($cohort) : null;
+    $browserBookingPlanning = $bookingPlanning !== null && getenv('WMS_MOBILE_GROUP_BOOKING_PLANNING_BROWSER') === 'true';
+    $bookingSubmission = getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION') === 'true' ? new MobileBookingSubmissionFixture($cohort) : null;
+    $browserBookingSubmission = $bookingSubmission !== null && getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER') === 'true';
     $bookingModes = array_keys(array_filter([
         'approval' => getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL') === 'true',
         'rejection' => getenv('WMS_MOBILE_GROUP_BOOKING_REJECTION') === 'true',
         'cancellation' => getenv('WMS_MOBILE_GROUP_BOOKING_CANCELLATION') === 'true',
     ]));
-    if (count($bookingModes) > 1) {
+    if (count($bookingModes) > 1 || ($bookingSubmission !== null && ($bookingModes !== []
+        || config('mobile.portal_booking_submission') !== true || ! $bookingSubmission->usesDedicatedQueue()))
+        || ($bookingPlanning !== null && ($bookingModes !== [] || $bookingSubmission !== null
+            || config('mobile.booking_planning') !== true || ! $bookingPlanning->usesDedicatedQueue()))) {
         exit(65);
     }
     $bookingDecision = $bookingModes[0] ?? null;
@@ -91,6 +103,7 @@ try {
         exit;
     }
     $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
+    $returnDeclineRequested = getenv('WMS_MOBILE_GROUP_RETURN_DECLINE') === 'true';
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
     $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
     $returnInspectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION') === 'true';
@@ -99,15 +112,17 @@ try {
     $returnClosureRequested = getenv('WMS_MOBILE_GROUP_RETURN_CLOSURE') === 'true';
     $returnRejectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_REJECTION') === 'true';
     $returnHoldRequested = getenv('WMS_MOBILE_GROUP_RETURN_HOLD') === 'true';
+    $returnEvidenceReadRequested = getenv('WMS_MOBILE_GROUP_RETURN_EVIDENCE_READ') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
-        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
+        'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested, 'decline' => $returnDeclineRequested,
         'receive' => $returnReceivingRequested, 'inspect' => $returnInspectionRequested,
         'inspect_evidence' => $returnInspectionEvidenceRequested,
         'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
-        'reject' => $returnRejectionRequested, 'hold' => $returnHoldRequested,
+        'reject' => $returnRejectionRequested, 'hold' => $returnHoldRequested, 'evidence_read' => $returnEvidenceReadRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
+        || ($returnDeclineRequested && config('mobile.return_decline') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
         || ($returnInspectionRequested && config('mobile.return_inspection') !== true)
         || ($returnInspectionEvidenceRequested && config('mobile.return_inspection_evidence') !== true)
@@ -115,6 +130,7 @@ try {
         || ($returnClosureRequested && config('mobile.return_closure') !== true)
         || ($returnRejectionRequested && config('mobile.return_rejection') !== true)
         || ($returnHoldRequested && (config('mobile.return_hold') !== true || ! (new MobileReturnReintegrationStockFixture($cohort, hold: true))->usesDedicatedQueue()))
+        || ($returnEvidenceReadRequested && (config('mobile.return_evidence_read') !== true || config('mobile.return_hold') !== true))
         || ($portalDecisionRequested && config('mobile.portal_return_decision') !== true)
         || ($returnModes !== [] && (! EnsureClientPortalSelfService::enabled() || EnsureClientPortalSelfService::pilotMode()))) {
         exit(65);
@@ -124,6 +140,7 @@ try {
         'close' => new MobileReturnClosureFixture($cohort),
         'reject' => new MobileReturnRejectionFixture($cohort),
         'hold' => new MobileReturnHoldFixture($cohort),
+        'evidence_read' => new MobileReturnEvidenceReadFixture($cohort),
         null => null,
         default => new MobileSupervisorReturnAuthorizationFixture($cohort, action: $returnAction),
     };
@@ -236,6 +253,8 @@ try {
         $close = [
             $fixture->close(...),
             fn (): array => $bookingApproval?->close() ?? [],
+            fn (): array => $bookingSubmission?->close() ?? [],
+            fn (): array => $bookingPlanning?->close() ?? [],
             fn (): array => $countDiscrepancies?->close() ?? [],
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
@@ -297,6 +316,15 @@ try {
             default => $packing->audit($packingSnapshot),
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($bookingPlanning?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_BOOKING_PLANNING_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserBookingPlanning,
+            ) ?? [])
+            + ($bookingSubmission?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                (string) getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION_DATE'),
+                $browserBookingSubmission,
+            ) ?? [])
             + ($bookingApproval?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 $browserBookingApproval,
@@ -325,6 +353,10 @@ try {
             + ($multi?->auditMulti($multiSnapshot, $browserMulti) ?? [])
             + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? [])
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
+    } elseif ($bookingPlanning !== null) {
+        $result = $bookingPlanning->seedWithAgenda($fixture);
+    } elseif ($bookingSubmission !== null) {
+        $result = $bookingSubmission->seedWithAgenda($fixture);
     } elseif ($bookingApproval !== null) {
         $result = $bookingApproval->seedWithAgenda($fixture);
     } else {
@@ -353,7 +385,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobileBookingApprovalAuditException|MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
+} catch (MobileBookingPlanningAuditException|MobileBookingSubmissionAuditException|MobileBookingApprovalAuditException|MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
