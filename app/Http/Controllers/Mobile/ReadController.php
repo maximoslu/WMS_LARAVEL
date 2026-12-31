@@ -8,6 +8,7 @@ use App\Services\Audit\AuditLogService;
 use App\Services\GoodsReceipts\GoodsReceiptDocumentStorage;
 use App\Services\Mobile\MobileAccess;
 use App\Services\Mobile\MobilePortalCaseReading;
+use App\Services\Mobile\MobilePortalCaseReply;
 use App\Support\GoodsReceipts\DocumentDisplayNamer;
 use App\Support\Mobile\MobileApiResponse;
 use App\Support\Mobile\MobileProblem;
@@ -49,6 +50,10 @@ final class ReadController
 
         if ($this->access->canOpenPortalIncidentCase($user)) {
             $capabilities[] = ['key' => 'portal.incident-cases.create', 'clientIds' => [(string) $user->client_id]];
+        }
+
+        if ($this->access->canReplyToPortalCases($user)) {
+            $capabilities[] = ['key' => MobilePortalCaseReply::CAPABILITY, 'clientIds' => [(string) $user->client_id]];
         }
 
         if ($this->access->hasPortalReturnsPermission($user) && EnsureClientPortalSelfService::allowsReturns($user->client)) {

@@ -183,7 +183,8 @@ $portalIncidentCaseMigration = 'database/migrations/2026_12_30_235000_create_mob
 $inboundAlertPreferenceMigration = 'database/migrations/2026_12_31_010000_add_lab_inbound_alert_consent_to_mobile_sessions.php'
 $bookingCancellationMigration = 'database/migrations/2026_12_31_020000_create_mobile_portal_booking_cancellation_receipts.php'
 $bookingSubmissionMigration = 'database/migrations/2026_12_31_030000_create_mobile_portal_booking_submission_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$portalCaseReplyMigration = 'database/migrations/2026_12_31_040000_create_mobile_portal_case_reply_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration + $portalCaseReplyMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }

@@ -13,6 +13,7 @@ use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalBookingCancellationController;
 use App\Http\Controllers\Mobile\PortalBookingSubmissionController;
 use App\Http\Controllers\Mobile\PortalCaseReadingController;
+use App\Http\Controllers\Mobile\PortalCaseReplyController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnClosureController;
@@ -128,6 +129,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->whereUuid('case')->name('portal.incident-cases.show');
         Route::get('/portal/incident-case-operations/{key}', [PortalIncidentCaseController::class, 'operation'])
             ->name('portal.incident-cases.operation');
+        Route::get('/portal/incident-cases/{case}/reply-operations/{key}', [PortalCaseReplyController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->name('portal.incident-cases.reply.operation');
         Route::get('/portal/order-draft-operations/{key}', [PortalDraftController::class, 'operation'])
             ->name('portal.order-drafts.operation');
         Route::get('/portal/order-draft-edit-operations/{key}', [PortalDraftController::class, 'editOperation'])
@@ -238,6 +241,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/portal/incident-cases', [PortalIncidentCaseController::class, 'store'])
         ->middleware(['throttle:12,1,mobile-portal-incident-cases', MobileBearer::class])
         ->name('portal.incident-cases.store');
+    Route::post('/portal/incident-cases/{case}/reply', [PortalCaseReplyController::class, 'store'])
+        ->whereUuid('case')->middleware(['throttle:20,1,mobile-portal-case-reply', MobileBearer::class])
+        ->name('portal.incident-cases.reply.store');
     Route::post('/portal/order-drafts/{draftId}/edits', [PortalDraftController::class, 'edit'])
         ->whereNumber('draftId')->middleware(['throttle:30,1,mobile-portal-draft-edits', MobileBearer::class])
         ->name('portal.order-drafts.edit');

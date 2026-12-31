@@ -7,6 +7,7 @@ use App\Models\PortalCase;
 use App\Models\Role;
 use App\Notifications\PortalUpdate;
 use App\Services\ClientPortal\PortalCaseOpening;
+use App\Services\ClientPortal\PortalCaseReplies;
 use App\Services\ClientPortal\PortalCaseVisibility;
 use App\Services\Returns\ClientReturns;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,30 +70,33 @@ final class PortalCaseController extends Controller
         ]);
     }
 
-    public function reply(Request $request, string $case): RedirectResponse
+    public function reply(Request $request, string $case, PortalCaseReplies $replies): RedirectResponse
     {
         $staff = $this->staff($request);
         $data = $request->validate([
             ...$this->messageRules(),
             ...($staff ? ['status' => ['nullable', Rule::in(array_keys(PortalCase::STATES))], 'assign' => ['nullable', 'boolean']] : []),
         ]);
-        $ticket = $this->withAttachment($request, function (array $attachment) use ($request, $case, $staff, $data): PortalCase {
+        $ticket = $this->withAttachment($request, function (array $attachment) use ($request, $case, $staff, $data, $replies): PortalCase {
             $actor = $request->user();
             $ticket = $this->scope($request)->where('public_id', $case)->lockForUpdate()->firstOrFail();
-            abort_if(! $staff && $ticket->status === 'resolved', 409, 'El caso ya está resuelto.');
-            $ticket->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => $staff, 'body' => $data['body']]);
-            if ($staff) {
-                $ticket->update([
-                    'status' => $data['status'] ?? $ticket->status,
-                    'assigned_to' => ! empty($data['assign']) ? $actor->id : $ticket->assigned_to,
-                ]);
-                $recipient = $ticket->client->users()->whereKey($ticket->opened_by)->where('active', true)
-                    ->where('portal_notices_enabled', true)->first();
-                if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null
-                    || ($ticket->return_public_id === null && in_array('cases', $recipient->portal_permissions, true)))) {
-                    $recipient->notify(new PortalUpdate('Respuesta de Administración', $ticket->subject,
-                        route('client-portal.cases.show', $ticket->public_id, false)));
-                }
+            if (! $staff) {
+                $replies->fromClient($ticket, $actor, $data['body'], $attachment);
+
+                return $ticket;
+            }
+
+            $ticket->messages()->create($attachment + ['author_id' => $actor->id, 'from_staff' => true, 'body' => $data['body']]);
+            $ticket->update([
+                'status' => $data['status'] ?? $ticket->status,
+                'assigned_to' => ! empty($data['assign']) ? $actor->id : $ticket->assigned_to,
+            ]);
+            $recipient = $ticket->client->users()->whereKey($ticket->opened_by)->where('active', true)
+                ->where('portal_notices_enabled', true)->first();
+            if ($recipient?->hasRole(Role::CLIENTE) && ($recipient->portal_permissions === null
+                || ($ticket->return_public_id === null && in_array('cases', $recipient->portal_permissions, true)))) {
+                $recipient->notify(new PortalUpdate('Respuesta de Administración', $ticket->subject,
+                    route('client-portal.cases.show', $ticket->public_id, false)));
             }
             $ticket->touch();
 

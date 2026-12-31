@@ -368,6 +368,14 @@ final class MobileAccess
             && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.show');
     }
 
+    public function canReplyToPortalCases(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_case_reply') === true
+            && EnsureClientPortalAccess::allows($user)
+            && EnsureClientPortalSelfService::allowsClient($user->client)
+            && RestrictPortalDelegates::allowsRoute($user, 'client-portal.cases.reply');
+    }
+
     public function canOpenPortalIncidentCase(User $user): bool
     {
         return config('mobile.portal_incident_cases') === true
