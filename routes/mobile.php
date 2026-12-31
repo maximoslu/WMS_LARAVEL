@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Mobile\AdminPortalCaseReadingController;
+use App\Http\Controllers\Mobile\AdminPortalCaseReplyController;
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\BookingApprovalController;
@@ -125,6 +126,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
             ->where('mobileSession', '[1-9][0-9]{0,18}')->name('session.destroy-other');
 
         Route::get('/me', [ReadController::class, 'me'])->name('me');
+        Route::get('/administration/incident-cases/{case}/reply-operations/{key}', [AdminPortalCaseReplyController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->name('administration.incident-cases.reply.operation');
         Route::get('/administration/incident-cases', [AdminPortalCaseReadingController::class, 'index'])
             ->name('administration.incident-cases.index');
         Route::get('/administration/incident-cases/{case}', [AdminPortalCaseReadingController::class, 'show'])
@@ -253,6 +256,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/portal/incident-cases/{case}/reply', [PortalCaseReplyController::class, 'store'])
         ->whereUuid('case')->middleware(['throttle:20,1,mobile-portal-case-reply', MobileBearer::class])
         ->name('portal.incident-cases.reply.store');
+    Route::post('/administration/incident-cases/{case}/reply', [AdminPortalCaseReplyController::class, 'store'])
+        ->whereUuid('case')->middleware(['throttle:20,1,mobile-admin-portal-case-reply', MobileBearer::class])
+        ->name('administration.incident-cases.reply.store');
     Route::post('/portal/order-drafts/{draftId}/edits', [PortalDraftController::class, 'edit'])
         ->whereNumber('draftId')->middleware(['throttle:30,1,mobile-portal-draft-edits', MobileBearer::class])
         ->name('portal.order-drafts.edit');

@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.66
+  version: 1.8.0-lab.67
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -229,6 +229,49 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileAdminCaseThread' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /administration/incident-cases/{case}/reply:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileAdminCaseClient' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalCaseId' } }
+    post:
+      operationId: replyMobileAdminPortalCase
+      x-mobile-capability: administration.incident-cases.reply
+      description: Añade una respuesta de Administración en un caso general en ámbito. Puede cambiar su estado o asignarlo a la persona que responde con las reglas de WMS Web. La misma clave y datos recuperan el comprobante original. El cuerpo JSON admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileAdminCaseReplyInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobileAdminCaseReplyReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /administration/incident-cases/{case}/reply-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileAdminCaseClient' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalCaseId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileAdminPortalCaseReplyReceipt
+      x-mobile-capability: administration.incident-cases.reply
+      description: Recupera el comprobante original de respuesta solo para su autor, con rol y ámbito del cliente vigentes. Conserva el estado y la asignación acreditados al registrar la respuesta.
+      responses:
+        '200': { $ref: '#/components/responses/MobileAdminCaseReplyReceipt' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -4576,6 +4619,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalDraftSubmitReceipt' }
+    MobileAdminCaseReplyReceipt:
+      description: Comprobante de que la respuesta de Administración se incorporó al caso.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileAdminCaseReplyReceipt' }
     MobilePortalCaseReplyReceipt:
       description: Comprobante de que la respuesta del titular o delegado se incorporó al caso.
       headers:
@@ -7199,6 +7250,32 @@ components:
           items: { $ref: '#/components/schemas/MobilePortalCaseAttachment' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileAdminCaseReplyInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 6000 }
+        status:
+          type: string
+          enum: [open, in_progress, resolved]
+          description: Estado de WMS que quedará registrado. Al omitirlo se conserva el estado actual.
+        assignToMe:
+          type: boolean
+          description: Asigna el caso a la persona que responde cuando es true. false u omitirlo conservan la asignación.
+    MobileAdminCaseReplyReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, clientId, caseId, state, caseState, assignedToMe, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        caseId: { $ref: '#/components/schemas/MobilePortalCaseId' }
+        state: { type: string, const: completed }
+        caseState: { type: string, enum: [open, in_progress, resolved] }
+        assignedToMe: { type: boolean }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobilePortalCaseReplyInput:
       type: object
       additionalProperties: false

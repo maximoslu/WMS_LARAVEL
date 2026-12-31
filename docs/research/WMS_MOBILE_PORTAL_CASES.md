@@ -47,3 +47,11 @@ El opt-in autónomo `-AdminCaseRead` acredita a Administración para un solo cli
 El hilo paginado devuelve texto, momento y origen de cada aporte. El PDF previo se conserva en disco privado y el contrato omite todos sus metadatos. `test-admin-case-read-consumer.ps1` recibe los datos de casos y los cuatro actores con prefijo `MAXIMO_LAB_ADMIN_CASE_READ_`. El auditor coteja el PDF, casos, devoluciones, permisos, avisos e inventario, y retira dos clientes, seis cuentas y el único ámbito sintético. Se conserva la cuenta operativa de Almacén usada para el control de rol.
 
 SQLite aprobó 15 pruebas y 576 aserciones al reunir la cohorte, el lector de Administración y las regresiones de lectura, adjuntos y respuesta. `-Mode Plan` verificó el callback y la selección sin migraciones nuevas. La ventana HTTPS/MySQL queda pendiente de coordinación.
+
+## Respuesta de Administración .56
+
+Servidor_MONGE · Administración · Rama `codex/mobile-fase3/admin-case-staff-reply`, base .55 `e2b558f1`. DEC-001 y DEC-002. Contrato .67 de 207 operaciones, pin `d086c20c`.
+
+El opt-in `WMS_MOBILE_LAB_ADMIN_PORTAL_CASE_REPLY` anuncia `administration.incident-cases.reply` para los clientes acreditados en la lectura de Administración. Responder admite cambiar el estado o asignar el caso a la persona que escribe. Web y Mobile comparten la escritura, el cambio de estado y el aviso interno `PortalUpdate` a la cuenta que abrió el caso cuando cumple las reglas de WMS. El aviso usa el canal database y contiene el asunto ya existente y el enlace, sin copiar el texto de la respuesta.
+
+La respuesta, los cambios del caso, el aviso interno y el acuse se guardan en la misma transacción. El acuse conserva el resultado original y exige la misma persona con acceso vigente. Su tabla aditiva de LAB distingue esta operación de la respuesta del titular y no guarda el texto privado.
