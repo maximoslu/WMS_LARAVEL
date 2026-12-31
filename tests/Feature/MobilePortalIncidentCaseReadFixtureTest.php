@@ -31,30 +31,7 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
 
     public function test_reads_only_general_cases_for_the_current_client_and_preserves_every_record(): void
     {
-        if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
-            || config('database.connections.sqlite.database') !== ':memory:' || filled(config('database.connections.sqlite.url'))
-            || DB::connection()->getDriverName() !== 'sqlite' || DB::connection()->getDatabaseName() !== ':memory:') {
-            throw new RuntimeException('Este ensayo exige SQLite en memoria con APP_ENV=testing.');
-        }
-        $this->artisan('migrate', ['--database' => 'sqlite', '--force' => true])->assertSuccessful();
-        $this->seed(RoleSeeder::class);
-        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
-        Storage::fake('local');
-        Mail::fake();
-        Http::preventStrayRequests();
-        $fixture = new MobilePortalIncidentCaseReadFixture('RL31DEC63A001');
-        config([
-            'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => true, 'mobile.portal_incident_cases' => false,
-            'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => true,
-            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
-            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
-        ]);
-        $template = Client::factory()->create(['active' => true, 'code' => 'MOB-AURORA']);
-        User::factory()->withRole(Role::query()->where('slug', Role::CLIENTE)->sole())
-            ->create(['email' => 'aurora@mobile-lab.test', 'client_id' => $template->id]);
-        User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())
-            ->create(['email' => 'administracion@mobile-lab.test']);
-
+        $fixture = $this->fixture();
         $manifest = $fixture->seed();
         $before = $manifest['baseline'];
         $thread = self::CASES.'/'.$manifest['caseId'];
@@ -108,6 +85,97 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         $this->getJson($thread, $owner)->assertUnauthorized();
         Mail::assertNothingOutgoing();
         Http::assertNothingSent();
+    }
+
+    public function test_replies_once_as_a_delegate_and_recovers_only_the_actors_original_receipt(): void
+    {
+        $fixture = $this->fixture(reply: true);
+        $manifest = $fixture->seed();
+        $before = $manifest['baseline'];
+        $owner = $this->headers($manifest['ownerLogin']);
+        $delegate = $this->headers($manifest['delegateLogin']);
+        $control = $this->headers($manifest['unscopedDelegateLogin']);
+        $other = $this->headers($manifest['otherOwnerLogin']);
+        $thread = self::CASES.'/'.$manifest['caseId'];
+        $resolved = self::CASES.'/'.$manifest['resolvedCaseId'];
+        $foreign = self::CASES.'/'.$manifest['otherCaseId'];
+        $key = (string) Str::uuid();
+        $body = ['body' => $manifest['replyBody']];
+
+        $this->getJson(self::API.'/me', $delegate)->assertOk()->assertJsonFragment([
+            'key' => 'portal.incident-cases.reply', 'clientIds' => [$manifest['clientId']],
+        ]);
+        $this->getJson($thread, $delegate)->assertOk()->assertJsonCount(2, 'items')
+            ->assertJsonPath('case.updatedAt', $manifest['updatedAt'])->assertJsonPath('items.1.hasAttachment', true);
+        $this->getJson($resolved, $delegate)->assertOk()->assertJsonPath('case.state', 'resolved');
+        foreach ([$resolved => 409, $foreign => 404, self::CASES.'/'.$manifest['returnCaseId'] => 404] as $path => $status) {
+            $this->postJson($path.'/reply', $body, $delegate + ['Idempotency-Key' => (string) Str::uuid()])->assertStatus($status);
+        }
+        $this->postJson($thread.'/reply', $body, $control + ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        $this->assertSame(0, $fixture->audit($before)['replyReceipts']);
+
+        $receipt = $this->postJson($thread.'/reply', $body, $delegate + ['Idempotency-Key' => $key])->assertCreated()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('caseId', $manifest['caseId'])->assertJsonPath('state', 'completed')->assertJsonMissingPath('body')->json();
+        $operation = $thread.'/reply-operations/'.$key;
+        $this->getJson($operation, $this->headers($manifest['delegateLogin']))->assertOk()->assertExactJson($receipt);
+        $this->getJson($operation, $owner)->assertNotFound();
+        $this->getJson($operation, $control)->assertForbidden();
+        $this->getJson($operation, $other)->assertNotFound();
+        $visible = $this->getJson($thread, $owner)->assertOk()->assertJsonPath('case.state', 'in_progress')->assertJsonCount(3, 'items')
+            ->assertJsonPath('items.1.body', $manifest['supervisorMessage'])->assertJsonPath('items.1.hasAttachment', true)
+            ->assertJsonPath('items.2.body', $manifest['replyBody'])->assertJsonPath('items.2.origin', 'client')->assertJsonPath('items.2.hasAttachment', false)
+            ->assertJsonPath('items.2.createdAt', $receipt['recordedAt'])->assertDontSee($manifest['attachmentName'], false)->json();
+        $this->assertGreaterThan($manifest['updatedAt'], $visible['case']['updatedAt']);
+        $this->assertSame([
+            'cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => 1, 'notices' => 0, 'stockEffects' => 0,
+            'replies' => 1, 'replyReceipts' => 1,
+        ], $fixture->audit($before, $manifest['updatedAtSql']));
+
+        $primary = PortalCase::query()->where('public_id', $manifest['caseId'])->sole();
+        $updatedAt = $primary->getRawOriginal('updated_at');
+        $primary->update(['status' => 'resolved']);
+        try {
+            $fixture->audit($before, $manifest['updatedAtSql']);
+            $this->fail('El auditor debe rechazar un cierre ajeno a la respuesta.');
+        } catch (MobilePortalIncidentCaseReadAuditException $exception) {
+            $this->assertStringContainsString('cases', $exception->getMessage());
+        } finally {
+            DB::table('portal_cases')->where('id', $primary->id)->update(['status' => 'in_progress', 'updated_at' => $updatedAt]);
+        }
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'retiredScopes' => 1, 'revokedSessions' => 5], $fixture->close());
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
+    private function fixture(bool $reply = false): MobilePortalIncidentCaseReadFixture
+    {
+        if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
+            || config('database.connections.sqlite.database') !== ':memory:' || filled(config('database.connections.sqlite.url'))
+            || DB::connection()->getDriverName() !== 'sqlite' || DB::connection()->getDatabaseName() !== ':memory:') {
+            throw new RuntimeException('Este ensayo exige SQLite en memoria con APP_ENV=testing.');
+        }
+        $this->artisan('migrate', ['--database' => 'sqlite', '--force' => true])->assertSuccessful();
+        $this->seed(RoleSeeder::class);
+        $this->withoutMiddleware([MobileAwareCors::class, MobileLabRequest::class]);
+        Storage::fake('local');
+        Mail::fake();
+        Http::preventStrayRequests();
+        $fixture = new MobilePortalIncidentCaseReadFixture($reply ? 'RL31DEC64A001' : 'RL31DEC63A001', reply: $reply);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => true,
+            'mobile.portal_incident_cases' => false, 'mobile.portal_case_reply' => $reply,
+            'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => true,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        $template = Client::factory()->create(['active' => true, 'code' => 'MOB-AURORA']);
+        User::factory()->withRole(Role::query()->where('slug', Role::CLIENTE)->sole())
+            ->create(['email' => 'aurora@mobile-lab.test', 'client_id' => $template->id]);
+        User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())
+            ->create(['email' => 'administracion@mobile-lab.test']);
+
+        return $fixture;
     }
 
     private function headers(string $login): array

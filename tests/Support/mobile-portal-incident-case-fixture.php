@@ -16,11 +16,12 @@ $server = getenv('WMS_MOBILE_GROUP_ISOLATED_UUID');
 $action = $argv[1] ?? '';
 $reading = getenv('WMS_MOBILE_LAB_PORTAL_CASES_READ') === 'true';
 $creating = getenv('WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES') === 'true';
+$replying = getenv('WMS_MOBILE_LAB_PORTAL_CASE_REPLY') === 'true';
 if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../..')
     || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
     || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
     || ! in_array($action, ['seed', 'audit', 'close'], true)
-    || $reading === $creating
+    || $reading === $creating || ($replying && ! $reading)
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED') !== 'true'
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY') !== 'true'
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
@@ -33,13 +34,14 @@ try {
     $app = require $repository.'/bootstrap/app.php';
     $app->make(Kernel::class)->bootstrap();
     if (config('mobile.variant') !== 'grouped' || config('mobile.portal_incident_cases') !== $creating || config('mobile.portal_cases_read') !== $reading
+        || config('mobile.portal_case_reply') !== $replying
         || ! EnsureClientPortalSelfService::enabled() || ! EnsureClientPortalSelfService::pilotMode()
         || config('google-calendar.enabled') !== false || ! MobileLabBoundary::hasMarkedSchema()
         || ! hash_equals(strtolower($server), strtolower((string) DB::scalar('SELECT @@server_uuid')))) {
         exit(65);
     }
 
-    $fixture = $reading ? new MobilePortalIncidentCaseReadFixture($cohort) : new MobilePortalIncidentCaseLabFixture($cohort);
+    $fixture = $reading ? new MobilePortalIncidentCaseReadFixture($cohort, reply: $replying) : new MobilePortalIncidentCaseLabFixture($cohort);
     if ($reading && (config('queue.default') !== 'database' || config('queue.connections.database.connection') !== config('database.default')
         || config('queue.connections.database.table') !== 'jobs' || config('queue.connections.database.queue') !== $fixture->queueName())) {
         exit(65);
@@ -47,10 +49,17 @@ try {
     if ($action === 'audit') {
         DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     }
+    $previousUpdatedAt = null;
+    if ($replying && getenv('WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER') === 'true') {
+        $previousUpdatedAt = getenv('WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_UPDATED_AT');
+        if (! is_string($previousUpdatedAt) || preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $previousUpdatedAt) !== 1) {
+            exit(65);
+        }
+    }
     $result = match ($action) {
         'seed' => $fixture->seed(),
         'audit' => DB::transaction(fn (): array => $reading
-            ? $fixture->audit(json_decode((string) getenv('WMS_MOBILE_GROUP_PORTAL_INCIDENT_CASE_READ_BASELINE'), true, flags: JSON_THROW_ON_ERROR))
+            ? $fixture->audit(json_decode((string) getenv('WMS_MOBILE_GROUP_PORTAL_INCIDENT_CASE_READ_BASELINE'), true, flags: JSON_THROW_ON_ERROR), $previousUpdatedAt)
             : $fixture->audit()),
         'close' => $fixture->close(),
     };

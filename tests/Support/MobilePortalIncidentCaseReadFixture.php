@@ -22,9 +22,11 @@ use Throwable;
 
 final class MobilePortalIncidentCaseReadFixture
 {
+    private const REPLY_RECEIPTS = 'mobile_portal_case_reply_receipts';
+
     private readonly string $prefix;
 
-    public function __construct(private readonly string $cohort)
+    public function __construct(private readonly string $cohort, private readonly bool $reply = false)
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
             throw new RuntimeException('Cohorte sintética de lectura de Atención inválida.');
@@ -34,7 +36,7 @@ final class MobilePortalIncidentCaseReadFixture
 
     public function queueName(): string
     {
-        return 'mobile-portal-cases-read-'.strtolower($this->cohort);
+        return 'mobile-portal-cases-'.($this->reply ? 'reply-' : 'read-').strtolower($this->cohort);
     }
 
     public function seed(): array
@@ -75,7 +77,7 @@ final class MobilePortalIncidentCaseReadFixture
                 $hidden = $opening->open($owner, 'Devolución vinculada '.$this->prefix, 'question', 'Consulta sobre la devolución.', $return->public_id);
                 $outside = $opening->open($other, 'Atención de otra empresa '.$this->prefix, 'incident', 'Caso sintético de otra empresa.');
                 $secondary = $opening->open($delegate, 'Consulta secundaria '.$this->prefix, 'question', 'Consulta sintética de seguimiento.');
-                $primary = $opening->open($owner, 'Atención de servicio '.$this->prefix, 'service', $body);
+                $primary = $opening->open($owner, $this->subject(), 'service', $body);
 
                 $filename = 'adjunto-privado-'.$this->cohort.'.pdf';
                 $savedFile = Storage::disk('local')->put($path, MobileReturnEvidenceFixture::bytes());
@@ -90,6 +92,15 @@ final class MobilePortalIncidentCaseReadFixture
                     'attachment_path' => $path, 'attachment_name' => $filename,
                 ]);
                 $primary->update(['status' => 'in_progress', 'assigned_to' => $staff->id]);
+                if ($this->reply) {
+                    // Distingue la fecha del último aporte preparado del futuro touch de la respuesta Mobile.
+                    $staffMessageAt = now()->subMinute();
+                    $older = now()->subMinutes(3);
+                    $secondary->forceFill(['status' => 'resolved', 'created_at' => $older, 'updated_at' => $older])->save();
+                    $secondary->messages()->sole()->forceFill(['created_at' => $older, 'updated_at' => $older])->save();
+                    $primary->messages()->where('from_staff', true)->sole()->forceFill(['created_at' => $staffMessageAt, 'updated_at' => $staffMessageAt])->save();
+                    $primary->forceFill(['updated_at' => $staffMessageAt])->save();
+                }
 
                 $baseline = $this->snapshot($this->clients());
                 $this->audit($baseline);
@@ -102,7 +113,10 @@ final class MobilePortalIncidentCaseReadFixture
                     'ownerLogin' => $owner->email, 'delegateLogin' => $delegate->email, 'unscopedDelegateLogin' => $control->email, 'otherOwnerLogin' => $other->email,
                     'clientMessage' => $body, 'supervisorMessage' => $reply, 'attachmentName' => $filename,
                     'queue' => $this->queueName(), 'baseline' => $baseline,
-                ];
+                ] + ($this->reply ? [
+                    'resolvedCaseId' => $secondary->public_id, 'resolvedReference' => $secondary->subject, 'replyBody' => $this->replyBody(),
+                    'updatedAt' => $primary->updated_at->utc()->toIso8601ZuluString(), 'updatedAtSql' => $primary->getRawOriginal('updated_at'),
+                ] : []);
             });
         } catch (Throwable $exception) {
             if ($savedFile) {
@@ -127,7 +141,7 @@ final class MobilePortalIncidentCaseReadFixture
     {
         $actor = new User;
         $actor->forceFill([
-            'name' => 'Cuenta sintética Atención '.$account, 'email' => 'read-'.strtolower($this->cohort).'-'.$account.'@mobile-lab.test',
+            'name' => 'Cuenta sintética Atención '.$account, 'email' => $this->email($account),
             'client_id' => $client->id, 'role_id' => $template->role_id, 'active' => true, 'portal_notices_enabled' => false,
             'portal_permissions' => $grants, 'password' => $template->getAuthPassword(),
         ])->save();
@@ -135,10 +149,11 @@ final class MobilePortalIncidentCaseReadFixture
         return $actor;
     }
 
-    public function audit(array $expected): array
+    public function audit(array $expected, ?string $previousUpdatedAt = null): array
     {
         $clients = $this->clients();
-        $actual = $this->snapshot($clients);
+        $change = $this->reply && $previousUpdatedAt !== null ? $this->replyChange($clients, $previousUpdatedAt) : null;
+        $actual = $this->snapshot($clients, $change);
         $checks = [
             'base.campos' => count($expected) === count($actual),
             'alcance.pilotos' => count($clients) === 2
@@ -153,6 +168,9 @@ final class MobilePortalIncidentCaseReadFixture
             'notices', 'deliveries', 'jobs', 'case_receipts'] as $key) {
             $checks[$key.'.vacio'] = $actual[$key] === $empty;
         }
+        if ($this->reply) {
+            $checks['respuesta.sin_acuses_adicionales'] = $actual['reply_receipts'] === $empty;
+        }
         foreach ($actual as $key => $hash) {
             $checks[$key] = is_string($expected[$key] ?? null) && hash_equals($expected[$key], $hash);
         }
@@ -161,10 +179,36 @@ final class MobilePortalIncidentCaseReadFixture
             throw new MobilePortalIncidentCaseReadAuditException($failed);
         }
 
-        return ['cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => 0, 'notices' => 0, 'stockEffects' => 0];
+        return ['cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => $change === null ? 0 : 1, 'notices' => 0, 'stockEffects' => 0]
+            + ($this->reply ? ['replies' => $change === null ? 0 : 1, 'replyReceipts' => $change === null ? 0 : 1] : []);
     }
 
-    private function snapshot(array $clients): array
+    private function replyChange(array $clients, string $previousUpdatedAt): array
+    {
+        $case = PortalCase::query()->whereIn('client_id', $clients)->where('subject', $this->subject())->sole();
+        $writer = User::query()->where('email', $this->email('delegate'))->where('client_id', $case->client_id)->sole();
+        $receipts = DB::table(self::REPLY_RECEIPTS)->whereIn('client_id', $clients)->get();
+        $receipt = $receipts->first();
+        $message = $case->messages()->find($receipt?->portal_case_message_id);
+        $checks = [
+            'respuesta.acuse_unico' => $receipts->count() === 1,
+            'respuesta.caso_y_actor' => $receipt !== null && (int) $receipt->actor_id === $writer->id
+                && (int) $receipt->client_id === $case->client_id && (int) $receipt->portal_case_id === $case->id
+                && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $receipt->operation_key) === 1,
+            'respuesta.texto_del_cliente' => $message !== null && (int) $message->author_id === $writer->id && ! $message->from_staff
+                && $message->body === $this->replyBody() && $message->attachment_path === null && $message->attachment_name === null,
+            'respuesta.actualizacion' => $message !== null && $case->getRawOriginal('updated_at') > $previousUpdatedAt
+                && $case->getRawOriginal('updated_at') >= $message->getRawOriginal('created_at'),
+        ];
+        $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
+        if ($failed !== []) {
+            throw new MobilePortalIncidentCaseReadAuditException($failed);
+        }
+
+        return ['caseId' => $case->id, 'previousUpdatedAt' => $previousUpdatedAt, 'messageId' => $message->id, 'operationKey' => $receipt->operation_key];
+    }
+
+    private function snapshot(array $clients, ?array $change = null): array
     {
         $cases = DB::table('portal_cases')->whereIn('client_id', $clients)->orderBy('id')->get();
         $messages = DB::table('portal_case_messages')->whereIn('portal_case_id', $cases->pluck('id'))->orderBy('id')->get();
@@ -191,6 +235,14 @@ final class MobilePortalIncidentCaseReadFixture
             'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches'] as $table) {
             $state[$table] = DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
         }
+        if ($this->reply) {
+            $state['reply_receipts'] = DB::table(self::REPLY_RECEIPTS)->whereIn('client_id', $clients)
+                ->when($change !== null, fn ($query) => $query->where('operation_key', '<>', $change['operationKey']))->orderBy('operation_key')->get();
+        }
+        if ($change !== null) {
+            $cases->firstWhere('id', $change['caseId'])->updated_at = $change['previousUpdatedAt'];
+            $state['messages'] = $messages->where('id', '<>', $change['messageId'])->values();
+        }
         $attachments = $messages->whereNotNull('attachment_path');
         $path = $attachments->count() === 1 ? $attachments->first()->attachment_path : '';
         $bytes = preg_match('/\Aportal-private\/attachments\/[A-Za-z0-9]{40}\.pdf\z/', $path) === 1
@@ -205,11 +257,26 @@ final class MobilePortalIncidentCaseReadFixture
         return Client::query()->whereIn('code', [$this->prefix.'-A', $this->prefix.'-B'])->orderBy('id')->pluck('id')->all();
     }
 
+    private function subject(): string
+    {
+        return 'Atención de servicio '.$this->prefix;
+    }
+
+    private function replyBody(): string
+    {
+        return 'Aportación adicional del cliente. '.$this->prefix;
+    }
+
+    private function email(string $account): string
+    {
+        return 'read-'.strtolower($this->cohort).'-'.$account.'@mobile-lab.test';
+    }
+
     public function close(): array
     {
         return DB::transaction(function (): array {
             $clients = $this->clients();
-            $accounts = User::query()->whereIn('client_id', $clients)->where('email', 'like', 'read-'.strtolower($this->cohort).'-%@mobile-lab.test');
+            $accounts = User::query()->whereIn('client_id', $clients)->whereIn('email', array_map($this->email(...), ['owner', 'delegate', 'control', 'other']));
             $sessions = MobileSession::query()->whereIn('user_id', (clone $accounts)->select('id'))->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $scopes = OperationalTaskScope::query()->whereIn('client_id', $clients)->where('enabled', true)->update(['enabled' => false]);
             $retired = $accounts->where('active', true)->update(['active' => false]);
