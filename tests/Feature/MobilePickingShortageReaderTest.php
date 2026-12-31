@@ -396,6 +396,45 @@ final class MobilePickingShortageReaderTest extends TestCase
         $this->assertDatabaseCount('stock_inventory_sessions', 2);
     }
 
+    public function test_repeat_cohort_audits_the_replacement_and_retires_access_to_both_pairs(): void
+    {
+        $fixture = new MobilePickingShortageReconciliationFixture('RL31DEC87C01', repeat: true);
+        config([
+            'mobile.variant' => 'grouped', 'mobile.picking_shortage_repeat' => true,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        $manifest = $fixture->seed();
+        $pair = ['pickingClientId' => $manifest['clientId'], 'pickingWarehouseId' => $manifest['warehouseId']];
+        $outside = ['pickingClientId' => $manifest['otherClientId'], 'pickingWarehouseId' => $manifest['otherWarehouseId']];
+        $writer = $this->headers($this->actor('administracion'));
+        $peer = $this->headers(User::query()->where('email', $manifest['otherAdminLogin'])->sole());
+        $this->getJson($this->reconciliationUrl($outside, $manifest['otherReference'], 'repeat-context'), $writer)->assertNotFound();
+        $contextPath = $this->reconciliationUrl($pair, $manifest['reference'], 'repeat-context');
+        $context = $this->getJson($contextPath, $writer)->assertOk()->assertJsonPath('countId', $manifest['countId'])
+            ->assertJsonPath('countClosedAt', $manifest['countClosedAt'])->json();
+        $key = (string) Str::uuid();
+        $writePath = $this->reconciliationUrl($pair, $manifest['reference'], 'repeat');
+        $receiptPath = $this->reconciliationUrl($pair, $manifest['reference'], 'repeat-operations/'.$key);
+        $receipt = $this->postJson($writePath, ['countId' => $manifest['countId'], 'precondition' => $context['precondition'], 'reason' => $manifest['reason']],
+            $writer + ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('state', 'counting')->json();
+        $this->getJson($contextPath, $peer)->assertOk()->assertJsonPath('state', 'counting')->assertJsonPath('precondition', null);
+        $this->getJson($receiptPath, $peer)->assertNotFound();
+        $this->assertSame([
+            'pickingShortageRepetitions' => 1, 'pickingShortageRepetitionReceipts' => 1,
+            'pickingShortageRepetitionPreviousCount' => $manifest['countId'], 'pickingShortageRepetitionCurrentCount' => $receipt['countId'],
+            'pickingShortageRepetitionState' => StockInventorySession::STATUS_IN_PROGRESS, 'pickingShortageRepetitionReservedUnits' => 9,
+            'pickingShortageRepetitionNewMovements' => 0, 'pickingShortageRepetitionAvailabilityDelta' => 0,
+        ], $fixture->auditRepeat($manifest['baseline'], $manifest['countId'], true));
+        $this->assertSame([
+            'pickingShortageReconciliationScopesRetired' => 6, 'pickingShortageReconciliationClientsArchived' => 2,
+            'pickingShortageReconciliationWarehousesRetired' => 2, 'pickingShortageReconciliationSchedulesRetired' => 1,
+            'pickingShortageReconciliationPeerRetired' => true,
+        ], $fixture->close());
+        $this->getJson($contextPath, $peer)->assertUnauthorized();
+        $this->getJson($receiptPath, $writer)->assertNotFound();
+    }
+
     private function reconciliationUrl(array $fixture, string $reference, string $action): string
     {
         return self::API.$reference.'/'.$action.'?'.http_build_query([
