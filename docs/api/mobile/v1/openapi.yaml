@@ -5023,7 +5023,7 @@ components:
       required: [caseId, lineId, reference, dispatchReference, description, sku, lot, expectedUnits, precondition]
       additionalProperties: false
       properties:
-        caseId: { type: string, format: uuid }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
         lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         reference: { type: [string, 'null'] }
         dispatchReference: { type: string }
@@ -5046,7 +5046,7 @@ components:
       additionalProperties: false
       properties:
         operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
-        caseId: { type: string, format: uuid }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
         lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
