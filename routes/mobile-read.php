@@ -16,6 +16,7 @@ use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingParcelVoidController;
 use App\Http\Controllers\Mobile\PackingReaderController;
+use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PickingPlanningController;
 use App\Http\Controllers\Mobile\PickingShortageReaderController;
 use App\Http\Controllers\Mobile\PortalExperienceRecognitionController;
@@ -91,6 +92,10 @@ Route::get('/tasks/dispatch-loading', [DispatchLoadingController::class, 'index'
 Route::get('/tasks/dispatch-loading/{manifest}', [DispatchLoadingController::class, 'detail'])
     ->where('manifest', '[1-9][0-9]{0,17}')->name('dispatch-loading.detail');
 Route::get('/tasks/packing', [PackingReaderController::class, 'index'])->name('packing.index');
+Route::get('/tasks/packing/{job}/reopen-context', [PackingReopenController::class, 'context'])
+    ->where('job', '[1-9][0-9]{0,17}')->name('packing.reopen.context');
+Route::get('/tasks/packing/{job}/reopen-operations/{key}', [PackingReopenController::class, 'operation'])
+    ->where('job', '[1-9][0-9]{0,17}')->whereUuid('key')->name('packing.reopen.operation');
 Route::get('/tasks/packing/{job}/handoff-context', [PackingConfirmationController::class, 'handoffContext'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.handoff.context');
 Route::get('/tasks/packing/{job}/handoff-operations/{key}', [PackingConfirmationController::class, 'handoffOperation'])

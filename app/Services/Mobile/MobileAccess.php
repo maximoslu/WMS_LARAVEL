@@ -78,8 +78,13 @@ final class MobileAccess
             if (config('mobile.packing_labels_read') === true) {
                 $keys[] = 'packing.labels.read';
             }
-            if (config('mobile.packing_audit_read') === true && $user->canAccessRole(Role::ADMINISTRACION)) {
-                $keys[] = 'packing.audit.read';
+            if ($user->canAccessRole(Role::ADMINISTRACION)) {
+                if (config('mobile.packing_audit_read') === true) {
+                    $keys[] = 'packing.audit.read';
+                }
+                if (config('mobile.packing_reopen') === true) {
+                    $keys[] = 'packing.reopen';
+                }
             }
         }
         if ($user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)) {

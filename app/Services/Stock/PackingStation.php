@@ -214,10 +214,10 @@ final class PackingStation
         }, 3);
     }
 
-    public function reopen(User $actor, int $id, string $reason, string $key): void
+    public function reopen(User $actor, int $id, string $reason, string $key, string $source = 'web'): void
     {
         abort_unless($this->access->actor($actor)->canAccessRole(Role::ADMINISTRACION), 403);
-        DB::transaction(function () use ($actor, $id, $reason, $key): void {
+        DB::transaction(function () use ($actor, $id, $reason, $key, $source): void {
             $job = $this->job($actor, $id, true);
             $order = MerchandiseRequest::query()->findOrFail($job->merchandise_request_id);
             $record = AuditLog::query()->where('event', 'packing.reopened')->where('auditable_type', $order->getMorphClass())
@@ -239,7 +239,7 @@ final class PackingStation
                 auditable: $order, user: $actor,
                 oldValues: ['state' => 'packed', 'packed_by' => $job->packed_by, 'packed_at' => $job->packed_at],
                 newValues: ['state' => 'pending'], metadata: ['packing_job_id' => $id, 'reason' => $reason],
-                correlationId: $key,
+                correlationId: $key, source: $source,
             );
         }, 3);
     }

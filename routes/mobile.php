@@ -7,6 +7,7 @@ use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
 use App\Http\Controllers\Mobile\PackingParcelController;
 use App\Http\Controllers\Mobile\PackingParcelVoidController;
+use App\Http\Controllers\Mobile\PackingReopenController;
 use App\Http\Controllers\Mobile\PortalDraftController;
 use App\Http\Controllers\Mobile\PortalIncidentCaseController;
 use App\Http\Controllers\Mobile\PortalReturnRequestController;
@@ -60,6 +61,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');
+    Route::post('/tasks/packing/{job}/reopen', [PackingReopenController::class, 'store'])
+        ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-reopen', MobileBearer::class])
+        ->name('packing.reopen.store');
     Route::post('/tasks/packing/{job}/handoff', [PackingConfirmationController::class, 'handoff'])
         ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-handoff', MobileBearer::class])
         ->name('packing.handoff.store');

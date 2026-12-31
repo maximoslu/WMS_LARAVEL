@@ -171,6 +171,56 @@ final class MobilePackingConfirmationTest extends TestCase
         return $value;
     }
 
+    public function test_supervisor_reopens_a_packed_job_once_without_invalidating_its_parcels(): void
+    {
+        $job = (int) $this->fixture['packingId'];
+        $this->authenticate($this->operator);
+        $this->fillTheJob();
+        $station = app(PackingStation::class);
+        $station->advance($this->operator, $job, 'confirm');
+        $this->authenticate($this->admin);
+        $path = $this->path;
+        $this->getJson($path.'/reopen-context')->assertNotFound();
+
+        config(['mobile.packing_reopen' => true]);
+        $this->getJson('/api/mobile/v1/me')->assertOk()->assertJsonFragment(['key' => 'packing.reopen']);
+        $context = $this->getJson($path.'/reopen-context')->assertOk()->assertJsonPath('state', 'packed')->json();
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $context['precondition']);
+        $parcels = DB::table('packing_parcels')->where('packing_job_id', $job)->orderBy('id')->get()->toJson();
+        $key = (string) Str::uuid();
+        $command = ['precondition' => $context['precondition'], 'reason' => 'Revisión de la colocación del contenido'];
+        $headers = ['Idempotency-Key' => $key];
+        $this->postJson($path.'/reopen', array_replace($command, ['reason' => ' ']), $headers)->assertUnprocessable();
+        $this->authenticate($this->operator);
+        $this->postJson($path.'/reopen', $command, $headers)->assertForbidden();
+        $this->authenticate($this->admin);
+
+        $receipt = $this->postJson($path.'/reopen', $command, $headers)->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('state', 'reopened')->json();
+        $this->getJson($path.'/reopen-context')->assertOk()->assertJsonPath('state', 'pending')->assertJsonPath('precondition', null);
+        $this->authenticate($this->admin);
+        $this->getJson($path.'/reopen-operations/'.$key)->assertOk()->assertExactJson($receipt);
+        $this->postJson($path.'/reopen', $command, $headers)->assertOk()->assertExactJson($receipt);
+        $this->postJson($path.'/reopen', array_replace($command, ['reason' => 'Motivo diferente']), $headers)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->assertDatabaseHas('audit_logs', ['event' => 'packing.reopened', 'correlation_id' => $key, 'source' => 'mobile']);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'packing.reopened')->count());
+
+        $station->advance($this->operator, $job, 'confirm');
+        $newContext = $this->getJson($path.'/reopen-context')->assertOk()->assertJsonPath('state', 'packed')->json();
+        $this->assertNotSame($context['precondition'], $newContext['precondition']);
+        $this->postJson($path.'/reopen', $command, ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->getJson($path.'/reopen-operations/'.$key)->assertOk()->assertExactJson($receipt);
+        $this->assertSame($parcels, DB::table('packing_parcels')->where('packing_job_id', $job)->orderBy('id')->get()->toJson());
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('stock_reservations', 0);
+        $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+
+        OperationalTaskScope::query()->where('user_id', $this->admin->id)->update(['enabled' => false]);
+        $this->getJson($path.'/reopen-operations/'.$key)->assertForbidden();
+    }
+
     private function actor(string $name, string $role, ?Client $client = null): User
     {
         return User::factory()->withRole(Role::query()->where('slug', $role)->sole())->create([
