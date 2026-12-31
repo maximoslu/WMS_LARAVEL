@@ -61,6 +61,7 @@ param(
     [switch]$PickingMulti,
 
     [switch]$PickingShortage,
+    [switch]$PickingRelease,
 
     [switch]$PickingShortageReview,
 
@@ -195,7 +196,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations -and !$PickingRelease
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -256,12 +257,13 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations -or $PickingRelease) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
         elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
         elseif ($ExecutiveDailyOperations) { 'ExecutiveDailyOperations' }
+        elseif ($PickingRelease) { 'PickingRelease' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
@@ -425,6 +427,7 @@ if ($PickingPlanning) { Write-Output 'Opt-in adicional: planificación de pickin
 if ($PickingExecute) { Write-Output 'Opt-in adicional: ejecución de una preparación de picking.' }
 if ($PickingMulti) { Write-Output 'Opt-in adicional: picking sucesivo de dos líneas y entrega única a Packing.' }
 if ($PickingShortage) { Write-Output 'Opt-in adicional: faltante unitario de picking con escritura exclusiva del consumidor.' }
+if ($PickingRelease) { Write-Output 'Liberación de picking sencillo: toma y liberación una vez, reserva íntegra, paso pendiente y comprobante recuperable.' }
 if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un faltante conciliado y otro de control.' }
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($ReceiptQuarantineRelease) { Write-Output 'Opt-in adicional: liberación supervisora de retención ordinaria, UNBLOCK con delta cero y dos casos de control.' }
@@ -562,6 +565,7 @@ try {
     $script:mobileGroupedPickingExecute = $PickingExecute.IsPresent
     $script:mobileGroupedPickingMulti = $PickingMulti.IsPresent
     $script:mobileGroupedPickingShortage = $PickingShortage.IsPresent
+    $script:mobileGroupedPickingRelease = $PickingRelease.IsPresent
     $script:mobileGroupedPickingShortageReview = $PickingShortageReview.IsPresent
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
@@ -819,6 +823,16 @@ try {
             $environment.WMS_MOBILE_GROUP_PICKING_MULTI = if ($script:mobileGroupedPickingMulti) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PICKING_MULTI = $environment.WMS_MOBILE_GROUP_PICKING_MULTI
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE = if ($script:mobileGroupedPickingShortage) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PICKING_RELEASE = if ($script:mobileGroupedPickingRelease) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPickingRelease) {
+                $environment.WMS_PICKING_LABORATORY = 'true'
+                $environment.WMS_MOBILE_LAB_PICKING_CONFIRM = 'true'
+                $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '300'
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-picking-release-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_LAB_PICKING_SHORTAGE_READ = if ($script:mobileGroupedPickingShortageReview) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead -or $script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE = if ($script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
@@ -893,6 +907,7 @@ try {
     $dailyOperationsSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
+    $pickingReleaseSeeded = $false
     $executiveShiftBoardSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
@@ -1250,6 +1265,20 @@ try {
             }
             $bookingOperationEnvironment.WMS_MOBILE_GROUP_BOOKING_OPERATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($PickingRelease) {
+            $pickingReleaseScript = Join-Path $repo 'tests/Support/mobile-picking-release-fixture.php'
+            $pickingReleaseEnvironment = $groupFixtureEnvironment.Clone()
+            $pickingReleaseSeed = Invoke-CapturedLabProcess $php @($pickingReleaseScript, 'seed') $pickingReleaseEnvironment
+            Write-LabTestResult $pickingReleaseSeed
+            $pickingReleaseSeeded = $true
+            $releasedPicking = $pickingReleaseSeed.Stdout | ConvertFrom-Json
+            $baseline = $releasedPicking.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $releasedPicking.queue -cne $pickingReleaseEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas o la cola aislada de liberación de picking.'
+            }
+            $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($ExecutiveDailyOperations) {
             $dailyScript = Join-Path $repo 'tests/Support/mobile-executive-daily-operations-fixture.php'
             $dailyEnvironment = $groupFixtureEnvironment.Clone()
@@ -1403,6 +1432,17 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($PickingRelease) {
+            $prefix = 'MAXIMO_LAB_PICKING_RELEASE_'
+            $variables = @{
+                E2E = '1'; RUN_ID = $releasedPicking.runId; TASK_ID = $releasedPicking.taskId; STEP_ID = $releasedPicking.stepId
+                REFERENCE = $releasedPicking.reference; CLIENT_ID = $releasedPicking.clientId; WAREHOUSE_ID = $releasedPicking.warehouseId
+                INITIAL_VERSION = $releasedPicking.initialVersion; REASON = $releasedPicking.reason; ACTOR_LOGIN = $releasedPicking.actorLogin
+                CONTROL_LOGIN = $releasedPicking.controlLogin; OTHER_RUN_ID = $releasedPicking.otherRunId
+                OTHER_CLIENT_ID = $releasedPicking.otherClientId; OTHER_WAREHOUSE_ID = $releasedPicking.otherWarehouseId
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ExecutiveShiftBoard) {
             $prefix = 'MAXIMO_LAB_SHIFT_BOARD_'
             $variables = @{
@@ -2585,6 +2625,7 @@ try {
                 if ($PackingVoid) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_VOID_BROWSER = 'true' }
                 if ($PackingReopen) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_REOPEN_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
+                if ($PickingRelease) { $pickingReleaseEnvironment.WMS_MOBILE_GROUP_PICKING_RELEASE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($ReceiptTaskCreation) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_TASK_CREATION_BROWSER = 'true' }
                 if ($ReceiptCheckCompletion) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_CHECK_COMPLETION_BROWSER = 'true' }
@@ -2911,6 +2952,19 @@ try {
                         $retirement = $closedShiftBoard.Stdout | ConvertFrom-Json
                         if ($retirement.receiptTaskCreationScopesRetired -ne 3 -or $retirement.receiptTaskCreationClientsArchived -ne 2) {
                             throw 'No se acreditó la retirada de clientes y ámbitos sintéticos del Panel de turno.'
+                        }
+                    }
+                }
+                if ($pickingReleaseSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($pickingReleaseScript, 'audit') $pickingReleaseEnvironment)
+                    } finally {
+                        $closedPickingRelease = Invoke-CapturedLabProcess $php @($pickingReleaseScript, 'close') $pickingReleaseEnvironment
+                        Write-LabTestResult $closedPickingRelease
+                        $retirement = $closedPickingRelease.Stdout | ConvertFrom-Json
+                        if ($retirement.pickingReleaseScopesRetired -ne 5 -or $retirement.pickingReleaseClientsArchived -ne 2 -or
+                            $retirement.pickingReleaseWarehousesRetired -ne 2) {
+                            throw 'No se acreditó la retirada de clientes, naves y ámbitos sintéticos de liberación de picking.'
                         }
                     }
                 }

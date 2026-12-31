@@ -48,9 +48,11 @@ final class MobilePickingLabFixture
     public function __construct(
         string $cohort, private readonly bool $execute = false, private readonly bool $shortage = false,
         string $shortageSuffix = 'PICK-SHORT', private readonly bool $multi = false, string $multiSuffix = 'PICK-MULTI',
+        string $executionSuffix = 'PICK-EXEC',
     ) {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || (int) $execute + (int) $shortage + (int) $multi > 1
             || ! in_array($shortageSuffix, ['PICK-SHORT', 'PICK-REVIEW', 'PICK-REVIEW-CONTROL'], true)
+            || ! in_array($executionSuffix, ['PICK-EXEC', 'PICK-REL', 'PICK-REL-B'], true)
             || ! in_array($multiSuffix, [
                 'PICK-MULTI', 'PACK-MULTI', 'PACK-LABEL', 'PACK-LABEL-B', 'PACK-HANDOFF',
                 'PACK-AUDIT', 'PACK-AUDIT-B', 'PACK-VOID', 'PACK-VOID-B', 'PACK-REOPEN', 'PACK-REOPEN-B',
@@ -59,15 +61,19 @@ final class MobilePickingLabFixture
         }
         $this->prefix = 'MOB-'.$cohort.match (true) {
             $shortage => '-'.$shortageSuffix,
-            $execute => '-PICK-EXEC',
+            $execute => '-'.$executionSuffix,
             $multi => '-'.$multiSuffix,
             default => '-PICK',
         };
     }
 
-    public function seed(): array
+    public function seed(string $operatorName = 'almacen'): array
     {
-        return DB::transaction(function (): array {
+        if (! in_array($operatorName, ['almacen', 'almacen2'], true)) {
+            throw new RuntimeException('Operario sintético de picking inválido.');
+        }
+
+        return DB::transaction(function () use ($operatorName): array {
             if (Client::query()->where('code', $this->prefix)->exists()) {
                 throw new RuntimeException('Usa una cohorte nueva para el ensayo de picking.');
             }
@@ -84,8 +90,8 @@ final class MobilePickingLabFixture
                 'zone' => 'PICK-A', 'active' => true,
             ]);
             $admin = $this->actor('administracion');
-            $operator = $this->actor('almacen');
-            foreach ([$admin, $operator, $this->actor('almacen2')] as $actor) {
+            $operator = $this->actor($operatorName);
+            foreach ([$admin, $this->actor('almacen'), $this->actor('almacen2')] as $actor) {
                 OperationalTaskScope::query()->create([
                     'user_id' => $actor->id, 'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'enabled' => true,
                 ]);
@@ -415,6 +421,11 @@ final class MobilePickingLabFixture
         return hash('sha256', json_encode($this->inventoryFacts($run), JSON_THROW_ON_ERROR));
     }
 
+    public function cohortInventorySnapshot(): string
+    {
+        return $this->inventorySnapshot($this->run());
+    }
+
     private function inventoryFacts(GuidedPickingRun $run): array
     {
         $order = $run->order;
@@ -490,7 +501,7 @@ final class MobilePickingLabFixture
         return User::query()->where('email', $name.'@mobile-lab.test')->where('active', true)->sole();
     }
 
-    private function run(): GuidedPickingRun
+    public function run(): GuidedPickingRun
     {
         return GuidedPickingRun::query()->whereHas('order', fn ($query) => $query->where('notes', $this->prefix)
             ->whereHas('client', fn ($client) => $client->where('code', $this->prefix)))->sole();

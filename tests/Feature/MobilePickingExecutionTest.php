@@ -8,6 +8,7 @@ use App\Models\GuidedPickingRun;
 use App\Models\InventoryMovement;
 use App\Models\OperationalTask;
 use App\Models\OperationalTaskScope;
+use App\Models\PickingWave;
 use App\Models\Role;
 use App\Models\StockReservation;
 use App\Models\User;
@@ -24,6 +25,7 @@ use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\Support\GuidedPickingFixture;
 use Tests\Support\MobilePickingLabFixture;
+use Tests\Support\MobilePickingReleaseFixture;
 use Tests\TestCase;
 
 final class MobilePickingExecutionTest extends TestCase
@@ -233,6 +235,68 @@ final class MobilePickingExecutionTest extends TestCase
         $this->assertSame($assignment, $run->task()->value('assignment_id'));
         $this->assertSame(9, $run->lines()->sole()->reservation->remaining_units);
         $this->assertDatabaseCount('packing_jobs', 0);
+    }
+
+    public function test_picking_release_fixture_audits_the_same_reservation_and_retires_both_scope_pairs(): void
+    {
+        $fixture = new MobilePickingReleaseFixture('RL310C0791');
+        config([
+            'mobile.variant' => 'grouped', 'mobile.picking_release' => true,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        $manifest = $fixture->seed();
+        $baseline = $manifest['baseline'];
+        $this->assertSame(0, $fixture->audit($baseline, false)['pickingReleaseReceipts']);
+        $actor = $this->headers('almacen');
+        $control = $this->headers('almacen2');
+        $path = self::API.'/'.$manifest['runId'];
+        $assignment = (string) Str::uuid();
+        $key = (string) Str::uuid();
+        $this->getJson(self::API.'/'.$manifest['otherRunId'].'/execution', $actor)->assertNotFound();
+        $this->getJson(self::API.'/'.$manifest['otherRunId'].'/execution', $control)->assertOk()->assertJsonPath('version', 2);
+        $this->postJson($path.'/assignment', ['version' => $manifest['initialVersion']], $actor + ['Idempotency-Key' => $assignment])->assertOk();
+        $this->getJson($path.'/release-context', $actor)->assertOk()->assertJsonPath('version', 3)
+            ->assertJsonPath('stepId', $manifest['stepId']);
+        $release = $this->postJson($path.'/release', ['version' => 3, 'assignmentId' => $assignment, 'reason' => $manifest['reason']],
+            $actor + ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('version', 4)->json();
+        $this->getJson($path.'/release-operations/'.$key, $this->headers('almacen'))->assertOk()->assertExactJson($release);
+        $this->getJson($path.'/release-operations/'.$key, $control)->assertNotFound();
+        $this->assertSame(1, $fixture->audit($baseline, true)['pickingReleaseReceipts']);
+        $this->assertSame([
+            'pickingReleaseScopesRetired' => 5, 'pickingReleaseClientsArchived' => 2, 'pickingReleaseWarehousesRetired' => 2,
+        ], $fixture->close());
+    }
+
+    public function test_picking_release_excludes_wave_work_and_never_projects_a_web_release_as_a_mobile_receipt(): void
+    {
+        [, $run] = $this->fixture();
+        config(['mobile.variant' => 'grouped', 'mobile.picking_release' => true]);
+        $actor = $this->headers('almacen');
+        $path = self::API.'/'.$run->id;
+        $assignment = (string) Str::uuid();
+        $key = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 2], $actor + ['Idempotency-Key' => $assignment])->assertOk();
+        $task = $run->task()->sole();
+        $pickingWave = PickingWave::query()->create([
+            'client_id' => $task->client_id, 'warehouse_id' => $task->warehouse_id, 'created_by' => $task->created_by,
+            'consolidation_location_id' => $run->lines()->sole()->plan['location_id'], 'operation_key' => (string) Str::uuid(),
+            'fingerprint' => str_repeat('a', 64), 'cutoff_date' => today()->toDateString(),
+            'starting_zone' => 'PICK-A', 'cart' => 'CARRO SINTETICO', 'capacity' => 1,
+        ]);
+        $pickingWave->orders()->create(['guided_picking_id' => $run->id, 'tote' => 'CUB-SINTETICA-01']);
+        $this->getJson($path.'/release-context', $actor)->assertNotFound();
+        $this->postJson($path.'/release', ['version' => 3, 'assignmentId' => $assignment, 'reason' => 'Toma en oleada'],
+            $actor + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->assertSame($assignment, $task->fresh()->assignment_id);
+        $this->assertSame(0, $task->events()->where('action', 'release')->count());
+
+        app(TaskCommands::class)->execute(User::query()->findOrFail($task->assignee_id), $task->id, [
+            'action' => 'release', 'version' => 3, 'assignment_id' => $assignment, 'operation_key' => $key,
+            'reason' => 'Control sintético del comando Web',
+        ], $task->assignment_session_hash);
+        $this->assertSame(1, $task->events()->where('action', 'release')->count());
+        $this->getJson($path.'/release-operations/'.$key, $actor)->assertNotFound();
     }
 
     public function test_losing_the_receipt_write_rolls_back_confirmation_and_keeps_that_step_recoverable(): void
