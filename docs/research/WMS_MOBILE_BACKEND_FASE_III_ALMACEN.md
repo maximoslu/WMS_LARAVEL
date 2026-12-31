@@ -600,3 +600,9 @@ El callback recibe `MAXIMO_LAB_RETURN_DECLINE_*`, incluidos `UNITS` y `LINE_COUN
 MOB-07. El opt-in `-AgendaBlind -BookingSubmission` crea dos clientes sintéticos sin citas, un titular con un cotitular y una delegada del mismo cliente, y un titular de otra empresa. El único POST crea una solicitud de entrada con fecha, transportista y nota sintéticos. La Agenda la muestra Solicitada y conserva vacíos nave, franja, muelle y palés. El acuse pertenece al actor y se recupera desde una nueva sesión.
 
 La auditoría reconcilia una reserva, un acuse y su evento, y un `ProcessBookingSubmittedNotificationsJob` sin reservar con el mismo ID de reserva en la cola SQL exclusiva de la cohorte. El trabajo queda pendiente porque el ensayo no acredita el conjunto completo de destinatarios internos. La huella comprueba ausencia de emisiones, Calendar y cambios de inventario. El archivado revoca las sesiones y desactiva los clientes y cuentas de prueba.
+
+### Cohorte de lectura de evidencia privada
+
+MOB-07. El opt-in `-AgendaBlind -ReturnEvidenceRead` prepara dos expedientes de parejas distintas con una línea dañada de dos unidades recibidas sobre tres previstas. WMS registra un PDF privado sintético de 606 bytes en cada inspección. Administración y Almacén pueden recuperar los bytes de su pareja y reciben 404 en el otro ámbito. El titular conserva su consulta de devolución y recibe 403 en la descarga privada.
+
+El consumidor abre la ficha desde la cola de revisión de retenciones. Ninguna nave de la cohorte tiene un destino de cuarentena acreditado. El callback coteja los bytes y `no-store`, y el auditor compara las huellas de expedientes, líneas, eventos, archivos e inventario. No aparecen nuevas entradas, movimientos ni acuses de operación. El archivado conserva ambos PDF privados.
