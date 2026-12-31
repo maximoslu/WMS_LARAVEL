@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Jobs\EvaluateStockAlertsJob;
 use App\Jobs\ProcessBookingStatusChangedJob;
 use App\Models\AuditLog;
 use App\Models\Booking;
@@ -18,6 +19,7 @@ use App\Notifications\CustomerBookingStatusChangedNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -48,6 +50,14 @@ final class MobileBookingApprovalFixture
             && config('queue.connections.database.connection') === config('database.default')
             && config('queue.connections.database.table') === 'jobs'
             && config('queue.connections.database.queue') === $this->queueName();
+    }
+
+    public function seedWithAgenda(MobileAgendaBlindFixture $agenda): array
+    {
+        return Queue::fakeFor(
+            fn (): array => DB::transaction(fn (): array => $agenda->seed() + ['bookingApproval' => $this->seed()], 3),
+            [EvaluateStockAlertsJob::class],
+        );
     }
 
     public function seed(): array

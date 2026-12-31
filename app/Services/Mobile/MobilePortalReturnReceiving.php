@@ -98,7 +98,8 @@ final class MobilePortalReturnReceiving
     private function precondition(ReturnCase $case, ReturnLine $line): string
     {
         return hash('sha256', json_encode([
-            $case->public_id, $case->client_id, $case->warehouse_id, $case->state, $case->arrived_at, $case->authorized_at,
+            $case->public_id, $case->client_id, $case->warehouse_id, $case->goods_dispatch_id, $case->external_reference,
+            $case->state, $case->arrived_at, $case->authorized_at,
             $line->id, $line->state, $line->inventory_movement_id, $line->description, $line->expected_units, $line->received_units,
             $line->goods_receipt_id, $line->updated_at,
         ], JSON_THROW_ON_ERROR));

@@ -1,5 +1,17 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Registro de unidades de una devolución en inspección
+
+31/12/2026, 03:56 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-receiving`. Base .33 exacta `27ab1c8c`. Producto `c566d668`.
+
+DEC-001. Mantener el trabajo en la rama cedida y conservar la base compartida. La ventana queda coordinada con la cohorte sintética de devoluciones.
+
+DEC-002. Fijar primero el contrato y repetir la regresión combinada cuando entre el resultado final del fixture de Agenda. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.46, 149 operaciones, `92fc99db`, SHA-256 `253eba652ebbadc1c4adf4d2b19395641df115cda44a9bb9cf124e8703a6c93a`. El opt-in `WMS_MOBILE_LAB_RETURN_RECEIVING` habilita a Almacén en sus parejas vigentes. La cola muestra líneas de solicitudes del portal ya llegadas a inspección. Una captura positiva deja la línea pendiente de inspección y cero unidades registra un faltante. El mismo comando WMS conserva las existencias, el histórico de inventario y los avisos.
+
+La precondición liga la línea, el despacho y la referencia de la devolución a la captura. El acuse conserva la cantidad y el estado del evento original para el operador que lo registró. SQLite aditiva en memoria acreditó un acuse por línea, rechazo de otra identidad incluso con la misma pareja, retirada de ámbito, decisión Web previa y reversión del registro al fallar el evento. Regresión combinada Agenda, Calendar, autorización, llegada y recepción de devolución con 78 pruebas y 898 aserciones. Pint y revisión YAML conformes. Pendiente el ensayo MySQL/Firefox de la cohorte y la integración del ajuste de la cola sintética de Agenda.
+
 ## Aprobación de una solicitud de Agenda
 
 31/12/2026, 03:50 Madrid · MOB-05 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/booking-approval`. Base .32 exacta `2c91dd6c`, merge `147ec9f9`, producto `1e44bd30`.
