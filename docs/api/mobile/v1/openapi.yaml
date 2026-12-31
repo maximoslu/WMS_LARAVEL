@@ -2894,13 +2894,7 @@ components:
             required: [lineId, quantityUnits]
             additionalProperties: false
             properties:
-              lineId: { type: string, pattern: '^[1-9][0-9]{0,17}
-        packaging: { type: string, enum: [box, envelope, pallet, other] }
-        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
-        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
-        widthMm: { type: integer, minimum: 1, maximum: 12000 }
-        heightMm: { type: integer, minimum: 1, maximum: 12000 }
- }
+              lineId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
               quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
         packaging: { type: string, enum: [box, envelope, pallet, other] }
         weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
@@ -2926,20 +2920,7 @@ components:
             required: [lineId, quantityUnits]
             additionalProperties: false
             properties:
-              lineId: { type: string, pattern: '^[1-9][0-9]{0,17}
-        packaging: { type: string, enum: [box, envelope, pallet, other] }
-        weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
-        lengthMm: { type: integer, minimum: 1, maximum: 12000 }
-        widthMm: { type: integer, minimum: 1, maximum: 12000 }
-        heightMm: { type: integer, minimum: 1, maximum: 12000 }
-        state: { type: string, enum: [registered, voided] }
-        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
-        voidedAt:
-          oneOf:
-            - { $ref: '#/components/schemas/UtcTimestamp' }
-            - { type: 'null' }
-        correlationId: { $ref: '#/components/schemas/Identifier' }
- }
+              lineId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
               quantityUnits: { type: integer, minimum: 1, maximum: 1000000 }
         packaging: { type: string, enum: [box, envelope, pallet, other] }
         weightGrams: { type: integer, minimum: 1, maximum: 10000000 }
