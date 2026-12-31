@@ -35,6 +35,7 @@ use Tests\Support\MobilePutawayWindowFixture;
 use Tests\Support\MobileReceiptQuarantineFixture;
 use Tests\Support\MobileReceiptQuarantineReleaseAuditException;
 use Tests\Support\MobileReceiptQuarantineReleaseFixture;
+use Tests\Support\MobileReturnClosureFixture;
 use Tests\Support\MobileReturnReintegrationStockFixture;
 use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
 use Tests\Support\MobileSupervisorReturnAuthorizationFixture;
@@ -81,22 +82,28 @@ try {
     $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
     $returnInspectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION') === 'true';
     $returnReintegrationRequested = getenv('WMS_MOBILE_GROUP_RETURN_REINTEGRATION') === 'true';
+    $returnClosureRequested = getenv('WMS_MOBILE_GROUP_RETURN_CLOSURE') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
         'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
         'receive' => $returnReceivingRequested, 'inspect' => $returnInspectionRequested,
-        'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested,
+        'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
         || ($returnInspectionRequested && config('mobile.return_inspection') !== true)
         || ($returnReintegrationRequested && (config('mobile.return_reintegration') !== true || ! (new MobileReturnReintegrationStockFixture($cohort))->usesDedicatedQueue()))
+        || ($returnClosureRequested && config('mobile.return_closure') !== true)
         || ($portalDecisionRequested && config('mobile.portal_return_decision') !== true)
         || ($returnModes !== [] && (! EnsureClientPortalSelfService::enabled() || EnsureClientPortalSelfService::pilotMode()))) {
         exit(65);
     }
-    $supervisorReturn = $returnModes !== []
-        ? new MobileSupervisorReturnAuthorizationFixture($cohort, action: array_key_first($returnModes)) : null;
+    $returnAction = array_key_first($returnModes);
+    $supervisorReturn = match ($returnAction) {
+        'close' => new MobileReturnClosureFixture($cohort),
+        null => null,
+        default => new MobileSupervisorReturnAuthorizationFixture($cohort, action: $returnAction),
+    };
     $browserSupervisorReturn = $supervisorReturn !== null && getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER') === 'true';
     $countDiscrepancies = config('mobile.inventory_count_discrepancies') === true ? new MobileCountDiscrepancyLabFixture($cohort) : null;
     $countDiscrepancySnapshot = (string) getenv('WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT');

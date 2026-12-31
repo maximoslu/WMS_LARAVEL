@@ -71,6 +71,7 @@ param(
     [switch]$ReturnReceiving,
     [switch]$ReturnInspection,
     [switch]$ReturnReintegration,
+    [switch]$ReturnClose,
     [switch]$PortalReturnDecision,
 
     [switch]$GuidedPalletReceipt,
@@ -111,7 +112,7 @@ $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Subs
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
-$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $PortalReturnDecision -or $ReturnReintegration
+$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
 }
@@ -240,6 +241,9 @@ if ($ReturnReintegration) {
         throw 'ReturnReintegration exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con su cola SQL exclusiva.'
     }
 }
+if ($ReturnClose -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $PortalReturnDecision -or $ReturnReintegration)) {
+    throw 'ReturnClose exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
 if ($PortalReturnDecision -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving)) {
     throw 'PortalReturnDecision exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
@@ -302,6 +306,7 @@ if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución aut
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
 if ($ReturnInspection) { Write-Output 'Opt-in adicional: inspección conforme de dos unidades con lote y pico, acuse por línea y lectura del titular.' }
 if ($ReturnReintegration) { Write-Output 'Opt-in adicional: reincorporación de dos unidades conformes al destino acreditado, con entrada, movimiento y acuse conciliados.' }
+if ($ReturnClose) { Write-Output 'Opt-in adicional: cierre de devolución resuelta con rechazo y faltante, acuse recuperable y lectura por el titular.' }
 if ($PortalReturnDecision) { Write-Output 'Opt-in adicional: conformidad del titular tras inspección de la devolución, comunicación visible y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
@@ -403,6 +408,7 @@ try {
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
     $script:mobileGroupedReturnInspection = $ReturnInspection.IsPresent
     $script:mobileGroupedReturnReintegration = $ReturnReintegration.IsPresent
+    $script:mobileGroupedReturnClosure = $ReturnClose.IsPresent
     $script:mobileGroupedPortalReturnDecision = $PortalReturnDecision.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
@@ -461,6 +467,8 @@ try {
             $environment.WMS_MOBILE_LAB_RETURN_INSPECTION = $environment.WMS_MOBILE_GROUP_RETURN_INSPECTION
             $environment.WMS_MOBILE_GROUP_RETURN_REINTEGRATION = if ($script:mobileGroupedReturnReintegration) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_REINTEGRATION = $environment.WMS_MOBILE_GROUP_RETURN_REINTEGRATION
+            $environment.WMS_MOBILE_GROUP_RETURN_CLOSURE = if ($script:mobileGroupedReturnClosure) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_CLOSURE = $environment.WMS_MOBILE_GROUP_RETURN_CLOSURE
             if ($script:mobileGroupedReturnReintegration) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
@@ -1093,7 +1101,8 @@ try {
         }
         if ($runGroupedReturn) {
             $returnCase = $fixture.supervisorReturn
-            $returnPrefix = if ($ReturnReintegration) { 'MAXIMO_LAB_RETURN_REINTEGRATION_' }
+            $returnPrefix = if ($ReturnClose) { 'MAXIMO_LAB_RETURN_CLOSE_' }
+                elseif ($ReturnReintegration) { 'MAXIMO_LAB_RETURN_REINTEGRATION_' }
                 elseif ($PortalReturnDecision) { 'MAXIMO_LAB_PORTAL_RETURN_DECISION_' }
                 elseif ($ReturnInspection) { 'MAXIMO_LAB_RETURN_INSPECTION_' }
                 elseif ($ReturnReceiving) { 'MAXIMO_LAB_RETURN_RECEIVING_' }
@@ -1112,9 +1121,11 @@ try {
                 OTHER_WAREHOUSE_ID = $returnCase.otherWarehouseId
                 OWNER_LOGIN = $returnCase.ownerLogin
                 OTHER_OWNER_LOGIN = $returnCase.otherOwnerLogin
-                UNITS = [string]$returnCase.units
                 REASON = $returnCase.reason
-                REQUIRES_CLIENT_DECISION = if ($returnCase.requiresClientDecision) { '1' } else { '0' }
+            }
+            if (!$ReturnClose) {
+                $returnFields.UNITS = [string]$returnCase.units
+                $returnFields.REQUIRES_CLIENT_DECISION = if ($returnCase.requiresClientDecision) { '1' } else { '0' }
             }
             foreach ($field in $returnFields.GetEnumerator()) {
                 $scenarioEnvironment[$returnPrefix + $field.Key] = $field.Value
@@ -1142,6 +1153,15 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_OUTCOME = $returnCase.outcome
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_EXPECTED_UNITS = [string]$returnCase.units
                 $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_RECEIVED_UNITS = [string]$returnCase.receivedUnits
+            }
+            if ($ReturnClose) {
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_PENDING_RETURN_ID = $returnCase.pendingReturnId
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_PENDING_REFERENCE = $returnCase.pendingReference
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_LINE_COUNT = [string]$returnCase.lineCount
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_ACCEPTED_LINES = [string]$returnCase.acceptedLines
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_HELD_LINES = [string]$returnCase.heldLines
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_REJECTED_LINES = [string]$returnCase.rejectedLines
+                $scenarioEnvironment.MAXIMO_LAB_RETURN_CLOSE_MISSING_LINES = [string]$returnCase.missingLines
             }
         }
         if ($SupervisorTaskAssignment) {
@@ -1575,13 +1595,14 @@ try {
                         }
                         if ($runGroupedReturn) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
-                            $metricPrefix = if ($ReturnReintegration) { 'returnReintegration' }
+                            $metricPrefix = if ($ReturnClose) { 'returnClosure' }
+                                elseif ($ReturnReintegration) { 'returnReintegration' }
                                 elseif ($PortalReturnDecision) { 'portalReturnDecision' }
                                 elseif ($ReturnInspection) { 'returnInspection' }
                                 elseif ($ReturnReceiving) { 'returnReceiving' }
                                 elseif ($ReturnArrival) { 'returnArrival' }
                                 else { 'supervisorReturnAuthorization' }
-                            $expectedScopes = if ($SupervisorReturnAuthorization -or $ReturnReintegration) { 3 } else { 4 }
+                            $expectedScopes = if ($SupervisorReturnAuthorization -or $ReturnReintegration -or $ReturnClose) { 3 } else { 4 }
                             if ($returnRetirement.($metricPrefix + 'ClientsArchived') -ne 2 -or
                                 $returnRetirement.($metricPrefix + 'AccountsRetired') -ne 4 -or
                                 $returnRetirement.($metricPrefix + 'ScopesRetired') -ne $expectedScopes) {
