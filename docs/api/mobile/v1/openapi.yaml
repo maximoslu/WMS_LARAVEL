@@ -2055,6 +2055,69 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileTaskReceipt' }
         default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/start-options:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+      - { $ref: '#/components/parameters/MobileCountReviewLimit' }
+      - { name: zonePage, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+      - { name: operatorPage, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+    get:
+      operationId: readMobileBlindCountStartOptions
+      x-mobile-capability: blind-counts.start
+      description: Opciones para el alta manual en una pareja de supervisión vigente. Pagina de forma independiente las zonas de catálogo con stock positivo y los operarios de Almacén habilitados para esa pareja.
+      responses:
+        '200':
+          description: Zonas y operarios autorizados en la pareja solicitada.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBlindCountStartOptions' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/starts:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+    post:
+      operationId: startMobileBlindCount
+      x-mobile-capability: blind-counts.start
+      description: Crea un recuento ciego manual mediante el alta WMS existente. Ambos operarios distintos deben conservar ámbito vigente para la pareja y su zona debe tener stock positivo. La misma clave y la misma intención recuperan el alta original.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileBlindCountStartInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobileBlindCountStartReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /inventory/blind-counts/start-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileCountReviewClient' }
+      - { $ref: '#/components/parameters/MobileCountReviewWarehouse' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileBlindCountStartReceipt
+      x-mobile-capability: blind-counts.start
+      description: Recupera el alta original para su supervisor creador mientras conserve la pareja vigente, incluso desde una nueva sesión o después de reasignar o cerrar el recuento.
+      responses:
+        '200': { $ref: '#/components/responses/MobileBlindCountStartReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /inventory/blind-counts:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2385,6 +2448,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileBlindCountStartReceipt:
+      description: Comprobante del alta manual e identidad de los operarios originales.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileBlindCountStartReceipt' }
     MobileCountDiscrepancyApprovalReceipt:
       description: Comprobante de ajuste canónico o revisión por obsolescencia del stock.
       headers:
@@ -3551,6 +3622,53 @@ components:
             - { $ref: '#/components/schemas/Identifier' }
             - { type: 'null' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobileBlindCountStartOptions:
+      type: object
+      additionalProperties: false
+      required: [clientId, warehouseId, zones, operators, zonePage, nextZonePage, operatorPage, nextOperatorPage]
+      properties:
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        zones:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 255 }
+        operators:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, displayName]
+            properties:
+              id: { $ref: '#/components/schemas/Identifier' }
+              displayName: { type: string, maxLength: 200 }
+        zonePage: { type: integer, minimum: 1, maximum: 1000 }
+        nextZonePage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+        operatorPage: { type: integer, minimum: 1, maximum: 1000 }
+        nextOperatorPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileBlindCountStartInput:
+      type: object
+      additionalProperties: false
+      required: [zone, counterId, recounterId]
+      properties:
+        zone: { type: string, minLength: 1, maxLength: 255 }
+        counterId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+        recounterId: { type: string, pattern: '^[1-9][0-9]{0,17}$' }
+    MobileBlindCountStartReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, countId, clientId, warehouseId, zone, counterId, recounterId, state, recordedAt]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        countId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        zone: { type: string, minLength: 1, maxLength: 255 }
+        counterId: { $ref: '#/components/schemas/Identifier' }
+        recounterId: { $ref: '#/components/schemas/Identifier' }
+        state: { type: string, const: created }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobileBlindCountSummary:
       type: object
