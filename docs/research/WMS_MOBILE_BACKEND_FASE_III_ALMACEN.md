@@ -1,5 +1,17 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Decisión del titular de una devolución
+
+31/12/2026, 04:02 Madrid · MOB-06 · Portal de clientes · Servidor_MONGE. Rama `codex/mobile-fase3/portal-return-decision`. Base .34 con fixture literal `26920851`. Producto `0ae6eb09`.
+
+DEC-001. Conservar el circuito en el árbol cedido e integrar el fixture de la base compartida. La ventana queda coordinada con la cohorte sintética del titular.
+
+DEC-002. Fijar primero el contrato de la base combinada, comprobar el flujo Web y guardar prueba del recibo antes de integrar la cohorte. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.47, 152 operaciones, `ec622bbc`, SHA-256 `0649994e8a2a61ad008f2957140249a7c551f09ab4000ed5b18b380fdb69783a`. El opt-in `WMS_MOBILE_LAB_PORTAL_RETURN_DECISION` reserva la acción al titular con autoservicio general vigente. El contexto muestra la referencia y la expedición y solo entrega precondición cuando la regla de devoluciones WMS admite la decisión. El titular registra conformidad o disconformidad citando un motivo. La actuación queda en el histórico compartido del expediente y conserva las líneas, recepción, stock y avisos.
+
+El mismo titular puede recuperar el acuse en otra sesión mientras conserve acceso al cliente. El acuse conserva la decisión original tras otra decisión Web o el cierre del expediente. El foco prueba delegación, piloto, cliente ajeno, otro titular del mismo cliente, cuenta desactivada, cambio de referencia, UUID repetido y fallo del evento dentro de la transacción. SQLite aditiva en memoria con 11 pruebas y 433 aserciones en el foco Mobile y Web, y 40 pruebas y 1.210 aserciones en la regresión de devoluciones e integración de Agenda. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte sintética, comprobar que el expediente sigue en inspección y que solo existe un evento de decisión y su acuse.
+
 ## Registro de unidades de una devolución en inspección
 
 31/12/2026, 03:56 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-receiving`. Base .33 exacta `27ab1c8c`. Producto `c566d668`.
@@ -454,3 +466,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de recepción parcial de una devolución
 
 31/12/2026, 03:50 Madrid · MOB-07 · Rama codex/mobile-fase3/return-receiving-fixture desde 59e54ad7. DEC-001. Reutiliza dos devoluciones de Portal autorizadas y con llegada canónica. DEC-002. Registrar dos de tres unidades en una sola línea, recuperar su acuse y cotejar que el caso sigue en inspección, el control queda intacto y no se genera entrada ni movimiento.
+
+### Cohorte de decisión del titular de una devolución
+
+31/12/2026, 04:00 Madrid · MOB-07 · Rama codex/mobile-fase3/portal-return-decision-fixture desde 9f4b2292. DEC-001. Reutiliza dos devoluciones sintéticas con llegada y registro de unidades, añadiendo la inspección conforme canónica. DEC-002. Comprobar la decisión del titular, comunicación y acuse recuperable, con delegado y otro titular como controles y sin variar estados, líneas ni inventario.

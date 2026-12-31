@@ -396,6 +396,11 @@ final class MobileReturnAuthorizationTest extends TestCase
         $other = ReturnFixture::make();
         $case = $this->requestReturn($fixture);
         $line = $case->lines()->sole();
+        $owner = $fixture['customer'];
+        $session = $this->headers($owner);
+        $base = self::API.'/portal/returns/'.$case->public_id;
+        $context = $base.'/decision-context';
+        $this->getJson($context, $session)->assertOk()->assertJsonPath('precondition', null);
         $workflow = app(ReturnWorkflow::class);
         $workflow->execute($fixture['admin'], $case, 'authorize', ReturnFixture::key() + [
             'reason' => 'Solicitar decisión al cliente', 'requires_client_decision' => true,
@@ -409,35 +414,84 @@ final class MobileReturnAuthorizationTest extends TestCase
             'reason' => 'Partida conforme', 'line_id' => $line->id, 'classification' => 'conforming', 'lot' => 'LOTE-DEV',
         ]);
         Queue::fake();
-        $owner = $fixture['customer'];
-        $session = $this->headers($owner);
         $foreign = $this->headers($other['customer']);
-        $delegate = User::factory()->withRole($owner->role)->create(['client_id' => $owner->client_id, 'portal_permissions' => ['returns']]);
-        $base = self::API.'/portal/returns/'.$case->public_id;
-        $context = $base.'/decision-context';
+        $delegated = $this->headers(User::factory()->withRole($owner->role)->create([
+            'client_id' => $owner->client_id, 'portal_permissions' => ['returns'],
+        ]));
+        $peer = $this->headers(User::factory()->withRole($owner->role)->create(['client_id' => $owner->client_id]));
         $this->getJson(self::API.'/me', $session)->assertOk()->assertJsonFragment(['key' => 'portal.returns.decide']);
         $state = $this->getJson($context, $session)->assertOk()->assertJsonPath('caseId', $case->public_id);
         $this->getJson($context, $foreign)->assertNotFound();
-        $this->getJson($context, $this->headers($delegate))->assertForbidden();
+        $this->getJson($context, $delegated)->assertForbidden();
+        $this->getJson($context, $peer)->assertOk();
         $inventory = DB::table('inventory_movements')->orderBy('id')->get()->all();
         $stock = DB::table('stock_pallets')->orderBy('id')->get()->all();
         $key = (string) Str::uuid();
         $input = ['precondition' => $state->json('precondition'), 'outcome' => 'approved', 'reason' => 'Conformidad del titular'];
         $receiptPath = $base.'/decision-operations/'.$key;
         $this->getJson($receiptPath, $session)->assertNotFound();
-        $proof = $this->postJson($base.'/decision', $input, $session + ['Idempotency-Key' => $key])->assertOk()
+        $command = $session + ['Idempotency-Key' => $key];
+        $this->postJson($base.'/decision', $input, $foreign + ['Idempotency-Key' => $key])->assertNotFound();
+        $this->postJson($base.'/decision', $input, $delegated + ['Idempotency-Key' => $key])->assertForbidden();
+        $case->update(['external_reference' => 'DEV-REFERENCIA-REVISION']);
+        $this->postJson($base.'/decision', $input, $command)->assertConflict();
+        $input['precondition'] = $this->getJson($context, $session)->assertOk()->json('precondition');
+
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "return_events"')) {
+                throw new RuntimeException('fixture: portal return decision event failed');
+            }
+        });
+        $this->postJson($base.'/decision', $input, $command)->assertInternalServerError();
+        $this->assertDatabaseMissing('return_events', ['operation_key' => $key]);
+        $this->assertDatabaseMissing('mobile_operation_receipts', ['operation_key' => $key]);
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $fail = false;
+
+        $proof = $this->postJson($base.'/decision', $input, $command)->assertOk()
             ->assertJsonPath('caseId', $case->public_id)->assertJsonPath('outcome', 'approved')->assertJsonMissingPath('reason')->json();
         $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
 
         $resumed = $this->headers($owner);
         $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
         $this->getJson($receiptPath, $foreign)->assertNotFound();
+        $this->getJson($receiptPath, $delegated)->assertForbidden();
+        $this->getJson($receiptPath, $peer)->assertNotFound();
+        $this->postJson($base.'/decision', $input, $peer + ['Idempotency-Key' => $key])->assertNotFound();
         $this->postJson($base.'/decision', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/decision', array_replace($input, ['outcome' => 'declined']),
+            $resumed + ['Idempotency-Key' => $key])->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
         $this->postJson($base.'/decision', array_replace($input, ['outcome' => 'declined']),
             $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
         $this->getJson($base, $resumed)->assertOk()->assertJsonPath('summary.state', 'inspection')
             ->assertJsonFragment(['decision' => 'approved', 'message' => 'Conformidad del titular']);
         $this->assertSame(1, $case->events()->where('action', 'client_decision')->count());
+        $review = $this->getJson($context, $resumed)->assertOk()->json('precondition');
+        $this->assertNotSame($input['precondition'], $review);
+        $this->actingAs($owner)->post(route('client-portal.return-request.respond', $case->public_id), ReturnFixture::key() + [
+            'outcome' => 'declined', 'reason' => 'Decisión posterior del titular en Web',
+        ])->assertRedirect(route('client-portal.returns.show', $case->public_id));
+        $nextIntent = array_replace($input, ['precondition' => $review]);
+        $this->postJson($base.'/decision', $nextIntent, $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->assertSame(2, $case->events()->where('action', 'client_decision')->count());
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+
+        $workflow->execute($fixture['admin'], $case, 'decide', ReturnFixture::key() + [
+            'reason' => 'Respetar la decisión final del titular', 'line_id' => $line->id, 'outcome' => 'reject',
+        ]);
+        $workflow->execute($fixture['admin'], $case, 'close', ReturnFixture::key() + ['reason' => 'Cierre de inspección']);
+        $this->assertSame('closed', $case->refresh()->state);
+        $this->getJson($context, $resumed)->assertOk()->assertJsonPath('precondition', null);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+
+        config(['wms.client_portal_self_service_pilot_only' => true]);
+        $this->getJson($receiptPath, $resumed)->assertNotFound();
+        config(['wms.client_portal_self_service_pilot_only' => false]);
+        $owner->forceFill(['portal_permissions' => ['returns']])->save();
+        $this->getJson($receiptPath, $resumed)->assertForbidden();
+        $owner->forceFill(['active' => false])->save();
+        $this->getJson($receiptPath, $resumed)->assertUnauthorized();
         $this->assertDatabaseCount('mobile_operation_receipts', 1);
         $this->assertDatabaseCount('goods_receipts', 0);
         $this->assertEquals($inventory, DB::table('inventory_movements')->orderBy('id')->get()->all());

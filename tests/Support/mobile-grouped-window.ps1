@@ -69,6 +69,7 @@ param(
     [switch]$SupervisorReturnAuthorization,
     [switch]$ReturnArrival,
     [switch]$ReturnReceiving,
+    [switch]$PortalReturnDecision,
 
     [switch]$GuidedPalletReceipt,
     [switch]$BlindCountStart,
@@ -108,6 +109,7 @@ $groupBranch = 'codex/mobile-fase3/backend-agrupado-window-' + $GroupCommit.Subs
 $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and !$ShipmentDetail -and !$DraftEdit -and !$DraftSubmit
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
+$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving -or $PortalReturnDecision
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
 }
@@ -227,6 +229,9 @@ if ($ReturnArrival -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -o
 if ($ReturnReceiving -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival)) {
     throw 'ReturnReceiving exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
+if ($PortalReturnDecision -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving)) {
+    throw 'PortalReturnDecision exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
 if ($SupervisorTaskAssignment -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $GuidedReceipt -or $GuidedPalletReceipt)) {
     throw 'SupervisorTaskAssignment exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las admisiones guiadas desactivadas.'
 }
@@ -284,6 +289,7 @@ if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorizaci
 if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, una entrega interna en cola SQL exclusiva y lectura por el titular.' }
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($ReturnReceiving) { Write-Output 'Opt-in adicional: cotejo de dos de tres unidades en una devolución en inspección, acuse por línea y lectura del titular.' }
+if ($PortalReturnDecision) { Write-Output 'Opt-in adicional: conformidad del titular tras inspección de la devolución, comunicación visible y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
@@ -382,6 +388,7 @@ try {
     $script:mobileGroupedBookingApproval = $BookingApproval.IsPresent
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedReturnReceiving = $ReturnReceiving.IsPresent
+    $script:mobileGroupedPortalReturnDecision = $PortalReturnDecision.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
@@ -435,7 +442,9 @@ try {
             $environment.WMS_MOBILE_LAB_RETURN_ARRIVAL = $environment.WMS_MOBILE_GROUP_RETURN_ARRIVAL
             $environment.WMS_MOBILE_GROUP_RETURN_RECEIVING = if ($script:mobileGroupedReturnReceiving) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_RECEIVING = $environment.WMS_MOBILE_GROUP_RETURN_RECEIVING
-            if ($script:mobileGroupedSupervisorReturnAuthorization -or $script:mobileGroupedReturnArrival -or $script:mobileGroupedReturnReceiving) {
+            $environment.WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION = if ($script:mobileGroupedPortalReturnDecision) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_RETURN_DECISION = $environment.WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION
+            if ($runGroupedReturn) {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = 'false'
             }
@@ -609,7 +618,7 @@ try {
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT = $fixture.countDiscrepancies.countDiscrepancyAuditSha256
             }
-            if ($SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving) {
+            if ($runGroupedReturn) {
                 $baseline = $fixture.supervisorReturn.baseline
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
                 if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
@@ -1052,9 +1061,10 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_PEAK_UNITS = [string]$palletReceipt.guidedReceiptComposition.peakUnits
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TOTAL_UNITS = [string]$palletReceipt.guidedReceiptAcceptedUnits
         }
-        if ($SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving) {
+        if ($runGroupedReturn) {
             $returnCase = $fixture.supervisorReturn
-            $returnPrefix = if ($ReturnReceiving) { 'MAXIMO_LAB_RETURN_RECEIVING_' }
+            $returnPrefix = if ($PortalReturnDecision) { 'MAXIMO_LAB_PORTAL_RETURN_DECISION_' }
+                elseif ($ReturnReceiving) { 'MAXIMO_LAB_RETURN_RECEIVING_' }
                 elseif ($ReturnArrival) { 'MAXIMO_LAB_RETURN_ARRIVAL_' }
                 else { 'MAXIMO_LAB_SUPERVISOR_RETURN_AUTHORIZATION_' }
             $returnFields = @{
@@ -1082,6 +1092,12 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_RECEIVING_OTHER_LINE_ID = $returnCase.otherLineId
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_RECEIVING_EXPECTED_UNITS = [string]$returnCase.units
                 $scenarioEnvironment.MAXIMO_LAB_RETURN_RECEIVING_RECEIVED_UNITS = [string]$returnCase.receivedUnits
+            }
+            if ($PortalReturnDecision) {
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_DELEGATE_LOGIN = $returnCase.delegateLogin
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_OUTCOME = $returnCase.outcome
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_EXPECTED_UNITS = [string]$returnCase.units
+                $scenarioEnvironment.MAXIMO_LAB_PORTAL_RETURN_DECISION_RECEIVED_UNITS = [string]$returnCase.receivedUnits
             }
         }
         if ($SupervisorTaskAssignment) {
@@ -1382,7 +1398,7 @@ try {
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($SupervisorTaskAssignment -or $SupervisorTaskReassignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
-                if ($SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
+                if ($runGroupedReturn) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
@@ -1513,9 +1529,10 @@ try {
                                 throw 'No se acreditó la retirada de las citas, el ámbito y las cuentas sintéticas de aprobación de Agenda.'
                             }
                         }
-                        if ($SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving) {
+                        if ($runGroupedReturn) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
-                            $metricPrefix = if ($ReturnReceiving) { 'returnReceiving' }
+                            $metricPrefix = if ($PortalReturnDecision) { 'portalReturnDecision' }
+                                elseif ($ReturnReceiving) { 'returnReceiving' }
                                 elseif ($ReturnArrival) { 'returnArrival' }
                                 else { 'supervisorReturnAuthorization' }
                             $expectedScopes = if ($SupervisorReturnAuthorization) { 3 } else { 4 }
