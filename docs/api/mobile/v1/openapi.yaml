@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.41
+  version: 1.8.0-lab.42
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -454,6 +454,65 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobilePortalReturnDetail' }
         '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/authorization-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnAuthorizationQueue
+      x-mobile-capability: returns.authorize
+      description: Solicitudes anunciadas del portal sin llegada previa que Administración puede cotejar en sus parejas vigentes. Los filtros cliente y nave se envían juntos cuando se elige pareja.
+      parameters:
+        - { name: clientId, in: query, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' } }
+        - { name: warehouseId, in: query, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Solicitudes desde la más reciente, con cantidad prevista, número de líneas y precondición vigente.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnAuthorizationPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/authorize:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReturnAuthorizationCase' }
+    post:
+      operationId: authorizeMobileReturn
+      x-mobile-capability: returns.authorize
+      description: Registra la autorización supervisora de una devolución solicitada sin llegada previa. Una decisión del cliente ya exigida sigue vigente. Admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReturnAuthorizationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnAuthorizationReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/authorization-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReturnAuthorizationCase' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileReturnAuthorizationReceipt
+      x-mobile-capability: returns.authorize
+      description: Recupera el comprobante de la identidad que autorizó la devolución con la pareja vigente, aunque el expediente haya avanzado.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnAuthorizationReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/return-requests/operations/{key}:
@@ -2677,6 +2736,11 @@ paths:
         default: { $ref: '#/components/responses/Error' }
 components:
   parameters:
+    MobileReturnAuthorizationCase:
+      name: case
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
     MobileReceiptTaskAssignmentPath:
       name: task
       in: path
@@ -2796,6 +2860,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileReturnAuthorizationReceipt:
+      description: Comprobante de autorización con la decisión efectiva registrada en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnAuthorizationReceipt' }
     MobileReceiptTaskAssignmentReceipt:
       description: Comprobante de asignación inicial del responsable.
       headers:
@@ -4573,6 +4645,61 @@ components:
               destination_location: { type: [string, 'null'], maxLength: 255 }
               fill_truck: { type: boolean }
               required_units: { type: [integer, 'null'], minimum: 1 }
+    MobileReturnAuthorizationCaseId:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    MobileReturnAuthorizationScopeId:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    MobileReturnAuthorizationCandidate:
+      type: object
+      required: [caseId, dispatchReference, reference, clientId, clientName, warehouseId, warehouseName, expectedUnits, lineCount, requestedAt, requiresClientDecision, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        dispatchReference: { type: string }
+        reference: { type: [string, 'null'], maxLength: 120 }
+        clientId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
+        clientName: { type: string }
+        warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
+        warehouseName: { type: string }
+        expectedUnits: { type: integer, minimum: 1 }
+        lineCount: { type: integer, minimum: 1 }
+        requestedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        requiresClientDecision: { type: boolean }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileReturnAuthorizationPage:
+      type: object
+      required: [items, page, nextPage]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReturnAuthorizationCandidate' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileReturnAuthorizationInput:
+      type: object
+      required: [precondition, reason, requiresClientDecision]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        requiresClientDecision: { type: boolean }
+    MobileReturnAuthorizationReceipt:
+      type: object
+      required: [operationKey, caseId, clientId, warehouseId, state, requiresClientDecision, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        clientId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
+        state: { type: string, const: authorized }
+        requiresClientDecision: { type: boolean }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobilePortalReturnPage:
       type: object
       additionalProperties: false
