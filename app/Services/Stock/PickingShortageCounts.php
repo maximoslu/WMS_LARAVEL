@@ -43,12 +43,12 @@ final class PickingShortageCounts
         return $created;
     }
 
-    public function reconcile(User $actor, StockInventorySession $session, string $reason): void
+    public function reconcile(User $actor, StockInventorySession $session, string $reason, ?string $correlationId = null, string $sourceChannel = 'web'): void
     {
         abort_unless(Schema::hasColumn('guided_picking_shortages', 'reconciled_at') && $actor->active
             && $actor->canAccessRole(Role::ADMINISTRACION)
             && ($actor->client_id === null || $actor->client_id === $session->client_id), 404);
-        DB::transaction(function () use ($actor, $session, $reason): void {
+        DB::transaction(function () use ($actor, $session, $reason, $correlationId, $sourceChannel): void {
             $session = StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)->lockForUpdate()->findOrFail($session->id);
             $cursor = DB::table('inventory_shortage_cursors')->where('stock_inventory_session_id', $session->id)->lockForUpdate()->first();
             abort_unless($cursor && $cursor->reference === ($session->scope_filters['shortage_reference'] ?? null), 404);
@@ -61,12 +61,19 @@ final class PickingShortageCounts
             }
 
             $this->counts->assertShortageCountCurrent($session);
-            $changed = $query->whereNull('reconciled_at')->update(['reconciled_at' => now()]);
+            $at = now();
+            $changed = $query->whereNull('reconciled_at')->update(['reconciled_at' => $at]);
             if ($changed === 1) {
                 DB::table('inventory_shortage_cursors')->where('id', $cursor->id)->update(['result' => 'reconciled', 'updated_at' => now()]);
                 $this->audit->record('picking_shortage_count_reconciled', 'stock_inventory', 'Administración concilió el faltante de picking.',
                     auditable: $session, user: $actor, clientId: $session->client_id,
-                    newValues: ['reference' => $cursor->reference, 'reason' => $reason]);
+                    newValues: ['reference' => $cursor->reference, 'reason' => $reason],
+                    metadata: $sourceChannel === 'mobile' ? [
+                        'warehouse_id' => (int) $source->warehouse_id, 'shortage_id' => (int) $source->id,
+                        'count_id' => $session->uuid, 'count_closed_at' => $session->completed_at?->utc()->toIso8601ZuluString(),
+                        'reconciled_at' => $at->utc()->toIso8601ZuluString(),
+                    ] : [],
+                    correlationId: $correlationId, source: $sourceChannel);
             }
         }, 5);
     }

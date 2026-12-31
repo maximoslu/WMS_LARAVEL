@@ -57,8 +57,7 @@ final class MobilePickingShortageReader
         abort_unless($this->allowsRole($actor), 403);
 
         return DB::transaction(function () use ($actor, $reference, $clientId, $warehouseId): array {
-            $row = $this->visible($actor)->where('shortage.reference', $reference)
-                ->where('shortage.client_id', $clientId)->where('shortage.warehouse_id', $warehouseId)
+            $row = $this->visibleSubject($actor, $reference, $clientId, $warehouseId)
                 ->leftJoin('locations as pick_location', fn (JoinClause $join) => $join
                     ->on('pick_location.id', '=', 'shortage.location_id')->on('pick_location.warehouse_id', '=', 'shortage.warehouse_id'))
                 ->first([
@@ -83,6 +82,22 @@ final class MobilePickingShortageReader
                 ],
             ];
         });
+    }
+
+    public function subjectId(User $actor, string $reference, int $clientId, int $warehouseId): int
+    {
+        $row = $this->visibleSubject($actor, $reference, $clientId, $warehouseId)->first([
+            'shortage.id', 'shortage.client_id', 'company.code as client_code', 'company.allow_unit_stock_deficit as client_deficit',
+        ]);
+        abort_unless($row !== null && $this->eligibleClient($row), 404);
+
+        return (int) $row->id;
+    }
+
+    private function visibleSubject(User $actor, string $reference, int $clientId, int $warehouseId): Builder
+    {
+        return $this->visible($actor)->where('shortage.reference', $reference)
+            ->where('shortage.client_id', $clientId)->where('shortage.warehouse_id', $warehouseId);
     }
 
     private function visible(User $actor): Builder

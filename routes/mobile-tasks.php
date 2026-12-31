@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Mobile\GuidedReceiptExecutionController;
 use App\Http\Controllers\Mobile\PickingExecutionController;
+use App\Http\Controllers\Mobile\PickingShortageReconciliationController;
 use App\Http\Controllers\Mobile\PutawayConfirmationController;
 use App\Http\Controllers\Mobile\ReceiptCheckCompletionController;
 use App\Http\Controllers\Mobile\ReceiptCheckDocumentController;
@@ -16,6 +17,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('tasks')->name('tasks.')->group(function (): void {
     Route::get('/', [TaskController::class, 'index'])->name('index');
+    Route::prefix('picking/shortages/{reference}')->where(['reference' => 'PICK-SHORT-[1-9][0-9]{0,18}'])
+        ->name('picking.shortages.reconciliation.')->group(function (): void {
+            Route::get('/reconciliation-context', [PickingShortageReconciliationController::class, 'context'])->name('context');
+            Route::post('/reconcile', [PickingShortageReconciliationController::class, 'store'])
+                ->middleware('throttle:30,1,mobile-picking-shortage-reconciliation')->name('store');
+            Route::get('/reconciliation-operations/{key}', [PickingShortageReconciliationController::class, 'operation'])
+                ->whereUuid('key')->name('operation');
+        });
     Route::get('/putaway', [TaskController::class, 'putawayIndex'])->name('putaway.index');
     Route::prefix('putaway/{task}')->where(['task' => '[1-9][0-9]{0,17}'])->name('putaway.')->group(function (): void {
         Route::get('/', [PutawayConfirmationController::class, 'show'])->name('show');

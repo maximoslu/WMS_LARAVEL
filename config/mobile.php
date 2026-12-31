@@ -83,6 +83,7 @@ return [
     'picking_multi' => $grouped && env('WMS_MOBILE_LAB_PICKING_MULTI', false) === true,
     'picking_shortage' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE', false) === true,
     'picking_shortage_read' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE_READ', false) === true,
+    'picking_shortage_reconcile' => $grouped && env('WMS_MOBILE_LAB_PICKING_SHORTAGE_RECONCILE', false) === true,
     'receipt_quarantine_read' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ', false) === true,
     'receipt_quarantine_release' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE', false) === true,
     'guided_receipts' => $grouped && env('WMS_MOBILE_LAB_GUIDED_RECEIPTS', false) === true,

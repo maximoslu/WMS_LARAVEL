@@ -317,6 +317,9 @@ final class MobileAccess
             }
             if (($shortagePairs = $this->pickingShortages->scopes($user)) !== []) {
                 $capabilities[] = ['key' => 'picking.shortages.read', 'scopes' => $shortagePairs] + $scope;
+                if (MobilePickingShortageReconciliation::enabled() && MobilePickingShortageReconciliation::allowsRole($user)) {
+                    $capabilities[] = ['key' => MobilePickingShortageReconciliation::CAPABILITY, 'scopes' => $shortagePairs] + $scope;
+                }
             }
             if ($this->putaway->enabled() && ($pairs = $this->putawayReadingScopes($user)) !== []) {
                 $capabilities[] = ['key' => 'putaway.read', 'scopes' => $pairs] + $scope;
