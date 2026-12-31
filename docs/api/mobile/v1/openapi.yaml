@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.54
+  version: 1.8.0-lab.55
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -761,6 +761,88 @@ paths:
       description: Recupera el comprobante de rechazo de la misma identidad mientras mantiene acceso a la pareja vigente.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnRejectionReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/hold-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnHoldQueue
+      x-mobile-capability: returns.hold
+      description: Líneas recibidas e inspeccionadas con partida trazada y evidencia privada disponible, para Administración en su pareja vigente.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Identidad, clasificación, cantidades, evidencia acreditada y precondición de las líneas.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnHoldPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/hold-locations:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnHoldLocations
+      x-mobile-capability: returns.hold
+      description: Ubicaciones activas de la pareja acreditadas como cuarentena en WMS. La ubicación se revalida durante el registro.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: query, in: query, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: Ubicaciones acreditadas de cuarentena.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnHoldLocations' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/hold:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    post:
+      operationId: holdMobileReturnLine
+      x-mobile-capability: returns.hold
+      description: Registra la entrada retenida en cuarentena y vincula la evidencia de inspección existente. Las unidades quedan bloqueadas para disponibilidad.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReturnHoldInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnHoldReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/hold-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReturnHoldReceipt
+      x-mobile-capability: returns.hold
+      description: Recupera el comprobante original de retención con la entrada, el movimiento y el registro de cuarentena de WMS.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnHoldReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /returns/inspection-queue:
@@ -3622,6 +3704,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileReturnClosureReceipt' }
+    MobileReturnHoldReceipt:
+      description: Acuse de entrada retenida con el movimiento y la cuarentena originales en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnHoldReceipt' }
     MobileReturnReintegrationReceipt:
       description: Comprobante de reincorporación con la recepción y el movimiento WMS originales.
       headers:
@@ -5651,6 +5741,57 @@ components:
         clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         state: { type: string, const: closed }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileReturnHoldPage:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReturnHoldLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReturnHoldLine:
+      type: object
+      required: [caseId, lineId, reference, dispatchReference, sku, lot, expectedUnits, receivedUnits, classification, evidenceRecorded, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: [string, 'null'] }
+        dispatchReference: { type: string }
+        sku: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        expectedUnits: { type: integer, minimum: 0 }
+        receivedUnits: { type: integer, minimum: 1, maximum: 2147483647 }
+        classification: { type: string, enum: [conforming, damaged, reprocess, discard, unidentified] }
+        evidenceRecorded: { type: boolean, const: true }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileReturnHoldLocations:
+      $ref: '#/components/schemas/MobileReturnReintegrationLocations'
+    MobileReturnHoldInput:
+      $ref: '#/components/schemas/MobileReturnReintegrationInput'
+    MobileReturnHoldReceipt:
+      type: object
+      required: [operationKey, caseId, lineId, clientId, warehouseId, receiptId, movementId, locationId, quarantineId, receivedUnits, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        movementId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        locationId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        quarantineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receivedUnits: { type: integer, minimum: 1, maximum: 2147483647 }
+        state: { type: string, const: held }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReturnReintegrationPage:
