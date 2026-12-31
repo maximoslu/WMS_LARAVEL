@@ -1937,6 +1937,60 @@ paths:
         '200': { $ref: '#/components/responses/MobileGuidedReceiptProof' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-pallet-execution:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileGuidedPalletReceiptExecution
+      x-mobile-capability: receipts.guided.pallets
+      description: Contexto de una tarea asignada con aviso y una línea intacta con factor explícito, palés completos y un pico. La precondición acredita lote, cantidad, composición declarada y ubicación.
+      responses:
+        '200':
+          description: Paso autorizado, estado del aviso y datos mínimos para cotejar la recepción.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileGuidedPalletReceiptExecution' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-pallet-actions:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    post:
+      operationId: executeMobileGuidedPalletReceipt
+      x-mobile-capability: receipts.guided.pallets
+      description: Ejecuta el paso con la asignación vigente. Confirmar exige cotejo exacto con el lote, las unidades, los palés completos y el único pico declarados. La admisión conserva la composición fijada en el albarán y su constancia queda ligada al movimiento y partida canónicos.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileGuidedPalletReceiptAction' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileGuidedPalletReceiptProof' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-pallet-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileGuidedPalletReceiptProof
+      x-mobile-capability: receipts.guided.pallets
+      description: Recupera el comprobante del mismo operario con pareja vigente. Puede consultarse desde una nueva sesión y después del cierre de la tarea.
+      responses:
+        '200': { $ref: '#/components/responses/MobileGuidedPalletReceiptProof' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/assignment:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -2387,6 +2441,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingShortageReceipt' }
+    MobileGuidedPalletReceiptProof:
+      description: Constancia del comando. Una admisión identifica las unidades y el movimiento WMS confirmado.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileGuidedPalletReceiptProof' }
     MobileGuidedReceiptProof:
       description: Constancia del comando. Una admisión identifica las unidades y el movimiento WMS confirmado.
       headers:
@@ -2861,6 +2923,103 @@ components:
     MobileGuidedReceiptPrecondition:
       type: string
       pattern: '^[0-9a-f]{64}$'
+    MobileGuidedPalletComposition:
+      type: object
+      required: [unitsPerPallet, fullPallets, peakUnits]
+      additionalProperties: false
+      properties:
+        unitsPerPallet: { type: integer, minimum: 1 }
+        fullPallets: { type: integer, minimum: 1 }
+        peakUnits: { type: integer, minimum: 1 }
+    MobileGuidedPalletReceiptExecution:
+      type: object
+      required: [taskId, receiptId, stepId, clientId, warehouseId, receiptReference, noticeReference, version, phase, assignment, line, balance, precondition, composition]
+      additionalProperties: false
+      properties:
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/Identifier' }
+        clientId: { $ref: '#/components/schemas/Identifier' }
+        warehouseId: { $ref: '#/components/schemas/Identifier' }
+        receiptReference: { type: [string, 'null'] }
+        noticeReference: { type: string }
+        version: { type: integer, minimum: 1 }
+        phase: { type: string, enum: [claim, start, issue, instructed, confirmed, closed, busy, review_required] }
+        assignment: { $ref: '#/components/schemas/MobileTaskAssignment' }
+        line:
+          type: object
+          required: [id, sku, location, lot, declaredUnits]
+          additionalProperties: false
+          properties:
+            id: { $ref: '#/components/schemas/Identifier' }
+            sku: { type: string }
+            location: { type: string }
+            lot: { type: string, minLength: 1 }
+            declaredUnits: { type: integer, minimum: 1 }
+        composition: { $ref: '#/components/schemas/MobileGuidedPalletComposition' }
+        balance:
+          type: object
+          required: [expectedUnits, receivedUnits, admittedUnits, pendingUnits]
+          additionalProperties: false
+          properties:
+            expectedUnits: { type: integer, minimum: 0 }
+            receivedUnits: { type: integer, minimum: 0 }
+            admittedUnits: { type: integer, minimum: 0 }
+            pendingUnits: { type: integer, minimum: 0 }
+        precondition:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileGuidedReceiptPrecondition' }
+            - { type: 'null' }
+    MobileGuidedPalletReceiptAction:
+      oneOf:
+        - type: object
+          required: [action, assignmentId, version]
+          additionalProperties: false
+          properties:
+            action: { type: string, enum: [start, issue, close] }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+        - type: object
+          required: [action, assignmentId, version, precondition, quantityUnits, article, location, lot, fullPallets, peakUnits]
+          additionalProperties: false
+          properties:
+            action: { type: string, const: confirm }
+            assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+            version: { type: integer, minimum: 1, maximum: 4294967294 }
+            precondition: { $ref: '#/components/schemas/MobileGuidedReceiptPrecondition' }
+            quantityUnits: { type: integer, minimum: 1, maximum: 4294967294 }
+            article: { type: string, minLength: 1, maxLength: 120 }
+            location: { type: string, minLength: 1, maxLength: 120 }
+            lot: { type: string, minLength: 1, maxLength: 120 }
+            fullPallets: { type: integer, minimum: 1, maximum: 4294967294 }
+            peakUnits: { type: integer, minimum: 1, maximum: 4294967294 }
+    MobileGuidedPalletReceiptProof:
+      type: object
+      required: [operationKey, taskId, receiptId, action, taskStatus, version, units, movementId, stockId, lot, composition, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/Identifier' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        action: { type: string, enum: [start, issue, confirm, close] }
+        taskStatus: { type: string, enum: [pending, in_progress, paused, incident, closed] }
+        version: { type: integer, minimum: 1 }
+        units: { type: [integer, 'null'], minimum: 1 }
+        movementId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+        stockId:
+          oneOf:
+            - { $ref: '#/components/schemas/Identifier' }
+            - { type: 'null' }
+        lot: { type: [string, 'null'] }
+        composition:
+          oneOf:
+            - { $ref: '#/components/schemas/MobileGuidedPalletComposition' }
+            - { type: 'null' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileGuidedReceiptExecution:
       type: object
       required: [taskId, receiptId, stepId, clientId, warehouseId, receiptReference, noticeReference, version, phase, assignment, line, balance, precondition]
@@ -3927,7 +4086,7 @@ components:
           items: { $ref: '#/components/schemas/Identifier' }
         scopes:
           type: array
-          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute, parejas autorizadas para recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
+          description: Parejas cliente y nave exactas habilitadas. Para putaway.read y putaway.confirm, pilotos abiertos. Para picking.read y picking.detail, parejas con preparaciones visibles. Para picking.shortages.read, parejas de expedientes de faltante accesibles. Para receipts.quarantine.read, parejas de retenciones abiertas accesibles. Para receipts.guided.execute y receipts.guided.pallets, parejas autorizadas para la recepción guiada. Para picking.execute, picking.execute.multi, picking.shortage, packing.parcel.create y packing.confirm, se incluyen parejas de recibos propios con ámbito vigente. Hasta las primeras 100 ordenadas por identificadores.
           maxItems: 100
           uniqueItems: true
           items: { $ref: '#/components/schemas/MobileOperationalScope' }
