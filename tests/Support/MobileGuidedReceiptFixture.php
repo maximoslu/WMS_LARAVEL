@@ -37,7 +37,7 @@ final class MobileGuidedReceiptFixture
     public function __construct(string $cohort, private readonly bool $pallets = false, string $unitSuffix = 'GUIDED-REC')
     {
         if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1
-            || ! in_array($unitSuffix, ['GUIDED-REC', 'TASK-ASSIGN', 'TASK-ASSIGN-B'], true)
+            || ! in_array($unitSuffix, ['GUIDED-REC', 'TASK-ASSIGN', 'TASK-ASSIGN-B', 'TASK-REASSIGN', 'TASK-REASSIGN-B'], true)
             || ($pallets && $unitSuffix !== 'GUIDED-REC')) {
             throw new RuntimeException('Cohorte sintética de recepción inválida.');
         }

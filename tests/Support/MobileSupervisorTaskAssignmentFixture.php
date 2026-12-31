@@ -11,21 +11,29 @@ use App\Models\OperationalTaskEvent;
 use App\Models\OperationalTaskScope;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\OperationalTasks\TaskCommands;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class MobileSupervisorTaskAssignmentFixture
 {
-    private const AUDIT_EVENT = 'operational_task_assign';
+    private const REASSIGN_REASON = 'Relevo sintetico del operario de recepcion';
+
+    private readonly string $action;
+
+    private readonly string $auditEvent;
 
     private readonly MobileGuidedReceiptFixture $primary;
 
     private readonly MobileGuidedReceiptFixture $outside;
 
-    public function __construct(string $cohort)
+    public function __construct(string $cohort, private readonly bool $reassignment = false)
     {
-        $this->primary = new MobileGuidedReceiptFixture($cohort, unitSuffix: 'TASK-ASSIGN');
-        $this->outside = new MobileGuidedReceiptFixture($cohort, unitSuffix: 'TASK-ASSIGN-B');
+        $this->action = $reassignment ? 'reassign' : 'assign';
+        $this->auditEvent = 'operational_task_'.$this->action;
+        $suffix = $reassignment ? 'TASK-REASSIGN' : 'TASK-ASSIGN';
+        $this->primary = new MobileGuidedReceiptFixture($cohort, unitSuffix: $suffix);
+        $this->outside = new MobileGuidedReceiptFixture($cohort, unitSuffix: $suffix.'-B');
     }
 
     public function seed(): array
@@ -47,6 +55,12 @@ final class MobileSupervisorTaskAssignmentFixture
                 ->sole()->update(['enabled' => false]);
 
             $task = $this->task($this->primary);
+            if ($this->reassignment) {
+                app(TaskCommands::class)->acquire($other, $task->id, [
+                    'operation_key' => (string) Str::uuid(), 'version' => $task->version,
+                ], hash('sha256', (string) Str::uuid()));
+                $task->refresh();
+            }
             $tasks = ['primary' => $task, 'outside' => $this->task($this->outside)];
             $baseline = $this->snapshot($tasks) + ['version_inicial' => hash('sha256', (string) $task->version)];
             $this->audit($baseline, false);
@@ -58,7 +72,14 @@ final class MobileSupervisorTaskAssignmentFixture
                 'otherOperatorId' => (string) $other->id, 'otherOperatorName' => $other->name,
                 'otherTaskId' => $outside['guidedReceiptTaskId'], 'otherReference' => 'Tarea #'.$outside['guidedReceiptTaskId'],
                 'baseline' => $baseline,
-            ];
+            ] + ($this->reassignment ? [
+                'reason' => self::REASSIGN_REASON,
+                'status' => $task->status,
+                'leaseActive' => $task->hasActiveAssignment(),
+                'leaseExpiresAt' => $task->assignment_expires_at->utc()->toIso8601ZuluString(),
+                'currentOperatorLogin' => $other->email,
+                'operatorLogin' => $selected->email,
+            ] : []);
         }, 3);
     }
 
@@ -83,9 +104,10 @@ final class MobileSupervisorTaskAssignmentFixture
         $tasks = ['primary' => $primary, 'outside' => $outside];
         $clients = [$primary->client_id, $outside->client_id];
         $operator = $this->actor('almacen2');
+        $previousOperator = $this->reassignment ? $this->actor('almacen') : null;
         $admin = $this->actor('administracion');
-        $assignments = OperationalTaskEvent::query()->whereIn('operational_task_id', [$primary->id, $outside->id])->where('action', 'assign')->get();
-        $records = AuditLog::query()->whereIn('client_id', $clients)->where('event', self::AUDIT_EVENT)->get();
+        $assignments = OperationalTaskEvent::query()->whereIn('operational_task_id', [$primary->id, $outside->id])->where('action', $this->action)->get();
+        $records = AuditLog::query()->whereIn('client_id', $clients)->where('event', $this->auditEvent)->get();
         $event = $assignments->first();
         $record = $records->first();
         $initialVersion = $consumerStarted ? (int) ($record->old_values['version'] ?? 0) : $primary->version;
@@ -98,9 +120,22 @@ final class MobileSupervisorTaskAssignmentFixture
             $receipt = $side === 'primary' ? $this->primary->receipt() : $this->outside->receipt();
             $checks += [
                 $side.'.tarea_pendiente' => $task->status === OperationalTask::PENDING && $task->started_at === null && $task->closed_at === null,
-                $side.'.sin_lease' => $task->assignment_id === null && $task->assignment_session_hash === null && $task->assignment_expires_at === null,
                 $side.'.albaran_borrador' => ! $receipt->isConfirmed() && ! $receipt->hasStockApplied(),
             ];
+            if ($side === 'outside' || $consumerStarted || ! $this->reassignment) {
+                $checks[$side.'.sin_lease'] = $task->assignment_id === null && $task->assignment_session_hash === null && $task->assignment_expires_at === null;
+            }
+        }
+        if ($this->reassignment) {
+            $acquisitions = $primary->events()->where('action', 'acquire')->get();
+            $acquisition = $acquisitions->first();
+            $checks['toma_anterior.canonica'] = $acquisitions->count() === 1 && (int) $acquisition?->actor_id === $previousOperator->id
+                && $acquisition?->previous_assignee_id === null && (int) $acquisition?->new_assignee_id === $previousOperator->id
+                && $acquisition?->new_status === OperationalTask::PENDING && ($acquisition->result['version'] ?? null) === $initialVersion;
+            if (! $consumerStarted) {
+                $checks['toma_anterior.custodia'] = $primary->assignment_id !== null && $primary->assignment_id === $acquisition?->operation_key
+                    && $primary->assignment_session_hash !== null && $primary->assignment_expires_at !== null;
+            }
         }
         $checks += [
             'fuera_de_ambito.sin_responsable' => $outside->assignee_id === null,
@@ -115,7 +150,8 @@ final class MobileSupervisorTaskAssignmentFixture
                 'asignacion.evento_unico' => $assignments->count() === 1,
                 'asignacion.auditoria_unica' => $records->count() === 1,
                 'asignacion.evento_identidad' => $event !== null && (int) $event->operational_task_id === $primary->id
-                    && (int) $event->actor_id === $admin->id && $event->previous_assignee_id === null
+                    && (int) $event->actor_id === $admin->id && $event->previous_assignee_id === $previousOperator?->id
+                    && $event->reason === ($this->reassignment ? self::REASSIGN_REASON : null)
                     && (int) $event->new_assignee_id === $operator->id && $event->operational_task_step_id === null,
                 'asignacion.evento_pendiente' => $event?->previous_status === OperationalTask::PENDING && $event?->new_status === OperationalTask::PENDING
                     && ($event->result['status'] ?? null) === OperationalTask::PENDING
@@ -127,6 +163,7 @@ final class MobileSupervisorTaskAssignmentFixture
                     && (int) $record->user_id === $admin->id && (int) $record->client_id === (int) $primary->client_id
                     && (int) ($record->metadata['task_event_id'] ?? 0) === $event->id
                     && (int) ($record->metadata['warehouse_id'] ?? 0) === (int) $primary->warehouse_id
+                    && ($record->old_values['assignee_id'] ?? null) === $previousOperator?->id
                     && (int) ($record->new_values['assignee_id'] ?? 0) === $operator->id
                     && ($record->new_values['version'] ?? null) === $primary->version,
                 'asignacion.correlacion' => $event !== null && $record !== null && Str::isUuid($event->operation_key)
@@ -134,7 +171,7 @@ final class MobileSupervisorTaskAssignmentFixture
             ];
         } else {
             $checks += [
-                'inicio.sin_responsable' => $primary->assignee_id === null,
+                'inicio.responsable' => $primary->assignee_id === $previousOperator?->id,
                 'inicio.sin_evento' => $assignments->isEmpty(),
                 'inicio.sin_auditoria' => $records->isEmpty(),
             ];
@@ -142,15 +179,15 @@ final class MobileSupervisorTaskAssignmentFixture
 
         $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
         if ($failed !== []) {
-            throw new MobileSupervisorTaskAssignmentAuditException($failed);
+            throw new MobileSupervisorTaskAssignmentAuditException($failed, $this->reassignment);
         }
 
         return [
             'supervisorTaskAssignments' => $assignments->count(), 'supervisorTaskAssignmentAudits' => $records->count(),
             'supervisorTaskAssignedOperatorId' => $consumerStarted ? (string) $operator->id : null,
             'supervisorTaskAssignmentVersion' => $primary->version, 'supervisorTaskAssignmentStatus' => $primary->status,
-            'supervisorTaskAssignmentLeases' => 0, 'supervisorTaskAssignmentMovements' => 0,
-        ];
+            'supervisorTaskAssignmentLeases' => (int) $primary->hasActiveAssignment(), 'supervisorTaskAssignmentMovements' => 0,
+        ] + ($this->reassignment ? ['supervisorTaskPreviousOperatorId' => (string) $previousOperator->id] : []);
     }
 
     /** @param array<string, OperationalTask> $tasks */
@@ -169,9 +206,9 @@ final class MobileSupervisorTaskAssignmentFixture
                 ->orderBy('inbound_notice_lines.id')->get(),
             'pasos' => DB::table('operational_task_steps')->whereIn('operational_task_id', $taskIds)->orderBy('operational_task_steps.id')->get(),
             'eventos_previos' => DB::table('operational_task_events')->whereIn('operational_task_id', $taskIds)
-                ->where('action', '<>', 'assign')->orderBy('operational_task_events.id')->get(),
+                ->where('action', '<>', $this->action)->orderBy('operational_task_events.id')->get(),
             'auditoria_previa' => DB::table('audit_logs')->whereIn('client_id', $clientIds)
-                ->where('event', '<>', self::AUDIT_EVENT)->orderBy('audit_logs.id')->get(),
+                ->where('event', '<>', $this->auditEvent)->orderBy('audit_logs.id')->get(),
             'recibos_mobile' => DB::table('mobile_operation_receipts')->whereIn('client_id', $clientIds)
                 ->orderBy('mobile_operation_receipts.operation_key')->get(),
         ];
@@ -179,6 +216,9 @@ final class MobileSupervisorTaskAssignmentFixture
             $data = $task->getRawOriginal();
             if ($side === 'primary') {
                 unset($data['assignee_id'], $data['version'], $data['updated_at']);
+                if ($this->reassignment) {
+                    unset($data['assignment_id'], $data['assignment_session_hash'], $data['assignment_expires_at']);
+                }
             }
             $rows[$side.'.tarea'] = $data;
         }
