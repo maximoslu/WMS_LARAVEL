@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
 use Tests\TestCase;
@@ -128,6 +129,53 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         $this->assertEquals($before, $source->first());
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertDatabaseCount('stock_pallets', 0);
+    }
+
+    public function test_operator_takes_and_closes_only_the_document_check_then_recovers_the_receipt(): void
+    {
+        [$admin, $operator] = $this->actors();
+        config(['mobile.task_supervisor_creation' => false, 'mobile.receipt_check_completion' => true]);
+        $fixture = new MobileReceiptCheckCompletionFixture('RL31DEC69A001');
+        $manifest = $fixture->seed();
+        $headers = $this->headers($operator);
+        $adminHeaders = $this->headers($admin);
+        $task = self::API.'/'.$manifest['taskId'];
+        $context = '/receipt-check-context';
+        $completion = '/complete-receipt-check';
+        $operation = '/receipt-check-completion-operations/';
+
+        $this->assertSame(0, $fixture->audit($manifest['baseline'], false)['receiptCheckCompletions']);
+        $this->getJson(self::API.'?available=1', $headers)->assertOk()->assertJsonPath('items.0.id', $manifest['taskId'])
+            ->assertJsonPath('items.0.assignment.status', 'unclaimed');
+        $this->getJson($task.$context, $headers)->assertNotFound();
+        $this->getJson(self::API.'/'.$manifest['webTaskId'].$context, $headers)->assertConflict();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].$context, $headers)->assertNotFound();
+        $this->getJson($task.$context, $adminHeaders)->assertForbidden();
+        $takeKey = (string) Str::uuid();
+        $this->postJson($task.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $takeKey])->assertOk()
+            ->assertJsonPath('assignment.id', $takeKey)->assertJsonPath('assignment.status', 'current')->assertJsonPath('version', 2);
+
+        $current = $this->getJson($task.$context, $headers)->assertOk()->assertJsonPath('receiptId', $manifest['receiptId'])
+            ->assertJsonPath('receiptReference', $manifest['receiptReference'])->assertJsonPath('receiptStatus', 'pending_review')
+            ->assertJsonPath('stepId', $manifest['stepId'])->assertJsonPath('assignmentId', $takeKey)
+            ->assertJsonPath('taskStatus', 'pending')->assertJsonPath('version', 2)->json();
+        $otherSession = $this->headers($operator);
+        $this->getJson($task.$context, $otherSession)->assertConflict();
+        $fields = array_intersect_key($current, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+        $key = (string) Str::uuid();
+        $proof = $this->postJson($task.$completion, $fields, $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)->assertJsonPath('taskId', $manifest['taskId'])
+            ->assertJsonPath('taskStatus', 'closed')->assertJsonPath('stepStatus', 'confirmed')->assertJsonPath('version', 5)->json();
+        $this->getJson($task.$operation.$key, $otherSession)->assertOk()->assertExactJson($proof);
+        $this->getJson($task.$operation.$key, $adminHeaders)->assertForbidden();
+        $this->getJson(self::API.'?available=1', $otherSession)->assertOk()->assertJsonMissing(['id' => $manifest['taskId']]);
+
+        $this->assertSame([
+            'receiptCheckCompletions' => 1, 'receiptCheckMobileTakes' => 1, 'receiptCheckCompletionEvents' => 4,
+            'receiptCheckCompletionStatus' => 'closed', 'receiptCheckCompletionStepStatus' => 'confirmed', 'receiptCheckCompletionMovements' => 0,
+        ], $fixture->audit($manifest['baseline'], true));
+        $this->assertSame(['receiptTaskCreationScopesRetired' => 2, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
+        $this->getJson($task.$operation.$key, $otherSession)->assertNotFound();
     }
 
     private function actors(): array

@@ -192,6 +192,11 @@ final class MobileReceiptTaskCreationFixture
         return array_map(static fn ($rows): string => hash('sha256', $rows->toJson(JSON_THROW_ON_ERROR)), $state);
     }
 
+    public function originSnapshot(): array
+    {
+        return $this->snapshot($this->clients());
+    }
+
     private function clientCodes(): array
     {
         return [$this->prefix.'-A', $this->prefix.'-B'];
