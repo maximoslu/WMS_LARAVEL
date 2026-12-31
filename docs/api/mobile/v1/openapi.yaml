@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.83
+  version: 1.8.0-lab.85
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3886,6 +3886,61 @@ paths:
         '200': { $ref: '#/components/responses/MobilePickingShortageReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/release-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    get:
+      operationId: readMobilePickingReleaseContext
+      x-mobile-capability: picking.release
+      description: Contexto de liberación de una preparación unitaria sencilla pendiente, con un único paso físico pendiente y toma de la familia vigente. Requiere el permiso de la pareja y el indicador del recinto.
+      responses:
+        '200':
+          description: Identidad y precondición vigentes de la toma.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePickingReleaseContext' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/release:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+    post:
+      operationId: releaseMobilePickingAssignment
+      x-mobile-capability: picking.release
+      description: Libera una toma propia antes del inicio, conservando el paso pendiente y la reserva. Exige versión, asignación, familia, motivo y clave original. Admite hasta 4096 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePickingReleaseInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingReleaseReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/{run}/release-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobilePickingRunPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePickingReleaseReceipt
+      x-mobile-capability: picking.release
+      description: Consulta el recibo original del mismo operario con pareja vigente. Conserva el estado acreditado de la liberación tras cambiar de sesión o asignar la preparación a otro operario.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingReleaseReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/putaway/{task}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -5365,6 +5420,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingReceipt' }
+    MobilePickingReleaseReceipt:
+      description: Comprobante original de liberación de una toma de preparación.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePickingReleaseReceipt' }
     MobilePickingShortageReceipt:
       description: Comprobante del faltante y las unidades verificadas en la transacción WMS.
       headers:
@@ -6479,6 +6542,44 @@ components:
         shortageReference: { $ref: '#/components/schemas/MobilePickingShortageReference' }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobilePickingReleaseContext:
+      type: object
+      additionalProperties: false
+      required: [runId, taskId, stepId, clientId, warehouseId, taskStatus, stepStatus, version, assignmentId]
+      properties:
+        runId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        taskId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        stepId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        taskStatus: { type: string, const: pending }
+        stepStatus: { type: string, const: pending }
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobilePickingReleaseInput:
+      type: object
+      additionalProperties: false
+      required: [version, assignmentId, reason]
+      properties:
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+        reason: { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+    MobilePickingReleaseReceipt:
+      type: object
+      additionalProperties: false
+      required: [runId, taskId, stepId, clientId, warehouseId, taskStatus, stepStatus, version, operationKey, recordedAt, correlationId]
+      properties:
+        runId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        taskId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        stepId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        taskStatus: { type: string, const: pending }
+        stepStatus: { type: string, const: pending }
+        version: { type: integer, minimum: 2, maximum: 4294967295 }
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobilePickingShortageReference:
       type: string
       pattern: '^PICK-SHORT-[1-9][0-9]{0,18}$'
