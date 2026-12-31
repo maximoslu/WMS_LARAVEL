@@ -26,6 +26,7 @@ final class MobileAccess
         private readonly MobileInventoryMovementHistory $inventoryMovements,
         private readonly MobileCountDiscrepancies $countDiscrepancies,
         private readonly MobileCountDiscrepancyApproval $countDiscrepancyApproval,
+        private readonly MobileBlindInventoryStart $blindInventoryStart,
         private readonly MobilePickingShortageReader $pickingShortages,
         private readonly MobileReceiptQuarantineReader $receiptQuarantines,
         private readonly MobileLocationCapacity $locationCapacity,
@@ -102,6 +103,9 @@ final class MobileAccess
         }
         if (($approvalScopes = $this->countDiscrepancyApproval->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'inventory-count-discrepancies.approve', 'scopes' => $approvalScopes] + $scope;
+        }
+        if (($countStartScopes = $this->blindInventoryStart->scopes($user)) !== []) {
+            $capabilities[] = ['key' => 'blind-counts.start', 'scopes' => $countStartScopes] + $scope;
         }
         if (config('mobile.variant') === 'grouped' && config('mobile.dispatch_loading_read') === true && $user->hasRole(Role::ALMACEN)
             && ($loadingScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {

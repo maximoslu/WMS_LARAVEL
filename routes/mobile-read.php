@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
 use App\Http\Controllers\Mobile\BlindInventoryReaderController;
+use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\BookingAgendaController;
 use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
@@ -74,6 +75,9 @@ Route::get('/tasks/picking/shortages/{reference}', PickingShortageReaderControll
 Route::get('/tasks/picking/{run}', [PickingPlanningController::class, 'show'])
     ->where('run', '[1-9][0-9]{0,17}')->name('tasks.picking.show');
 Route::get('/inventory/blind-counts', [BlindInventoryReaderController::class, 'index'])->name('inventory.blind-counts.index');
+Route::get('/inventory/blind-counts/start-options', [BlindInventoryStartController::class, 'options'])->name('inventory.blind-counts.start.options');
+Route::get('/inventory/blind-counts/start-operations/{key}', [BlindInventoryStartController::class, 'operation'])
+    ->where('key', '[0-9a-f-]{36}')->name('inventory.blind-counts.start.operation');
 Route::get('/inventory/blind-counts/reading-operations/{key}', [BlindInventoryCaptureController::class, 'operation'])
     ->where('key', '[0-9a-f-]{36}')->name('inventory.blind-counts.capture.operation');
 Route::get('/inventory/blind-counts/{count}/lines/{line}/reading-context', [BlindInventoryCaptureController::class, 'context'])

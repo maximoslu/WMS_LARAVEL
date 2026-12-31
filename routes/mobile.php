@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Mobile\BlindInventoryCaptureController;
+use App\Http\Controllers\Mobile\BlindInventoryStartController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\PackingConfirmationController;
@@ -67,6 +68,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/inventory/count-discrepancies/{count}/lines/{line}/approve', [CountDiscrepancyApprovalController::class, 'approve'])
         ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])
         ->middleware(['throttle:12,1,mobile-count-discrepancy-approval', MobileBearer::class])->name('inventory.count-discrepancies.approve');
+    Route::post('/inventory/blind-counts/starts', [BlindInventoryStartController::class, 'store'])
+        ->middleware(['throttle:12,1,mobile-blind-count-start', MobileBearer::class])->name('inventory.blind-counts.start.store');
     Route::post('/inventory/blind-counts/{count}/lines/{line}/readings', [BlindInventoryCaptureController::class, 'store'])
         ->where(['count' => '[1-9][0-9]{0,17}', 'line' => '[1-9][0-9]{0,17}'])
         ->middleware(['throttle:30,1,mobile-blind-capture', MobileBearer::class])->name('inventory.blind-counts.capture.store');

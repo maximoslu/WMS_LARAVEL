@@ -23,6 +23,7 @@ return [
     'inventory_count_discrepancies' => $grouped && env('WMS_MOBILE_LAB_COUNT_DISCREPANCIES_READ', false) === true,
     'count_discrepancy_approval' => $grouped && env('WMS_MOBILE_LAB_COUNT_DISCREPANCY_APPROVAL', false) === true,
     'blind_counts' => $grouped,
+    'blind_count_start' => $grouped && env('WMS_MOBILE_LAB_BLIND_COUNT_START', false) === true,
     'putaway_confirm' => $grouped && env('WMS_MOBILE_LAB_PUTAWAY_CONFIRM', false) === true,
     'blind_capture' => $grouped && env('WMS_MOBILE_LAB_BLIND_CAPTURE', false) === true,
     'picking_planning' => $grouped,

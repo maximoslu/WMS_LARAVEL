@@ -57,6 +57,23 @@ class BlindStockCount
         );
     }
 
+    public function countableStock(Builder $batches, bool $includeEmpty = false): Builder
+    {
+        return $batches->where('stock_pallets.active', true)->where('stock_pallets.quantity_units', $includeEmpty ? '>=' : '>', 0);
+    }
+
+    public function zoneOptions(int $clientId, int $warehouseId): Builder
+    {
+        return $this->activeLocations($warehouseId)->whereNotNull('locations.zone')->whereRaw('TRIM(locations.zone) <> ?', [''])
+            ->whereHas('stockPallets', fn (Builder $stock) => $this->countableStock($stock)->where('stock_pallets.client_id', $clientId))
+            ->select('locations.zone')->distinct()->orderBy('locations.zone');
+    }
+
+    private function activeLocations(int $warehouseId): Builder
+    {
+        return Location::query()->catalog()->where('locations.warehouse_id', $warehouseId)->where('locations.active', true);
+    }
+
     public function start(User $actor, array $scope, string $origin = 'manual', ?string $operationKey = null): ?StockInventorySession
     {
         $scope = [
@@ -77,7 +94,7 @@ class BlindStockCount
                 $this->fail('Selecciona un cliente activo.');
             }
 
-            $previous = $operationKey === null ? null : StockInventorySession::query()->where('uuid', $operationKey)->first();
+            $previous = $operationKey === null ? null : StockInventorySession::query()->where('uuid', $operationKey)->sharedLock()->first();
             if ($previous !== null) {
                 abort_unless($previous->mode === StockInventorySession::MODE_BLIND
                     && $previous->started_by === $actor->id && $previous->scope_filters == $scope, 409);
@@ -86,20 +103,20 @@ class BlindStockCount
             }
 
             $this->validateStaff($scope['counter_id'], $scope['recounter_id'], $client->id);
-            $warehouse = Warehouse::query()->where('active', true)->find($scope['warehouse_id']);
+            $warehouse = Warehouse::query()->where('active', true)->sharedLock()->find($scope['warehouse_id']);
             if ($warehouse === null || ($warehouse->client_id !== null && $warehouse->client_id !== $client->id)) {
                 $this->fail('La nave debe ser compartida o pertenecer al cliente.');
             }
 
-            $locations = $warehouse->locations()->where('active', true)->where('zone', $scope['zone'])
+            $locations = $this->activeLocations($warehouse->id)->where('zone', $scope['zone'])
                 ->when($origin === 'shortage', fn (Builder $query) => $query->where('code', LocationCode::normalize($scope['location_code'])))
-                ->get()->keyBy('id');
+                ->orderBy('id')->sharedLock()->get()->keyBy('id');
             if ($locations->isEmpty()) {
                 $this->fail('Selecciona una zona y ubicación activas de la nave.');
             }
 
-            $batches = StockPallet::query()->where('client_id', $client->id)->where('active', true)
-                ->where('quantity_units', $origin === 'shortage' && isset($scope['shortage_stock_pallet_id']) ? '>=' : '>', 0)
+            $batches = $this->countableStock(StockPallet::query(), includeEmpty: $origin === 'shortage' && isset($scope['shortage_stock_pallet_id']))
+                ->where('client_id', $client->id)
                 ->whereIn('location_id', $locations->keys())
                 ->when(filled($scope['abc'] ?? null), fn (Builder $query) => $query->whereHas('item', fn (Builder $item) => $item->where('inventory_abc', $scope['abc'])))
                 ->when($origin === 'shortage', fn (Builder $query) => $query->whereHas('item', fn (Builder $item) => $item->where('sku', $scope['sku'])))
@@ -166,11 +183,16 @@ class BlindStockCount
         }, 5);
     }
 
+    public function availableStaff(int $clientId): Builder
+    {
+        return User::query()->where('users.active', true)
+            ->where(fn (Builder $query) => $query->whereNull('users.client_id')->orWhere('users.client_id', $clientId))
+            ->whereHas('role', fn (Builder $role) => $role->where('slug', Role::ALMACEN));
+    }
+
     public function validateStaff(int $counter, int $recounter, int $client): void
     {
-        if ($counter === $recounter || User::query()->whereKey([$counter, $recounter])->where('active', true)
-            ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $client))
-            ->whereHas('role', fn (Builder $role) => $role->where('slug', Role::ALMACEN))->count() !== 2) {
+        if ($counter === $recounter || $this->availableStaff($client)->whereKey([$counter, $recounter])->count() !== 2) {
             $this->fail('Asigna dos operarios de Almacén activos, distintos y válidos para el cliente.');
         }
     }

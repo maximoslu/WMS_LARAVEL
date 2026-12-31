@@ -278,3 +278,11 @@ SQLite efímero, 26 pruebas y 553 aserciones. Se cotejaron 47 unidades de 2 pal�
 La variante `-AgendaBlind -GuidedPalletReceipt -ConsumerScript` crea un aviso y un albarán de 47 unidades con tarea disponible sin operario previo. El navegador realiza la única admisión. La asignación dura 30 segundos, con latido de 5, para permitir el cierre desde otra familia después de recuperar. El auditor requiere una admisión, una partida, un movimiento del lote de origen, saldo pendiente cero y tarea cerrada. Archiva el cliente sintético con sus existencias y evidencia conservadas. Sin migraciones nuevas. MySQL, HTTPS y Firefox quedan por acreditar en la ventana coordinada.
 
 DEC-001. Continuar en el Backend aislado de Servidor_MONGE. DEC-002. Registrar la evidencia de integridad. Primera acción exacta. Componer Backend y Mobile con el mismo contrato e invocar el opt-in con una cohorte nueva y el consumidor Firefox preparado.
+
+## Alta supervisora de un recuento ciego
+
+DEC-002. Primera acción exacta. Reutilizar BlindStockCount::start y su UUID de operación, el catálogo activo de zonas y las reglas Web de los operarios. Revalidar los ámbitos exactos del supervisor y de los dos operarios con la misma transacción del alta. Crear contrato provisional, ejercitar reasignación Web y recuperación por el creador, comprobar el cegado y cero movimientos. Mantener el trabajo local con datos sintéticos.
+
+La variante agrupada anuncia `blind-counts.start` cuando `WMS_MOBILE_LAB_BLIND_COUNT_START=true`. La opción presenta zonas de catálogo con partidas positivas del cliente y operarios de Almacén habilitados para el par, en páginas independientes. El alta bloquea al titular de sesión y revalida cliente, nave y asignaciones antes de delegar en `BlindStockCount::start`. La captura conserva las lecturas ciegas y el alta solo genera la fotografía del recuento y su evento WMS.
+
+El UUID propio del recuento es la clave idempotente. El comprobante usa las asignaciones originales de la fotografía de alcance, se limita al supervisor que inició el recuento y revalida su pareja. Un cambio de intención con la misma clave devuelve conflicto. Se conserva el acuse tras cambio de sesión, reasignación o cierre. La opción de recuperación sigue disponible después de retirar la zona del catálogo operativo si la pareja conserva autorización.
