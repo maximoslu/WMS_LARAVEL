@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.58
+  version: 1.8.0-lab.59
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1389,6 +1389,78 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MobileBooking' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/planning-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { $ref: '#/components/parameters/MobilePage' }
+    get:
+      operationId: listMobileBookingPlanningQueue
+      x-mobile-capability: bookings.plan
+      description: Solicitudes de Agenda del cliente acreditado que siguen pendientes y carecen de nave asignada.
+      responses:
+        '200':
+          description: Solicitudes y precondición vigente.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBookingPlanningPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/planning-warehouses:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { $ref: '#/components/parameters/MobilePage' }
+    get:
+      operationId: listMobileBookingPlanningWarehouses
+      x-mobile-capability: bookings.plan
+      description: Naves activas que forman una pareja acreditada para el cliente.
+      responses:
+        '200':
+          description: Naves candidatas y paginación.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileBookingPlanningWarehouses' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/plan:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+    post:
+      operationId: assignMobileBookingSlot
+      x-mobile-capability: bookings.plan
+      description: Asigna nave y franja a la solicitud con la precondición vigente. Conserva la fecha solicitada, las notas del titular y el estado Solicitado.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileBookingPlanningInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileBookingPlanningReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /bookings/{bookingId}/planning-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileBookingApprovalPath' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileBookingPlanningReceipt
+      x-mobile-capability: bookings.plan
+      description: Recupera el comprobante original de la identidad que asignó la franja mientras conserva la pareja acreditada.
+      responses:
+        '200': { $ref: '#/components/responses/MobileBookingPlanningReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /bookings/{bookingId}/approval-context:
     parameters:
@@ -3796,6 +3868,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileBookingPlanningReceipt:
+      description: Comprobante de la nave y franja asignadas en WMS.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileBookingPlanningReceipt' }
     MobilePortalBookingSubmissionReceipt:
       description: Comprobante de alta de una solicitud de Agenda del titular.
       headers:
@@ -5701,6 +5781,82 @@ components:
         reference: { type: string, minLength: 1 }
         type: { type: string, enum: [entrada, salida, mixto, otro] }
         scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileBookingPlanningInput:
+      type: object
+      required: [precondition, warehouseId, reason, timeFrom, timeTo]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+        timeFrom: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        timeTo: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        loadingDock: { type: [string, 'null'], maxLength: 255 }
+        palletsExpected: { type: [integer, 'null'], minimum: 0, maximum: 2147483647 }
+    MobileBookingPlanningPage:
+      type: object
+      required: [clientId, page, nextPage, items]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/MobileBookingPlanningCase' }
+    MobileBookingPlanningCase:
+      type: object
+      required: [bookingId, reference, clientId, warehouseId, scheduledDate, timeFrom, timeTo, loadingDock, palletsExpected, precondition]
+      additionalProperties: false
+      properties:
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        reference: { type: string, minLength: 1 }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { type: 'null' }
+        scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        timeFrom: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        timeTo: { type: [string, 'null'], pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        loadingDock: { type: [string, 'null'] }
+        palletsExpected: { type: [integer, 'null'], minimum: 0 }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileBookingPlanningWarehouses:
+      type: object
+      required: [clientId, page, nextPage, items]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+        items:
+          type: array
+          maxItems: 25
+          items:
+            type: object
+            required: [id, name, code]
+            additionalProperties: false
+            properties:
+              id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+              name: { type: string, minLength: 1 }
+              code: { type: string, minLength: 1 }
+    MobileBookingPlanningReceipt:
+      type: object
+      required: [operationKey, bookingId, reference, clientId, warehouseId, scheduledDate, timeFrom, timeTo, loadingDock, palletsExpected, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        reference: { type: string, minLength: 1 }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        timeFrom: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        timeTo: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        loadingDock: { type: [string, 'null'] }
+        palletsExpected: { type: [integer, 'null'], minimum: 0 }
+        state: { type: string, const: solicitado }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileBookingPage:
