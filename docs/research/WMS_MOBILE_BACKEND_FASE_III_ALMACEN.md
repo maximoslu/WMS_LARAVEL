@@ -257,6 +257,8 @@ El opt-in `-AgendaBlind -PickingMulti -ConsumerScript` crea un pedido sintético
 
 DEC-001. Continuar en el Backend aislado de Servidor_MONGE. DEC-002. Versionar diseño y evidencia focal. Primera acción exacta. Componer Backend y Mobile con el mismo contrato e invocar el opt-in con una cohorte nueva y el consumidor Firefox preparado.
 
+## Aprobación supervisora de un ajuste ciego
+
 DEC-002. Primera acción exacta. Trazar la decisión del recuento y la fotografía de stock. Exigir pareja viva, revisión manual de versión inicial, dos lecturas coincidentes y discrepancia de unidades sueltas. Preparar OpenAPI provisional .31 y un recibo aditivo de laboratorio porque la auditoría Web no tiene clave idempotente. Preservar el cegado, la revisión por obsolescencia y el movimiento de ajuste. Mantener el trabajo local y probar con datos sintéticos.
 
 La variante agrupada anuncia `inventory-count-discrepancies.approve` con `WMS_MOBILE_LAB_COUNT_DISCREPANCY_APPROVAL=true`. La cola y la acción requieren supervisión de Administración o Dirección con acceso vigente. Se limita a la versión inicial del recuento manual, dos lecturas coincidentes de actores distintos y partida por unidades sueltas. Se aplica `BlindStockCount::decide` con el motivo del supervisor. Si la fotografía de stock ha cambiado, la línea pasa a revisión Web y el comprobante conserva ese resultado.
@@ -264,3 +266,9 @@ La variante agrupada anuncia `inventory-count-discrepancies.approve` con `WMS_MO
 La clave y la huella se guardan en `mobile_operation_receipts`, el registro de operaciones que ya protege Packing y Recepción. El evento canónico se vincula por correlación y el movimiento por la misma línea y actor. El recibo reconstruye la decisión y el delta desde esas evidencias inmutables. La lectura sobrevive al cierre y a una sesión nueva, con revalidación por actor y pareja. El foco SQLite pasó cuatro pruebas y 96 aserciones, incluido el rechazo de un segundo ajuste cuando Web se adelanta.
 
 La opción autónoma `-CountDiscrepancyApproval` siembra una entrada canónica de 24 unidades y dos lecturas independientes de 18. Requiere cohorte nueva y callback Firefox. El manifiesto proporciona la pareja, el recuento, la línea, el SKU y las cantidades del ensayo. La auditoría exige 18 unidades finales, movimiento único de −6, ajuste y cierre WMS correlacionados con el comprobante, y huella estable de la recepción, las lecturas, la pareja y el resto del inventario. El cierre archiva el cliente sintético y retira sus tres ámbitos operativos. La ventana HTTPS queda pendiente de coordinación.
+
+## Recepción intacta guiada con palés completos y un pico
+
+31/12/2026, 01:16 Madrid · MOB-07 · Backend Almacén en `codex/mobile-fase3/guided-receipt-pallets` sobre `9f58975e`. Se reclama contrato provisional 1.8.0-lab.31, proyección de composición, ejecución y prueba focal. Entradas guarda factor, número de palés completos y picos separados. El stock valida que la composición explícita del albarán suma el total declarado. PDA admite con cantidad exacta y acepta un recuento físico de palés como acreditación de capacidad únicamente en líneas sin picos. Primera acción exacta. Cotejar el factor, lote y composición fijados en una línea intacta antes de usar la admisión canónica y validar su movimiento.
+
+DEC-001. Continuar en el Backend aislado de Servidor_MONGE. DEC-002. Versionar diseño y evidencia focal. Mantener el incremento en rama local y comprobar admisión, comprobante, sesiones y guardas de capacidad.
