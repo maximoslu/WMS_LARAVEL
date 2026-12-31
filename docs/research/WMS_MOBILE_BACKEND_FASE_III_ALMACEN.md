@@ -11,6 +11,10 @@ OpenAPI 1.8.0-lab.60, 190 operaciones, pin `a0e5047b`, SHA-256 `b8a27eb3ba9c7af1
 Foco SQLite en memoria con 2 pruebas y 105 aserciones. Regresión de devoluciones Web/Mobile y perímetro LAB con 73 pruebas y 2.409 aserciones. Pint y revisión YAML conformes. Se acreditan las dos unidades que permanecen retenidas, el lote y la composición originales, el PDF y el acuse de retención íntegros, los conflictos tras una revisión Web y la reversión de la reinspección si falla el evento. El operario recupera el acuse desde otra sesión y después de una liberación Web, mientras conserva el ámbito. La primera acción siguiente es conciliar un único evento y acuse de reinspección en HTTPS/MySQL con un expediente sintético cerrado y existencias intactas.
 
 
+### Cohorte HTTPS/MySQL de reinspección
+
+Punto de control de `codex/mobile-fase3/return-reinspection-fixture`. Bases literales .48 `383eefc1` y .46 `209c7cfa`. DEC-001 y DEC-002. Continuar con la cohorte sintética, su auditor y el plan del lanzador. La ventana física se coordina después de comprobar el relevo de .47 y la huella exacta del contrato.
+
 ## Descarga privada de evidencia de devolución en Mobile
 
 Servidor_MONGE · MOB-07 · Almacén y Administración · Rama `codex/mobile-fase3/return-evidence-read`. Producto `b2982b5b`, base .45 `2ed7a766` y .43 ratificada `21fb62d1`.
