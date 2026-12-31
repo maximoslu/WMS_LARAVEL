@@ -12,7 +12,7 @@ use App\Services\Audit\AuditLogService;
 use App\Services\GoodsDispatches\DispatchBoard;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\GoodsDispatches\DispatchSimulations;
-use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
+use App\Services\GoodsDispatches\GoodsDispatchDeliveryNote;
 use App\Services\GoodsDispatches\TransportDispatchLookup;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
@@ -199,15 +199,14 @@ final class DispatchManifestController extends Controller
         int $warehouse,
         int $dispatch,
         GoodsDispatchController $dispatchController,
-        GoodsDispatchWorkflowService $workflow,
+        GoodsDispatchDeliveryNote $deliveryNote,
         AuditLogService $audit,
     ) {
         $this->authorizeScope($request, $client, $warehouse);
         $record = $this->dispatches->issued($client, $warehouse, $dispatch);
-        abort_if($record->merchandise_request_id !== null && ! $record->merchandiseRequest()->where('client_id', $client)->exists(), 404);
-        $record->setRelation('decaDocument', TransportDispatchLookup::linkedDeca($record));
+        $this->dispatches->prepareDeliveryNoteRelations($record);
 
-        return $dispatchController->deliveryNotePdf($request, $record, $workflow, $audit);
+        return $dispatchController->deliveryNotePdf($request, $record, $deliveryNote, $audit);
     }
 
     public function downloadDeca(

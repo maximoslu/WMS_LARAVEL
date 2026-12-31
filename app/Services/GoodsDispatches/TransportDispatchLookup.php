@@ -59,9 +59,37 @@ final class TransportDispatchLookup
 
     public function issued(int $clientId, int $warehouseId, int $dispatchId): GoodsDispatch
     {
+        return $this->issuedQuery($clientId, $warehouseId)->findOrFail($dispatchId);
+    }
+
+    public function issuedByReference(int $clientId, int $warehouseId, string $reference): GoodsDispatch
+    {
+        $historicId = $this->referenceId($reference, 'SAL');
+        $matches = $this->issuedQuery($clientId, $warehouseId)
+            ->where(fn (Builder $query) => $query->where('dispatch_number', $reference)
+                ->when($historicId !== null, fn (Builder $reference) => $reference->orWhere(
+                    fn (Builder $historic) => $historic->whereKey($historicId)->where(
+                        fn (Builder $fallback) => $fallback->whereNull('dispatch_number')->orWhere('dispatch_number', '')
+                    )
+                )))
+            ->orderBy('id')->limit(2)->get();
+        $dispatch = $matches->count() === 1 ? $matches->first() : null;
+        abort_unless($dispatch !== null && $dispatch->dispatchNumber() === $reference, 404);
+
+        return $dispatch;
+    }
+
+    public function prepareDeliveryNoteRelations(GoodsDispatch $dispatch): void
+    {
+        abort_if($dispatch->merchandise_request_id !== null
+            && ! $dispatch->merchandiseRequest()->where('client_id', $dispatch->client_id)->exists(), 404);
+        $dispatch->setRelation('decaDocument', self::linkedDeca($dispatch));
+    }
+
+    private function issuedQuery(int $clientId, int $warehouseId): Builder
+    {
         return $this->transported($clientId, $warehouseId)
-            ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED])
-            ->findOrFail($dispatchId);
+            ->whereIn('status', [GoodsDispatch::STATUS_SENT, GoodsDispatch::STATUS_COMPLETED]);
     }
 
     public static function linkedDeca(GoodsDispatch $dispatch): ?DecaDocument

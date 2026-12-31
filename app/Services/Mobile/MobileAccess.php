@@ -171,6 +171,10 @@ final class MobileAccess
             && ($loadingScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => 'dispatch-loading.read', 'scopes' => $loadingScopes] + $scope;
         }
+        if (MobileDispatchDeliveryNote::enabled() && MobileDispatchDeliveryNote::allowsActor($user)
+            && ($dispatchScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileDispatchDeliveryNote::CAPABILITY, 'scopes' => $dispatchScopes] + $scope;
+        }
         if ($this->guidedReceipts->enabled() && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)
             && ($guidedReceiptScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => 'receipts.guided.execute', 'scopes' => $guidedReceiptScopes] + $scope;
