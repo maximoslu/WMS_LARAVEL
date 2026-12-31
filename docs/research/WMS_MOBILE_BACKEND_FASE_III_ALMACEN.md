@@ -1,5 +1,10 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Alta supervisora de comprobación documental de una entrada
+
+Servidor_MONGE · MOB-07 · Administración y Almacén · Rama `codex/mobile-fase3/receipt-task-creation`, base .49 `6ec943b5` y pin .62 `9dddb4c8`. DEC-001 y DEC-002. Continuar en este árbol aislado. Turno ya identifica entradas con aviso, líneas y nave acreditada, pendientes y sin tarea operativa abierta. El alta reutilizará `TaskCommands::create` y un paso WMS de comprobación documental. La primera verificación cotejará alta, custodia, comprobante, tarea abierta y cierre en terminal PDA con inventario intacto.
+
+
 ## Reinspección conforme de una devolución retenida
 
 Servidor_MONGE · MOB-07 · Almacén · Rama `codex/mobile-fase3/return-reinspection`. Producto .48 `2ccb74f8`, base .47 `3efbffe2` e integración `546b70bc` con descarga .46, ajuste CORS `19a12890` y retención .43 ratificada.
