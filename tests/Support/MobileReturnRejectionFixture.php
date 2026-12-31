@@ -19,17 +19,13 @@ use App\Services\Locations\Eligibility\LocationAccreditation;
 use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
 use App\Support\Stock\LotNormalizer;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 final class MobileReturnRejectionFixture
 {
     private const REASON = 'Rechazo sintetico de dos unidades con dano documentado';
-
-    private const INSPECTION = 'Dano sintetico acreditado en las dos unidades inspeccionadas';
 
     private readonly MobilePortalReturnLabFixture $portal;
 
@@ -45,7 +41,7 @@ final class MobileReturnRejectionFixture
             $cases = $this->portal->intakeCases();
             $admin = $this->actor('administracion');
             foreach ($cases as $side => $case) {
-                $this->prepare($case, $admin, $this->actor($side === 'other' ? 'almacen2' : 'almacen'));
+                MobileReturnEvidenceFixture::prepareDamagedReturn($case, $admin, $this->actor($side === 'other' ? 'almacen2' : 'almacen'));
             }
             $primary = $cases['own'];
             $other = $cases['other'];
@@ -71,38 +67,6 @@ final class MobileReturnRejectionFixture
                 'ownerLogin' => $actors['ownerLogin'], 'otherOwnerLogin' => $actors['otherLogin'], 'baseline' => $baseline,
             ];
         }), [EvaluateStockAlertsJob::class]);
-    }
-
-    private function prepare(ReturnCase $case, User $admin, User $operator): void
-    {
-        $workflow = app(ReturnWorkflow::class);
-        $workflow->execute($admin, $case, 'authorize', [
-            'operation_key' => (string) Str::uuid(), 'reason' => 'Autorizacion de devolucion de tres unidades', 'requires_client_decision' => true,
-        ]);
-        $workflow->execute($operator, $case, 'arrive', [
-            'operation_key' => (string) Str::uuid(), 'reason' => 'Llegada sintetica de devolucion de tres unidades',
-        ]);
-        $line = $case->lines()->sole();
-        $workflow->execute($operator, $case, 'receive', [
-            'operation_key' => (string) Str::uuid(), 'line_id' => $line->id, 'received' => 2, 'reason' => 'Cotejo de dos unidades presentadas',
-        ]);
-        $file = tmpfile();
-        if ($file === false) {
-            throw new RuntimeException('No se pudo preparar el PDF temporal de la cohorte.');
-        }
-        try {
-            if (fwrite($file, MobileReturnEvidenceFixture::bytes()) !== MobileReturnEvidenceFixture::SIZE || ! fflush($file)) {
-                throw new RuntimeException('El PDF temporal de la cohorte no está completo.');
-            }
-            $evidence = new UploadedFile(stream_get_meta_data($file)['uri'], 'inspeccion.pdf', 'application/pdf', test: true);
-            $workflow->execute($operator, $case, 'inspect', [
-                'operation_key' => (string) Str::uuid(), 'line_id' => $line->id,
-                'classification' => 'damaged', 'lot' => $line->movement->lot, 'reason' => self::INSPECTION,
-                'units_per_pallet' => 10, 'pallet_count' => 0, 'peak_quantities' => '2',
-            ], $evidence);
-        } finally {
-            fclose($file);
-        }
     }
 
     private function hold(ReturnCase $case, ReturnLine $line, User $admin): void
@@ -175,7 +139,7 @@ final class MobileReturnRejectionFixture
             $checks[$side.'.expediente'] = $case->state === 'inspection' && $case->arrived_at !== null && $case->authorized_at !== null
                 && $case->closed_at === null && $case->requires_client_decision && ! $case->events()->where('action', 'client_decision')->exists();
             $checks[$side.'.linea'] = $part->state === $state && $part->classification === 'damaged'
-                && $part->expected_units === 3 && $part->received_units === 2 && $part->defect === self::INSPECTION
+                && $part->expected_units === 3 && $part->received_units === 2 && $part->defect === MobileReturnEvidenceFixture::INSPECTION_REASON
                 && ($part->observations['lot'] ?? null) === LotNormalizer::normalize($part->movement->lot);
             $checks[$side.'.portal'] = $detail['state'] === 'inspection' && count($detail['lines']) === 1
                 && $detail['lines'][0]['state'] === $state && $detail['lines'][0]['received_units'] === 2

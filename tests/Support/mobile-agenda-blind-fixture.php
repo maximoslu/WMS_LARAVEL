@@ -36,6 +36,7 @@ use Tests\Support\MobileReceiptQuarantineFixture;
 use Tests\Support\MobileReceiptQuarantineReleaseAuditException;
 use Tests\Support\MobileReceiptQuarantineReleaseFixture;
 use Tests\Support\MobileReturnClosureFixture;
+use Tests\Support\MobileReturnHoldFixture;
 use Tests\Support\MobileReturnReintegrationStockFixture;
 use Tests\Support\MobileReturnRejectionFixture;
 use Tests\Support\MobileSupervisorReturnAuthorizationAuditException;
@@ -97,13 +98,14 @@ try {
     $returnReintegrationRequested = getenv('WMS_MOBILE_GROUP_RETURN_REINTEGRATION') === 'true';
     $returnClosureRequested = getenv('WMS_MOBILE_GROUP_RETURN_CLOSURE') === 'true';
     $returnRejectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_REJECTION') === 'true';
+    $returnHoldRequested = getenv('WMS_MOBILE_GROUP_RETURN_HOLD') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
         'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
         'receive' => $returnReceivingRequested, 'inspect' => $returnInspectionRequested,
         'inspect_evidence' => $returnInspectionEvidenceRequested,
         'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
-        'reject' => $returnRejectionRequested,
+        'reject' => $returnRejectionRequested, 'hold' => $returnHoldRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
@@ -112,6 +114,7 @@ try {
         || ($returnReintegrationRequested && (config('mobile.return_reintegration') !== true || ! (new MobileReturnReintegrationStockFixture($cohort))->usesDedicatedQueue()))
         || ($returnClosureRequested && config('mobile.return_closure') !== true)
         || ($returnRejectionRequested && config('mobile.return_rejection') !== true)
+        || ($returnHoldRequested && (config('mobile.return_hold') !== true || ! (new MobileReturnReintegrationStockFixture($cohort, hold: true))->usesDedicatedQueue()))
         || ($portalDecisionRequested && config('mobile.portal_return_decision') !== true)
         || ($returnModes !== [] && (! EnsureClientPortalSelfService::enabled() || EnsureClientPortalSelfService::pilotMode()))) {
         exit(65);
@@ -120,6 +123,7 @@ try {
     $supervisorReturn = match ($returnAction) {
         'close' => new MobileReturnClosureFixture($cohort),
         'reject' => new MobileReturnRejectionFixture($cohort),
+        'hold' => new MobileReturnHoldFixture($cohort),
         null => null,
         default => new MobileSupervisorReturnAuthorizationFixture($cohort, action: $returnAction),
     };
