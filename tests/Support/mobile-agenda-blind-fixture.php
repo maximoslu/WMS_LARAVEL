@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Queue;
 use Tests\Support\MobileAgendaBlindFixture;
 use Tests\Support\MobileBookingApprovalAuditException;
 use Tests\Support\MobileBookingApprovalFixture;
+use Tests\Support\MobileBookingPlanningAuditException;
+use Tests\Support\MobileBookingPlanningFixture;
 use Tests\Support\MobileBookingSubmissionAuditException;
 use Tests\Support\MobileBookingSubmissionFixture;
 use Tests\Support\MobileCountDiscrepancyLabFixture;
@@ -69,6 +71,8 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $bookingPlanning = getenv('WMS_MOBILE_GROUP_BOOKING_PLANNING') === 'true' ? new MobileBookingPlanningFixture($cohort) : null;
+    $browserBookingPlanning = $bookingPlanning !== null && getenv('WMS_MOBILE_GROUP_BOOKING_PLANNING_BROWSER') === 'true';
     $bookingSubmission = getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION') === 'true' ? new MobileBookingSubmissionFixture($cohort) : null;
     $browserBookingSubmission = $bookingSubmission !== null && getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER') === 'true';
     $bookingModes = array_keys(array_filter([
@@ -77,7 +81,9 @@ try {
         'cancellation' => getenv('WMS_MOBILE_GROUP_BOOKING_CANCELLATION') === 'true',
     ]));
     if (count($bookingModes) > 1 || ($bookingSubmission !== null && ($bookingModes !== []
-        || config('mobile.portal_booking_submission') !== true || ! $bookingSubmission->usesDedicatedQueue()))) {
+        || config('mobile.portal_booking_submission') !== true || ! $bookingSubmission->usesDedicatedQueue()))
+        || ($bookingPlanning !== null && ($bookingModes !== [] || $bookingSubmission !== null
+            || config('mobile.booking_planning') !== true || ! $bookingPlanning->usesDedicatedQueue()))) {
         exit(65);
     }
     $bookingDecision = $bookingModes[0] ?? null;
@@ -248,6 +254,7 @@ try {
             $fixture->close(...),
             fn (): array => $bookingApproval?->close() ?? [],
             fn (): array => $bookingSubmission?->close() ?? [],
+            fn (): array => $bookingPlanning?->close() ?? [],
             fn (): array => $countDiscrepancies?->close() ?? [],
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
@@ -309,6 +316,10 @@ try {
             default => $packing->audit($packingSnapshot),
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($bookingPlanning?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_BOOKING_PLANNING_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserBookingPlanning,
+            ) ?? [])
             + ($bookingSubmission?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
                 (string) getenv('WMS_MOBILE_GROUP_BOOKING_SUBMISSION_DATE'),
@@ -342,6 +353,8 @@ try {
             + ($multi?->auditMulti($multiSnapshot, $browserMulti) ?? [])
             + ($shortage?->auditShortage($shortageSnapshot, $browserShortage) ?? [])
             + ($shortageReview?->audit($shortageReviewSnapshot) ?? []));
+    } elseif ($bookingPlanning !== null) {
+        $result = $bookingPlanning->seedWithAgenda($fixture);
     } elseif ($bookingSubmission !== null) {
         $result = $bookingSubmission->seedWithAgenda($fixture);
     } elseif ($bookingApproval !== null) {
@@ -372,7 +385,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobileBookingSubmissionAuditException|MobileBookingApprovalAuditException|MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
+} catch (MobileBookingPlanningAuditException|MobileBookingSubmissionAuditException|MobileBookingApprovalAuditException|MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
