@@ -1,5 +1,13 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Asignación supervisora de una tarea de recepción
+
+31/12/2026, 02:46 Madrid · MOB-05 · Rama `codex/mobile-fase3/task-supervisor-assignment` en Servidor_MONGE. Se conservó la implementación parcial y se incorporó la base .28 completa `e0c9d4c4`. Alcance en el contrato .41, lista de operarios por pareja, primera asignación canónica y comprobante recuperable.
+
+DEC-001. Árbol cedido a esta tarea, con cambios de partida conservados. La ventana y publicación se coordinan aparte.
+
+DEC-002. Fijar primero el contrato, validar la versión y los ámbitos, y verificar en SQLite un solo evento de asignación, sin arrendamiento de tarea ni cambios de entrada o inventario.
+
 ## Liberación supervisora de una cuarentena ordinaria
 
 31/12/2026, 02:32 Madrid · MOB-05 · Rama `codex/mobile-fase3/quarantine-release` sobre `8d2e4999` en Servidor_MONGE. Alcance en el contrato .40, el perímetro de Administración, el cotejo de una partida ordinaria y su comprobante recuperable. La operación existente `ReceiptQuarantine::release` cambia el estado de la partida bajo los bloqueos canónicos y registra un movimiento `UNBLOCK`.
