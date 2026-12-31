@@ -13,11 +13,13 @@ use App\Services\Mobile\MobileSessionService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
 use Tests\Support\MobileReceiptTaskCreationAuditException;
 use Tests\Support\MobileReceiptTaskCreationFixture;
+use Tests\Support\MobileReturnEvidenceFixture;
 use Tests\TestCase;
 
 final class MobileReceiptTaskCreationFixtureTest extends TestCase
@@ -281,6 +283,56 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         ], $fixture->audit($manifest['baseline'], true));
         $this->assertSame(['receiptTaskCreationScopesRetired' => 2, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
         $this->getJson($proof, $newFamily)->assertNotFound();
+    }
+
+    public function test_private_receipt_document_cohort_audits_one_download_and_preserves_its_task_and_file(): void
+    {
+        [$admin, $operator] = $this->actors();
+        config(['mobile.receipt_check_document' => true, 'mobile.receipt_check_completion' => true]);
+        Storage::fake('local');
+        $fixture = new MobileReceiptCheckCompletionFixture('RL31DEC73A004', document: true);
+        $manifest = $fixture->seed();
+        $task = self::API.'/'.$manifest['taskId'];
+        $document = $task.'/receipt-check-document';
+        $baseline = $manifest['baseline'];
+        $headers = $this->headers($operator);
+        $this->assertSame(0, $fixture->audit($baseline, false)['receiptCheckDocumentDownloads']);
+        $this->assertSame(606, $manifest['fileBytes']);
+        $this->assertSame(MobileReturnEvidenceFixture::SHA256, $manifest['fileSha256']);
+
+        $this->getJson(self::API.'/'.$manifest['webTaskId'].'/receipt-check-document', $headers)->assertConflict();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].'/receipt-check-document', $headers)->assertNotFound();
+        $this->getJson($document, $this->headers($admin))->assertForbidden();
+        $this->getJson($document)->assertUnauthorized();
+
+        $key = (string) Str::uuid();
+        $this->postJson($task.'/assignment', ['version' => 1], $headers + ['Idempotency-Key' => $key])
+            ->assertOk()->assertJsonPath('assignment.id', $key)->assertJsonPath('version', 2);
+        $before = $this->getJson($task.'/receipt-check-context', $headers)->assertOk()
+            ->assertJsonPath('taskStatus', 'pending')->assertJsonPath('assignmentId', $key)->json();
+        $this->getJson($document, $this->headers($operator))->assertConflict();
+        $response = $this->get($document, $headers)->assertOk()->assertHeader('Content-Length', '606');
+        $this->assertSame($manifest['fileSha256'], hash('sha256', $response->getContent()));
+        $this->getJson($task.'/receipt-check-context', $headers)->assertOk()->assertExactJson($before);
+
+        $this->assertSame([
+            'receiptCheckDocumentDownloads' => 1, 'receiptCheckDocumentMobileTakes' => 1,
+            'receiptCheckDocumentStatus' => 'pending', 'receiptCheckDocumentVersion' => 2,
+            'receiptCheckDocumentFileBytes' => 606, 'receiptCheckDocumentMovements' => 0,
+        ], $fixture->audit($baseline, true));
+
+        $this->get($document, $headers)->assertOk();
+        try {
+            $fixture->audit($baseline, true);
+            $this->fail('El auditor debe rechazar una descarga adicional.');
+        } catch (MobileReceiptTaskCreationAuditException $exception) {
+            $this->assertStringContainsString('documento.descarga_unica', $exception->getMessage());
+        }
+
+        $this->assertSame(['receiptTaskCreationScopesRetired' => 2, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
+        $receiptPath = DB::table('goods_receipts')->where('receipt_number', $manifest['receiptReference'])->value('document_path');
+        Storage::disk('local')->assertExists($receiptPath);
+        $this->getJson($document, $headers)->assertNotFound();
     }
 
     private function actors(): array
