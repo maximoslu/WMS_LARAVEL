@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.56
+  version: 1.8.0-lab.57
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -1472,6 +1472,44 @@ paths:
       description: Recupera el comprobante original de la identidad que registró el rechazo mientras conserva el acceso a la pareja.
       responses:
         '200': { $ref: '#/components/responses/MobileBookingRejectionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/bookings:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: submitMobilePortalBooking
+      x-mobile-capability: portal.bookings.submit
+      description: Registra la solicitud de Agenda para el cliente titular. WMS deja pendientes la nave y la franja. Admite hasta 8192 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalBookingSubmissionInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobilePortalBookingSubmissionReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/bookings/operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePortalBookingSubmissionReceipt
+      x-mobile-capability: portal.bookings.submit
+      description: Recupera el comprobante original de solicitud con la misma identidad y acceso vigente al cliente.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalBookingSubmissionReceipt' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
@@ -3723,6 +3761,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobilePortalBookingSubmissionReceipt:
+      description: Comprobante de alta de una solicitud de Agenda del titular.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalBookingSubmissionReceipt' }
     MobileBookingCancellationReceipt:
       description: Comprobante de la cancelación de agenda registrada en WMS.
       headers:
@@ -5597,6 +5643,29 @@ components:
         clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         warehouseId: { type: [string, 'null'], pattern: '^[1-9][0-9]{0,18}$' }
         state: { type: string, const: cancelado }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobilePortalBookingSubmissionInput:
+      type: object
+      required: [type, scheduledDate, carrierName]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [entrada, salida, mixto, otro] }
+        scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        carrierName: { type: string, minLength: 1, maxLength: 255 }
+        notes: { type: [string, 'null'], maxLength: 5000 }
+    MobilePortalBookingSubmissionReceipt:
+      type: object
+      required: [operationKey, bookingId, clientId, state, reference, type, scheduledDate, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        bookingId: { $ref: '#/components/schemas/MobileBookingApprovalId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        state: { type: string, const: solicitado }
+        reference: { type: string, minLength: 1 }
+        type: { type: string, enum: [entrada, salida, mixto, otro] }
+        scheduledDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileBookingPage:
