@@ -208,7 +208,66 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Http::assertNothingSent();
     }
 
-    private function fixture(bool $reply = false): MobilePortalIncidentCaseReadFixture
+    public function test_administration_reads_only_current_scoped_client_cases_without_exposing_attachment_details(): void
+    {
+        $fixture = $this->fixture(adminRead: true);
+        $manifest = $fixture->seed();
+        $root = self::API.'/administration/incident-cases';
+        $client = '?clientId='.$manifest['clientId'];
+        $outside = '?clientId='.$manifest['otherClientId'];
+        $thread = $root.'/'.$manifest['caseId'];
+        $supervisor = $this->headers($manifest['adminLogin']);
+        $control = $this->headers($manifest['unscopedAdminLogin']);
+        $owner = $this->headers($manifest['ownerLogin']);
+        $warehouse = $this->headers($manifest['warehouseLogin']);
+
+        $this->getJson(self::API.'/me', $supervisor)->assertOk()->assertJsonFragment([
+            'key' => 'administration.incident-cases.read', 'clientIds' => [$manifest['clientId']],
+        ])->assertJsonMissing(['key' => 'portal.incident-cases.read']);
+        $this->getJson(self::API.'/me', $control)->assertOk()->assertJsonMissing(['key' => 'administration.incident-cases.read']);
+        $this->getJson($root.$client.'&limit=1', $supervisor)->assertOk()->assertJsonPath('clientId', $manifest['clientId'])
+            ->assertJsonPath('items.0.id', $manifest['caseId'])->assertJsonPath('items.0.subject', $manifest['reference'])->assertJsonPath('nextPage', 2);
+        $this->getJson($root.$client.'&limit=1&page=2', $supervisor)->assertOk()
+            ->assertJsonPath('items.0.id', $manifest['secondCaseId'])->assertJsonPath('nextPage', null);
+        $first = $this->getJson($thread.$client.'&limit=1', $supervisor)->assertOk()->assertJsonPath('clientId', $manifest['clientId'])
+            ->assertJsonPath('case.id', $manifest['caseId'])->assertJsonPath('items.0.origin', 'client')
+            ->assertJsonPath('items.0.body', $manifest['clientMessage'])->assertJsonPath('nextPage', 2)->json('items.0');
+        $second = $this->getJson($thread.$client.'&limit=1&page=2', $supervisor)->assertOk()
+            ->assertJsonPath('items.0.origin', 'staff')->assertJsonPath('items.0.body', $manifest['supervisorMessage'])->assertJsonPath('nextPage', null)
+            ->assertDontSee($manifest['attachmentName'], false)->assertDontSee('portal-private', false)->json('items.0');
+        $this->assertEqualsCanonicalizing(['body', 'createdAt', 'origin'], array_keys($first));
+        $this->assertEqualsCanonicalizing(['body', 'createdAt', 'origin'], array_keys($second));
+        $this->assertLessThan($second['createdAt'], $first['createdAt']);
+        foreach ([$root.$outside, $thread.$outside, $root.'/'.$manifest['otherCaseId'].$client, $root.'/'.$manifest['returnCaseId'].$client] as $route) {
+            $this->getJson($route, $supervisor)->assertNotFound();
+        }
+        foreach ([$root.$client, $thread.$client] as $route) {
+            $this->getJson($route, $control)->assertNotFound();
+            $this->getJson($route, $owner)->assertForbidden();
+            $this->getJson($route, $warehouse)->assertForbidden();
+            $this->getJson($route)->assertUnauthorized();
+        }
+
+        $scope = DB::table('operational_task_scopes')->where('client_id', $manifest['clientId']);
+        $this->assertSame(1, $scope->update(['enabled' => false]));
+        try {
+            $this->getJson(self::API.'/me', $supervisor)->assertOk()->assertJsonMissing(['key' => 'administration.incident-cases.read']);
+            $this->getJson($thread.$client, $supervisor)->assertNotFound();
+        } finally {
+            $scope->update(['enabled' => true]);
+        }
+        $this->assertSame([
+            'cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => 0, 'notices' => 0, 'stockEffects' => 0,
+        ], $fixture->audit($manifest['baseline']));
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 6, 'retiredScopes' => 1, 'revokedSessions' => 3], $fixture->close());
+        $this->getJson($thread.$client, $supervisor)->assertUnauthorized();
+        $file = PortalCase::query()->where('public_id', $manifest['caseId'])->sole()->messages()->findOrFail($manifest['attachmentId']);
+        $this->assertSame($manifest['fileSha256'], hash('sha256', Storage::disk('local')->get($file->attachment_path)));
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
+    private function fixture(bool $reply = false, bool $adminRead = false): MobilePortalIncidentCaseReadFixture
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
             || config('database.connections.sqlite.database') !== ':memory:' || filled(config('database.connections.sqlite.url'))
@@ -221,9 +280,10 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Storage::fake('local');
         Mail::fake();
         Http::preventStrayRequests();
-        $fixture = new MobilePortalIncidentCaseReadFixture($reply ? 'RL31DEC64A001' : 'RL31DEC63A001', reply: $reply);
+        $cohort = $adminRead ? 'RL31DEC66A001' : ($reply ? 'RL31DEC64A001' : 'RL31DEC63A001');
+        $fixture = new MobilePortalIncidentCaseReadFixture($cohort, reply: $reply, adminRead: $adminRead);
         config([
-            'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => true,
+            'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => ! $adminRead, 'mobile.admin_portal_cases_read' => $adminRead,
             'mobile.portal_incident_cases' => false, 'mobile.portal_case_reply' => $reply,
             'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => true,
             'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
@@ -234,6 +294,10 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
             ->create(['email' => 'aurora@mobile-lab.test', 'client_id' => $template->id]);
         User::factory()->withRole(Role::query()->where('slug', Role::ADMINISTRACION)->sole())
             ->create(['email' => 'administracion@mobile-lab.test']);
+        if ($adminRead) {
+            User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())
+                ->create(['email' => 'almacen@mobile-lab.test']);
+        }
 
         return $fixture;
     }

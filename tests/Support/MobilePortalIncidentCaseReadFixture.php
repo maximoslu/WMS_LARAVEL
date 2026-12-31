@@ -26,9 +26,9 @@ final class MobilePortalIncidentCaseReadFixture
 
     private readonly string $prefix;
 
-    public function __construct(private readonly string $cohort, private readonly bool $reply = false)
+    public function __construct(private readonly string $cohort, private readonly bool $reply = false, private readonly bool $adminRead = false)
     {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($reply && $adminRead)) {
             throw new RuntimeException('Cohorte sintética de lectura de Atención inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.'-CAR';
@@ -36,7 +36,9 @@ final class MobilePortalIncidentCaseReadFixture
 
     public function queueName(): string
     {
-        return 'mobile-portal-cases-'.($this->reply ? 'reply-' : 'read-').strtolower($this->cohort);
+        $action = $this->adminRead ? 'admin-read' : ($this->reply ? 'reply' : 'read');
+
+        return 'mobile-portal-cases-'.$action.'-'.strtolower($this->cohort);
     }
 
     public function seed(): array
@@ -60,6 +62,11 @@ final class MobilePortalIncidentCaseReadFixture
                 $delegate = $this->account($template, $client, 'delegate', ['cases']);
                 $control = $this->account($template, $client, 'control', ['reports']);
                 $other = $this->account($template, $otherClient, 'other');
+                $controlAdmin = null;
+                if ($this->adminRead) {
+                    $controlAdmin = $this->account($staff, null, 'admin-control');
+                    $staff = $this->account($staff, null, 'admin');
+                }
                 $warehouse = Warehouse::query()->create([
                     'client_id' => $client->id, 'name' => 'Nave sintética Atención '.$this->cohort, 'code' => $this->prefix, 'active' => true,
                 ]);
@@ -118,6 +125,10 @@ final class MobilePortalIncidentCaseReadFixture
                 ] + ($this->reply ? [
                     'resolvedCaseId' => $secondary->public_id, 'resolvedReference' => $secondary->subject, 'replyBody' => $this->replyBody(),
                     'updatedAt' => $primary->updated_at->utc()->toIso8601ZuluString(), 'updatedAtSql' => $primary->getRawOriginal('updated_at'),
+                ] : []) + ($this->adminRead ? [
+                    'adminLogin' => $staff->email, 'unscopedAdminLogin' => $controlAdmin->email,
+                    'warehouseLogin' => User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)
+                        ->whereHas('role', fn ($query) => $query->where('slug', Role::ALMACEN))->sole()->email,
                 ] : []);
             });
         } catch (Throwable $exception) {
@@ -139,12 +150,12 @@ final class MobilePortalIncidentCaseReadFixture
         return $client;
     }
 
-    private function account(User $template, Client $client, string $account, ?array $grants = null): User
+    private function account(User $template, ?Client $client, string $account, ?array $grants = null): User
     {
         $actor = new User;
         $actor->forceFill([
             'name' => 'Cuenta sintética Atención '.$account, 'email' => $this->email($account),
-            'client_id' => $client->id, 'role_id' => $template->role_id, 'active' => true, 'portal_notices_enabled' => false,
+            'client_id' => $client?->id, 'role_id' => $template->role_id, 'active' => true, 'portal_notices_enabled' => false,
             'portal_permissions' => $grants, 'password' => $template->getAuthPassword(),
         ])->save();
 
@@ -211,7 +222,8 @@ final class MobilePortalIncidentCaseReadFixture
     {
         $cases = DB::table('portal_cases')->whereIn('client_id', $clients)->orderBy('id')->get();
         $messages = DB::table('portal_case_messages')->whereIn('portal_case_id', $cases->pluck('id'))->orderBy('id')->get();
-        $users = DB::table('users')->whereIn('client_id', $clients)->orderBy('id')
+        $users = User::query()->whereIn('client_id', $clients)->when($this->adminRead, fn ($query) => $query->orWhereIn('email', $this->adminLogins()))
+            ->orderBy('id')->toBase()
             ->get(['id', 'client_id', 'role_id', 'active', 'portal_permissions', 'portal_notices_enabled']);
         $returnIds = DB::table('return_cases')->select('id')->whereIn('client_id', $clients);
         $state = [
@@ -230,7 +242,8 @@ final class MobilePortalIncidentCaseReadFixture
                     ->orderBy('operation_key')->get() : collect(),
             'return_lines' => DB::table('return_lines')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
             'return_events' => DB::table('return_events')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
-            'audit_logs' => DB::table('audit_logs')->whereIn('client_id', $clients)->whereNot(fn ($query) => $query
+            'audit_logs' => DB::table('audit_logs')->where(fn ($query) => $query->whereIn('client_id', $clients)
+                ->when($this->adminRead, fn ($query) => $query->orWhereIn('user_id', $users->pluck('id'))))->whereNot(fn ($query) => $query
                 ->where('module', 'mobile')->where('source', 'mobile_lab')->whereNotNull('user_id')->whereIn('user_id', $users->pluck('id'))
                 ->whereIn('event', ['mobile_session_started', 'mobile_session_refreshed', 'mobile_session_revoked']))->orderBy('id')->get(),
         ];
@@ -271,11 +284,18 @@ final class MobilePortalIncidentCaseReadFixture
         return 'read-'.strtolower($this->cohort).'-'.$account.'@mobile-lab.test';
     }
 
+    private function adminLogins(): array
+    {
+        return [$this->email('admin'), $this->email('admin-control')];
+    }
+
     public function close(): array
     {
         return DB::transaction(function (): array {
             $clients = $this->clients();
-            $accounts = User::query()->whereIn('client_id', $clients)->whereIn('email', array_map($this->email(...), ['owner', 'delegate', 'control', 'other']));
+            $accounts = User::query()->where(fn ($query) => $query->whereIn('client_id', $clients)
+                ->whereIn('email', array_map($this->email(...), ['owner', 'delegate', 'control', 'other']))
+                ->when($this->adminRead, fn ($query) => $query->orWhere(fn ($query) => $query->whereNull('client_id')->whereIn('email', $this->adminLogins()))));
             $sessions = MobileSession::query()->whereIn('user_id', (clone $accounts)->select('id'))->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $scopes = OperationalTaskScope::query()->whereIn('client_id', $clients)->where('enabled', true)->update(['enabled' => false]);
             $retired = $accounts->where('active', true)->update(['active' => false]);
