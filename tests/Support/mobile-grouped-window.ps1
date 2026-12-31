@@ -141,6 +141,7 @@ param(
     [switch]$ExecutiveClientDirectory,
     [switch]$ExecutiveClientCapacity,
     [switch]$ExecutiveShiftBoardProposals,
+    [switch]$ExecutiveDailyOperations,
     [switch]$BookingOperation,
     [switch]$ExecutiveShiftBoard,
     [switch]$LocationCapacity
@@ -194,7 +195,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard -and !$ExecutiveDailyOperations
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -255,11 +256,12 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals) {
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals -or $ExecutiveDailyOperations) {
     $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
         elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
         elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
+        elseif ($ExecutiveDailyOperations) { 'ExecutiveDailyOperations' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
@@ -485,6 +487,7 @@ if ($DraftSubmit) { Write-Output 'Opt-in adicional: envío de borrador del titul
 if ($PortalIncidentCases) { Write-Output 'Opt-in adicional: casos de incidencia para clientes acreditados en el piloto de autoservicio.' }
 if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos generales e hilo paginado, delegación, ámbito y preservación de adjunto privado.' }
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
+if ($ExecutiveDailyOperations) { Write-Output 'Operaciones diarias: Dirección lee dos clientes activos por fecha; día ausente, cero registrado, ámbitos y conservación del WMS.' }
 if ($ExecutiveShiftBoardProposals) { Write-Output 'Propuestas de turno: Dirección y Administración leen tres propuestas de la pareja acreditada; otro par y Almacén quedan excluidos.' }
 if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
 if ($ExecutiveClientCapacity) { Write-Output 'Clientes a capacidad: dos parejas vigentes con ubicaciones acreditadas y una pareja activa fuera de ámbito.' }
@@ -627,6 +630,7 @@ try {
     $script:mobileGroupedLocationCapacity = $LocationCapacity.IsPresent
     $script:mobileGroupedExecutiveClientDirectory = $ExecutiveClientDirectory.IsPresent
     $script:mobileGroupedExecutiveShiftBoardProposals = $ExecutiveShiftBoardProposals.IsPresent
+    $script:mobileGroupedExecutiveDailyOperations = $ExecutiveDailyOperations.IsPresent
     $script:mobileGroupedExecutiveClientCapacity = $ExecutiveClientCapacity.IsPresent
     $script:mobileGroupedBookingOperation = $BookingOperation.IsPresent
     $script:mobileGroupedExecutiveShiftBoard = $ExecutiveShiftBoard.IsPresent
@@ -694,7 +698,14 @@ try {
                 $environment.DB_QUEUE = 'mobile-executive-shift-proposals-' + $GroupCohort.ToLowerInvariant()
                 $environment.DECA_DISPATCH_ENABLED = 'false'
             }
-            $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_EXECUTIVE_DAILY_OPERATIONS = if ($script:mobileGroupedExecutiveDailyOperations) { 'true' } else { 'false' }
+            if ($script:mobileGroupedExecutiveDailyOperations) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-executive-daily-operations-' + $GroupCohort.ToLowerInvariant()
+            }
+            $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity -or $script:mobileGroupedExecutiveDailyOperations) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_EXECUTIVE_CLIENT_CAPACITY = if ($script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_EXECUTIVE_SHIFT_BOARD = if ($script:mobileGroupedExecutiveShiftBoard) { 'true' } else { 'false' }
             if ($script:mobileGroupedExecutiveShiftBoard) {
@@ -879,6 +890,7 @@ try {
     $executiveClientDirectorySeeded = $false
     $receiptCheckHistorySeeded = $false
     $shiftBoardProposalsSeeded = $false
+    $dailyOperationsSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
     $executiveShiftBoardSeeded = $false
@@ -1238,6 +1250,20 @@ try {
             }
             $bookingOperationEnvironment.WMS_MOBILE_GROUP_BOOKING_OPERATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
         }
+        if ($ExecutiveDailyOperations) {
+            $dailyScript = Join-Path $repo 'tests/Support/mobile-executive-daily-operations-fixture.php'
+            $dailyEnvironment = $groupFixtureEnvironment.Clone()
+            $dailySeed = Invoke-CapturedLabProcess $php @($dailyScript, 'seed') $dailyEnvironment
+            Write-LabTestResult $dailySeed
+            $dailyOperationsSeeded = $true
+            $operations = $dailySeed.Stdout | ConvertFrom-Json
+            $baseline = $operations.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $operations.queue -cne $dailyEnvironment.DB_QUEUE -or @($operations.items).Count -ne 6 -or @($operations.otherItems).Count -ne 2) {
+                throw 'No se acreditaron las huellas, la cola o los registros de Operaciones diarias.'
+            }
+            $dailyEnvironment.WMS_MOBILE_GROUP_DAILY_OPERATIONS_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($ExecutiveShiftBoardProposals) {
             $proposalsScript = Join-Path $repo 'tests/Support/mobile-executive-shift-board-proposals-fixture.php'
             $proposalsEnvironment = $groupFixtureEnvironment.Clone()
@@ -1437,6 +1463,28 @@ try {
                 TIME_TO = $operationalBooking.timeTo
                 LOADING_DOCK = $operationalBooking.loadingDock
                 PALLETS = $operationalBooking.pallets
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
+        if ($ExecutiveDailyOperations) {
+            $prefix = 'MAXIMO_LAB_EXECUTIVE_DAILY_OPERATIONS_'
+            $variables = @{
+                E2E = '1'
+                QUERY = $operations.query
+                CLIENT_ID = $operations.clientId
+                CLIENT_NAME = $operations.clientName
+                OTHER_CLIENT_ID = $operations.otherClientId
+                OTHER_CLIENT_NAME = $operations.otherClientName
+                INACTIVE_CLIENT_ID = $operations.inactiveClientId
+                DATE = $operations.date
+                EMPTY_DATE = $operations.emptyDate
+                EXECUTIVE_LOGIN = $operations.executiveLogin
+                ADMIN_LOGIN = $operations.adminLogin
+                CONTROL_LOGIN = $operations.controlLogin
+                DAY = ConvertTo-Json -InputObject $operations.day -Depth 4 -Compress
+                ITEMS = ConvertTo-Json -InputObject $operations.items -Depth 4 -Compress
+                OTHER_DAY = ConvertTo-Json -InputObject $operations.otherDay -Depth 4 -Compress
+                OTHER_ITEMS = ConvertTo-Json -InputObject $operations.otherItems -Depth 4 -Compress
             }
             foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
         }
@@ -2814,6 +2862,18 @@ try {
                         $retirement = $closedBookingNotices.Stdout | ConvertFrom-Json
                         if ($retirement.retiredAccounts -ne 4 -or $retirement.retiredClients -ne 2 -or $retirement.retiredWarehouses -ne 2) {
                             throw 'No se acreditó la retirada de cuentas, clientes y naves sintéticas de avisos de Agenda.'
+                        }
+                    }
+                }
+                if ($dailyOperationsSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($dailyScript, 'audit') $dailyEnvironment)
+                    } finally {
+                        $closedDailyOperations = Invoke-CapturedLabProcess $php @($dailyScript, 'close') $dailyEnvironment
+                        Write-LabTestResult $closedDailyOperations
+                        $retirement = $closedDailyOperations.Stdout | ConvertFrom-Json
+                        if ($retirement.retiredAccounts -ne 3 -or $retirement.retiredScopes -ne 2 -or $retirement.retiredWarehouses -ne 3 -or $retirement.retiredClients -ne 2 -or $retirement.archivedClients -ne 3) {
+                            throw 'No se acreditó la retirada de clientes, naves y cuentas de Operaciones diarias.'
                         }
                     }
                 }
