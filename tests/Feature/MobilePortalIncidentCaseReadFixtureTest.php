@@ -392,7 +392,56 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Http::assertNothingSent();
     }
 
-    private function fixture(bool $reply = false, bool $adminRead = false, bool $noticeRead = false): MobilePortalIncidentCaseReadFixture
+    public function test_a_delegate_opens_one_general_service_case_and_only_the_author_recovers_the_receipt(): void
+    {
+        $fixture = $this->fixture(caseOpening: true);
+        $manifest = $fixture->seed();
+        $before = $manifest['baseline'];
+        $owner = $this->headers($manifest['ownerLogin']);
+        $delegate = $this->headers($manifest['delegateLogin']);
+        $other = $this->headers($manifest['otherOwnerLogin']);
+        $control = $this->headers($manifest['unscopedDelegateLogin']);
+        $create = self::CASES.'/open';
+        $client = '?clientId='.$manifest['clientId'];
+        $body = array_intersect_key($manifest, array_flip(['clientId', 'category', 'subject', 'body']));
+
+        $this->getJson(self::API.'/me', $delegate)->assertOk()->assertJsonFragment([
+            'key' => 'portal.incident-cases.open', 'clientIds' => [$manifest['clientId']],
+        ])->assertJsonMissing(['key' => 'portal.incident-cases.create']);
+        $this->getJson(self::API.'/me', $control)->assertOk()->assertJsonMissing(['key' => 'portal.incident-cases.open']);
+        $this->getJson(self::CASES, $owner)->assertOk()->assertJsonCount(2, 'items');
+        $this->postJson($create, $body, $control + ['Idempotency-Key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson($create, $body, $other + ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
+        $this->assertSame(0, $fixture->audit($before)['casesOpened']);
+
+        $key = (string) Str::uuid();
+        $receipt = $this->postJson($create, $body, $delegate + ['Idempotency-Key' => $key])->assertCreated()
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('clientId', $manifest['clientId'])->assertJsonPath('correlationId', $key)
+            ->assertJsonPath('category', 'service')->assertJsonPath('caseState', 'open')->assertJsonPath('state', 'completed')
+            ->assertJsonMissingPath('body')->assertJsonMissingPath('subject')->json();
+        $operation = self::API.'/portal/incident-case-opening-operations/'.$key.$client;
+        $this->getJson($operation, $this->headers($manifest['delegateLogin']))->assertOk()->assertExactJson($receipt);
+        $this->getJson($operation, $owner)->assertNotFound();
+        $this->getJson($operation, $other)->assertNotFound();
+        $this->getJson($operation, $control)->assertForbidden();
+        $thread = self::CASES.'/'.$receipt['caseId'];
+        $this->getJson($thread, $owner)->assertOk()->assertJsonPath('case.subject', $manifest['subject'])->assertJsonPath('case.state', 'open')
+            ->assertJsonPath('case.createdAt', $receipt['recordedAt'])->assertJsonCount(1, 'items')->assertJsonPath('items.0.body', $manifest['body'])
+            ->assertJsonPath('items.0.origin', 'client')->assertJsonPath('items.0.hasAttachment', false);
+        $this->getJson($thread, $other)->assertNotFound();
+        $this->getJson($thread, $control)->assertForbidden();
+        $this->getJson(self::CASES, $other)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $manifest['otherCaseId']);
+
+        $this->assertSame([
+            'cases' => 5, 'generalCases' => 4, 'attachedFiles' => 1, 'domainWrites' => 1, 'notices' => 0, 'stockEffects' => 0,
+            'casesOpened' => 1, 'openingReceipts' => 1, 'openingAudits' => 1,
+        ], $fixture->audit($before, openingSeen: true));
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'retiredScopes' => 1, 'revokedSessions' => 5], $fixture->close());
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
+    private function fixture(bool $reply = false, bool $adminRead = false, bool $noticeRead = false, bool $caseOpening = false): MobilePortalIncidentCaseReadFixture
     {
         if (! $this->app->environment('testing') || config('database.default') !== 'sqlite'
             || config('database.connections.sqlite.database') !== ':memory:' || filled(config('database.connections.sqlite.url'))
@@ -406,16 +455,18 @@ final class MobilePortalIncidentCaseReadFixtureTest extends TestCase
         Mail::fake();
         Http::preventStrayRequests();
         $cohort = match (true) {
+            $caseOpening => 'RL31DEC70A001',
             $noticeRead => 'RL31DEC68A001',
             $adminRead && $reply => 'RL31DEC67A001',
             $adminRead => 'RL31DEC66A001',
             $reply => 'RL31DEC64A001',
             default => 'RL31DEC63A001',
         };
-        $fixture = new MobilePortalIncidentCaseReadFixture($cohort, reply: $reply, adminRead: $adminRead, noticeRead: $noticeRead);
+        $fixture = new MobilePortalIncidentCaseReadFixture($cohort, reply: $reply, adminRead: $adminRead, noticeRead: $noticeRead, caseOpening: $caseOpening);
         config([
             'mobile.variant' => 'grouped', 'mobile.portal_cases_read' => ! $adminRead || $reply, 'mobile.admin_portal_cases_read' => $adminRead,
             'mobile.portal_case_notices_read' => $noticeRead,
+            'mobile.portal_case_opening' => $caseOpening,
             'mobile.portal_incident_cases' => false, 'mobile.portal_case_reply' => $reply && ! $adminRead, 'mobile.admin_portal_case_reply' => $reply && $adminRead,
             'wms.client_portal_self_service_enabled' => true, 'wms.client_portal_self_service_pilot_only' => true,
             'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',

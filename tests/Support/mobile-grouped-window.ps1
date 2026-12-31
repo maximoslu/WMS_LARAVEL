@@ -114,6 +114,8 @@ param(
 
     [switch]$PortalCaseNoticeRead,
 
+    [switch]$PortalCaseOpening,
+
     [switch]$ExperienceRecognition,
 
     [switch]$InboundAlertPreferences,
@@ -138,7 +140,7 @@ $standaloneConsumer = ($ExperienceRecognition -or $InboundAlertPreferences) -and
 $returnModes = @($PortalReturnRequest, $PortalReturnRequestRace, $PortalReturns, $PortalReturnsPilot).Where({ $_.IsPresent })
 $runPortalReturns = $returnModes.Count -gt 0
 $runPortalCaseReading = $PortalIncidentCaseRead -or $PortalIncidentCaseAttachmentRead
-$runPortalCaseWindow = $PortalIncidentCases -or $runPortalCaseReading -or $PortalCaseReply -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead
+$runPortalCaseWindow = $PortalIncidentCases -or $runPortalCaseReading -or $PortalCaseReply -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
 $runBookingWindow = $runBookingDecision -or $BookingSubmission -or $BookingPlanning
 $bookingAction = if ($BookingPlanning) { 'planning' } elseif ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
@@ -200,7 +202,8 @@ $bookingCancellationMigration = 'database/migrations/2026_12_31_020000_create_mo
 $bookingSubmissionMigration = 'database/migrations/2026_12_31_030000_create_mobile_portal_booking_submission_receipts.php'
 $portalCaseReplyMigration = 'database/migrations/2026_12_31_040000_create_mobile_portal_case_reply_receipts.php'
 $adminPortalCaseReplyMigration = 'database/migrations/2026_12_31_041000_create_mobile_admin_portal_case_reply_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration + $portalCaseReplyMigration + $adminPortalCaseReplyMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$portalCaseOpeningMigration = 'database/migrations/2026_12_31_043000_create_mobile_portal_case_opening_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration + $portalCaseReplyMigration + $adminPortalCaseReplyMigration + $portalCaseOpeningMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
@@ -235,8 +238,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead) {
-    $standaloneSwitch = if ($PortalCaseNoticeRead) { 'PortalCaseNoticeRead' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening) {
+    $standaloneSwitch = if ($PortalCaseOpening) { 'PortalCaseOpening' }
+        elseif ($PortalCaseNoticeRead) { 'PortalCaseNoticeRead' }
         elseif ($AdminCaseReply) { 'AdminCaseReply' } elseif ($AdminCaseRead) { 'AdminCaseRead' }
         else { 'PortalIncidentCaseAttachmentRead' }
     $otherCircuits = @($PSBoundParameters.Keys | Where-Object {
@@ -255,6 +259,7 @@ if ($DraftSubmit) { $groupMigrations += $draftSubmitMigration }
 if ($PortalIncidentCases) { $groupMigrations += $portalIncidentCaseMigration }
 if ($PortalCaseReply) { $groupMigrations += $portalCaseReplyMigration }
 if ($AdminCaseReply) { $groupMigrations += $adminPortalCaseReplyMigration }
+if ($PortalCaseOpening) { $groupMigrations += $portalCaseOpeningMigration }
 if ($InboundAlertPreferences) { $groupMigrations += $inboundAlertPreferenceMigration }
 if ($BookingCancellation) { $groupMigrations += $bookingCancellationMigration }
 if ($BookingSubmission) { $groupMigrations += $bookingSubmissionMigration }
@@ -433,6 +438,7 @@ if ($PortalIncidentCaseRead) { Write-Output 'Atención: lectura de casos general
 if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por cliente con pareja vigente, hilo paginado y preservación de datos privados.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
+if ($PortalCaseOpening) { Write-Output 'Atención: una delegada abre un caso general de servicio, recupera su acuse y su titular relee el caso.' }
 if ($PortalIncidentCaseAttachmentRead) { Write-Output 'Atención: descarga privada por titular y delegada, controles de autorización, bytes y cierre de la cohorte.' }
 if ($PortalCaseReply) { Write-Output 'Atención: una respuesta de la delegada, comprobante recuperado y caso Resuelto de control conservado.' }
 if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
@@ -549,6 +555,7 @@ try {
     $script:mobileGroupedAdminCaseRead = $AdminCaseRead.IsPresent
     $script:mobileGroupedAdminCaseReply = $AdminCaseReply.IsPresent
     $script:mobileGroupedPortalCaseNoticeRead = $PortalCaseNoticeRead.IsPresent
+    $script:mobileGroupedPortalCaseOpening = $PortalCaseOpening.IsPresent
     $script:mobileGroupedPortalIncidentCaseAttachmentRead = $PortalIncidentCaseAttachmentRead.IsPresent
     $script:mobileGroupedPortalCaseReply = $PortalCaseReply.IsPresent
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequestRace) { 'request-race' } elseif ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
@@ -580,7 +587,8 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply -or $script:mobileGroupedPortalCaseNoticeRead) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply -or $script:mobileGroupedPortalCaseNoticeRead -or $script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_CASE_OPENING = if ($script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_NOTICES_READ = if ($script:mobileGroupedPortalCaseNoticeRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_ADMIN_PORTAL_CASES_READ = if ($script:mobileGroupedAdminCaseRead -or $script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_ADMIN_PORTAL_CASE_REPLY = if ($script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
@@ -596,7 +604,8 @@ try {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
-                $caseAction = if ($script:mobileGroupedPortalCaseNoticeRead) { 'notices' }
+                $caseAction = if ($script:mobileGroupedPortalCaseOpening) { 'opening' }
+                    elseif ($script:mobileGroupedPortalCaseNoticeRead) { 'notices' }
                     elseif ($script:mobileGroupedAdminCaseReply) { 'admin-reply' }
                     elseif ($script:mobileGroupedAdminCaseRead) { 'admin-read' }
                     elseif ($script:mobileGroupedPortalCaseReply) { 'reply' } else { 'read' }
@@ -1717,7 +1726,9 @@ try {
         }
         if ($runPortalCaseWindow -and !$PortalIncidentCases) {
             $portalCase = $portalIncidentCaseFixture
-            $casePrefix = if ($PortalCaseNoticeRead) {
+            $casePrefix = if ($PortalCaseOpening) {
+                'MAXIMO_LAB_PORTAL_CASE_OPENING_'
+            } elseif ($PortalCaseNoticeRead) {
                 'MAXIMO_LAB_PORTAL_CASE_NOTICES_'
             } elseif ($AdminCaseReply) {
                 'MAXIMO_LAB_ADMIN_CASE_REPLY_'
@@ -1783,6 +1794,11 @@ try {
                 $caseVariables.OTHER_NOTICE_ID = $portalCase.otherNoticeId
                 $caseVariables.RETURN_NOTICE_ID = $portalCase.returnNoticeId
                 $caseVariables.INVALID_URL_NOTICE_ID = $portalCase.invalidUrlNoticeId
+            }
+            if ($PortalCaseOpening) {
+                $caseVariables.CATEGORY = $portalCase.category
+                $caseVariables.SUBJECT = $portalCase.subject
+                $caseVariables.BODY = $portalCase.body
             }
             foreach ($entry in $caseVariables.GetEnumerator()) {
                 $scenarioEnvironment[$casePrefix + $entry.Key] = $entry.Value
@@ -1909,6 +1925,7 @@ try {
                 $groupConsumerStarted = $true
                 if ($PortalCaseReply -or $AdminCaseReply) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER = 'true' }
                 if ($PortalCaseNoticeRead) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_READ_BROWSER = 'true' }
+                if ($PortalCaseOpening) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_OPENING_BROWSER = 'true' }
                 if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
                 if ($BookingSubmission) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER = 'true' }
                 if ($BookingPlanning) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_PLANNING_BROWSER = 'true' }
