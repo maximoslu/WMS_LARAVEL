@@ -117,6 +117,8 @@ param(
 
     [switch]$PortalCaseOpening,
 
+    [switch]$PortalOrderCancellation,
+
     [switch]$ExperienceRecognition,
 
     [switch]$InboundAlertPreferences,
@@ -179,7 +181,7 @@ if ($BlindCountStart -and ($AgendaBlind -or $DraftEdit -or $DraftSubmit -or $Shi
 if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
-$runGenericScenario = !$runPortalCaseWindow -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -204,7 +206,8 @@ $bookingSubmissionMigration = 'database/migrations/2026_12_31_030000_create_mobi
 $portalCaseReplyMigration = 'database/migrations/2026_12_31_040000_create_mobile_portal_case_reply_receipts.php'
 $adminPortalCaseReplyMigration = 'database/migrations/2026_12_31_041000_create_mobile_admin_portal_case_reply_receipts.php'
 $portalCaseOpeningMigration = 'database/migrations/2026_12_31_043000_create_mobile_portal_case_opening_receipts.php'
-$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration + $portalCaseReplyMigration + $adminPortalCaseReplyMigration + $portalCaseOpeningMigration) | ForEach-Object { "A" + [char]9 + $_ }
+$portalOrderCancellationMigration = 'database/migrations/2026_12_31_045000_create_mobile_portal_order_cancellation_receipts.php'
+$expectedMigrations = ($groupMigrations + $captureMigration + $draftEditMigration + $draftSubmitMigration + $portalIncidentCaseMigration + $inboundAlertPreferenceMigration + $bookingCancellationMigration + $bookingSubmissionMigration + $portalCaseReplyMigration + $adminPortalCaseReplyMigration + $portalCaseOpeningMigration + $portalOrderCancellationMigration) | ForEach-Object { "A" + [char]9 + $_ }
 if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateMigrations))) {
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
@@ -239,8 +242,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening) {
-    $standaloneSwitch = if ($PortalCaseOpening) { 'PortalCaseOpening' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation) {
+    $standaloneSwitch = if ($PortalOrderCancellation) { 'PortalOrderCancellation' }
+        elseif ($PortalCaseOpening) { 'PortalCaseOpening' }
         elseif ($PortalCaseNoticeRead) { 'PortalCaseNoticeRead' }
         elseif ($AdminCaseReply) { 'AdminCaseReply' } elseif ($AdminCaseRead) { 'AdminCaseRead' }
         else { 'PortalIncidentCaseAttachmentRead' }
@@ -261,6 +265,7 @@ if ($PortalIncidentCases) { $groupMigrations += $portalIncidentCaseMigration }
 if ($PortalCaseReply) { $groupMigrations += $portalCaseReplyMigration }
 if ($AdminCaseReply) { $groupMigrations += $adminPortalCaseReplyMigration }
 if ($PortalCaseOpening) { $groupMigrations += $portalCaseOpeningMigration }
+if ($PortalOrderCancellation) { $groupMigrations += $portalOrderCancellationMigration }
 if ($InboundAlertPreferences) { $groupMigrations += $inboundAlertPreferenceMigration }
 if ($BookingCancellation) { $groupMigrations += $bookingCancellationMigration }
 if ($BookingSubmission) { $groupMigrations += $bookingSubmissionMigration }
@@ -444,6 +449,7 @@ if ($AdminCaseRead) { Write-Output 'Atención Administración: lectura por clien
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
 if ($PortalCaseOpening) { Write-Output 'Atención: una delegada abre un caso general de servicio, recupera su acuse y su titular relee el caso.' }
+if ($PortalOrderCancellation) { Write-Output 'Pedidos: una cancelación del titular, comprobante recuperado, controles ajenos e inventario intacto.' }
 if ($PortalIncidentCaseAttachmentRead) { Write-Output 'Atención: descarga privada por titular y delegada, controles de autorización, bytes y cierre de la cohorte.' }
 if ($PortalCaseReply) { Write-Output 'Atención: una respuesta de la delegada, comprobante recuperado y caso Resuelto de control conservado.' }
 if ($ExperienceRecognition) { Write-Output 'Opt-in adicional: lectura y auditoría de reconocimientos de Experience.' }
@@ -562,6 +568,7 @@ try {
     $script:mobileGroupedAdminCaseReply = $AdminCaseReply.IsPresent
     $script:mobileGroupedPortalCaseNoticeRead = $PortalCaseNoticeRead.IsPresent
     $script:mobileGroupedPortalCaseOpening = $PortalCaseOpening.IsPresent
+    $script:mobileGroupedPortalOrderCancellation = $PortalOrderCancellation.IsPresent
     $script:mobileGroupedPortalIncidentCaseAttachmentRead = $PortalIncidentCaseAttachmentRead.IsPresent
     $script:mobileGroupedPortalCaseReply = $PortalCaseReply.IsPresent
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequestRace) { 'request-race' } elseif ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
@@ -595,6 +602,13 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply -or $script:mobileGroupedPortalCaseNoticeRead -or $script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_OPENING = if ($script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_ORDER_CANCELLATION = if ($script:mobileGroupedPortalOrderCancellation) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPortalOrderCancellation) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-portal-order-cancellation-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_NOTICES_READ = if ($script:mobileGroupedPortalCaseNoticeRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_ADMIN_PORTAL_CASES_READ = if ($script:mobileGroupedAdminCaseRead -or $script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_ADMIN_PORTAL_CASE_REPLY = if ($script:mobileGroupedAdminCaseReply) { 'true' } else { 'false' }
@@ -750,6 +764,7 @@ try {
     $groupConsumerStarted = $false
     $groupShipmentSeeded = $false
     $portalIncidentCasesSeeded = $false
+    $portalOrderCancellationSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
     $portalReturnRaceStarted = $false
@@ -1001,6 +1016,23 @@ try {
             $draftFixtureEnvironment.WMS_MOBILE_GROUP_DRAFT_SNAPSHOT = $snapshot
             $groupDraftFixtures[$operation].Manifest = $draftManifest
         }
+        if ($PortalOrderCancellation) {
+            $orderCancellationScript = Join-Path $repo 'tests/Support/mobile-portal-order-cancellation-fixture.php'
+            $orderCancellationEnvironment = $groupFixtureEnvironment.Clone()
+            $orderCancellationResult = Invoke-CapturedLabProcess $php @($orderCancellationScript, 'seed') $orderCancellationEnvironment
+            Write-LabTestResult $orderCancellationResult
+            $portalOrderCancellationSeeded = $true
+            $orderCancellation = $orderCancellationResult.Stdout | ConvertFrom-Json
+            $baseline = $orderCancellation.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
+                $orderCancellation.updatedAt -cnotmatch '\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z' -or
+                $orderCancellation.queue -cne $orderCancellationEnvironment.DB_QUEUE) {
+                throw 'Faltan las huellas, la fecha o la cola aislada de cancelación de pedidos.'
+            }
+            $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_UPDATED_AT = $orderCancellation.updatedAt
+        }
         if ($runPortalCaseWindow) {
             $portalIncidentCaseFixtureScript = Join-Path $repo 'tests/Support/mobile-portal-incident-case-fixture.php'
             $portalIncidentCaseFixtureEnvironment = $groupFixtureEnvironment.Clone()
@@ -1095,6 +1127,22 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($PortalOrderCancellation) {
+            $scenarioEnvironment = @{
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_E2E = '1'
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_ORDER_ID = $orderCancellation.orderId
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_REFERENCE = $orderCancellation.reference
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_CLIENT_ID = $orderCancellation.clientId
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_OWNER_LOGIN = $orderCancellation.ownerLogin
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_DELEGATE_LOGIN = $orderCancellation.delegateLogin
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_OTHER_OWNER_LOGIN = $orderCancellation.otherOwnerLogin
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_OTHER_CLIENT_ID = $orderCancellation.otherClientId
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_OTHER_ORDER_ID = $orderCancellation.otherOrderId
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_OTHER_REFERENCE = $orderCancellation.otherReference
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_INELIGIBLE_ORDER_ID = $orderCancellation.ineligibleOrderId
+                MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_INELIGIBLE_REFERENCE = $orderCancellation.ineligibleReference
+            }
+        }
         if ($AgendaBlind) {
             $scenarioEnvironment = @{
                 MAXIMO_LAB_BOOKING_ID = $fixture.bookingId
@@ -1961,6 +2009,7 @@ try {
                 if ($PortalCaseReply -or $AdminCaseReply) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER = 'true' }
                 if ($PortalCaseNoticeRead) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_READ_BROWSER = 'true' }
                 if ($PortalCaseOpening) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_OPENING_BROWSER = 'true' }
+                if ($PortalOrderCancellation) { $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BROWSER = 'true' }
                 if ($runBookingDecision) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
                 if ($BookingSubmission) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_SUBMISSION_BROWSER = 'true' }
                 if ($BookingPlanning) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_PLANNING_BROWSER = 'true' }
@@ -2215,6 +2264,18 @@ try {
             }
         } finally {
             try {
+                if ($portalOrderCancellationSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($orderCancellationScript, 'audit') $orderCancellationEnvironment)
+                    } finally {
+                        $retiredOrders = Invoke-CapturedLabProcess $php @($orderCancellationScript, 'close') $orderCancellationEnvironment
+                        Write-LabTestResult $retiredOrders
+                        $retirement = $retiredOrders.Stdout | ConvertFrom-Json
+                        if ($retirement.retiredClients -ne 2 -or $retirement.retiredAccounts -ne 3) {
+                            throw 'No se acreditó la retirada de clientes y cuentas sintéticos de cancelación.'
+                        }
+                    }
+                }
                 if ($portalIncidentCasesSeeded) {
                     try {
                         Write-LabTestResult (Invoke-CapturedLabProcess $php @(

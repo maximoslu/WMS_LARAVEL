@@ -27,7 +27,9 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Tests\Support\MobilePortalOrderCancellationFixture;
 use Tests\TestCase;
+use UnexpectedValueException;
 
 final class MobilePortalOrderCancellationTest extends TestCase
 {
@@ -221,6 +223,57 @@ final class MobilePortalOrderCancellationTest extends TestCase
         $this->postJson($path.'/cancel', $input, $write)->assertOk()->assertJsonPath('state', 'cancelled');
         config(['mobile.portal_order_cancellation' => false]);
         $this->getJson($path.'/cancellation-operations/'.$key, $headers)->assertNotFound();
+        $this->assertDatabaseCount(self::RECEIPTS, 1);
+        $this->assertNoDelivery();
+    }
+
+    public function test_the_synthetic_cohort_audits_exactly_one_cancellation_and_retires_access(): void
+    {
+        $template = $this->actor(Client::factory()->create(['active' => true, 'code' => 'MOB-AURORA']));
+        $template->forceFill(['email' => 'aurora@mobile-lab.test'])->save();
+        $fixture = new MobilePortalOrderCancellationFixture('RL31DEC72A001');
+        $manifest = $fixture->seed();
+        $this->assertSame($fixture->queueName(), $manifest['queue']);
+        $primary = self::API.'/orders/'.$manifest['orderId'];
+        $otherOrder = self::API.'/orders/'.$manifest['otherOrderId'];
+        $control = self::API.'/orders/'.$manifest['ineligibleOrderId'];
+        $owner = User::query()->where('email', $manifest['ownerLogin'])->sole();
+        $delegate = $this->headers(User::query()->where('email', $manifest['delegateLogin'])->sole());
+        $outside = $this->headers(User::query()->where('email', $manifest['otherOwnerLogin'])->sole());
+        $headers = $this->headers($owner);
+        $key = (string) Str::uuid();
+        $proof = $primary.'/cancellation-operations/'.$key;
+        $this->getJson($control.'/cancellation-context', $headers)->assertOk()
+            ->assertJsonPath('reference', $manifest['ineligibleReference'])->assertJsonPath('state', 'preparing')->assertJsonPath('precondition', null);
+        $this->getJson($otherOrder.'/cancellation-context', $outside)->assertOk()
+            ->assertJsonPath('reference', $manifest['otherReference'])->assertJsonPath('clientId', $manifest['otherClientId']);
+        $this->getJson($primary.'/cancellation-context', $outside)->assertNotFound();
+        $this->getJson($primary.'/cancellation-context', $delegate)->assertForbidden();
+        $input = ['precondition' => $this->getJson($primary.'/cancellation-context', $headers)->assertOk()
+            ->assertJsonPath('reference', $manifest['reference'])->json('precondition')];
+        $this->assertSame(0, $fixture->audit($manifest['baseline'], $manifest['updatedAt'], cancelled: false)['cancelled']);
+        $receipt = $this->postJson($primary.'/cancel', $input, $headers + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('state', 'cancelled')->assertJsonPath('clientId', $manifest['clientId'])->json();
+        $this->getJson($proof, $this->headers($owner))->assertOk()->assertExactJson($receipt);
+        $this->getJson($proof, $delegate)->assertForbidden();
+        $this->getJson($proof, $outside)->assertNotFound();
+        $this->assertSame(
+            ['orders' => 3, 'cancelled' => 1, 'receipts' => 1, 'movements' => 0, 'reservations' => 0, 'notices' => 0],
+            $fixture->audit($manifest['baseline'], $manifest['updatedAt'], cancelled: true),
+        );
+        $foreign = MerchandiseRequest::query()->findOrFail(substr($manifest['otherOrderId'], strlen('pedido-')));
+        $original = $foreign->only(['notes', 'updated_at']);
+        $foreign->update(['notes' => 'Alteración de control.']);
+        try {
+            $fixture->audit($manifest['baseline'], $manifest['updatedAt'], cancelled: true);
+            $this->fail('El auditor debe rechazar cambios de los pedidos de control.');
+        } catch (UnexpectedValueException $error) {
+            $this->assertStringContainsString('orders', $error->getMessage());
+        } finally {
+            $foreign->forceFill($original)->save();
+        }
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 3, 'revokedSessions' => 4], $fixture->close());
+        $this->getJson($proof, $headers)->assertUnauthorized();
         $this->assertDatabaseCount(self::RECEIPTS, 1);
         $this->assertNoDelivery();
     }

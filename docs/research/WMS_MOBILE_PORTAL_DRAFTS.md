@@ -23,3 +23,7 @@ El pedido conserva sus líneas e inventario. Su comprobante registra la misma au
 La transición de estado Web sin expedición coteja el estado que leyó al obtener el bloqueo del pedido. Si otra operación ya modificó el estado o abrió una expedición, solicita volver al detalle antes de cambiarlo. Una prueba intercala la cancelación tras la lectura original y verifica que la transición anterior no la sobrescribe.
 
 SQLite aprobó 98 pruebas y 1042 aserciones de cancelación, gestión Web, reservas, picking y perímetro. También pasaron Pint y la generación Swagger, Hey API y Ajv del contrato. La cohorte coordinada verificará el recorrido HTTPS/MySQL.
+
+El opt-in autónomo `-PortalOrderCancellation` prepara tres pedidos con líneas de 12 unidades y dos clientes sintéticos. La titular A puede cancelar su pedido pendiente y recuperar el acuse. Su delegada recibe 403 y la titular B, que puede consultar el pedido pendiente de su propia empresa, recibe 404 para el pedido y el acuse de A. El segundo pedido de A permanece en preparación y su contexto no ofrece una precondición de cancelación.
+
+El callback `test-portal-order-cancellation-consumer.ps1` recibe el manifiesto `MAXIMO_LAB_PORTAL_ORDER_CANCELLATION_*`. El auditor coteja un pedido cancelado, un acuse y su auditoría canónica. Compara los pedidos de control, líneas, artículos, inventario, reservas, expediciones y avisos. El cierre archiva dos clientes, desactiva tres cuentas y revoca sus sesiones. El lanzador selecciona la migración de acuses solo para este modo.
