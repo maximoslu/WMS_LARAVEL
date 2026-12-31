@@ -936,6 +936,206 @@ final class MobileReceiptTaskCreationTest extends TestCase
         $this->getJson($proof, $this->headers($admin))->assertOk()->assertExactJson($receipt);
     }
 
+    public function test_operator_resumes_the_supervisor_resolved_documentary_check_and_can_finish_after_recovering_the_receipt(): void
+    {
+        config(['mobile.receipt_check_resume' => true, 'mobile.receipt_check_completion' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $peer = $this->actor(Role::ALMACEN, $client, $warehouse);
+        [$otherClient, $otherWarehouse] = $this->pair();
+        $outsider = $this->actor(Role::ALMACEN, $otherClient, $otherWarehouse);
+        $reader = $this->headers($operator);
+        $otherFamily = $this->headers($operator);
+        $peerHeaders = $this->headers($peer);
+        $outsiderHeaders = $this->headers($outsider);
+        $adminHeaders = $this->headers($admin);
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-REANUDAR-66');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $step = $task->steps()->sole();
+        $path = self::API.'/tasks/'.$task->id;
+        $contextPath = $path.'/receipt-check-resume-context';
+        $action = $path.'/resume-receipt-check';
+        $key = (string) Str::uuid();
+        $operation = $path.'/receipt-check-resume-operations/'.$key;
+        $write = $reader + ['Idempotency-Key' => $key];
+
+        $this->getJson(self::API.'/me', $reader)->assertOk()->assertJsonFragment(['key' => 'tasks.receipt-check.resume']);
+        $this->getJson(self::API.'/me', $adminHeaders)->assertOk()->assertJsonMissing(['key' => 'tasks.receipt-check.resume']);
+        $this->getJson($operation, $reader)->assertNotFound();
+        $this->getJson($contextPath, $reader)->assertNotFound();
+        $this->reportDocumentaryIncident($task, $reader, true);
+        $assignment = $task->fresh()->assignment_id;
+        $this->getJson($contextPath, $reader)->assertConflict();
+        $resolution = $this->resolveDocumentaryIncident($path, $adminHeaders);
+        config(['mobile.receipt_check_incident' => false, 'mobile.receipt_check_incident_resolution' => false]);
+
+        $context = $this->getJson($contextPath, $reader)->assertOk()
+            ->assertJsonPath('version', 5)->assertJsonPath('taskStatus', 'paused')->assertJsonPath('stepStatus', 'pending')
+            ->assertJsonPath('assignmentId', $assignment)->assertJsonPath('receiptReference', 'ENT-REANUDAR-66')->json();
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+        foreach ([$peerHeaders, $outsiderHeaders] as $stranger) {
+            $this->getJson($contextPath, $stranger)->assertNotFound();
+            $this->postJson($action, $input, $stranger + ['Idempotency-Key' => $key])->assertNotFound();
+        }
+        $this->getJson($contextPath, $adminHeaders)->assertForbidden();
+        $this->getJson($contextPath, $otherFamily)->assertConflict();
+        $this->postJson($action, $input, $otherFamily + ['Idempotency-Key' => $key])->assertConflict();
+        $this->postJson($action, ['version' => '5'] + $input, $write)->assertUnprocessable();
+        $this->postJson($action, ['version' => 4] + $input, $write)->assertConflict();
+        $this->postJson($action, ['stepId' => (string) ($step->id + 1)] + $input, $write)->assertConflict();
+        $this->postJson($action, ['reason' => 'No se pide motivo para reanudar.'] + $input, $write)->assertUnprocessable();
+        $this->postJson($action, ['precondition' => str_repeat('a', 64)] + $input, $write)->assertConflict();
+        $this->getJson($path.'/receipt-check-context', $reader)->assertConflict();
+        $stock = $this->stockSnapshot();
+        $notice = $entry->inboundNotice()->firstOrFail()->getAttributes();
+        $beforeStep = $step->getAttributes();
+
+        $receipt = $this->postJson($action, $input, $write)->assertOk()->assertJsonPath('version', 6)
+            ->assertJsonPath('previousTaskStatus', 'paused')->assertJsonPath('taskStatus', 'in_progress')->assertJsonPath('stepStatus', 'pending')
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)->assertJsonPath('receiptId', 'entrada-'.$entry->id)
+            ->assertJsonMissingPath('reason')->assertJsonMissingPath('resolutionKey')->assertJsonMissingPath('assignmentId')->json();
+        $this->assertSame(['create', 'acquire', 'start', 'incident', 'resolve', 'resume'], $task->events()->orderBy('id')->pluck('action')->all());
+        $resume = $task->events()->where('action', 'resume')->sole();
+        $this->assertSame($resolution, $resume->result['documentary_resume']['resolution_key']);
+        $this->assertNull($resume->operational_task_step_id);
+        $this->assertDatabaseHas('audit_logs', [
+            'event' => 'operational_task_resume', 'source' => 'mobile', 'correlation_id' => $key, 'user_id' => $operator->id,
+        ]);
+        $this->assertSame($assignment, $task->fresh()->assignment_id);
+        $this->assertNull($task->fresh()->closed_at);
+        $this->assertEquals($beforeStep, $step->fresh()->getAttributes());
+        $this->assertEquals($stock, $this->stockSnapshot());
+        $this->assertEquals($notice, $entry->inboundNotice()->firstOrFail()->getAttributes());
+        $this->assertDatabaseCount('notifications', 0);
+        Queue::assertNothingPushed();
+
+        $this->postJson($action, $input, $write)->assertOk()->assertExactJson($receipt);
+        $this->postJson($action, $input, $reader + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->postJson($action, ['version' => 6] + $input, $write)->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->getJson($operation, $otherFamily)->assertOk()->assertExactJson($receipt);
+        $this->getJson($operation, $peerHeaders)->assertNotFound();
+        $this->getJson($operation, $outsiderHeaders)->assertNotFound();
+
+        $completion = $this->getJson($path.'/receipt-check-context', $reader)->assertOk()->assertJsonPath('version', 6)->json();
+        $this->postJson($path.'/complete-receipt-check', array_intersect_key($completion, array_flip([
+            'assignmentId', 'version', 'stepId', 'precondition',
+        ])), $reader + ['Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('taskStatus', 'closed');
+        $this->getJson($operation, $otherFamily)->assertOk()->assertExactJson($receipt);
+        $this->assertEquals($stock, $this->stockSnapshot());
+        OperationalTaskScope::query()->where('user_id', $operator->id)->update(['enabled' => false]);
+        $this->getJson($operation, $otherFamily)->assertNotFound();
+    }
+
+    public function test_expired_take_needs_canonical_reacquisition_and_later_web_pause_cannot_be_resumed_by_mobile(): void
+    {
+        config(['mobile.receipt_check_resume' => true, 'operational_tasks.assignment_ttl_seconds' => 30]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $reader = $this->headers($operator);
+        $newFamily = $this->headers($operator);
+        $adminHeaders = $this->headers($admin);
+        $task = $this->documentaryTask($this->entry($client, $warehouse, $admin, 'ENT-REANUDAR-RELEVO'), $client, $warehouse, $admin);
+        $path = self::API.'/tasks/'.$task->id;
+        $contextPath = $path.'/receipt-check-resume-context';
+        $action = $path.'/resume-receipt-check';
+        $this->reportDocumentaryIncident($task, $reader, true);
+        $this->resolveDocumentaryIncident($path, $adminHeaders);
+        $context = $this->getJson($contextPath, $reader)->assertOk()->json();
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+        $this->travel(31)->seconds();
+        $this->getJson($contextPath, $reader)->assertConflict();
+        $this->postJson($action, $input, $reader + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+
+        $commands = app(TaskCommands::class);
+        $webFamily = hash('sha256', 'web-resume-control');
+        $webAssignment = (string) Str::uuid();
+        $commands->acquire($operator, $task->id, ['version' => 5, 'operation_key' => $webAssignment], $webFamily);
+        $this->getJson($contextPath, $newFamily)->assertConflict();
+        $newAssignment = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 6], $newFamily + ['Idempotency-Key' => $newAssignment])->assertConflict();
+        $this->travel(31)->seconds();
+        $this->postJson($path.'/assignment', ['version' => 6], $newFamily + ['Idempotency-Key' => $newAssignment])->assertOk();
+
+        $key = (string) Str::uuid();
+        $this->postJson($action, $input, $newFamily + ['Idempotency-Key' => $key])->assertConflict();
+        $context = $this->getJson($contextPath, $newFamily)->assertOk()->assertJsonPath('assignmentId', $newAssignment)
+            ->assertJsonPath('version', 7)->json();
+        $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+        $this->postJson($action, $input, $newFamily + ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('version', 8);
+        $this->travel(31)->seconds();
+        $laterWebAssignment = (string) Str::uuid();
+        $commands->acquire($operator, $task->id, ['version' => 8, 'operation_key' => $laterWebAssignment], $webFamily);
+        $commands->execute($operator, $task->id, [
+            'action' => 'pause', 'version' => 9, 'operation_key' => (string) Str::uuid(), 'assignment_id' => $laterWebAssignment,
+            'reason' => 'Pausa operativa Web posterior a la reanudación.',
+        ], $webFamily);
+        $this->travel(31)->seconds();
+        $this->postJson($path.'/assignment', ['version' => 10], $newFamily + ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $this->getJson($contextPath, $newFamily)->assertConflict();
+        $this->getJson($path.'/receipt-check-resume-operations/'.$key, $reader)->assertOk()->assertJsonPath('version', 8);
+    }
+
+    public function test_resume_rejects_a_web_resolution_and_a_failed_mobile_resume_audit_rolls_back(): void
+    {
+        config(['mobile.receipt_check_resume' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $reader = $this->headers($operator);
+        $adminHeaders = $this->headers($admin);
+        foreach (['web', 'mobile'] as $source) {
+            $task = $this->documentaryTask($this->entry($client, $warehouse, $admin, 'ENT-REANUDAR-'.$source), $client, $warehouse, $admin);
+            $path = self::API.'/tasks/'.$task->id;
+            $contextPath = $path.'/receipt-check-resume-context';
+            $action = $path.'/resume-receipt-check';
+            $this->reportDocumentaryIncident($task, $reader, true);
+            $assignment = $task->fresh()->assignment_id;
+            if ($source === 'web') {
+                app(TaskCommands::class)->execute($admin, $task->id, [
+                    'action' => 'resolve', 'version' => 4, 'operation_key' => (string) Str::uuid(), 'reason' => 'Resolución del circuito Web.',
+                ]);
+                $this->getJson($contextPath, $reader)->assertConflict();
+                $this->postJson($action, [
+                    'assignmentId' => $assignment, 'version' => 5, 'stepId' => (string) $task->steps()->sole()->id,
+                    'precondition' => str_repeat('a', 64),
+                ], $reader + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+                $this->assertSame(0, $task->events()->where('action', 'resume')->count());
+
+                continue;
+            }
+
+            $this->resolveDocumentaryIncident($path, $adminHeaders);
+            $context = $this->getJson($contextPath, $reader)->assertOk()->json();
+            $input = array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition']));
+            $key = (string) Str::uuid();
+            $write = $reader + ['Idempotency-Key' => $key];
+            $fail = true;
+            DB::listen(static function (QueryExecuted $query) use (&$fail, $key): void {
+                if ($fail && str_starts_with($query->sql, 'insert into "audit_logs"') && in_array($key, $query->bindings, true)) {
+                    throw new RuntimeException('Auditoría sintética de reanudación bloqueada.');
+                }
+            });
+            $this->postJson($action, $input, $write)->assertServerError();
+            $fail = false;
+            $this->getJson($path.'/receipt-check-resume-operations/'.$key, $reader)->assertNotFound();
+            $this->assertSame(5, $task->fresh()->version);
+            $this->assertSame('paused', $task->fresh()->status);
+            $this->assertSame($assignment, $task->fresh()->assignment_id);
+            $this->postJson($action, $input, $write)->assertOk()->assertJsonPath('version', 6);
+        }
+    }
+
+    private function resolveDocumentaryIncident(string $path, array $adminHeaders): string
+    {
+        config(['mobile.receipt_check_incident_resolution' => true]);
+        $context = $this->getJson($path.'/receipt-check-incident-resolution-context', $adminHeaders)->assertOk()->json();
+        $key = (string) Str::uuid();
+        $this->postJson($path.'/resolve-receipt-check-incident', [
+            'version' => $context['version'], 'precondition' => $context['precondition'], 'reason' => 'Se localizó el albarán para cotejo.',
+        ], $adminHeaders + ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('version', 5);
+
+        return $key;
+    }
+
     private function reportDocumentaryIncident(OperationalTask $task, array $headers, bool $take): array
     {
         config(['mobile.receipt_check_incident' => true]);

@@ -712,3 +712,13 @@ El circuito Web `OperationalTaskController::execute` llega a `TaskCommands::auth
 El acuse acredita el último incidente previo a la resolución, la versión, el evento y la auditoría del mismo actor. Se recupera desde otra sesión con la pareja vigente incluso después de una incidencia posterior. Una clave reutilizada con otra intención devuelve 409; una resolución Web previa o una revisión obsoleta devuelve 409 con clave nueva. El motivo administrativo queda únicamente en el evento WMS.
 
 La regresión aislada aprobó 31 pruebas y 890 aserciones. Acredita los controles de pareja y rol, documentos Web, una incidencia Web posterior, versión obsoleta por nueva toma, reversión al fallar la auditoría y recuperación histórica tras una incidencia posterior. La prueba HTTPS/MySQL queda para la cohorte coordinada.
+
+### Reanudación de una comprobación documental .66
+
+31/12/2026 · 08:15 Madrid · Almacén y Administración · Servidor_MONGE. DEC-001 y DEC-002. Punto inicial en `codex/mobile-fase3/receipt-check-resume`, base `05bacb3e`. El alcance es reanudar la comprobación .51 tras la resolución Mobile .65 de una incidencia .64, con toma Mobile vigente y paso documental pendiente. Preparar OpenAPI 1.8.0-lab.76, el comando WMS `resume`, comprobante histórico propio y validación SQLite. Pendiente incorporar literalmente .65 y su cohorte. Siguiente punto: compartir el pin de contrato y acreditar que una pausa o resolución Web no habilita la acción. Trabajo local, con ensayo HTTPS/MySQL reservado a coordinación.
+
+El contrato agregado `.76 f4fc2e3f` conserva 230 operaciones y SHA-256 `4b800d25b168158faf07f7d77421a794ca786074a1fd9bc1354be157adfa59cc`. La importación canónica, Swagger, Hey API y 297 validadores Ajv pasan. El opt-in `WMS_MOBILE_LAB_RECEIPT_CHECK_RESUME` anuncia `tasks.receipt-check.resume` por pareja de Almacén vigente.
+
+La acción Mobile exige la pausa de la última resolución supervisora .65, su vínculo a una incidencia .64 y una toma Mobile activa de la familia actual. Si vence la toma, el mismo operario puede adquirirla según WMS siempre que desde la resolución solo existan tomas canónicas sobre esa pausa. `TaskCommands::resume` cambia el estado a `in_progress`, aumenta una versión y conserva el paso pendiente y la custodia. El acuse se recupera con el actor y la pareja vigentes incluso después del cierre .58.
+
+SQLite pasó 50 pruebas y 1356 aserciones. Los controles acreditan rechazo de resolución/pausa Web, toma Web o de otra familia, ámbitos retirados, clave reutilizada con intención diferente y reversión del comando al fallar la auditoría. El circuito .58 sigue disponible después de reanudar. Pint pasó sobre todos los archivos de aplicación y pruebas del incremento. No hay migración para la operación.

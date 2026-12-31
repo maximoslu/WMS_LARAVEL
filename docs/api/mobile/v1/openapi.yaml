@@ -4041,6 +4041,66 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-resume-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileReceiptCheckResumeContext
+      x-mobile-capability: tasks.receipt-check.resume
+      description: Presenta el albarán y el paso pendiente de una comprobación documental .51 pausada por una resolución supervisora Mobile .65 de una incidencia .64. Exige una toma vigente del operario en la misma familia Mobile.
+      responses:
+        '200':
+          description: Identidades, estado, versión, toma y precondición.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptCheckResumeContext' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/resume-receipt-check:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    post:
+      operationId: resumeMobileReceiptCheck
+      x-mobile-capability: tasks.receipt-check.resume
+      description: Reanuda la comprobación con el comando WMS y aumenta la versión en uno. Mantiene el paso pendiente y la toma vigente y deja la comprobación en curso.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReceiptCheckResumeInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptCheckResumeReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-resume-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReceiptCheckResumeReceipt
+      x-mobile-capability: tasks.receipt-check.resume
+      description: Recupera el comprobante original de reanudación para su autor y su pareja vigente, incluso desde otra sesión o después de completar la comprobación en WMS.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptCheckResumeReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/receipt-execution:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -4932,6 +4992,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileReceiptCheckIncidentResolutionReceipt' }
+    MobileReceiptCheckResumeReceipt:
+      description: Comprobante de que WMS reanudó la comprobación documental y conservó el paso pendiente.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReceiptCheckResumeReceipt' }
     MobileReceiptTaskCreationReceipt:
       description: Comprobante de alta de la tarea de comprobación documental.
       headers:
@@ -8779,6 +8847,50 @@ components:
         warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
         previousTaskStatus: { type: string, const: incident }
         taskStatus: { type: string, const: paused }
+        stepStatus: { type: string, const: pending }
+        version: { type: integer, minimum: 2, maximum: 4294967295 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobileReceiptCheckResumeContext:
+      type: object
+      additionalProperties: false
+      required: [taskId, receiptId, stepId, clientId, warehouseId, receiptReference, receiptStatus, instruction, taskStatus, stepStatus, version, assignmentId, precondition]
+      properties:
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptReference: { type: string }
+        receiptStatus: { type: string, enum: [draft, pending_review] }
+        instruction: { type: string, minLength: 1, maxLength: 2000 }
+        taskStatus: { type: string, const: paused }
+        stepStatus: { type: string, const: pending }
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+        precondition: { $ref: '#/components/schemas/MobileReceiptCheckCompletionPrecondition' }
+    MobileReceiptCheckResumeInput:
+      type: object
+      additionalProperties: false
+      required: [assignmentId, version, stepId, precondition]
+      properties:
+        assignmentId: { $ref: '#/components/schemas/IdempotencyKey' }
+        version: { type: integer, minimum: 1, maximum: 4294967294 }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        precondition: { $ref: '#/components/schemas/MobileReceiptCheckCompletionPrecondition' }
+    MobileReceiptCheckResumeReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, taskId, receiptId, stepId, clientId, warehouseId, previousTaskStatus, taskStatus, stepStatus, version, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stepId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        previousTaskStatus: { type: string, const: paused }
+        taskStatus: { type: string, const: in_progress }
         stepStatus: { type: string, const: pending }
         version: { type: integer, minimum: 2, maximum: 4294967295 }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }

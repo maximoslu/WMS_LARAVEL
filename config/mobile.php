@@ -23,6 +23,7 @@ return [
     'receipt_check_document' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_DOCUMENT', false) === true,
     'receipt_check_incident' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT', false) === true,
     'receipt_check_incident_resolution' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_INCIDENT_RESOLUTION', false) === true,
+    'receipt_check_resume' => $grouped && env('WMS_MOBILE_LAB_RECEIPT_CHECK_RESUME', false) === true,
     'task_supervisor_reassignment' => $grouped && env('WMS_MOBILE_LAB_TASK_SUPERVISOR_REASSIGNMENT', false) === true,
     'return_authorization' => $grouped && env('WMS_MOBILE_LAB_RETURN_AUTHORIZATION', false) === true,
     'return_decline' => $grouped && env('WMS_MOBILE_LAB_RETURN_DECLINE', false) === true,
