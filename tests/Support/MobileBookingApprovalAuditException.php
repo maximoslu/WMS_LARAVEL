@@ -9,8 +9,9 @@ use RuntimeException;
 final class MobileBookingApprovalAuditException extends RuntimeException
 {
     /** @param list<string> $failedChecks */
-    public function __construct(public readonly array $failedChecks)
+    public function __construct(public readonly array $failedChecks, bool $rejection = false)
     {
-        parent::__construct('Comprobaciones de aprobación de Agenda fallidas ('.implode(', ', $failedChecks).').');
+        $action = $rejection ? 'rechazo' : 'aprobación';
+        parent::__construct('Comprobaciones de '.$action.' de Agenda fallidas ('.implode(', ', $failedChecks).').');
     }
 }

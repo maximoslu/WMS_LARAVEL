@@ -48,7 +48,7 @@ $server = getenv('WMS_MOBILE_GROUP_ISOLATED_UUID');
 $action = $argv[1] ?? '';
 if (! is_string($repository) || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
     || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
-    || ! in_array($action, ['seed', 'audit', 'close', 'deliver-booking-approval'], true)
+    || ! in_array($action, ['seed', 'audit', 'close', 'deliver-booking-approval', 'deliver-booking-rejection'], true)
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
     || getenv('GOOGLE_CALENDAR_ENABLED') !== 'false' || getenv('OPENAI_API_KEY') !== '') {
     exit(64);
@@ -65,33 +65,40 @@ try {
 
     $fixture = new MobileAgendaBlindFixture($cohort);
     $bookingApprovalRequested = getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL') === 'true';
-    $bookingApproval = $bookingApprovalRequested ? new MobileBookingApprovalFixture($cohort) : null;
-    $browserBookingApproval = $bookingApprovalRequested && getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER') === 'true';
-    if ($bookingApprovalRequested && (config('mobile.booking_approval') !== true || ! $bookingApproval->usesDedicatedQueue())) {
+    $bookingRejectionRequested = getenv('WMS_MOBILE_GROUP_BOOKING_REJECTION') === 'true';
+    $bookingApproval = $bookingApprovalRequested || $bookingRejectionRequested
+        ? new MobileBookingApprovalFixture($cohort, rejection: $bookingRejectionRequested) : null;
+    $browserBookingApproval = $bookingApproval !== null && getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER') === 'true';
+    if (($bookingApprovalRequested && (config('mobile.booking_approval') !== true || $bookingRejectionRequested))
+        || ($bookingRejectionRequested && config('mobile.booking_rejection') !== true)
+        || ($bookingApproval !== null && ! $bookingApproval->usesDedicatedQueue())) {
         exit(65);
     }
-    if ($action === 'deliver-booking-approval') {
-        if (! $browserBookingApproval) {
+    if (in_array($action, ['deliver-booking-approval', 'deliver-booking-rejection'], true)) {
+        if (! $browserBookingApproval || ($action === 'deliver-booking-rejection') !== $bookingRejectionRequested) {
             exit(65);
         }
-        echo json_encode($bookingApproval->deliverApproval(), JSON_THROW_ON_ERROR), PHP_EOL;
+        echo json_encode($bookingApproval->deliverDecision(), JSON_THROW_ON_ERROR), PHP_EOL;
         exit;
     }
     $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
     $returnReceivingRequested = getenv('WMS_MOBILE_GROUP_RETURN_RECEIVING') === 'true';
     $returnInspectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION') === 'true';
+    $returnInspectionEvidenceRequested = getenv('WMS_MOBILE_GROUP_RETURN_INSPECTION_EVIDENCE') === 'true';
     $returnReintegrationRequested = getenv('WMS_MOBILE_GROUP_RETURN_REINTEGRATION') === 'true';
     $returnClosureRequested = getenv('WMS_MOBILE_GROUP_RETURN_CLOSURE') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
     $returnModes = array_filter([
         'authorize' => $supervisorReturnRequested, 'arrive' => $returnArrivalRequested,
         'receive' => $returnReceivingRequested, 'inspect' => $returnInspectionRequested,
+        'inspect_evidence' => $returnInspectionEvidenceRequested,
         'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
         || ($returnArrivalRequested && config('mobile.return_arrival') !== true) || ($returnReceivingRequested && config('mobile.return_receiving') !== true)
         || ($returnInspectionRequested && config('mobile.return_inspection') !== true)
+        || ($returnInspectionEvidenceRequested && config('mobile.return_inspection_evidence') !== true)
         || ($returnReintegrationRequested && (config('mobile.return_reintegration') !== true || ! (new MobileReturnReintegrationStockFixture($cohort))->usesDedicatedQueue()))
         || ($returnClosureRequested && config('mobile.return_closure') !== true)
         || ($portalDecisionRequested && config('mobile.portal_return_decision') !== true)
