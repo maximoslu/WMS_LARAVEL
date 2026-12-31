@@ -96,6 +96,8 @@ Route::get('/tasks/packing/{job}/confirmation-operations/{key}', [PackingConfirm
     ->where(['job' => '[1-9][0-9]{0,17}', 'key' => '[0-9a-f-]{36}'])->name('packing.confirmation.operation');
 Route::get('/tasks/packing/{job}/parcel-context', [PackingParcelController::class, 'context'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.parcels.context');
+Route::get('/tasks/packing/{job}/parcel-labels', [PackingReaderController::class, 'labels'])
+    ->where('job', '[1-9][0-9]{0,17}')->name('packing.parcels.labels');
 Route::get('/tasks/packing/{job}/parcel-operations/{key}', [PackingParcelController::class, 'operation'])
     ->where(['job' => '[1-9][0-9]{0,17}', 'key' => '[0-9a-f-]{36}'])->name('packing.parcels.operation');
 Route::get('/tasks/packing/{packingId}', [PackingReaderController::class, 'show'])->whereNumber('packingId')->name('packing.show');

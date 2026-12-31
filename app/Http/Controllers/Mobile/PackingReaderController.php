@@ -57,6 +57,46 @@ final class PackingReaderController
         return response()->json($detail);
     }
 
+    public function labels(Request $request, int $job): JsonResponse
+    {
+        abort_unless(config('mobile.packing_labels_read') === true, 404);
+        $query = $this->visible($request->user());
+        $pagination = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+        $page = (int) ($pagination['page'] ?? 1);
+        $limit = (int) ($pagination['limit'] ?? 20);
+        $labels = DB::transaction(function () use ($query, $job, $page, $limit): array {
+            $record = $query->addSelect('job.client_id', 'job.warehouse_id')->where('job.id', $job)
+                ->whereIn('job.state', ['packed', 'handed'])->firstOrFail();
+            $order = MerchandiseRequest::query()->where('client_id', $record->client_id)->findOrFail($record->merchandise_request_id);
+            $parcels = $this->packing->parcelLabels($job, $page, $limit);
+
+            return [
+                'jobId' => (string) $record->id,
+                'clientId' => (string) $record->client_id,
+                'warehouseId' => (string) $record->warehouse_id,
+                'orderReference' => $order->referenceCode(),
+                'items' => $parcels->getCollection()->map(fn (object $parcel): array => [
+                    'id' => (string) $parcel->id,
+                    'code' => $parcel->code,
+                    'packaging' => $parcel->packaging,
+                    'packagingLabel' => PackingStation::PACKAGING[$parcel->packaging],
+                    'units' => array_sum($this->packing->decode($parcel->contents)),
+                    'weightGrams' => (int) $parcel->weight_g,
+                    'lengthMm' => (int) $parcel->length_mm,
+                    'widthMm' => (int) $parcel->width_mm,
+                    'heightMm' => (int) $parcel->height_mm,
+                ])->all(),
+                'page' => $page,
+                'nextPage' => $parcels->hasMorePages() && $page < 1000 ? $page + 1 : null,
+            ];
+        });
+
+        return response()->json($labels)->header('Cache-Control', 'private, no-store');
+    }
+
     private function visible(User $actor): Builder
     {
         abort_unless(config('mobile.variant') === 'grouped' && config('mobile.packing_read') === true, 404);

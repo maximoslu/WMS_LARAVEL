@@ -10,6 +10,8 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Audit\AuditLogService;
 use App\Services\OperationalTasks\TaskAccess;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,6 +20,8 @@ use Illuminate\Validation\ValidationException;
 final class PackingStation
 {
     public const PACKAGING = ['box' => 'Caja', 'envelope' => 'Sobre', 'pallet' => 'Palé', 'other' => 'Otro embalaje'];
+
+    private const LABEL_FIELDS = ['id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents'];
 
     public function __construct(private readonly TaskAccess $access) {}
 
@@ -103,10 +107,23 @@ final class PackingStation
     public function parcels(int $job, bool $currentRead = false): array
     {
         // A writer holding the job lock needs the latest committed parcels, even if its transaction already read the actor.
-        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at')
-            ->when($currentRead, fn ($query) => $query->sharedLock())->orderBy('id')->get([
-                'id', 'code', 'packaging', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'contents', 'evidence_mime',
-            ])->all();
+        return $this->activeParcels($job)->when($currentRead, fn ($query) => $query->sharedLock())
+            ->orderBy('id')->get([...self::LABEL_FIELDS, 'evidence_mime'])->all();
+    }
+
+    public function parcelForLabel(int $job, int $parcel): object
+    {
+        return $this->activeParcels($job)->where('id', $parcel)->firstOrFail(self::LABEL_FIELDS);
+    }
+
+    public function parcelLabels(int $job, int $page, int $limit): Paginator
+    {
+        return $this->activeParcels($job)->orderBy('id')->simplePaginate($limit, self::LABEL_FIELDS, page: $page);
+    }
+
+    private function activeParcels(int $job): Builder
+    {
+        return DB::table('packing_parcels')->where('packing_job_id', $job)->whereNull('voided_at');
     }
 
     public function remaining(object $job, bool $currentRead = false): array

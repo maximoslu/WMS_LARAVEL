@@ -75,6 +75,9 @@ final class MobileAccess
         }
         if ($this->canReadPacking($user)) {
             $keys[] = 'packing.read';
+            if (config('mobile.packing_labels_read') === true) {
+                $keys[] = 'packing.labels.read';
+            }
         }
         if ($user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user)) {
             $keys[] = 'tasks.acquire';
