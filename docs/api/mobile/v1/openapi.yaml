@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.39
+  version: 1.8.0-lab.40
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -756,6 +756,68 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts/quarantines/{case}/release-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseCase' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseClient' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseWarehouse' }
+    get:
+      operationId: readMobileReceiptQuarantineReleaseContext
+      x-mobile-capability: receipts.quarantine.release
+      description: Cotejo de la partida retenida de una entrada ordinaria confirmada para Administración en su pareja vigente.
+      responses:
+        '200':
+          description: Identidad, ubicación vigente, unidades retenidas y precondición de la partida.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseContext' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts/quarantines/{case}/release:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseCase' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseClient' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseWarehouse' }
+    post:
+      operationId: releaseMobileReceiptQuarantine
+      x-mobile-capability: receipts.quarantine.release
+      description: Libera una partida retenida de una entrada ordinaria con motivo obligatorio y precondición vigente. Conserva sus unidades y ubicación. Admite hasta 16384 bytes.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptQuarantineReleaseReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /receipts/quarantines/{case}/release-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseCase' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseClient' }
+      - { $ref: '#/components/parameters/MobileReceiptQuarantineReleaseWarehouse' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileReceiptQuarantineReleaseReceipt
+      x-mobile-capability: receipts.quarantine.release
+      description: Comprobante de la liberación realizada por la identidad autenticada con la pareja vigente. Conserva el movimiento original.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptQuarantineReleaseReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /receipts/{receiptId}:
     parameters:
@@ -2562,6 +2624,21 @@ paths:
         default: { $ref: '#/components/responses/Error' }
 components:
   parameters:
+    MobileReceiptQuarantineReleaseCase:
+      name: case
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+    MobileReceiptQuarantineReleaseClient:
+      name: clientId
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+    MobileReceiptQuarantineReleaseWarehouse:
+      name: warehouseId
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
     IdempotencyKeyHeader:
       name: Idempotency-Key
       in: header
@@ -2661,6 +2738,14 @@ components:
       required: true
       schema: { $ref: '#/components/schemas/Identifier' }
   responses:
+    MobileReceiptQuarantineReleaseReceipt:
+      description: Liberación registrada con su movimiento de desbloqueo original.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseReceipt' }
     MobileBlindCountStartReceipt:
       description: Comprobante del alta manual e identidad de los operarios originales.
       headers:
@@ -4855,6 +4940,53 @@ components:
     MobileReceiptRecordId:
       type: string
       pattern: '^entrada-[1-9][0-9]{0,18}$'
+    MobileReceiptQuarantineReleaseId:
+      type: string
+      pattern: '^[1-9][0-9]{0,17}$'
+    MobileReceiptQuarantineReleaseContext:
+      type: object
+      required: [caseId, receiptId, receiptReference, lineId, stockId, clientId, warehouseId, sku, lot, location, units, state, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        receiptReference: { type: string }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        stockId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+        sku: { type: string }
+        lot: { type: [string, 'null'] }
+        location: { type: [string, 'null'] }
+        units: { type: integer, minimum: 1 }
+        state: { type: string, const: held }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileReceiptQuarantineReleaseInput:
+      type: object
+      required: [precondition, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReceiptQuarantineReleaseReceipt:
+      type: object
+      required: [operationKey, caseId, receiptId, stockId, clientId, warehouseId, lot, units, state, movementId, movementType, unitsDelta, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        stockId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptQuarantineReleaseId' }
+        lot: { type: [string, 'null'] }
+        units: { type: integer, minimum: 1 }
+        state: { type: string, const: released }
+        movementId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        movementType: { type: string, const: unblock }
+        unitsDelta: { type: integer, const: 0 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReceiptQuarantinePage:
       type: object
       required: [clientId, warehouseId, totals, items, page, nextPage]

@@ -1,5 +1,13 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Liberación supervisora de una cuarentena ordinaria
+
+31/12/2026, 02:32 Madrid · MOB-05 · Rama `codex/mobile-fase3/quarantine-release` sobre `8d2e4999` en Servidor_MONGE. Alcance en el contrato .40, el perímetro de Administración, el cotejo de una partida ordinaria y su comprobante recuperable. La operación existente `ReceiptQuarantine::release` cambia el estado de la partida bajo los bloqueos canónicos y registra un movimiento `UNBLOCK`.
+
+DEC-001. Árbol auxiliar sobre base exacta. La ventana, publicación y despliegue quedan fuera de este encargo.
+
+DEC-002. Fijar primero el contrato, luego verificar el cotejo bajo los bloqueos de WMS, el acuse por pareja y actor y la conservación de cantidad y ubicación. Ensayo con datos sintéticos en SQLite en memoria.
+
 30/12/2026, 11:30 Madrid · Paquete C, Backend Mobile · rama `codex/mob-07/placement-reader`, base aislada `d0de3d84`.
 
 MOBAPI-07-01 · Comprobación de destino por código para una partida visible. La API y el contrato añadirán una consulta autenticada con autorización vigente por cliente y nave, catálogo canónico de INC-004.1 y decisión del servicio de capacidad existente. La consulta admite partidas pendientes de ubicación en su nave y reubicaciones entre naves autorizadas. No confirma un traslado ni reserva capacidad.
