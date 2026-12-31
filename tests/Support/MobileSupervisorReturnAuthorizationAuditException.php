@@ -13,6 +13,7 @@ final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeExc
     {
         $name = match ($action) {
             'authorize' => 'autorización',
+            'decline' => 'denegación de solicitud',
             'arrive' => 'llegada',
             'receive' => 'registro de unidades',
             'inspect' => 'inspección',
@@ -20,6 +21,8 @@ final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeExc
             'client_decision' => 'decisión del titular',
             'decide' => 'reincorporación',
             'close' => 'cierre',
+            'reject' => 'rechazo administrativo',
+            'hold' => 'retención en cuarentena',
         };
         parent::__construct('Comprobaciones de '.$name.' de devolución fallidas ('.implode(', ', $failedChecks).').');
     }

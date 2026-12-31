@@ -4,12 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Models\ReturnCase;
 use App\Models\ReturnLine;
+use App\Models\User;
+use App\Services\Returns\ReturnWorkflow;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 final class MobileReturnEvidenceFixture
 {
     public const SIZE = 606;
+
+    public const INSPECTION_REASON = 'Dano sintetico acreditado en las dos unidades inspeccionadas';
 
     public const SHA256 = '7c88f19cf05726a067a81678b4aba8ebba0dda93ecb1e847d9dcbb276263acec';
 
@@ -27,6 +35,38 @@ final class MobileReturnEvidenceFixture
             .'JSVFT0YK',
             strict: true,
         );
+    }
+
+    public static function prepareDamagedReturn(ReturnCase $case, User $admin, User $operator): void
+    {
+        $workflow = app(ReturnWorkflow::class);
+        $workflow->execute($admin, $case, 'authorize', [
+            'operation_key' => (string) Str::uuid(), 'reason' => 'Autorizacion de devolucion de tres unidades', 'requires_client_decision' => true,
+        ]);
+        $workflow->execute($operator, $case, 'arrive', [
+            'operation_key' => (string) Str::uuid(), 'reason' => 'Llegada sintetica de devolucion de tres unidades',
+        ]);
+        $line = $case->lines()->sole();
+        $workflow->execute($operator, $case, 'receive', [
+            'operation_key' => (string) Str::uuid(), 'line_id' => $line->id, 'received' => 2, 'reason' => 'Cotejo de dos unidades presentadas',
+        ]);
+        $file = tmpfile();
+        if ($file === false) {
+            throw new RuntimeException('No se pudo preparar el PDF temporal de la cohorte.');
+        }
+        try {
+            if (fwrite($file, self::bytes()) !== self::SIZE || ! fflush($file)) {
+                throw new RuntimeException('El PDF temporal de la cohorte no está completo.');
+            }
+            $evidence = new UploadedFile(stream_get_meta_data($file)['uri'], 'inspeccion.pdf', 'application/pdf', test: true);
+            $workflow->execute($operator, $case, 'inspect', [
+                'operation_key' => (string) Str::uuid(), 'line_id' => $line->id,
+                'classification' => 'damaged', 'lot' => $line->movement->lot, 'reason' => self::INSPECTION_REASON,
+                'units_per_pallet' => 10, 'pallet_count' => 0, 'peak_quantities' => '2',
+            ], $evidence);
+        } finally {
+            fclose($file);
+        }
     }
 
     /** @return array<string, bool> */
