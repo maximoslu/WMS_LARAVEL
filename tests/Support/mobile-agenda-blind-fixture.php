@@ -10,7 +10,9 @@ use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\Support\MobileGuidedReceiptFixture;
 use Tests\Support\MobileInventoryMovementHistoryLabFixture;
+use Tests\Support\MobilePackingFromPickingFixture;
 use Tests\Support\MobilePackingLabFixture;
+use Tests\Support\MobilePackingMixedAuditException;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
 use Tests\Support\MobilePutawayWindowFixture;
@@ -63,7 +65,16 @@ try {
     $shortageSnapshot = (string) getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_SNAPSHOT');
     $browserShortage = $shortage !== null && getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER') === 'true';
     $packingConfirm = config('mobile.packing_confirm') === true;
-    $packing = config('mobile.packing_read') === true ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
+    $packingMixed = getenv('WMS_MOBILE_GROUP_PACKING_MIXED') === 'true';
+    if ($packingMixed && (! $packingConfirm || config('mobile.packing_read') !== true
+        || config('mobile.packing_parcel') !== true || config('mobile.packing_parcel_mixed') !== true
+        || config('wms.picking_laboratory') !== true)) {
+        exit(65);
+    }
+    $mixedPacking = $packingMixed ? new MobilePackingFromPickingFixture($cohort) : null;
+    $browserMixedPacking = $packingMixed && getenv('WMS_MOBILE_GROUP_PACKING_MIXED_BROWSER') === 'true';
+    $packing = ! $packingMixed && config('mobile.packing_read') === true
+        ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
     $browserPackingConfirm = $packingConfirm && getenv('WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER') === 'true';
@@ -91,6 +102,7 @@ try {
             fn (): array => $shortage?->close() ?? [],
             fn (): array => $shortageReview?->close() ?? [],
             fn (): array => $packing?->close($packingSnapshot) ?? [],
+            fn (): array => $mixedPacking?->close() ?? [],
             fn (): array => $dispatchLoading?->close() ?? [],
             fn (): array => $inventoryHistory?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
@@ -109,6 +121,10 @@ try {
         }
     } elseif ($action === 'audit') {
         $auditPacking = fn (): array => match (true) {
+            $mixedPacking !== null => $mixedPacking->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_MIXED_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserMixedPacking,
+            ),
             $packing === null => [],
             $browserPackingConfirm => $packing->auditConfirmation($packingSnapshot, (string) getenv('WMS_MOBILE_GROUP_PACKING_UPDATED_AT')),
             $browserPackingParcel => $packing->auditParcel($packingSnapshot),
@@ -132,6 +148,7 @@ try {
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
+            + ($mixedPacking === null ? [] : ['packingMixed' => $mixedPacking->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
@@ -140,6 +157,9 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
+} catch (MobilePackingMixedAuditException $exception) {
+    fwrite(STDERR, $exception->getMessage().PHP_EOL);
+    exit(1);
 } catch (Throwable $exception) {
     fwrite(STDERR, 'Falló la cohorte Agenda e inventario ['.get_class($exception).'] en fase '.$action.PHP_EOL);
     exit(1);

@@ -23,6 +23,7 @@ param(
     [switch]$PackingParcel,
 
     [switch]$PackingConfirm,
+    [switch]$PackingMixed,
 
     [switch]$BlindCapture,
 
@@ -198,6 +199,9 @@ if ($CountDiscrepancies -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScri
     throw 'La consulta de discrepancias exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
 if ($PackingRead -and !$AgendaBlind) { throw 'El ensayo de packing requiere la ventana AgendaBlind.' }
+if ($PackingMixed -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $PackingRead -or $PackingParcel -or $PackingConfirm)) {
+    throw 'PackingMixed exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás opciones de Packing desactivadas.'
+}
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
 }
@@ -220,6 +224,7 @@ if ($CountDiscrepancyApproval) { Write-Output 'Aprobación de discrepancia: 24 a
 if ($PackingRead) { Write-Output 'Opt-in adicional: lectura de packing.' }
 if ($PackingParcel) { Write-Output 'Opt-in adicional: alta de un bulto y recuperación desde el consumidor.' }
 if ($PackingConfirm) { Write-Output 'Opt-in adicional: confirmación de Packing y recuperación desde el consumidor.' }
+if ($PackingMixed) { Write-Output 'Opt-in adicional: Picking entregado a Packing, bulto mixto de 3+4 y ordinario de 6, cierre y recuperación desde el consumidor.' }
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
@@ -302,6 +307,7 @@ try {
     $script:mobileGroupedPacking = $PackingRead.IsPresent
     $script:mobileGroupedPackingParcel = $PackingParcel.IsPresent
     $script:mobileGroupedPackingConfirm = $PackingConfirm.IsPresent
+    $script:mobileGroupedPackingMixed = $PackingMixed.IsPresent
     $script:mobileGroupedDispatchLoading = $DispatchLoadingRead.IsPresent
     $script:mobileGroupedInventoryHistory = $InventoryMovementHistory.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
@@ -333,9 +339,12 @@ try {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED = 'true'
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = if ($script:mobileGroupedPortalReturnsMode -eq 'pilot') { 'true' } else { 'false' }
             }
-            $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_PACKING_MIXED = if ($script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_PARCEL_MIXED = $environment.WMS_MOBILE_GROUP_PACKING_MIXED
+            if ($script:mobileGroupedPackingMixed) { $environment.WMS_PICKING_LABORATORY = 'true' }
             $environment.WMS_MOBILE_LAB_DISPATCH_LOADING_READ = if ($script:mobileGroupedDispatchLoading) { 'true' } else { 'false' }
             if ($script:mobileGroupedDispatchLoading) { $environment.DECA_DISPATCH_ENABLED = 'false' }
             $environment.WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY = if ($script:mobileGroupedInventoryHistory) { 'true' } else { 'false' }
@@ -458,6 +467,14 @@ try {
                     throw 'Falta la huella de partida de la cola de retenciones.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_SNAPSHOT = $fixture.receiptQuarantine.quarantineAuditSha256
+            }
+            if ($PackingMixed) {
+                $baseline = $fixture.packingMixed.packingMixedBaseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida de Packing mixto.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_MIXED_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($PackingRead) {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
@@ -617,6 +634,16 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCEL_REFERENCE = $fixture.packingReference
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCEL_SKU = $fixture.packingSku
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_PARCEL_UNITS = [string]$fixture.packingParcelUnits
+            }
+            if ($PackingMixed) {
+                $mixed = $fixture.packingMixed
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_E2E = '1'
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_JOB_ID = $mixed.jobId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_REFERENCE = $mixed.reference
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_CLIENT_ID = $mixed.clientId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_WAREHOUSE_ID = $mixed.warehouseId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_RUN_ID = $mixed.pickingId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_MIXED_PARCELS = ConvertTo-Json -InputObject @($mixed.parcels) -Depth 5 -Compress
             }
             if ($PackingConfirm) {
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_E2E = '1'
@@ -971,6 +998,7 @@ try {
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($PackingParcel) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER = 'true' }
                 if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
+                if ($PackingMixed) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_MIXED_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
@@ -1091,7 +1119,14 @@ try {
                     }
                 } finally {
                     try {
-                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment)
+                        $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
+                        Write-LabTestResult $closed
+                        if ($PackingMixed) {
+                            $retirement = $closed.Stdout | ConvertFrom-Json
+                            if ($retirement.packingMixedScopesRetired -ne 3 -or $retirement.packingMixedClientArchived -ne $true) {
+                                throw 'No se acreditó la retirada de los tres ámbitos sintéticos de Packing mixto.'
+                            }
+                        }
                     } finally {
                         try {
                             if ($groupShipmentSeeded) {
