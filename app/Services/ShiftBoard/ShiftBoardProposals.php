@@ -3,12 +3,11 @@
 namespace App\Services\ShiftBoard;
 
 use App\Models\GoodsDispatch;
-use App\Models\GoodsReceipt;
 use App\Models\Item;
-use App\Models\OperationalTask;
 use App\Models\StockInventorySession;
 use App\Models\StockPallet;
 use App\Models\User;
+use App\Services\OperationalTasks\ReceiptTaskOrigins;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Services\Stock\PickingReplenishments;
 use Illuminate\Database\Query\Builder;
@@ -29,6 +28,7 @@ final class ShiftBoardProposals
 
     public function __construct(
         private readonly TaskAccess $access,
+        private readonly ReceiptTaskOrigins $receiptOrigins,
         private readonly PreparationProposals $preparations,
         private readonly ReplenishmentProposals $replenishments,
     ) {}
@@ -87,17 +87,7 @@ final class ShiftBoardProposals
 
     private function receipts(): Builder
     {
-        return DB::table('goods_receipts as receipt')
-            ->join('inbound_notices as notice', fn (JoinClause $join) => $join
-                ->on('notice.id', '=', 'receipt.inbound_notice_id')->on('notice.client_id', '=', 'receipt.client_id'))
-            ->whereIn('receipt.status', [GoodsReceipt::STATUS_DRAFT, GoodsReceipt::STATUS_PENDING_REVIEW])
-            ->whereNull('receipt.stock_applied_at')
-            ->whereExists(fn (Builder $lines) => $lines->selectRaw('1')->from('goods_receipt_lines')
-                ->whereColumn('goods_receipt_id', 'receipt.id'))
-            ->whereNotExists(fn (Builder $tasks) => $tasks->selectRaw('1')->from('operational_tasks as task')
-                ->where('task.source_type', 'receipt')->whereColumn('task.source_id', 'receipt.id')
-                ->whereColumn('task.client_id', 'receipt.client_id')->whereColumn('task.warehouse_id', 'notice.warehouse_id')
-                ->where('task.status', '<>', OperationalTask::CLOSED))
+        return $this->receiptOrigins->pending()
             ->select('receipt.id as source_id', 'receipt.client_id', 'notice.warehouse_id', 'receipt.receipt_number as reference')
             ->selectRaw("'recepcion' as type, COALESCE(notice.expected_on, receipt.received_at) as reference_date, NULL as item_id, NULL as lot, NULL as quantity_units");
     }

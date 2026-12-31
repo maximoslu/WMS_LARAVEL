@@ -178,6 +178,9 @@ final class MobileAccess
                 $capabilities[] = ['key' => MobileReceiptTaskAssignment::REASSIGN_PERMISSION, 'scopes' => $assignmentScopes] + $scope;
             }
         }
+        if ($this->canCreateReceiptTasks($user) && ($creationScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobileReceiptTaskCreation::PERMISSION, 'scopes' => $creationScopes] + $scope;
+        }
         if ($this->canAuthorizeReturns($user) && ($returnScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnIntake::OPERATION, 'scopes' => $returnScopes] + $scope;
         }
@@ -416,6 +419,12 @@ final class MobileAccess
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
+    public function canCreateReceiptTasks(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_creation') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
     public function canSubmitPortalBookings(User $user): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.portal_booking_submission') === true
@@ -536,7 +545,7 @@ final class MobileAccess
         return $this->documentScopes($user);
     }
 
-    public function allowsReceiptTaskAssignmentScope(User $user, int $clientId, int $warehouseId, bool $lock = false): bool
+    public function allowsReceiptTaskScope(User $user, int $clientId, int $warehouseId, bool $lock = false): bool
     {
         return $this->documentScopes($user)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
             ->when($lock, fn (Builder $scope) => $scope->lockForUpdate())->first(['id']) !== null;
