@@ -85,8 +85,8 @@ final class MobileBookingApprovalFixture
                     ]);
                 }
             }
-            $booking = $bookings['A'];
-            $other = $bookings['B'];
+            $booking = $bookings['A']->refresh();
+            $other = $bookings['B']->refresh();
             $baseline = $this->snapshot($booking, $other);
             $this->audit($baseline, false);
 

@@ -59,7 +59,7 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $path = $queue.$manifest['bookingId'];
         $foreign = $queue.$manifest['otherBookingId'];
         $this->getJson('/api/mobile/v1/me', $adminHeaders)->assertOk()->assertJsonFragment(['key' => 'bookings.approve']);
-        $this->getJson($path, $owner)->assertOk()->assertJsonPath('status', Booking::STATUS_REQUESTED);
+        $this->getJson($path, $owner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED]);
         $this->getJson($foreign.'/approval-context', $adminHeaders)->assertNotFound();
         $this->getJson($path.'/approval-context', $warehouseHeaders)->assertForbidden();
         $this->getJson($foreign, $owner)->assertNotFound();
@@ -84,7 +84,7 @@ final class MobileBookingApprovalFixtureTest extends TestCase
             ->assertJsonPath('scheduledDate', $manifest['scheduledDate'])->assertJsonPath('timeFrom', $manifest['timeFrom'])
             ->assertJsonPath('timeTo', $manifest['timeTo'])->assertJsonPath('loadingDock', $manifest['loadingDock'])
             ->assertJsonPath('palletsExpected', $manifest['pallets']);
-        $this->getJson($foreign, $otherOwner)->assertOk()->assertJsonPath('status', Booking::STATUS_REQUESTED);
+        $this->getJson($foreign, $otherOwner)->assertOk()->assertJsonPath('statusLabel', Booking::statusOptions()[Booking::STATUS_REQUESTED]);
         $this->assertDatabaseHas('jobs', ['queue' => $fixture->queueName(), 'attempts' => 0]);
         $this->assertDatabaseCount('jobs', 1);
         $this->assertDatabaseCount('notifications', 0);
