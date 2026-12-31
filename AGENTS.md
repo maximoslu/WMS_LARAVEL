@@ -1,5 +1,9 @@
 # AGENTS
 
+## Repositorio y validación local
+
+Servidor_MONGE custodia el repositorio principal en `C:\SERVIDOR MAXIMO WMS\REPOSITORIES\WMS_LARAVEL.git`. Usa `central` para el trabajo diario, los commits y los relevos. Forge conserva su circuito de versiones autorizadas por Dirección. Consulta `DOCUMENTATION/SOBERANIA-TECNOLOGICA.md` del servidor.
+
 ## Contexto del proyecto
 
 - Stack principal: Laravel + MySQL
@@ -17,7 +21,7 @@
 6. Mantener el código claro, mantenible y alineado con convenciones de Laravel.
 7. Priorizar compatibilidad con despliegue en Forge.
 8. Evitar introducir complejidad de negocio antes de la fase correspondiente del roadmap.
-9. Preferencia permanente de Jorge: completar los cambios solicitados con su despliegue en producción mediante GitHub -> Forge -> servidor, sin pedir otra confirmación, salvo que indique expresamente lo contrario. Ejecutar las comprobaciones pertinentes y verificar el despliegue y el resultado en producción antes de dar el trabajo por terminado. No dejar los cambios solo en local. Esta autorización no implica editar código directamente en producción; si existe un bloqueo real, comunicarlo claramente.
+9. Ejecutar pruebas y compilaciones ordinarias en el servidor central. Guardar avances de desarrollo en `central`. Las versiones autorizadas específicamente para Forge se publican conforme al procedimiento de entrega.
 10. Plan Ubika: leer `memory/projects/ubika-maximo.md` al comenzar un chat relacionado con esta evolución y seguir los enlaces al plan y a la última entrega. Preferencia de Jorge (09/12/2026): ejecutar una entrega U00–U15 por chat, actualizar tareas y evidencias al terminar, y dejar una instrucción concreta para el siguiente chat. No comenzar automáticamente la siguiente entrega ni crear otro chat sin que Jorge lo pida. Priorizar estabilidad de producción; comprobar la versión remota, aislar cambios previos, probar fuera de producción y no marcar como terminado lo que no se haya verificado.
 
 ## Criterios técnicos
@@ -33,7 +37,7 @@
 
 Antes de modificar código, localizar y actualizar el informe vivo versionado de la entrega; para U01 es `docs/research/UBIKA_U01_DISENO_2026-12-12.md`. Reutilizarlo, sin duplicar documentos. Publicar un punto de control inicial en la rama de desarrollo. Actualizarlo tras cada avance significativo y como máximo cada diez minutos de trabajo efectivo cuando sea posible. Actualizar y publicar otro punto antes de pruebas prolongadas, builds, revisiones extensas o despliegues. Guardar avances parciales mediante commits seguros en la rama de desarrollo, nunca código incompleto en main ni en producción.
 
-Cada punto debe incluir fecha y hora de Madrid, usuario/área/equipo, entrega/subtarea, rama y último commit, archivos modificados, trabajo completado y pendiente, pruebas/resultados, cambios no publicados, bloqueos/limitaciones, primera acción exacta del siguiente usuario y prompt autónomo actualizado. El prompt comienza por DEC-001 e incluye DEC-002 reforzada. Mantenerlo preparado en todo momento. No depender de avisos de agotamiento: ante proximidad visible a límites, detener el desarrollo y reservar recursos para documentar, guardar, publicar de forma segura y emitir el relevo. Si la plataforma interrumpe el chat, el último control debe poder localizarse en GitHub sin mensaje final.
+Cada punto debe incluir fecha y hora de Madrid, usuario/área/equipo, entrega/subtarea, rama y último commit, archivos modificados, trabajo completado y pendiente, pruebas/resultados, cambios no publicados, bloqueos/limitaciones, primera acción exacta del siguiente usuario y prompt autónomo actualizado. El prompt comienza por DEC-001 e incluye DEC-002 reforzada. Mantenerlo preparado en todo momento. Si se interrumpe la sesión, el último control debe poder localizarse en la rama central de desarrollo.
 
 La continuidad entre Administración y Almacén, CASA y TRABAJO, cuentas y sesiones prevalece sobre intentar terminar una implementación con recursos insuficientes. Aplicar DEC-001 antes de modificar archivos.
 

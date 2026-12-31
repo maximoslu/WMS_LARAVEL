@@ -2,6 +2,8 @@
 
 Base Laravel del proyecto WMS de MAXIMO, preparada para desplegarse en Laravel Forge sobre PHP 8.4 y MySQL 8.4 LTS.
 
+El remoto principal `central` apunta a `C:\SERVIDOR MAXIMO WMS\REPOSITORIES\WMS_LARAVEL.git`. Ejecuta pruebas, assets y auditorías con `AUTOMATION/validar-local.ps1` desde Servidor_MONGE. Forge conserva su circuito de versiones autorizadas por Dirección. Consulta [las decisiones del repositorio](DECISIONS.md).
+
 ## Objetivo
 
 Este repositorio establece una base limpia y mantenible para evolucionar el WMS por fases, empezando por los clientes Friesland y Edelvives, sin adelantar todavia logica de negocio compleja.
