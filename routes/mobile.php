@@ -59,6 +59,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/tasks/dispatch-loading/{manifest}/lookup', [DispatchLoadingController::class, 'lookup'])
         ->where('manifest', '[1-9][0-9]{0,17}')->middleware(['throttle:45,1,mobile-dispatch-loading-lookup', MobileBearer::class])
         ->name('dispatch-loading.lookup');
+    Route::post('/tasks/packing/{job}/handoff', [PackingConfirmationController::class, 'handoff'])
+        ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-handoff', MobileBearer::class])
+        ->name('packing.handoff.store');
     Route::post('/tasks/packing/{job}/confirm', [PackingConfirmationController::class, 'confirm'])
         ->where('job', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-packing-confirm', MobileBearer::class])
         ->name('packing.confirmation.store');

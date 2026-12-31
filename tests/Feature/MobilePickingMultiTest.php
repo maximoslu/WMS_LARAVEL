@@ -9,6 +9,7 @@ use App\Models\OperationalTaskScope;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Mobile\MobileSessionService;
+use App\Services\Stock\PackingStation;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -173,6 +174,79 @@ final class MobilePickingMultiTest extends TestCase
             + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict()->assertJsonPath('code', 'picking_review_required');
         $this->assertDatabaseCount('packing_jobs', 0);
         $this->assertDatabaseCount('goods_dispatches', 0);
+    }
+
+    public function test_packed_guided_units_handoff_creates_one_preparing_dispatch_with_recoverable_proof(): void
+    {
+        [, $manifest, $run] = $this->fixture();
+        config(['mobile.variant' => 'grouped', 'mobile.packing_read' => true]);
+        $actor = $this->headers('almacen');
+        $operator = User::query()->where('email', 'almacen@mobile-lab.test')->sole();
+        $newFamily = $this->headers('almacen');
+        $assignment = $this->acquire($run, $actor);
+        $this->command($run, $actor, $assignment, 'start')->assertOk();
+        foreach ($manifest['pickingMultiSteps'] as $step) {
+            $this->command($run, $actor, $assignment, 'issue', ['stepId' => $step['stepId']])->assertOk();
+            $this->command($run, $actor, $assignment, 'confirm', $this->observation($step))->assertOk();
+        }
+        $job = (int) $this->command($run, $actor, $assignment, 'close')->assertOk()->json('packingJobId');
+        $packing = app(PackingStation::class);
+        $path = '/api/mobile/v1/tasks/packing/'.$job;
+        $this->getJson($path.'/handoff-context', $actor)->assertNotFound();
+        config(['mobile.packing_handoff' => true]);
+        $this->getJson('/api/mobile/v1/me', $actor)->assertOk()->assertJsonFragment(['key' => 'packing.handoff']);
+        $this->getJson($path.'/handoff-context', $actor)->assertOk()->assertJsonPath('precondition', null);
+        $this->getJson($path.'/handoff-context', $this->headers('administracion'))->assertForbidden();
+        $other = $this->headers('almacen2');
+        $this->getJson($path.'/handoff-context', $other)->assertOk()->assertJsonPath('precondition', null);
+
+        $parcels = $packing->remaining($packing->job($operator, $job));
+        $packing->add($operator, $job, ['packaging' => 'box', 'weight_g' => 1000,
+            'length_mm' => 300, 'width_mm' => 200, 'height_mm' => 100], $parcels, (string) Str::uuid(), null);
+        $packing->advance($operator, $job, 'confirm');
+        $lineage = fn () => [
+            DB::table('stock_pallets')->orderBy('id')->get()->toJson(),
+            DB::table('stock_reservations')->orderBy('id')->get()->toJson(),
+            DB::table('inventory_movements')->orderBy('id')->get()->toJson(),
+        ];
+        $before = $lineage();
+        $context = $this->getJson($path.'/handoff-context', $actor)->assertOk()
+            ->assertJsonPath('parcels', 1)->assertJsonPath('units', 13)->json();
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $context['precondition']);
+        $key = (string) Str::uuid();
+        $input = ['precondition' => $context['precondition']];
+        $this->postJson($path.'/handoff', $input + ['dispatchId' => '22'], $actor + ['Idempotency-Key' => $key])
+            ->assertUnprocessable();
+        $this->postJson($path.'/handoff', ['precondition' => str_repeat('0', 64)], $actor + ['Idempotency-Key' => $key])
+            ->assertConflict();
+        $this->assertDatabaseCount('goods_dispatches', 0);
+
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "audit_logs"')
+                && in_array('packing.handed_off', $query->bindings, true)) {
+                throw new RuntimeException('fixture: handoff receipt audit failed');
+            }
+        });
+        $this->postJson($path.'/handoff', $input, $actor + ['Idempotency-Key' => $key])->assertInternalServerError();
+        $this->assertDatabaseCount('goods_dispatches', 0);
+        $this->assertDatabaseHas('packing_jobs', ['id' => $job, 'state' => 'packed', 'goods_dispatch_id' => null]);
+        $this->assertSame($before, $lineage());
+
+        $fail = false;
+        $receipt = $this->postJson($path.'/handoff', $input, $actor + ['Idempotency-Key' => $key])
+            ->assertOk()->assertJsonPath('state', 'handed')->assertJsonPath('units', 13)->assertJsonPath('parcels', 1)->json();
+        $this->getJson($path.'/handoff-operations/'.$key, $newFamily)->assertOk()->assertExactJson($receipt);
+        $this->getJson($path.'/handoff-operations/'.$key, $other)->assertNotFound();
+        $this->postJson($path.'/handoff', $input, $newFamily + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($receipt);
+        $this->postJson($path.'/handoff', $input, $newFamily + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->assertDatabaseCount('goods_dispatches', 1);
+        $this->assertDatabaseHas('goods_dispatches', ['id' => $receipt['dispatchId'], 'status' => 'preparing',
+            'stock_applied_at' => null, 'warehouse_stock_applied_at' => null]);
+        $this->assertDatabaseHas('packing_jobs', ['id' => $job, 'state' => 'handed', 'goods_dispatch_id' => $receipt['dispatchId']]);
+        $this->assertEquals($receipt['dispatchId'], $run->fresh()->goods_dispatch_id);
+        $this->assertSame(13, (int) DB::table('goods_dispatch_lines')->where('goods_dispatch_id', $receipt['dispatchId'])->sum('loaded_partial_units'));
+        $this->assertSame($before, $lineage());
     }
 
     private function fixture(): array

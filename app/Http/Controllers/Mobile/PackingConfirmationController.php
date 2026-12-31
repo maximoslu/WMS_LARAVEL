@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Mobile\MobileAccess;
 use App\Services\Mobile\MobilePackingConfirmation;
+use App\Services\Mobile\MobilePackingHandoff;
 use App\Services\Mobile\MobileSessionService;
 use App\Support\Mobile\MobileProblem;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +20,7 @@ final class PackingConfirmationController
         private readonly MobileSessionService $sessions,
         private readonly MobileAccess $mobile,
         private readonly MobilePackingConfirmation $packing,
+        private readonly MobilePackingHandoff $handoff,
     ) {}
 
     public function context(Request $request, int $job): JsonResponse
@@ -29,6 +31,46 @@ final class PackingConfirmationController
     public function confirm(Request $request, int $job): JsonResponse
     {
         $this->actor($request);
+        [$key, $precondition] = $this->intent($request);
+
+        return response()->json($this->sessions->withLockedActor($request, function (User $actor) use ($job, $key, $precondition): array {
+            $this->authorize($actor);
+
+            return $this->packing->confirm($actor, $job, $key, $precondition);
+        }));
+    }
+
+    public function handoffContext(Request $request, int $job): JsonResponse
+    {
+        return response()->json($this->handoff->context($this->actor($request, 'mobile.packing_handoff'), $job));
+    }
+
+    public function handoff(Request $request, int $job): JsonResponse
+    {
+        $this->actor($request, 'mobile.packing_handoff');
+        [$key, $precondition] = $this->intent($request);
+
+        return response()->json($this->sessions->withLockedActor($request, function (User $actor) use ($job, $key, $precondition): array {
+            $this->authorize($actor);
+
+            return $this->handoff->handoff($actor, $job, $key, $precondition);
+        }));
+    }
+
+    public function handoffOperation(Request $request, int $job, string $key): JsonResponse
+    {
+        $this->actor($request, 'mobile.packing_handoff');
+        abort_unless(preg_match(self::UUID, $key) === 1, 404);
+
+        return response()->json($this->sessions->withLockedActor($request, function (User $actor) use ($job, $key): array {
+            $this->authorize($actor);
+
+            return $this->handoff->operation($actor, $job, $key);
+        }));
+    }
+
+    private function intent(Request $request): array
+    {
         $key = $request->header('Idempotency-Key');
         if ($key === null || preg_match(self::UUID, $key) !== 1) {
             throw new MobileProblem(422, 'invalid_idempotency_key');
@@ -40,11 +82,7 @@ final class PackingConfirmationController
         abort_unless(array_keys($input) === ['precondition'] && is_string($precondition)
             && preg_match('/\A[0-9a-f]{64}\z/', $precondition) === 1, 422);
 
-        return response()->json($this->sessions->withLockedActor($request, function (User $actor) use ($job, $key, $precondition): array {
-            $this->authorize($actor);
-
-            return $this->packing->confirm($actor, $job, $key, $precondition);
-        }));
+        return [$key, $precondition];
     }
 
     public function operation(Request $request, int $job, string $key): JsonResponse
@@ -55,10 +93,10 @@ final class PackingConfirmationController
         return response()->json($this->packing->operation($actor, $job, $key));
     }
 
-    private function actor(Request $request): User
+    private function actor(Request $request, string $flag = 'mobile.packing_confirm'): User
     {
         abort_unless(config('mobile.variant') === 'grouped' && config('mobile.packing_read') === true
-            && config('mobile.packing_confirm') === true, 404);
+            && config($flag) === true, 404);
         $actor = $request->user();
         $this->authorize($actor);
 

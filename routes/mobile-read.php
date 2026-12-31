@@ -90,6 +90,10 @@ Route::get('/tasks/dispatch-loading', [DispatchLoadingController::class, 'index'
 Route::get('/tasks/dispatch-loading/{manifest}', [DispatchLoadingController::class, 'detail'])
     ->where('manifest', '[1-9][0-9]{0,17}')->name('dispatch-loading.detail');
 Route::get('/tasks/packing', [PackingReaderController::class, 'index'])->name('packing.index');
+Route::get('/tasks/packing/{job}/handoff-context', [PackingConfirmationController::class, 'handoffContext'])
+    ->where('job', '[1-9][0-9]{0,17}')->name('packing.handoff.context');
+Route::get('/tasks/packing/{job}/handoff-operations/{key}', [PackingConfirmationController::class, 'handoffOperation'])
+    ->where('job', '[1-9][0-9]{0,17}')->whereUuid('key')->name('packing.handoff.operation');
 Route::get('/tasks/packing/{job}/confirmation-context', [PackingConfirmationController::class, 'context'])
     ->where('job', '[1-9][0-9]{0,17}')->name('packing.confirmation.context');
 Route::get('/tasks/packing/{job}/confirmation-operations/{key}', [PackingConfirmationController::class, 'operation'])

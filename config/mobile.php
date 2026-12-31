@@ -11,6 +11,7 @@ return [
     'packing_parcel' => $grouped && env('WMS_MOBILE_LAB_PACKING_PARCEL', false) === true,
     'packing_parcel_mixed' => $grouped && env('WMS_MOBILE_LAB_PACKING_PARCEL_MIXED', false) === true,
     'packing_confirm' => $grouped && env('WMS_MOBILE_LAB_PACKING_CONFIRM', false) === true,
+    'packing_handoff' => $grouped && env('WMS_MOBILE_LAB_PACKING_HANDOFF', false) === true,
     'enabled' => env('WMS_MOBILE_LAB_ENABLED', false),
     'variant' => $grouped ? 'grouped' : 'stable',
     'relocations_enabled' => $grouped || (env('WMS_MOBILE_RELOCATIONS_LAB_ENABLED', false) === true),

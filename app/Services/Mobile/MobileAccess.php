@@ -126,8 +126,12 @@ final class MobileAccess
             $capabilities[] = ['key' => 'receipts.quarantine.read', 'scopes' => $quarantineScopes] + $scope;
         }
         if ($user->hasRole(Role::ALMACEN) && in_array('packing.read', $keys, true)) {
-            foreach (['packing.parcel.create' => 'mobile.packing_parcel', 'packing.confirm' => 'mobile.packing_confirm'] as $name => $flag) {
-                if (config($flag) === true && ($pairs = $this->packingWriteScopes($user, $name === 'packing.confirm')) !== []) {
+            foreach ([
+                'packing.parcel.create' => ['mobile.packing_parcel', null],
+                'packing.confirm' => ['mobile.packing_confirm', MobilePackingConfirmation::OPERATION],
+                'packing.handoff' => ['mobile.packing_handoff', MobilePackingHandoff::OPERATION],
+            ] as $name => [$flag, $receiptOperation]) {
+                if (config($flag) === true && ($pairs = $this->packingWriteScopes($user, $receiptOperation)) !== []) {
                     $capabilities[] = ['key' => $name, 'scopes' => $pairs] + $scope;
                     if ($name === 'packing.parcel.create' && config('mobile.packing_parcel_mixed') === true) {
                         $capabilities[] = ['key' => 'packing.parcel.mixed', 'scopes' => $pairs] + $scope;
@@ -180,17 +184,17 @@ final class MobileAccess
         return $capabilities;
     }
 
-    private function packingWriteScopes(User $actor, bool $confirmation): array
+    private function packingWriteScopes(User $actor, ?string $receiptOperation): array
     {
         return $this->exactScopePairs($this->documentScopes($actor)->where(fn (Builder $scopes) => $scopes
             ->whereExists(fn ($profile) => $profile->selectRaw('1')->from('packing_profiles')->where('enabled', true)
                 ->whereColumn('client_id', 'operational_task_scopes.client_id')
                 ->whereColumn('warehouse_id', 'operational_task_scopes.warehouse_id'))
-            ->orWhereExists($confirmation
+            ->orWhereExists($receiptOperation !== null
                 ? fn ($history) => $history->selectRaw('1')->from('mobile_operation_receipts as receipt')
                     ->whereColumn('receipt.client_id', 'operational_task_scopes.client_id')
                     ->whereColumn('receipt.warehouse_id', 'operational_task_scopes.warehouse_id')
-                    ->where('receipt.actor_id', $actor->id)->where('receipt.operation', MobilePackingConfirmation::OPERATION)
+                    ->where('receipt.actor_id', $actor->id)->where('receipt.operation', $receiptOperation)
                     ->whereNotNull('receipt.completed_at')
                 : fn ($history) => $history->selectRaw('1')->from('packing_jobs as packing')
                     ->join('packing_parcels as parcel', 'parcel.packing_job_id', '=', 'packing.id')

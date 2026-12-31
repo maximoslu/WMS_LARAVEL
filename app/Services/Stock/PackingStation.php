@@ -96,12 +96,13 @@ final class PackingStation
         return $job;
     }
 
-    public function guidedPreparation(object $job): ?GuidedPickingRun
+    public function guidedPreparation(object $job, bool $currentRead = false): ?GuidedPickingRun
     {
         return GuidedPickingRun::query()->where('preparation_uuid', $job->preparation_key)
             ->where('merchandise_request_id', $job->merchandise_request_id)
             ->whereHas('task', fn ($query) => $query->where('client_id', $job->client_id)->where('warehouse_id', $job->warehouse_id))
-            ->whereNotNull('handed_off_at')->whereNull('cancelled_at')->first();
+            ->whereNotNull('handed_off_at')->whereNull('cancelled_at')
+            ->when($currentRead, fn ($query) => $query->lockForUpdate())->first();
     }
 
     public function parcels(int $job, bool $currentRead = false): array
