@@ -5,6 +5,7 @@ namespace App\Services\Bookings;
 use App\Models\Booking;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 final class BookingStatusChanges
 {
@@ -46,6 +47,15 @@ final class BookingStatusChanges
     }
 
     public function apply(User $user, Booking $booking, array $validated): bool
+    {
+        return DB::transaction(function () use ($user, $booking, $validated): bool {
+            $locked = Booking::query()->lockForUpdate()->findOrFail($booking->id);
+
+            return $this->applyLocked($user, $locked, $validated);
+        }, 3);
+    }
+
+    private function applyLocked(User $user, Booking $booking, array $validated): bool
     {
         $newStatus = $validated['status'];
         $previousStatus = $booking->status;

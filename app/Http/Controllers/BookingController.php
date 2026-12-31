@@ -268,27 +268,11 @@ class BookingController extends Controller
         ]);
     }
 
-    public function destroy(
-        Request $request,
-        Booking $booking,
-        BookingNotificationService $notificationService,
-    ): RedirectResponse {
+    public function destroy(Request $request, Booking $booking): RedirectResponse
+    {
         $user = $request->user();
         abort_unless($this->canViewBooking($user, $booking), 403);
-
-        abort_if(! in_array(Booking::STATUS_CANCELLED, $this->statusChanges->allowedStatusesFor($user, $booking), true), 403);
-
-        $previousStatus = $booking->status;
-
-        $booking->update([
-            'status' => Booking::STATUS_CANCELLED,
-            'cancelled_by' => $user->id,
-            'cancelled_at' => $booking->cancelled_at ?? now(),
-        ]);
-
-        if ($previousStatus !== Booking::STATUS_CANCELLED) {
-            $notificationService->notifyStatusChanged($booking->fresh(), $previousStatus);
-        }
+        $this->statusChanges->apply($user, $booking, ['status' => Booking::STATUS_CANCELLED]);
 
         return redirect()
             ->route('bookings.index')

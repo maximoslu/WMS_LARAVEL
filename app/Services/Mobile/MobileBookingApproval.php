@@ -69,7 +69,7 @@ final class MobileBookingApproval
         }
 
         abort_unless($this->awaitingApproval($actor, $booking) && hash_equals($this->precondition($booking), $precondition), 409);
-        $this->status->apply($actor, $booking, ['status' => Booking::STATUS_APPROVED]);
+        abort_unless($this->status->apply($actor, $booking, ['status' => Booking::STATUS_APPROVED]), 409);
         $event = $this->audit->record(
             self::AUDIT_EVENT, 'bookings', 'Solicitud de agenda autorizada desde Mobile.',
             auditable: $booking, user: $actor, clientId: $booking->client_id,
@@ -101,6 +101,9 @@ final class MobileBookingApproval
             ->when($lock, fn (Builder $bookings) => $bookings->lockForUpdate())->findOrFail($id);
         abort_unless($this->tasks->allows($actor, $booking->client_id, $booking->warehouse_id, $lock), 404);
         if ($lock) {
+            $scopedPair = $this->mobile->bookingApprovalScopes($actor)->where('client_id', $booking->client_id)
+                ->where('warehouse_id', $booking->warehouse_id)->lockForUpdate()->first(['id']);
+            abort_unless($scopedPair !== null, 404);
             $client = Client::query()->whereKey($booking->client_id)->where('active', true)->sharedLock()->first(['id']);
             $warehouse = Warehouse::query()->whereKey($booking->warehouse_id)->where('active', true)
                 ->where(fn (Builder $query) => $query->whereNull('client_id')->orWhere('client_id', $booking->client_id))
