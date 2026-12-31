@@ -290,6 +290,112 @@ final class MobilePickingShortageReaderTest extends TestCase
         $this->assertSame(StockInventorySession::STATUS_COMPLETED, StockInventorySession::query()->sole()->status);
     }
 
+    public function test_repeats_a_stale_closed_count_once_and_recovers_the_original_receipt_after_the_new_count_closes(): void
+    {
+        [$fixture, $run, $reference] = $this->report('RL31DEC87A01');
+        $actor = $this->actor('administracion');
+        $admin = $this->headers($actor);
+        $contextPath = $this->reconciliationUrl($fixture, $reference, 'repeat-context');
+        $writePath = $this->reconciliationUrl($fixture, $reference, 'repeat');
+        $this->getJson($contextPath, $admin)->assertNotFound();
+        config(['mobile.variant' => 'grouped', 'mobile.picking_shortage_repeat' => true]);
+        $this->getJson('/api/mobile/v1/me', $admin)->assertOk()
+            ->assertJsonFragment(['key' => 'picking.shortages.repeat'])->assertJsonMissing(['key' => 'picking.shortages.reconcile']);
+        $this->getJson($contextPath, $this->headers($this->actor('direccion')))->assertForbidden();
+        $this->getJson($contextPath, $this->headers($this->actor('almacen')))->assertForbidden();
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'reported')->assertJsonPath('precondition', null);
+
+        $old = $this->startShortageCount($fixture, $reference);
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'counting')->assertJsonPath('precondition', null);
+        $this->closeShortageCount($fixture, $old);
+        $original = $old->fresh()->getRawOriginal();
+        $hold = $run->lines()->sole()->reservation;
+        $batch = $hold->batch;
+        $batch->update(['quantity_units' => 10]);
+        $stock = $batch->fresh()->getRawOriginal();
+        $reservation = $hold->fresh()->getRawOriginal();
+        $availability = app(StockAvailability::class)->forBatches([$batch->fresh()])->all();
+        $movements = InventoryMovement::query()->count();
+
+        $context = $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'count_closed')
+            ->assertJsonPath('countId', $old->uuid)->assertJsonMissingPath('expectedUnits')->assertJsonMissingPath('readings')->json();
+        $body = ['countId' => $old->uuid, 'precondition' => $context['precondition'], 'reason' => 'Repetir el recuento sintético'];
+        $key = (string) Str::uuid();
+        $headers = $admin + ['Idempotency-Key' => $key];
+        $receiptPath = $this->reconciliationUrl($fixture, $reference, 'repeat-operations/'.$key);
+        $this->postJson($writePath, array_replace($body, ['reason' => '   ']), $headers)->assertUnprocessable();
+        $this->postJson($writePath, array_replace($body, ['precondition' => str_repeat('0', 64)]), $headers)
+            ->assertConflict()->assertJsonPath('code', 'picking_shortage_count_unavailable');
+        $receipt = $this->postJson($writePath, $body, $headers)->assertOk()->assertJsonPath('state', 'counting')
+            ->assertJsonPath('previousCountId', $old->uuid)->assertJsonPath('previousCountClosedAt', $context['countClosedAt'])
+            ->assertJsonPath('operationKey', $key)->assertJsonPath('correlationId', $key)->assertJsonMissingPath('reason')->json();
+        $this->postJson($writePath, $body, $headers)->assertOk()->assertExactJson($receipt);
+        $this->postJson($writePath, array_replace($body, ['reason' => 'Otro motivo']), $headers)
+            ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+        $this->postJson($writePath, $body, $admin + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertConflict()->assertJsonPath('code', 'picking_shortage_count_unavailable');
+
+        $next = StockInventorySession::query()->where('uuid', $receipt['countId'])->sole();
+        $this->assertSame([$old->id, $old->counter_id, $old->recounter_id],
+            [$next->scope_filters['shortage_replaces'], $next->counter_id, $next->recounter_id]);
+        $this->assertCount(0, $next->countLines()->sole()->readings);
+        $this->assertSame($next->id, app(PickingShortageCounts::class)->repeat($actor, $old, 'Repetición desde Web')->id);
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'counting')
+            ->assertJsonPath('countId', $next->uuid)->assertJsonPath('precondition', null);
+        $this->assertSame($original, $old->fresh()->getRawOriginal());
+        $this->assertSame($stock, $batch->fresh()->getRawOriginal());
+        $this->assertSame($reservation, $hold->fresh()->getRawOriginal());
+        $this->assertSame($availability, app(StockAvailability::class)->forBatches([$batch->fresh()])->all());
+        $this->assertDatabaseCount('inventory_movements', $movements);
+
+        $this->closeShortageCount($fixture, $next, 10);
+        $this->getJson($contextPath, $admin)->assertOk()->assertJsonPath('state', 'count_closed')->assertJsonPath('countId', $next->uuid);
+        $newFamily = $this->headers($actor);
+        $this->getJson($receiptPath, $newFamily)->assertOk()->assertExactJson($receipt);
+        $event = AuditLog::query()->where('event', 'picking_shortage_count_repeated')->sole();
+        $this->assertSame([$key, 'mobile', $next->id, $body['reason']],
+            [$event->correlation_id, $event->source, (int) $event->auditable_id, $event->new_values['reason']]);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('stock_inventory_sessions', 2);
+        OperationalTaskScope::query()->where('user_id', $actor->id)->where('client_id', $fixture['pickingClientId'])->update(['enabled' => false]);
+        $this->getJson($receiptPath, $newFamily)->assertNotFound();
+    }
+
+    public function test_repeat_rolls_back_if_its_audit_fails_and_does_not_claim_a_web_replacement(): void
+    {
+        [$fixture, , $reference] = $this->report('RL31DEC87B01');
+        $actor = $this->actor('administracion');
+        $admin = $this->headers($actor);
+        config(['mobile.variant' => 'grouped', 'mobile.picking_shortage_repeat' => true]);
+        $old = $this->startShortageCount($fixture, $reference);
+        $this->closeShortageCount($fixture, $old);
+        $context = $this->getJson($this->reconciliationUrl($fixture, $reference, 'repeat-context'), $admin)->assertOk()->json();
+        $body = ['countId' => $old->uuid, 'precondition' => $context['precondition'], 'reason' => 'Repetición sintética'];
+        $key = (string) Str::uuid();
+        $writePath = $this->reconciliationUrl($fixture, $reference, 'repeat');
+        $headers = $admin + ['Idempotency-Key' => $key];
+        $failAudit = true;
+        DB::listen(static function (QueryExecuted $query) use (&$failAudit): void {
+            if ($failAudit && str_starts_with($query->sql, 'insert into "audit_logs"')
+                && in_array('picking_shortage_count_repeated', $query->bindings, true)) {
+                throw new RuntimeException('fixture: repeat audit failure');
+            }
+        });
+        $this->postJson($writePath, $body, $headers)->assertInternalServerError();
+        $failAudit = false;
+        $this->assertDatabaseHas('inventory_shortage_cursors', ['reference' => $reference, 'stock_inventory_session_id' => $old->id]);
+        $this->assertDatabaseCount('stock_inventory_sessions', 1);
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+
+        $next = app(PickingShortageCounts::class)->repeat($actor, $old, 'Web repite primero');
+        $this->postJson($writePath, $body, $headers)->assertConflict()->assertJsonPath('code', 'picking_shortage_count_unavailable');
+        $this->getJson($this->reconciliationUrl($fixture, $reference, 'repeat-operations/'.$key), $admin)->assertNotFound();
+        $this->assertDatabaseHas('inventory_shortage_cursors', ['reference' => $reference, 'stock_inventory_session_id' => $next->id]);
+        $this->assertSame('web', AuditLog::query()->where('event', 'picking_shortage_count_repeated')->sole()->source);
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        $this->assertDatabaseCount('stock_inventory_sessions', 2);
+    }
+
     private function reconciliationUrl(array $fixture, string $reference, string $action): string
     {
         return self::API.$reference.'/'.$action.'?'.http_build_query([

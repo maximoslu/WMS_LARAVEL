@@ -21,17 +21,17 @@ final class PickingShortageReconciliationController
         private readonly MobilePickingShortageReconciliation $reconciliation,
     ) {}
 
-    public function context(Request $request, string $reference): JsonResponse
+    public function context(Request $request, string $reference, bool $repeat = false): JsonResponse
     {
-        [$client, $warehouse] = $this->pair($request);
+        [$client, $warehouse] = $this->pair($request, $repeat);
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->reconciliation
-            ->context($actor, $reference, $client, $warehouse)));
+            ->context($actor, $reference, $client, $warehouse, $repeat)));
     }
 
-    public function store(Request $request, string $reference): JsonResponse
+    public function store(Request $request, string $reference, bool $repeat = false): JsonResponse
     {
-        [$client, $warehouse] = $this->pair($request);
+        [$client, $warehouse] = $this->pair($request, $repeat);
         $key = $request->header('Idempotency-Key');
         if ($key === null || preg_match(self::UUID, $key) !== 1) {
             throw new MobileProblem(422, 'invalid_idempotency_key');
@@ -47,21 +47,21 @@ final class PickingShortageReconciliationController
         $input['reason'] = trim($input['reason']);
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->reconciliation
-            ->reconcile($actor, $reference, $client, $warehouse, $input, $key)));
+            ->execute($actor, $reference, $client, $warehouse, $input, $key, $repeat)));
     }
 
-    public function operation(Request $request, string $reference, string $key): JsonResponse
+    public function operation(Request $request, string $reference, string $key, bool $repeat = false): JsonResponse
     {
-        [$client, $warehouse] = $this->pair($request);
+        [$client, $warehouse] = $this->pair($request, $repeat);
         abort_unless(preg_match(self::UUID, $key) === 1, 404);
 
         return response()->json($this->sessions->withLockedActor($request, fn (User $actor): array => $this->reconciliation
-            ->operation($actor, $reference, $client, $warehouse, $key)));
+            ->operation($actor, $reference, $client, $warehouse, $key, $repeat)));
     }
 
-    private function pair(Request $request): array
+    private function pair(Request $request, bool $repeat): array
     {
-        abort_unless(MobilePickingShortageReconciliation::enabled(), 404);
+        abort_unless(MobilePickingShortageReconciliation::enabled($repeat), 404);
         abort_unless(MobilePickingShortageReconciliation::allowsRole($request->user()), 403);
         $query = Validator::make(['query' => $request->query()], [
             'query' => ['required', 'array:clientId,warehouseId'],

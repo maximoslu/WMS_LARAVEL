@@ -24,6 +24,12 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
                 ->middleware('throttle:30,1,mobile-picking-shortage-reconciliation')->name('store');
             Route::get('/reconciliation-operations/{key}', [PickingShortageReconciliationController::class, 'operation'])
                 ->whereUuid('key')->name('operation');
+            Route::get('/repeat-context', [PickingShortageReconciliationController::class, 'context'])
+                ->defaults('repeat', true)->name('repeat.context');
+            Route::post('/repeat', [PickingShortageReconciliationController::class, 'store'])
+                ->defaults('repeat', true)->middleware('throttle:30,1,mobile-picking-shortage-repeat')->name('repeat.store');
+            Route::get('/repeat-operations/{key}', [PickingShortageReconciliationController::class, 'operation'])
+                ->defaults('repeat', true)->whereUuid('key')->name('repeat.operation');
         });
     Route::get('/putaway', [TaskController::class, 'putawayIndex'])->name('putaway.index');
     Route::prefix('putaway/{task}')->where(['task' => '[1-9][0-9]{0,17}'])->name('putaway.')->group(function (): void {

@@ -78,13 +78,13 @@ final class PickingShortageCounts
         }, 5);
     }
 
-    public function repeat(User $actor, StockInventorySession $session, string $reason): StockInventorySession
+    public function repeat(User $actor, StockInventorySession $session, string $reason, ?string $correlationId = null, string $sourceChannel = 'web'): StockInventorySession
     {
         abort_unless(Schema::hasColumn('guided_picking_shortages', 'reconciled_at') && $actor->active
             && $actor->canAccessRole(Role::ADMINISTRACION)
             && ($actor->client_id === null || $actor->client_id === $session->client_id), 404);
 
-        return DB::transaction(function () use ($actor, $session, $reason): StockInventorySession {
+        return DB::transaction(function () use ($actor, $session, $reason, $correlationId, $sourceChannel): StockInventorySession {
             $session = StockInventorySession::query()->where('mode', StockInventorySession::MODE_BLIND)->lockForUpdate()->findOrFail($session->id);
             $reference = $session->scope_filters['shortage_reference'] ?? null;
             abort_unless(is_string($reference) && ! $session->isInProgress(), 404);
@@ -111,7 +111,13 @@ final class PickingShortageCounts
             ]);
             $this->audit->record('picking_shortage_count_repeated', 'stock_inventory', 'Nuevo recuento de un faltante cerrado.',
                 auditable: $replacement, user: $actor, clientId: $session->client_id,
-                newValues: ['reference' => $reference, 'previous_session_id' => $session->id, 'reason' => $reason]);
+                newValues: ['reference' => $reference, 'previous_session_id' => $session->id, 'reason' => $reason],
+                metadata: $sourceChannel === 'mobile' ? [
+                    'warehouse_id' => (int) $source->warehouse_id, 'shortage_id' => (int) $source->id,
+                    'previous_count_id' => $session->uuid, 'previous_count_closed_at' => $session->completed_at?->utc()->toIso8601ZuluString(),
+                    'count_id' => $replacement->uuid, 'count_started_at' => $replacement->started_at->utc()->toIso8601ZuluString(),
+                ] : [],
+                correlationId: $correlationId, source: $sourceChannel);
 
             return $replacement;
         }, 5);
