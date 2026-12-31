@@ -14,6 +14,7 @@ use App\Models\Warehouse;
 use App\Services\ClientPortal\PortalCaseOpening;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -81,7 +82,9 @@ final class MobilePortalIncidentCaseReadFixture
                 if (! $savedFile) {
                     throw new RuntimeException('No se pudo preparar el adjunto sintético de Atención.');
                 }
-                $primary->messages()->sole()->update(['created_at' => now()->subMinutes(2), 'updated_at' => now()->subMinutes(2)]);
+                $firstMessageAt = now()->subMinutes(2);
+                $primary->forceFill(['created_at' => $firstMessageAt])->save();
+                $primary->messages()->sole()->forceFill(['created_at' => $firstMessageAt, 'updated_at' => $firstMessageAt])->save();
                 $primary->messages()->create([
                     'author_id' => $staff->id, 'from_staff' => true, 'body' => $reply,
                     'attachment_path' => $path, 'attachment_name' => $filename,
@@ -146,7 +149,8 @@ final class MobilePortalIncidentCaseReadFixture
             'adjunto.integridad' => $actual['adjunto.bytes'] === MobileReturnEvidenceFixture::SHA256,
         ];
         $empty = hash('sha256', '[]');
-        foreach (['stock_pallets', 'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches', 'notices', 'deliveries', 'jobs'] as $key) {
+        foreach (['stock_pallets', 'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches',
+            'notices', 'deliveries', 'jobs', 'case_receipts'] as $key) {
             $checks[$key.'.vacio'] = $actual[$key] === $empty;
         }
         foreach ($actual as $key => $hash) {
@@ -166,16 +170,24 @@ final class MobilePortalIncidentCaseReadFixture
         $messages = DB::table('portal_case_messages')->whereIn('portal_case_id', $cases->pluck('id'))->orderBy('id')->get();
         $users = DB::table('users')->whereIn('client_id', $clients)->orderBy('id')
             ->get(['id', 'client_id', 'role_id', 'active', 'portal_permissions', 'portal_notices_enabled']);
+        $returnIds = DB::table('return_cases')->select('id')->whereIn('client_id', $clients);
         $state = [
             'clients' => DB::table('clients')->whereIn('id', $clients)->orderBy('id')->get(),
             'accounts' => $users, 'cases' => $cases, 'messages' => $messages,
-            'notices' => DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())
-                ->whereIn('notifiable_id', $users->pluck('id'))->orderBy('id')->get(),
+            'notices' => DB::table('notifications')->where(fn ($query) => $query->where('notifiable_type', (new User)->getMorphClass())
+                ->whereIn('notifiable_id', $users->pluck('id')))->orWhere('data', 'like', '%'.$this->prefix.'%')->orderBy('id')->get(),
             'deliveries' => DB::table('notification_deliveries')->whereIn('source_type', ['portal_case', 'portal_cases', (new PortalCase)->getMorphClass()])
                 ->whereIn('source_id', $cases->pluck('public_id')->merge($cases->pluck('id')->map(strval(...))))->orderBy('id')->get(),
             'jobs' => DB::table('jobs')->where('queue', $this->queueName())->orderBy('id')->get(),
+            'case_receipts' => Schema::hasTable('mobile_portal_incident_case_receipts')
+                ? DB::table('mobile_portal_incident_case_receipts')->whereIn('client_id', $clients)->orderBy('operation_key')->get() : collect(),
+            'return_lines' => DB::table('return_lines')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
+            'return_events' => DB::table('return_events')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
+            'audit_logs' => DB::table('audit_logs')->whereIn('client_id', $clients)->whereNot(fn ($query) => $query
+                ->where('module', 'mobile')->where('source', 'mobile_lab')->whereNotNull('user_id')->whereIn('user_id', $users->pluck('id'))
+                ->whereIn('event', ['mobile_session_started', 'mobile_session_refreshed', 'mobile_session_revoked']))->orderBy('id')->get(),
         ];
-        foreach (['return_cases', 'warehouses', 'operational_task_scopes', 'audit_logs', 'stock_pallets',
+        foreach (['return_cases', 'warehouses', 'operational_task_scopes', 'stock_pallets',
             'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches'] as $table) {
             $state[$table] = DB::table($table)->whereIn('client_id', $clients)->orderBy('id')->get();
         }
