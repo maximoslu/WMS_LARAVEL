@@ -173,13 +173,21 @@ final class MobileLocationCapacityLabFixture
         return $lane;
     }
 
-    private function accredit(Warehouse $site, Location $lane, User $owner): void
+    public function seedAccreditedLane(Warehouse $site, User $owner, int $position, int $limit): Location
+    {
+        $lane = $this->lane($site, $position);
+        $this->accredit($site, $lane, $owner, $limit);
+
+        return $lane;
+    }
+
+    private function accredit(Warehouse $site, Location $lane, User $owner, int $limit = 24): void
     {
         Warehouse::query()->lockForUpdate()->findOrFail($site->id);
         $locked = $site->locations()->lockForUpdate()->findOrFail($lane->id);
         app(DesignerLocationCapacity::class)->apply($owner, $locked, [
             'geometry' => ['kind' => 'floor-aisle', 'width_mm' => 5000, 'length_mm' => 8000, 'height_mm' => null, 'elevation_mm' => 0],
-            'set_capacity' => true, 'after' => 24,
+            'set_capacity' => true, 'after' => $limit,
         ]);
     }
 

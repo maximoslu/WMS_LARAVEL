@@ -1124,6 +1124,146 @@ final class MobileReceiptTaskCreationTest extends TestCase
         }
     }
 
+    public function test_documentary_history_pages_the_real_lifecycle_for_the_current_operator_and_scoped_administration(): void
+    {
+        config([
+            'mobile.receipt_check_history' => true, 'mobile.receipt_check_resume' => true,
+            'mobile.receipt_check_completion' => true, 'operational_tasks.assignment_ttl_seconds' => 30,
+        ]);
+        $this->freezeTime();
+        [$client, $warehouse, $admin] = $this->pair();
+        [, , $foreignAdmin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $colleague = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $portal = $this->actor(Role::CLIENTE, $client, $warehouse);
+        $portal->update(['client_id' => $client->id]);
+        $executive = User::factory()->withRole(Role::query()->where('slug', Role::SUPERADMIN)->sole())->create();
+        $entry = $this->entry($client, $warehouse, $admin, 'ENT-HISTORIAL-69');
+        $task = $this->documentaryTask($entry, $client, $warehouse, $admin);
+        $path = self::API.'/tasks/'.$task->id;
+        $history = $path.'/receipt-check-history';
+        $adminHeaders = $this->headers($admin);
+        $operatorHeaders = $this->headers($operator);
+        $nextSession = $this->headers($operator);
+        $colleagueHeaders = $this->headers($colleague);
+        $foreignHeaders = $this->headers($foreignAdmin);
+        foreach ([$adminHeaders, $operatorHeaders] as $headers) {
+            $cap = collect($this->getJson(self::API.'/me', $headers)->assertOk()->json('capabilities'))
+                ->firstWhere('key', 'tasks.receipt-check.history.read');
+            $this->assertSame([(string) $client->id], array_column($cap['scopes'], 'clientId'));
+            $this->assertSame([(string) $warehouse->id], array_column($cap['scopes'], 'warehouseId'));
+        }
+        foreach ([$this->headers($portal), $this->headers($executive)] as $headers) {
+            $this->getJson(self::API.'/me', $headers)->assertOk()->assertJsonMissing(['key' => 'tasks.receipt-check.history.read']);
+            $this->getJson($history, $headers)->assertForbidden();
+        }
+        $this->getJson($history)->assertUnauthorized();
+        $this->getJson($history, $foreignHeaders)->assertNotFound();
+        $this->getJson($history, $operatorHeaders)->assertNotFound();
+        $this->getJson($history, $adminHeaders)->assertOk()->assertJsonPath('items.0.event', 'create');
+
+        $this->reportDocumentaryIncident($task, $operatorHeaders, take: true);
+        $this->resolveDocumentaryIncident($path, $adminHeaders);
+        $pausedHistory = $this->getJson($history, $operatorHeaders)->assertOk()->assertJsonPath('items.4.event', 'resolve')->json();
+        $this->getJson($history, $colleagueHeaders)->assertNotFound();
+
+        $this->travel(31)->seconds();
+        $this->assertFalse($task->fresh()->hasActiveAssignment());
+        $this->getJson($history, $nextSession)->assertOk()->assertExactJson($pausedHistory);
+        $this->getJson($history, $operatorHeaders)->assertOk()->assertExactJson($pausedHistory);
+        $this->postJson($path.'/assignment', ['version' => 5], $nextSession + ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertOk()->assertJsonPath('version', 6);
+
+        foreach ([
+            ['/receipt-check-resume-context', '/resume-receipt-check', 7],
+            ['/receipt-check-context', '/complete-receipt-check', 9],
+        ] as [$contextPath, $commandPath, $version]) {
+            $context = $this->getJson($path.$contextPath, $nextSession)->assertOk()->json();
+            $this->postJson($path.$commandPath, array_intersect_key($context, array_flip(['assignmentId', 'version', 'stepId', 'precondition'])),
+                $nextSession + ['Idempotency-Key' => (string) Str::uuid()])->assertOk()->assertJsonPath('version', $version);
+        }
+        $this->assertSame(OperationalTask::CLOSED, $task->refresh()->status);
+        $this->assertFalse($task->hasActiveAssignment());
+        $entry->forceFill(['status' => GoodsReceipt::STATUS_CONFIRMED])->save();
+
+        $writes = [];
+        DB::listen(static function (QueryExecuted $query) use (&$writes): void {
+            if (preg_match('/\A\s*(insert|update|delete|replace)\b/i', $query->sql) === 1) {
+                $writes[] = $query->sql;
+            }
+        });
+        $entries = $task->events()->orderBy('id')->get()->map(static fn ($event): array => [
+            'event' => $event->action, 'taskStatus' => $event->new_status,
+            'version' => $event->result['version'], 'recordedAt' => $event->created_at->utc()->toIso8601ZuluString(),
+        ])->all();
+        $this->assertSame(['create', 'acquire', 'start', 'incident', 'resolve', 'acquire', 'resume', 'confirm_step', 'close'], array_column($entries, 'event'));
+        $this->assertSame(range(1, 9), array_column($entries, 'version'));
+        $this->assertSame($entries[1]['recordedAt'], $entries[4]['recordedAt']);
+        $identity = ['taskId' => (string) $task->id, 'clientId' => (string) $client->id, 'warehouseId' => (string) $warehouse->id];
+
+        $this->getJson($history, $adminHeaders)->assertOk()->assertExactJson($identity + ['items' => $entries, 'page' => 1, 'nextPage' => null]);
+        foreach ([1 => 2, 2 => 3, 3 => null, 4 => null] as $page => $next) {
+            $this->getJson($history.'?limit=3&page='.$page, $operatorHeaders)->assertOk()
+                ->assertExactJson($identity + ['items' => array_slice($entries, ($page - 1) * 3, 3), 'page' => $page, 'nextPage' => $next]);
+        }
+        $this->getJson($history.'?limit=51', $operatorHeaders)->assertUnprocessable();
+        $this->getJson($history.'?page=1001', $operatorHeaders)->assertUnprocessable();
+        $this->getJson($history.'?clientId='.$client->id, $operatorHeaders)->assertUnprocessable();
+        $this->assertSame([], $writes);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        config(['mobile.receipt_check_history' => false]);
+        $this->getJson($history, $operatorHeaders)->assertNotFound();
+        $this->getJson(self::API.'/me', $operatorHeaders)->assertOk()->assertJsonMissing(['key' => 'tasks.receipt-check.history.read']);
+    }
+
+    public function test_documentary_history_projects_unknown_entries_and_refuses_web_origins_and_released_owners(): void
+    {
+        config(['mobile.receipt_check_history' => true, 'mobile.receipt_check_release' => true]);
+        [$client, $warehouse, $admin] = $this->pair();
+        $operator = $this->actor(Role::ALMACEN, $client, $warehouse);
+        $adminHeaders = $this->headers($admin);
+        $operatorHeaders = $this->headers($operator);
+        $plainWebEntry = $this->entry($client, $warehouse, $admin, 'ENT-HISTORIAL-ORIGEN-WEB-69');
+        $web = app(TaskCommands::class)->create($admin, [
+            'client_id' => $client->id, 'warehouse_id' => $warehouse->id, 'source_type' => 'receipt', 'source_id' => $plainWebEntry->id,
+            'kind' => 'recepcion', 'occurrence' => 'comprobacion', 'priority' => 'normal', 'operation_key' => (string) Str::uuid(),
+            'steps' => [['kind' => 'check', 'required' => true, 'instruction' => 'Comprobación de una entrada en Web.']],
+        ]);
+        $this->getJson(self::API.'/tasks/'.$web['task_id'].'/receipt-check-history', $adminHeaders)->assertNotFound();
+
+        $task = $this->documentaryTask($this->entry($client, $warehouse, $admin, 'ENT-HISTORIAL-NEUTRO-69'), $client, $warehouse, $admin);
+        $path = self::API.'/tasks/'.$task->id;
+        $history = $path.'/receipt-check-history';
+        $take = (string) Str::uuid();
+        $this->postJson($path.'/assignment', ['version' => 1], $operatorHeaders + ['Idempotency-Key' => $take])->assertOk();
+        $this->postJson($path.'/release-receipt-check', [
+            'assignmentId' => $take, 'version' => 2, 'reason' => 'Motivo reservado de prueba.',
+        ], $operatorHeaders + ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $this->getJson($history, $operatorHeaders)->assertNotFound();
+        $this->getJson($history, $adminHeaders)->assertOk()->assertJsonPath('items.2.event', 'release')->assertJsonMissingPath('items.2.reason');
+
+        foreach ([
+            ['evento_interno_nuevo', 'pending', 4, '2026-12-31 06:00:00'],
+            ['start', 'in_progress', 'texto privado', '2026-12-31 06:00:00'],
+            ['pause', 'paused', 5, '2026-02-31 00:00:00'],
+        ] as [$action, $status, $version, $timestamp]) {
+            DB::table('operational_task_events')->insert([
+                'operational_task_id' => $task->id, 'actor_id' => $admin->id, 'operation_key' => (string) Str::uuid(),
+                'fingerprint' => str_repeat('a', 64), 'action' => $action, 'previous_status' => 'pending',
+                'new_status' => $status, 'reason' => 'Motivo reservado de prueba.', 'correlation_id' => (string) Str::uuid(),
+                'result' => json_encode(['task_id' => $task->id, 'status' => $status, 'version' => $version], JSON_THROW_ON_ERROR),
+                'created_at' => $timestamp,
+            ]);
+        }
+        $projection = $this->getJson($history, $adminHeaders)->assertOk()->assertJsonCount(5, 'items')->json('items');
+        $unknown = ['event' => 'unknown', 'taskStatus' => null, 'version' => null, 'recordedAt' => '2026-12-31T06:00:00Z'];
+        $this->assertEquals([$unknown, $unknown], array_slice($projection, 3));
+        $this->getJson($history.'?limit=5', $adminHeaders)->assertOk()->assertJsonPath('nextPage', 2);
+        $this->getJson($history.'?limit=5&page=2', $adminHeaders)->assertOk()->assertJsonPath('nextPage', null)->assertJsonCount(0, 'items');
+        OperationalTaskScope::query()->where('user_id', $admin->id)->update(['enabled' => false]);
+        $this->getJson($history, $adminHeaders)->assertForbidden();
+    }
+
     private function resolveDocumentaryIncident(string $path, array $adminHeaders): string
     {
         config(['mobile.receipt_check_incident_resolution' => true]);

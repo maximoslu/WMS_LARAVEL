@@ -57,6 +57,7 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
     Route::prefix('{task}')->where(['task' => '[1-9][0-9]{0,17}'])->group(function (): void {
         Route::get('/receipt-check-context', [ReceiptCheckCompletionController::class, 'show'])->name('receipt-check-completion.context');
         Route::get('/receipt-check-document', ReceiptCheckDocumentController::class)->name('receipt-check-document.content');
+        Route::get('/receipt-check-history', [TaskController::class, 'receiptCheckHistory'])->name('receipt-check-history');
         Route::post('/complete-receipt-check', [ReceiptCheckCompletionController::class, 'store'])
             ->middleware('throttle:30,1,mobile-receipt-check-completion')->name('receipt-check-completion.store');
         Route::get('/receipt-check-completion-operations/{key}', [ReceiptCheckCompletionController::class, 'operation'])

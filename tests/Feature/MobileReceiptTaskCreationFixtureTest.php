@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Support\MobileReceiptCheckCompletionFixture;
+use Tests\Support\MobileReceiptCheckHistoryFixture;
 use Tests\Support\MobileReceiptCheckIncidentResolutionFixture;
 use Tests\Support\MobileReceiptCheckLifecycleFixture;
 use Tests\Support\MobileReceiptCheckResumeFixture;
@@ -524,6 +525,37 @@ final class MobileReceiptTaskCreationFixtureTest extends TestCase
         ], $fixture->audit($baseline, true));
         $this->assertSame(['receiptTaskCreationScopesRetired' => 2, 'receiptTaskCreationClientsArchived' => 2], $fixture->close());
         $this->getJson($path.'/receipt-check-completion-operations/'.$closeKey, $newFamily)->assertNotFound();
+    }
+
+    public function test_documentary_history_fixture_preserves_a_closed_lifecycle_during_reading(): void
+    {
+        [$admin, $operator] = $this->actors();
+        $other = User::factory()->withRole(Role::query()->where('slug', Role::ALMACEN)->sole())
+            ->create(['email' => 'almacen2@mobile-lab.test']);
+        config(['mobile.receipt_check_history' => true]);
+        $fixture = new MobileReceiptCheckHistoryFixture('RL31DEC78A002');
+        $manifest = $fixture->seed('password');
+        $history = self::API.'/'.$manifest['taskId'].'/receipt-check-history';
+        $expected = ['create', 'acquire', 'start', 'incident', 'resolve', 'resume', 'confirm_step', 'close'];
+        $adminHeaders = $this->headers($admin);
+        $operatorHeaders = $this->headers($operator);
+        $whole = $this->getJson($history, $adminHeaders)->assertOk()->assertJsonCount(8, 'items')->json();
+        $this->assertSame($expected, array_column($whole['items'], 'event'));
+        $this->getJson($history, $operatorHeaders)->assertOk()->assertExactJson($whole);
+        $this->getJson($history.'?limit=1&page=8', $adminHeaders)
+            ->assertOk()->assertJsonPath('items.0.taskStatus', 'closed')->assertJsonPath('nextPage', null);
+        $this->getJson($history, $this->headers($other))->assertNotFound();
+        $this->getJson(self::API.'/'.$manifest['otherTaskId'].'/receipt-check-history', $adminHeaders)->assertNotFound();
+        $this->assertSame([
+            'receiptCheckHistoryEvents' => 8, 'receiptCheckHistoryStatus' => 'closed', 'receiptCheckHistoryVersion' => 8,
+            'receiptCheckHistoryChanges' => 0, 'receiptCheckHistoryMovements' => 0,
+            'receiptCheckHistoryNotices' => 0, 'receiptCheckHistoryJobs' => 0,
+        ], $fixture->audit($manifest['baseline']));
+        $this->assertSame([
+            'receiptTaskCreationScopesRetired' => 4, 'receiptTaskCreationClientsArchived' => 2,
+            'receiptCheckIncidentResolutionSeedSessionsRevoked' => 1, 'receiptCheckIncidentResolutionPeerAccountsRetired' => 1,
+        ], $fixture->close());
+        $this->getJson($history, $operatorHeaders)->assertForbidden();
     }
 
     private function actors(): array

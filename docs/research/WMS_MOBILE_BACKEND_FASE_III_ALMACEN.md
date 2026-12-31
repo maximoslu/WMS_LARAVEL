@@ -746,6 +746,24 @@ El foco SQLite pasó 1 prueba y 64 aserciones. Acredita alta real v1, toma v2, i
 
 Ambos lanzadores quedan disponibles como recorridos autónomos con el contrato agregado 1.8.0-lab.77 de 231 operaciones, sin cambios de implementación ni migraciones respecto de `28524c37`.
 
+### Navegación de Clientes a capacidad de ubicación .68
+
+31/12/2026 · 08:42 Madrid · Administración · Servidor_MONGE. DEC-001 y DEC-002. Trabajo de fixture en `codex/mobile-fase3/executive-client-capacity-fixture` desde `1226cb59`, contrato .77. Preparar dos parejas del directorio .67 con ubicaciones de capacidad acreditada y un tercer cliente activo fuera de ámbito. Reutilizar el alta de ubicación del Diseñador y el auditor del directorio. Primer punto de relevo: compartir el manifiesto con Infra y acreditar lecturas y alcance en SQLite y Plan. Ensayo HTTPS/MySQL reservado a coordinación.
+
+El opt-in `-ExecutiveClientCapacity` reutiliza la cohorte .67 y activa las dos lecturas del recorrido. A y B tienen una nave dedicada y una calle acreditada con 24 y 16 palés disponibles, respectivamente, y ocupación conocida cero. C tiene una nave dedicada y una calle acreditada que Dirección puede consultar. Administración conserva las parejas A/B y recibe 404 al solicitar C o cruzar IDs de distintas parejas. `test-executive-client-capacity-consumer.ps1` recibe los datos por `MAXIMO_LAB_EXECUTIVE_CLIENT_CAPACITY_*`.
+
+El auditor compara clientes, naves, ámbitos, contactos, ubicaciones, medidas, stock, reservas, compromisos, avisos y cola. La preparación usa el Diseñador canónico y carece de entradas o movimientos de stock. La retirada archiva cuatro clientes, desactiva cuatro naves, cuatro ámbitos y cuatro cuentas sintéticas y revoca sus sesiones. Pasaron 9 pruebas y 182 aserciones en SQLite. El contrato .77 queda intacto. La ejecución Firefox sobre HTTPS/MySQL queda para la ventana coordinada.
+
+### Historial móvil de una comprobación documental .69
+
+Servidor_MONGE · Almacén y Administración · DEC-001 y DEC-002. Base .67 `28524c37`. OpenAPI 1.8.0-lab.78 de 232 operaciones en `fe42ae4c`, SHA-256 `276fdbad4242968124a0e6b54af94b96584121dade39619dbc9083052c04eae9`. Swagger y compilación de 301 validadores Ajv aprobadas.
+
+`WMS_MOBILE_LAB_RECEIPT_CHECK_HISTORY` habilita el GET `/tasks/{task}/receipt-check-history` con capacidad `tasks.receipt-check.history.read`. Usa la visibilidad de tareas de recepción y la procedencia de la comprobación .51. Administración necesita la pareja vigente y Almacén debe ser el responsable actual. La consulta puede hacerse con una toma vencida, desde otra familia o cuando la tarea está cerrada y conserva su responsable. Usa el orden de registro WMS y páginas de 25 por defecto, con máximo 50.
+
+Cada fila sirve el evento, estado, versión y fecha UTC. Un valor operativo no reconocido se representa como `unknown` con estado y versión nulos. Se omiten las fechas imposibles. Los motivos, personas, claves, evidencias y datos del albarán permanecen en WMS. El foco SQLite pasó 2 pruebas y 84 aserciones con el ciclo completo, límites de acceso, estabilidad entre páginas y cero escrituras durante la lectura.
+
+El opt-in autónomo `-ReceiptCheckHistory` usa `test-receipt-check-history-consumer.ps1`. Reutiliza una sesión y semilla de incidencia .64/.65 y completa mediante los comandos documentales WMS hasta versión 8. El callback verifica el historial `create,acquire,start,incident,resolve,resume,confirm_step,close` y la denegación para un segundo operario del mismo par y una tarea ajena. La auditoría compara todas las filas de la tarea, los eventos, los avisos, el inventario y los controles. La retirada archiva dos clientes, cuatro ámbitos, la cuenta de control y la sesión sintética inicial. La prueba HTTPS/MySQL queda para la ventana coordinada.
+
 ### Inicio y cierre operativo de citas internas .70
 
 31/12/2026 · Almacén y Administración · Servidor_MONGE. DEC-001 y DEC-002. Punto inicial en `codex/mobile-fase3/operational-bookings-backend`, base integrada `1226cb59`. `BookingStatusChanges` autoriza al perfil Almacén los estados operativos de citas sin solicitante cliente. Mobile acotará la ejecución a `planificado` → `en_curso` → `completado`, por pareja vigente y solicitante interno activo identificado. `ProcessBookingStatusChangedJob` conserva el canal interno de base de datos. El job de un estado superado no entrega tras una transición posterior. Primer relevo: fijar OpenAPI provisional .79, acreditar idempotencia, ámbitos y colas en SQLite y reunir .69 ratificado sin tocar Web ni abrir recinto.
