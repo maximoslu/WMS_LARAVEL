@@ -1,5 +1,19 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Aprobación de una solicitud de Agenda
+
+31/12/2026, 03:50 Madrid · MOB-05 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/booking-approval`. Base .32 exacta `2c91dd6c`, merge `147ec9f9`, producto `1e44bd30`.
+
+DEC-001. Mantener el trabajo en el árbol de la rama y conservar la base compartida. La ventana queda coordinada con la cohorte sintética de Agenda.
+
+DEC-002. Fijar primero el contrato y registrar la última comprobación antes de integrar la cohorte y el consumidor. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.45, 146 operaciones, `371c8ded`, SHA-256 `6301ff85f6042b5660bbdeec7455febd5365b81c41ea47334f54bc0e201585a3`. La capacidad `bookings.approve` requiere el opt-in `WMS_MOBILE_LAB_BOOKING_APPROVAL` del recinto agrupado y una pareja activa. Una aprobación exige que la solicitud corresponda a un usuario Cliente de la pareja. El comprobante histórico conserva el hecho aprobado por la misma identidad mientras mantiene su ámbito, incluso después de una cancelación canónica o de que cambie el titular solicitante.
+
+Web y Mobile comprueban la transición bajo el mismo bloqueo de fila de la reserva. Mobile coteja también la precondición de horario, muelle y palés, y registra el UUID, un evento `booking_approved` y un acuse en la misma transacción. El servicio canónico programa tras commit la notificación de base de datos al solicitante. El foco comprueba ambas secuencias Web y Mobile, el estado original del comprobante, el ámbito ajeno, la desactivación del aprobador y la recuperación por el mismo autor.
+
+Regresión aditiva SQLite en memoria con 67 pruebas y 488 aserciones. Incluye Agenda Mobile, gestión Web de reservas, Calendar y autorización/llegada de devoluciones del portal. Pint y revisión YAML conformes. Pendiente el ensayo de la cohorte en MySQL y Firefox dentro de la ventana coordinada. La primera acción es combinar el fixture de aprobación sobre `1e44bd30` y comprobar el alcance de la Administración, un único recibo y la notificación de base de datos al solicitante en la cohorte.
+
 ## Registro de llegada de una devolución autorizada
 
 31/12/2026, 03:17 Madrid · MOB-07 · Rama `codex/mobile-fase3/return-arrival` en Servidor_MONGE. Se conservó `e145e14a` y se incorporó el Backend .31 `248d6a83`. Alcance en el contrato .44, cola de solicitudes autorizadas, registro canónico de llegada por Almacén y comprobante recuperable.
