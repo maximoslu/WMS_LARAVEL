@@ -81,6 +81,7 @@ param(
     [switch]$ReturnRejection,
     [switch]$ReturnHold,
     [switch]$ReturnEvidenceRead,
+    [switch]$ReturnReinspection,
     [switch]$PortalReturnDecision,
 
     [switch]$GuidedPalletReceipt,
@@ -124,7 +125,7 @@ $runPortalReturns = $returnModes.Count -gt 0
 $runBookingDecision = $BookingApproval -or $BookingRejection -or $BookingCancellation
 $runBookingWindow = $runBookingDecision -or $BookingSubmission -or $BookingPlanning
 $bookingAction = if ($BookingPlanning) { 'planning' } elseif ($BookingSubmission) { 'submission' } elseif ($BookingCancellation) { 'cancellation' } elseif ($BookingRejection) { 'rejection' } else { 'approval' }
-$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold
+$runGroupedReturn = $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold -or $ReturnReinspection
 if ($returnModes.Count -gt 1) {
     throw 'Elige un único modo de devoluciones.'
 }
@@ -276,6 +277,9 @@ if ($ReturnDecline -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -o
 if ($ReturnEvidenceRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold)) {
     throw 'ReturnEvidenceRead exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
+if ($ReturnReinspection -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnArrival -or $ReturnReceiving -or $ReturnInspection -or $ReturnInspectionEvidence -or $PortalReturnDecision -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold -or $ReturnEvidenceRead)) {
+    throw 'ReturnReinspection exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
+}
 if ($PortalReturnDecision -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $runPortalReturns -or $SupervisorReturnAuthorization -or $ReturnArrival -or $ReturnReceiving)) {
     throw 'PortalReturnDecision exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás cohortes de devolución desactivadas.'
 }
@@ -348,6 +352,7 @@ if ($ReturnRejection) { Write-Output 'Opt-in adicional: rechazo administrativo d
 if ($ReturnHold) { Write-Output 'Opt-in adicional: retención de dos unidades con evidencia previa en cuarentena acreditada, entrada y movimiento bloqueados.' }
 if ($ReturnDecline) { Write-Output 'Opt-in adicional: denegación de una solicitud de tres unidades antes de autorizar o registrar llegada.' }
 if ($ReturnEvidenceRead) { Write-Output 'Opt-in adicional: descarga de evidencia PDF con integridad, pareja vigente y una cola de revisión sin destino de cuarentena.' }
+if ($ReturnReinspection) { Write-Output 'Opt-in adicional: reinspección de dos unidades con expediente cerrado, acuse recuperable y conservación del PDF y la cuarentena.' }
 if ($PortalReturnDecision) { Write-Output 'Opt-in adicional: conformidad del titular tras inspección de la devolución, comunicación visible y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
@@ -458,6 +463,7 @@ try {
     $script:mobileGroupedReturnRejection = $ReturnRejection.IsPresent
     $script:mobileGroupedReturnHold = $ReturnHold.IsPresent
     $script:mobileGroupedReturnEvidenceRead = $ReturnEvidenceRead.IsPresent
+    $script:mobileGroupedReturnReinspection = $ReturnReinspection.IsPresent
     $script:mobileGroupedReturnDecline = $ReturnDecline.IsPresent
     $script:mobileGroupedPortalReturnDecision = $PortalReturnDecision.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
@@ -534,14 +540,17 @@ try {
             $environment.WMS_MOBILE_GROUP_RETURN_HOLD = if ($script:mobileGroupedReturnHold) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_HOLD = if ($script:mobileGroupedReturnHold -or $script:mobileGroupedReturnEvidenceRead) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RETURN_EVIDENCE_READ = if ($script:mobileGroupedReturnEvidenceRead) { 'true' } else { 'false' }
-            $environment.WMS_MOBILE_LAB_RETURN_EVIDENCE_READ = $environment.WMS_MOBILE_GROUP_RETURN_EVIDENCE_READ
+            $environment.WMS_MOBILE_LAB_RETURN_EVIDENCE_READ = if ($script:mobileGroupedReturnEvidenceRead -or $script:mobileGroupedReturnReinspection) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_GROUP_RETURN_REINSPECTION = if ($script:mobileGroupedReturnReinspection) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_RETURN_REINSPECTION = $environment.WMS_MOBILE_GROUP_RETURN_REINSPECTION
             $environment.WMS_MOBILE_GROUP_RETURN_DECLINE = if ($script:mobileGroupedReturnDecline) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RETURN_DECLINE = $environment.WMS_MOBILE_GROUP_RETURN_DECLINE
-            if ($script:mobileGroupedReturnReintegration -or $script:mobileGroupedReturnHold) {
+            if ($script:mobileGroupedReturnReintegration -or $script:mobileGroupedReturnHold -or $script:mobileGroupedReturnReinspection) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
                 $environment.DB_QUEUE_TABLE = 'jobs'
-                $returnStockAction = if ($script:mobileGroupedReturnHold) { 'hold' } else { 'reintegration' }
+                $returnStockAction = if ($script:mobileGroupedReturnReinspection) { 'reinspection' }
+                    elseif ($script:mobileGroupedReturnHold) { 'hold' } else { 'reintegration' }
                 $environment.DB_QUEUE = 'mobile-return-' + $returnStockAction + '-' + $GroupCohort.ToLowerInvariant()
             }
             $environment.WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION = if ($script:mobileGroupedPortalReturnDecision) { 'true' } else { 'false' }
@@ -746,6 +755,9 @@ try {
                 $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
                 if ($ReturnReintegration -and $fixture.supervisorReturn.queue -cne $groupFixtureEnvironment.DB_QUEUE) {
                     throw 'La cola de reincorporación no corresponde a la cohorte sintética.'
+                }
+                if ($ReturnReinspection -and $fixture.supervisorReturn.queue -cne $groupFixtureEnvironment.DB_QUEUE) {
+                    throw 'La cola de reinspección no corresponde a la cohorte sintética.'
                 }
                 if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
                     throw 'Faltan las huellas de partida de la devolución de Portal.'
@@ -1234,7 +1246,34 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_PEAK_UNITS = [string]$palletReceipt.guidedReceiptComposition.peakUnits
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TOTAL_UNITS = [string]$palletReceipt.guidedReceiptAcceptedUnits
         }
-        if ($runGroupedReturn) {
+        if ($ReturnReinspection) {
+            $returnCase = $fixture.supervisorReturn
+            $returnFields = @{
+                E2E = '1'
+                CASE_ID = $returnCase.returnId
+                LINE_ID = $returnCase.lineId
+                QUARANTINE_ID = $returnCase.quarantineId
+                CLIENT_ID = $returnCase.clientId
+                WAREHOUSE_ID = $returnCase.warehouseId
+                REFERENCE = $returnCase.reference
+                DISPATCH_REFERENCE = $returnCase.dispatchReference
+                RECEIVED_UNITS = [string]$returnCase.receivedUnits
+                REASON = $returnCase.reason
+                OWNER_LOGIN = $returnCase.ownerLogin
+                FILE_BYTES = [string]$returnCase.fileBytes
+                FILE_SHA256 = $returnCase.fileSha256
+                OPERATOR_LOGIN = $returnCase.operatorLogin
+                PEER_LOGIN = $returnCase.peerLogin
+                OTHER_OPERATOR_LOGIN = $returnCase.otherOperatorLogin
+                OTHER_CASE_ID = $returnCase.otherReturnId
+                OTHER_LINE_ID = $returnCase.otherLineId
+                OTHER_CLIENT_ID = $returnCase.otherClientId
+                OTHER_WAREHOUSE_ID = $returnCase.otherWarehouseId
+            }
+            foreach ($field in $returnFields.GetEnumerator()) {
+                $scenarioEnvironment['MAXIMO_LAB_RETURN_REINSPECTION_' + $field.Key] = $field.Value
+            }
+        } elseif ($runGroupedReturn) {
             $returnCase = $fixture.supervisorReturn
             $returnPrefix = if ($ReturnEvidenceRead) { 'MAXIMO_LAB_RETURN_EVIDENCE_READ_' }
                 elseif ($ReturnDecline) { 'MAXIMO_LAB_RETURN_DECLINE_' }
@@ -1780,7 +1819,8 @@ try {
                         }
                         if ($runGroupedReturn) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
-                            $metricPrefix = if ($ReturnEvidenceRead) { 'returnEvidenceRead' }
+                            $metricPrefix = if ($ReturnReinspection) { 'returnReinspection' }
+                                elseif ($ReturnEvidenceRead) { 'returnEvidenceRead' }
                                 elseif ($ReturnDecline) { 'returnDecline' }
                                 elseif ($ReturnHold) { 'returnHold' }
                                 elseif ($ReturnRejection) { 'returnRejection' }
@@ -1792,9 +1832,11 @@ try {
                                 elseif ($ReturnReceiving) { 'returnReceiving' }
                                 elseif ($ReturnArrival) { 'returnArrival' }
                                 else { 'supervisorReturnAuthorization' }
-                            $expectedScopes = if ($SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold) { 3 } else { 4 }
+                            $expectedScopes = if ($ReturnReinspection) { 5 }
+                                elseif ($SupervisorReturnAuthorization -or $ReturnDecline -or $ReturnEvidenceRead -or $ReturnReintegration -or $ReturnClose -or $ReturnRejection -or $ReturnHold) { 3 } else { 4 }
+                            $expectedAccounts = if ($ReturnReinspection) { 5 } else { 4 }
                             if ($returnRetirement.($metricPrefix + 'ClientsArchived') -ne 2 -or
-                                $returnRetirement.($metricPrefix + 'AccountsRetired') -ne 4 -or
+                                $returnRetirement.($metricPrefix + 'AccountsRetired') -ne $expectedAccounts -or
                                 $returnRetirement.($metricPrefix + 'ScopesRetired') -ne $expectedScopes) {
                                 throw 'No se acreditó la retirada de los clientes, cuentas y ámbitos sintéticos de devolución.'
                             }
