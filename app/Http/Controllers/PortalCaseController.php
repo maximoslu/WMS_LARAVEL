@@ -7,6 +7,7 @@ use App\Models\PortalCase;
 use App\Models\Role;
 use App\Notifications\PortalUpdate;
 use App\Services\ClientPortal\PortalCaseOpening;
+use App\Services\ClientPortal\PortalCaseVisibility;
 use App\Services\Returns\ClientReturns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +22,8 @@ use Throwable;
 
 final class PortalCaseController extends Controller
 {
+    public function __construct(private readonly PortalCaseVisibility $visibility) {}
+
     public function index(Request $request, ClientReturns $returns): View
     {
         $staff = $this->staff($request);
@@ -111,16 +114,7 @@ final class PortalCaseController extends Controller
 
     private function scope(Request $request): Builder
     {
-        $actor = $request->user();
-        abort_unless($actor->active, 403);
-
-        return PortalCase::query()
-            ->when(EnsureClientPortalSelfService::pilotMode(), fn (Builder $query) => $query
-                ->whereHas('client', fn (Builder $client) => $client->where('active', true)
-                    ->where('portal_self_service_pilot_enabled', true)))
-            ->when(! $this->staff($request) || $actor->client_id !== null, fn (Builder $query) => $query->where('client_id', $actor->client_id))
-            ->when(EnsureClientPortalSelfService::pilotMode() || $actor->portal_permissions !== null,
-                fn (Builder $query) => $query->whereNull('return_public_id'));
+        return $this->visibility->scope($request->user(), $this->staff($request));
     }
 
     private function returnDetail(Request $request, ClientReturns $returns, string $publicId): array
