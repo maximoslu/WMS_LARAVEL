@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.77
+  version: 1.8.0-lab.78
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3791,6 +3791,35 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-history:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileReceiptCheckHistory
+      x-mobile-capability: tasks.receipt-check.history.read
+      description: Historial de eventos WMS de una comprobación documental .51. Accesible al operario asignado y a Administración de la pareja vigente. Conserva el orden de registro, incluso si varias fechas coinciden. Una entrada con acción, estado o versión incompatibles se representa como un evento desconocido sin estado ni versión. Las filas con fecha imposible se omiten.
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+      responses:
+        '200':
+          description: Identidades de la tarea y su pareja, con una página de eventos operativos.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptCheckHistory' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/receipt-check-document:
     parameters:
@@ -8764,6 +8793,33 @@ components:
         version: { type: integer, minimum: 2, maximum: 4294967295 }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobileReceiptCheckHistory:
+      type: object
+      additionalProperties: false
+      required: [taskId, clientId, warehouseId, items, page, nextPage]
+      properties:
+        taskId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReceiptCheckHistoryEvent' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileReceiptCheckHistoryEvent:
+      type: object
+      additionalProperties: false
+      required: [event, taskStatus, version, recordedAt]
+      properties:
+        event:
+          type: string
+          enum: [create, assign, acquire, start, resume, pause, incident, resolve, release, reassign, start_step, confirm_step, close, unknown]
+        taskStatus:
+          type: [string, 'null']
+          enum: [pending, in_progress, paused, incident, closed, null]
+        version: { type: [integer, 'null'], minimum: 1, maximum: 4294967295 }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
     MobileReceiptCheckIncidentContext:
       type: object
       additionalProperties: false
