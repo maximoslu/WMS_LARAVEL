@@ -1,5 +1,31 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Retención de una línea de devolución en cuarentena acreditada
+
+31/12/2026, 05:16 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-hold`. Producto `207e417a`, integración `55fef34f` con las bases ratificadas .42 `b5a97842` y .41 `a76572ff`.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar las bases compartidas. La cohorte sintética se ejecuta en una ventana separada.
+
+DEC-002. Fijar primero el contrato y conciliar la entrada, la retención, el acuse y las existencias. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.55, 177 operaciones, `ab199f13`, SHA-256 `fe5820f92abe382280965737463585cf88a181fa0832507c21a50a8280f31b43`. El opt-in `WMS_MOBILE_LAB_RETURN_HOLD` anuncia `returns.hold` a Administración en sus parejas vigentes. La cola selecciona líneas inspeccionadas y trazadas con evidencia disponible. El comando canónico revalida el destino activo acreditado de cuarentena y vincula la evidencia de inspección existente. El acuse conserva la entrada, el movimiento bloqueado y la retención originales mientras la identidad mantiene la pareja.
+
+Se acreditó una entrada única de 2 de 3 unidades, un movimiento de +2 bloqueadas y cero incremento disponible. La prueba también cubre destino ajeno o sin acreditación, evidencia ausente o alterada, reintento con UUID, cambio de sesión, cierre posterior y reversión de entrada, cuarentena, stock, auditoría y acuse al fallar el evento. Foco SQLite aditivo con 2 pruebas y 93 aserciones. Tras integrar la base ratificada, la regresión de devoluciones Web/Mobile, Agenda y perímetro LAB pasó 78 pruebas y 2.514 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte sintética y conciliar evidencia, cuarentena y movimiento bajo MySQL y Firefox.
+
+## Inspección no conforme de una devolución con evidencia privada
+
+31/12/2026, 04:48 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection-evidence`. Base .38 literal `223b1f0b`, producto `17f33842` y foco final `1c9b00a4`.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar la base compartida. La cohorte sintética se ejecuta en una ventana separada.
+
+DEC-002. Fijar primero el contrato de carga y comprobar la transacción completa, incluido el archivo privado. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.51, 164 operaciones, `29e9d73f`, SHA-256 `4eb08940bb374305fb95716735a58b2febbc7206b2624ed33237a0b95c08e58f`. El opt-in `WMS_MOBILE_LAB_RETURN_INSPECTION_EVIDENCE` anuncia `returns.inspect.evidence` a Almacén en sus parejas vigentes. Comparte la cola de líneas pendientes con la inspección conforme. El POST recibe texto JSON de inspección y un archivo JPEG, PNG o PDF. El motivo, las observaciones y la clasificación pasan por el comando WMS. El acuse acredita que consta evidencia y devuelve la clasificación original para la misma identidad incluso tras otra revisión Web.
+
+La idempotencia liga la intención a los bytes del archivo, y el acuse omite la ruta y la huella privada. Se probaron un PDF sintético, MIME falso, límites, descarga WMS solo con ámbito, recuperación desde una sesión nueva, retirada de ámbito, reversión al fallar el evento y el registro de acuse, reintento de commit y agotamiento de los reintentos. La limpieza solo actúa en archivos escritos por la solicitud y coteja el vínculo persistido ante un fallo de commit. La inspección conserva stock y recepciones.
+
+El máximo del comando WMS es de 10.240 KiB. La configuración PHP CLI consultada declara 2 MiB por archivo y 8 MiB por petición, por lo que la cohorte usará un PDF pequeño. Foco SQLite aditivo con 4 pruebas y 119 aserciones. Regresión de devoluciones e integración de Agenda con 55 pruebas y 1.829 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte y cotejar el PDF por sus bytes, el acuse recuperado y el inventario íntegro en MySQL y Firefox.
+
 ## Cierre de una devolución con todas las líneas resueltas
 
 31/12/2026, 04:33 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-closure`. Base .37 y fixture literal `cb114b45`, integración `b11b75ab` y producto verificado `52464d88`.
@@ -520,3 +546,33 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de cierre de devolución resuelta
 
 31/12/2026, 04:32 Madrid · MOB-07 · Rama codex/mobile-fase3/return-closure-fixture desde b11b75ab. DEC-001. Reutiliza las expediciones de Portal y resuelve con WMS una línea rechazada y una faltante en cada pareja. DEC-002. Comprobar un cierre supervisor con acuse recuperable, otro par y un expediente pendiente intactos, cero cambios de inventario y lectura final del titular.
+
+### Cohorte de inspección no conforme con evidencia privada
+
+31/12/2026, 04:44 Madrid · MOB-07 · Rama codex/mobile-fase3/return-inspection-evidence-fixture desde 223b1f0b. DEC-001. Reutiliza dos devoluciones sintéticas con dos de tres unidades recibidas. DEC-002. Comprobar la inspección dañada con un PDF sintético, vincular el contenido privado a la línea y al acuse, conservarlo tras archivar la cohorte y acreditar la lectura del titular sin metadatos privados ni cambios de inventario.
+
+Árbol probado `04e5cf24` con pin .51 y ancestro .38 `223b1f0b`. SQLite pasó 31 pruebas y 1232 aserciones. La evidencia registrada es el mismo PDF sintético de 606 bytes usado por Firefox, con MIME comprobado y digest exacto. Se exige una única referencia de línea y se comprueba que el Portal omite ruta, digest, MIME y motivo. El acuse se recupera en sesión nueva, la línea ajena conserva sus datos y no se genera entrada ni movimiento. Archivar la cohorte conserva el PDF en el disco privado.
+
+Primera acción del siguiente relevo. Ejecutar `-AgendaBlind -ReturnInspectionEvidence` con el callback Mobile pactado en la ventana coordinada. Modo Plan y rechazo de mezcla con inspección conforme comprobados. Esta rama quedó exclusivamente local.
+
+### Cohorte de rechazo de solicitud de Agenda
+
+31/12/2026, 04:55 Madrid · MOB-07 · Rama codex/mobile-fase3/booking-rejection-fixture desde 2d24987e. DEC-001. Reutiliza dos solicitudes de cita y la cola aislada de aprobación. DEC-002. Comprobar un rechazo, motivo solo en auditoría, acuse recuperable y única entrega database al titular, sin variar notas, fecha, franja, muelle, palés, stock ni calendario.
+
+### Cohorte de cancelación de cita del titular
+
+MOB-07. El opt-in `-AgendaBlind -BookingCancellation` prepara una solicitud de cita sin nave, solicitada por su titular, y otra de un cliente distinto. El único POST lo realiza el titular. Un segundo titular del mismo cliente consulta la cita y obtiene 404 al pedir el acuse de otra persona; una delegada del mismo cliente obtiene 403. La ventana exige un evento WMS, un acuse con nave nula, una entrega interna al solicitante y cero cambios de inventario o calendario. Al archivar se preserva quién canceló la cita principal.
+
+El lanzador aplica la migración aditiva de acuses de cancelación solo al elegir ese opt-in. Mantiene una cola SQL propia y concilia exactamente un trabajo de estado antes de entregar el aviso. El manifiesto usa `MAXIMO_LAB_BOOKING_CANCELLATION_*`, incluye `DELEGATE_LOGIN` y `PEER_OWNER_LOGIN` y transmite `WAREHOUSE_ID` vacío como nave no asignada.
+
+### Cohorte de rechazo administrativo de línea dañada
+
+MOB-07. El opt-in `-AgendaBlind -ReturnRejection` reutiliza las expediciones de Portal. WMS deja dos unidades recibidas de tres e inspeccionadas como dañadas con un PDF sintético privado. La línea ajena conserva esa inspección. Un tercer expediente de la pareja propia queda en cuarentena mediante una entrada de preparación canónica y permite comprobar la exclusión de la cola de rechazo. El ensayo compara huellas de las entradas, movimientos, partidas, retención, evidencias, expediciones y avisos antes y después de la única decisión administrativa.
+
+La prueba exige un evento `decide/reject`, un acuse `returns.reject` de la misma línea y una lectura recuperada en otra sesión. El titular ve la línea Rechazada y el Portal no devuelve metadatos de evidencia. El prefijo `MAXIMO_LAB_RETURN_REJECTION_` incluye `HELD_RETURN_ID` y `HELD_LINE_ID`. El archivado retira los ámbitos y las cuentas de prueba y conserva los PDF y la retención del control.
+
+### Cohorte de retención con evidencia en cuarentena
+
+MOB-07. El opt-in `-AgendaBlind -ReturnHold` prepara dos devoluciones sintéticas con dos de tres unidades inspeccionadas como dañadas y PDF privado vigente. Administración registra una retención en un destino activo acreditado como cuarentena. Una ubicación disponible de la misma nave y otro expediente de una pareja ajena sirven como controles. El callback recibe `MAXIMO_LAB_RETURN_HOLD_*`, incluidas `DESTINATION_ID`, `DESTINATION_CODE` y `NON_QUARANTINE_DESTINATION_CODE`.
+
+Se concilian un evento `decide/hold`, un acuse, una entrada confirmada, un movimiento de +2 y una partida bloqueada con cero unidades elegibles. La cuarentena referencia la misma ruta y los mismos bytes privados de la inspección. Se conserva el otro expediente y se exige un único trabajo interno de evaluación de stock, que queda en la cola SQL propia de la cohorte. La preparación usa caché local al proceso para que sus trabajos simulados no reserven la clave única del trabajo que origina la retención.
