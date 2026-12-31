@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 final class MobilePortalCaseNoticesTest extends TestCase
@@ -76,21 +77,23 @@ final class MobilePortalCaseNoticesTest extends TestCase
         $this->getJson(self::INBOX, $ownerHeaders)->assertOk()->assertExactJson(['items' => [$body], 'page' => 1, 'nextPage' => null]);
         $this->getJson(self::INBOX, $delegateHeaders)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $private->id);
         $url = self::INBOX.'/'.$notice->id.'/read';
-        $this->postJson($url, [], $foreignHeaders)->assertNotFound();
-        $this->postJson($url, [], $delegateHeaders)->assertNotFound();
-        $this->postJson($url, ['unknown' => 'text'], $ownerHeaders)->assertUnprocessable();
-        $this->assertNull($notice->fresh()->read_at);
+        $this->mark($url, $foreignHeaders)->assertNotFound();
+        $this->mark($url, $delegateHeaders)->assertNotFound();
+        foreach (['', '[]', '{', '{"unknown":"text"}'] as $invalid) {
+            $this->mark($url, $ownerHeaders, $invalid)->assertUnprocessable();
+            $this->assertNull($notice->fresh()->read_at);
+        }
         $this->travel(2)->minutes();
         $body['readAt'] = now()->utc()->toIso8601ZuluString();
-        $this->postJson($url, [], $ownerHeaders)->assertOk()->assertExactJson($body);
+        $this->mark($url, $ownerHeaders)->assertOk()->assertExactJson($body);
         $this->travel(2)->minutes();
-        $this->postJson($url, [], $ownerHeaders)->assertOk()->assertExactJson($body);
+        $this->mark($url, $ownerHeaders, " \r\n{\n\t}\t ")->assertOk()->assertExactJson($body);
         $this->getJson(self::INBOX.'?unread=1', $ownerHeaders)->assertOk()->assertJsonCount(0, 'items');
         $this->assertNull($private->fresh()->read_at);
 
         $owner->update(['portal_permissions' => ['reports']]);
         $this->getJson(self::INBOX, $ownerHeaders)->assertForbidden();
-        $this->postJson($url, [], $ownerHeaders)->assertForbidden();
+        $this->mark($url, $ownerHeaders)->assertForbidden();
         $this->assertDatabaseCount('notifications', 6);
         Mail::assertNothingOutgoing();
         Queue::assertNothingPushed();
@@ -111,6 +114,12 @@ final class MobilePortalCaseNoticesTest extends TestCase
         $client->forceFill(['portal_self_service_pilot_enabled' => true])->save();
         $this->getJson(self::INBOX, $headers)->assertOk()->assertJsonCount(0, 'items');
         $this->getJson(self::INBOX, [])->assertUnauthorized();
+    }
+
+    private function mark(string $url, array $headers, string $body = '{}'): TestResponse
+    {
+        return $this->call('POST', $url, [], [], [],
+            $this->transformHeadersToServerVars($headers + ['Content-Type' => 'application/json', 'Accept' => 'application/json']), $body);
     }
 
     private function actor(Client $client, ?array $grants = null): User

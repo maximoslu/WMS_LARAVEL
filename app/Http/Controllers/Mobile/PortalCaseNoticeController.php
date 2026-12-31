@@ -41,7 +41,7 @@ final class PortalCaseNoticeController
         return $this->sessions->withLockedActor($request, function (User $actor) use ($request, $notice): JsonResponse {
             $this->authorize($actor);
             abort_unless(strtolower($notice) === $notice, 404);
-            abort_unless($request->json()->all() === [], 422);
+            abort_unless(preg_match('/\A[ \t\r\n]*\{[ \t\r\n]*\}[ \t\r\n]*\z/', $request->getContent()) === 1, 422);
 
             return response()->json($this->notices->markAsRead($actor, $notice));
         });
