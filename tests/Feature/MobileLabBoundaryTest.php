@@ -166,6 +166,23 @@ final class MobileLabBoundaryTest extends TestCase
             ->assertUnauthorized()->assertHeader('Access-Control-Allow-Origin', 'https://localhost');
     }
 
+    public function test_receipt_check_pdf_exposes_its_safe_filename_to_the_fixed_native_origins(): void
+    {
+        $this->enableMobileLab();
+        config(['mobile.variant' => 'grouped', 'mobile.receipt_check_document' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1', 'HTTPS' => 'on']);
+        $document = 'https://localhost:18191/api/mobile/v1/tasks/1/receipt-check-document';
+        foreach (['https://localhost', 'capacitor://localhost'] as $origin) {
+            $this->getJson($document, ['Origin' => $origin, 'X-Mobile-Revision' => '1'])
+                ->assertUnauthorized()
+                ->assertHeader('Access-Control-Allow-Origin', $origin)
+                ->assertHeader('X-Content-Type-Options', 'nosniff')
+                ->assertHeader('Access-Control-Expose-Headers', 'X-Correlation-Id, Retry-After, Content-Length, Cache-Control, X-Content-Type-Options, Content-Disposition');
+        }
+        $this->getJson($document, ['Origin' => 'https://other.invalid', 'X-Mobile-Revision' => '1'])
+            ->assertForbidden()->assertHeaderMissing('Access-Control-Expose-Headers');
+    }
+
     public function test_only_private_evidence_exposes_nosniff_to_the_fixed_native_origins(): void
     {
         $this->enableMobileLab();
