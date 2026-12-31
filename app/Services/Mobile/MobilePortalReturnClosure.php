@@ -107,7 +107,7 @@ final class MobilePortalReturnClosure
     private function precondition(ReturnCase $case, Collection $lines): string
     {
         return hash('sha256', json_encode([
-            $case->public_id, $case->client_id, $case->warehouse_id, $case->state,
+            $case->public_id, $case->client_id, $case->warehouse_id, $case->goods_dispatch_id, $case->external_reference, $case->state,
             $case->arrived_at, $case->closed_at, $case->requires_client_decision,
             $lines->map(fn (ReturnLine $line): array => $line->only(self::LINE_FIELDS))->all(),
         ], JSON_THROW_ON_ERROR));
