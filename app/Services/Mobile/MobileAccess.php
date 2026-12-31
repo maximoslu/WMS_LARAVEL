@@ -101,6 +101,9 @@ final class MobileAccess
         }
         $scope = array_diff_key($capability, ['key' => true]);
         $capabilities = [$capability, ...array_map(fn (string $key): array => ['key' => $key] + $scope, $keys)];
+        if ($this->canCancelPortalBookings($user)) {
+            $capabilities[] = ['key' => MobilePortalBookingCancellation::OPERATION, 'clientIds' => [(string) $user->client_id]];
+        }
         if ($this->canRecordPortalReturnDecision($user)) {
             $capabilities[] = ['key' => MobilePortalReturnDecision::OPERATION] + $scope;
         }
@@ -382,6 +385,12 @@ final class MobileAccess
     {
         return config('mobile.variant') === 'grouped' && config('mobile.task_supervisor_assignment') === true
             && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
+    }
+
+    public function canCancelPortalBookings(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_booking_cancellation') === true
+            && $this->portalOwner($user);
     }
 
     public function canApproveBookings(User $user): bool
