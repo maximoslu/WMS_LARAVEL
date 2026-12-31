@@ -7,6 +7,7 @@ return [
     'location_capacity' => $grouped && env('WMS_MOBILE_LAB_LOCATION_CAPACITY', false) === true,
     'executive_shift_board' => $grouped && env('WMS_MOBILE_LAB_EXECUTIVE_SHIFT_BOARD', false) === true,
     'executive_shift_board_proposals' => $grouped && env('WMS_MOBILE_LAB_EXECUTIVE_SHIFT_BOARD_PROPOSALS', false) === true,
+    'executive_daily_operations' => $grouped && env('WMS_MOBILE_LAB_EXECUTIVE_DAILY_OPERATIONS', false) === true,
     'inventory_movement_history' => $grouped && env('WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY', false) === true,
     'packing_read' => env('WMS_MOBILE_LAB_PACKING_READ', false),
     'packing_labels_read' => $grouped && env('WMS_MOBILE_LAB_PACKING_LABELS_READ', false) === true,

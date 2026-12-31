@@ -70,6 +70,9 @@ final class MobileAccess
         if (! $this->globalExecutive($user) && $this->canReadExecutive($user)) {
             $keys[] = 'executive.read';
         }
+        if ($this->dailyOperationsEnabled() && $this->globalExecutive($user)) {
+            $keys[] = 'executive.daily-operations.read';
+        }
         if ($this->canReadClientDirectory($user)) {
             $keys[] = 'executive.clients.read';
         }
@@ -452,6 +455,11 @@ final class MobileAccess
     {
         return $this->documentScopes($user)->where('client_id', $clientId)->where('warehouse_id', $warehouseId)
             ->sharedLock()->first(['id']) !== null;
+    }
+
+    public function dailyOperationsEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.executive_daily_operations') === true;
     }
 
     public function canReadClientDirectory(User $user): bool

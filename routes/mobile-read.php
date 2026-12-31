@@ -8,6 +8,7 @@ use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\ExecutiveClientDirectoryController;
+use App\Http\Controllers\Mobile\ExecutiveDailyOperationsController;
 use App\Http\Controllers\Mobile\ExecutiveShiftBoardController;
 use App\Http\Controllers\Mobile\ExecutiveShiftBoardProposalsController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
@@ -70,6 +71,7 @@ Route::post('/notifications/{notification}/read', [InboundAlertInboxController::
 Route::get('/executive', [OperationsReadController::class, 'executive'])->name('executive.index');
 Route::get('/executive/clients', ExecutiveClientDirectoryController::class)->name('executive.clients.index');
 Route::get('/executive/shift-board/proposals', ExecutiveShiftBoardProposalsController::class)->name('executive.shift-board.proposals');
+Route::get('/executive/daily-operations', ExecutiveDailyOperationsController::class)->name('executive.daily-operations');
 Route::get('/executive/location-capacity', LocationCapacityController::class)->name('executive.location-capacity');
 Route::get('/executive/shift-board', ExecutiveShiftBoardController::class)->name('executive.shift-board');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
