@@ -48,7 +48,7 @@ $server = getenv('WMS_MOBILE_GROUP_ISOLATED_UUID');
 $action = $argv[1] ?? '';
 if (! is_string($repository) || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
     || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
-    || ! in_array($action, ['seed', 'audit', 'close', 'deliver-booking-approval', 'deliver-booking-rejection'], true)
+    || ! in_array($action, ['seed', 'audit', 'close', 'deliver-booking-approval', 'deliver-booking-rejection', 'deliver-booking-cancellation'], true)
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
     || getenv('GOOGLE_CALENDAR_ENABLED') !== 'false' || getenv('OPENAI_API_KEY') !== '') {
     exit(64);
@@ -64,18 +64,25 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
-    $bookingApprovalRequested = getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL') === 'true';
-    $bookingRejectionRequested = getenv('WMS_MOBILE_GROUP_BOOKING_REJECTION') === 'true';
-    $bookingApproval = $bookingApprovalRequested || $bookingRejectionRequested
-        ? new MobileBookingApprovalFixture($cohort, rejection: $bookingRejectionRequested) : null;
-    $browserBookingApproval = $bookingApproval !== null && getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER') === 'true';
-    if (($bookingApprovalRequested && (config('mobile.booking_approval') !== true || $bookingRejectionRequested))
-        || ($bookingRejectionRequested && config('mobile.booking_rejection') !== true)
-        || ($bookingApproval !== null && ! $bookingApproval->usesDedicatedQueue())) {
+    $bookingModes = array_keys(array_filter([
+        'approval' => getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL') === 'true',
+        'rejection' => getenv('WMS_MOBILE_GROUP_BOOKING_REJECTION') === 'true',
+        'cancellation' => getenv('WMS_MOBILE_GROUP_BOOKING_CANCELLATION') === 'true',
+    ]));
+    if (count($bookingModes) > 1) {
         exit(65);
     }
-    if (in_array($action, ['deliver-booking-approval', 'deliver-booking-rejection'], true)) {
-        if (! $browserBookingApproval || ($action === 'deliver-booking-rejection') !== $bookingRejectionRequested) {
+    $bookingDecision = $bookingModes[0] ?? null;
+    $bookingApproval = $bookingDecision === null ? null : new MobileBookingApprovalFixture($cohort, $bookingDecision);
+    $browserBookingApproval = $bookingApproval !== null && getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER') === 'true';
+    if ($bookingApproval !== null) {
+        $flag = $bookingDecision === 'cancellation' ? 'mobile.portal_booking_cancellation' : 'mobile.booking_'.$bookingDecision;
+        if (config($flag) !== true || ! $bookingApproval->usesDedicatedQueue()) {
+            exit(65);
+        }
+    }
+    if (str_starts_with($action, 'deliver-booking-')) {
+        if (! $browserBookingApproval || $action !== 'deliver-booking-'.$bookingDecision) {
             exit(65);
         }
         echo json_encode($bookingApproval->deliverDecision(), JSON_THROW_ON_ERROR), PHP_EOL;

@@ -546,3 +546,9 @@ Primera acción del siguiente relevo. Ejecutar `-AgendaBlind -ReturnInspectionEv
 ### Cohorte de rechazo de solicitud de Agenda
 
 31/12/2026, 04:55 Madrid · MOB-07 · Rama codex/mobile-fase3/booking-rejection-fixture desde 2d24987e. DEC-001. Reutiliza dos solicitudes de cita y la cola aislada de aprobación. DEC-002. Comprobar un rechazo, motivo solo en auditoría, acuse recuperable y única entrega database al titular, sin variar notas, fecha, franja, muelle, palés, stock ni calendario.
+
+### Cohorte de cancelación de cita del titular
+
+MOB-07. El opt-in `-AgendaBlind -BookingCancellation` prepara una solicitud de cita sin nave, solicitada por su titular, y otra de un cliente distinto. El único POST lo realiza el titular. Un segundo titular del mismo cliente consulta la cita y obtiene 404 al pedir el acuse de otra persona; una delegada del mismo cliente obtiene 403. La ventana exige un evento WMS, un acuse con nave nula, una entrega interna al solicitante y cero cambios de inventario o calendario. Al archivar se preserva quién canceló la cita principal.
+
+El lanzador aplica la migración aditiva de acuses de cancelación solo al elegir ese opt-in. Mantiene una cola SQL propia y concilia exactamente un trabajo de estado antes de entregar el aviso. El manifiesto usa `MAXIMO_LAB_BOOKING_CANCELLATION_*`, incluye `DELEGATE_LOGIN` y `PEER_OWNER_LOGIN` y transmite `WAREHOUSE_ID` vacío como nave no asignada.
