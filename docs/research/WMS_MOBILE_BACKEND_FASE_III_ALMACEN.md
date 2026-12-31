@@ -520,3 +520,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de cierre de devolución resuelta
 
 31/12/2026, 04:32 Madrid · MOB-07 · Rama codex/mobile-fase3/return-closure-fixture desde b11b75ab. DEC-001. Reutiliza las expediciones de Portal y resuelve con WMS una línea rechazada y una faltante en cada pareja. DEC-002. Comprobar un cierre supervisor con acuse recuperable, otro par y un expediente pendiente intactos, cero cambios de inventario y lectura final del titular.
+
+### Cohorte de rechazo de solicitud de Agenda
+
+31/12/2026, 04:55 Madrid · MOB-07 · Rama codex/mobile-fase3/booking-rejection-fixture desde 2d24987e. DEC-001. Reutiliza dos solicitudes de cita y la cola aislada de aprobación. DEC-002. Comprobar un rechazo, motivo solo en auditoría, acuse recuperable y única entrega database al titular, sin variar notas, fecha, franja, muelle, palés, stock ni calendario.
