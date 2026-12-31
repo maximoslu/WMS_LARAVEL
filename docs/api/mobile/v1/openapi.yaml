@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.87
+  version: 1.8.0-lab.89
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3836,6 +3836,119 @@ paths:
         '200': { $ref: '#/components/responses/MobilePickingShortageRepeatReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /dispatches/departure-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    get:
+      operationId: listMobileDispatchDepartures
+      x-mobile-capability: dispatches.depart
+      description: Lista hasta 25 salidas preparadas de manifiestos ya verificados y firmados en la pareja autorizada de Administración.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+      responses:
+        '200':
+          description: Proyección de expedición en la pareja vigente.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileDispatchDeparturePage' }
+        default: { $ref: '#/components/responses/Error' }
+  /dispatches/{dispatchId}/departure-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: dispatchId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    get:
+      operationId: readMobileDispatchDepartureContext
+      x-mobile-capability: dispatches.depart
+      description: Comprueba la preparación frente al manifiesto firmado. Una salida sin acción disponible conserva precondición nula.
+      responses:
+        '200':
+          description: Proyección de expedición en la pareja vigente.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileDispatchDepartureContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /dispatches/{dispatchId}/depart:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: dispatchId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    post:
+      operationId: registerMobileDispatchDeparture
+      x-mobile-capability: dispatches.depart
+      description: Registra la expedición conforme al comando WMS del manifiesto firmado. El saldo pendiente del pedido conserva la política Web.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileDispatchDepartureInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileDispatchDepartureReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /dispatches/{dispatchId}/departure-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: dispatchId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobileDispatchDepartureReceipt
+      x-mobile-capability: dispatches.depart
+      description: Recupera el registro original de expedición por el autor con acceso vigente a la misma pareja.
+      responses:
+        '200': { $ref: '#/components/responses/MobileDispatchDepartureReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/picking/{run}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -5626,6 +5739,13 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingReleaseReceipt' }
+    MobileDispatchDepartureReceipt:
+      description: Acuse de expedición original con fecha y cantidad que registró WMS.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileDispatchDepartureReceipt' }
     MobilePickingShortageRepeatReceipt:
       description: Comprobante de apertura del recuento ciego de sustitución.
       headers:
@@ -5970,6 +6090,56 @@ components:
         reference: { type: string }
         units: { type: integer, minimum: 1 }
         verifiedUnits: { type: integer, minimum: 0 }
+    MobileDispatchDepartureContext:
+      type: object
+      additionalProperties: false
+      required: [dispatchId, manifestId, clientId, warehouseId, reference, departureDate, signedAt, loadedUnits, state, precondition]
+      properties:
+        dispatchId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        manifestId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        reference: { type: string, minLength: 1, maxLength: 30 }
+        departureDate: { type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }
+        signedAt:
+          oneOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+        loadedUnits: { type: integer, minimum: 0 }
+        state: { type: string, enum: [preparing, sent, completed, unavailable] }
+        precondition: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+    MobileDispatchDeparturePage:
+      type: object
+      additionalProperties: false
+      required: [clientId, warehouseId, page, nextPage, items]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+        items: { type: array, maxItems: 25, items: { $ref: '#/components/schemas/MobileDispatchDepartureContext' } }
+    MobileDispatchDepartureInput:
+      type: object
+      additionalProperties: false
+      required: [precondition]
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileDispatchDepartureReceipt:
+      type: object
+      additionalProperties: false
+      required: [dispatchId, manifestId, clientId, warehouseId, reference, loadedUnits, previousState, state, sentAt, operationKey, correlationId]
+      properties:
+        dispatchId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        manifestId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        reference: { type: string, minLength: 1, maxLength: 30 }
+        loadedUnits: { type: integer, minimum: 1 }
+        previousState: { type: string, const: preparing }
+        state: { type: string, const: sent }
+        sentAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobileDispatchLoadingPage:
       type: object
       required: [items, page, nextPage]

@@ -833,3 +833,7 @@ La cohorte `-PackingBarcodePreview` reutiliza dos embalados del ensayo de etique
 ### Repetición del recuento de un faltante de picking desde Mobile .82
 
 31/12/2026 · Administración · Servidor_MONGE. DEC-001 y DEC-002. Base `c056503c`, rama `codex/mobile-fase3/picking-shortage-repetition-backend`. El comando `PickingShortageCounts::repeat` abre un recuento ciego con los operarios originales cuando el recuento anterior ha cerrado y sigue siendo el del faltante sin conciliar. Puede sustituir una fotografía obsoleta. El contrato provisional .87 conserva el cierre anterior y proyecta un comprobante del nuevo recuento para la identidad creadora y la pareja vigente. Se probarán las precedencias de Web y Mobile y la conservación del inventario y de las lecturas previas.
+
+### Expedición de una salida de manifiesto firmado desde Mobile .84
+
+31/12/2026 · Administración · Servidor_MONGE. DEC-001 y DEC-002. Base `9f0a74a3`, rama `codex/mobile-fase3/dispatch-manifest-departure-backend`. Se reutiliza `GoodsDispatchWorkflowService::changeStatus` sobre una salida preparada y el manifiesto vigente, con `leave_pending` como en Web. El LAB exige Administración, pareja viva, DECA e integraciones apagadas y cola dedicada. Primer punto de relevo. Generar el contrato .89, comprobar el descuento canónico y el acuse por autor en SQLite y preparar una cohorte sintética con lectura y firma WMS previas, cola sin ejecución y retirada coordinada.
