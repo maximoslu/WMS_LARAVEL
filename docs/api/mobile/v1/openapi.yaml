@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.67
+  version: 1.8.0-lab.68
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -425,6 +425,55 @@ paths:
             image/jpeg: {}
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-case-notices:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobilePortalCaseNotices
+      x-mobile-capability: portal.incident-cases.notices.read
+      description: Lista los avisos database de Atención de la cuenta autenticada para casos generales de su cliente que siguen visibles.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: unread, in: query, schema: { type: integer, enum: [0, 1], default: 0 } }
+      responses:
+        '200':
+          description: Avisos personales paginados. Solo referencias internas a casos en ámbito.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalCaseNoticePage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /portal/incident-case-notices/{notice}/read:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: notice, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalCaseNoticeId' } }
+    post:
+      operationId: markMobilePortalCaseNoticeAsRead
+      x-mobile-capability: portal.incident-cases.notices.read
+      description: Marca un aviso propio visible. Las repeticiones devuelven la primera fecha de lectura. Solo modifica el aviso personal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0, additionalProperties: false }
+      responses:
+        '200':
+          description: Aviso personal leído.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalCaseNotice' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/incident-case-operations/{key}:
     parameters:
@@ -7276,6 +7325,33 @@ components:
         assignedToMe: { type: boolean }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobilePortalCaseNoticeId:
+      type: string
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    MobilePortalCaseNotice:
+      type: object
+      additionalProperties: false
+      required: [id, caseId, subject, createdAt, readAt]
+      properties:
+        id: { $ref: '#/components/schemas/MobilePortalCaseNoticeId' }
+        caseId: { $ref: '#/components/schemas/MobilePortalCaseId' }
+        subject: { type: string, minLength: 1, maxLength: 160 }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        readAt:
+          anyOf:
+            - { $ref: '#/components/schemas/UtcTimestamp' }
+            - { type: 'null' }
+    MobilePortalCaseNoticePage:
+      type: object
+      additionalProperties: false
+      required: [items, page, nextPage]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePortalCaseNotice' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobilePortalCaseReplyInput:
       type: object
       additionalProperties: false
