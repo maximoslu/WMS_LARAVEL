@@ -63,6 +63,7 @@ param(
     [switch]$ReceiptQuarantineRelease,
 
     [switch]$GuidedReceipt,
+    [switch]$SupervisorTaskAssignment,
 
     [switch]$GuidedPalletReceipt,
     [switch]$BlindCountStart,
@@ -205,6 +206,9 @@ if ($ReceiptQuarantineRelease -and (!$AgendaBlind -or !$GroupCohort -or !$Consum
 if ($ReceiptQuarantineRead -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La lectura de retenciones exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
+if ($SupervisorTaskAssignment -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $GuidedReceipt -or $GuidedPalletReceipt)) {
+    throw 'SupervisorTaskAssignment exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las admisiones guiadas desactivadas.'
+}
 if ($GuidedReceipt -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript)) {
     throw 'La recepción guiada exige AgendaBlind, una cohorte sintética nueva y ConsumerScript.'
 }
@@ -250,6 +254,7 @@ if ($PickingShortageReview) { Write-Output 'Opt-in adicional: consulta de un fal
 if ($ReceiptQuarantineRead) { Write-Output 'Opt-in adicional: lectura de retenciones de entrada por pareja.' }
 if ($ReceiptQuarantineRelease) { Write-Output 'Opt-in adicional: liberación supervisora de retención ordinaria, UNBLOCK con delta cero y dos casos de control.' }
 if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. El consumidor es el único escritor.' }
+if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
 if ($CountDiscrepancies) { Write-Output 'Opt-in adicional: discrepancias de recuentos cerrados con auditoría de solo lectura.' }
@@ -342,6 +347,7 @@ try {
     $script:mobileGroupedReceiptQuarantineRead = $ReceiptQuarantineRead.IsPresent
     $script:mobileGroupedReceiptQuarantineRelease = $ReceiptQuarantineRelease.IsPresent
     $script:mobileGroupedGuidedReceipt = $GuidedReceipt.IsPresent
+    $script:mobileGroupedSupervisorTaskAssignment = $SupervisorTaskAssignment.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
     $script:mobileGroupedCountApproval = $CountDiscrepancyApproval.IsPresent
@@ -427,6 +433,8 @@ try {
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_READ = if ($script:mobileGroupedReceiptQuarantineRead -or $script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE = if ($script:mobileGroupedReceiptQuarantineRelease) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_RECEIPT_QUARANTINE_RELEASE = $environment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE
+            $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT = if ($script:mobileGroupedSupervisorTaskAssignment) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_TASK_SUPERVISOR_ASSIGNMENT = $environment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPTS = if ($script:mobileGroupedGuidedReceipt -or $script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS = if ($script:mobileGroupedGuidedPalletReceipt) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT = $environment.WMS_MOBILE_LAB_GUIDED_RECEIPT_PALLETS
@@ -536,6 +544,14 @@ try {
                     throw 'Falta la huella de partida de la cohorte de discrepancias.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_COUNT_DISCREPANCY_SNAPSHOT = $fixture.countDiscrepancies.countDiscrepancyAuditSha256
+            }
+            if ($SupervisorTaskAssignment) {
+                $baseline = $fixture.supervisorAssignment.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida de la asignación supervisora.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($ReceiptQuarantineRelease) {
                 $baseline = $fixture.quarantineRelease.baseline
@@ -947,6 +963,21 @@ try {
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_PEAK_UNITS = [string]$palletReceipt.guidedReceiptComposition.peakUnits
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_PALLET_RECEIPT_TOTAL_UNITS = [string]$palletReceipt.guidedReceiptAcceptedUnits
         }
+        if ($SupervisorTaskAssignment) {
+            $assignment = $fixture.supervisorAssignment
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_TASK_ID = $assignment.taskId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_TASK_VERSION = [string]$assignment.version
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_REFERENCE = $assignment.reference
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_CLIENT_ID = $assignment.clientId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_WAREHOUSE_ID = $assignment.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OPERATOR_ID = $assignment.operatorId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OPERATOR_NAME = $assignment.operatorName
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_OPERATOR_ID = $assignment.otherOperatorId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_OPERATOR_NAME = $assignment.otherOperatorName
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_TASK_ID = $assignment.otherTaskId
+            $scenarioEnvironment.MAXIMO_LAB_SUPERVISOR_TASK_ASSIGNMENT_OTHER_REFERENCE = $assignment.otherReference
+        }
         if ($GuidedReceipt) {
             $guided = $fixture.guidedReceipt
             $scenarioEnvironment.MAXIMO_LAB_GUIDED_RECEIPT_E2E = '1'
@@ -1202,6 +1233,7 @@ try {
                 if ($PackingReopen) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_REOPEN_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
+                if ($SupervisorTaskAssignment) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
@@ -1322,6 +1354,12 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($SupervisorTaskAssignment) {
+                            $assignmentRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($assignmentRetirement.supervisorTaskAssignmentScopesRetired -ne 4 -or $assignmentRetirement.supervisorTaskAssignmentClientsArchived -ne 2) {
+                                throw 'No se acreditó la retirada de los ámbitos sintéticos de asignación supervisora.'
+                            }
+                        }
                         if ($ReceiptQuarantineRelease) {
                             $quarantineRetirement = $closed.Stdout | ConvertFrom-Json
                             if ($quarantineRetirement.quarantineReleaseScopesRetired -ne 3 -or $quarantineRetirement.quarantineReleaseClientsArchived -ne 2) {

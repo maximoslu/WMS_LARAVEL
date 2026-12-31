@@ -31,6 +31,8 @@ use Tests\Support\MobilePutawayWindowFixture;
 use Tests\Support\MobileReceiptQuarantineFixture;
 use Tests\Support\MobileReceiptQuarantineReleaseAuditException;
 use Tests\Support\MobileReceiptQuarantineReleaseFixture;
+use Tests\Support\MobileSupervisorTaskAssignmentAuditException;
+use Tests\Support\MobileSupervisorTaskAssignmentFixture;
 
 $repository = getenv('WMS_MOBILE_BACKEND');
 $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
@@ -62,6 +64,12 @@ try {
         && config('mobile.guided_receipt_pallets') === true && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT') === 'true'
         ? new MobileGuidedReceiptFixture($cohort, pallets: true) : null;
     $browserGuidedPalletReceipt = $guidedPalletReceipt !== null && getenv('WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER') === 'true';
+    $supervisorAssignmentRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT') === 'true';
+    if ($supervisorAssignmentRequested && (config('mobile.task_supervisor_assignment') !== true || $guidedReceipt !== null || $guidedPalletReceipt !== null)) {
+        exit(65);
+    }
+    $supervisorAssignment = $supervisorAssignmentRequested ? new MobileSupervisorTaskAssignmentFixture($cohort) : null;
+    $browserSupervisorAssignment = $supervisorAssignmentRequested && getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BROWSER') === 'true';
     $quarantineReleaseRequested = getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE') === 'true';
     if ($quarantineReleaseRequested && (config('mobile.receipt_quarantine_read') !== true || config('mobile.receipt_quarantine_release') !== true)) {
         exit(65);
@@ -153,6 +161,7 @@ try {
             fn (): array => $countDiscrepancies?->close() ?? [],
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
+            fn (): array => $supervisorAssignment?->close() ?? [],
             fn (): array => $receiptQuarantine?->close() ?? [],
             fn (): array => $quarantineRelease?->close() ?? [],
             fn (): array => $picking?->close() ?? [],
@@ -212,6 +221,10 @@ try {
             + ($countDiscrepancies?->audit($countDiscrepancySnapshot) ?? [])
             + ($guidedReceipt?->audit($browserGuidedReceipt) ?? [])
             + ($guidedPalletReceipt?->audit($browserGuidedPalletReceipt) ?? [])
+            + ($supervisorAssignment?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_SUPERVISOR_TASK_ASSIGNMENT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserSupervisorAssignment,
+            ) ?? [])
             + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
             + ($quarantineRelease?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
@@ -230,6 +243,7 @@ try {
             + ($countDiscrepancies === null ? [] : ['countDiscrepancies' => $countDiscrepancies->seed()])
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
+            + ($supervisorAssignment === null ? [] : ['supervisorAssignment' => $supervisorAssignment->seed()])
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($quarantineRelease === null ? [] : ['quarantineRelease' => $quarantineRelease->seed()])
             + ($mixedPacking === null ? [] : ['packingMixed' => $mixedPacking->seed()])
@@ -246,7 +260,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException $exception) {
+} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
