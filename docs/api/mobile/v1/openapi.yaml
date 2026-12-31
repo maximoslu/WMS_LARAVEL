@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.45
+  version: 1.8.0-lab.46
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -513,6 +513,66 @@ paths:
       description: Recupera el comprobante de la identidad que autorizó la devolución con la pareja vigente, aunque el expediente haya avanzado.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnAuthorizationReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/receiving-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnReceivingQueue
+      x-mobile-capability: returns.receive
+      description: Líneas esperadas de devoluciones del portal ya llegadas a inspección, para Almacén en su pareja vigente.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Identidad, lote, cantidad prevista y precondición de las líneas pendientes de captura.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnReceivingPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/receive:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    post:
+      operationId: receiveMobileReturnLine
+      x-mobile-capability: returns.receive
+      description: Registra la cantidad física de una línea con motivo y precondición vigente. Cero unidades registra un faltante. El caso permanece en inspección y no aplica stock.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReturnReceivingInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnReceivingReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/receiving-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReturnReceivingReceipt
+      x-mobile-capability: returns.receive
+      description: Recupera el comprobante original de la línea para el mismo operario con pareja vigente.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnReceivingReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /returns/arrival-queue:
@@ -3045,6 +3105,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileBookingApprovalReceipt' }
+    MobileReturnReceivingReceipt:
+      description: Acuse de cantidad física registrada en una línea de devolución.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnReceivingReceipt' }
     MobileReturnArrivalReceipt:
       description: Comprobante de llegada con el paso a inspección registrado en WMS.
       headers:
@@ -4935,6 +5003,56 @@ components:
         warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
         state: { type: string, const: authorized }
         requiresClientDecision: { type: boolean }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileReturnReceivingPage:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReturnReceivingLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReturnReceivingLine:
+      type: object
+      required: [caseId, lineId, reference, dispatchReference, description, sku, lot, expectedUnits, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { type: string, format: uuid }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: [string, 'null'] }
+        dispatchReference: { type: string }
+        description: { type: string }
+        sku: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        expectedUnits: { type: integer, minimum: 0 }
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobileReturnReceivingInput:
+      type: object
+      required: [precondition, receivedUnits, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        receivedUnits: { type: integer, minimum: 0, maximum: 2147483647 }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReturnReceivingReceipt:
+      type: object
+      required: [operationKey, caseId, lineId, clientId, warehouseId, expectedUnits, receivedUnits, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { type: string, format: uuid }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        expectedUnits: { type: integer, minimum: 0 }
+        receivedUnits: { type: integer, minimum: 0, maximum: 2147483647 }
+        state: { type: string, enum: [pending, missing] }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReturnArrivalPage:
