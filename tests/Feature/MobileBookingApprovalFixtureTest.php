@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -25,6 +26,7 @@ use Tests\Support\MobileBookingApprovalAuditException;
 use Tests\Support\MobileBookingApprovalFixture;
 use Tests\Support\MobileBookingPlanningFixture;
 use Tests\Support\MobileBookingSubmissionFixture;
+use Tests\Support\MobilePortalBookingNoticesFixture;
 use Tests\TestCase;
 
 final class MobileBookingApprovalFixtureTest extends TestCase
@@ -339,6 +341,61 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $this->assertSame(0, $agenda->audit()['inventoryMovementsAfterSeed']);
         $this->assertSame(2, $agenda->close()['scopesRetired']);
         Mail::assertNothingOutgoing();
+    }
+
+    public function test_booking_notices_cohort_marks_only_one_canonical_notice_and_archives_the_synthetic_accounts(): void
+    {
+        $this->prepareAgenda();
+        $fixture = new MobilePortalBookingNoticesFixture('RL31DEC80A001');
+        config([
+            'app.url' => 'https://agenda.mobile-lab.test',
+            'mobile.variant' => 'grouped', 'mobile.portal_booking_notices_read' => true, 'google-calendar.enabled' => false,
+            'queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
+            'queue.connections.database.table' => 'jobs', 'queue.connections.database.queue' => $fixture->queueName(),
+        ]);
+        URL::forceRootUrl(config('app.url'));
+        URL::forceScheme('https');
+
+        $manifest = $fixture->seed();
+        $baseline = $manifest['baseline'];
+        $this->assertSame(0, $fixture->audit($baseline, false)['bookingNoticesMarked']);
+        $headers = [];
+        foreach (['ownerLogin', 'peerOwnerLogin', 'otherOwnerLogin', 'delegateLogin'] as $login) {
+            $headers[$login] = $this->headers(User::query()->where('email', $manifest[$login])->sole());
+        }
+        $folder = '/api/mobile/v1/portal/booking-notices';
+        $route = $folder.'/'.$manifest['noticeId'].'/read';
+        $mark = fn (array $header) => $this->call('POST', $route, [], [], [],
+            $this->transformHeadersToServerVars($header + ['Content-Type' => 'application/json', 'Accept' => 'application/json']), '{}');
+
+        $this->getJson($folder.'?unread=1', $headers['ownerLogin'])->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $manifest['noticeId'])->assertJsonPath('items.0.reference', $manifest['reference'])
+            ->assertJsonPath('items.0.status', Booking::STATUS_APPROVED)->assertJsonMissingPath('items.0.url');
+        $this->getJson('/api/mobile/v1/bookings/'.$manifest['bookingId'], $headers['peerOwnerLogin'])
+            ->assertOk()->assertJsonPath('statusLabel', $manifest['statusLabel']);
+        $this->getJson($folder, $headers['otherOwnerLogin'])->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $manifest['otherNoticeId']);
+        $this->getJson($folder, $headers['delegateLogin'])->assertForbidden();
+        $mark($headers['peerOwnerLogin'])->assertNotFound();
+        $mark($headers['otherOwnerLogin'])->assertNotFound();
+        $mark($headers['delegateLogin'])->assertForbidden();
+
+        $this->travel(2)->seconds();
+        $receipt = $mark($headers['ownerLogin'])->assertOk()->assertJsonPath('bookingId', $manifest['bookingId'])->json();
+        $this->travel(2)->seconds();
+        $mark($headers['ownerLogin'])->assertOk()->assertExactJson($receipt);
+        $this->getJson($folder.'?unread=1', $headers['ownerLogin'])->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame([
+            'bookingNoticesMarked' => 1, 'bookingNoticesSentDuringReading' => 0,
+            'bookingNoticesDatabasePrepared' => 2, 'bookingNoticesMovements' => 0, 'bookingNoticesJobs' => 0,
+        ], $fixture->audit($baseline, true));
+
+        $this->assertSame(['retiredAccounts' => 4, 'retiredClients' => 2, 'retiredWarehouses' => 2], $fixture->close());
+        $this->assertDatabaseHas('bookings', ['id' => $manifest['bookingId'], 'status' => Booking::STATUS_APPROVED]);
+        $this->assertDatabaseHas('bookings', ['id' => $manifest['otherBookingId'], 'status' => Booking::STATUS_APPROVED]);
+        $this->assertDatabaseCount('notifications', 2);
+        $this->getJson($folder, $headers['ownerLogin'])->assertUnauthorized();
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
     }
 
     private function prepareAgenda(): array

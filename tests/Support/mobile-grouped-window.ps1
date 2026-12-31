@@ -124,6 +124,7 @@ param(
     [switch]$PortalCaseOpening,
 
     [switch]$PortalOrderCancellation,
+    [switch]$PortalBookingNotices,
 
     [switch]$ExperienceRecognition,
 
@@ -190,7 +191,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -251,8 +252,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory) {
-    $standaloneSwitch = if ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices) {
+    $standaloneSwitch = if ($PortalBookingNotices) { 'PortalBookingNotices' }
+        elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
         elseif ($ExecutiveClientCapacity) { 'ExecutiveClientCapacity' }
         elseif ($ExecutiveClientDirectory) { 'ExecutiveClientDirectory' }
         elseif ($PortalOrderCancellation) { 'PortalOrderCancellation' }
@@ -428,6 +430,7 @@ if ($ReceiptCheckIncidentResolution) { Write-Output 'Comprobación documental: u
 if ($ReceiptCheckResume) { Write-Output 'Comprobación documental: una nueva toma y una reanudación tras la resolución supervisora. Paso pendiente y comprobante recuperable.' }
 if ($ReceiptCheckLifecycle) { Write-Output 'Ciclo documental: alta, toma, incidencia, resolución, reanudación, PDF privado y cierre sobre el mismo albarán.' }
 if ($ReceiptCheckHistory) { Write-Output 'Historial documental: ocho eventos WMS de una tarea cerrada, consulta por responsable y Administración, paginación y conservación de datos.' }
+if ($PortalBookingNotices) { Write-Output 'Avisos de Agenda: dos avisos database WMS ya emitidos, un primer marcado personal y lectura de la cita sin cambiar su estado.' }
 if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
 if ($SupervisorTaskReassignment) { Write-Output 'Opt-in adicional: reasignación supervisora de una tarea de recepción pendiente con toma vigente.' }
 if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
@@ -607,6 +610,7 @@ try {
     $script:mobileGroupedPortalCaseNoticeRead = $PortalCaseNoticeRead.IsPresent
     $script:mobileGroupedPortalCaseOpening = $PortalCaseOpening.IsPresent
     $script:mobileGroupedPortalOrderCancellation = $PortalOrderCancellation.IsPresent
+    $script:mobileGroupedPortalBookingNotices = $PortalBookingNotices.IsPresent
     $script:mobileGroupedPortalIncidentCaseAttachmentRead = $PortalIncidentCaseAttachmentRead.IsPresent
     $script:mobileGroupedPortalCaseReply = $PortalCaseReply.IsPresent
     $script:mobileGroupedPortalReturnsMode = if ($PortalReturnRequestRace) { 'request-race' } elseif ($PortalReturnRequest) { 'request' } elseif ($PortalReturnsPilot) { 'pilot' } elseif ($PortalReturns) { 'general' } else { '' }
@@ -643,6 +647,13 @@ try {
             $environment.WMS_MOBILE_LAB_PORTAL_CASES_READ = if ($script:mobileGroupedPortalIncidentCaseRead -or $script:mobileGroupedPortalCaseReply -or $script:mobileGroupedAdminCaseReply -or $script:mobileGroupedPortalCaseNoticeRead -or $script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_CASE_OPENING = if ($script:mobileGroupedPortalCaseOpening) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_ORDER_CANCELLATION = if ($script:mobileGroupedPortalOrderCancellation) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PORTAL_BOOKING_NOTICES_READ = if ($script:mobileGroupedPortalBookingNotices) { 'true' } else { 'false' }
+            if ($script:mobileGroupedPortalBookingNotices) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-portal-booking-notices-' + $GroupCohort.ToLowerInvariant()
+            }
             if ($script:mobileGroupedPortalOrderCancellation) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
@@ -832,6 +843,7 @@ try {
     $portalOrderCancellationSeeded = $false
     $executiveClientDirectorySeeded = $false
     $receiptCheckHistorySeeded = $false
+    $portalBookingNoticesSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
     $portalReturnRaceStarted = $false
@@ -1146,6 +1158,20 @@ try {
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_UPDATED_AT = $orderCancellation.updatedAt
         }
+        if ($PortalBookingNotices) {
+            $bookingNoticesScript = Join-Path $repo 'tests/Support/mobile-portal-booking-notices-fixture.php'
+            $bookingNoticesEnvironment = $groupFixtureEnvironment.Clone()
+            $bookingNoticesSeed = Invoke-CapturedLabProcess $php @($bookingNoticesScript, 'seed') $bookingNoticesEnvironment
+            Write-LabTestResult $bookingNoticesSeed
+            $portalBookingNoticesSeeded = $true
+            $bookingNotices = $bookingNoticesSeed.Stdout | ConvertFrom-Json
+            $baseline = $bookingNotices.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $bookingNotices.queue -cne $bookingNoticesEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas o la cola aislada de avisos de Agenda.'
+            }
+            $bookingNoticesEnvironment.WMS_MOBILE_GROUP_PORTAL_BOOKING_NOTICES_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($ReceiptCheckHistory) {
             if (!(Test-Path -LiteralPath $fixtureFile -PathType Leaf)) { throw 'Falta la credencial sintética del recinto.' }
             $historyScript = Join-Path $repo 'tests/Support/mobile-receipt-check-history-fixture.php'
@@ -1271,6 +1297,25 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($PortalBookingNotices) {
+            $prefix = 'MAXIMO_LAB_PORTAL_BOOKING_NOTICES_'
+            $variables = @{
+                E2E = '1'
+                NOTICE_ID = $bookingNotices.noticeId
+                BOOKING_ID = $bookingNotices.bookingId
+                REFERENCE = $bookingNotices.reference
+                STATUS = $bookingNotices.status
+                STATUS_LABEL = $bookingNotices.statusLabel
+                OWNER_LOGIN = $bookingNotices.ownerLogin
+                PEER_OWNER_LOGIN = $bookingNotices.peerOwnerLogin
+                OTHER_OWNER_LOGIN = $bookingNotices.otherOwnerLogin
+                OTHER_NOTICE_ID = $bookingNotices.otherNoticeId
+                OTHER_BOOKING_ID = $bookingNotices.otherBookingId
+                OTHER_REFERENCE = $bookingNotices.otherReference
+                DELEGATE_LOGIN = $bookingNotices.delegateLogin
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($ReceiptCheckHistory) {
             $prefix = 'MAXIMO_LAB_RECEIPT_CHECK_HISTORY_'
             $variables = @{
@@ -2332,6 +2377,7 @@ try {
             }
             try {
                 $groupConsumerStarted = $true
+                if ($PortalBookingNotices) { $bookingNoticesEnvironment.WMS_MOBILE_GROUP_PORTAL_BOOKING_NOTICES_BROWSER = 'true' }
                 if ($PortalCaseReply -or $AdminCaseReply) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_REPLY_BROWSER = 'true' }
                 if ($PortalCaseNoticeRead) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_NOTICE_READ_BROWSER = 'true' }
                 if ($PortalCaseOpening) { $portalIncidentCaseFixtureEnvironment.WMS_MOBILE_GROUP_PORTAL_CASE_OPENING_BROWSER = 'true' }
@@ -2611,6 +2657,18 @@ try {
                         $retirement = $retiredOrders.Stdout | ConvertFrom-Json
                         if ($retirement.retiredClients -ne 2 -or $retirement.retiredAccounts -ne 3) {
                             throw 'No se acreditó la retirada de clientes y cuentas sintéticos de cancelación.'
+                        }
+                    }
+                }
+                if ($portalBookingNoticesSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($bookingNoticesScript, 'audit') $bookingNoticesEnvironment)
+                    } finally {
+                        $closedBookingNotices = Invoke-CapturedLabProcess $php @($bookingNoticesScript, 'close') $bookingNoticesEnvironment
+                        Write-LabTestResult $closedBookingNotices
+                        $retirement = $closedBookingNotices.Stdout | ConvertFrom-Json
+                        if ($retirement.retiredAccounts -ne 4 -or $retirement.retiredClients -ne 2 -or $retirement.retiredWarehouses -ne 2) {
+                            throw 'No se acreditó la retirada de cuentas, clientes y naves sintéticas de avisos de Agenda.'
                         }
                     }
                 }
