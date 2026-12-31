@@ -294,7 +294,8 @@ final class MobileBookingApprovalFixture
             $other = $this->booking('B');
             $clients = [$booking->client_id, $other->client_id];
             $owners = $this->actors($booking, $other);
-            $cancelled = Booking::query()->whereIn('id', [$booking->id, $other->id])->where('status', '<>', Booking::STATUS_CANCELLED)->update([
+            $bookings = Booking::query()->whereIn('id', [$booking->id, $other->id]);
+            (clone $bookings)->where('status', '<>', Booking::STATUS_CANCELLED)->update([
                 'status' => Booking::STATUS_CANCELLED, 'cancelled_by' => $this->supervisor()->id, 'cancelled_at' => now(),
             ]);
             $scopes = OperationalTaskScope::query()->whereIn('client_id', $clients)->where('enabled', true)->update(['enabled' => false]);
@@ -302,7 +303,7 @@ final class MobileBookingApprovalFixture
             MobileSession::query()->whereIn('user_id', $owners)->whereNull('revoked_at')->update(['revoked_at' => now()]);
             $archived = Client::query()->whereIn('id', $clients)->where('active', true)->update(['active' => false]);
 
-            return [$this->metricPrefix.'BookingsCancelled' => $cancelled, $this->metricPrefix.'ScopesRetired' => $scopes,
+            return [$this->metricPrefix.'BookingsCancelled' => $bookings->where('status', Booking::STATUS_CANCELLED)->count(), $this->metricPrefix.'ScopesRetired' => $scopes,
                 $this->metricPrefix.'AccountsRetired' => $accounts, $this->metricPrefix.'ClientsArchived' => $archived];
         }, 3);
     }

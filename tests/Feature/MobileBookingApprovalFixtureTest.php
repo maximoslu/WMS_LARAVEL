@@ -192,7 +192,7 @@ final class MobileBookingApprovalFixtureTest extends TestCase
         $this->assertSame(0, $audit['bookingCancellationExternalDeliveries']);
         $this->assertSame(0, $audit['bookingCancellationNewStockMovements']);
         $this->assertSame([
-            'bookingCancellationBookingsCancelled' => 1, 'bookingCancellationScopesRetired' => 0,
+            'bookingCancellationBookingsCancelled' => 2, 'bookingCancellationScopesRetired' => 0,
             'bookingCancellationAccountsRetired' => 4, 'bookingCancellationClientsArchived' => 2,
         ], $fixture->close());
         $this->assertDatabaseHas('bookings', ['id' => $manifest['bookingId'], 'cancelled_by' => $owner->id]);

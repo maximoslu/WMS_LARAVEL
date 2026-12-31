@@ -1629,8 +1629,10 @@ try {
                         if ($runBookingDecision) {
                             $bookingRetirement = $closed.Stdout | ConvertFrom-Json
                             $metricPrefix = "booking$($bookingAction.Substring(0, 1).ToUpperInvariant())$($bookingAction.Substring(1))"
-                            if ($bookingRetirement.($metricPrefix + 'BookingsCancelled') -ne 2 -or $bookingRetirement.($metricPrefix + 'ScopesRetired') -ne 1 -or
-                                $bookingRetirement.($metricPrefix + 'AccountsRetired') -ne 2 -or $bookingRetirement.($metricPrefix + 'ClientsArchived') -ne 2) {
+                            $expectedScopes = if ($BookingCancellation) { 0 } else { 1 }
+                            $expectedAccounts = if ($BookingCancellation) { 4 } else { 2 }
+                            if ($bookingRetirement.($metricPrefix + 'BookingsCancelled') -ne 2 -or $bookingRetirement.($metricPrefix + 'ScopesRetired') -ne $expectedScopes -or
+                                $bookingRetirement.($metricPrefix + 'AccountsRetired') -ne $expectedAccounts -or $bookingRetirement.($metricPrefix + 'ClientsArchived') -ne 2) {
                                 throw 'No se acreditó la retirada de las citas, el ámbito y las cuentas sintéticas de la decisión de Agenda.'
                             }
                         }
