@@ -117,6 +117,9 @@ final class MobileAccess
         if ($this->canCancelPortalBookings($user)) {
             $capabilities[] = ['key' => MobilePortalBookingCancellation::OPERATION, 'clientIds' => [(string) $user->client_id]];
         }
+        if ($this->canCancelPortalOrders($user)) {
+            $capabilities[] = ['key' => MobilePortalOrderCancellation::CAPABILITY, 'clientIds' => [(string) $user->client_id]];
+        }
         if ($this->canRecordPortalReturnDecision($user)) {
             $capabilities[] = ['key' => MobilePortalReturnDecision::OPERATION] + $scope;
         }
@@ -369,6 +372,17 @@ final class MobileAccess
     {
         return $user->active && $user->hasRole(Role::CLIENTE) && $user->portal_permissions === null
             && $user->client?->active === true;
+    }
+
+    public function portalOrderCancellationEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.portal_order_cancellation') === true;
+    }
+
+    public function canCancelPortalOrders(User $user): bool
+    {
+        return $this->portalOrderCancellationEnabled() && $this->portalOwner($user)
+            && RestrictPortalDelegates::allowsRoute($user, 'merchandise-requests.cancel');
     }
 
     public function globalExecutive(User $user): bool

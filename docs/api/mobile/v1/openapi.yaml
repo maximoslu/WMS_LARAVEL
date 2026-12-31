@@ -2181,6 +2181,66 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MobileOrderDetail' }
         default: { $ref: '#/components/responses/Error' }
+  /orders/{orderId}/cancellation-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/MobileOrderId' } }
+    get:
+      operationId: readMobilePortalOrderCancellationContext
+      x-mobile-capability: portal.orders.cancel
+      description: Identifica un pedido enviado por su cliente a WMS y presenta una precondición si el titular vigente puede cancelarlo dentro del corte de laboratorio. El pedido debe estar pendiente, sin reservas activas ni expedición o preparación iniciada.
+      responses:
+        '200':
+          description: Identidad, estado actual y disponibilidad de la cancelación.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePortalOrderCancellationContext' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /orders/{orderId}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/MobileOrderId' } }
+    post:
+      operationId: cancelMobilePortalOrder
+      x-mobile-capability: portal.orders.cancel
+      description: Cancela un pedido pendiente con el servicio canónico de WMS, después de revalidar el titular, el estado, las líneas y la ausencia de reservas activas y preparación. Conserva las líneas y el inventario.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePortalOrderCancellationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalOrderCancellationReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /orders/{orderId}/cancellation-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: orderId, in: path, required: true, schema: { $ref: '#/components/schemas/MobileOrderId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobilePortalOrderCancellationReceipt
+      x-mobile-capability: portal.orders.cancel
+      description: Recupera el comprobante original de cancelación para su autor, también después de autenticar otra sesión con el mismo cliente vigente.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePortalOrderCancellationReceipt' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /receipts:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -4888,6 +4948,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalCaseReplyReceipt' }
+    MobilePortalOrderCancellationReceipt:
+      description: Comprobante de que WMS canceló el pedido.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePortalOrderCancellationReceipt' }
     MobilePortalCaseOpeningReceipt:
       description: Comprobante del alta de un caso general en Atención.
       headers:
@@ -7878,6 +7946,37 @@ components:
     MobileOrderId:
       type: string
       pattern: '^pedido-[1-9][0-9]{0,18}$'
+    MobilePortalOrderCancellationContext:
+      type: object
+      additionalProperties: false
+      required: [orderId, clientId, reference, state, precondition]
+      properties:
+        orderId: { $ref: '#/components/schemas/MobileOrderId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: string }
+        state: { type: string, enum: [pending, preparing, sent, partially_fulfilled, completed, cancelled] }
+        precondition:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{64}$'
+          description: Sello del pedido y de sus líneas vigentes. null indica que la cancelación móvil no está disponible.
+    MobilePortalOrderCancellationInput:
+      type: object
+      additionalProperties: false
+      required: [precondition]
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+    MobilePortalOrderCancellationReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationKey, orderId, clientId, reference, state, recordedAt, correlationId]
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        orderId: { $ref: '#/components/schemas/MobileOrderId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: string }
+        state: { type: string, const: cancelled }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobileOrderDetail:
       type: object
       additionalProperties: false

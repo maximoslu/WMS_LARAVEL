@@ -788,8 +788,11 @@ class MerchandiseRequestController extends Controller
                 ]);
         }
 
-        DB::transaction(function () use ($merchandiseRequest, $payload, $previousStatus, $validated, $request, $audit): void {
+        $changed = DB::transaction(function () use ($merchandiseRequest, $payload, $previousStatus, $validated, $request, $audit): bool {
             $merchandiseRequest = MerchandiseRequest::query()->lockForUpdate()->findOrFail($merchandiseRequest->id);
+            if ($merchandiseRequest->status !== $previousStatus || $merchandiseRequest->goodsDispatches()->sharedLock()->first(['id']) !== null) {
+                return false;
+            }
             GuidedPicking::assertOrderEditable($merchandiseRequest->id);
             $merchandiseRequest->update($payload);
             $audit->record(
@@ -803,8 +806,14 @@ class MerchandiseRequestController extends Controller
                 newValues: ['status' => $validated['status']],
                 severity: $validated['status'] === MerchandiseRequest::STATUS_CANCELLED ? 'warning' : 'info',
             );
+
+            return true;
         });
 
+        if (! $changed) {
+            return redirect()->route('merchandise-requests.show', $merchandiseRequest)
+                ->withErrors(['status' => 'El pedido ha cambiado. Revisa su estado antes de continuar.']);
+        }
         $notificationService->notifyStatusChanged($merchandiseRequest, $previousStatus);
 
         return redirect()
