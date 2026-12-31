@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.86
+  version: 1.8.0-lab.87
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -3749,6 +3749,93 @@ paths:
         '200': { $ref: '#/components/responses/MobilePickingShortageReconciliationReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}/repeat-context:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    get:
+      operationId: readMobilePickingShortageRepeatContext
+      x-mobile-capability: picking.shortages.repeat
+      description: Identifica el recuento ciego actual del faltante. La precondición se emite si ese recuento está cerrado y el faltante sigue sin conciliar. Requiere Administración y pareja vigente.
+      responses:
+        '200':
+          description: Identidad y estado del recuento y precondición cuando es repetible.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobilePickingShortageRepeatContext' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}/repeat:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+    post:
+      operationId: repeatMobilePickingShortageCount
+      x-mobile-capability: picking.shortages.repeat
+      description: Abre el recuento ciego de sustitución conforme a WMS. Conserva la lectura anterior y los dos operarios originales. Exige motivo y precondición.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobilePickingShortageRepeatInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingShortageRepeatReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/picking/shortages/{reference}/repeat-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - name: reference
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+      - name: clientId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: warehouseId
+        in: query
+        required: true
+        schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/IdempotencyKey' }
+    get:
+      operationId: readMobilePickingShortageRepeatReceipt
+      x-mobile-capability: picking.shortages.repeat
+      description: Consulta el acuse original por su autor y pareja vigente. Conserva el enlace entre ambos recuentos y el estado inicial del nuevo aunque posteriormente se cierre.
+      responses:
+        '200': { $ref: '#/components/responses/MobilePickingShortageRepeatReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/picking/{run}:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -5539,6 +5626,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePickingReleaseReceipt' }
+    MobilePickingShortageRepeatReceipt:
+      description: Comprobante de apertura del recuento ciego de sustitución.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobilePickingShortageRepeatReceipt' }
     MobilePickingShortageReconciliationReceipt:
       description: Comprobante del faltante conciliado con un recuento ciego vigente.
       headers:
@@ -6758,6 +6853,26 @@ components:
         state: { type: string, const: reconciled }
         reconciledAt: { $ref: '#/components/schemas/UtcTimestamp' }
         operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
+    MobilePickingShortageRepeatContext:
+      $ref: '#/components/schemas/MobilePickingShortageReconciliationContext'
+    MobilePickingShortageRepeatInput:
+      $ref: '#/components/schemas/MobilePickingShortageReconciliationInput'
+    MobilePickingShortageRepeatReceipt:
+      type: object
+      additionalProperties: false
+      required: [reference, clientId, warehouseId, previousCountId, previousCountClosedAt, countId, countStartedAt, state, operationKey, recordedAt, correlationId]
+      properties:
+        reference: { $ref: '#/components/schemas/MobilePickingShortageReference' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        previousCountId: { $ref: '#/components/schemas/IdempotencyKey' }
+        previousCountClosedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        countId: { $ref: '#/components/schemas/IdempotencyKey' }
+        countStartedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        state: { type: string, const: counting }
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/IdempotencyKey' }
     MobilePickingShortageDetail:
       type: object
