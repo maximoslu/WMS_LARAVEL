@@ -52,11 +52,11 @@ final class MobileSupervisorTaskAssignmentFixture
             $this->audit($baseline, false);
 
             return [
-                'taskId' => (string) $task->id, 'version' => $task->version, 'reference' => $primary['guidedReceiptReference'],
+                'taskId' => (string) $task->id, 'version' => $task->version, 'reference' => 'Tarea #'.$task->id,
                 'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
                 'operatorId' => (string) $selected->id, 'operatorName' => $selected->name,
                 'otherOperatorId' => (string) $other->id, 'otherOperatorName' => $other->name,
-                'otherTaskId' => $outside['guidedReceiptTaskId'], 'otherReference' => $outside['guidedReceiptReference'],
+                'otherTaskId' => $outside['guidedReceiptTaskId'], 'otherReference' => 'Tarea #'.$outside['guidedReceiptTaskId'],
                 'baseline' => $baseline,
             ];
         }, 3);
@@ -126,6 +126,7 @@ final class MobileSupervisorTaskAssignmentFixture
                     && $record->auditable_type === $primary->getMorphClass() && (int) $record->auditable_id === $primary->id
                     && (int) $record->user_id === $admin->id && (int) $record->client_id === (int) $primary->client_id
                     && (int) ($record->metadata['task_event_id'] ?? 0) === $event->id
+                    && (int) ($record->metadata['warehouse_id'] ?? 0) === (int) $primary->warehouse_id
                     && (int) ($record->new_values['assignee_id'] ?? 0) === $operator->id
                     && ($record->new_values['version'] ?? null) === $primary->version,
                 'asignacion.correlacion' => $event !== null && $record !== null && Str::isUuid($event->operation_key)

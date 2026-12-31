@@ -76,7 +76,8 @@ final class MobileSupervisorTaskAssignmentFixtureTest extends TestCase
         $this->getJson($root, $otherHeaders)->assertOk()->assertJsonMissing(['id' => $manifest['taskId']]);
         $this->getJson($root.'?available=1', $otherHeaders)->assertOk()->assertJsonMissing(['id' => $manifest['taskId']]);
         $this->getJson($taskPath, $selectedHeaders)->assertOk()
-            ->assertJsonPath('status', 'pending')->assertJsonPath('assignment.status', 'unclaimed')->assertJsonPath('assignment.id', null);
+            ->assertJsonPath('reference', $manifest['reference'])->assertJsonPath('status', 'pending')
+            ->assertJsonPath('assignment.status', 'unclaimed')->assertJsonPath('assignment.id', null);
         $this->getJson($taskPath, $otherHeaders)->assertNotFound();
 
         $this->assertSame([
