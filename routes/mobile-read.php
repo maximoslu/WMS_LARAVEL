@@ -8,6 +8,7 @@ use App\Http\Controllers\Mobile\CountDiscrepanciesController;
 use App\Http\Controllers\Mobile\CountDiscrepancyApprovalController;
 use App\Http\Controllers\Mobile\DispatchLoadingController;
 use App\Http\Controllers\Mobile\ExecutiveClientDirectoryController;
+use App\Http\Controllers\Mobile\ExecutiveShiftBoardController;
 use App\Http\Controllers\Mobile\ExecutiveShiftBoardProposalsController;
 use App\Http\Controllers\Mobile\InboundAlertInboxController;
 use App\Http\Controllers\Mobile\InboundAlertPreferenceController;
@@ -70,6 +71,7 @@ Route::get('/executive', [OperationsReadController::class, 'executive'])->name('
 Route::get('/executive/clients', ExecutiveClientDirectoryController::class)->name('executive.clients.index');
 Route::get('/executive/shift-board/proposals', ExecutiveShiftBoardProposalsController::class)->name('executive.shift-board.proposals');
 Route::get('/executive/location-capacity', LocationCapacityController::class)->name('executive.location-capacity');
+Route::get('/executive/shift-board', ExecutiveShiftBoardController::class)->name('executive.shift-board');
 Route::get('/inventory/movements', InventoryMovementHistoryController::class)->name('inventory.movements.index');
 Route::get('/inventory/count-discrepancies', [CountDiscrepanciesController::class, 'index'])->name('inventory.count-discrepancies.index');
 Route::get('/inventory/count-discrepancies/pending', [CountDiscrepancyApprovalController::class, 'pending'])

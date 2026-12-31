@@ -142,6 +142,7 @@ param(
     [switch]$ExecutiveClientCapacity,
     [switch]$ExecutiveShiftBoardProposals,
     [switch]$BookingOperation,
+    [switch]$ExecutiveShiftBoard,
     [switch]$LocationCapacity
 )
 
@@ -193,7 +194,7 @@ if ($BlindCountStart -and (!$GroupCohort -or !$ConsumerScript)) {
     throw 'El alta de recuento requiere una cohorte sintética nueva y su guion de consumidor.'
 }
 $runExecutiveDirectory = $ExecutiveClientDirectory -or $ExecutiveClientCapacity
-$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals
+$runGenericScenario = !$runPortalCaseWindow -and !$PortalOrderCancellation -and !$standaloneConsumer -and !$runPortalReturns -and !$LocationCapacity -and !$CountDiscrepancyApproval -and !$BlindCountStart -and !$runExecutiveDirectory -and !$ReceiptCheckHistory -and !$PortalBookingNotices -and !$BookingOperation -and !$ExecutiveShiftBoardProposals -and !$ExecutiveShiftBoard
 $groupMigrations = @(
     'database/migrations/2026_12_30_120000_add_location_prefix_to_warehouses.php'
     'database/migrations/2026_12_30_120000_attach_mobile_relocation_movement.php'
@@ -254,8 +255,9 @@ if ($PortalIncidentCasesConsumer -and (!$PortalIncidentCases -or !$ConsumerScrip
 if ($PortalIncidentCaseRead -and (!$GroupCohort -or !$ConsumerScript -or $AgendaBlind -or $PortalIncidentCases -or $ExperienceRecognition -or $InboundAlertPreferences -or $DraftEdit -or $DraftSubmit -or $ShipmentDetail)) {
     throw 'PortalIncidentCaseRead requiere una cohorte sintética nueva, autónoma y su guion de consumidor.'
 }
-if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoardProposals) {
-    $standaloneSwitch = if ($PortalBookingNotices) { 'PortalBookingNotices' }
+if ($PortalIncidentCaseAttachmentRead -or $AdminCaseRead -or $AdminCaseReply -or $PortalCaseNoticeRead -or $PortalCaseOpening -or $PortalOrderCancellation -or $runExecutiveDirectory -or $ReceiptCheckHistory -or $PortalBookingNotices -or $BookingOperation -or $ExecutiveShiftBoard -or $ExecutiveShiftBoardProposals) {
+    $standaloneSwitch = if ($ExecutiveShiftBoard) { 'ExecutiveShiftBoard' }
+        elseif ($PortalBookingNotices) { 'PortalBookingNotices' }
         elseif ($BookingOperation) { 'BookingOperation' }
         elseif ($ExecutiveShiftBoardProposals) { 'ExecutiveShiftBoardProposals' }
         elseif ($ReceiptCheckHistory) { 'ReceiptCheckHistory' }
@@ -487,6 +489,7 @@ if ($ExecutiveShiftBoardProposals) { Write-Output 'Propuestas de turno: Direcci�
 if ($ExecutiveClientDirectory) { Write-Output 'Directorio ejecutivo: dos clientes activos de Administración, tres activos de Dirección, paginación y preservación de contactos y datos.' }
 if ($ExecutiveClientCapacity) { Write-Output 'Clientes a capacidad: dos parejas vigentes con ubicaciones acreditadas y una pareja activa fuera de ámbito.' }
 if ($BookingOperation) { Write-Output 'Citas de Almacén: inicio y cierre de una cita interna, dos acuses y aviso final solo en base de datos en cola privada.' }
+if ($ExecutiveShiftBoard) { Write-Output 'Panel de turno: tres tareas de una pareja expresa, incidencia y toma vencida, filtros y conservación de datos.' }
 if ($AdminCaseReply) { Write-Output 'Atención Administración: una respuesta, cambio a En atención, asignación, acuse y aviso interno a la titular.' }
 if ($PortalCaseNoticeRead) { Write-Output 'Atención: listado de avisos personales, un marcado y repetición con la misma fecha.' }
 if ($PortalCaseOpening) { Write-Output 'Atención: una delegada abre un caso general de servicio, recupera su acuse y su titular relee el caso.' }
@@ -626,6 +629,7 @@ try {
     $script:mobileGroupedExecutiveShiftBoardProposals = $ExecutiveShiftBoardProposals.IsPresent
     $script:mobileGroupedExecutiveClientCapacity = $ExecutiveClientCapacity.IsPresent
     $script:mobileGroupedBookingOperation = $BookingOperation.IsPresent
+    $script:mobileGroupedExecutiveShiftBoard = $ExecutiveShiftBoard.IsPresent
     function Get-WmsEnvironment {
         $environment = & $script:mobileGroupedExistingEnvironment
         if ($script:mobileGroupedEnabled) {
@@ -692,6 +696,14 @@ try {
             }
             $environment.WMS_MOBILE_LAB_EXECUTIVE_CLIENT_DIRECTORY = if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_EXECUTIVE_CLIENT_CAPACITY = if ($script:mobileGroupedExecutiveClientCapacity) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_EXECUTIVE_SHIFT_BOARD = if ($script:mobileGroupedExecutiveShiftBoard) { 'true' } else { 'false' }
+            if ($script:mobileGroupedExecutiveShiftBoard) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-executive-shift-' + $GroupCohort.ToLowerInvariant()
+                $environment.WMS_TASK_ASSIGNMENT_TTL_SECONDS = '300'
+            }
             if ($script:mobileGroupedExecutiveClientDirectory -or $script:mobileGroupedExecutiveClientCapacity) {
                 $environment.QUEUE_CONNECTION = 'database'
                 $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
@@ -869,6 +881,7 @@ try {
     $shiftBoardProposalsSeeded = $false
     $portalBookingNoticesSeeded = $false
     $bookingOperationSeeded = $false
+    $executiveShiftBoardSeeded = $false
     $groupExperienceSeeded = $false
     $portalReturnsSeeded = $false
     $portalReturnRaceStarted = $false
@@ -1183,6 +1196,20 @@ try {
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             $orderCancellationEnvironment.WMS_MOBILE_GROUP_ORDER_CANCELLATION_UPDATED_AT = $orderCancellation.updatedAt
         }
+        if ($ExecutiveShiftBoard) {
+            $shiftBoardScript = Join-Path $repo 'tests/Support/mobile-executive-shift-board-fixture.php'
+            $shiftBoardEnvironment = $groupFixtureEnvironment.Clone()
+            $shiftBoardSeed = Invoke-CapturedLabProcess $php @($shiftBoardScript, 'seed') $shiftBoardEnvironment
+            Write-LabTestResult $shiftBoardSeed
+            $executiveShiftBoardSeeded = $true
+            $shiftBoardFixture = $shiftBoardSeed.Stdout | ConvertFrom-Json
+            $baseline = $shiftBoardFixture.baseline
+            $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+            if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or $shiftBoardFixture.queue -cne $shiftBoardEnvironment.DB_QUEUE) {
+                throw 'No se acreditaron las huellas o la cola aislada del Panel de turno.'
+            }
+            $shiftBoardEnvironment.WMS_MOBILE_GROUP_EXECUTIVE_SHIFT_BOARD_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+        }
         if ($PortalBookingNotices) {
             $bookingNoticesScript = Join-Path $repo 'tests/Support/mobile-portal-booking-notices-fixture.php'
             $bookingNoticesEnvironment = $groupFixtureEnvironment.Clone()
@@ -1350,6 +1377,27 @@ try {
         Start-LabApplication
         try { Show-LabStatus } catch { Show-LabStatus }
         $scenarioEnvironment = @{}
+        if ($ExecutiveShiftBoard) {
+            $prefix = 'MAXIMO_LAB_SHIFT_BOARD_'
+            $variables = @{
+                E2E = '1'
+                CLIENT_ID = $shiftBoardFixture.clientId
+                CLIENT_NAME = $shiftBoardFixture.clientName
+                WAREHOUSE_ID = $shiftBoardFixture.warehouseId
+                WAREHOUSE_NAME = $shiftBoardFixture.warehouseName
+                OTHER_CLIENT_ID = $shiftBoardFixture.otherClientId
+                OTHER_CLIENT_NAME = $shiftBoardFixture.otherClientName
+                OTHER_WAREHOUSE_ID = $shiftBoardFixture.otherWarehouseId
+                ADMIN_LOGIN = $shiftBoardFixture.adminLogin
+                EXECUTIVE_LOGIN = $shiftBoardFixture.executiveLogin
+                OPERATOR_LOGIN = $shiftBoardFixture.operatorLogin
+                PENDING_ID = $shiftBoardFixture.pendingId
+                BLOCKED_ID = $shiftBoardFixture.blockedId
+                EXPIRED_ID = $shiftBoardFixture.expiredId
+                OTHER_TASK_ID = $shiftBoardFixture.otherTaskId
+            }
+            foreach ($entry in $variables.GetEnumerator()) { $scenarioEnvironment[$prefix + $entry.Key] = $entry.Value }
+        }
         if ($PortalBookingNotices) {
             $prefix = 'MAXIMO_LAB_PORTAL_BOOKING_NOTICES_'
             $variables = @{
@@ -2791,6 +2839,18 @@ try {
                         if ($retirement.receiptTaskCreationScopesRetired -ne 4 -or $retirement.receiptTaskCreationClientsArchived -ne 2 -or
                             $retirement.receiptCheckIncidentResolutionSeedSessionsRevoked -ne 1 -or $retirement.receiptCheckIncidentResolutionPeerAccountsRetired -ne 1) {
                             throw 'No se acreditó la retirada de clientes, ámbitos, sesión y cuenta de control del historial documental.'
+                        }
+                    }
+                }
+                if ($executiveShiftBoardSeeded) {
+                    try {
+                        Write-LabTestResult (Invoke-CapturedLabProcess $php @($shiftBoardScript, 'audit') $shiftBoardEnvironment)
+                    } finally {
+                        $closedShiftBoard = Invoke-CapturedLabProcess $php @($shiftBoardScript, 'close') $shiftBoardEnvironment
+                        Write-LabTestResult $closedShiftBoard
+                        $retirement = $closedShiftBoard.Stdout | ConvertFrom-Json
+                        if ($retirement.receiptTaskCreationScopesRetired -ne 3 -or $retirement.receiptTaskCreationClientsArchived -ne 2) {
+                            throw 'No se acreditó la retirada de clientes y ámbitos sintéticos del Panel de turno.'
                         }
                     }
                 }

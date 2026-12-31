@@ -138,6 +138,9 @@ final class MobileAccess
         if ($this->canOperateBookings($user) && ($operationScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
             $capabilities[] = ['key' => MobileBookingOperations::OPERATION, 'scopes' => $operationScopes] + $scope;
         }
+        if ($this->canReadShiftBoard($user) && ($shiftScopes = $this->exactScopePairs($this->documentScopes($user))) !== []) {
+            $capabilities[] = ['key' => 'executive.shift-board.read', 'scopes' => $shiftScopes] + $scope;
+        }
         if (config('mobile.variant') === 'grouped' && config('mobile.location_capacity') === true && $user->client_id === null
             && $this->canReadExecutive($user) && ($locationScopes = $this->locationCapacity->scopes($user)) !== []) {
             $capabilities[] = ['key' => 'location-capacity.read', 'scopes' => $locationScopes] + $scope;
@@ -420,6 +423,16 @@ final class MobileAccess
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
     }
 
+    public function shiftBoardEnabled(): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.executive_shift_board') === true;
+    }
+
+    public function canReadShiftBoard(User $user): bool
+    {
+        return $this->shiftBoardEnabled() && $this->canAccessShiftBoard($user);
+    }
+
     public function shiftBoardProposalsEnabled(): bool
     {
         return config('mobile.variant') === 'grouped' && config('mobile.executive_shift_board_proposals') === true;
@@ -427,7 +440,12 @@ final class MobileAccess
 
     public function canReadShiftBoardProposals(User $user): bool
     {
-        return $this->shiftBoardProposalsEnabled() && $user->active && $user->portal_permissions === null && $user->canAccessRole(Role::ADMINISTRACION);
+        return $this->shiftBoardProposalsEnabled() && $this->canAccessShiftBoard($user);
+    }
+
+    private function canAccessShiftBoard(User $user): bool
+    {
+        return $user->active && $user->portal_permissions === null && $user->canAccessRole(Role::ADMINISTRACION);
     }
 
     public function allowsShiftBoardPair(User $user, int $clientId, int $warehouseId): bool
