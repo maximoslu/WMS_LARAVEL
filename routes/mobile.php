@@ -56,6 +56,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/returns/receiving-queue', [PortalReturnReceivingController::class, 'index'])->name('returns.receiving.index');
         Route::get('/returns/{case}/lines/{line}/receiving-operations/{key}', [PortalReturnReceivingController::class, 'operation'])
             ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->name('returns.receiving.operation');
+        Route::get('/returns/inspection-queue', [PortalReturnReceivingController::class, 'index'])
+            ->defaults('inspection', true)->name('returns.inspection.index');
+        Route::get('/returns/{case}/lines/{line}/inspection-operations/{key}', [PortalReturnReceivingController::class, 'operation'])
+            ->whereUuid(['case', 'key'])->where('line', '[1-9][0-9]{0,17}')->defaults('inspection', true)->name('returns.inspection.operation');
 
         Route::get('/auth/sessions', [SessionController::class, 'index'])->name('session.index');
         Route::delete('/auth/sessions/{mobileSession}', [SessionController::class, 'destroyOther'])
@@ -93,6 +97,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
     Route::post('/returns/{case}/lines/{line}/receive', [PortalReturnReceivingController::class, 'store'])
         ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
         ->middleware(['throttle:30,1,mobile-return-receiving', MobileBearer::class])->name('returns.receiving.store');
+    Route::post('/returns/{case}/lines/{line}/inspect', [PortalReturnReceivingController::class, 'inspect'])
+        ->whereUuid('case')->where('line', '[1-9][0-9]{0,17}')
+        ->middleware(['throttle:30,1,mobile-return-inspection', MobileBearer::class])->name('returns.inspection.store');
 
     Route::post('/bookings/{bookingId}/approve', [BookingApprovalController::class, 'store'])
         ->where('bookingId', '[1-9][0-9]{0,17}')->middleware(['throttle:30,1,mobile-booking-approval', MobileBearer::class])

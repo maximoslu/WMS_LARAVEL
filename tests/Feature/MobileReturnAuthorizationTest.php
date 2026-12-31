@@ -501,6 +501,69 @@ final class MobileReturnAuthorizationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_warehouse_records_a_conforming_inspection_without_posting_stock(): void
+    {
+        config(['mobile.return_inspection' => true]);
+        $fixture = ReturnFixture::make();
+        $other = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $foreign = $this->requestReturn($other);
+        foreach ([[$fixture, $case], [$other, $foreign]] as [$subject, $record]) {
+            $line = $record->lines()->sole();
+            app(ReturnWorkflow::class)->execute($subject['admin'], $record, 'authorize', ReturnFixture::key() + [
+                'reason' => 'Autorización previa', 'requires_client_decision' => true,
+            ]);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'arrive', ReturnFixture::key() + ['reason' => 'Llegada previa']);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'receive', ReturnFixture::key() + [
+                'reason' => 'Captura previa', 'line_id' => $line->id, 'received' => 2,
+            ]);
+        }
+        Queue::fake();
+        $operator = $fixture['operator'];
+        $session = $this->headers($operator);
+        $queue = self::API.'/returns/inspection-queue?'.http_build_query([
+            'clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id,
+        ]);
+        $ctx = $this->getJson($queue, $session)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.receivedUnits', 2);
+        $this->getJson($queue, $this->headers($fixture['admin']))->assertForbidden();
+        $this->getJson($queue, $this->headers($other['operator']))->assertNotFound();
+        $inventory = DB::table('inventory_movements')->orderBy('id')->get()->all();
+        $stock = DB::table('stock_pallets')->orderBy('id')->get()->all();
+        $line = $case->lines()->sole();
+        $base = self::API.'/returns/'.$case->public_id.'/lines/'.$line->id;
+        $key = (string) Str::uuid();
+        $input = [
+            'precondition' => $ctx->json('items.0.precondition'), 'reason' => 'Inspección conforme tras cotejo',
+            'lot' => 'LOTE-DEV', 'unitsPerPallet' => 10, 'palletCount' => 0, 'peakQuantities' => '2',
+        ];
+        $receiptPath = $base.'/inspection-operations/'.$key;
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $this->postJson($base.'/inspect', array_replace($input, ['peakQuantities' => '3']), $session + ['Idempotency-Key' => $key])
+            ->assertUnprocessable();
+        $proof = $this->postJson($base.'/inspect', $input, $session + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('classification', 'conforming')->assertJsonPath('state', 'inspected')
+            ->assertJsonPath('receivedUnits', 2)->assertJsonPath('expectedUnits', 3)->json();
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
+
+        $resumed = $this->headers($operator);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/inspect', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/inspect', $input, $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame(1, $case->events()->where('action', 'inspect')->where('operation_key', $key)->count());
+        $this->assertSame('conforming', $line->refresh()->classification);
+        $this->assertSame([2], $line->observations['peaks']);
+        $this->assertSame('pending', $foreign->lines()->sole()->state);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('goods_receipts', 0);
+        $this->assertEquals($inventory, DB::table('inventory_movements')->orderBy('id')->get()->all());
+        $this->assertEquals($stock, DB::table('stock_pallets')->orderBy('id')->get()->all());
+        Mail::assertNothingSent();
+        Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
     private function requestReturn(array $fixture): ReturnCase
     {
         $path = self::API.'/shipments/expedicion-'.$fixture['dispatch']->id.'/return-requests';
