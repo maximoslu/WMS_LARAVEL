@@ -28,6 +28,7 @@ param(
     [switch]$PackingAudit,
 
     [switch]$PackingHandoff,
+    [switch]$PackingVoid,
 
     [switch]$BlindCapture,
 
@@ -219,6 +220,9 @@ if ($PackingAudit -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or
     $PackingConfirm -or $PackingMixed -or $PackingLabels -or $PackingHandoff)) {
     throw 'PackingAudit exige AgendaBlind, una cohorte sintética nueva y ConsumerScript. Usa una ventana independiente de Packing.'
 }
+if ($PackingVoid -and (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $PackingRead -or $PackingParcel -or $PackingConfirm -or $PackingMixed -or $PackingLabels -or $PackingHandoff -or $PackingAudit)) {
+    throw 'PackingVoid exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con las demás opciones de Packing desactivadas.'
+}
 if ($PackingParcel -and (!$PackingRead -or !$ConsumerScript)) {
     throw 'El alta de bulto de Packing requiere PackingRead y ConsumerScript.'
 }
@@ -250,6 +254,7 @@ if ($PackingHandoff) {
     Write-Output 'Entrega de Packing: dos bultos ya embalados, 13 unidades, una salida en preparación y comprobante recuperado. Sin manifiesto ni envío.'
 }
 if ($PackingAudit) { Write-Output 'Auditoría de Packing: lectura supervisora de cuatro eventos canónicos, denegación de rol y pareja ajena, huellas intactas y retirada.' }
+if ($PackingVoid) { Write-Output 'Opt-in adicional: anulación de un bulto, acuse en otra sesión, saldo de 7 unidades y preservación del otro bulto.' }
 if ($PutawayConfirm) { Write-Output 'Opt-in adicional: confirmación de ubicación guiada.' }
 if ($ShipmentDetail -and !$AgendaBlind) { throw 'El detalle de expedición requiere la ventana AgendaBlind.' }
 if ($ShipmentDetail) { Write-Output 'Opt-in adicional: detalle de expedición.' }
@@ -337,6 +342,7 @@ try {
     $script:mobileGroupedPackingLabels = $PackingLabels.IsPresent
     $script:mobileGroupedPackingHandoff = $PackingHandoff.IsPresent
     $script:mobileGroupedPackingAudit = $PackingAudit.IsPresent
+    $script:mobileGroupedPackingVoid = $PackingVoid.IsPresent
     $script:mobileGroupedDispatchLoading = $DispatchLoadingRead.IsPresent
     $script:mobileGroupedInventoryHistory = $InventoryMovementHistory.IsPresent
     $script:mobileGroupedCapture = $BlindCapture.IsPresent
@@ -369,7 +375,7 @@ try {
                 $environment.WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY = if ($script:mobileGroupedPortalReturnsMode -eq 'pilot') { 'true' } else { 'false' }
             }
             $environment.WMS_MOBILE_LAB_PACKING_READ = if ($script:mobileGroupedPacking -or $script:mobileGroupedPackingMixed -or
-                $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingHandoff -or $script:mobileGroupedPackingAudit) { 'true' } else { 'false' }
+                $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingHandoff -or $script:mobileGroupedPackingAudit -or $script:mobileGroupedPackingVoid) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_PARCEL = if ($script:mobileGroupedPackingParcel -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_CONFIRM = if ($script:mobileGroupedPackingConfirm -or $script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_GROUP_PACKING_MIXED = if ($script:mobileGroupedPackingMixed) { 'true' } else { 'false' }
@@ -384,9 +390,11 @@ try {
             }
             $environment.WMS_MOBILE_GROUP_PACKING_AUDIT = if ($script:mobileGroupedPackingAudit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PACKING_AUDIT_READ = $environment.WMS_MOBILE_GROUP_PACKING_AUDIT
-            if ($script:mobileGroupedPackingMixed -or $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingAudit) {
+            if ($script:mobileGroupedPackingMixed -or $script:mobileGroupedPackingLabels -or $script:mobileGroupedPackingAudit -or $script:mobileGroupedPackingVoid) {
                 $environment.WMS_PICKING_LABORATORY = 'true'
             }
+            $environment.WMS_MOBILE_GROUP_PACKING_VOID = if ($script:mobileGroupedPackingVoid) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_PACKING_PARCEL_VOID = $environment.WMS_MOBILE_GROUP_PACKING_VOID
             $environment.WMS_MOBILE_LAB_DISPATCH_LOADING_READ = if ($script:mobileGroupedDispatchLoading) { 'true' } else { 'false' }
             if ($script:mobileGroupedDispatchLoading) { $environment.DECA_DISPATCH_ENABLED = 'false' }
             $environment.WMS_MOBILE_LAB_INVENTORY_MOVEMENT_HISTORY = if ($script:mobileGroupedInventoryHistory) { 'true' } else { 'false' }
@@ -541,6 +549,14 @@ try {
                     throw 'Faltan las huellas de partida de la auditoría de Packing.'
                 }
                 $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_AUDIT_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            }
+            if ($PackingVoid) {
+                $baseline = $fixture.packingVoid.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z')) {
+                    throw 'Faltan las huellas de partida de la anulación de bulto.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_VOID_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
             }
             if ($PackingRead) {
                 if ($fixture.packingAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Falta la huella de partida de packing.' }
@@ -732,6 +748,20 @@ try {
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_AUDIT_WAREHOUSE_ID = $audit.warehouseId
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_AUDIT_OTHER_JOB_ID = $audit.otherJobId
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_AUDIT_EVENTS = ConvertTo-Json -InputObject @($audit.events) -Compress
+            }
+            if ($PackingVoid) {
+                $void = $fixture.packingVoid
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_E2E = '1'
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_JOB_ID = $void.jobId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_REFERENCE = $void.reference
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_CLIENT_ID = $void.clientId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_WAREHOUSE_ID = $void.warehouseId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_PARCEL_ID = $void.parcelId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_LABEL_CODE = $void.labelCode
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_UNITS = [string]$void.units
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_OTHER_PARCEL_ID = $void.otherParcelId
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_OTHER_LABEL_CODE = $void.otherLabelCode
+                $scenarioEnvironment.MAXIMO_LAB_PACKING_VOID_OTHER_JOB_ID = $void.otherJobId
             }
             if ($PackingConfirm) {
                 $scenarioEnvironment.MAXIMO_LAB_PACKING_CONFIRM_E2E = '1'
@@ -1101,6 +1131,7 @@ try {
                 if ($PackingConfirm) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER = 'true' }
                 if ($PackingMixed) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_MIXED_BROWSER = 'true' }
                 if ($PackingHandoff) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_HANDOFF_BROWSER = 'true' }
+                if ($PackingVoid) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PACKING_VOID_BROWSER = 'true' }
                 if ($PickingShortage) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER = 'true' }
                 if ($PickingMulti) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PICKING_MULTI_BROWSER = 'true' }
                 if ($GuidedReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_RECEIPT_BROWSER = 'true' }
@@ -1223,7 +1254,7 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
-                        if ($PackingMixed -or $PackingLabels -or $PackingAudit) {
+                        if ($PackingMixed -or $PackingLabels -or $PackingAudit -or $PackingVoid) {
                             $retirement = $closed.Stdout | ConvertFrom-Json
                             if ($PackingMixed -and ($retirement.packingMixedScopesRetired -ne 3 -or $retirement.packingMixedClientArchived -ne $true)) {
                                 throw 'No se acreditó la retirada de los tres ámbitos sintéticos de Packing mixto.'
@@ -1233,6 +1264,9 @@ try {
                             }
                             if ($PackingAudit -and ($retirement.packingAuditScopesRetired -ne 3 -or $retirement.packingAuditClientsArchived -ne 2)) {
                                 throw 'No se acreditó la retirada de los ámbitos sintéticos de auditoría de Packing.'
+                            }
+                            if ($PackingVoid -and ($retirement.packingVoidScopesRetired -ne 4 -or $retirement.packingVoidClientsArchived -ne 2)) {
+                                throw 'No se acreditó la retirada de los ámbitos sintéticos de anulación Packing.'
                             }
                         }
                     } finally {

@@ -21,6 +21,8 @@ use Tests\Support\MobilePackingHandoffAuditException;
 use Tests\Support\MobilePackingHandoffFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePackingMixedAuditException;
+use Tests\Support\MobilePackingVoidAuditException;
+use Tests\Support\MobilePackingVoidFixture;
 use Tests\Support\MobilePickingLabFixture;
 use Tests\Support\MobilePickingShortageReviewFixture;
 use Tests\Support\MobilePutawayWindowFixture;
@@ -99,7 +101,16 @@ try {
         exit(65);
     }
     $auditPackingFixture = $packingAudit ? new MobilePackingAuditFixture($cohort) : null;
-    $packing = ! $packingMixed && ! $packingLabels && ! $packingHandoff && ! $packingAudit && config('mobile.packing_read') === true
+    $packingVoid = getenv('WMS_MOBILE_GROUP_PACKING_VOID') === 'true';
+    if ($packingVoid && ($packingMixed || $packingLabels || $packingConfirm || config('mobile.packing_parcel') === true
+        || config('mobile.packing_parcel_mixed') === true || config('mobile.packing_handoff') === true
+        || config('mobile.packing_read') !== true || config('mobile.packing_parcel_void') !== true
+        || config('wms.picking_laboratory') !== true)) {
+        exit(65);
+    }
+    $voidPacking = $packingVoid ? new MobilePackingVoidFixture($cohort) : null;
+    $browserVoidPacking = $packingVoid && getenv('WMS_MOBILE_GROUP_PACKING_VOID_BROWSER') === 'true';
+    $packing = ! $packingMixed && ! $packingLabels && ! $packingHandoff && ! $packingAudit && ! $packingVoid && config('mobile.packing_read') === true
         ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
@@ -133,6 +144,7 @@ try {
             fn (): array => $labelPacking?->close() ?? [],
             fn (): array => $packingHandoff?->close() ?? [],
             fn (): array => $auditPackingFixture?->close() ?? [],
+            fn (): array => $voidPacking?->close() ?? [],
             fn (): array => $dispatchLoading?->close() ?? [],
             fn (): array => $inventoryHistory?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
@@ -153,6 +165,10 @@ try {
         $auditPacking = fn (): array => match (true) {
             $auditPackingFixture !== null => $auditPackingFixture->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_AUDIT_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+            ),
+            $voidPacking !== null => $voidPacking->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_VOID_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserVoidPacking,
             ),
             $labelPacking !== null => $labelPacking->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_LABELS_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
@@ -189,6 +205,7 @@ try {
             + ($labelPacking === null ? [] : ['packingLabels' => $labelPacking->seed()])
             + ($packingHandoff === null ? [] : ['packingHandoff' => $packingHandoff->seed()])
             + ($auditPackingFixture === null ? [] : ['packingAudit' => $auditPackingFixture->seed()])
+            + ($voidPacking === null ? [] : ['packingVoid' => $voidPacking->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
@@ -197,7 +214,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException | MobilePackingLabelsAuditException | MobileGuidedReceiptAuditException | MobilePackingAuditFixtureException $exception) {
+} catch (MobilePackingMixedAuditException | MobilePackingLabelsAuditException | MobileGuidedReceiptAuditException | MobilePackingAuditFixtureException | MobilePackingVoidAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
