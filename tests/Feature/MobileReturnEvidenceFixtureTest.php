@@ -93,10 +93,14 @@ final class MobileReturnEvidenceFixtureTest extends TestCase
         $this->getJson($path.$operation, $adminHeaders)->assertForbidden();
         $this->getJson($path.$operation, $owner)->assertForbidden();
         $line = ReturnLine::query()->findOrFail($manifest['lineId']);
-        $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'inspection')
+        $detail = $this->getJson($portal.$manifest['returnId'], $owner)->assertOk()->assertJsonPath('summary.state', 'inspection')
             ->assertJsonPath('lines.0.receivedUnits', 2)->assertJsonPath('lines.0.stateLabel', 'Inspeccionada')
             ->assertJsonMissingPath('lines.0.evidencePath')->assertJsonMissingPath('lines.0.evidenceMime')->assertJsonMissingPath('lines.0.evidenceHash')
-            ->assertDontSee($line->evidence_path)->assertDontSee(MobileReturnEvidenceFixture::SHA256)->assertDontSee($manifest['reason']);
+            ->assertDontSee($manifest['reason']);
+        $portalPayload = json_encode($detail->json(), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $this->assertFalse(str_contains($portalPayload, $line->evidence_path), 'El Portal no debe devolver la ruta de evidencia.');
+        $this->assertFalse(str_contains($portalPayload, MobileReturnEvidenceFixture::SHA256), 'El Portal no debe devolver el digest de evidencia.');
+        $this->assertFalse(str_contains($portalPayload, 'application/pdf'), 'El Portal no debe devolver el tipo de la evidencia.');
         $this->getJson($portal.$manifest['otherReturnId'], $otherOwner)->assertOk()->assertJsonPath('lines.0.stateLabel', 'Pendiente de inspección');
         $this->assertSame([
             'returnInspectionEvidenceState' => 'inspection', 'returnInspectionEvidenceUnits' => 3, 'returnInspectionEvidenceEvents' => 1,
