@@ -15,6 +15,7 @@ param(
     [string]$ConsumerScript,
 
     [switch]$AgendaBlind,
+    [switch]$BookingApproval,
 
     [switch]$PickingPlanning,
 
@@ -164,6 +165,13 @@ if ($LASTEXITCODE -ne 0 -or (Compare-Object @($expectedMigrations) @($candidateM
     throw 'El delta de migraciones requiere revisión. Solo se admite la lista aditiva verificada.'
 }
 if ($BlindCapture -and !$AgendaBlind) { throw 'La captura ciega requiere la ventana AgendaBlind.' }
+if ($BookingApproval) {
+    $bookingWindowParameters = @('Mode', 'GroupCommit', 'GroupCohort', 'ConsumerScript', 'AgendaBlind', 'BookingApproval')
+    $otherCircuits = @($PSBoundParameters.Keys | Where-Object { $PSBoundParameters[$_] -is [switch] -and $PSBoundParameters[$_].IsPresent -and $_ -notin $bookingWindowParameters })
+    if (!$AgendaBlind -or !$GroupCohort -or !$ConsumerScript -or $otherCircuits.Count) {
+        throw 'BookingApproval exige AgendaBlind, una cohorte sintética nueva y ConsumerScript, con su cola SQL exclusiva.'
+    }
+}
 if ($BlindCaptureConsumer -and (!$BlindCapture -or !$ConsumerScript)) {
     throw 'La auditoría del consumidor de captura requiere BlindCapture y ConsumerScript.'
 }
@@ -269,6 +277,7 @@ if ($GuidedReceipt) { Write-Output 'Opt-in adicional: admisión parcial guiada. 
 if ($SupervisorTaskAssignment) { Write-Output 'Opt-in adicional: asignación inicial por Administración, dos operarios elegibles y tarea sin lease.' }
 if ($SupervisorTaskReassignment) { Write-Output 'Opt-in adicional: reasignación supervisora de una tarea de recepción pendiente con toma vigente.' }
 if ($SupervisorReturnAuthorization) { Write-Output 'Opt-in adicional: autorización supervisora de devolución de tres unidades, acuse recuperable y lectura por el titular.' }
+if ($BookingApproval) { Write-Output 'Opt-in adicional: aprobación de Agenda, una entrega interna en cola SQL exclusiva y lectura por el titular.' }
 if ($ReturnArrival) { Write-Output 'Opt-in adicional: llegada de devolución autorizada de tres unidades, inspección y acuse recuperable.' }
 if ($GuidedPalletReceipt) { Write-Output 'Opt-in adicional: recepción intacta de palés completos y pico. El consumidor es el único escritor.' }
 if ($BlindCountStart) { Write-Output 'Alta ciega: una zona, dos operarios, recibo recuperado, lectura de las tareas y retirada.' }
@@ -365,6 +374,7 @@ try {
     $script:mobileGroupedSupervisorTaskAssignment = $SupervisorTaskAssignment.IsPresent
     $script:mobileGroupedSupervisorTaskReassignment = $SupervisorTaskReassignment.IsPresent
     $script:mobileGroupedSupervisorReturnAuthorization = $SupervisorReturnAuthorization.IsPresent
+    $script:mobileGroupedBookingApproval = $BookingApproval.IsPresent
     $script:mobileGroupedReturnArrival = $ReturnArrival.IsPresent
     $script:mobileGroupedGuidedPalletReceipt = $GuidedPalletReceipt.IsPresent
     $script:mobileGroupedCountDiscrepancies = $CountDiscrepancies.IsPresent
@@ -396,6 +406,14 @@ try {
             $environment.WMS_PUTAWAY_LABORATORY = 'true'
             $environment.OPENAI_API_KEY = ''
             $environment.GOOGLE_CALENDAR_ENABLED = 'false'
+            $environment.WMS_MOBILE_GROUP_BOOKING_APPROVAL = if ($script:mobileGroupedBookingApproval) { 'true' } else { 'false' }
+            $environment.WMS_MOBILE_LAB_BOOKING_APPROVAL = $environment.WMS_MOBILE_GROUP_BOOKING_APPROVAL
+            if ($script:mobileGroupedBookingApproval) {
+                $environment.QUEUE_CONNECTION = 'database'
+                $environment.DB_QUEUE_CONNECTION = $environment.DB_CONNECTION
+                $environment.DB_QUEUE_TABLE = 'jobs'
+                $environment.DB_QUEUE = 'mobile-booking-approval-' + $GroupCohort.ToLowerInvariant()
+            }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_EDIT = if ($script:mobileGroupedDraftEdit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_DRAFT_SUBMIT = if ($script:mobileGroupedDraftSubmit) { 'true' } else { 'false' }
             $environment.WMS_MOBILE_LAB_PORTAL_INCIDENT_CASES = if ($script:mobileGroupedPortalIncidentCases) { 'true' } else { 'false' }
@@ -543,6 +561,15 @@ try {
             Write-LabTestResult $fixtureResult
             $groupFixtureSeeded = $true
             $fixture = $fixtureResult.Stdout | ConvertFrom-Json
+            if ($BookingApproval) {
+                $baseline = $fixture.bookingApproval.baseline
+                $hashes = @($baseline.PSObject.Properties | ForEach-Object Value)
+                if (!$baseline -or !$hashes.Count -or ($hashes -cnotmatch '\A[0-9a-f]{64}\z') -or
+                    $fixture.bookingApproval.queue -cne $groupFixtureEnvironment.DB_QUEUE) {
+                    throw 'Faltan las huellas o la cola aislada de la aprobación de Agenda.'
+                }
+                $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BASELINE = ConvertTo-Json -InputObject $baseline -Compress
+            }
             if ($PickingMulti) {
                 if ($fixture.pickingMulti.pickingMultiAuditSha256 -cnotmatch '\A[0-9a-f]{64}\z') {
                     throw 'Falta la huella de partida del picking sucesivo.'
@@ -912,6 +939,23 @@ try {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
                 (Join-Path $repo 'tests/Support/mobile-grouped-smoke.mjs'), 'grouped'
             ) @{})
+        }
+        if ($BookingApproval) {
+            $approval = $fixture.bookingApproval
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_E2E = '1'
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_BOOKING_ID = $approval.bookingId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_REFERENCE = $approval.reference
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_CLIENT_ID = $approval.clientId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_WAREHOUSE_ID = $approval.warehouseId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OTHER_BOOKING_ID = $approval.otherBookingId
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OTHER_REFERENCE = $approval.otherReference
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OWNER_LOGIN = $approval.ownerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_OTHER_OWNER_LOGIN = $approval.otherOwnerLogin
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_SCHEDULED_DATE = $approval.scheduledDate
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_TIME_FROM = $approval.timeFrom
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_TIME_TO = $approval.timeTo
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_LOADING_DOCK = $approval.loadingDock
+            $scenarioEnvironment.MAXIMO_LAB_BOOKING_APPROVAL_PALLETS = [string]$approval.pallets
         }
         if ($BlindCapture) {
             Write-LabTestResult (Invoke-CapturedLabProcess $node @(
@@ -1309,6 +1353,7 @@ try {
             }
             try {
                 $groupConsumerStarted = $true
+                if ($BookingApproval) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER = 'true' }
                 if ($BlindCaptureConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_CAPTURE_BROWSER = 'true' }
                 if ($PutawayConfirmConsumer) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_PUTAWAY_BROWSER = 'true' }
                 if ($ReceiptQuarantineRelease) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_RECEIPT_QUARANTINE_RELEASE_BROWSER = 'true' }
@@ -1326,6 +1371,9 @@ try {
                 if ($GuidedPalletReceipt) { $groupFixtureEnvironment.WMS_MOBILE_GROUP_GUIDED_PALLET_RECEIPT_BROWSER = 'true' }
                 & $consumer
                 if (!$? -or $LASTEXITCODE -ne 0) { throw 'Falló el recorrido del consumidor.' }
+                if ($BookingApproval) {
+                    Write-LabTestResult (Invoke-CapturedLabProcess $php @($groupFixtureScript,'deliver-booking-approval') $groupFixtureEnvironment)
+                }
             } finally {
                 foreach ($entry in $previous.GetEnumerator()) {
                     [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'Process')
@@ -1442,6 +1490,13 @@ try {
                     try {
                         $closed = Invoke-CapturedLabProcess $php @($groupFixtureScript,'close') $groupFixtureEnvironment
                         Write-LabTestResult $closed
+                        if ($BookingApproval) {
+                            $bookingRetirement = $closed.Stdout | ConvertFrom-Json
+                            if ($bookingRetirement.bookingApprovalBookingsCancelled -ne 2 -or $bookingRetirement.bookingApprovalScopesRetired -ne 1 -or
+                                $bookingRetirement.bookingApprovalAccountsRetired -ne 2 -or $bookingRetirement.bookingApprovalClientsArchived -ne 2) {
+                                throw 'No se acreditó la retirada de las citas, el ámbito y las cuentas sintéticas de aprobación de Agenda.'
+                            }
+                        }
                         if ($SupervisorReturnAuthorization -or $ReturnArrival) {
                             $returnRetirement = $closed.Stdout | ConvertFrom-Json
                             $metricPrefix = if ($ReturnArrival) { 'returnArrival' } else { 'supervisorReturnAuthorization' }

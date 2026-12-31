@@ -1,5 +1,31 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Registro de unidades de una devolución en inspección
+
+31/12/2026, 03:56 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-receiving`. Base .33 exacta `27ab1c8c`. Producto `c566d668`.
+
+DEC-001. Mantener el trabajo en la rama cedida y conservar la base compartida. La ventana queda coordinada con la cohorte sintética de devoluciones.
+
+DEC-002. Fijar primero el contrato y repetir la regresión combinada cuando entre el resultado final del fixture de Agenda. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.46, 149 operaciones, `92fc99db`, SHA-256 `253eba652ebbadc1c4adf4d2b19395641df115cda44a9bb9cf124e8703a6c93a`. El opt-in `WMS_MOBILE_LAB_RETURN_RECEIVING` habilita a Almacén en sus parejas vigentes. La cola muestra líneas de solicitudes del portal ya llegadas a inspección. Una captura positiva deja la línea pendiente de inspección y cero unidades registra un faltante. El mismo comando WMS conserva las existencias, el histórico de inventario y los avisos.
+
+La precondición liga la línea, el despacho y la referencia de la devolución a la captura. El acuse conserva la cantidad y el estado del evento original para el operador que lo registró. SQLite aditiva en memoria acreditó un acuse por línea, rechazo de otra identidad incluso con la misma pareja, retirada de ámbito, decisión Web previa y reversión del registro al fallar el evento. Regresión combinada Agenda, Calendar, autorización, llegada y recepción de devolución con 78 pruebas y 898 aserciones. Pint y revisión YAML conformes. Pendiente el ensayo MySQL/Firefox de la cohorte y la integración del ajuste de la cola sintética de Agenda.
+
+## Aprobación de una solicitud de Agenda
+
+31/12/2026, 03:50 Madrid · MOB-05 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/booking-approval`. Base .32 exacta `2c91dd6c`, merge `147ec9f9`, producto `1e44bd30`.
+
+DEC-001. Mantener el trabajo en el árbol de la rama y conservar la base compartida. La ventana queda coordinada con la cohorte sintética de Agenda.
+
+DEC-002. Fijar primero el contrato y registrar la última comprobación antes de integrar la cohorte y el consumidor. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.45, 146 operaciones, `371c8ded`, SHA-256 `6301ff85f6042b5660bbdeec7455febd5365b81c41ea47334f54bc0e201585a3`. La capacidad `bookings.approve` requiere el opt-in `WMS_MOBILE_LAB_BOOKING_APPROVAL` del recinto agrupado y una pareja activa. Una aprobación exige que la solicitud corresponda a un usuario Cliente de la pareja. El comprobante histórico conserva el hecho aprobado por la misma identidad mientras mantiene su ámbito, incluso después de una cancelación canónica o de que cambie el titular solicitante.
+
+Web y Mobile comprueban la transición bajo el mismo bloqueo de fila de la reserva. Mobile coteja también la precondición de horario, muelle y palés, y registra el UUID, un evento `booking_approved` y un acuse en la misma transacción. El servicio canónico programa tras commit la notificación de base de datos al solicitante. El foco comprueba ambas secuencias Web y Mobile, el estado original del comprobante, el ámbito ajeno, la desactivación del aprobador y la recuperación por el mismo autor.
+
+Regresión aditiva SQLite en memoria con 67 pruebas y 488 aserciones. Incluye Agenda Mobile, gestión Web de reservas, Calendar y autorización/llegada de devoluciones del portal. Pint y revisión YAML conformes. Pendiente el ensayo de la cohorte en MySQL y Firefox dentro de la ventana coordinada. La primera acción es combinar el fixture de aprobación sobre `1e44bd30` y comprobar el alcance de la Administración, un único recibo y la notificación de base de datos al solicitante en la cohorte.
+
 ## Registro de llegada de una devolución autorizada
 
 31/12/2026, 03:17 Madrid · MOB-07 · Rama `codex/mobile-fase3/return-arrival` en Servidor_MONGE. Se conservó `e145e14a` y se incorporó el Backend .31 `248d6a83`. Alcance en el contrato .44, cola de solicitudes autorizadas, registro canónico de llegada por Almacén y comprobante recuperable.
@@ -420,3 +446,7 @@ Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un ev
 ### Cohorte de llegada de una devolución autorizada
 
 31/12/2026, 03:30 Madrid · MOB-07 · Rama codex/mobile-fase3/return-arrival-fixture desde a87349f0. DEC-001. Reutiliza dos solicitudes de tres unidades del Portal y las autoriza con ReturnWorkflow. DEC-002. Registrar solo la llegada de la pareja del operario, cotejar el acuse con el evento, conservar el otro expediente autorizado y verificar que no hay recepción ni inventario adicional. Validar SQLite y Plan antes del recorrido coordinado.
+
+### Cohorte de aprobación de cita de Agenda
+
+31/12/2026, 03:40 Madrid · MOB-07 · Rama codex/mobile-fase3/booking-approval-fixture desde 2c91dd6c. DEC-001. Reutiliza el caso sintético de Agenda con dos parejas independientes y clientes solicitantes. DEC-002. Verificar una aprobación, acuse, lectura del titular y trabajo en cola SQL exclusiva de la cohorte, con una única entrega interna e inventario y calendario intactos.

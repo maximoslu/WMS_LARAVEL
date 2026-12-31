@@ -332,9 +332,16 @@ final class MobileReturnAuthorizationTest extends TestCase
         $admin = $this->headers($fixture['admin']);
         $customer = $this->headers($fixture['customer']);
         $foreignWarehouse = $this->headers($other['operator']);
+        $peer = User::factory()->withRole($fixture['operator']->role)->create(['active' => true]);
+        OperationalTaskScope::query()->create([
+            'user_id' => $peer->id, 'client_id' => $fixture['client']->id, 'warehouse_id' => $fixture['warehouse']->id, 'enabled' => true,
+        ]);
+        $peerSession = $this->headers($peer);
         $queue = self::API.'/returns/receiving-queue?'.http_build_query([
             'clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id,
         ]);
+        $this->getJson($queue.'&limit=1', $warehouse)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('nextPage', 2);
+        $this->getJson($queue.'&limit=1&page=2', $warehouse)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('nextPage', null);
         $items = $this->getJson($queue, $warehouse)->assertOk()->assertJsonCount(2, 'items')->json('items');
         $this->getJson($queue, $admin)->assertForbidden();
         $this->getJson($queue, $customer)->assertForbidden();
@@ -362,11 +369,16 @@ final class MobileReturnAuthorizationTest extends TestCase
             $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($response);
             $this->postJson($base.'/receive', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($response);
             $this->postJson($base.'/receive', array_replace($input, ['receivedUnits' => 3]), $resumed + ['Idempotency-Key' => $key])
-                ->assertConflict();
+                ->assertConflict()->assertJsonPath('code', 'idempotency_conflict');
+            $this->getJson($receiptPath, $peerSession)->assertNotFound();
+            $this->postJson($base.'/receive', $input, $peerSession + ['Idempotency-Key' => $key])->assertNotFound();
+            $this->postJson($base.'/receive', $input, $resumed + ['Idempotency-Key' => (string) Str::uuid()])->assertConflict();
             $this->assertSame(1, $record->events()->where('action', 'receive')->where('operation_key', $key)->count());
             $this->assertSame($state, $line->refresh()->state);
         }
         $this->getJson($queue, $warehouse)->assertOk()->assertJsonCount(0, 'items');
+        OperationalTaskScope::query()->where('user_id', $fixture['operator']->id)->update(['enabled' => false]);
+        $this->getJson($receiptPath, $resumed)->assertForbidden();
         $this->assertSame('expected', $foreign->lines()->sole()->state);
         $this->assertDatabaseCount('mobile_operation_receipts', 2);
         $this->assertDatabaseCount('goods_receipts', 0);
@@ -432,6 +444,60 @@ final class MobileReturnAuthorizationTest extends TestCase
         $this->assertEquals($stock, DB::table('stock_pallets')->orderBy('id')->get()->all());
         Mail::assertNothingSent();
         Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
+    public function test_receiving_rolls_back_without_evidence_and_respects_the_web_commit(): void
+    {
+        $fixture = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $workflow = app(ReturnWorkflow::class);
+        $workflow->execute($fixture['admin'], $case, 'authorize', ReturnFixture::key() + ['reason' => 'Autorización previa']);
+        $workflow->execute($fixture['operator'], $case, 'arrive', ReturnFixture::key() + ['reason' => 'Llegada previa']);
+        Queue::fake();
+        $line = $case->lines()->sole();
+        $session = $this->headers($fixture['operator']);
+        $queue = self::API.'/returns/receiving-queue?'.http_build_query([
+            'clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id,
+        ]);
+        $base = self::API.'/returns/'.$case->public_id.'/lines/'.$line->id;
+        $key = (string) Str::uuid();
+        $headers = $session + ['Idempotency-Key' => $key];
+        $this->getJson($queue, $session)->assertNotFound();
+        config(['mobile.return_receiving' => true]);
+        $input = ['reason' => 'Comprobación de bultos', 'receivedUnits' => 2,
+            'precondition' => $this->getJson($queue, $session)->assertOk()->json('items.0.precondition')];
+
+        $case->update(['external_reference' => 'DEV-REFERENCIA-ACTUALIZADA']);
+        $this->postJson($base.'/receive', $input, $headers)->assertConflict();
+        $input['precondition'] = $this->getJson($queue, $session)->assertOk()->json('items.0.precondition');
+        $this->postJson($base.'/receive', array_replace($input, ['receivedUnits' => '2']), $headers)->assertUnprocessable();
+        $this->postJson($base.'/receive', array_replace($input, ['reason' => '   ']), $headers)->assertUnprocessable();
+
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "return_events"')) {
+                throw new RuntimeException('fixture: return receiving event failed');
+            }
+        });
+        $this->postJson($base.'/receive', $input, $headers)->assertInternalServerError();
+        $this->assertSame('expected', $line->refresh()->state);
+        $this->assertNull($line->received_units);
+        $this->assertDatabaseMissing('return_events', ['operation_key' => $key]);
+        $this->assertDatabaseMissing('mobile_operation_receipts', ['operation_key' => $key]);
+        $this->getJson($base.'/receiving-operations/'.$key, $session)->assertNotFound();
+        $fail = false;
+
+        $this->actingAs($fixture['operator'])->post(route('returns.act', [$case, 'receive']), ReturnFixture::key() + [
+            'reason' => 'Conteo por Web', 'line_id' => $line->id, 'received' => 1,
+        ])->assertRedirect(route('returns.show', $case));
+        $this->postJson($base.'/receive', $input, $headers)->assertConflict();
+        $this->getJson($base.'/receiving-operations/'.$key, $session)->assertNotFound();
+        $this->getJson($queue, $session)->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame(1, $line->refresh()->received_units);
+        $this->assertSame('inspection', $case->refresh()->state);
+        $this->assertSame(1, $case->events()->where('action', 'receive')->count());
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
         Queue::assertNothingPushed();
     }
 
