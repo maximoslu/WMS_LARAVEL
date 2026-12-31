@@ -14,6 +14,8 @@ use Tests\Support\MobileInventoryMovementHistoryLabFixture;
 use Tests\Support\MobilePackingFromPickingFixture;
 use Tests\Support\MobilePackingLabelsAuditException;
 use Tests\Support\MobilePackingLabelsFixture;
+use Tests\Support\MobilePackingHandoffAuditException;
+use Tests\Support\MobilePackingHandoffFixture;
 use Tests\Support\MobilePackingLabFixture;
 use Tests\Support\MobilePackingMixedAuditException;
 use Tests\Support\MobilePickingLabFixture;
@@ -68,6 +70,9 @@ try {
     $shortageSnapshot = (string) getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_SNAPSHOT');
     $browserShortage = $shortage !== null && getenv('WMS_MOBILE_GROUP_PICKING_SHORTAGE_BROWSER') === 'true';
     $packingConfirm = config('mobile.packing_confirm') === true;
+    $packingHandoff = config('mobile.packing_handoff') === true ? new MobilePackingHandoffFixture($cohort) : null;
+    $packingHandoffBaseline = json_decode((string) getenv('WMS_MOBILE_GROUP_PACKING_HANDOFF_BASELINE'), true);
+    $browserPackingHandoff = $packingHandoff !== null && getenv('WMS_MOBILE_GROUP_PACKING_HANDOFF_BROWSER') === 'true';
     $packingMixed = getenv('WMS_MOBILE_GROUP_PACKING_MIXED') === 'true';
     if ($packingMixed && (! $packingConfirm || config('mobile.packing_read') !== true
         || config('mobile.packing_parcel') !== true || config('mobile.packing_parcel_mixed') !== true
@@ -83,12 +88,13 @@ try {
         exit(65);
     }
     $labelPacking = $packingLabels ? new MobilePackingLabelsFixture($cohort) : null;
-    $packing = ! $packingMixed && ! $packingLabels && config('mobile.packing_read') === true
+    $packing = ! $packingMixed && ! $packingLabels && ! $packingHandoff && config('mobile.packing_read') === true
         ? new MobilePackingLabFixture($cohort, confirmation: $packingConfirm) : null;
     $packingSnapshot = (string) getenv('WMS_MOBILE_GROUP_PACKING_SNAPSHOT');
     $browserPackingParcel = config('mobile.packing_parcel') === true && getenv('WMS_MOBILE_GROUP_PACKING_PARCEL_BROWSER') === 'true';
     $browserPackingConfirm = $packingConfirm && getenv('WMS_MOBILE_GROUP_PACKING_CONFIRM_BROWSER') === 'true';
-    if (($picking !== null || $execution !== null || $multi !== null || $shortage !== null || $shortageReview !== null) && config('wms.picking_laboratory') !== true) {
+    if (($picking !== null || $execution !== null || $multi !== null || $shortage !== null || $shortageReview !== null
+        || $packingHandoff !== null) && config('wms.picking_laboratory') !== true) {
         exit(65);
     }
     if ($action === 'audit') {
@@ -114,6 +120,7 @@ try {
             fn (): array => $packing?->close($packingSnapshot) ?? [],
             fn (): array => $mixedPacking?->close() ?? [],
             fn (): array => $labelPacking?->close() ?? [],
+            fn (): array => $packingHandoff?->close() ?? [],
             fn (): array => $dispatchLoading?->close() ?? [],
             fn (): array => $inventoryHistory?->close() ?? [],
             fn (): array => $putaway?->close() ?? [],
@@ -150,6 +157,7 @@ try {
             + ($guidedPalletReceipt?->audit($browserGuidedPalletReceipt) ?? [])
             + ($receiptQuarantine?->audit($receiptQuarantineSnapshot) ?? [])
             + ($picking?->audit() ?? []) + $auditPacking()
+            + ($packingHandoff?->audit(is_array($packingHandoffBaseline) ? $packingHandoffBaseline : [], $browserPackingHandoff) ?? [])
             + ($dispatchLoading?->audit((string) getenv('WMS_MOBILE_GROUP_DISPATCH_LOADING_SNAPSHOT')) ?? [])
             + ($inventoryHistory?->audit((string) getenv('WMS_MOBILE_GROUP_INVENTORY_HISTORY_SNAPSHOT')) ?? [])
             + ($putaway?->audit($browserPutaway) ?? []) + ($execution?->auditExecution() ?? [])
@@ -164,6 +172,7 @@ try {
             + ($receiptQuarantine === null ? [] : ['receiptQuarantine' => $receiptQuarantine->seed()])
             + ($mixedPacking === null ? [] : ['packingMixed' => $mixedPacking->seed()])
             + ($labelPacking === null ? [] : ['packingLabels' => $labelPacking->seed()])
+            + ($packingHandoff === null ? [] : ['packingHandoff' => $packingHandoff->seed()])
             + ($packing?->seed() ?? []) + ($putaway?->seed() ?? []) + ($dispatchLoading?->seed() ?? [])
             + ($inventoryHistory?->seed() ?? [])
             + ($execution === null ? [] : ['pickingExecution' => $execution->seed()])
@@ -187,6 +196,9 @@ try {
     ));
     exit(1);
 } catch (Throwable $exception) {
+    if ($exception instanceof MobilePackingHandoffAuditException) {
+        fwrite(STDERR, $exception->getMessage().PHP_EOL);
+    }
     fwrite(STDERR, 'Falló la cohorte Agenda e inventario ['.get_class($exception).'] en fase '.$action.PHP_EOL);
     exit(1);
 }
