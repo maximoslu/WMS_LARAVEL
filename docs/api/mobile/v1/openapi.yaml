@@ -3767,6 +3767,37 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/{task}/receipt-check-document:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileReceiptTaskPath' }
+    get:
+      operationId: readMobileReceiptCheckDocument
+      x-mobile-capability: tasks.receipt-check.document.read
+      description: Descarga el PDF privado ya registrado del albarán de la comprobación documental .51. Exige la pareja vigente y una toma Mobile activa del operario en su misma familia de sesión. El máximo es 5 MiB.
+      responses:
+        '200':
+          description: PDF verificado. El adjunto usa el nombre genérico albaran.pdf.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control:
+              description: Impide guardar el albarán en caché privada o compartida.
+              schema: { type: string }
+            X-Content-Type-Options:
+              schema: { type: string, const: nosniff }
+            Content-Disposition:
+              schema: { type: string, const: 'attachment; filename="albaran.pdf"' }
+            Content-Length:
+              schema: { type: integer, minimum: 1, maximum: 5242880 }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks/{task}/complete-receipt-check:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
