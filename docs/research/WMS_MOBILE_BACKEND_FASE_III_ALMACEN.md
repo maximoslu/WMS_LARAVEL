@@ -372,3 +372,7 @@ La regresión de Packing en SQLite en memoria pasó 17 pruebas y 452 aserciones.
 31/12/2026, 02:24 Madrid · MOB-05 · Rama `codex/mobile-fase3/packing-reopen` sobre `dffec3b4`. La variante LAB habilita `packing.reopen` para supervisión de Administración o Dirección con pareja vigente. Presenta la precondición del trabajo embalado sin salida; el motivo es obligatorio. Hace la misma reapertura que WMS, conserva los bultos y liga el registro canónico y el comprobante al actor y a la operación. Una confirmación posterior invalida la precondición anterior.
 
 Foco SQLite 6/176, con control de rol y ámbito, rechazo de motivo vacío, un evento único, recuperación tras iniciar otra sesión, precondición anterior rechazada y bultos, inventario, reservas y expediciones conservados. La ventana HTTPS queda para la cohorte coordinada.
+
+### Cohorte de autorización supervisora de devolución solicitada
+
+31/12/2026, 03:00 Madrid · MOB-07 · Rama codex/mobile-fase3/return-authorization-fixture desde 65adb63f. DEC-001. Reutiliza expediciones trazadas y peticiones reales del fixture del Portal, con titulares aislados por cohorte. DEC-002. Acreditar dos solicitudes de tres unidades, una pareja supervisada y otra fuera de ámbito. Primera acción exacta. Pasar una autorización y recuperación del acuse dejando llegada, recepción e inventario intactos. Preparar modo Plan para la ventana coordinada.
