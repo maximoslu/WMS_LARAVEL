@@ -178,6 +178,9 @@ final class MobileAccess
         if ($this->canRecordPortalReturnInspection($user) && ($inspectionScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
             $capabilities[] = ['key' => MobilePortalReturnReceiving::INSPECT, 'scopes' => $inspectionScopes] + $scope;
         }
+        if ($this->canReintegratePortalReturns($user) && ($reintegrateScopes = $this->exactScopePairs($this->portalReturnIntakeScopes($user))) !== []) {
+            $capabilities[] = ['key' => MobilePortalReturnReintegration::OPERATION, 'scopes' => $reintegrateScopes] + $scope;
+        }
         if (in_array('tasks.read', $keys, true)) {
             if (config('mobile.inbound_inbox') === true) {
                 $capabilities[] = ['key' => 'notifications.inbound'] + $scope;
@@ -422,6 +425,12 @@ final class MobileAccess
     {
         return config('mobile.variant') === 'grouped' && config('mobile.return_inspection') === true
             && $user->hasRole(Role::ALMACEN) && $this->hasOperationalScope($user);
+    }
+
+    public function canReintegratePortalReturns(User $user): bool
+    {
+        return config('mobile.variant') === 'grouped' && config('mobile.return_reintegration') === true
+            && $user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user);
     }
 
     /** @return Builder<OperationalTaskScope> */

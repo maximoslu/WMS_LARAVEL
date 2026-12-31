@@ -9,6 +9,7 @@ use App\Models\ReturnCase;
 use App\Models\User;
 use App\Services\Mobile\MobilePortalReturnIntake;
 use App\Services\Mobile\MobileSessionService;
+use App\Services\Returns\ClientReturns;
 use App\Services\Returns\ReturnWorkflow;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -616,6 +617,77 @@ final class MobileReturnAuthorizationTest extends TestCase
         Mail::assertNothingSent();
         Notification::assertNothingSent();
         Queue::assertNothingPushed();
+    }
+
+    public function test_admin_reintegrates_the_conforming_return_once_after_customer_agreement(): void
+    {
+        config(['mobile.return_reintegration' => true]);
+        $fixture = ReturnFixture::make();
+        $other = ReturnFixture::make();
+        $case = $this->requestReturn($fixture);
+        $foreign = $this->requestReturn($other);
+        foreach ([[$fixture, $case], [$other, $foreign]] as [$subject, $record]) {
+            $line = $record->lines()->sole();
+            app(ReturnWorkflow::class)->execute($subject['admin'], $record, 'authorize', ReturnFixture::key() + [
+                'reason' => 'Solicitar decisión al cliente', 'requires_client_decision' => true,
+            ]);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'arrive', ReturnFixture::key() + ['reason' => 'Llegada previa']);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'receive', ReturnFixture::key() + [
+                'reason' => 'Captura previa', 'line_id' => $line->id, 'received' => 2,
+            ]);
+            app(ReturnWorkflow::class)->execute($subject['operator'], $record, 'inspect', ReturnFixture::key() + [
+                'reason' => 'Inspección previa conforme', 'line_id' => $line->id, 'classification' => 'conforming',
+                'lot' => 'LOTE-DEV', 'units_per_pallet' => 10, 'pallet_count' => 0, 'peak_quantities' => '2',
+            ]);
+        }
+        Queue::fake();
+        $admin = $fixture['admin'];
+        $session = $this->headers($admin);
+        $outside = $this->headers($other['admin']);
+        $pair = http_build_query(['clientId' => $fixture['client']->id, 'warehouseId' => $fixture['warehouse']->id]);
+        $queue = self::API.'/returns/reintegration-queue?'.$pair;
+        $line = $case->lines()->sole();
+        $base = self::API.'/returns/'.$case->public_id.'/lines/'.$line->id;
+        $key = (string) Str::uuid();
+        $locationId = (string) $fixture['destination']->id;
+        $invalid = ['locationId' => $locationId, 'reason' => 'Reposición tras inspección', 'precondition' => str_repeat('0', 64)];
+        $this->getJson(self::API.'/me', $session)->assertOk()->assertJsonFragment(['key' => 'returns.reintegrate']);
+        $this->getJson($queue, $session)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.caseId', $case->public_id)->assertJsonPath('items.0.precondition', null);
+        $this->getJson($queue, $this->headers($fixture['operator']))->assertForbidden();
+        $this->getJson($queue, $outside)->assertNotFound();
+        $this->postJson($base.'/reintegrate', $invalid, $session + ['Idempotency-Key' => $key])->assertConflict();
+        $this->assertDatabaseCount('mobile_operation_receipts', 0);
+        app(ClientReturns::class)->respond($fixture['customer'], $case->public_id, 'approved', 'Conforme', (string) Str::uuid());
+        $review = $this->getJson($queue, $session)->assertOk()->assertJsonPath('items.0.receivedUnits', 2);
+        $this->getJson(self::API.'/returns/reintegration-locations?'.$pair.'&query=DIS-01', $session)->assertOk()
+            ->assertJsonPath('items.0.id', $locationId);
+        $input = array_replace($invalid, ['precondition' => $review->json('items.0.precondition')]);
+        $totalBefore = DB::table('stock_pallets')->where('client_id', $fixture['client']->id)->sum('quantity_units');
+        $movementsBefore = DB::table('inventory_movements')->count();
+        $receiptPath = $base.'/reintegration-operations/'.$key;
+        $this->getJson($receiptPath, $session)->assertNotFound();
+        $this->postJson($base.'/reintegrate', $input, $outside + ['Idempotency-Key' => $key])->assertNotFound();
+        $proof = $this->postJson($base.'/reintegrate', $input, $session + ['Idempotency-Key' => $key])->assertOk()
+            ->assertJsonPath('state', 'accepted')->assertJsonPath('receivedUnits', 2)->assertJsonPath('locationId', $locationId)->json();
+        $this->deleteJson(self::API.'/auth/sessions/current', [], $session)->assertNoContent();
+
+        $resumed = $this->headers($admin);
+        $this->getJson($receiptPath, $resumed)->assertOk()->assertExactJson($proof);
+        $this->postJson($base.'/reintegrate', $input, $resumed + ['Idempotency-Key' => $key])->assertOk()->assertExactJson($proof);
+        $this->getJson($queue, $resumed)->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame(1, $case->events()->where('action', 'decide')->where('operation_key', $key)->count());
+        $this->assertSame('accepted', $line->refresh()->state);
+        $this->assertSame('inspected', $foreign->lines()->sole()->state);
+        $this->assertDatabaseCount('mobile_operation_receipts', 1);
+        $this->assertDatabaseCount('goods_receipts', 1);
+        $this->assertDatabaseCount('inventory_movements', $movementsBefore + 1);
+        $this->assertSame((int) $totalBefore + 2, (int) DB::table('stock_pallets')->where('client_id', $fixture['client']->id)->sum('quantity_units'));
+        $this->assertDatabaseHas('inventory_movements', [
+            'id' => (int) $proof['movementId'], 'to_location_id' => (int) $locationId, 'units_delta' => 2,
+        ]);
+        Mail::assertNothingSent();
+        Notification::assertNothingSent();
     }
 
     private function requestReturn(array $fixture): ReturnCase

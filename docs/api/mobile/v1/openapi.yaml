@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.48
+  version: 1.8.0-lab.49
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -567,6 +567,86 @@ paths:
       description: Recupera el comprobante de la identidad que autorizó la devolución con la pareja vigente, aunque el expediente haya avanzado.
       responses:
         '200': { $ref: '#/components/responses/MobileReturnAuthorizationReceipt' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/reintegration-queue:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnReintegrationQueue
+      x-mobile-capability: returns.reintegrate
+      description: Líneas conformes pendientes de reincorporación para Administración en su pareja vigente. La precondición se habilita cuando consta la conformidad del titular si el WMS la exige.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200':
+          description: Identidad, lote, cantidad y precondición de las líneas conformes.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnReintegrationPage' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/reintegration-locations:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReturnReintegrationLocations
+      x-mobile-capability: returns.reintegrate
+      description: Ubicaciones activas de la pareja acreditada para un posible destino. WMS vuelve a cotejar la ubicación al contabilizar.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: query, in: query, schema: { type: string, maxLength: 120 } }
+      responses:
+        '200':
+          description: Ubicaciones activas fuera de bloqueo o cuarentena.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReturnReintegrationLocations' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/reintegrate:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+    post:
+      operationId: reintegrateMobileReturnLine
+      x-mobile-capability: returns.reintegrate
+      description: Reincorpora al stock una línea conforme de devolución mediante la recepción contabilizada del WMS. Exige ubicación, motivo y precondición vigente.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReturnReintegrationInput' }
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnReintegrationReceipt' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /returns/{case}/lines/{line}/reintegration-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' } }
+      - { name: line, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePhysicalStockId' } }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReturnReintegrationReceipt
+      x-mobile-capability: returns.reintegrate
+      description: Recupera el comprobante original de reincorporación de Administración, con entrada y movimiento WMS.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReturnReintegrationReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /returns/inspection-queue:
@@ -3227,6 +3307,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobilePortalReturnDecisionReceipt' }
+    MobileReturnReintegrationReceipt:
+      description: Comprobante de reincorporación con la recepción y el movimiento WMS originales.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReturnReintegrationReceipt' }
     MobileReturnInspectionReceipt:
       description: Acuse de inspección conforme registrada en una línea de devolución.
       headers:
@@ -5133,6 +5221,76 @@ components:
         warehouseId: { $ref: '#/components/schemas/MobileReturnAuthorizationScopeId' }
         state: { type: string, const: authorized }
         requiresClientDecision: { type: boolean }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
+    MobileReturnReintegrationPage:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileReturnReintegrationLine' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReturnReintegrationLine:
+      type: object
+      required: [caseId, lineId, reference, dispatchReference, sku, lot, receivedUnits, precondition]
+      additionalProperties: false
+      properties:
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reference: { type: [string, 'null'] }
+        dispatchReference: { type: string }
+        sku: { type: [string, 'null'] }
+        lot: { type: [string, 'null'] }
+        receivedUnits: { type: integer, minimum: 1, maximum: 2147483647 }
+        precondition: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+    MobileReturnReintegrationLocations:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 25
+          items:
+            type: object
+            required: [id, code]
+            additionalProperties: false
+            properties:
+              id: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+              code: { type: string }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileReturnReintegrationInput:
+      type: object
+      required: [precondition, locationId, reason]
+      additionalProperties: false
+      properties:
+        precondition: { type: string, pattern: '^[0-9a-f]{64}$' }
+        locationId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MobileReturnReintegrationReceipt:
+      type: object
+      required: [operationKey, caseId, lineId, clientId, warehouseId, receiptId, movementId, locationId, receivedUnits, state, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        caseId: { $ref: '#/components/schemas/MobileReturnAuthorizationCaseId' }
+        lineId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        warehouseId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        movementId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        locationId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        receivedUnits: { type: integer, minimum: 1, maximum: 2147483647 }
+        state: { type: string, const: accepted }
         recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
         correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReturnInspectionPage:
