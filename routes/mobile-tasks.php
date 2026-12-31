@@ -4,6 +4,7 @@ use App\Http\Controllers\Mobile\GuidedReceiptExecutionController;
 use App\Http\Controllers\Mobile\PickingExecutionController;
 use App\Http\Controllers\Mobile\PutawayConfirmationController;
 use App\Http\Controllers\Mobile\ReceiptTaskAssignmentController;
+use App\Http\Controllers\Mobile\ReceiptTaskCreationController;
 use App\Http\Controllers\Mobile\TaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +43,11 @@ Route::prefix('tasks')->name('tasks.')->group(function (): void {
         Route::get('/shortage-operations/{key}', [PickingExecutionController::class, 'shortageOperation'])
             ->where('key', '[0-9a-f-]{36}')->name('shortages.operation');
     });
+    Route::get('/receipt-check-options', [ReceiptTaskCreationController::class, 'options'])->name('receipt-creation.options');
+    Route::post('/receipt-checks', [ReceiptTaskCreationController::class, 'store'])
+        ->middleware('throttle:30,1,mobile-task-supervisor-creation')->name('receipt-creation.store');
+    Route::get('/receipt-check-operations/{key}', [ReceiptTaskCreationController::class, 'operation'])
+        ->whereUuid('key')->name('receipt-creation.operation');
     Route::prefix('{task}')->where(['task' => '[1-9][0-9]{0,17}'])->group(function (): void {
         Route::get('/receipt-execution', [GuidedReceiptExecutionController::class, 'show'])->name('receipt-execution');
         Route::post('/receipt-actions', [GuidedReceiptExecutionController::class, 'execute'])

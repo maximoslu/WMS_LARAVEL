@@ -34,7 +34,7 @@ final class TaskCommands
         $this->putaway = $putaway ?? app(StockPutaway::class);
     }
 
-    public function create(User $user, array $data): array
+    public function create(User $user, array $data, ?Closure $validateOrigin = null, string $source = 'web'): array
     {
         $actor = $this->access->actor($user);
         abort_unless($actor->canAccessRole(Role::ADMINISTRACION), 403);
@@ -64,10 +64,13 @@ final class TaskCommands
         if ($putaway !== null) {
             $input[] = $putaway;
         }
+        if ($source === 'mobile') {
+            $input[] = ['source' => $source];
+        }
         $fingerprint = $this->fingerprint($input);
 
         try {
-            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint, $putaway): array {
+            return DB::transaction(function () use ($actor, $key, $attributes, $steps, $fingerprint, $putaway, $validateOrigin, $source): array {
                 abort_unless($this->access->allows($actor, $attributes['client_id'], $attributes['warehouse_id'], lock: true), 403);
                 $existing = OperationalTask::query()->where('creation_key', $key)->first();
                 if ($existing) {
@@ -78,6 +81,7 @@ final class TaskCommands
                     'creation_key' => $key, 'created_by' => $actor->id, 'status' => OperationalTask::PENDING, 'version' => 1,
                 ]);
                 $origin = $this->origins->resolve($task);
+                $validateOrigin?->__invoke($origin);
                 foreach ($steps as $step) {
                     $this->origins->validateStep($origin, $task, new OperationalTaskStep($step));
                 }
@@ -91,10 +95,11 @@ final class TaskCommands
                         $putaway['replenishment_destination_id'] ?? null, $putaway['replenishment_transfer_id'] ?? null);
                 }
 
-                return $this->record($task, $actor, $key, $fingerprint, 'create');
+                return $this->record($task, $actor, $key, $fingerprint, 'create',
+                    extra: $source === 'mobile' ? ['creation_source' => $source, 'creation_priority' => $task->priority] : [], source: $source);
             }, 3);
         } catch (UniqueConstraintViolationException) {
-            $existing = OperationalTask::query()->where('creation_key', $key)->first();
+            $existing = OperationalTask::query()->where('creation_key', $key)->sharedLock()->first();
             if ($existing) {
                 return $this->creationReplay($this->access->actor($user), $existing, $key, $fingerprint);
             }
@@ -569,7 +574,7 @@ final class TaskCommands
     {
         abort_unless($this->access->allows($actor, (int) $task->client_id, (int) $task->warehouse_id), 409, 'La clave ya se utilizó.');
 
-        return $this->replay($task->events()->where('operation_key', $key)->firstOrFail(), $fingerprint);
+        return $this->replay($task->events()->where('operation_key', $key)->sharedLock()->firstOrFail(), $fingerprint);
     }
 
     private function replay(OperationalTaskEvent $event, string $fingerprint): array

@@ -1,5 +1,14 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Alta supervisora de comprobación documental de una entrada
+
+Servidor_MONGE · MOB-07 · Administración y Almacén · Rama `codex/mobile-fase3/receipt-task-creation`, base .49 `6ec943b5` y producto .51 `ba2c6563`. DEC-001 y DEC-002. Continuar en este árbol aislado para componer la cohorte sintética.
+
+OpenAPI 1.8.0-lab.62, 197 operaciones, `9dddb4c8`, SHA-256 `74032f4a6d1b5f3fea85d3275d14441f10539e75e88d9a4ca1f8c18fe46351f2`. El opt-in `WMS_MOBILE_LAB_TASK_SUPERVISOR_CREATION` anuncia `tasks.supervisor.create` a Administración en sus parejas vigentes. La consulta reutiliza las candidatas de Turno y comprueba la nave de las líneas con destino. El alta revalida el origen bloqueado y crea la tarea `recepcion`, ocurrencia `comprobacion`, con un paso documental obligatorio y la prioridad de WMS. La pareja, el creador y la procedencia Mobile quedan ligados al evento canónico de alta que sirve de comprobante.
+
+La regresión SQLite en memoria pasó 42 pruebas y 948 aserciones, incluido el recorrido de alta, consulta, recuperación y cierre documental en PDA. Se verificaron la tarea Web abierta, dos solicitudes ordenadas con claves distintas sobre la misma entrada, la prioridad urgente al consultar la cola, la retirada de ámbito y la reversión de la tarea, el paso y el evento ante un fallo. El terminal PDA completa el paso mediante toma, renovación, inicio, confirmación y cierre de WMS. La comprobación preserva el estado de la entrada, los movimientos y los avisos. Pint y revisión YAML conformes. La primera acción siguiente es conciliar una sola alta y un solo acuse en la ventana HTTPS/MySQL sintética.
+
+
 ## Reinspección conforme de una devolución retenida
 
 Servidor_MONGE · MOB-07 · Almacén · Rama `codex/mobile-fase3/return-reinspection`. Producto .48 `2ccb74f8`, base .47 `3efbffe2` e integración `546b70bc` con descarga .46, ajuste CORS `19a12890` y retención .43 ratificada.
@@ -637,3 +646,11 @@ El auditor compara los campos de cita antes y después, exige un evento `booking
 MOB-07. El opt-in `-AgendaBlind -ReturnHeldRelease` reutiliza la preparación de reinspección. WMS deja dos unidades en cuarentena con una entrada confirmada, un PDF privado y un acuse de retención. La reinspección conforme y la aprobación del titular se registran antes de tomar la huella. El expediente principal está Resuelto y la línea queda lista para liberación. La pareja ajena conserva una retención equivalente.
 
 El único POST de Administración usa un destino distinto acreditado para stock disponible. Se concilian un evento de aceptación, un acuse, una transferencia y un desbloqueo sobre la misma partida. El saldo físico permanece igual y quedan dos unidades disponibles. Se conservan el lote, la entrada, los acuses anteriores y el PDF. El trabajo canónico de evaluación de stock queda sin reservar en la cola SQL exclusiva de la cohorte.
+
+### Cohorte de alta supervisora de una comprobación documental
+
+MOB-07. El opt-in `-AgendaBlind -ReceiptTaskCreation` usa `test-receipt-task-creation-consumer.ps1` y el prefijo `MAXIMO_LAB_RECEIPT_TASK_CREATION_`. La entrada principal se vincula mediante `InboundNotices` y queda `pending_review`. Un borrador vinculado de la misma pareja sigue elegible. El albarán sin aviso y la pareja ajena quedan fuera de las opciones. Administración registra una sola tarea urgente y recupera su acuse desde otra sesión. Almacén puede verla en Disponibles conservando el estado Pendiente y sin toma.
+
+La auditoría exige una tarea con un solo paso `check`, un evento de alta que acredita el acuse y una fila `operational_task_create` de origen Mobile. Las huellas de albaranes, líneas, avisos, ubicaciones y ámbitos deben coincidir, y las tablas de partidas, movimientos, reservas y recibos adicionales quedan vacías para ambos clientes sintéticos. El archivado desactiva los clientes y retira los ámbitos sin ejecutar el paso pendiente.
+
+SQLite verificó el alta, la recuperación, la consulta de Almacén y el rechazo de una toma indebida. Otra cohorte completó la comprobación mediante las rutas web existentes y conservó el albarán y el inventario. La regresión pasó 25 pruebas y 715 aserciones. `-Mode Plan` verificó el callback y la configuración del lanzador. La ejecución HTTPS/MySQL queda para la ventana coordinada.
