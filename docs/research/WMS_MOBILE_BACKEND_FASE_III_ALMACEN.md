@@ -1,5 +1,10 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Descarga privada de evidencia de devolución en Mobile
+
+Punto de control de Backend .46 en `codex/mobile-fase3/return-evidence-read`, base .45 `2ed7a766` y pin .58 `f18be1d7`. La ruta de laboratorio `GET /returns/{case}/lines/{line}/evidence-content` descargará el adjunto vigente solo a la identidad interna que conserva la pareja cliente–nave. El contrato registra los tres tipos admitidos y acota el tamaño a 10 MiB. La siguiente acción es enlazar `ReturnAccess`, la comprobación de la sesión y la lectura del disco privado, y ensayar el acceso con SQLite aditivo. Para continuar, aplicar DEC-001 y DEC-002 desde este árbol y cotejar la .43 ratificada antes de componer el candidato. El trabajo está en la rama local.
+
+
 ## Inspección no conforme de una devolución con evidencia privada
 
 31/12/2026, 04:48 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection-evidence`. Base .38 literal `223b1f0b`, producto `17f33842` y foco final `1c9b00a4`.
