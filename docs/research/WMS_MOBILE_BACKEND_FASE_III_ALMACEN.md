@@ -2,7 +2,13 @@
 
 ## Reinspección conforme de una devolución retenida
 
-Punto de control de Backend .48 en `codex/mobile-fase3/return-reinspection`, base .47 `3efbffe2` y pin .60 `a0e5047b`. DEC-001 y DEC-002. Continuar en este árbol con la .46 y la .43 ratificada integradas. El cambio hará accesible la reinspección conforme de una línea retenida al operario con pareja vigente. El comando canónico mantendrá observaciones, evidencia, existencias y retención, y acreditará la revisión mediante un acuse aparte. La primera prueba será cotejar la decisión y el acuse frente a la misma línea y cuarentena SQLite, incluida la recuperación y el expediente cerrado.
+Servidor_MONGE · MOB-07 · Almacén · Rama `codex/mobile-fase3/return-reinspection`. Producto .48 `2ccb74f8`, base .47 `3efbffe2` e integración `546b70bc` con descarga .46, ajuste CORS `19a12890` y retención .43 ratificada.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar las bases compartidas. DEC-002. Cotejar la línea, su cuarentena y el acuse antes de abrir una ventana sintética coordinada.
+
+OpenAPI 1.8.0-lab.60, 190 operaciones, pin `a0e5047b`, SHA-256 `b8a27eb3ba9c7af1c6a7feb14dad1a3c188a5bdcc3211b733f0816e756b069f3`. El opt-in `WMS_MOBILE_LAB_RETURN_REINSPECTION` anuncia `returns.reinspect` a Almacén con pareja vigente. La cola reúne líneas no conformes en retención activa, en expedientes en inspección o cerrados. El comando verifica la evidencia privada y la precondición bajo bloqueo, conserva las observaciones originales y registra una inspección conforme con un acuse propio.
+
+Foco SQLite en memoria con 2 pruebas y 105 aserciones. Regresión de devoluciones Web/Mobile y perímetro LAB con 73 pruebas y 2.409 aserciones. Pint y revisión YAML conformes. Se acreditan las dos unidades que permanecen retenidas, el lote y la composición originales, el PDF y el acuse de retención íntegros, los conflictos tras una revisión Web y la reversión de la reinspección si falla el evento. El operario recupera el acuse desde otra sesión y después de una liberación Web, mientras conserva el ámbito. La primera acción siguiente es conciliar un único evento y acuse de reinspección en HTTPS/MySQL con un expediente sintético cerrado y existencias intactas.
 
 
 ## Descarga privada de evidencia de devolución en Mobile
