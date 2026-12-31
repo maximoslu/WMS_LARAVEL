@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.65
+  version: 1.8.0-lab.66
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -182,6 +182,57 @@ paths:
             application/pdf: {}
             text/plain: {}
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /administration/incident-cases:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileAdminCaseClient' }
+    get:
+      operationId: listMobileAdminPortalCases
+      x-mobile-capability: administration.incident-cases.read
+      description: Lista los casos generales de Atención para Administración, por cliente con ámbito operativo vigente y acceso Web. El ámbito se aplica al cliente completo, porque los casos carecen de nave.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: Página de casos del cliente, por última actualización e ID descendentes.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileAdminCasePage' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /administration/incident-cases/{case}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { $ref: '#/components/parameters/MobileAdminCaseClient' }
+      - { name: case, in: path, required: true, schema: { $ref: '#/components/schemas/MobilePortalCaseId' } }
+    get:
+      operationId: readMobileAdminPortalCaseThread
+      x-mobile-capability: administration.incident-cases.read
+      description: Consulta un caso general en ámbito y el texto de su hilo en orden de registro, con la procedencia cliente o personal de WMS.
+      parameters:
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 30 } }
+      responses:
+        '200':
+          description: Resumen del caso del cliente indicado e hilo paginado de texto.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileAdminCaseThread' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /portal/incident-cases:
     parameters:
@@ -4189,6 +4240,12 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+    MobileAdminCaseClient:
+      name: clientId
+      in: query
+      required: true
+      description: Cliente exacto acreditado en clientIds por administration.incident-cases.read.
+      schema: { $ref: '#/components/schemas/MobilePhysicalStockId' }
     MobileRevision:
       name: X-Mobile-Revision
       in: header
@@ -7040,6 +7097,39 @@ components:
         reference: { type: string, maxLength: 120 }
         state: { type: string, enum: [requested] }
         requestedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+    MobileAdminCasePage:
+      type: object
+      additionalProperties: false
+      required: [clientId, items, page, nextPage]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobilePortalCaseSummary' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
+    MobileAdminCaseMessage:
+      type: object
+      additionalProperties: false
+      required: [body, createdAt, origin]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 6000 }
+        createdAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        origin: { type: string, enum: [client, staff] }
+    MobileAdminCaseThread:
+      type: object
+      additionalProperties: false
+      required: [clientId, case, items, page, nextPage]
+      properties:
+        clientId: { $ref: '#/components/schemas/MobilePhysicalStockId' }
+        case: { $ref: '#/components/schemas/MobilePortalCaseSummary' }
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/MobileAdminCaseMessage' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 1, maximum: 1000 }
     MobilePortalCaseId:
       type: string
       pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
