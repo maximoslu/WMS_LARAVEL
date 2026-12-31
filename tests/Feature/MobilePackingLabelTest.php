@@ -163,9 +163,17 @@ final class MobilePackingLabelTest extends TestCase
     private function snapshot(): array
     {
         return collect([
-            'stock_pallets', 'stock_reservations', 'stock_reservation_events', 'inventory_movements', 'goods_dispatches',
-            'goods_dispatch_lines', 'goods_dispatch_line_allocations', 'packing_jobs', 'packing_parcels', 'audit_logs',
-            'mobile_operation_receipts',
-        ])->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->orderBy('id')->get()->all()])->all();
+            'stock_pallets' => 'id',
+            'stock_reservations' => 'id',
+            'stock_reservation_events' => 'id',
+            'inventory_movements' => 'id',
+            'goods_dispatches' => 'id',
+            'goods_dispatch_lines' => 'id',
+            'goods_dispatch_line_allocations' => 'id',
+            'packing_jobs' => 'id',
+            'packing_parcels' => 'id',
+            'audit_logs' => 'id',
+            'mobile_operation_receipts' => 'operation_key',
+        ])->map(fn (string $key, string $table): array => DB::table($table)->orderBy($table.'.'.$key)->get()->all())->all();
     }
 }
