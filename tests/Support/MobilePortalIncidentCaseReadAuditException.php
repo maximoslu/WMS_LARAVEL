@@ -10,6 +10,6 @@ final class MobilePortalIncidentCaseReadAuditException extends RuntimeException
 {
     public function __construct(array $failed)
     {
-        parent::__construct('Lectura de Atención sin conciliar: '.implode(', ', $failed));
+        parent::__construct('Auditoría de Atención sin conciliar: '.implode(', ', $failed));
     }
 }
