@@ -122,7 +122,7 @@ final class MobileReceiptTaskAssignment
             'operationKey' => $event->operation_key, 'taskId' => (string) $task->id,
             'clientId' => (string) $task->client_id, 'warehouseId' => (string) $task->warehouse_id,
             'operatorId' => (string) $event->new_assignee_id, 'version' => (int) $event->result['version'],
-            'recordedAt' => $event->created_at->toJSON(), 'correlationId' => $event->correlation_id,
+            'recordedAt' => $event->created_at->utc()->toIso8601ZuluString(), 'correlationId' => $event->correlation_id,
         ];
     }
 }
