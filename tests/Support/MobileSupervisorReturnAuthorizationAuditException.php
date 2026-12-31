@@ -25,6 +25,7 @@ final class MobileSupervisorReturnAuthorizationAuditException extends RuntimeExc
             'close' => 'cierre',
             'reject' => 'rechazo administrativo',
             'hold' => 'retención en cuarentena',
+            'release_hold' => 'liberación de devolución retenida',
         };
         parent::__construct('Comprobaciones de '.$name.' de devolución fallidas ('.implode(', ', $failedChecks).').');
     }

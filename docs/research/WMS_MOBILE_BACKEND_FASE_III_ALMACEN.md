@@ -631,3 +631,9 @@ El consumidor abre la ficha desde la cola de revisión de retenciones. Ninguna n
 MOB-07. El opt-in `-AgendaBlind -BookingPlanning` prepara dos solicitudes del titular sin nave, franja ni palés, una de ellas de una pareja ajena. Administración asigna una nave activa dentro de su pareja, de 10:15 a 11:00, en el muelle sintético 2 y con cuatro palés previstos. Una segunda nave activa del cliente queda fuera del ámbito y del selector. El titular conserva el estado Solicitada, la fecha y su nota original.
 
 El auditor compara los campos de cita antes y después, exige un evento `booking_operational_slot_assigned` con motivo interno y un acuse `bookings.plan` del mismo actor, y verifica que Agenda no encola trabajos ni emite avisos, sincronizaciones o movimientos. La prueba recupera el mismo acuse desde otra sesión. El archivado retira la pareja y las cuentas sintéticas y preserva el estado acreditado de ambas citas.
+
+### Cohorte de liberación de una devolución retenida
+
+MOB-07. El opt-in `-AgendaBlind -ReturnHeldRelease` reutiliza la preparación de reinspección. WMS deja dos unidades en cuarentena con una entrada confirmada, un PDF privado y un acuse de retención. La reinspección conforme y la aprobación del titular se registran antes de tomar la huella. El expediente principal está Resuelto y la línea queda lista para liberación. La pareja ajena conserva una retención equivalente.
+
+El único POST de Administración usa un destino distinto acreditado para stock disponible. Se concilian un evento de aceptación, un acuse, una transferencia y un desbloqueo sobre la misma partida. El saldo físico permanece igual y quedan dos unidades disponibles. Se conservan el lote, la entrada, los acuses anteriores y el PDF. El trabajo canónico de evaluación de stock queda sin reservar en la cola SQL exclusiva de la cohorte.

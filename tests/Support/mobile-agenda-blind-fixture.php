@@ -42,6 +42,7 @@ use Tests\Support\MobileReceiptQuarantineReleaseFixture;
 use Tests\Support\MobileReturnClosureFixture;
 use Tests\Support\MobileReturnEvidenceReadFixture;
 use Tests\Support\MobileReturnHoldFixture;
+use Tests\Support\MobileReturnHeldReleaseFixture;
 use Tests\Support\MobileReturnReinspectionFixture;
 use Tests\Support\MobileReturnReintegrationStockFixture;
 use Tests\Support\MobileReturnRejectionFixture;
@@ -113,6 +114,7 @@ try {
     $returnClosureRequested = getenv('WMS_MOBILE_GROUP_RETURN_CLOSURE') === 'true';
     $returnRejectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_REJECTION') === 'true';
     $returnHoldRequested = getenv('WMS_MOBILE_GROUP_RETURN_HOLD') === 'true';
+    $returnHeldReleaseRequested = getenv('WMS_MOBILE_GROUP_RETURN_HELD_RELEASE') === 'true';
     $returnEvidenceReadRequested = getenv('WMS_MOBILE_GROUP_RETURN_EVIDENCE_READ') === 'true';
     $returnReinspectionRequested = getenv('WMS_MOBILE_GROUP_RETURN_REINSPECTION') === 'true';
     $portalDecisionRequested = getenv('WMS_MOBILE_GROUP_PORTAL_RETURN_DECISION') === 'true';
@@ -122,7 +124,7 @@ try {
         'inspect_evidence' => $returnInspectionEvidenceRequested,
         'client_decision' => $portalDecisionRequested, 'decide' => $returnReintegrationRequested, 'close' => $returnClosureRequested,
         'reject' => $returnRejectionRequested, 'hold' => $returnHoldRequested, 'evidence_read' => $returnEvidenceReadRequested,
-        'reinspect' => $returnReinspectionRequested,
+        'reinspect' => $returnReinspectionRequested, 'release_hold' => $returnHeldReleaseRequested,
     ]);
     if (count($returnModes) > 1 || ($supervisorReturnRequested && config('mobile.return_authorization') !== true)
         || ($returnDeclineRequested && config('mobile.return_decline') !== true)
@@ -133,6 +135,7 @@ try {
         || ($returnClosureRequested && config('mobile.return_closure') !== true)
         || ($returnRejectionRequested && config('mobile.return_rejection') !== true)
         || ($returnHoldRequested && (config('mobile.return_hold') !== true || ! (new MobileReturnReintegrationStockFixture($cohort, hold: true))->usesDedicatedQueue()))
+        || ($returnHeldReleaseRequested && (config('mobile.return_held_release') !== true || ! (new MobileReturnHeldReleaseFixture($cohort))->usesDedicatedQueue()))
         || ($returnEvidenceReadRequested && (config('mobile.return_evidence_read') !== true || config('mobile.return_hold') !== true))
         || ($returnReinspectionRequested && (config('mobile.return_reinspection') !== true || config('mobile.return_evidence_read') !== true
             || ! (new MobileReturnReinspectionFixture($cohort))->usesDedicatedQueue()))
@@ -147,6 +150,7 @@ try {
         'hold' => new MobileReturnHoldFixture($cohort),
         'evidence_read' => new MobileReturnEvidenceReadFixture($cohort),
         'reinspect' => new MobileReturnReinspectionFixture($cohort),
+        'release_hold' => new MobileReturnHeldReleaseFixture($cohort),
         null => null,
         default => new MobileSupervisorReturnAuthorizationFixture($cohort, action: $returnAction),
     };
