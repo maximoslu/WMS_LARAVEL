@@ -1,5 +1,17 @@
 # MOB-MASTER-2027 · Fase III · Almacén
 
+## Retención de una línea de devolución en cuarentena acreditada
+
+31/12/2026, 05:16 Madrid · MOB-07 · Administración · Servidor_MONGE. Rama `codex/mobile-fase3/return-hold`. Producto `207e417a`, integración `55fef34f` con las bases ratificadas .42 `b5a97842` y .41 `a76572ff`.
+
+DEC-001. Mantener el trabajo en el árbol aislado y conservar las bases compartidas. La cohorte sintética se ejecuta en una ventana separada.
+
+DEC-002. Fijar primero el contrato y conciliar la entrada, la retención, el acuse y las existencias. Reanudar desde el producto y la huella exacta del contrato.
+
+OpenAPI 1.8.0-lab.55, 177 operaciones, `ab199f13`, SHA-256 `fe5820f92abe382280965737463585cf88a181fa0832507c21a50a8280f31b43`. El opt-in `WMS_MOBILE_LAB_RETURN_HOLD` anuncia `returns.hold` a Administración en sus parejas vigentes. La cola selecciona líneas inspeccionadas y trazadas con evidencia disponible. El comando canónico revalida el destino activo acreditado de cuarentena y vincula la evidencia de inspección existente. El acuse conserva la entrada, el movimiento bloqueado y la retención originales mientras la identidad mantiene la pareja.
+
+Se acreditó una entrada única de 2 de 3 unidades, un movimiento de +2 bloqueadas y cero incremento disponible. La prueba también cubre destino ajeno o sin acreditación, evidencia ausente o alterada, reintento con UUID, cambio de sesión, cierre posterior y reversión de entrada, cuarentena, stock, auditoría y acuse al fallar el evento. Foco SQLite aditivo con 2 pruebas y 93 aserciones. Tras integrar la base ratificada, la regresión de devoluciones Web/Mobile, Agenda y perímetro LAB pasó 78 pruebas y 2.514 aserciones. Pint y revisión YAML conformes. La primera acción siguiente es integrar la cohorte sintética y conciliar evidencia, cuarentena y movimiento bajo MySQL y Firefox.
+
 ## Inspección no conforme de una devolución con evidencia privada
 
 31/12/2026, 04:48 Madrid · MOB-07 · Almacén · Servidor_MONGE. Rama `codex/mobile-fase3/return-inspection-evidence`. Base .38 literal `223b1f0b`, producto `17f33842` y foco final `1c9b00a4`.
