@@ -18,7 +18,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\MobileReturnEvidenceFixture;
 use Tests\TestCase;
 
 final class MobilePortalCaseReadingTest extends TestCase
@@ -176,6 +178,93 @@ final class MobilePortalCaseReadingTest extends TestCase
             $this->getJson(self::CASES.$query, $headers)->assertUnprocessable();
             $this->getJson($detail.$query, $headers)->assertUnprocessable();
         }
+    }
+
+    public function test_downloads_private_attachment_bytes_only_for_the_case_and_client_in_scope(): void
+    {
+        Storage::fake('local');
+        $client = Client::factory()->create(['active' => true]);
+        $owner = $this->actor($client);
+        $delegate = $this->actor($client, ['cases']);
+        $foreign = $this->actor(Client::factory()->create(['active' => true]));
+        $case = $this->open($owner, 'Caso con adjunto privado', 'Texto sintético.');
+        $sibling = $this->open($owner, 'Otro caso del mismo cliente', 'Otro texto.');
+        $linked = $this->open($owner, 'Caso de devolución', 'Texto vinculado.', (string) Str::uuid());
+        $path = 'portal-private/attachments/ficticio.pdf';
+        $pdf = MobileReturnEvidenceFixture::bytes();
+        Storage::disk('local')->put($path, $pdf);
+
+        $record = $case->messages()->oldest('id')->firstOrFail();
+        $record->update(['attachment_path' => $path, 'attachment_name' => 'archivo-privado-original.pdf']);
+        $link = $linked->messages()->oldest('id')->firstOrFail();
+        $link->update(['attachment_path' => $path, 'attachment_name' => 'otro-archivo.pdf']);
+        $base = self::CASES.'/'.$case->public_id.'/attachments';
+        $url = $base.'/'.$record->id.'/content';
+        $ownerHeaders = $this->headers($owner);
+        $delegateHeaders = $this->headers($delegate);
+        $foreignHeaders = $this->headers($foreign);
+        $snapshot = $this->snapshot();
+
+        $this->getJson($base, $ownerHeaders)->assertNotFound();
+        config(['mobile.portal_case_attachments_read' => true]);
+        foreach ([$ownerHeaders, $delegateHeaders] as $headers) {
+            $this->getJson(self::API.'/me', $headers)->assertOk()
+                ->assertJsonFragment(['key' => 'portal.incident-cases.attachments.read', 'clientIds' => [(string) $client->id]]);
+            $this->getJson($base, $headers)->assertOk()->assertExactJson([
+                'caseId' => $case->public_id,
+                'items' => [[
+                    'id' => (string) $record->id,
+                    'createdAt' => $record->created_at->utc()->toIso8601ZuluString(),
+                    'origin' => 'client',
+                ]],
+                'page' => 1,
+                'nextPage' => null,
+            ]);
+            $response = $this->get($url, $headers)->assertOk()->assertContent($pdf)
+                ->assertHeader('Content-Type', 'application/pdf')
+                ->assertHeader('Content-Length', (string) strlen($pdf))
+                ->assertHeader('Content-Disposition', 'attachment; filename="adjunto.pdf"')
+                ->assertHeader('X-Content-Type-Options', 'nosniff');
+            $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+            $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        }
+        $this->getJson($base, $foreignHeaders)->assertNotFound();
+        $this->getJson($url, $foreignHeaders)->assertNotFound();
+        $this->getJson($url)->assertUnauthorized();
+        $this->getJson(self::CASES.'/'.$sibling->public_id.'/attachments/'.$record->id.'/content', $ownerHeaders)->assertNotFound();
+        $this->getJson(self::CASES.'/'.$linked->public_id.'/attachments/'.$link->id.'/content', $ownerHeaders)->assertNotFound();
+        $this->assertSame($snapshot, $this->snapshot());
+        $this->assertSame($pdf, Storage::disk('local')->get($path));
+        $delegate->update(['portal_permissions' => ['reports']]);
+        $this->getJson($base, $delegateHeaders)->assertForbidden();
+        $this->getJson($url, $delegateHeaders)->assertForbidden();
+        Notification::assertNothingSent();
+        Queue::assertNothingPushed();
+    }
+
+    public function test_rejects_missing_oversized_and_mislabeled_attachments(): void
+    {
+        Storage::fake('local');
+        config(['mobile.portal_case_attachments_read' => true]);
+        $actor = $this->actor(Client::factory()->create(['active' => true]));
+        $case = $this->open($actor, 'Caso de comprobación del fichero', 'Texto sintético.');
+        $headers = $this->headers($actor);
+        $record = $case->messages()->firstOrFail();
+        $path = 'portal-private/attachments/invalido.png';
+        $record->update(['attachment_path' => $path, 'attachment_name' => 'subida.png']);
+        $base = self::CASES.'/'.$case->public_id.'/attachments';
+        $url = $base.'/'.$record->id.'/content';
+
+        $this->getJson($base, $headers)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($url, $headers)->assertNotFound();
+        Storage::disk('local')->put($path, MobileReturnEvidenceFixture::bytes());
+        $this->getJson($url, $headers)->assertNotFound();
+        Storage::disk('local')->put($path, str_repeat('s', (5 * 1024 * 1024) + 1));
+        $this->getJson($base, $headers)->assertOk()->assertJsonCount(0, 'items');
+        $this->getJson($url, $headers)->assertNotFound();
+        $record->update(['attachment_path' => 'portal-private/attachments/../ajeno.pdf', 'attachment_name' => 'ajeno.pdf']);
+        Storage::disk('local')->put('portal-private/ajeno.pdf', MobileReturnEvidenceFixture::bytes());
+        $this->getJson($url, $headers)->assertNotFound();
     }
 
     private function actor(Client $client, ?array $grants = null, string $role = Role::CLIENTE): User

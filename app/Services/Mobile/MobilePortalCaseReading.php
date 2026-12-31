@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Models\PortalCase;
 use App\Models\PortalCaseMessage;
 use App\Models\User;
+use App\Services\ClientPortal\PortalCaseAttachmentStorage;
 use App\Services\ClientPortal\PortalCaseVisibility;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -12,7 +13,12 @@ final class MobilePortalCaseReading
 {
     public const CAPABILITY = 'portal.incident-cases.read';
 
-    public function __construct(private readonly PortalCaseVisibility $visibility) {}
+    public const ATTACHMENT_CAPABILITY = 'portal.incident-cases.attachments.read';
+
+    public function __construct(
+        private readonly PortalCaseVisibility $visibility,
+        private readonly PortalCaseAttachmentStorage $files,
+    ) {}
 
     public function page(User $actor, int $page, int $limit): array
     {
@@ -43,6 +49,37 @@ final class MobilePortalCaseReading
             'page' => $page,
             'nextPage' => $messages->hasMorePages() && $page < 1000 ? $page + 1 : null,
         ];
+    }
+
+    public function attachments(User $actor, string $publicId, int $page, int $limit): array
+    {
+        $case = $this->cases($actor)->where('public_id', $publicId)->sharedLock()->firstOrFail();
+        $messages = $case->messages()->whereNotNull('attachment_path')->whereNotNull('attachment_name')
+            ->orderBy('id')->simplePaginate($limit, page: $page);
+        $items = $messages->getCollection()->filter($this->files->available(...))
+            ->map(static fn (PortalCaseMessage $message): array => [
+                'id' => (string) $message->id,
+                'createdAt' => $message->created_at->utc()->toIso8601ZuluString(),
+                'origin' => $message->from_staff ? 'staff' : 'client',
+            ])->values()->all();
+
+        return [
+            'caseId' => $case->public_id,
+            'items' => $items,
+            'page' => $page,
+            'nextPage' => $messages->hasMorePages() && $page < 1000 ? $page + 1 : null,
+        ];
+    }
+
+    /** @return array{bytes: string, mime: string, extension: string} */
+    public function attachment(User $actor, string $publicId, string $attachment): array
+    {
+        $case = $this->cases($actor)->where('public_id', $publicId)->sharedLock()->firstOrFail();
+        $message = $case->messages()->whereKey($attachment)->sharedLock()->firstOrFail();
+        $file = $this->files->read($message);
+        abort_if($file === null, 404);
+
+        return $file;
     }
 
     /** @return Builder<PortalCase> */

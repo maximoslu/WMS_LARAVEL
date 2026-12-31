@@ -10,6 +10,7 @@ use App\Services\Mobile\MobilePortalCaseReading;
 use App\Services\Mobile\MobileSessionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 final class PortalCaseReadingController
 {
@@ -33,11 +34,45 @@ final class PortalCaseReadingController
     {
         return $this->sessions->withLockedActor($request, function (User $actor) use ($request, $case): JsonResponse {
             $this->authorize($actor);
-            abort_unless(preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $case) === 1, 404);
+            $this->validateCaseId($case);
             [$page, $limit] = $this->pagination($request, 30);
 
             return response()->json($this->cases->thread($actor, $case, $page, $limit));
         });
+    }
+
+    public function attachments(Request $request, string $case): JsonResponse
+    {
+        return $this->sessions->withLockedActor($request, function (User $actor) use ($request, $case): JsonResponse {
+            $this->authorize($actor, attachments: true);
+            $this->validateCaseId($case);
+            [$page, $limit] = $this->pagination($request, 20);
+
+            return response()->json($this->cases->attachments($actor, $case, $page, $limit));
+        });
+    }
+
+    public function attachment(Request $request, string $case, string $attachment): Response
+    {
+        $file = $this->sessions->withLockedActor($request, function (User $actor) use ($case, $attachment): array {
+            $this->authorize($actor, attachments: true);
+            $this->validateCaseId($case);
+
+            return $this->cases->attachment($actor, $case, $attachment);
+        });
+
+        return response($file['bytes'], 200, [
+            'Content-Type' => $file['mime'],
+            'Content-Length' => strlen($file['bytes']),
+            'Content-Disposition' => 'attachment; filename="adjunto.'.$file['extension'].'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function validateCaseId(string $case): void
+    {
+        abort_unless(preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $case) === 1, 404);
     }
 
     /** @return array{int, int} */
@@ -51,9 +86,10 @@ final class PortalCaseReadingController
         return [(int) ($input['page'] ?? 1), (int) ($input['limit'] ?? $defaultLimit)];
     }
 
-    private function authorize(User $actor): void
+    private function authorize(User $actor, bool $attachments = false): void
     {
-        abort_unless(config('mobile.portal_cases_read') === true, 404);
+        abort_unless(config('mobile.portal_cases_read') === true
+            && (! $attachments || config('mobile.portal_case_attachments_read') === true), 404);
         abort_unless(EnsureClientPortalAccess::allows($actor), 403);
         abort_unless(EnsureClientPortalSelfService::allowsClient($actor->client), 404);
         abort_unless($this->access->canReadPortalCases($actor), 403);

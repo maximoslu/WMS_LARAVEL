@@ -359,6 +359,11 @@ final class MobileAccess
             || ($user->canAccessRole(Role::ADMINISTRACION) && $this->hasOperationalScope($user));
     }
 
+    public function canReadPortalCaseAttachments(User $user): bool
+    {
+        return config('mobile.portal_case_attachments_read') === true && $this->canReadPortalCases($user);
+    }
+
     public function canReadPortalCases(User $user): bool
     {
         return config('mobile.portal_cases_read') === true

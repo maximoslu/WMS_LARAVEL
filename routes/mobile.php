@@ -127,6 +127,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(MobileLabRequest::class)
         Route::get('/portal/incident-cases', [PortalCaseReadingController::class, 'index'])->name('portal.incident-cases.index');
         Route::get('/portal/incident-cases/{case}', [PortalCaseReadingController::class, 'show'])
             ->whereUuid('case')->name('portal.incident-cases.show');
+        Route::get('/portal/incident-cases/{case}/attachments', [PortalCaseReadingController::class, 'attachments'])
+            ->whereUuid('case')->name('portal.incident-cases.attachments');
+        Route::get('/portal/incident-cases/{case}/attachments/{attachment}/content', [PortalCaseReadingController::class, 'attachment'])
+            ->whereUuid('case')->where('attachment', '[1-9][0-9]{0,18}')->name('portal.incident-cases.attachment-content');
         Route::get('/portal/incident-case-operations/{key}', [PortalIncidentCaseController::class, 'operation'])
             ->name('portal.incident-cases.operation');
         Route::get('/portal/incident-cases/{case}/reply-operations/{key}', [PortalCaseReplyController::class, 'operation'])

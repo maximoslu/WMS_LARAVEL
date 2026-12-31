@@ -47,6 +47,9 @@ final class ReadController
         if ($this->access->canReadPortalCases($user)) {
             $capabilities[] = ['key' => MobilePortalCaseReading::CAPABILITY, 'clientIds' => [(string) $user->client_id]];
         }
+        if ($this->access->canReadPortalCaseAttachments($user)) {
+            $capabilities[] = ['key' => MobilePortalCaseReading::ATTACHMENT_CAPABILITY, 'clientIds' => [(string) $user->client_id]];
+        }
 
         if ($this->access->canOpenPortalIncidentCase($user)) {
             $capabilities[] = ['key' => 'portal.incident-cases.create', 'clientIds' => [(string) $user->client_id]];
