@@ -13,6 +13,7 @@ use App\Services\GoodsDispatches\DispatchBoard;
 use App\Services\GoodsDispatches\DispatchManifestWorkflow;
 use App\Services\GoodsDispatches\DispatchSimulations;
 use App\Services\GoodsDispatches\GoodsDispatchDeliveryNote;
+use App\Services\GoodsDispatches\GoodsDispatchWorkflowService;
 use App\Services\GoodsDispatches\TransportDispatchLookup;
 use App\Services\OperationalTasks\TaskAccess;
 use App\Support\TransportMode;
