@@ -142,7 +142,8 @@ final class MobilePortalReturnReintegration
     private function precondition(ReturnCase $case, ReturnLine $line, ?ReturnEvent $decision): string
     {
         return hash('sha256', json_encode([
-            $case->public_id, $case->client_id, $case->warehouse_id, $case->state, $case->arrived_at, $case->authorized_at,
+            $case->public_id, $case->client_id, $case->warehouse_id, $case->goods_dispatch_id, $case->external_reference,
+            $case->state, $case->arrived_at, $case->authorized_at,
             $case->requires_client_decision, $decision?->id, $line->id, $line->state, $line->classification,
             $line->inventory_movement_id, $line->received_units, $line->goods_receipt_id, $line->observations, $line->updated_at,
         ], JSON_THROW_ON_ERROR));
@@ -158,7 +159,8 @@ final class MobilePortalReturnReintegration
             && isset($after['goods_receipt_id'], $after['received_units']), 404);
         $movement = InventoryMovement::query()->where('source_type', (new GoodsReceipt)->getMorphClass())
             ->where('source_id', $after['goods_receipt_id'])->where('movement_type', InventoryMovement::RECEIPT)
-            ->where('client_id', $case->client_id)->where('units_delta', $after['received_units'])->sharedLock()->sole();
+            ->where('client_id', $receipt->client_id)->where('to_warehouse_id', $receipt->warehouse_id)
+            ->where('units_delta', $after['received_units'])->sharedLock()->sole();
 
         return [
             'operationKey' => $receipt->operation_key, 'caseId' => $case->public_id, 'lineId' => (string) $line->id,
