@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\MobileSession;
 use App\Models\OperationalTaskScope;
@@ -28,6 +29,8 @@ final class MobilePortalIncidentCaseReadFixture
 
     private const ADMIN_REPLY_RECEIPTS = 'mobile_admin_portal_case_reply_receipts';
 
+    private const OPENING_RECEIPTS = 'mobile_portal_case_opening_receipts';
+
     private readonly string $prefix;
 
     private readonly bool $staffReply;
@@ -37,8 +40,10 @@ final class MobilePortalIncidentCaseReadFixture
         private readonly bool $reply = false,
         private readonly bool $adminRead = false,
         private readonly bool $noticeRead = false,
+        private readonly bool $caseOpening = false,
     ) {
-        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($noticeRead && ($reply || $adminRead))) {
+        if (preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort) !== 1 || ($noticeRead && ($reply || $adminRead || $caseOpening))
+            || ($caseOpening && ($reply || $adminRead))) {
             throw new RuntimeException('Cohorte sintética de lectura de Atención inválida.');
         }
         $this->prefix = 'MOB-'.$cohort.'-CAR';
@@ -47,7 +52,11 @@ final class MobilePortalIncidentCaseReadFixture
 
     public function queueName(): string
     {
-        $action = $this->noticeRead ? 'notices' : ($this->adminRead ? 'admin-' : '').($this->reply ? 'reply' : 'read');
+        $action = match (true) {
+            $this->caseOpening => 'opening',
+            $this->noticeRead => 'notices',
+            default => ($this->adminRead ? 'admin-' : '').($this->reply ? 'reply' : 'read'),
+        };
 
         return 'mobile-portal-cases-'.$action.'-'.strtolower($this->cohort);
     }
@@ -146,7 +155,8 @@ final class MobilePortalIncidentCaseReadFixture
                     'adminLogin' => $staff->email, 'unscopedAdminLogin' => $controlAdmin->email,
                     'warehouseLogin' => User::query()->where('email', 'almacen@mobile-lab.test')->where('active', true)
                         ->whereHas('role', fn ($query) => $query->where('slug', Role::ALMACEN))->sole()->email,
-                ] : []) + ($this->staffReply ? ['expectedCaseState' => 'in_progress', 'assignedToMe' => '1'] : []) + $notices;
+                ] : []) + ($this->staffReply ? ['expectedCaseState' => 'in_progress', 'assignedToMe' => '1'] : [])
+                    + ($this->caseOpening ? $this->openingInput() : []) + $notices;
             });
         } catch (Throwable $exception) {
             if ($savedFile) {
@@ -208,26 +218,28 @@ final class MobilePortalIncidentCaseReadFixture
         return $recipient->notifications()->findOrFail($notification->id);
     }
 
-    public function audit(array $expected, ?string $previousUpdatedAt = null, ?array $markedNotice = null): array
+    public function audit(array $expected, ?string $previousUpdatedAt = null, ?array $markedNotice = null, bool $openingSeen = false): array
     {
         $clients = $this->clients();
         $change = $this->reply && $previousUpdatedAt !== null ? $this->replyChange($clients, $previousUpdatedAt) : null;
         if ($markedNotice !== null) {
             $this->assertMarkedNotice($markedNotice, $clients);
         }
-        $actual = $this->snapshot($clients, $change, $markedNotice);
+        $opening = $this->caseOpening && $openingSeen ? $this->openedCase($clients) : null;
+        $actual = $this->snapshot($clients, $change, $markedNotice, $opening);
+        $newCases = $opening === null ? 0 : 1;
         $checks = [
             'base.campos' => count($expected) === count($actual),
             'alcance.pilotos' => count($clients) === 2
                 && Client::query()->where('active', true)->where('portal_self_service_pilot_enabled', true)->orderBy('id')->pluck('id')->all() === $clients,
-            'casos.total' => PortalCase::query()->whereIn('client_id', $clients)->count() === 4,
+            'casos.total' => PortalCase::query()->whereIn('client_id', $clients)->count() === 4 + $newCases,
             'casos.devolucion_vinculada' => DB::table('portal_cases as ticket')->join('return_cases as receipt', 'receipt.public_id', '=', 'ticket.return_public_id')
                 ->whereColumn('receipt.client_id', 'ticket.client_id')->whereIn('ticket.client_id', $clients)->count() === 1,
             'adjunto.integridad' => $actual['adjunto.bytes'] === MobileReturnEvidenceFixture::SHA256,
         ];
         $empty = hash('sha256', '[]');
         foreach (['stock_pallets', 'inventory_movements', 'stock_reservations', 'goods_receipts', 'goods_dispatches',
-            'deliveries', 'jobs', 'case_receipts', 'reply_receipts', 'admin_reply_receipts'] as $key) {
+            'deliveries', 'jobs', 'case_receipts', 'reply_receipts', 'admin_reply_receipts', 'opening_receipts'] as $key) {
             $checks[$key.'.vacio'] = $actual[$key] === $empty;
         }
         if (! $this->noticeRead) {
@@ -241,10 +253,50 @@ final class MobilePortalIncidentCaseReadFixture
             throw new MobilePortalIncidentCaseReadAuditException($failed);
         }
 
-        return ['cases' => 4, 'generalCases' => 3, 'attachedFiles' => 1, 'domainWrites' => $change === null && $markedNotice === null ? 0 : 1,
+        return ['cases' => 4 + $newCases, 'generalCases' => 3 + $newCases, 'attachedFiles' => 1,
+            'domainWrites' => $change === null && $markedNotice === null && $opening === null ? 0 : 1,
             'notices' => $this->staffReply && $change !== null ? 1 : 0, 'stockEffects' => 0]
             + ($this->reply ? ['replies' => $change === null ? 0 : 1, 'replyReceipts' => $change === null ? 0 : 1] : [])
-            + ($this->noticeRead ? ['noticesMarkedRead' => $markedNotice === null ? 0 : 1] : []);
+            + ($this->noticeRead ? ['noticesMarkedRead' => $markedNotice === null ? 0 : 1] : [])
+            + ($this->caseOpening ? ['casesOpened' => $newCases, 'openingReceipts' => $newCases, 'openingAudits' => $newCases] : []);
+    }
+
+    private function openingInput(): array
+    {
+        return ['category' => 'service', 'subject' => 'Solicitud sintética de servicio '.$this->prefix,
+            'body' => 'Solicito revisar el servicio indicado en la prueba. '.$this->prefix];
+    }
+
+    private function openedCase(array $clients): array
+    {
+        $delegate = User::query()->where('email', $this->email('delegate'))->whereIn('client_id', $clients)->sole();
+        $receipts = DB::table(self::OPENING_RECEIPTS)->whereIn('client_id', $clients)->get();
+        $receipt = $receipts->first();
+        $case = PortalCase::query()->whereIn('client_id', $clients)->find($receipt?->portal_case_id);
+        $message = $case?->messages()->first();
+        $records = AuditLog::query()->whereIn('client_id', $clients)->where('event', 'mobile_portal_case_opened')->get();
+        $record = $records->first();
+        $input = $this->openingInput();
+        $checks = [
+            'apertura.acuse_unico' => $receipts->count() === 1 && (int) $receipt->actor_id === $delegate->id
+                && (int) $receipt->client_id === $delegate->client_id && $receipt->category === $input['category']
+                && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $receipt->operation_key) === 1,
+            'apertura.caso_general' => $case !== null && (int) $case->client_id === $delegate->client_id && (int) $case->opened_by === $delegate->id
+                && $case->status === 'open' && $case->subject === $input['subject'] && $case->category === $input['category']
+                && $case->return_public_id === null && $case->assigned_to === null,
+            'apertura.mensaje' => $message !== null && $case->messages()->count() === 1 && (int) $message->author_id === $delegate->id
+                && ! $message->from_staff && $message->body === $input['body'] && $message->attachment_path === null && $message->attachment_name === null,
+            'apertura.auditoria' => $records->count() === 1 && (int) $record->user_id === $delegate->id && (int) $record->client_id === $delegate->client_id
+                && $record->source === 'mobile_lab' && $record->module === 'portal_cases' && $record->correlation_id === $receipt?->operation_key
+                && $case !== null && $record->auditable_type === $case->getMorphClass() && (int) $record->auditable_id === $case->id
+                && $record->old_values === null && $record->new_values === null && $record->metadata === null,
+        ];
+        $failed = array_keys(array_filter($checks, static fn (bool $valid): bool => ! $valid));
+        if ($failed !== []) {
+            throw new MobilePortalIncidentCaseReadAuditException($failed);
+        }
+
+        return ['caseId' => $case->id, 'messageId' => $message->id, 'key' => $receipt->operation_key, 'auditId' => $record->id];
     }
 
     private function assertMarkedNotice(array $markedNotice, array $clients): void
@@ -302,7 +354,7 @@ final class MobilePortalIncidentCaseReadFixture
             'operationKey' => $receipt->operation_key, 'noticeId' => $notice?->id];
     }
 
-    private function snapshot(array $clients, ?array $change = null, ?array $markedNotice = null): array
+    private function snapshot(array $clients, ?array $change = null, ?array $markedNotice = null, ?array $opening = null): array
     {
         $cases = DB::table('portal_cases')->whereIn('client_id', $clients)->orderBy('id')->get();
         $messages = DB::table('portal_case_messages')->whereIn('portal_case_id', $cases->pluck('id'))->orderBy('id')->get();
@@ -327,6 +379,10 @@ final class MobilePortalIncidentCaseReadFixture
             'admin_reply_receipts' => $this->staffReply || Schema::hasTable(self::ADMIN_REPLY_RECEIPTS)
                 ? DB::table(self::ADMIN_REPLY_RECEIPTS)->whereIn('client_id', $clients)
                     ->when($change !== null && $this->staffReply, fn ($query) => $query->where('operation_key', '<>', $change['operationKey']))
+                    ->orderBy('operation_key')->get() : collect(),
+            'opening_receipts' => $this->caseOpening || Schema::hasTable(self::OPENING_RECEIPTS)
+                ? DB::table(self::OPENING_RECEIPTS)->whereIn('client_id', $clients)
+                    ->when($opening !== null, fn ($query) => $query->where('operation_key', '<>', $opening['key']))
                     ->orderBy('operation_key')->get() : collect(),
             'return_lines' => DB::table('return_lines')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
             'return_events' => DB::table('return_events')->whereIn('return_case_id', $returnIds)->orderBy('id')->get(),
@@ -353,6 +409,11 @@ final class MobilePortalIncidentCaseReadFixture
             $notice = $state['notices']->firstWhere('id', $markedNotice['id']);
             $notice->read_at = null;
             $notice->updated_at = $markedNotice['updatedAt'];
+        }
+        if ($opening !== null) {
+            $state['cases'] = $cases->where('id', '<>', $opening['caseId'])->values();
+            $state['messages'] = $messages->where('id', '<>', $opening['messageId'])->values();
+            $state['audit_logs'] = $state['audit_logs']->where('id', '<>', $opening['auditId'])->values();
         }
         $attachments = $messages->whereNotNull('attachment_path');
         $path = $attachments->count() === 1 ? $attachments->first()->attachment_path : '';

@@ -21,6 +21,7 @@ $replying = getenv('WMS_MOBILE_LAB_PORTAL_CASE_REPLY') === 'true';
 $adminReading = getenv('WMS_MOBILE_LAB_ADMIN_PORTAL_CASES_READ') === 'true';
 $staffReplying = getenv('WMS_MOBILE_LAB_ADMIN_PORTAL_CASE_REPLY') === 'true';
 $noticeReading = getenv('WMS_MOBILE_LAB_PORTAL_CASE_NOTICES_READ') === 'true';
+$caseOpening = getenv('WMS_MOBILE_LAB_PORTAL_CASE_OPENING') === 'true';
 $readFixture = $reading || $adminReading;
 if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../..')
     || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
@@ -30,6 +31,7 @@ if (! is_string($repository) || realpath($repository) !== realpath(__DIR__.'/../
     || ($readingAttachments && (! $reading || $replying))
     || ($staffReplying && (! $adminReading || ! $reading || $replying || $readingAttachments))
     || ($noticeReading && (! $reading || $adminReading || $staffReplying || $replying || $readingAttachments))
+    || ($caseOpening && (! $reading || $adminReading || $staffReplying || $replying || $readingAttachments || $noticeReading))
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_ENABLED') !== 'true'
     || getenv('WMS_CLIENT_PORTAL_SELF_SERVICE_PILOT_ONLY') !== 'true'
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
@@ -45,6 +47,7 @@ try {
         || config('mobile.portal_case_reply') !== $replying || config('mobile.portal_case_attachments_read') !== $readingAttachments
         || config('mobile.admin_portal_cases_read') !== $adminReading || config('mobile.admin_portal_case_reply') !== $staffReplying
         || config('mobile.portal_case_notices_read') !== $noticeReading
+        || config('mobile.portal_case_opening') !== $caseOpening
         || ! EnsureClientPortalSelfService::enabled() || ! EnsureClientPortalSelfService::pilotMode()
         || config('google-calendar.enabled') !== false || ! MobileLabBoundary::hasMarkedSchema()
         || ! hash_equals(strtolower($server), strtolower((string) DB::scalar('SELECT @@server_uuid')))) {
@@ -52,7 +55,7 @@ try {
     }
 
     $fixture = $readFixture ? new MobilePortalIncidentCaseReadFixture(
-        $cohort, reply: $replying || $staffReplying, adminRead: $adminReading, noticeRead: $noticeReading,
+        $cohort, reply: $replying || $staffReplying, adminRead: $adminReading, noticeRead: $noticeReading, caseOpening: $caseOpening,
     ) : new MobilePortalIncidentCaseLabFixture($cohort);
     if ($readFixture && (config('queue.default') !== 'database' || config('queue.connections.database.connection') !== config('database.default')
         || config('queue.connections.database.table') !== 'jobs' || config('queue.connections.database.queue') !== $fixture->queueName())) {
@@ -83,7 +86,7 @@ try {
         'audit' => DB::transaction(fn (): array => $readFixture
             ? $fixture->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_PORTAL_INCIDENT_CASE_READ_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
-                $previousUpdatedAt, $markedNotice,
+                $previousUpdatedAt, $markedNotice, openingSeen: $caseOpening && getenv('WMS_MOBILE_GROUP_PORTAL_CASE_OPENING_BROWSER') === 'true',
             )
             : $fixture->audit()),
         'close' => $fixture->close(),
