@@ -9,6 +9,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\MobileAgendaBlindFixture;
+use Tests\Support\MobileBookingApprovalAuditException;
+use Tests\Support\MobileBookingApprovalFixture;
 use Tests\Support\MobileCountDiscrepancyLabFixture;
 use Tests\Support\MobileDispatchLoadingLabFixture;
 use Tests\Support\MobileGuidedReceiptAuditException;
@@ -43,7 +45,8 @@ $cohort = getenv('WMS_MOBILE_GROUP_COHORT');
 $server = getenv('WMS_MOBILE_GROUP_ISOLATED_UUID');
 $action = $argv[1] ?? '';
 if (! is_string($repository) || ! is_string($cohort) || ! preg_match('/\ARL[0-9A-F]{8,12}\z/', $cohort)
-    || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server) || ! in_array($action, ['seed', 'audit', 'close'], true)
+    || ! is_string($server) || ! preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $server)
+    || ! in_array($action, ['seed', 'audit', 'close', 'deliver-booking-approval'], true)
     || getenv('MAIL_MAILER') !== 'array' || getenv('BREVO_ENABLED') !== 'false'
     || getenv('GOOGLE_CALENDAR_ENABLED') !== 'false' || getenv('OPENAI_API_KEY') !== '') {
     exit(64);
@@ -59,6 +62,19 @@ try {
     }
 
     $fixture = new MobileAgendaBlindFixture($cohort);
+    $bookingApprovalRequested = getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL') === 'true';
+    $bookingApproval = $bookingApprovalRequested ? new MobileBookingApprovalFixture($cohort) : null;
+    $browserBookingApproval = $bookingApprovalRequested && getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BROWSER') === 'true';
+    if ($bookingApprovalRequested && (config('mobile.booking_approval') !== true || ! $bookingApproval->usesDedicatedQueue())) {
+        exit(65);
+    }
+    if ($action === 'deliver-booking-approval') {
+        if (! $browserBookingApproval) {
+            exit(65);
+        }
+        echo json_encode($bookingApproval->deliverApproval(), JSON_THROW_ON_ERROR), PHP_EOL;
+        exit;
+    }
     $supervisorReturnRequested = getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION') === 'true';
     $returnArrivalRequested = getenv('WMS_MOBILE_GROUP_RETURN_ARRIVAL') === 'true';
     if (($supervisorReturnRequested && config('mobile.return_authorization') !== true)
@@ -176,6 +192,7 @@ try {
     if ($action === 'close') {
         $close = [
             $fixture->close(...),
+            fn (): array => $bookingApproval?->close() ?? [],
             fn (): array => $countDiscrepancies?->close() ?? [],
             fn (): array => $guidedReceipt?->close() ?? [],
             fn (): array => $guidedPalletReceipt?->close() ?? [],
@@ -237,6 +254,10 @@ try {
             default => $packing->audit($packingSnapshot),
         };
         $result = DB::transaction(fn (): array => $fixture->audit($capture, $browserCapture)
+            + ($bookingApproval?->audit(
+                json_decode((string) getenv('WMS_MOBILE_GROUP_BOOKING_APPROVAL_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
+                $browserBookingApproval,
+            ) ?? [])
             + ($countDiscrepancies?->audit($countDiscrepancySnapshot) ?? [])
             + ($supervisorReturn?->audit(
                 json_decode((string) getenv('WMS_MOBILE_GROUP_SUPERVISOR_RETURN_AUTHORIZATION_BASELINE'), true, flags: JSON_THROW_ON_ERROR),
@@ -266,6 +287,7 @@ try {
             Queue::fake();
         }
         $result = DB::transaction(fn (): array => $fixture->seed() + ($picking?->seed() ?? [])
+            + ($bookingApproval === null ? [] : ['bookingApproval' => $bookingApproval->seed()])
             + ($countDiscrepancies === null ? [] : ['countDiscrepancies' => $countDiscrepancies->seed()])
             + ($guidedReceipt === null ? [] : ['guidedReceipt' => $guidedReceipt->seed()])
             + ($guidedPalletReceipt === null ? [] : ['guidedPalletReceipt' => $guidedPalletReceipt->seed()])
@@ -287,7 +309,7 @@ try {
             + ($shortageReview === null ? [] : ['pickingShortageReview' => $shortageReview->seed()]), 3);
     }
     echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), PHP_EOL;
-} catch (MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
+} catch (MobileBookingApprovalAuditException|MobilePackingMixedAuditException|MobilePackingLabelsAuditException|MobileGuidedReceiptAuditException|MobilePackingAuditFixtureException|MobilePackingVoidAuditException|MobilePackingReopenAuditException|MobileReceiptQuarantineReleaseAuditException|MobileSupervisorTaskAssignmentAuditException|MobileSupervisorReturnAuthorizationAuditException $exception) {
     fwrite(STDERR, $exception->getMessage().PHP_EOL);
     exit(1);
 } catch (QueryException $exception) {
