@@ -123,6 +123,41 @@ final class MobilePortalReturnLabFixtureTest extends TestCase
         $this->assertDatabaseCount('return_cases', 1);
     }
 
+    public function test_race_fixture_provisions_two_titulars_and_rejects_non_lab_execution(): void
+    {
+        $aurora = $this->prepareAccounts(false);
+        config(['mobile.variant' => 'grouped', 'mobile.portal_return_requests' => true]);
+        $fixture = new MobilePortalReturnLabFixture('RL4700000004', false, request: true, race: true);
+        $manifest = $fixture->seed();
+        $hash = $manifest['sha256'];
+        try {
+            $fixture->auditRace($hash, '00000000-0000-4000-8000-000000000000');
+            $this->fail('El ensayo debe rechazar una conexión sin el perímetro y marcador del Backend móvil.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('El ensayo exige el MySQL marcado del Backend móvil.', $exception->getMessage());
+        }
+
+        $owner = $this->headers($manifest['ownerLogin']);
+        $contender = $this->headers($manifest['controlLogin']);
+        $shipment = '/api/mobile/v1/shipments/'.$manifest['shipmentId'];
+        $options = $shipment.'/return-options';
+        $line = $this->getJson($options, $owner)->assertOk()
+            ->assertJsonPath('items.0.requestableUnits', 8)->json('items.0.id');
+        $this->getJson($options, $contender)->assertOk()->assertJsonPath('items.0.requestableUnits', 8);
+        $post = fn (int $quantity, array $headers) => $this->postJson($shipment.'/return-requests', [
+            'lines' => [['id' => $line, 'quantity' => $quantity]], 'reason' => 'Cohorte sintética para el cupo',
+        ], $headers + ['Idempotency-Key' => (string) Str::uuid()]);
+        $post(6, $owner)->assertCreated();
+        $post(3, $contender)->assertUnprocessable();
+        $this->getJson($options, $owner)->assertOk()->assertJsonPath('items.0.requestableUnits', 2);
+        $this->assertSame([
+            'returns' => 1, 'lines' => 1, 'newStockWrites' => 0, 'newCaseWrites' => 1, 'newNotices' => 0, 'sha256' => $hash,
+        ], $fixture->audit($hash, submitted: true));
+        $this->assertSame(['retiredClients' => 2, 'retiredAccounts' => 4, 'revokedSessions' => 2], $fixture->close());
+        $this->assertTrue($aurora->fresh()->active);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
     private function prepareAccounts(bool $pilot): Client
     {
         $this->seed(RoleSeeder::class);
