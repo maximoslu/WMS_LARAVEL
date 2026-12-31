@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: MAXIMO WMS Mobile
-  version: 1.8.0-lab.61
+  version: 1.8.0-lab.62
   description: Contrato canónico MOBAPI-03-01/02 de laboratorio. Incluye confirmación de entradas y recuperación de sus recibos en el recinto sintético.
 servers:
   - url: https://localhost:18191/api/mobile/v1
@@ -2420,6 +2420,66 @@ paths:
         '200': { $ref: '#/components/responses/MobileOperationReceipt' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /tasks/receipt-check-options:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    get:
+      operationId: listMobileReceiptTaskCreationOptions
+      x-mobile-capability: tasks.supervisor.create
+      description: Entradas pendientes con aviso y nave acreditados, y sin tarea operativa abierta, de la pareja vigente de Administración.
+      parameters:
+        - { name: clientId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' } }
+        - { name: warehouseId, in: query, required: true, schema: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' } }
+        - { $ref: '#/components/parameters/MobilePage' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 25, default: 25 } }
+        - { name: query, in: query, schema: { type: string, minLength: 2, maxLength: 64 } }
+      responses:
+        '200':
+          description: Identificador, referencia y estado de las entradas disponibles.
+          headers:
+            X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MobileReceiptTaskCreationPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/receipt-checks:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+    post:
+      operationId: createMobileReceiptCheckTask
+      x-mobile-capability: tasks.supervisor.create
+      description: Crea una tarea de recepción con un paso obligatorio de comprobación documental y la prioridad elegida. Almacén la completa mediante el procedimiento PDA.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileReceiptTaskCreationInput' }
+      responses:
+        '201': { $ref: '#/components/responses/MobileReceiptTaskCreationReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /tasks/receipt-check-operations/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/MobileRevision' }
+      - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/IdempotencyKey' } }
+    get:
+      operationId: readMobileReceiptTaskCreationReceipt
+      x-mobile-capability: tasks.supervisor.create
+      description: Recupera el comprobante original de alta para su creador mientras conserva la pareja cliente y nave.
+      responses:
+        '200': { $ref: '#/components/responses/MobileReceiptTaskCreationReceipt' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /tasks:
     parameters:
       - { $ref: '#/components/parameters/MobileRevision' }
@@ -4165,6 +4225,14 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/MobileReturnDeclineReceipt' }
+    MobileReceiptTaskCreationReceipt:
+      description: Comprobante de alta de la tarea de comprobación documental.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/Correlation' }
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MobileReceiptTaskCreationReceipt' }
     MobileReceiptTaskAssignmentReceipt:
       description: Comprobante de asignación inicial del responsable.
       headers:
@@ -7558,6 +7626,55 @@ components:
           items: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentOperator' }
         page: { type: integer, minimum: 1, maximum: 1000 }
         nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileReceiptTaskCreationPriority:
+      type: string
+      enum: [urgent, high, normal, low]
+    MobileReceiptTaskCreationOption:
+      type: object
+      required: [receiptId, reference, receiptStatus]
+      additionalProperties: false
+      properties:
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        reference: { type: string }
+        receiptStatus: { type: string, enum: [draft, pending_review] }
+    MobileReceiptTaskCreationPage:
+      type: object
+      required: [clientId, warehouseId, items, page, nextPage]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/MobileReceiptTaskCreationOption' }
+        page: { type: integer, minimum: 1, maximum: 1000 }
+        nextPage: { type: [integer, 'null'], minimum: 2, maximum: 1000 }
+    MobileReceiptTaskCreationInput:
+      type: object
+      required: [clientId, warehouseId, receiptId, priority]
+      additionalProperties: false
+      properties:
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        priority: { $ref: '#/components/schemas/MobileReceiptTaskCreationPriority' }
+    MobileReceiptTaskCreationReceipt:
+      type: object
+      required: [operationKey, taskId, receiptId, clientId, warehouseId, priority, taskStatus, version, nextStepId, recordedAt, correlationId]
+      additionalProperties: false
+      properties:
+        operationKey: { $ref: '#/components/schemas/IdempotencyKey' }
+        taskId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        receiptId: { $ref: '#/components/schemas/MobileReceiptRecordId' }
+        clientId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        warehouseId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        priority: { $ref: '#/components/schemas/MobileReceiptTaskCreationPriority' }
+        taskStatus: { type: string, const: pending }
+        version: { type: integer, const: 1 }
+        nextStepId: { $ref: '#/components/schemas/MobileReceiptTaskAssignmentId' }
+        recordedAt: { $ref: '#/components/schemas/UtcTimestamp' }
+        correlationId: { $ref: '#/components/schemas/Identifier' }
     MobileReceiptTaskAssignmentInput:
       type: object
       required: [version, operatorId]

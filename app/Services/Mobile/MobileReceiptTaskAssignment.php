@@ -159,7 +159,7 @@ final class MobileReceiptTaskAssignment
     {
         $task = $this->access->visible($actor)->where('source_type', 'receipt')
             ->when($lock, fn (Builder $tasks) => $tasks->lockForUpdate())->findOrFail($id);
-        abort_unless($this->mobile->allowsReceiptTaskAssignmentScope($actor, (int) $task->client_id, (int) $task->warehouse_id, $lock), 404);
+        abort_unless($this->mobile->allowsReceiptTaskScope($actor, (int) $task->client_id, (int) $task->warehouse_id, $lock), 404);
         $this->access->view($actor, $task, lock: $lock);
 
         return $task;
